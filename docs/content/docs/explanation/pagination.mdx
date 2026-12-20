@@ -1,0 +1,33 @@
+---
+title: How paragraphs cross pages
+description: A page break changes where a line prints. It need not change which paragraph the line belongs to.
+docType: explanation
+audience: developers investigating line breaks and tagged text
+sources:
+  - src/Html/Flow.php
+  - src/Layout/TextLayout.php
+  - src/Layout/TextLine.php
+  - src/PdfWriter.php
+  - tests/TextLayoutTest.php
+  - tests/PdfTest.php
+---
+
+In the [packing slip exercise](/tutorials/small-paper/), the order number and the first three book titles fit on one sheet. The last title, `Macbeth`, prints on its own on the next sheet. To a reader, the four books still form one list. To Galley, they form one paragraph with three explicit line breaks.
+
+## Counting lines
+
+The layout starts with the [paper size](/reference/php/#paper) and subtracts the margin twice in each direction. Every character in 16-pixel Courier advances 9.6 pixels. Every line occupies 20 pixels. Only whole columns and rows count.
+
+The small sheet has 224 by 80 pixels left after the margins. That gives it 23 columns and four rows. A word that fits on a fresh line moves there intact. A word wider than the entire line splits. An inline `<span>` does not change the calculation, even in the middle of a word.
+
+## Waiting for the next line
+
+Galley doesn't start a new page as soon as it fills the last row. It waits until it has another line to place. With three books, the slip ends exactly on row four. There is no second sheet. With four books, the fifth line starts a new sheet.
+
+An explicit [page break](/how-to/page-breaks/) also waits for a line. This is why a break on a final empty block doesn't add a trailing sheet.
+
+## Keeping the paragraph together in the PDF
+
+Each line carries a paragraph number. A block boundary changes that number, but a `<br>` or a full page does not. The PDF writer groups the lines on each page by their paragraph number.
+
+The writer gives the book titles one paragraph tag in the PDF structure tree. That tag points to two pieces of page content: the first three titles on page one and `Macbeth` on page two. A reader that follows the structure tree can tell that the fourth title continues the paragraph, even though its position alone doesn't show that.

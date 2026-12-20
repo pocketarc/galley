@@ -1,0 +1,44 @@
+---
+title: Add a visual test
+description: Use Proof to check that a break before a paragraph prints the same two pages as a break before a container.
+docType: how-to
+audience: contributors testing a change to Galley
+sources:
+  - composer.json
+  - proof/run.php
+  - proof/Reftest.php
+  - proof/Rasterizer.php
+  - proof/fixtures/two-pages-ref.html
+  - tests/ReftestTest.php
+---
+
+## Create a pair of fixtures
+
+Install the checkout's development dependencies with `composer install`. Install Poppler and make sure `pdftoppm` is on your `PATH`. Run the commands from the repository root.
+
+Save the case you want to test as `proof/fixtures/returns-print.html`. Proof discovers files ending in `-print.html` in that directory.
+
+```html title="proof/fixtures/returns-print.html"
+<!doctype html>
+<link rel="match" href="returns-ref.html">
+<p>Order 1042</p>
+<p style="break-before: page">Returns</p>
+```
+
+Save the expected layout as `proof/fixtures/returns-ref.html`. Use a different element for the break so the comparison can catch a difference between the two elements.
+
+```html title="proof/fixtures/returns-ref.html"
+<!doctype html>
+<p>Order 1042</p>
+<div style="break-before: page">Returns</div>
+```
+
+Include exactly one reference link in the test. Its `href` must resolve to a different `.html` file in the fixture directory or a subdirectory.
+
+## Check that the test detects a change
+
+Run `composer proof` and look for `PASS returns-print.html`. Change `Returns` to `Refunds` in the reference alone. Run the command again. It should report the first difference on page 2. Restore `Returns` and rerun the check.
+
+If the two documents should differ, use `rel="mismatch"` instead. A different page count or a difference on any page is enough. Proof rejects a pair of entirely blank documents in either mode.
+
+Both cases use Galley's page break code. To catch a mistake shared by both, also check the page contents in a layout test. See [What a visual test proves](/explanation/visual-tests/).

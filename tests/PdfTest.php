@@ -1,0 +1,195 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PocketArc\Galley\Tests;
+
+use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Paper;
+use PocketArc\Galley\Pdf;
+
+final class PdfTest extends TestCase
+{
+    public function testDefaultPaperIsUsLetterAndOutputIsDeterministic(): void
+    {
+        $pdf = Pdf::html('<p>Galley</p>')->output();
+
+        self::assertStringStartsWith("%PDF-1.4\n", $pdf);
+        self::assertStringContainsString('/MediaBox [0 0 612.00 792.00]', $pdf);
+        self::assertSame($pdf, Pdf::html('<p>Galley</p>')->output());
+    }
+
+    public function testTextIsHexEncodedAndPositionedInPointsFromTheBottomLeft(): void
+    {
+        $text = 'A (B) \\ C';
+        $pdf = Pdf::html($text, new Paper(widthPx: 192, heightPx: 96, marginPx: 12))->output();
+
+        self::assertStringContainsString('/MediaBox [0 0 144.00 72.00]', $pdf);
+        self::assertStringContainsString('/F1 12.00 Tf 1 0 0 1 9.00 52.50 Tm <'.bin2hex($text).'> Tj', $pdf);
+    }
+
+    public function testCrossReferenceOffsetsPointToTheObjectsInAMultipageDocument(): void
+    {
+        $pdf = Pdf::html('<title>0</title>First<div style="break-before:page">Second</div>')->output();
+
+        self::assertStringContainsString('/Title <30>', $pdf);
+        self::assertStringContainsString('/Type /Pages /Count 2 ', $pdf);
+        self::assertSame(2, substr_count($pdf, '/Type /Page '));
+        $offset = strpos($pdf, "xref\n");
+        self::assertNotFalse($offset);
+        self::assertStringEndsWith("startxref\n{$offset}\n%%EOF\n", $pdf);
+        preg_match_all('/^\d+ 0 obj$/m', $pdf, $objects, PREG_OFFSET_CAPTURE);
+        $size = count($objects[0]) + 1;
+        $table = "xref\n0 {$size}\n0000000000 65535 f \n";
+        foreach ($objects[0] as $index => [$header, $position]) {
+            self::assertSame(($index + 1).' 0 obj', $header);
+            $table .= sprintf("%010d 00000 n \n", $position);
+        }
+        self::assertStringContainsString($table.'trailer', $pdf);
+    }
+
+    public function testValidationDistinguishesMarkupFromTextAndAttributeValues(): void
+    {
+        $html = '<!DOCTYPE html><title><tr> is text here</title><!-- <td hidden> -->'
+            .'<P title="one > two <tr>" id=sample class="intro">2 < 3 &amp; &lt;td&gt;<br/>OK</P>';
+        $pdf = Pdf::html($html)->output();
+
+        self::assertStringContainsString('<'.bin2hex('2 < 3 & <td> ').'> Tj', $pdf);
+        self::assertStringContainsString('<'.bin2hex('OK').'> Tj', $pdf);
+    }
+
+    public function testTheDocumentLanguageIsOptionalAndComesFromTheHtmlElement(): void
+    {
+        $pdf = Pdf::html('<HTML LANG="en&#45;GB"><body><p>Hello</p></body></HTML>')->output();
+
+        self::assertMatchesRegularExpression('~/Type /Catalog [^\n]*?/Lang \(en-GB\)~', $pdf);
+        self::assertStringNotContainsString('/Lang', Pdf::html('<html lang=""><p>Hello</p>')->output());
+        self::assertStringNotContainsString('/Lang', Pdf::html('Hello')->output());
+    }
+
+    public function testTheDocumentTitleGoesInTheInfoDictionaryAndNotOnThePage(): void
+    {
+        $html = "<html lang=en><title>  Sales &amp;\n  costs (Q1) \\ &lt;Q2&gt; </title>"
+            .'<title>Other title</title><p>Revenue report</p></html>';
+        $pdf = Pdf::html($html)->output();
+        $title = bin2hex('Sales & costs (Q1) \\ <Q2>');
+
+        self::assertMatchesRegularExpression('~/Type /Catalog [^\n]*/ViewerPreferences << /DisplayDocTitle true >>~', $pdf);
+        self::assertStringContainsString('/Lang (en)', $pdf);
+        self::assertSame(1, preg_match('~trailer\n<< [^\n]*/Info (\d+) 0 R~', $pdf, $info));
+        self::assertStringContainsString("\n{$info[1]} 0 obj\n<< /Title <{$title}> >>\nendobj", $pdf);
+        preg_match_all('~<([a-f0-9]+)> Tj~', $pdf, $lines);
+        self::assertSame([bin2hex('Revenue report')], $lines[1]);
+    }
+
+    public function testUnicodeTitlesUseUtf16BigEndianWithAByteOrderMark(): void
+    {
+        $pdf = Pdf::html('<title>Caf&eacute; &#x1f331;</title><p>Report</p>')->output();
+
+        self::assertStringContainsString('/Title <feff00430061006600e90020d83cdf31>', $pdf);
+    }
+
+    public function testBlankAndMissingTitlesOmitTitleMetadataAndViewerPreferences(): void
+    {
+        $pdf = Pdf::html('<p>Report</p>')->output();
+
+        self::assertStringNotContainsString('/Info ', $pdf);
+        self::assertStringNotContainsString('/Title ', $pdf);
+        self::assertStringNotContainsString('/ViewerPreferences', $pdf);
+        self::assertSame($pdf, Pdf::html("<title> \t\n\f\r </title><p>Report</p>")->output());
+    }
+
+    public function testOneParagraphCanHaveMarkedContentOnTwoPages(): void
+    {
+        $paper = new Paper(widthPx: 48, heightPx: 40, marginPx: 0);
+        $pdf = Pdf::html('<p>One</p><p>Two Three<br>Four</p><p>Five</p>', $paper)->output();
+
+        self::assertStringContainsString('/MarkInfo << /Marked true >>', $pdf);
+        self::assertSame(3, substr_count($pdf, '/S /P '));
+        self::assertSame(4, substr_count($pdf, ' BDC'));
+        self::assertSame(4, substr_count($pdf, 'EMC'));
+        preg_match_all('~^(\d+) 0 obj\n(.+?)\nendobj~ms', $pdf, $matches);
+        $objects = array_combine($matches[1], $matches[2]);
+        self::assertSame(1, preg_match('~/StructTreeRoot (\d+) 0 R~', $objects[1], $root));
+        self::assertSame(1, preg_match('~/Type /StructTreeRoot /K (\d+) 0 R /ParentTree (\d+) 0 R~', $objects[$root[1]], $tree));
+        self::assertSame(1, preg_match('~/S /Document /P '.$root[1].' 0 R /K \[(\d+) 0 R (\d+) 0 R (\d+) 0 R\]~', $objects[$tree[1]], $elements));
+        [, $first, $second, $third] = $elements;
+        self::assertStringContainsString("/Nums [0 [{$first} 0 R {$second} 0 R] 1 [{$second} 0 R] 2 [{$third} 0 R]]", $objects[$tree[2]]);
+
+        foreach ([$first, $second, $third] as $id) {
+            self::assertStringContainsString("/S /P /P {$tree[1]} 0 R", $objects[$id]);
+        }
+        self::assertSame(2, preg_match_all('~/Type /MCR /Pg (\d+) 0 R /MCID (\d+)~', $objects[$second], $parts));
+        self::assertSame(['1', '0'], $parts[2]);
+        foreach ($parts[1] as $index => $pageId) {
+            self::assertStringContainsString("/StructParents {$index} ", $objects[$pageId]);
+            self::assertSame(1, preg_match('~/Contents (\d+) 0 R~', $objects[$pageId], $stream));
+            $marker = '/P << /MCID '.$parts[2][$index].' >> BDC';
+            self::assertStringContainsString($marker, $objects[$stream[1]]);
+            $fragment = explode('EMC', explode($marker, $objects[$stream[1]])[1])[0];
+            preg_match_all('~<([a-f0-9]+)> Tj~', $fragment, $lines);
+            self::assertSame($index === 0 ? ['Two '] : ['Three ', 'Four'], array_map('hex2bin', $lines[1]));
+        }
+    }
+
+    public function testExtractedTextKeepsWordBoundariesButNotBreaksInsideWords(): void
+    {
+        $paper = new Paper(widthPx: 48, heightPx: 40, marginPx: 0);
+        $pdf = Pdf::html('<p>Oak <span>sapling</span><br>Elm</p>', $paper)->output();
+
+        preg_match_all('~<([a-f0-9]+)> Tj~', $pdf, $lines);
+        self::assertSame('Oak sapling Elm', hex2bin(implode('', $lines[1])));
+        self::assertSame(1, substr_count($pdf, '/S /P '));
+    }
+
+    public function testEmptyBlocksDoNotCreatePhantomParagraphs(): void
+    {
+        $pdf = Pdf::html('<p></p><div> </div>')->output();
+
+        self::assertStringContainsString('/Type /Pages /Count 1 ', $pdf);
+        self::assertStringNotContainsString('/S /P ', $pdf);
+        self::assertStringNotContainsString('/MCID', $pdf);
+    }
+
+    #[DataProvider('unsupportedInputs')]
+    public function testUnsupportedInputFailsExplicitly(string $html): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        Pdf::html($html);
+    }
+
+    public static function unsupportedInputs(): iterable
+    {
+        yield ['<tr><td>Cell one</td><td>Cell two</td></tr>'];
+        yield ['<!doctype html><p>One</p><TD style="color:red">Two</TD>'];
+        yield ['<p>Text</p></table>'];
+        yield ['<p>Text</p><head style="display:none">'];
+        yield ["<p>A\0B</p>"];
+        yield ['<p align="right">ABC</p>'];
+        yield ['<p dir="rtl">ABC 123</p>'];
+        yield ['<html DIR=rtl><body>ABC</body></html>'];
+        yield ['<div title="a > b" ALIGN=right>ABC</div>'];
+        yield ['<br clear=all>'];
+        yield ['<p style="" STYLE="color:red">ABC</p>'];
+        yield ['<p>Text</p><img src="unfinished'];
+        yield ['<p title="unfinished>'];
+        yield ['<html lang="en"><html lang="fr">ABC'];
+        yield ['<p>ABC</p dir=rtl>'];
+        yield ['<title>Title</title dir=rtl><tr>ABC'];
+        yield ['<!-- note --!><td>ABC</td> -->'];
+        yield ['<html lang="en) /Other (value"><p>Test</p>'];
+        yield ['<html lang="en_US"><p>Test</p>'];
+        yield ['<span lang="fr">Bonjour</span>'];
+        yield ['<p>caf&eacute;</p>'];
+        yield ['<p hidden>Text</p>'];
+        yield ['<p style="color: red">Text</p>'];
+        yield ['<span style="break-before: page">Text</span>'];
+        yield ['<style>p { display: none; }</style>'];
+        yield ['<script>print()</script>'];
+        yield ['<link rel="stylesheet" href="style.css">'];
+        yield ['<img src="image.png">'];
+    }
+}

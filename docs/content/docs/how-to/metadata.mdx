@@ -1,0 +1,31 @@
+---
+title: Set the PDF title and language
+description: Give the PDF a document title and a default language without adding a heading to the page.
+docType: how-to
+audience: PHP developers preparing a PDF for readers
+sources:
+  - src/Html/Flow.php
+  - src/PdfWriter.php
+  - tests/PdfTest.php
+  - composer.json
+---
+
+## Supply the metadata in HTML
+
+Set `lang` on the root `<html>` element. Put the title in `<head>`, not in a `title` attribute. Use a separate paragraph for any heading you want to print.
+
+```php
+use PocketArc\Galley\Pdf;
+
+$html = '<html lang="en-GB">'
+    .'<head><title>Order 1042 &amp; returns</title></head>'
+    .'<body><p>Packing slip</p></body></html>';
+
+Pdf::html($html)->save('1042.pdf');
+```
+
+## Check the result
+
+Look for `Order 1042 & returns` in the document properties. Galley asks the viewer to display this title, but a viewer may still show `1042.pdf`. Only `Packing slip` should appear on the page. The PDF catalog's `/Lang` entry should read `en-GB`.
+
+If Galley rejects the language, use a hyphen rather than an underscore, as in `en-GB`. If the title contains non-ASCII characters, enable PHP's `mbstring` extension. This changes what you can put in the title, not the [characters you can print](/reference/html/#text).

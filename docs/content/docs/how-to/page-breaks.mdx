@@ -1,0 +1,32 @@
+---
+title: Start a section on a new page
+description: Put a returns form after a packing slip, even when there is room for both on one sheet.
+docType: how-to
+audience: PHP developers composing a multi-page document
+sources:
+  - src/Html/Flow.php
+  - src/Layout/TextLayout.php
+  - tests/TextLayoutTest.php
+---
+
+## Break before the first block
+
+Put `style="break-before: page"` on the `<p>` or `<div>` that starts the new section. To group the heading with the rest of the form, use a `<div>`:
+
+```php
+use PocketArc\Galley\Pdf;
+
+$html = '<p>Order 1042</p><p>The Tempest</p>'
+    .'<div style="break-before: page">'
+    .'<p>Returns</p><p>Reason: ____________________</p>'
+    .'</div>';
+
+Pdf::html($html)->save('order-1042.pdf');
+```
+
+Open `order-1042.pdf`. The first page ends with `The Tempest`. The second starts with `Returns`. A long form can continue onto further pages.
+
+## If the break fails
+
+- If Galley throws `InvalidArgumentException`, remove other declarations from `style` and check that the element is a `<p>` or `<div>`. A `<span>` cannot carry a break. See [HTML and CSS](/reference/html/).
+- If the break is at the start of the document, Galley has no previous content to put on a separate page. It won't insert a blank cover. A break with no lines after it won't append an empty page either.

@@ -1,0 +1,104 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PocketArc\Galley\Html;
+
+use InvalidArgumentException;
+
+final class Markup
+{
+    private const array ATTRIBUTES = [
+        'html' => ['lang'],
+        'head' => [],
+        'title' => [],
+        'meta' => ['charset', 'name', 'content'],
+        'link' => ['rel', 'href'],
+        'body' => [],
+        'p' => ['style'],
+        'div' => ['style'],
+        'span' => [],
+        'br' => [],
+    ];
+
+    private const string ATTRIBUTE = <<<'REGEX'
+        ~[ \t\n\f\r]+ ([a-zA-Z][a-zA-Z0-9_.:-]*)
+        (?: [ \t\n\f\r]* = [ \t\n\f\r]*
+            (?: "[^"]*" | '[^']*' | [^ \t\n\f\r"'`=<>]+ )
+        )?~Ax
+        REGEX;
+
+    public static function validate(string $html): void
+    {
+        if (str_contains($html, "\0")) {
+            throw new InvalidArgumentException('HTML must not contain null bytes.');
+        }
+
+        $offset = 0;
+        $seen = [];
+        while (preg_match('~<[a-zA-Z!?/]~', $html, $start, PREG_OFFSET_CAPTURE, $offset)) {
+            $offset = $start[0][1];
+            if (preg_match('~<!--(?!-?>).*?(--!?>)~As', $html, $comment, 0, $offset) && $comment[1] === '-->') {
+                $offset += strlen($comment[0]);
+                continue;
+            }
+            if (preg_match('~<!doctype[ \t\n\f\r]+html[ \t\n\f\r]*>~Ai', $html, $doctype, 0, $offset)) {
+                $offset += strlen($doctype[0]);
+                continue;
+            }
+            if (!preg_match('~<(/?)([a-zA-Z][^ \t\n\f\r/>]*)~A', $html, $opening, 0, $offset)) {
+                throw new InvalidArgumentException('Invalid HTML markup.');
+            }
+
+            $offset += strlen($opening[0]);
+            $closing = $opening[1] === '/';
+            $tag = strtolower($opening[2]);
+            if (!isset(self::ATTRIBUTES[$tag])) {
+                throw new InvalidArgumentException("Unsupported HTML element: <{$tag}>.");
+            }
+
+            if (!$closing) {
+                if (in_array($tag, ['html', 'head', 'body'], true)) {
+                    if (isset($seen[$tag])) {
+                        throw new InvalidArgumentException('Invalid HTML markup.');
+                    }
+                    $seen[$tag] = true;
+                }
+                $offset = self::attributes($html, $offset, $tag);
+            }
+
+            $void = in_array($tag, ['br', 'link', 'meta'], true);
+            if (!preg_match('~[ \t\n\f\r]*(/?)>~A', $html, $end, 0, $offset)
+                || ($closing && $void) || (!$void && $end[1] === '/')) {
+                throw new InvalidArgumentException('Invalid HTML markup.');
+            }
+            $offset += strlen($end[0]);
+
+            if (!$closing && $tag === 'title') {
+                if (!preg_match('~</title(?=[ \t\n\f\r/>])~i', $html, $title, PREG_OFFSET_CAPTURE, $offset)) {
+                    throw new InvalidArgumentException('Invalid HTML markup.');
+                }
+                $offset = $title[0][1];
+            }
+        }
+    }
+
+    private static function attributes(string $html, int $offset, string $tag): int
+    {
+        $seen = [];
+        while (preg_match(self::ATTRIBUTE, $html, $attribute, 0, $offset)) {
+            $name = strtolower($attribute[1]);
+            if (isset($seen[$name])) {
+                throw new InvalidArgumentException("Duplicate HTML attribute: {$name}.");
+            }
+            if (!in_array($name, self::ATTRIBUTES[$tag], true)
+                && !in_array($name, ['id', 'class', 'title'], true) && !str_starts_with($name, 'data-')) {
+                throw new InvalidArgumentException("Unsupported HTML attribute: {$name} on <{$tag}>.");
+            }
+            $seen[$name] = true;
+            $offset += strlen($attribute[0]);
+        }
+
+        return $offset;
+    }
+}
