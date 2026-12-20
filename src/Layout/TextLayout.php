@@ -27,9 +27,13 @@ final class TextLayout
 
         $page = [];
         $newPage = false;
+        $paragraph = 0;
         foreach (self::lines($flow, $columns) as $line) {
-            if ($line === BreakType::Page) {
-                $newPage = $page !== [];
+            if ($line instanceof BreakType) {
+                ++$paragraph;
+                if ($line === BreakType::Page && $page !== []) {
+                    $newPage = true;
+                }
                 continue;
             }
 
@@ -40,7 +44,8 @@ final class TextLayout
 
             $newPage = false;
             $baseline = $paper->marginPx + count($page) * self::LINE_HEIGHT + self::BASELINE;
-            $page[] = new TextLine($line, $paper->marginPx, $baseline, self::FONT_SIZE);
+            [$text, $spaceAfter] = $line;
+            $page[] = new TextLine($text, $paper->marginPx, $baseline, self::FONT_SIZE, $paragraph, $spaceAfter);
         }
 
         yield $page;
@@ -58,8 +63,8 @@ final class TextLayout
             yield from self::wrap($text, $columns, $part === BreakType::Line);
             $text = '';
 
-            if ($part === BreakType::Page) {
-                yield BreakType::Page;
+            if ($part !== BreakType::Line) {
+                yield $part;
             }
         }
 
@@ -69,8 +74,18 @@ final class TextLayout
     private static function wrap(string $text, int $columns, bool $keepEmpty): Generator
     {
         $text = trim(preg_replace('/\s+/', ' ', $text));
-        if ($text !== '' || $keepEmpty) {
-            yield from explode("\n", wordwrap($text, $columns, "\n", true));
+        if ($text === '' && !$keepEmpty) {
+            return;
+        }
+
+        $offset = 0;
+        foreach (explode("\n", wordwrap($text, $columns, "\n", true)) as $line) {
+            $offset += strlen($line);
+            $spaceAfter = ($text[$offset] ?? null) === ' ';
+            if ($spaceAfter) {
+                ++$offset;
+            }
+            yield [$line, $spaceAfter || ($keepEmpty && $line !== '' && $offset === strlen($text))];
         }
     }
 }

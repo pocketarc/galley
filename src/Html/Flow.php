@@ -9,13 +9,23 @@ use Dom\HTMLDocument;
 use Dom\Text;
 use Generator;
 use InvalidArgumentException;
+use IteratorAggregate;
 
-final class Flow
+final readonly class Flow implements IteratorAggregate
 {
-    public static function read(string $html): Generator
+    private function __construct(private HTMLDocument $document, public ?string $language) {}
+
+    public static function read(string $html): self
     {
+        Markup::validate($html);
         $document = HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8');
-        yield from self::children($document);
+
+        return new self($document, $document->documentElement?->getAttribute('lang'));
+    }
+
+    public function getIterator(): Generator
+    {
+        yield from self::children($this->document);
     }
 
     private static function children(HTMLDocument|Element $parent): Generator
@@ -39,10 +49,6 @@ final class Flow
             $style = trim($node->getAttribute('style') ?? '');
             if ($style !== '' && (!$block || !preg_match('/^break-before\s*:\s*page\s*;?$/i', $style))) {
                 throw new InvalidArgumentException("Unsupported CSS style: {$style}.");
-            }
-
-            if ($node->hasAttribute('hidden')) {
-                throw new InvalidArgumentException("Unsupported HTML element: <{$tag} hidden>.");
             }
 
             if ($block) {

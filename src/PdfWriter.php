@@ -4,40 +4,92 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley;
 
+use InvalidArgumentException;
 use PocketArc\Galley\Layout\TextLine;
 
 final class PdfWriter
 {
     private const float POINTS_PER_PX = 72 / 96;
 
-    public static function write(iterable $pages, Paper $paper): string
+    public static function write(iterable $pages, Paper $paper, ?string $language = null): string
     {
+        $lang = self::documentLanguage($language);
         $mediaBox = sprintf('[0 0 %.2F %.2F]', $paper->widthPx * self::POINTS_PER_PX, $paper->heightPx * self::POINTS_PER_PX);
         $objects = [
-            1 => '<< /Type /Catalog /Pages 2 0 R >>',
+            1 => "<< /Type /Catalog /Pages 2 0 R{$lang} /MarkInfo << /Marked true >> /StructTreeRoot 4 0 R >>",
             2 => '',
             3 => '<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>',
+            4 => '<< /Type /StructTreeRoot /K 5 0 R /ParentTree 6 0 R >>',
+            5 => '',
+            6 => '',
         ];
 
         $kids = [];
+        $parentTree = [];
+        $paragraphIds = [];
+        $parts = [];
         foreach ($pages as $page) {
-            $stream = "BT\n";
-            foreach ($page as $line) {
-                $stream .= self::drawLine($line, $paper);
-            }
-            $stream .= "ET\n";
-
+            $pageIndex = count($kids);
             $pageId = count($objects) + 1;
             $contentId = $pageId + 1;
             $kids[] = "{$pageId} 0 R";
-            $objects[$pageId] = "<< /Type /Page /Parent 2 0 R /Contents {$contentId} 0 R >>";
+            $objects[$pageId] = "<< /Type /Page /Parent 2 0 R /StructParents {$pageIndex} /Contents {$contentId} 0 R >>";
+            $objects[$contentId] = '';
+
+            $parents = [];
+            $stream = '';
+            foreach (self::paragraphs($page) as $paragraph => $lines) {
+                if (!isset($paragraphIds[$paragraph])) {
+                    $paragraphIds[$paragraph] = count($objects) + 1;
+                    $objects[] = '';
+                }
+                $id = $paragraphIds[$paragraph];
+                $mcid = count($parents);
+                $parents[] = "{$id} 0 R";
+                $parts[$id][] = "<< /Type /MCR /Pg {$pageId} 0 R /MCID {$mcid} >>";
+                $stream .= "/P << /MCID {$mcid} >> BDC\nBT\n";
+                foreach ($lines as $line) {
+                    $stream .= self::drawLine($line, $paper);
+                }
+                $stream .= "ET\nEMC\n";
+            }
+            $parentTree[] = $pageIndex.' ['.implode(' ', $parents).']';
             $objects[$contentId] = '<< /Length '.strlen($stream)." >>\nstream\n{$stream}endstream";
         }
 
+        $paragraphRefs = [];
+        foreach ($parts as $id => $fragments) {
+            $paragraphRefs[] = "{$id} 0 R";
+            $objects[$id] = '<< /Type /StructElem /S /P /P 5 0 R /K ['.implode(' ', $fragments).'] >>';
+        }
         $objects[2] = '<< /Type /Pages /Count '.count($kids).' /Kids ['.implode(' ', $kids).']'
             ." /MediaBox {$mediaBox} /Resources << /Font << /F1 3 0 R >> >> >>";
+        $objects[5] = '<< /Type /StructElem /S /Document /P 4 0 R /K ['.implode(' ', $paragraphRefs).'] >>';
+        $objects[6] = '<< /Nums ['.implode(' ', $parentTree).'] >>';
 
         return self::serialize($objects);
+    }
+
+    private static function documentLanguage(?string $language): string
+    {
+        if ($language === null || $language === '') {
+            return '';
+        }
+        if (!preg_match('/\A(?:[a-z]{2,8}|[ix]-[a-z0-9]{1,8})(?:-[a-z0-9]{1,8})*\z/i', $language)) {
+            throw new InvalidArgumentException('Invalid document language.');
+        }
+
+        return " /Lang ({$language})";
+    }
+
+    private static function paragraphs(iterable $page): array
+    {
+        $paragraphs = [];
+        foreach ($page as $line) {
+            $paragraphs[$line->paragraph][] = $line;
+        }
+
+        return $paragraphs;
     }
 
     private static function drawLine(TextLine $line, Paper $paper): string
@@ -47,7 +99,7 @@ final class PdfWriter
             $line->fontSizePx * self::POINTS_PER_PX,
             $line->leftPx * self::POINTS_PER_PX,
             ($paper->heightPx - $line->baselinePx) * self::POINTS_PER_PX,
-            bin2hex($line->text),
+            bin2hex($line->text.($line->spaceAfter ? ' ' : '')),
         );
     }
 

@@ -11,5 +11,7 @@ final readonly class TextLine
         public int $leftPx,
         public int $baselinePx,
         public int $fontSizePx,
+        public int $paragraph = 0,
+        public bool $spaceAfter = false,
     ) {}
 }

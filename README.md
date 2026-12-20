@@ -4,7 +4,9 @@
 
 The first version wraps printable ASCII text in Courier on US Letter pages. It supports plain text, `<p>`, `<div>`, `<span>` and `<br>`. You can apply `break-before: page` as an inline style on `<p>` and `<div>`.
 
-Galley rejects unsupported markup and styles. It doesn't load external resources.
+Galley uses one PDF tag per paragraph, even when the paragraph spans several pages. To set the PDF's document language, use the `lang` attribute on the root element, for example `<html lang="en-GB">`.
+
+Galley rejects unsupported elements, attributes and styles before rendering. It doesn't load external resources.
 
 ## Try it locally
 
