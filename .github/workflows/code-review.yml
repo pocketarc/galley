@@ -1,0 +1,32 @@
+name: Code Review
+
+on:
+    pull_request_target:
+        types: [opened, synchronize, ready_for_review, reopened]
+    workflow_dispatch:
+        inputs:
+            pr:
+                description: Pull request number
+                required: true
+                type: string
+
+permissions: {}
+
+jobs:
+    review:
+        if: >-
+            (github.event_name == 'workflow_dispatch' && github.ref_name == github.event.repository.default_branch) ||
+            (github.event_name == 'pull_request_target' &&
+            github.event.pull_request.head.repo.full_name == github.repository &&
+            !github.event.pull_request.draft)
+        uses: solmyrhq/actions/.github/workflows/codex-review.yml@f4288a77f248ee0bec27d8370bffdee1f6a60009
+        permissions:
+            contents: write
+            pull-requests: write
+        with:
+            pr: ${{ inputs.pr }}
+            guide: .github/review-guide.md
+        secrets:
+            CLIPROXY_API_KEY: ${{ secrets.CLIPROXY_API_KEY }}
+            CLIPROXY_BASE_URL: ${{ secrets.CLIPROXY_BASE_URL }}
+            CODE_REVIEW_TS_OAUTH_SECRET: ${{ secrets.CODE_REVIEW_TS_OAUTH_SECRET }}
