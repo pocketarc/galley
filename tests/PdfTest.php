@@ -32,8 +32,9 @@ final class PdfTest extends TestCase
 
     public function testCrossReferenceOffsetsPointToTheObjectsInAMultipageDocument(): void
     {
-        $pdf = Pdf::html('First<div style="break-before:page">Second</div>')->output();
+        $pdf = Pdf::html('<title>0</title>First<div style="break-before:page">Second</div>')->output();
 
+        self::assertStringContainsString('/Title <30>', $pdf);
         self::assertStringContainsString('/Type /Pages /Count 2 ', $pdf);
         self::assertSame(2, substr_count($pdf, '/Type /Page '));
         $offset = strpos($pdf, "xref\n");
@@ -66,6 +67,38 @@ final class PdfTest extends TestCase
         self::assertMatchesRegularExpression('~/Type /Catalog [^\n]*?/Lang \(en-GB\)~', $pdf);
         self::assertStringNotContainsString('/Lang', Pdf::html('<html lang=""><p>Hello</p>')->output());
         self::assertStringNotContainsString('/Lang', Pdf::html('Hello')->output());
+    }
+
+    public function testTheDocumentTitleGoesInTheInfoDictionaryAndNotOnThePage(): void
+    {
+        $html = "<html lang=en><title>  Sales &amp;\n  costs (Q1) \\ &lt;Q2&gt; </title>"
+            .'<title>Other title</title><p>Revenue report</p></html>';
+        $pdf = Pdf::html($html)->output();
+        $title = bin2hex('Sales & costs (Q1) \\ <Q2>');
+
+        self::assertMatchesRegularExpression('~/Type /Catalog [^\n]*/ViewerPreferences << /DisplayDocTitle true >>~', $pdf);
+        self::assertStringContainsString('/Lang (en)', $pdf);
+        self::assertSame(1, preg_match('~trailer\n<< [^\n]*/Info (\d+) 0 R~', $pdf, $info));
+        self::assertStringContainsString("\n{$info[1]} 0 obj\n<< /Title <{$title}> >>\nendobj", $pdf);
+        preg_match_all('~<([a-f0-9]+)> Tj~', $pdf, $lines);
+        self::assertSame([bin2hex('Revenue report')], $lines[1]);
+    }
+
+    public function testUnicodeTitlesUseUtf16BigEndianWithAByteOrderMark(): void
+    {
+        $pdf = Pdf::html('<title>Caf&eacute; &#x1f331;</title><p>Report</p>')->output();
+
+        self::assertStringContainsString('/Title <feff00430061006600e90020d83cdf31>', $pdf);
+    }
+
+    public function testBlankAndMissingTitlesOmitTitleMetadataAndViewerPreferences(): void
+    {
+        $pdf = Pdf::html('<p>Report</p>')->output();
+
+        self::assertStringNotContainsString('/Info ', $pdf);
+        self::assertStringNotContainsString('/Title ', $pdf);
+        self::assertStringNotContainsString('/ViewerPreferences', $pdf);
+        self::assertSame($pdf, Pdf::html("<title> \t\n\f\r </title><p>Report</p>")->output());
     }
 
     public function testOneParagraphCanHaveMarkedContentOnTwoPages(): void

@@ -6,23 +6,33 @@ namespace PocketArc\Galley;
 
 use InvalidArgumentException;
 use PocketArc\Galley\Layout\TextLine;
+use RuntimeException;
 
 final class PdfWriter
 {
     private const float POINTS_PER_PX = 72 / 96;
 
-    public static function write(iterable $pages, Paper $paper, ?string $language = null): string
+    public static function write(iterable $pages, Paper $paper, ?string $language = null, string $title = ''): string
     {
         $lang = self::documentLanguage($language);
         $mediaBox = sprintf('[0 0 %.2F %.2F]', $paper->widthPx * self::POINTS_PER_PX, $paper->heightPx * self::POINTS_PER_PX);
         $objects = [
-            1 => "<< /Type /Catalog /Pages 2 0 R{$lang} /MarkInfo << /Marked true >> /StructTreeRoot 4 0 R >>",
+            1 => '',
             2 => '',
             3 => '<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>',
             4 => '<< /Type /StructTreeRoot /K 5 0 R /ParentTree 6 0 R >>',
             5 => '',
             6 => '',
         ];
+
+        $infoId = null;
+        $preferences = '';
+        if ($title !== '') {
+            $objects[] = '<< /Title <'.self::encodeTitle($title).'> >>';
+            $infoId = count($objects);
+            $preferences = ' /ViewerPreferences << /DisplayDocTitle true >>';
+        }
+        $objects[1] = "<< /Type /Catalog /Pages 2 0 R{$lang}{$preferences} /MarkInfo << /Marked true >> /StructTreeRoot 4 0 R >>";
 
         $kids = [];
         $parentTree = [];
@@ -67,7 +77,20 @@ final class PdfWriter
         $objects[5] = '<< /Type /StructElem /S /Document /P 4 0 R /K ['.implode(' ', $paragraphRefs).'] >>';
         $objects[6] = '<< /Nums ['.implode(' ', $parentTree).'] >>';
 
-        return self::serialize($objects);
+        return self::serialize($objects, $infoId);
+    }
+
+    private static function encodeTitle(string $title): string
+    {
+        if (!preg_match('/[^\x20-\x7e]/', $title)) {
+            return bin2hex($title);
+        }
+
+        if (!function_exists('mb_convert_encoding')) {
+            throw new RuntimeException('Enable the PHP mbstring extension to encode PDF titles that contain non-ASCII characters.');
+        }
+
+        return 'feff'.bin2hex(mb_convert_encoding($title, 'UTF-16BE', 'UTF-8'));
     }
 
     private static function documentLanguage(?string $language): string
@@ -103,7 +126,7 @@ final class PdfWriter
         );
     }
 
-    private static function serialize(array $objects): string
+    private static function serialize(array $objects, ?int $infoId): string
     {
         $pdf = "%PDF-1.4\n";
         $size = count($objects) + 1;
@@ -114,7 +137,8 @@ final class PdfWriter
         }
 
         $offset = strlen($pdf);
+        $info = $infoId === null ? '' : " /Info {$infoId} 0 R";
 
-        return $pdf.$xref."trailer\n<< /Size {$size} /Root 1 0 R >>\nstartxref\n{$offset}\n%%EOF\n";
+        return $pdf.$xref."trailer\n<< /Size {$size} /Root 1 0 R{$info} >>\nstartxref\n{$offset}\n%%EOF\n";
     }
 }

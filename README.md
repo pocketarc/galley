@@ -6,6 +6,8 @@ The first version wraps printable ASCII text in Courier on US Letter pages. It s
 
 Galley uses one PDF tag per paragraph, even when the paragraph spans several pages. To set the PDF's document language, use the `lang` attribute on the root element, for example `<html lang="en-GB">`.
 
+Galley uses the text of the HTML `<title>` element as the PDF document title and sets a viewer preference to show it in place of the file name. Install the PHP `mbstring` extension if your titles contain non-ASCII characters.
+
 Galley rejects unsupported elements, attributes and styles before rendering. It doesn't load external resources.
 
 ## Try it locally

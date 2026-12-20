@@ -13,14 +13,18 @@ use IteratorAggregate;
 
 final readonly class Flow implements IteratorAggregate
 {
-    private function __construct(private HTMLDocument $document, public ?string $language) {}
+    private function __construct(
+        private HTMLDocument $document,
+        public ?string $language,
+        public string $title,
+    ) {}
 
     public static function read(string $html): self
     {
         Markup::validate($html);
         $document = HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8');
 
-        return new self($document, $document->documentElement?->getAttribute('lang'));
+        return new self($document, $document->documentElement?->getAttribute('lang'), $document->title);
     }
 
     public function getIterator(): Generator
