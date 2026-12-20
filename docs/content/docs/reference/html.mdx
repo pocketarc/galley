@@ -1,0 +1,48 @@
+---
+title: HTML and CSS
+description: Galley accepts plain text, HTML fragments and documents that use a small set of elements and attributes.
+docType: reference
+audience: developers checking whether a template will render
+sources:
+  - src/Html/Markup.php
+  - src/Html/Flow.php
+  - src/Layout/TextLayout.php
+  - src/PdfWriter.php
+  - tests/PdfTest.php
+  - tests/TextLayoutTest.php
+---
+
+## Text
+
+Galley parses the input as UTF-8. Printable page text is limited to ASCII from space through `~` (U+0020 to U+007E). The limit applies **after** HTML character references expand. `&amp;` prints `&`, but `&eacute;` and `&nbsp;` produce characters outside the range.
+
+Spaces, tabs, line feeds, carriage returns and form feeds collapse to a single space within a line of text. Leading and trailing whitespace around a block or explicit line break disappears. Use `<br>` for a line break. Two consecutive `<br>` elements between words leave a blank line.
+
+## Elements and attributes
+
+Every supported element also accepts `id`, `class`, `title` and `data-*`. These attributes do not affect layout or set the PDF title. Galley accepts `<!doctype html>` and ordinary HTML comments.
+
+| Element | Additional attributes | Effect |
+| --- | --- | --- |
+| `<html>` | `lang` | Sets the default document language. |
+| `<head>`, `<body>` | None | Group metadata and page content. |
+| `<title>` | None | Supplies the PDF title, not visible page text. |
+| `<meta>` | `charset`, `name`, `content` | Prints nothing. The input encoding remains UTF-8. |
+| `<link>` | `rel`, `href` | Only `rel="match"` and `rel="mismatch"` are accepted. Proof uses these links. The renderer does not fetch them. |
+| `<p>`, `<div>` | `style` | Start and end a block. Empty blocks do not add a line. |
+| `<span>` | None | Continues the surrounding text without inserting a space. |
+| `<br>` | None | Ends the current line. |
+
+## Inline CSS
+
+The only supported declaration is `break-before: page` on `<p>` or `<div>`. Capitalization, whitespace around the colon and a final semicolon are optional. An empty style has no effect. See [Start a section on a new page](/how-to/page-breaks/).
+
+## Document metadata
+
+The first `<title>` supplies the document title. Galley omits the title and the viewer preference to display it if that title is missing or blank. A non-ASCII title needs `mbstring`, even though the page text must still be ASCII.
+
+Missing or empty `lang` omits the PDF language. Galley accepts a primary tag of two to eight ASCII letters, or `i` or `x` followed by a subtag. Each subtag consists of a hyphen and one to eight ASCII letters or digits. For example, `en-GB` is accepted and `en_GB` is rejected. Galley checks the shape, not a registry of languages. See [Set the PDF title and language](/how-to/metadata/).
+
+## Rejected input
+
+`Pdf::html()` throws `InvalidArgumentException` for unsupported elements, duplicate or unsupported attributes, unsupported styles, invalid document languages and unsupported page text. Examples include `<img>`, `<table>`, `<p hidden>`, `<p align="right">` and `<style>`. Galley checks the original markup before parsing so that even a stray `<td>` cannot disappear silently.

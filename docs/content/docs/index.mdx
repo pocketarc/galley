@@ -1,0 +1,24 @@
+---
+title: HTML to PDF in PHP
+description: Galley turns a string of HTML into a PDF in the PHP process that handles your request. It needs no browser, shell access or rendering service.
+docType: overview
+audience: PHP developers
+sources:
+  - composer.json
+  - src/Pdf.php
+  - src/Html/Flow.php
+---
+
+```php
+use PocketArc\Galley\Pdf;
+
+Pdf::html('<p>Order 1042</p><p>Two copies of The Tempest</p>')
+    ->save('order.pdf');
+```
+
+Galley is experimental. It prints ASCII text in Courier, wraps lines and adds pages as needed. Check [which HTML and CSS Galley accepts](/reference/html/) before using an existing template. A table or an image, for example, will stop the render.
+
+1. [Tutorials](/tutorials/) Make a bookshop packing slip, then fit it to a smaller sheet.
+2. [How-to guides](/how-to/) Start a new page, set a document title or add a visual test.
+3. [Reference](/reference/) Look up PHP signatures, paper dimensions, HTML attributes and errors.
+4. [Explanation](/explanation/) Follow a paragraph across a page break and see what a visual comparison can miss.

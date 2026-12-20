@@ -1,0 +1,47 @@
+---
+title: Fit the slip to a smaller sheet
+description: Give the four lines on your packing slip exactly enough room, then add a fifth line.
+docType: tutorial
+audience: readers who have made their first PDF
+sources:
+  - src/Paper.php
+  - src/Layout/TextLayout.php
+  - src/PdfWriter.php
+  - tests/TextLayoutTest.php
+---
+
+## Print on a 3 by 1.5 inch sheet
+
+Open `slip.php` from [the first exercise](/tutorials/first-pdf/). Replace its contents with the following code. The new file name keeps the original PDF intact.
+
+```php title="slip.php"
+<?php
+
+use PocketArc\Galley\Paper;
+use PocketArc\Galley\Pdf;
+
+require __DIR__.'/vendor/autoload.php';
+
+$paper = new Paper(widthPx: 288, heightPx: 144, marginPx: 32);
+$html = '<p>Order 1042</p>'
+    .'<p>The Tempest<br>Twelfth Night<br>King Lear</p>';
+
+Pdf::html($html, $paper)->save(__DIR__.'/small.pdf');
+```
+
+Run `php slip.php` and open `small.pdf`. All four lines should still fit on one page. Check the page size in your reader's document properties. At 96 pixels per inch, 288 by 144 pixels gives you 3 by 1.5 inches.
+
+## Add one more book
+
+The top and bottom margins take 64 pixels out of the height. That leaves 80 pixels, or four 20-pixel lines. Where will the next book go?
+
+Replace the `$html` assignment with:
+
+```php
+$html = '<p>Order 1042</p>'
+    .'<p>The Tempest<br>Twelfth Night<br>King Lear<br>Macbeth</p>';
+```
+
+Run `php slip.php` again and reopen `small.pdf`. The first page should look the same. Page two should contain only `Macbeth`, aligned with the order number on page one.
+
+The fourth book still belongs to the same paragraph as the other three. [How paragraphs cross pages](/explanation/pagination/) explains how Galley records that in the PDF.

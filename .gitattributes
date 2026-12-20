@@ -4,6 +4,7 @@
 /.gitattributes export-ignore
 /.github export-ignore
 /.gitignore export-ignore
+/docs export-ignore
 /proof export-ignore
 /tests export-ignore
 /phpstan.neon export-ignore

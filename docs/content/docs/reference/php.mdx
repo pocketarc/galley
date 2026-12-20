@@ -1,0 +1,48 @@
+---
+title: PHP API and paper sizes
+description: The public entry points are Pdf and Paper in the PocketArc\Galley namespace.
+docType: reference
+audience: PHP developers rendering and saving documents
+sources:
+  - composer.json
+  - src/Pdf.php
+  - src/Paper.php
+  - src/Layout/TextLayout.php
+  - src/PdfWriter.php
+  - tests/PdfTest.php
+  - tests/TextLayoutTest.php
+---
+
+## Runtime requirements
+
+Galley requires PHP `^8.4` and `ext-dom`. Titles with non-ASCII characters also require `ext-mbstring`. The PHP renderer does not need Poppler. The [visual test runner](/how-to/visual-test/) does.
+
+## Pdf
+
+`Pdf::html(string $html, Paper $paper = new Paper()): self` parses the [HTML input](/reference/html/), lays out all pages and returns a `Pdf` containing the complete PDF 1.4 document. Empty input produces one blank page.
+
+`$pdf->output(): string` returns the binary PDF bytes. It does not print them or set HTTP headers.
+
+`$pdf->save(string $path): void` writes those same bytes with `file_put_contents`. An existing file at that path is overwritten. The method does not create parent directories.
+
+## Paper
+
+`new Paper(int $widthPx = 816, int $heightPx = 1056, int $marginPx = 48)` sets the size for every page. The three properties are public and read-only. The dimensions include the margins.
+
+| Parameter | Default | Physical size |
+| --- | ---: | ---: |
+| `widthPx` | 816 | 8.5 inches |
+| `heightPx` | 1056 | 11 inches |
+| `marginPx` | 48 | 0.5 inches on each edge |
+
+Galley uses 96 pixels per inch and writes 72 PDF points per inch. The default US Letter page has room for 75 Courier characters per line and 48 lines per page. See [how Galley calculates the available space](/explanation/pagination/#counting-lines).
+
+## Exceptions
+
+| Operation | Exception | Condition |
+| --- | --- | --- |
+| `new Paper(...)` | `InvalidArgumentException` | The margin is negative or the margins leave no width or height. |
+| `Pdf::html(...)` | `InvalidArgumentException` | The remaining width is less than 10 pixels or the remaining height is less than 20 pixels. |
+| `Pdf::html(...)` | `InvalidArgumentException` | Galley rejects markup, an attribute, a style, a language tag or a character in the page text. |
+| `Pdf::html(...)` | `RuntimeException` | The title needs non-ASCII encoding and `mb_convert_encoding` is unavailable. |
+| `$pdf->save(...)` | `RuntimeException` | The write returns `false` or a byte count smaller than the PDF. PHP may also emit a warning. |

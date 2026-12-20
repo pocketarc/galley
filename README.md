@@ -41,3 +41,7 @@ Proof reads local files that match `proof/fixtures/*-print.html`. Link each fixt
 Proof compares the page counts and the images of each page at 96 dpi. It uses 5 by 3 inch pages with half-inch margins.
 
 We wrote these tests for Galley. The results are not an upstream Web Platform Tests (WPT) score.
+
+## Documentation
+
+[Build the documentation site locally](docs/README.md). You can generate PDFs with Galley without installing Node.js.

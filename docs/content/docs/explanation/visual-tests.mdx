@@ -1,0 +1,29 @@
+---
+title: What a visual test proves
+description: Proof compares the pages that two HTML inputs produce. The choice of reference determines which mistakes the comparison can detect.
+docType: explanation
+audience: contributors deciding how to test a rendering change
+sources:
+  - proof/Reftest.php
+  - proof/Rasterizer.php
+  - proof/fixtures/pagination-print.html
+  - proof/fixtures/pagination-ref.html
+  - tests/TextLayoutTest.php
+  - tests/PdfTest.php
+---
+
+## Two ways to put the tenth line on page two
+
+The pagination fixture contains ten paragraphs. Proof uses a sheet 288 pixels high with 48-pixel margins. Nine 20-pixel lines fit in the remaining 192 pixels. The tenth paragraph should move to page two automatically.
+
+The reference describes that same result differently. It uses `<br>` between the first nine lines and an explicit page break before the tenth. If the automatic break happens one line too late, the two documents will disagree.
+
+## What counts as a match
+
+Galley renders both documents. Poppler's `pdftoppm` turns every page into a 480 by 288 pixel image at 96 dpi. Proof compares the page counts and the pixels on corresponding pages. A difference on the last page matters just as much as a difference on the first.
+
+## What can slip through
+
+Suppose Galley shifts every line down by two pixels in both files. The images can still match. A layout test that asserts the first baseline is 14 pixels below the top margin catches that error. A PDF structure test can also catch a missing paragraph tag that changes no pixels at all.
+
+That is why the [visual fixtures](/how-to/visual-test/) complement the layout and PDF tests. They compare two ways of expressing a result in Galley. They don't establish agreement with a browser or give a Web Platform Tests score.

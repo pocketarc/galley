@@ -1,0 +1,62 @@
+---
+title: Make your first PDF
+description: Print a packing slip for an order of three books and check the result in a PDF reader.
+docType: tutorial
+audience: developers with a local checkout of Galley
+sources:
+  - composer.json
+  - src/Pdf.php
+  - src/Paper.php
+  - src/Html/Flow.php
+  - tests/PdfTest.php
+---
+
+## Prepare the checkout
+
+Use Composer and PHP 8.4 or later with the DOM extension. This exercise uses a development checkout, so Composer also installs PHPUnit. If Composer reports a missing extension such as `mbstring` or `xmlwriter`, enable it for the PHP interpreter you use at the command line.
+
+From the directory that contains Galley's `composer.json`, run:
+
+```sh
+composer install
+```
+
+Composer creates `vendor/autoload.php`. The script below loads Galley through that file. Check that you can create `slip.php` and `slip.pdf` here without overwriting files you need.
+
+## Write the slip
+
+Create `slip.php` next to `composer.json`:
+
+```php title="slip.php"
+<?php
+
+use PocketArc\Galley\Pdf;
+
+require __DIR__.'/vendor/autoload.php';
+
+$html = '<p>Order 1042</p>'
+    .'<p>The Tempest<br>Twelfth Night<br>King Lear</p>';
+
+Pdf::html($html)->save(__DIR__.'/slip.pdf');
+```
+
+Run the script from the same directory:
+
+```sh
+php slip.php
+```
+
+## Check the page
+
+Open `slip.pdf`. You should see one US Letter page with these four lines near the top left:
+
+```text
+Order 1042
+The Tempest
+Twelfth Night
+King Lear
+```
+
+The order number occupies its own paragraph. Each `<br>` starts a line inside the second paragraph. There is no blank line between the number and the first book.
+
+Keep `slip.php` for the [smaller sheet exercise](/tutorials/small-paper/).
