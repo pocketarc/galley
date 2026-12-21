@@ -10,13 +10,17 @@ use Dom\Text;
 use Generator;
 use InvalidArgumentException;
 use IteratorAggregate;
+use PocketArc\Galley\Css\Stylesheet;
+use PocketArc\Galley\Paper;
 
 final readonly class Flow implements IteratorAggregate
 {
     private function __construct(
         private HTMLDocument $document,
+        private Stylesheet $styles,
         public ?string $language,
         public string $title,
+        public ?string $background,
     ) {}
 
     public static function read(string $html): self
@@ -24,15 +28,24 @@ final readonly class Flow implements IteratorAggregate
         Markup::validate($html);
         $document = HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8');
 
-        return new self($document, $document->documentElement?->getAttribute('lang'), $document->title);
+        $styles = new Stylesheet($document);
+        $body = $document->body === null ? [] : $styles->properties($document->body);
+
+        return new self($document, $styles, $document->documentElement?->getAttribute('lang'), $document->title,
+            $body['background-color'] ?? null);
+    }
+
+    public function paper(Paper $defaults): Paper
+    {
+        return $this->styles->paper($defaults);
     }
 
     public function getIterator(): Generator
     {
-        yield from self::children($this->document);
+        yield from $this->children($this->document);
     }
 
-    private static function children(HTMLDocument|Element $parent): Generator
+    private function children(HTMLDocument|Element $parent): Generator
     {
         foreach ($parent->childNodes as $node) {
             if ($node instanceof Text) {
@@ -49,23 +62,15 @@ final readonly class Flow implements IteratorAggregate
             }
 
             $tag = $node->localName;
-            $block = $tag === 'p' || $tag === 'div';
-            $style = trim($node->getAttribute('style') ?? '');
-            if ($style !== '' && (!$block || !preg_match('/^break-before\s*:\s*page\s*;?$/i', $style))) {
-                throw new InvalidArgumentException("Unsupported CSS style: {$style}.");
-            }
-
-            if ($block) {
-                yield $style === '' ? BreakType::Block : BreakType::Page;
-                yield from self::children($node);
-                yield BreakType::Block;
+            if (in_array($tag, ['body', 'p', 'div'], true)) {
+                yield new Block($this->styles->properties($node), $this->children($node));
             } elseif ($tag === 'br') {
                 yield BreakType::Line;
-            } elseif (in_array($tag, ['html', 'head', 'body', 'span'], true)) {
-                yield from self::children($node);
-            } elseif ($tag === 'link' && in_array($node->getAttribute('rel'), ['match', 'mismatch'], true)) {
+            } elseif (in_array($tag, ['html', 'head', 'span'], true)) {
+                yield from $this->children($node);
+            } elseif ($tag === 'link' && in_array($node->getAttribute('rel'), ['match', 'mismatch', 'author', 'help'], true)) {
                 continue;
-            } elseif ($tag !== 'title' && $tag !== 'meta') {
+            } elseif (!in_array($tag, ['title', 'meta', 'style'], true)) {
                 throw new InvalidArgumentException("Unsupported HTML element: <{$tag}>.");
             }
         }

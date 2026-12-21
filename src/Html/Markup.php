@@ -12,9 +12,10 @@ final class Markup
         'html' => ['lang'],
         'head' => [],
         'title' => [],
+        'style' => [],
         'meta' => ['charset', 'name', 'content'],
         'link' => ['rel', 'href'],
-        'body' => [],
+        'body' => ['style'],
         'p' => ['style'],
         'div' => ['style'],
         'span' => [],
@@ -74,11 +75,11 @@ final class Markup
             }
             $offset += strlen($end[0]);
 
-            if (!$closing && $tag === 'title') {
-                if (!preg_match('~</title(?=[ \t\n\f\r/>])~i', $html, $title, PREG_OFFSET_CAPTURE, $offset)) {
+            if (!$closing && ($tag === 'title' || $tag === 'style')) {
+                if (!preg_match("~</{$tag}(?=[ \t\n\f\r/>])~i", $html, $endTag, PREG_OFFSET_CAPTURE, $offset)) {
                     throw new InvalidArgumentException('Invalid HTML markup.');
                 }
-                $offset = $title[0][1];
+                $offset = $endTag[0][1];
             }
         }
     }

@@ -6,7 +6,5 @@ namespace PocketArc\Galley\Html;
 
 enum BreakType
 {
-    case Block;
     case Line;
-    case Page;
 }

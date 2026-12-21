@@ -1,0 +1,123 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PocketArc\Galley\Css;
+
+use Dom\Element;
+use Dom\HTMLDocument;
+use InvalidArgumentException;
+use PocketArc\Galley\Paper;
+use SplObjectStorage;
+
+final class Stylesheet
+{
+    private array $page = [];
+    private SplObjectStorage $styles;
+
+    public function __construct(HTMLDocument $document)
+    {
+        $this->styles = new SplObjectStorage();
+        foreach ($document->querySelectorAll('style') as $style) {
+            $this->read($document, self::withoutComments($style->textContent));
+        }
+        foreach ($document->querySelectorAll('[style]') as $element) {
+            $css = self::withoutComments($element->getAttribute('style') ?? '');
+            $this->apply($element, Declarations::parse($css), [1, 0, 0, 0]);
+        }
+    }
+
+    public function paper(Paper $defaults): Paper
+    {
+        [$width, $height] = $this->page['size'][1] ?? [$defaults->widthPx, $defaults->heightPx];
+
+        return new Paper($width, $height, $this->page['margin'][1] ?? $defaults->marginPx);
+    }
+
+    public function properties(Element $element): array
+    {
+        return array_map(static fn (array $entry) => $entry[1], $this->styles[$element] ?? []);
+    }
+
+    private static function withoutComments(string $css): string
+    {
+        $clean = preg_replace_callback('~(?:/\*.*?\*/)+~s', static function (array $match) use ($css): string {
+            [$comment, $start] = $match[0];
+            $before = $start > 0 ? $css[$start - 1] : '';
+            $after = $css[$start + strlen($comment)] ?? '';
+
+            return $before === '.' || $before === ':' || $after === '.' || $after === '#' ? '' : ' ';
+        }, $css, flags: PREG_OFFSET_CAPTURE);
+        if ($clean === null || str_contains($clean, "\v")) {
+            throw new InvalidArgumentException('Invalid CSS rule.');
+        }
+
+        return trim(str_replace("\f", " ", $clean));
+    }
+
+    private function read(HTMLDocument $document, string $css): void
+    {
+        $offset = 0;
+        while ($offset < strlen($css)) {
+            if (!preg_match('/([^{}]+)\{([^{}]*)\}\s*/A', $css, $rule, 0, $offset)) {
+                throw new InvalidArgumentException('Invalid CSS rule.');
+            }
+            $offset += strlen($rule[0]);
+            $prelude = trim($rule[1]);
+            if (strtolower($prelude) === '@page') {
+                self::cascade($this->page, Declarations::parse($rule[2], page: true), []);
+                continue;
+            }
+
+            $declarations = Declarations::parse($rule[2]);
+            foreach (explode(',', $prelude) as $selector) {
+                $selector = trim($selector);
+                $specificity = self::specificity($selector);
+                foreach ($document->querySelectorAll($selector) as $element) {
+                    $this->apply($element, $declarations, $specificity);
+                }
+            }
+        }
+    }
+
+    private static function specificity(string $selector): array
+    {
+        if (strtolower($selector) === ':root') {
+            return [0, 0, 1, 0];
+        }
+        if ($selector === '' || !preg_match('/\A(html|body|p|div)?(?:[.#][a-z_][a-z0-9_-]*)*\z/i', $selector, $parts)) {
+            throw new InvalidArgumentException("Unsupported CSS selector: {$selector}.");
+        }
+
+        return [0, substr_count($selector, '#'), substr_count($selector, '.'), isset($parts[1]) ? 1 : 0];
+    }
+
+    private function apply(Element $element, array $declarations, array $specificity): void
+    {
+        $tag = $element->localName;
+        foreach ($declarations as [$property]) {
+            $supported = match ($property) {
+                'print-color-adjust' => $tag === 'html',
+                'background-color' => $tag === 'body',
+                default => in_array($tag, ['body', 'p', 'div'], true),
+            };
+            if (!$supported) {
+                throw new InvalidArgumentException("Unsupported CSS property on <{$tag}>: {$property}.");
+            }
+        }
+
+        $properties = $this->styles[$element] ?? [];
+        self::cascade($properties, $declarations, $specificity);
+        $this->styles[$element] = $properties;
+    }
+
+    private static function cascade(array &$properties, array $declarations, array $specificity): void
+    {
+        foreach ($declarations as [$property, $value, $important]) {
+            $rank = [$important, ...$specificity];
+            if (!isset($properties[$property]) || $rank >= $properties[$property][0]) {
+                $properties[$property] = [$rank, $value];
+            }
+        }
+    }
+}

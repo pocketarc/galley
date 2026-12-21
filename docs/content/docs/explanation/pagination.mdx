@@ -4,10 +4,13 @@ description: A page break changes where a line prints. It need not change which 
 docType: explanation
 audience: developers investigating line breaks and tagged text
 sources:
+  - src/Css/Stylesheet.php
+  - src/Html/Block.php
   - src/Html/Flow.php
   - src/Layout/TextLayout.php
   - src/Layout/TextLine.php
   - src/PdfWriter.php
+  - tests/CssTest.php
   - tests/TextLayoutTest.php
   - tests/PdfTest.php
 ---
@@ -20,11 +23,19 @@ The layout starts with the [paper size](/reference/php/#paper) and subtracts the
 
 The small sheet has 224 by 80 pixels left after the margins. That gives it 23 columns and four rows. A word that fits on a fresh line moves there intact. A word wider than the entire line splits. An inline `<span>` does not change the calculation, even in the middle of a word.
 
+Now suppose the list has `padding: 0 16px`. The 32 pixels of horizontal padding leave 192 pixels, or 20 columns. A title that took 23 columns can now take two rows. That extra row can push a later title onto the next sheet, even though no one changed the paper size or asked for a break. A nested block starts with its parent's content width. When the list ends, the next paragraph has all 23 columns again.
+
 ## Waiting for the next line
 
 Galley doesn't start a new page as soon as it fills the last row. It waits until it has another line to place. With three books, the slip ends exactly on row four. There is no second sheet. With four books, the fifth line starts a new sheet.
 
-An explicit [page break](/how-to/page-breaks/) also waits for a line. This is why a break on a final empty block doesn't add a trailing sheet.
+An explicit [page break](/how-to/page-breaks/) waits until something needs space. A break after the last title has nothing to move. A break after one paragraph and another before the next move the second paragraph only once.
+
+## When an empty block needs a page
+
+An empty `<div>` normally takes no space. Give it `min-height: 10px` and it needs ten pixels even though it has no text. After the order number and three titles have filled the sheet's four rows, that block needs a second sheet. A PDF reader may show a page with no text, but removing it would lose part of the layout.
+
+Galley checks that a block's reserved height fits before placing it. If the space left is too short, the block starts on the next page. A minimum height lets the contents grow beyond that reservation. A fixed height does not: Galley reports an error rather than cutting off the rest of a title.
 
 ## Keeping the paragraph together in the PDF
 
