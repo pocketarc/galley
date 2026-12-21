@@ -1,13 +1,18 @@
 ---
 title: HTML and CSS
-description: Galley accepts plain text, HTML fragments and documents that use a small set of elements and attributes.
+description: Supported elements, attributes, selectors and CSS properties for page and block layout.
 docType: reference
 audience: developers checking whether a template will render
 sources:
+  - src/Css/Stylesheet.php
+  - src/Css/Declarations.php
+  - src/Html/Block.php
   - src/Html/Markup.php
   - src/Html/Flow.php
   - src/Layout/TextLayout.php
+  - src/Pdf.php
   - src/PdfWriter.php
+  - tests/CssTest.php
   - tests/PdfTest.php
   - tests/TextLayoutTest.php
 ---
@@ -20,22 +25,67 @@ Spaces, tabs, line feeds, carriage returns and form feeds collapse to a single s
 
 ## Elements and attributes
 
-Every supported element also accepts `id`, `class`, `title` and `data-*`. These attributes do not affect layout or set the PDF title. Galley accepts `<!doctype html>` and ordinary HTML comments.
+Every supported element also accepts `id`, `class`, `title` and `data-*`. A stylesheet can select elements by `id` or `class`. The `title` attribute does not set the PDF title. Galley accepts `<!doctype html>` and ordinary HTML comments.
 
 | Element | Additional attributes | Effect |
 | --- | --- | --- |
 | `<html>` | `lang` | Sets the default document language. |
-| `<head>`, `<body>` | None | Group metadata and page content. |
+| `<head>` | None | Groups document metadata. |
+| `<body>` | `style` | Contains the page content. Its background covers the printable area of every page. |
 | `<title>` | None | Supplies the PDF title, not visible page text. |
+| `<style>` | None | Supplies CSS rules for the whole document. |
 | `<meta>` | `charset`, `name`, `content` | Prints nothing. The input encoding remains UTF-8. |
-| `<link>` | `rel`, `href` | Only `rel="match"` and `rel="mismatch"` are accepted. Proof uses these links. The renderer does not fetch them. |
-| `<p>`, `<div>` | `style` | Start and end a block. Empty blocks do not add a line. |
+| `<link>` | `rel`, `href` | Accepts `author`, `help`, `match` or `mismatch` as `rel`. Proof uses the last two. The renderer follows no links. |
+| `<p>`, `<div>` | `style` | Start and end a block. An empty block can reserve space without adding a line. |
 | `<span>` | None | Continues the surrounding text without inserting a space. |
 | `<br>` | None | Ends the current line. |
 
-## Inline CSS
+## CSS rules
 
-The only supported declaration is `break-before: page` on `<p>` or `<div>`. Capitalization, whitespace around the colon and a final semicolon are optional. An empty style has no effect. See [Start a section on a new page](/how-to/page-breaks/).
+`<style>` accepts `@page` rules and rules with one selector or a comma-separated list. A `style` attribute accepts declarations only. An empty declaration list has no effect.
+
+```html
+<style>
+  @page { size: 288px 144px; margin: 32px }
+  p.note, #total { padding-left: 12px }
+  .returns { break-before: page }
+</style>
+<p class="note">Order 1042</p>
+<p id="total">Total: $18</p>
+<div class="returns">Returns</div>
+```
+
+Selectors can combine a type (`html`, `body`, `p` or `div`) with classes and IDs, as in `p.note#total`. The type is optional. Class and ID names start with an ASCII letter or underscore and can also contain digits and hyphens after the first character. `:root` selects the `html` element and must stand alone. Combinators such as the space in `div p` are unsupported.
+
+Galley chooses a value for each property separately. `!important` beats a normal declaration. At equal importance, inline styles beat selectors. Among selectors, Galley compares the number of IDs first, then classes (including `:root`), then types. The last declaration wins a tie, even if it appears in a later `<style>` element after the text it affects.
+
+## Page size and margins
+
+Lengths are nonnegative whole numbers up to `19200px`. Zero can also be written as `0`. The following declarations apply only inside `@page` and override the corresponding [Paper defaults](/reference/php/#paper) on every sheet.
+
+| Property | Values | Effect |
+| --- | --- | --- |
+| `size` | One or two positive lengths | One sets a square sheet. Two set width then height, including margins. |
+| `margin` | One length | Sets the same margin on all four edges. |
+
+## Block layout
+
+These declarations apply to `body`, `div` and `p`. Blocks have no default padding or margins. The same length limits apply as for `@page`.
+
+| Property | Values | Effect |
+| --- | --- | --- |
+| `width` | `auto` or a length | Sets the content width. `auto` takes the width left after margins and padding. |
+| `margin-left`, `margin-right`, `padding-left`, `padding-right` | One length | Reserve space on that side of the content. |
+| `margin`, `padding` | `0` or zero followed by a length | Set both horizontal sides. The vertical value must be zero, as in `padding: 0 12px`. |
+| `height` | `auto` or a length | `auto` grows with the contents. A fixed height reserves space on one page. |
+| `min-height` | One length | Reserves at least this much space, even for an empty block. It can raise a smaller fixed height. |
+| `break-before`, `break-after` | `auto` or `page` | Allow normal pagination or [force a page break](/how-to/page-breaks/). |
+
+The content must be at least 10 pixels wide and fit its parent together with its margins and padding. A fixed or minimum height cannot exceed the printable page height. A block with a fixed height cannot split across pages or contain more than its reserved height.
+
+## Color
+
+`background` and `background-color` apply only to `body`. Both accept `black`, `white`, `red`, `green`, `blue`, `yellow` or a six-digit hexadecimal color such as `#3366cc`. The page margins stay white. Galley prints the specified color even on pages without text. It accepts `print-color-adjust: exact` on the root element and already prints exact colors by default.
 
 ## Document metadata
 
@@ -45,4 +95,6 @@ Missing or empty `lang` omits the PDF language. Galley accepts a primary tag of 
 
 ## Rejected input
 
-`Pdf::html()` throws `InvalidArgumentException` for unsupported elements, duplicate or unsupported attributes, unsupported styles, invalid document languages and unsupported page text. Examples include `<img>`, `<table>`, `<p hidden>`, `<p align="right">` and `<style>`. Galley checks the original markup before parsing so that even a stray `<td>` cannot disappear silently.
+`Pdf::html()` throws `InvalidArgumentException` for unsupported elements, duplicate or unsupported attributes, unsupported styles, invalid dimensions, invalid document languages and unsupported page text. Examples include `<img>`, `<table>`, `<p hidden>`, `<p align="right">` and `<style>p { display: none }</style>`. Galley checks the original markup before parsing so that even a stray `<td>` cannot disappear silently.
+
+An unsupported declaration is an error even if its selector matches nothing or another declaration overrides it. A supported property on the wrong element, such as `background` on a matching `p`, is also an error. Galley does not load external stylesheets.

@@ -12,9 +12,15 @@ final class PdfWriter
 {
     private const float POINTS_PER_PX = 72 / 96;
 
-    public static function write(iterable $pages, Paper $paper, ?string $language = null, string $title = ''): string
-    {
+    public static function write(
+        iterable $pages,
+        Paper $paper,
+        ?string $language = null,
+        string $title = '',
+        ?string $background = null,
+    ): string {
         $lang = self::documentLanguage($language);
+        $fill = $background === null ? '' : self::drawBackground($background, $paper);
         $mediaBox = sprintf('[0 0 %.2F %.2F]', $paper->widthPx * self::POINTS_PER_PX, $paper->heightPx * self::POINTS_PER_PX);
         $objects = [
             1 => '',
@@ -47,7 +53,7 @@ final class PdfWriter
             $objects[$contentId] = '';
 
             $parents = [];
-            $stream = '';
+            $stream = $fill;
             foreach (self::paragraphs($page) as $paragraph => $lines) {
                 if (!isset($paragraphIds[$paragraph])) {
                     $paragraphIds[$paragraph] = count($objects) + 1;
@@ -113,6 +119,26 @@ final class PdfWriter
         }
 
         return $paragraphs;
+    }
+
+    private static function drawBackground(string $color, Paper $paper): string
+    {
+        if (!preg_match('/\A[0-9a-f]{6}\z/i', $color)) {
+            throw new InvalidArgumentException("Unsupported CSS declaration: background: {$color}.");
+        }
+
+        $margin = $paper->marginPx * self::POINTS_PER_PX;
+
+        return sprintf(
+            "/Artifact BMC\nq\n%.6F %.6F %.6F rg\n%.2F %.2F %.2F %.2F re f\nQ\nEMC\n",
+            hexdec(substr($color, 0, 2)) / 255,
+            hexdec(substr($color, 2, 2)) / 255,
+            hexdec(substr($color, 4, 2)) / 255,
+            $margin,
+            $margin,
+            ($paper->widthPx - 2 * $paper->marginPx) * self::POINTS_PER_PX,
+            ($paper->heightPx - 2 * $paper->marginPx) * self::POINTS_PER_PX,
+        );
     }
 
     private static function drawLine(TextLine $line, Paper $paper): string

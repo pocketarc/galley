@@ -4,8 +4,12 @@ description: Put a returns form after a packing slip, even when there is room fo
 docType: how-to
 audience: PHP developers composing a multi-page document
 sources:
+  - src/Css/Stylesheet.php
+  - src/Css/Declarations.php
+  - src/Html/Block.php
   - src/Html/Flow.php
   - src/Layout/TextLayout.php
+  - tests/CssTest.php
   - tests/TextLayoutTest.php
 ---
 
@@ -26,7 +30,24 @@ Pdf::html($html)->save('order-1042.pdf');
 
 Open `order-1042.pdf`. The first page ends with `The Tempest`. The second starts with `Returns`. A long form can continue onto further pages.
 
+## Reuse a break across orders
+
+If your template generates several orders, put the rule in a single `<style>` element. Give each returns form the `returns` class. To start the next order on a fresh sheet too, add `break-after: page` to the same rule:
+
+```html
+<style>
+  .returns { break-before: page; break-after: page }
+</style>
+<p>Order 1042</p>
+<div class="returns">Returns for 1042</div>
+<p>Order 1043</p>
+<div class="returns">Returns for 1043</div>
+```
+
+Check for four pages, one per block. The break after the last form does not add a fifth page.
+
 ## If the break fails
 
-- If Galley throws `InvalidArgumentException`, remove other declarations from `style` and check that the element is a `<p>` or `<div>`. A `<span>` cannot carry a break. See [HTML and CSS](/reference/html/).
-- If the break is at the start of the document, Galley has no previous content to put on a separate page. It won't insert a blank cover. A break with no lines after it won't append an empty page either.
+- If Galley throws `InvalidArgumentException`, check the [supported declarations](/reference/html/#block-layout). Put the break on a block, not a `<span>`, and remove any fixed height that prevents the section from spanning pages.
+- If a section stays on the same sheet, look for `break-before: auto` in its inline style or a competing [CSS rule](/reference/html/#css-rules).
+- If you see a page with no text, check empty blocks for `height` or `min-height`. A break alone adds no sheet at either end, but a block that reserves space can occupy one.

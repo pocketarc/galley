@@ -4,10 +4,21 @@ description: Proof compares the pages that two HTML inputs produce. The choice o
 docType: explanation
 audience: contributors deciding how to test a rendering change
 sources:
+  - README.md
+  - proof/run.php
   - proof/Reftest.php
   - proof/Rasterizer.php
   - proof/fixtures/pagination-print.html
   - proof/fixtures/pagination-ref.html
+  - proof/wpt/css/css-page/basic-pagination-001-print.html
+  - proof/wpt/css/css-page/basic-pagination-001-print-ref.html
+  - proof/wpt/css/css-page/basic-pagination-002-print.html
+  - proof/wpt/css/css-page/basic-pagination-002-print-ref.html
+  - proof/wpt/css/css-page/basic-pagination-004-print.html
+  - proof/wpt/css/css-page/basic-pagination-004-print-ref.html
+  - proof/wpt/css/css-page/basic-pagination-005-print.html
+  - src/Css/Declarations.php
+  - tests/CssTest.php
   - tests/TextLayoutTest.php
   - tests/PdfTest.php
 ---
@@ -20,10 +31,20 @@ The reference describes that same result differently. It uses `<br>` between the
 
 ## What counts as a match
 
-Galley renders both documents. Poppler's `pdftoppm` turns every page into a 480 by 288 pixel image at 96 dpi. Proof compares the page counts and the pixels on corresponding pages. A difference on the last page matters just as much as a difference on the first.
+Galley renders both documents. Poppler's `pdftoppm` turns every page into an image at 96 dpi. The default sheet gives a 480 by 288 pixel image. A fixture can change the sheet with `@page`, but the test and reference must agree on its size. Proof compares the page counts and the pixels on corresponding pages. A difference on the last page matters just as much as a difference on the first.
+
+## What the upstream cases check
+
+Proof also runs four unmodified `basic-pagination` cases from [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page). Their sheets are 293 pixels square with a five-pixel margin. The yellow background makes the printable area visible even without text.
+
+- **001** puts a break after the last block. Its output must match one page with no forced break.
+- **002** forces breaks before and after the body and both blocks. The reference instead gives each block the full 283 pixels of printable height. Both documents should have exactly two pages.
+- **004 and 005** put an empty block with a minimum height after or before the text. Both must differ from a one-page reference. Looking only at the first page would miss the extra page in 004. Looking only at the last would miss it in 005.
+
+The numbers are the upstream case numbers. Case 003 needs features outside [Galley's CSS subset](/reference/html/#block-layout), including borders and break avoidance. It isn't part of this run.
 
 ## What can slip through
 
 Suppose Galley shifts every line down by two pixels in both files. The images can still match. A layout test that asserts the first baseline is 14 pixels below the top margin catches that error. A PDF structure test can also catch a missing paragraph tag that changes no pixels at all.
 
-That is why the [visual fixtures](/how-to/visual-test/) complement the layout and PDF tests. They compare two ways of expressing a result in Galley. They don't establish agreement with a browser or give a Web Platform Tests score.
+Even a mismatch can pass for the wrong reason. A typo in the text could make case 004 differ from its reference without adding the second page. Separate PHP tests check the expected text on each page, the sheet dimensions and the background rectangle. The [visual fixtures](/how-to/visual-test/) and those assertions cover the four cases, not the rest of the suite or agreement with a browser.

@@ -28,10 +28,17 @@ final class Reftest
         }
 
         $paper = new Paper(widthPx: 480, heightPx: 288, marginPx: 48);
-        $actual = Rasterizer::pages(Pdf::html($html, $paper)->output(), $paper);
-        $expected = Rasterizer::pages(Pdf::html(self::read($reference), $paper)->output(), $paper);
+        $test = Pdf::html($html, $paper);
+        $control = Pdf::html(self::read($reference), $paper);
+        if ($test->paper->widthPx !== $control->paper->widthPx || $test->paper->heightPx !== $control->paper->heightPx) {
+            throw new RuntimeException('The page sizes differ.');
+        }
 
-        self::compare($actual, $expected, $link->getAttribute('rel') === 'match');
+        self::compare(
+            Rasterizer::pages($test->output(), $test->paper),
+            Rasterizer::pages($control->output(), $control->paper),
+            $link->getAttribute('rel') === 'match',
+        );
     }
 
     public static function compare(array $actual, array $expected, bool $mustMatch): void

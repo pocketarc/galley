@@ -9,6 +9,8 @@ sources:
   - proof/Reftest.php
   - proof/Rasterizer.php
   - proof/fixtures/two-pages-ref.html
+  - proof/wpt/css/css-page/basic-pagination-002-print.html
+  - proof/wpt/css/css-page/basic-pagination-002-print-ref.html
   - tests/ReftestTest.php
 ---
 
@@ -35,9 +37,11 @@ Save the expected layout as `proof/fixtures/returns-ref.html`. Use a different e
 
 Include exactly one reference link in the test. Its `href` must resolve to a different `.html` file in the fixture directory or a subdirectory.
 
+For a different sheet size, put the same [page rule](/reference/html/#page-size-and-margins) in both files. For example, `<style>@page { size: 288px 144px; margin: 32px }</style>` uses the small packing slip. Proof rejects different sheet sizes even for `rel="mismatch"`.
+
 ## Check that the test detects a change
 
-Run `composer proof` and look for `PASS returns-print.html`. Change `Returns` to `Refunds` in the reference alone. Run the command again. It should report the first difference on page 2. Restore `Returns` and rerun the check.
+Run `composer proof` and look for `PASS returns-print.html` under `Local fixtures`. Change `Returns` to `Refunds` in the reference alone. Run the command again. It should report the first difference on page 2. Restore `Returns` and rerun the check.
 
 If the two documents should differ, use `rel="mismatch"` instead. A different page count or a difference on any page is enough. Proof rejects a pair of entirely blank documents in either mode.
 

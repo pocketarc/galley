@@ -35,12 +35,20 @@ final class Rasterizer
                     throw new RuntimeException('Unexpected raster output from pdftoppm.');
                 }
 
-                $pixels = stream_get_contents($output, $length);
-                if ($pixels === false || strlen($pixels) !== $length) {
-                    throw new RuntimeException('Unexpected raster output from pdftoppm.');
+                $digest = hash_init('sha256');
+                $blank = true;
+                $remaining = $length;
+                while ($remaining > 0) {
+                    $pixels = fread($output, min(65536, $remaining));
+                    if ($pixels === false || $pixels === '') {
+                        throw new RuntimeException('Unexpected raster output from pdftoppm.');
+                    }
+                    $blank = $blank && strspn($pixels, "\xff") === strlen($pixels);
+                    hash_update($digest, $pixels);
+                    $remaining -= strlen($pixels);
                 }
 
-                $pages[] = strspn($pixels, "\xff") === $length ? null : hash('sha256', $pixels);
+                $pages[] = $blank ? null : hash_final($digest);
             }
         } finally {
             fclose($output);
