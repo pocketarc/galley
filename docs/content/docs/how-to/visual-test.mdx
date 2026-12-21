@@ -9,8 +9,11 @@ sources:
   - proof/Reftest.php
   - proof/Rasterizer.php
   - proof/fixtures/two-pages-ref.html
-  - proof/wpt/css/css-page/basic-pagination-002-print.html
-  - proof/wpt/css/css-page/basic-pagination-002-print-ref.html
+  - proof/wpt/css/css-page/basic-pagination-003-print.html
+  - proof/wpt/css/css-page/basic-pagination-003-print-ref.html
+  - src/Layout/BlockBox.php
+  - src/Layout/TextLayout.php
+  - tests/CssTest.php
   - tests/ReftestTest.php
 ---
 
@@ -37,7 +40,9 @@ Save the expected layout as `proof/fixtures/returns-ref.html`. Use a different e
 
 Include exactly one reference link in the test. Its `href` must resolve to a different `.html` file in the fixture directory or a subdirectory.
 
-For a different sheet size, put the same [page rule](/reference/html/#page-size-and-margins) in both files. For example, `<style>@page { size: 288px 144px; margin: 32px }</style>` uses the small packing slip. Proof rejects different sheet sizes even for `rel="mismatch"`.
+For a different sheet size, set the same [page size](/reference/html/#page-size-and-margins) in both files. For example, insert `<style>@page { size: 288px 144px; margin: 32px }</style>` before the first paragraph in each file to use the small packing slip. Proof rejects different sheet sizes even for `rel="mismatch"`.
+
+The margins can differ. To check a colored page with a white margin, follow [case 003](/explanation/visual-tests/#what-the-upstream-cases-check). In the reference, set the page margin to zero and put the background on a `<div>` for each page. Give each block a white border as wide as the original margin. Set its `height` to the sheet height minus twice that margin so the color fills the space between the borders.
 
 ## Check that the test detects a change
 
@@ -45,4 +50,4 @@ Run `composer proof` and look for `PASS returns-print.html` under `Local fixture
 
 If the two documents should differ, use `rel="mismatch"` instead. A different page count or a difference on any page is enough. Proof rejects a pair of entirely blank documents in either mode.
 
-Both cases use Galley's page break code. To catch a mistake shared by both, also check the page contents in a layout test. See [What a visual test proves](/explanation/visual-tests/).
+The test and its reference both use Galley's page break code. To catch a mistake shared by both, also check the page contents in a layout test. See [What a visual test proves](/explanation/visual-tests/).

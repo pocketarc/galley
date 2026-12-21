@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley;
 
 use InvalidArgumentException;
+use PocketArc\Galley\Layout\Rectangle;
 use PocketArc\Galley\Layout\TextLine;
 use RuntimeException;
 
@@ -20,7 +21,9 @@ final class PdfWriter
         ?string $background = null,
     ): string {
         $lang = self::documentLanguage($language);
-        $fill = $background === null ? '' : self::drawBackground($background, $paper);
+        $margin = $paper->marginPx;
+        $fill = $background === null ? '' : self::drawRectangle(new Rectangle($background, $margin, $margin,
+            $paper->widthPx - 2 * $margin, $paper->heightPx - 2 * $margin), $paper);
         $mediaBox = sprintf('[0 0 %.2F %.2F]', $paper->widthPx * self::POINTS_PER_PX, $paper->heightPx * self::POINTS_PER_PX);
         $objects = [
             1 => '',
@@ -54,7 +57,15 @@ final class PdfWriter
 
             $parents = [];
             $stream = $fill;
-            foreach (self::paragraphs($page) as $paragraph => $lines) {
+            $paragraphs = [];
+            foreach ($page as $item) {
+                if ($item instanceof Rectangle) {
+                    $stream .= self::drawRectangle($item, $paper);
+                } else {
+                    $paragraphs[$item->paragraph][] = $item;
+                }
+            }
+            foreach ($paragraphs as $paragraph => $lines) {
                 if (!isset($paragraphIds[$paragraph])) {
                     $paragraphIds[$paragraph] = count($objects) + 1;
                     $objects[] = '';
@@ -111,33 +122,22 @@ final class PdfWriter
         return " /Lang ({$language})";
     }
 
-    private static function paragraphs(iterable $page): array
+    private static function drawRectangle(Rectangle $rectangle, Paper $paper): string
     {
-        $paragraphs = [];
-        foreach ($page as $line) {
-            $paragraphs[$line->paragraph][] = $line;
-        }
-
-        return $paragraphs;
-    }
-
-    private static function drawBackground(string $color, Paper $paper): string
-    {
+        $color = $rectangle->color;
         if (!preg_match('/\A[0-9a-f]{6}\z/i', $color)) {
             throw new InvalidArgumentException("Unsupported CSS declaration: background: {$color}.");
         }
-
-        $margin = $paper->marginPx * self::POINTS_PER_PX;
 
         return sprintf(
             "/Artifact BMC\nq\n%.6F %.6F %.6F rg\n%.2F %.2F %.2F %.2F re f\nQ\nEMC\n",
             hexdec(substr($color, 0, 2)) / 255,
             hexdec(substr($color, 2, 2)) / 255,
             hexdec(substr($color, 4, 2)) / 255,
-            $margin,
-            $margin,
-            ($paper->widthPx - 2 * $paper->marginPx) * self::POINTS_PER_PX,
-            ($paper->heightPx - 2 * $paper->marginPx) * self::POINTS_PER_PX,
+            $rectangle->leftPx * self::POINTS_PER_PX,
+            ($paper->heightPx - $rectangle->topPx - $rectangle->heightPx) * self::POINTS_PER_PX,
+            $rectangle->widthPx * self::POINTS_PER_PX,
+            $rectangle->heightPx * self::POINTS_PER_PX,
         );
     }
 

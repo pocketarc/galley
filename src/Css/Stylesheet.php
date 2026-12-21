@@ -98,7 +98,7 @@ final class Stylesheet
         foreach ($declarations as [$property]) {
             $supported = match ($property) {
                 'print-color-adjust' => $tag === 'html',
-                'background-color' => $tag === 'body',
+                'border' => $tag === 'p' || $tag === 'div',
                 default => in_array($tag, ['body', 'p', 'div'], true),
             };
             if (!$supported) {

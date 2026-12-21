@@ -63,7 +63,11 @@ final readonly class Flow implements IteratorAggregate
 
             $tag = $node->localName;
             if (in_array($tag, ['body', 'p', 'div'], true)) {
-                yield new Block($this->styles->properties($node), $this->children($node));
+                $style = $this->styles->properties($node);
+                if ($tag === 'body') {
+                    unset($style['background-color']);
+                }
+                yield new Block($style, $this->children($node));
             } elseif ($tag === 'br') {
                 yield BreakType::Line;
             } elseif (in_array($tag, ['html', 'head', 'span'], true)) {

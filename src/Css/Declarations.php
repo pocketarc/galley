@@ -59,19 +59,32 @@ final class Declarations
 
     private static function element(string $name, string $value): array
     {
-        if ($name === 'break-before' || $name === 'break-after') {
-            return in_array($value, ['auto', 'page'], true) ? [$name => $value] : [];
+        if (in_array($name, ['break-before', 'break-after', 'break-inside'], true)) {
+            $break = $value === 'avoid-page' ? PageBreak::Avoid : PageBreak::tryFrom($value);
+
+            return $break === null || ($name === 'break-inside' && $break === PageBreak::Forced)
+                ? [] : [$name => $break];
         }
         if ($name === 'print-color-adjust' && $value === 'exact') {
             return [$name => $value];
         }
         if ($name === 'background' || $name === 'background-color') {
-            $color = self::COLORS[$value] ?? null;
-            if (preg_match('/\A#([0-9a-f]{6})\z/', $value, $hex)) {
-                $color = $hex[1];
-            }
+            $color = self::color($value);
 
             return $color === null ? [] : ['background-color' => $color];
+        }
+        if ($name === 'border') {
+            $parts = preg_split('/\s+|(?=#)/', $value, flags: PREG_SPLIT_NO_EMPTY);
+            if (count($parts) !== 3 || !in_array('solid', $parts, true)) {
+                return [];
+            }
+            $width = $color = null;
+            foreach ($parts as $part) {
+                $width ??= self::pixels($part);
+                $color ??= self::color($part);
+            }
+
+            return $width === null || $color === null ? [] : ['border' => [$width, $color]];
         }
         if ($name === 'margin' || $name === 'padding') {
             $sides = preg_split('/\s+/', $value);
@@ -89,6 +102,11 @@ final class Declarations
         $pixels = self::pixels($value);
 
         return in_array($name, $dimensions, true) && $pixels !== null ? [$name => $pixels] : [];
+    }
+
+    private static function color(string $value): ?string
+    {
+        return preg_match('/\A#([0-9a-f]{6})\z/', $value, $hex) ? $hex[1] : self::COLORS[$value] ?? null;
     }
 
     private static function pixels(string $value): ?int
