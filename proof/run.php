@@ -2,18 +2,19 @@
 
 declare(strict_types=1);
 
+use PocketArc\Galley\Font;
 use PocketArc\Galley\Proof\Reftest;
 
 require dirname(__DIR__).'/vendor/autoload.php';
 
 $suites = [
-    'Local fixtures' => 'fixtures',
-    'Web Platform Tests' => 'wpt/css/css-page',
+    'Local fixtures' => ['fixtures', Font::Courier],
+    'Web Platform Tests' => ['wpt/css/css-page', Font::TimesRoman],
 ];
 
 $passed = 0;
 $failed = 0;
-foreach ($suites as $name => $directory) {
+foreach ($suites as $name => [$directory, $font]) {
     $tests = glob(__DIR__.'/'.$directory.'/*-print.html');
     if (!$tests) {
         fwrite(STDERR, "No print tests found in proof/{$directory}/.\n");
@@ -23,7 +24,7 @@ foreach ($suites as $name => $directory) {
     printf("%s\n", $name);
     foreach ($tests as $path) {
         try {
-            Reftest::run($path);
+            Reftest::run($path, $font);
             printf("PASS %s\n", basename($path));
             $passed++;
         } catch (Throwable $error) {

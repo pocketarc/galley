@@ -42,7 +42,7 @@ final class Declarations
     private static function page(string $name, string $value): array
     {
         if ($name === 'margin') {
-            $margin = self::pixels($value);
+            $margin = Length::pixels($value);
 
             return $margin === null ? [] : ['margin' => $margin];
         }
@@ -51,8 +51,8 @@ final class Declarations
         }
 
         $sides = preg_split('/\s+/', $value);
-        $width = self::pixels($sides[0]);
-        $height = self::pixels($sides[1] ?? $sides[0]);
+        $width = Length::pixels($sides[0]);
+        $height = Length::pixels($sides[1] ?? $sides[0]);
 
         return count($sides) <= 2 && $width > 0 && $height > 0 ? ['size' => [$width, $height]] : [];
     }
@@ -80,7 +80,7 @@ final class Declarations
             }
             $width = $color = null;
             foreach ($parts as $part) {
-                $width ??= self::pixels($part);
+                $width ??= Length::pixels($part);
                 $color ??= self::color($part);
             }
 
@@ -88,8 +88,8 @@ final class Declarations
         }
         if ($name === 'margin' || $name === 'padding') {
             $sides = preg_split('/\s+/', $value);
-            $horizontal = self::pixels($sides[1] ?? $sides[0]);
-            if (count($sides) > 2 || self::pixels($sides[0]) !== 0 || $horizontal === null) {
+            $horizontal = Length::pixels($sides[1] ?? $sides[0]);
+            if (count($sides) > 2 || Length::pixels($sides[0]) !== 0 || $horizontal === null) {
                 return [];
             }
 
@@ -99,7 +99,7 @@ final class Declarations
             return [$name => null];
         }
         $dimensions = ['width', 'height', 'min-height', 'margin-left', 'margin-right', 'padding-left', 'padding-right'];
-        $pixels = self::pixels($value);
+        $pixels = Length::pixels($value);
 
         return in_array($name, $dimensions, true) && $pixels !== null ? [$name => $pixels] : [];
     }
@@ -107,19 +107,5 @@ final class Declarations
     private static function color(string $value): ?string
     {
         return preg_match('/\A#([0-9a-f]{6})\z/', $value, $hex) ? $hex[1] : self::COLORS[$value] ?? null;
-    }
-
-    private static function pixels(string $value): ?int
-    {
-        if ($value === '0') {
-            return 0;
-        }
-        if (!preg_match('/\A(\d+)px\z/', $value, $number)) {
-            return null;
-        }
-
-        $pixels = intval($number[1]);
-
-        return $pixels <= 19200 ? $pixels : null;
     }
 }

@@ -7,10 +7,14 @@ sources:
   - proof/Reftest.php
   - src/Css/Stylesheet.php
   - src/Css/Declarations.php
+  - src/Css/Length.php
+  - src/Css/MediaMatch.php
   - src/Css/PageBreak.php
+  - src/Font.php
   - src/Html/Block.php
   - src/Html/Markup.php
   - src/Html/Flow.php
+  - src/Layout/LineBreaker.php
   - src/Layout/TextLayout.php
   - src/Layout/Row.php
   - src/Layout/Paginator.php
@@ -21,6 +25,7 @@ sources:
   - src/PdfWriter.php
   - tests/CssTest.php
   - tests/PdfTest.php
+  - tests/PrintMediaTest.php
   - tests/TextLayoutTest.php
 ---
 
@@ -40,7 +45,7 @@ Every supported element also accepts `id`, `class`, `title` and `data-*`. A styl
 | `<head>` | None | Groups document metadata. |
 | `<body>` | `style` | Contains the page content. Its background covers the printable area of every page. |
 | `<title>` | None | Sets the PDF title without printing it on the page. |
-| `<style>` | None | Supplies CSS rules for the whole document. |
+| `<style>` | `media` | Supplies CSS rules for the document when the [media queries](/reference/html/#media-queries) match. |
 | `<meta>` | `charset`, `name`, `content` | Prints nothing. The input encoding remains UTF-8. |
 | `<link>` | `rel`, `href` | Accepts `author`, `help`, `match` or `mismatch` as `rel`. Proof uses the last two. The renderer follows no links. |
 | `<p>`, `<div>` | `style` | Start and end a block. An empty block can reserve space without adding a line. |
@@ -49,7 +54,7 @@ Every supported element also accepts `id`, `class`, `title` and `data-*`. A styl
 
 ## CSS rules
 
-`<style>` accepts `@page` rules and rules with one selector or a comma-separated list. A `style` attribute accepts declarations only. An empty declaration list has no effect.
+`<style>` accepts `@page` rules, `@media` groups and rules with one selector or a comma-separated list of selectors. A `style` attribute accepts declarations only. An empty declaration list has no effect.
 
 ```html
 <style>
@@ -66,14 +71,44 @@ Selectors can combine a type (`html`, `body`, `p` or `div`) with classes and IDs
 
 Galley chooses a value for each property separately. `!important` beats a normal declaration. At equal importance, inline styles beat selectors. Among selectors, Galley compares the number of IDs first, then classes (including `:root`), then types. The last declaration wins a tie, even if it appears in a later `<style>` element after the text it affects.
 
+## Lengths
+
+Declarations and media queries accept unsigned lengths in `px` or `in`. Only `0` can omit the unit. Each length must equal a whole number of pixels from 0 through 19,200 (`200in`) at 96 pixels per inch. Galley accepts `12.0px`, `.5in` (48 pixels) and `.03125in` (3 pixels). It rejects `0.5px` and `0.1in` because both give fractional pixels.
+
+## Media queries
+
+`<style media="print">` and `@media print` accept the same case-insensitive query syntax. An absent or empty list matches. In a comma-separated list, any one query can match. Empty entries such as a trailing comma are invalid.
+
+`@media` groups can nest. The `media` attribute and every enclosing group must match for a rule to apply. Matching rules keep their place in the cascade.
+
+- A query can contain a media type, parenthesized features or both. The type comes first. Join terms with `and` followed by whitespace, as in `print and (min-width: 5in)`. All terms must match.
+- The types `print` and `all` match. The type `screen` does not. A type can take one prefix. `not` negates the entire query and `only` leaves the result unchanged.
+- `(width: 5in)` and `(height: 288px)` test for equality with a [length](/reference/html/#lengths). Both features accept the inclusive prefixes `min-` and `max-`.
+- `(orientation: portrait)` matches when the height equals or exceeds the width. `(orientation: landscape)` matches when the width exceeds the height.
+
+Galley tests the full [Paper](/reference/php/#paper) passed to `Pdf::html()`, including margins, before applying any `@page` rules. Changing the page size or margins never triggers a second evaluation.
+
 ## Page size and margins
 
-Lengths are whole numbers from `0px` through `19200px`. Zero can also be written as `0`. The following declarations apply only inside `@page` and override the corresponding [Paper defaults](/reference/php/#paper) on every sheet.
+The following declarations apply only inside `@page` and override the corresponding [Paper defaults](/reference/php/#paper) on every sheet.
 
 | Property | Values | Effect |
 | --- | --- | --- |
 | `size` | One or two positive lengths | One sets a square sheet. Two set width then height, including margins. |
 | `margin` | One length | Sets the same margin on all four edges. |
+
+A matching group can set `margin`. For `size` to apply, each enclosing list must also match without a width, height or orientation test. For example, `@media print, (width: 5in)` allows both declarations because `print` matches on its own. If the match depends on a feature, Galley ignores `size` even with `!important`.
+
+```html
+<style media="print">
+  @page { size: 4in 6in }
+  @media (width: 8.5in) {
+    @page { size: 3in; margin: .25in }
+  }
+</style>
+```
+
+With the default US Letter paper, the width query matches. The result is a 4 by 6 inch sheet with a quarter-inch margin on every edge.
 
 ## Block layout
 
@@ -89,7 +124,9 @@ These declarations apply to `body`, `div` and `p`. Blocks have no default paddin
 | `break-before`, `break-after` | `auto`, `page`, `avoid` or `avoid-page` | Allow, force or discourage a break at the start or end of the block. |
 | `break-inside` | `auto`, `avoid` or `avoid-page` | Allow or discourage breaks between lines or child blocks. |
 
-The content must be at least 10 pixels wide and fit its parent together with its margins, borders and padding. A fixed or minimum height plus the top and bottom borders cannot exceed the printable page height. Galley rejects content that exceeds a fixed height or forces a page break between rows of a fixed-height block.
+The content, margins, borders and padding must fit within the parent's content width. The minimum content width is 10 pixels for Courier and 3 pixels for Times-Roman, even for an empty block. Each character must also fit on a line by itself. In Times-Roman, a `W` needs at least 16 pixels.
+
+A fixed or minimum height plus the top and bottom borders cannot exceed the printable page height. Galley rejects content that exceeds a fixed height or forces a page break between rows of a fixed-height block.
 
 All three break properties default to `auto`. The values `avoid` and `avoid-page` have the same effect.
 
@@ -120,4 +157,4 @@ Missing or empty `lang` omits the PDF language. Galley accepts a primary tag of 
 
 `Pdf::html()` throws `InvalidArgumentException` for unsupported elements, duplicate or unsupported attributes, unsupported styles, invalid dimensions, invalid document languages and unsupported page text. Examples include `<img>`, `<table>`, `<p hidden>`, `<p align="right">` and `<style>p { display: none }</style>`. Galley checks the original markup before parsing so that even a stray `<td>` cannot disappear silently.
 
-An unsupported declaration is an error even if its selector matches nothing or another declaration overrides it. A supported property on the wrong element, such as `border` on a matching `body`, is also an error. Galley does not load external stylesheets.
+Galley validates every query, selector and declaration, including those in inactive groups such as `@media screen`. An unsupported declaration is an error even if its selector matches nothing or another declaration overrides it. Galley also checks property support on every matching element, so `body { border: 1px solid red }` fails even inside an inactive group. Galley does not load external stylesheets.

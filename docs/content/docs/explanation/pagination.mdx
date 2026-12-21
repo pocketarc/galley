@@ -4,11 +4,14 @@ description: Why a line that fits can move to the next sheet and how a paragraph
 docType: explanation
 audience: developers investigating line breaks and tagged text
 sources:
+  - docs/content/docs/tutorials/small-paper.mdx
   - src/Css/Declarations.php
   - src/Css/PageBreak.php
   - src/Css/Stylesheet.php
+  - src/Font.php
   - src/Html/Block.php
   - src/Html/Flow.php
+  - src/Layout/LineBreaker.php
   - src/Layout/TextLayout.php
   - src/Layout/TextLine.php
   - src/Layout/Row.php
@@ -16,6 +19,7 @@ sources:
   - src/Layout/BlockBox.php
   - src/Layout/Rectangle.php
   - src/Paper.php
+  - src/Pdf.php
   - src/PdfWriter.php
   - tests/CssTest.php
   - tests/TextLayoutTest.php
@@ -26,15 +30,15 @@ In the [packing slip exercise](/tutorials/small-paper/), the order number and th
 
 ## Counting lines
 
-The layout starts with the [paper size](/reference/php/#paper) and subtracts the margin twice in each direction. Every character in 16-pixel Courier advances 9.6 pixels. Every line occupies 20 pixels. Only whole columns and rows count.
+Galley subtracts the margins from the [paper size](/reference/php/#paper) to get the printable area. On the small sheet that leaves 224 by 80 pixels. Each line occupies 20 pixels, so four lines fit. How much text fits on each line depends on the [font](/reference/php/#font).
 
-The small sheet has 224 by 80 pixels left after the margins. That gives it 23 columns and four rows. A word that fits on a fresh line moves there intact. A word wider than the entire line splits. An inline `<span>` does not change the calculation, even in the middle of a word.
+In the default 16-pixel Courier, every character takes 9.6 pixels. That gives the slip 23 columns. Suppose the third book is `The Merchant of Venice`. Its 22 characters fit on one line. Adding `padding: 0 16px` to the list leaves 192 pixels, or 20 columns. Now `Venice` starts a new line on page two.
 
-Now suppose the list has `padding: 0 16px`. The 32 pixels of horizontal padding leave 192 pixels, or 20 columns. A title that took 23 columns can now take two rows. That extra row can push a later title onto the next sheet, even though no one changed the paper size or asked for a break. A nested block starts with its parent's content width. When the list ends, the next paragraph has all 23 columns again.
+With Times-Roman, Galley adds up the widths of the individual characters, including spaces. The same title fits on one line even with the padding, so only `Macbeth` moves to page two. In either font, a word that fits on a fresh line moves there intact. A word wider than the entire line splits. A `<span>` inside a word leaves it intact for wrapping.
 
 ## Waiting for the next line
 
-Galley doesn't start a new page as soon as it fills the last row. It waits until it has another line to place. With three books, the slip ends exactly on row four. There is no second sheet. With four books, the fifth line starts a new sheet.
+Galley waits until it has another line to place before starting a new page. With the first three books from the exercise, the slip ends exactly on row four. There is no second sheet. With four books, the fifth line starts a new sheet.
 
 An explicit [page break](/how-to/page-breaks/) waits until something needs space. A break after the last title has nothing to move. A break after one paragraph and another before the next move the second paragraph only once.
 

@@ -19,15 +19,30 @@ sources:
   - proof/wpt/css/css-page/basic-pagination-004-print.html
   - proof/wpt/css/css-page/basic-pagination-004-print-ref.html
   - proof/wpt/css/css-page/basic-pagination-005-print.html
+  - proof/wpt/css/css-page/media-queries-001-print.html
+  - proof/wpt/css/css-page/media-queries-001-print-ref.html
+  - proof/wpt/css/css-page/page-size-001-print.html
+  - proof/wpt/css/css-page/page-size-001-print-ref.html
+  - proof/wpt/css/css-page/page-size-002-print.html
+  - proof/wpt/css/css-page/page-size-002-print-ref.html
+  - proof/wpt/css/css-page/page-size-003-print.html
+  - proof/wpt/css/css-page/page-size-003-print-ref.html
   - src/Css/Declarations.php
+  - src/Css/Length.php
+  - src/Css/MediaMatch.php
   - src/Css/PageBreak.php
+  - src/Css/Stylesheet.php
+  - src/Font.php
   - src/Layout/BlockBox.php
+  - src/Layout/LineBreaker.php
   - src/Layout/Paginator.php
   - src/Layout/TextLayout.php
+  - src/Pdf.php
   - src/PdfWriter.php
   - tests/CssTest.php
   - tests/TextLayoutTest.php
   - tests/PdfTest.php
+  - tests/PrintMediaTest.php
 ---
 
 ## Two ways to put the tenth line on page two
@@ -42,17 +57,31 @@ Galley renders both documents. Poppler's `pdftoppm` turns every page into an ima
 
 ## What the upstream cases check
 
-Proof also runs five `basic-pagination` cases from [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page). Each test uses a sheet 293 pixels square. A yellow background makes the area inside the five-pixel page margin visible even without text.
+Proof runs nine unmodified cases from [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) (WPT). The five `basic-pagination` tests use a sheet 293 pixels square. A yellow background makes the area inside the five-pixel page margin visible even without text.
 
 - **001** puts a break after the last block. Its output must match one page with no forced break.
 - **002** forces breaks before and after the body and both blocks. The reference instead gives each block the full 283 pixels of printable height. Both documents should have exactly two pages.
 - **003** brings two rules together between the blocks. The first block ends with `break-after: avoid` and the second starts with `break-before: page`. The forced break wins. The reference needs no break rule. Each yellow block is 283 pixels high with a five-pixel white border on all sides. With zero page margin, each block fills a sheet and puts the text and color in the same positions as the test.
 - **004 and 005** force a break between a block of text and an empty block. The empty block needs ten pixels because of its minimum height, so it occupies a page of its own. Both tests must differ from a one-page reference. Looking only at the first page would miss the extra page in 004. Looking only at the last would miss it in 005.
 
+The three `page-size` cases put one label on each of three sheets. The tests force a break before each label. The references give each block the full printable height. Case 001 leaves 304 pixels after subtracting two 48-pixel margins from 400 pixels. Cases 002 and 003 both leave 50 pixels. The first uses a sheet 50 pixels tall with no margin. The second uses a sheet 100 pixels tall with 25-pixel margins.
+
+## Why the font matters to a media query test
+
+In `media-queries-001`, the background starts red. The query turns it green for sheets 4 to 5 inches wide and 2 to 3 inches high. Proof starts with a sheet 5 inches wide and 3 inches high, so the query matches. The 10-inch square sheet set by `@page` would fall outside both ranges. The reference sets the background to green directly.
+
+The images can still differ because the test limits the body to `4in` (384 pixels). The reference leaves all six printable inches available. The sentence `This page should have a green background.` has 41 characters including spaces. At 9.6 pixels per character, Courier fits only 40 on the narrower line. The last word, `background.`, wraps in the test and stays on the first line in the reference.
+
+Proof uses proportional Times-Roman for every WPT case and its reference. With those [character widths](/explanation/pagination/#counting-lines), the sentence fits on one line in both files and the images match. Local fixtures and their references use Courier.
+
 ## What can slip through
 
 Suppose Galley shifts every line down by two pixels in both files. The images can still match. A layout test that asserts the first baseline is 14 pixels below the top margin catches that error. A PDF structure test can also catch a missing paragraph tag that changes no pixels at all.
 
-Case 003 would still pass if Galley ignored `avoid` entirely. A separate PHP test leaves out the forced break. It checks that the last line of a paragraph moves with the bordered block that follows it and that the [background moves with the line](/explanation/pagination/#where-the-background-and-borders-end).
+The media query would also match the original printable area of 4 by 2 inches. Separate PHP tests check that Galley uses the [full sheet](/reference/html/#media-queries) by asking for exact dimensions.
 
-Even a mismatch can pass for the wrong reason. A typo in the text could make case 004 differ from its reference without adding the second page. Separate PHP tests check the expected text on each page, the sheet dimensions and the background rectangle. The [visual fixtures](/how-to/visual-test/) and those assertions cover just these five upstream cases. Neither check compares Galley's output with a browser's.
+Pagination case 003 would still pass if Galley ignored `avoid` entirely. A separate PHP test leaves out the forced break. It checks that the last line of a paragraph moves with the bordered block that follows it and that the [background moves with the line](/explanation/pagination/#where-the-background-and-borders-end).
+
+Even a mismatch can pass for the wrong reason. A typo in the text could make pagination case 004 differ from its reference without adding the second page. Separate PHP tests check the expected text on each page, the sheet dimensions and the background rectangle.
+
+The WPT results apply only to these nine cases. As with [local fixtures](/how-to/visual-test/), Galley renders both sides of each comparison. Proof makes no comparison with a browser.

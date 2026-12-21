@@ -7,6 +7,7 @@ namespace PocketArc\Galley\Layout;
 use Generator;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\PageBreak;
+use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Block;
 use PocketArc\Galley\Html\BreakType;
 use PocketArc\Galley\Paper;
@@ -16,7 +17,6 @@ final class TextLayout
     private const int FONT_SIZE = 16;
     private const int LINE_HEIGHT = 20;
     private const int BASELINE = 14;
-    private const int COURIER_ADVANCE_PER_1000_EM = 600;
 
     private int $cursor = 0;
     private int $paragraph = 0;
@@ -24,23 +24,19 @@ final class TextLayout
     private PageBreak $pendingAfter = PageBreak::Auto;
     private array $boxes = [];
 
-    private function __construct() {}
+    private function __construct(private readonly LineBreaker $breaker) {}
 
-    public static function pages(iterable $flow, Paper $paper): Generator
+    public static function pages(iterable $flow, Paper $paper, Font $font = Font::Courier): Generator
     {
+        $breaker = new LineBreaker($font, self::FONT_SIZE);
         $height = $paper->heightPx - 2 * $paper->marginPx;
         $width = $paper->widthPx - 2 * $paper->marginPx;
-        if (self::columns($width) < 1 || $height < self::LINE_HEIGHT) {
+        if (!$breaker->fitsCharacter($width) || $height < self::LINE_HEIGHT) {
             throw new InvalidArgumentException('The page must be at least one character wide and one line high.');
         }
 
-        $rows = (new self())->contents($flow, $paper->marginPx, $width);
+        $rows = (new self($breaker))->contents($flow, $paper->marginPx, $width);
         yield from Paginator::pages($rows, $height, $paper->marginPx);
-    }
-
-    private static function columns(int $width): int
-    {
-        return intdiv($width * 1000, self::FONT_SIZE * self::COURIER_ADVANCE_PER_1000_EM);
     }
 
     private function takeBreak(): PageBreak
@@ -79,7 +75,7 @@ final class TextLayout
         $padding = $block->paddingLeft + $block->paddingRight;
         $available = $width - $block->marginLeft - $block->marginRight - $padding - 2 * $border;
         $contentWidth = $block->width ?? $available;
-        if ($contentWidth > $available || self::columns($contentWidth) < 1) {
+        if ($contentWidth > $available || !$this->breaker->fitsCharacter($contentWidth)) {
             throw new InvalidArgumentException('The block must fit within the available width and be wide enough for at least one character.');
         }
 
@@ -146,29 +142,11 @@ final class TextLayout
 
     private function lines(string $text, int $left, int $width, bool $keepEmpty): Generator
     {
-        foreach (self::wrap($text, self::columns($width), $keepEmpty) as [$line, $spaceAfter]) {
+        foreach ($this->breaker->wrap($text, $width, $keepEmpty) as [$line, $spaceAfter]) {
             $top = $this->cursor;
             $this->cursor += self::LINE_HEIGHT;
             $textLine = new TextLine($line, $left, $top + self::BASELINE, self::FONT_SIZE, $this->paragraph, $spaceAfter);
             yield new Row($top, $this->cursor, $this->takeBreak(), $this->boxes, $textLine);
-        }
-    }
-
-    private static function wrap(string $text, int $columns, bool $keepEmpty): Generator
-    {
-        $text = trim(preg_replace('/\s+/', ' ', $text));
-        if ($text === '' && !$keepEmpty) {
-            return;
-        }
-
-        $offset = 0;
-        foreach (explode("\n", wordwrap($text, $columns, "\n", true)) as $line) {
-            $offset += strlen($line);
-            $spaceAfter = ($text[$offset] ?? null) === ' ';
-            if ($spaceAfter) {
-                ++$offset;
-            }
-            yield [$line, $spaceAfter || ($keepEmpty && $line !== '' && $offset === strlen($text))];
         }
     }
 }

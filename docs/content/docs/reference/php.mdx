@@ -1,18 +1,25 @@
 ---
 title: PHP API and paper sizes
-description: The public entry points are Pdf and Paper in the PocketArc\Galley namespace.
+description: The public API includes Pdf, Paper and Font in the PocketArc\Galley namespace.
 docType: reference
 audience: PHP developers rendering and saving documents
 sources:
   - composer.json
+  - proof/Rasterizer.php
+  - src/Font.php
   - src/Pdf.php
   - src/Paper.php
+  - src/Css/MediaMatch.php
   - src/Css/Stylesheet.php
   - src/Css/Declarations.php
+  - src/Html/Flow.php
+  - src/Layout/LineBreaker.php
+  - src/Layout/Paginator.php
   - src/Layout/TextLayout.php
   - src/PdfWriter.php
   - tests/CssTest.php
   - tests/PdfTest.php
+  - tests/PrintMediaTest.php
   - tests/TextLayoutTest.php
 ---
 
@@ -22,13 +29,31 @@ Galley requires PHP `^8.4` and `ext-dom`. Titles with non-ASCII characters also 
 
 ## Pdf
 
-`Pdf::html(string $html, Paper $paper = new Paper()): self` parses the [HTML input](/reference/html/), lays out all pages and returns a `Pdf` containing the complete PDF 1.4 document. Empty input produces one blank page.
+`Pdf::html(string $html, Paper $paper = new Paper(), Font $font = Font::Courier): self` parses the [HTML input](/reference/html/), lays out all pages and returns a `Pdf` containing the complete PDF 1.4 document. Empty input produces one blank page.
 
 `$pdf->paper` is a read-only `Paper` with the dimensions and margin Galley used after applying `@page`. The `Paper` passed to `Pdf::html()` stays unchanged.
 
 `$pdf->output(): string` returns the binary PDF bytes. It does not print them or set HTTP headers.
 
 `$pdf->save(string $path): void` writes those same bytes with `file_put_contents`. An existing file at that path is overwritten. The method does not create parent directories.
+
+## Font
+
+The `$font` argument selects one font for both line wrapping and PDF output throughout the document. The string-backed `Font` enum has two cases.
+
+| Case | PDF font | Width at 16 pixels |
+| --- | --- | --- |
+| `Font::Courier` (default) | `Courier` | 9.6 pixels per character |
+| `Font::TimesRoman` | `Times-Roman` | Varies by character |
+
+Both fonts use 20-pixel lines and support the same [printable ASCII text](/reference/html/#text). The named argument `font` lets you keep the default paper.
+
+```php
+use PocketArc\Galley\Font;
+use PocketArc\Galley\Pdf;
+
+$pdf = Pdf::html('<p>The Merchant of Venice</p>', font: Font::TimesRoman);
+```
 
 ## Paper
 
@@ -40,7 +65,7 @@ Galley requires PHP `^8.4` and `ext-dom`. Titles with non-ASCII characters also 
 | `heightPx` | 1056 | 11 inches |
 | `marginPx` | 48 | 0.5 inches on each edge |
 
-An [embedded `@page` rule](/reference/html/#page-size-and-margins) overrides only the settings it supplies. For example, `@page { size: 288px 144px }` with `new Paper(marginPx: 32)` produces a 288 by 144 pixel sheet with a 32-pixel margin on each edge.
+[Media queries](/reference/html/#media-queries) use the original sheet dimensions, including margins. An [`@page` rule](/reference/html/#page-size-and-margins) can override the size and margin independently. For example, `@page { size: 288px 144px }` with `new Paper(marginPx: 32)` produces a 288 by 144 pixel sheet with a 32-pixel margin on each edge.
 
 Galley uses 96 pixels per inch and writes 72 PDF points per inch. Without block styles, the default US Letter page has room for 75 Courier characters per line and 48 lines per page. See [how Galley calculates the available space](/explanation/pagination/#counting-lines).
 
@@ -49,8 +74,8 @@ Galley uses 96 pixels per inch and writes 72 PDF points per inch. Without block 
 | Operation | Exception | Condition |
 | --- | --- | --- |
 | `new Paper(...)` | `InvalidArgumentException` | The margin is negative or the margins leave no width or height. |
-| `Pdf::html(...)` | `InvalidArgumentException` | After applying `@page`, the printable area is narrower than 10 pixels or shorter than 20 pixels. |
-| `Pdf::html(...)` | `InvalidArgumentException` | A block violates the [width or height limits](/reference/html/#block-layout), or its contents overflow a fixed height. |
-| `Pdf::html(...)` | `InvalidArgumentException` | Galley rejects markup, an attribute, a style, a language tag or a character in the page text. |
+| `Pdf::html(...)` | `InvalidArgumentException` | The printable area after `@page` is too small. Both fonts need 20 pixels of height. Courier needs at least 10 pixels of width and Times-Roman needs at least 3. |
+| `Pdf::html(...)` | `InvalidArgumentException` | A block violates the [layout limits](/reference/html/#block-layout), a character is wider than the block, or content overflows a fixed height or forces a break inside it. |
+| `Pdf::html(...)` | `InvalidArgumentException` | Galley rejects markup, an attribute, a media query, a style, a language tag or a character in the page text. [CSS validation](/reference/html/#rejected-input) includes inactive groups. |
 | `Pdf::html(...)` | `RuntimeException` | The title needs non-ASCII encoding and `mb_convert_encoding` is unavailable. |
 | `$pdf->save(...)` | `RuntimeException` | The write returns `false` or a byte count smaller than the PDF. PHP may also emit a warning. |

@@ -12,7 +12,7 @@ final class Markup
         'html' => ['lang'],
         'head' => [],
         'title' => [],
-        'style' => [],
+        'style' => ['media'],
         'meta' => ['charset', 'name', 'content'],
         'link' => ['rel', 'href'],
         'body' => ['style'],

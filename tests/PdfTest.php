@@ -7,6 +7,7 @@ namespace PocketArc\Galley\Tests;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Font;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
 
@@ -28,6 +29,35 @@ final class PdfTest extends TestCase
 
         self::assertStringContainsString('/MediaBox [0 0 144.00 72.00]', $pdf);
         self::assertStringContainsString('/F1 12.00 Tf 1 0 0 1 9.00 52.50 Tm <'.bin2hex($text).'> Tj', $pdf);
+    }
+
+    public function testProportionalTextUsesTheSelectedPdfFontAndWrapsByGlyphWidth(): void
+    {
+        $html = '<p>iiiiii WWW<br>ii ii</p>';
+        $paper = new Paper(31, 40, 0);
+        $pdf = Pdf::html($html, $paper, Font::TimesRoman)->output();
+        self::assertStringContainsString('/BaseFont /Times-Roman /Encoding /WinAnsiEncoding', $pdf);
+        self::assertStringContainsString('/Type /Pages /Count 2 ', $pdf);
+        preg_match_all('~<([a-f0-9]+)> Tj~', $pdf, $lines);
+        self::assertSame(['iiiiii ', 'WW', 'W ', 'ii ii'], array_map('hex2bin', $lines[1]));
+        self::assertSame(1, substr_count($pdf, '/S /P '));
+        self::assertStringContainsString('/BaseFont /Courier ', Pdf::html($html, $paper)->output());
+        self::assertSame(Pdf::html($html, $paper, Font::Courier)->output(), Pdf::html($html, $paper)->output());
+    }
+
+    public function testTimesRomanFitsExactWidthsAndUsesWinAnsiPunctuation(): void
+    {
+        $html = '<p style="width: 16px">00 000</p><div style="width: 10px">ii</div>'
+            .'<p style="width: 9px">&apos;&apos;&apos;</p>';
+        $pdf = Pdf::html($html, font: Font::TimesRoman)->output();
+        preg_match_all('~<([a-f0-9]+)> Tj~', $pdf, $lines);
+        self::assertSame(['00 ', '00', '0', 'ii', "'''"], array_map('hex2bin', $lines[1]));
+    }
+
+    public function testAnOversizedGlyphCannotOverflowANarrowBlock(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<p style="width: 15px">iiW</p>', font: Font::TimesRoman);
     }
 
     public function testCrossReferenceOffsetsPointToTheObjectsInAMultipageDocument(): void
