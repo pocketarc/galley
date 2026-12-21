@@ -41,7 +41,13 @@ final class Stylesheet
 
     private static function withoutComments(string $css): string
     {
-        $clean = preg_replace('~/\*.*?\*/~s', ' ', $css);
+        $clean = preg_replace_callback('~(?:/\*.*?\*/)+~s', static function (array $match) use ($css): string {
+            [$comment, $start] = $match[0];
+            $before = $start > 0 ? $css[$start - 1] : '';
+            $after = $css[$start + strlen($comment)] ?? '';
+
+            return $before === '.' || $before === ':' || $after === '.' || $after === '#' ? '' : ' ';
+        }, $css, flags: PREG_OFFSET_CAPTURE);
         if ($clean === null || str_contains($clean, "\v")) {
             throw new InvalidArgumentException('Invalid CSS rule.');
         }

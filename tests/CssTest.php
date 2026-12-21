@@ -143,6 +143,16 @@ final class CssTest extends TestCase
         self::assertSame(['12345', '6'], array_column($this->layout($html)[0], 'text'));
     }
 
+    public function testCommentsInCompoundSelectorsAreNotTreatedAsWhitespace(): void
+    {
+        $html = '<style>p/**/.note { width: 48px } p/*},*//**/./**/note/**/#item { margin-left: 4px }'
+            .' p { width: 96px; margin-left: 0 }</style>'
+            .'<p class=note id=item>123456</p><p>123456</p>';
+        $pages = $this->layout($html);
+        self::assertSame(['12345', '6', '123456'], array_column($pages[0], 'text'));
+        self::assertSame([4, 4, 0], array_column($pages[0], 'leftPx'));
+    }
+
     #[DataProvider('unsupportedStyles')]
     public function testUnsupportedStylesFailRatherThanChangingTheOutputSilently(string $html): void
     {
@@ -161,6 +171,13 @@ final class CssTest extends TestCase
         yield ['<style>p { width: 40px }'];
         yield ['<style>p, { width: 40px }</style>Text'];
         yield ['<style>div > p { width: 40px }</style>Text'];
+        yield ['<style>p/**/ .note { width: 48px }</style>Text'];
+        yield ['<style>p /**/.note { width: 48px }</style>Text'];
+        yield ['<style>d/**/iv { width: 48px }</style>Text'];
+        yield ['<style>.no/**/te { width: 48px }</style>Text'];
+        yield ['<style>#/**/item { width: 48px }</style>Text'];
+        yield ['<style>p { wid/**/th: 48px }</style>Text'];
+        yield ['<p style="width: 48/**/px">Text</p>'];
         yield ['<style>.note { width: 40px }</style><span class=note>Text</span>'];
         yield ['<style>@page { size: 90px 70px; margin: 35px }</style>Text'];
         yield ['<style>@page { width: 20px }</style>Text'];
