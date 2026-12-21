@@ -4,24 +4,38 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Html;
 
+use PocketArc\Galley\Css\PageBreak;
+
 final readonly class Block
 {
-    public int $leftInset;
-    public int $rightInset;
+    public int $marginLeft;
+    public int $marginRight;
+    public int $paddingLeft;
+    public int $paddingRight;
+    public int $borderWidth;
+    public ?string $borderColor;
+    public ?string $background;
     public ?int $width;
     public ?int $height;
     public int $minimumHeight;
-    public bool $breakBefore;
-    public bool $breakAfter;
+    public PageBreak $breakBefore;
+    public PageBreak $breakAfter;
+    public PageBreak $breakInside;
 
     public function __construct(array $style, public iterable $children)
     {
-        $this->leftInset = ($style['margin-left'] ?? 0) + ($style['padding-left'] ?? 0);
-        $this->rightInset = ($style['margin-right'] ?? 0) + ($style['padding-right'] ?? 0);
+        $this->marginLeft = $style['margin-left'] ?? 0;
+        $this->marginRight = $style['margin-right'] ?? 0;
+        $this->paddingLeft = $style['padding-left'] ?? 0;
+        $this->paddingRight = $style['padding-right'] ?? 0;
+        $this->borderWidth = $style['border'][0] ?? 0;
+        $this->borderColor = $style['border'][1] ?? null;
+        $this->background = $style['background-color'] ?? null;
         $this->width = $style['width'] ?? null;
         $this->height = $style['height'] ?? null;
         $this->minimumHeight = max($this->height ?? 0, $style['min-height'] ?? 0);
-        $this->breakBefore = ($style['break-before'] ?? null) === 'page';
-        $this->breakAfter = ($style['break-after'] ?? null) === 'page';
+        $this->breakBefore = $style['break-before'] ?? PageBreak::Auto;
+        $this->breakAfter = $style['break-after'] ?? PageBreak::Auto;
+        $this->breakInside = $style['break-inside'] ?? PageBreak::Auto;
     }
 }

@@ -1,21 +1,26 @@
 ---
 title: Start a section on a new page
-description: Put a returns form after a packing slip, even when there is room for both on one sheet.
+description: Give a returns form its own page or keep the heading with the first field when space runs short.
 docType: how-to
 audience: PHP developers composing a multi-page document
 sources:
   - src/Css/Stylesheet.php
   - src/Css/Declarations.php
+  - src/Css/PageBreak.php
   - src/Html/Block.php
   - src/Html/Flow.php
+  - src/Html/Markup.php
   - src/Layout/TextLayout.php
+  - src/Layout/Row.php
+  - src/Layout/Paginator.php
+  - src/Pdf.php
   - tests/CssTest.php
   - tests/TextLayoutTest.php
 ---
 
 ## Break before the first block
 
-Put `style="break-before: page"` on the `<p>` or `<div>` that starts the new section. To group the heading with the rest of the form, use a `<div>`:
+Put `style="break-before: page"` on the `<p>` or `<div>` that starts the new section. Here the `<div>` contains the entire returns form.
 
 ```php
 use PocketArc\Galley\Pdf;
@@ -32,7 +37,7 @@ Open `order-1042.pdf`. The first page ends with `The Tempest`. The second starts
 
 ## Reuse a break across orders
 
-If your template generates several orders, put the rule in a single `<style>` element. Give each returns form the `returns` class. To start the next order on a fresh sheet too, add `break-after: page` to the same rule:
+If your template generates several orders, put the rule in a single `<style>` element. Give each returns form the `returns` class. To start the next order on a fresh sheet too, add `break-after: page` to the same rule.
 
 ```html
 <style>
@@ -46,8 +51,35 @@ If your template generates several orders, put the rule in a single `<style>` el
 
 Check for four pages, one per block. The break after the last form does not add a fifth page.
 
+## Keep the heading with the first field
+
+If the slip and form can share a sheet, remove the forced breaks. Put `break-after: avoid` on the heading so it moves with the first line of the next field.
+
+```html
+<style>
+  @page { size: 288px 144px; margin: 32px }
+</style>
+<p>Order 1042</p>
+<p>The Tempest<br>Twelfth Night</p>
+<div>
+  <p style="break-after: avoid">Returns</p>
+  <p>Reason: __________</p>
+  <p>Date: ____________</p>
+</div>
+```
+
+This sheet holds four lines. Only one line remains after `Twelfth Night`, so page two starts with `Returns` followed by `Reason`.
+
+Remove `<br>Twelfth Night` to leave two lines free. Now `Returns` and `Reason` fit on page one. Only `Date` moves to page two.
+
+## Keep the whole form together
+
+In the shorter slip, change the opening `<div>` to `<div style="break-inside: avoid">`. Page one should now end with `The Tempest` and page two should contain the entire form. [A form taller than a full page can still split](/explanation/pagination/#why-a-line-that-fits-can-move).
+
+If the form still splits, check the fields for forced breaks. For example, `break-before: page` on the `Reason` paragraph leaves `Returns` on page one and starts page two with `Reason`. The forced break wins over both `avoid` rules. Remove it to keep the form together.
+
 ## If the break fails
 
-- If Galley throws `InvalidArgumentException`, check the [supported declarations](/reference/html/#block-layout). Put the break on a block, not a `<span>`, and remove any fixed height that prevents the section from spanning pages.
+- If Galley throws `InvalidArgumentException`, check the [supported declarations](/reference/html/#block-layout). Move any break on a `<span>` to its enclosing block and remove any fixed height that prevents the section from spanning pages.
 - If a section stays on the same sheet, look for `break-before: auto` in its inline style or a competing [CSS rule](/reference/html/#css-rules).
-- If you see a page with no text, check empty blocks for `height` or `min-height`. A break alone adds no sheet at either end, but a block that reserves space can occupy one.
+- If you see a page with no text, check empty blocks for `height`, `min-height` or a border. A break alone adds no sheet at either end, but a block that reserves space can occupy one.

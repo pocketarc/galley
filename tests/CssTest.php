@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Layout\Rectangle;
 use PocketArc\Galley\Layout\TextLayout;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
@@ -20,7 +21,7 @@ final class CssTest extends TestCase
         $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-page/basic-pagination-'.$name.'.html');
         self::assertIsString($html);
         $pdf = Pdf::html($html);
-        self::assertEquals(new Paper(293, 293, 5), $pdf->paper);
+        self::assertEquals(new Paper(293, 293, $name === '003-print-ref' ? 0 : 5), $pdf->paper);
         self::assertStringContainsString('/MediaBox [0 0 219.75 219.75]', $pdf->output());
         preg_match_all('/^stream\n(.*?)endstream$/ms', $pdf->output(), $streams);
         self::assertCount(count($expected), $streams[1]);
@@ -28,6 +29,9 @@ final class CssTest extends TestCase
             $stream = $streams[1][$index];
             self::assertStringContainsString("/Artifact BMC\nq\n1.000000 1.000000 0.000000 rg\n", $stream);
             self::assertStringContainsString('3.75 3.75 212.25 212.25 re f', $stream);
+            if ($name === '003-print-ref') {
+                self::assertStringContainsString("1.000000 1.000000 1.000000 rg\n0.00 216.00 219.75 3.75 re f", $stream);
+            }
             preg_match_all('/<([0-9a-f]*)> Tj/', $stream, $lines);
             self::assertSame($text, hex2bin(implode('', $lines[1])));
             if ($text !== '') {
@@ -42,6 +46,8 @@ final class CssTest extends TestCase
         yield ['001-print-ref', ['Page']];
         yield ['002-print', ['Page one', 'Page two']];
         yield ['002-print-ref', ['Page one', 'Page two']];
+        yield ['003-print', ['Page one', 'Page two']];
+        yield ['003-print-ref', ['Page one', 'Page two']];
         yield ['004-print', ['Page', '']];
         yield ['004-print-ref', ['Page']];
         yield ['005-print', ['', 'Page']];
@@ -137,6 +143,124 @@ final class CssTest extends TestCase
         self::assertSame([14, 54], array_column($pages[1], 'baselinePx'));
     }
 
+    public function testAvoidanceKeepsTheLinesOnEitherSideOfTheBoundaryTogether(): void
+    {
+        foreach ([
+            '<p style="break-after: avoid">C<br>D</p><p>E<br>F</p>',
+            '<p>C<br>D</p><div><p style="break-before: avoid-page">E<br>F</p></div>',
+        ] as $blocks) {
+            $pages = $this->layout('A<br>B'.$blocks);
+            self::assertSame(['A', 'B', 'C'], array_column($pages[0], 'text'));
+            self::assertSame(['D', 'E', 'F'], array_column($pages[1], 'text'));
+            self::assertSame([14, 34, 54], array_column($pages[1], 'baselinePx'));
+        }
+    }
+
+    public function testBackgroundFollowsTheLastLineWhenItMovesWithABorderedBlock(): void
+    {
+        $html = '<p>A<br>B</p><div style="background:green"><p style="break-after:avoid">C<br>D</p>'
+            .'<p style="border:solid red 2px; height:30px">E</p></div><p>F</p>';
+        $pages = $this->layout($html);
+        self::assertCount(2, $pages);
+        self::assertSame(['A', 'B', 'C'], array_column($pages[0], 'text'));
+        self::assertSame(['D', 'E', 'F'], array_column($pages[1], 'text'));
+        self::assertEquals(new Rectangle('008000', 0, 40, 120, 20), $pages[0][2]);
+        self::assertEquals(new Rectangle('008000', 0, 0, 120, 54), $pages[1][0]);
+        self::assertSame([14, 36, 68], array_column($pages[1], 'baselinePx'));
+    }
+
+    public function testAvoidanceChainsIncludeSizedBlocksAndRespectForcedBreaks(): void
+    {
+        $html = 'A<br>B<div><p style="break-after: avoid">C</p></div>'
+            .'<div style="height:30px; break-after:avoid-page">D</div><p>E</p>'
+            .'<p style="break-before:page; break-after:page">F</p><p style="break-before:avoid">G</p>';
+        $pages = $this->layout($html);
+        self::assertSame([['A', 'B'], ['C', 'D', 'E'], ['F'], ['G']],
+            array_map(static fn (array $page) => array_column($page, 'text'), $pages));
+        self::assertSame([14, 34, 64], array_column($pages[1], 'baselinePx'));
+    }
+
+    public function testAvoidInsideMovesWrappedLinesButNotAcrossForcedBreaks(): void
+    {
+        $html = 'A<br>B<p style="width:48px; break-inside: avoid">One Two Three</p>'
+            .'<div style="break-inside:avoid-page">C<p style="break-before:page">D</p></div>';
+        $pages = $this->layout($html);
+        self::assertSame([['A', 'B'], ['One', 'Two', 'Three', 'C'], ['D']],
+            array_map(static fn (array $page) => array_column($page, 'text'), $pages));
+    }
+
+    public function testOversizedAvoidanceGroupsCanSplitWithoutLosingParagraphs(): void
+    {
+        $html = '<p style="break-inside:avoid">A<br>B<br>C<br>D<br>E</p>';
+        $paper = new Paper(120, 40, 0);
+        $pages = $this->layout($html, $paper);
+        self::assertSame([['A', 'B'], ['C', 'D'], ['E']],
+            array_map(static fn (array $page) => array_column($page, 'text'), $pages));
+        self::assertSame(1, substr_count(Pdf::html($html, $paper)->output(), '/S /P '));
+    }
+
+    public function testAvoidanceCanGiveWayButAFixedHeightCannotSplit(): void
+    {
+        $html = '<p style="break-after:avoid">Intro</p>'
+            .'<div style="border:2px solid red"><div style="height:40px">A<br>B</div></div>';
+        $pages = $this->layout($html, new Paper(120, 62, 0));
+        self::assertCount(2, $pages);
+        self::assertSame(['Intro'], array_column($pages[0], 'text'));
+        self::assertSame(['A', 'B'], array_column($pages[1], 'text'));
+        self::assertSame([16, 36], array_column($pages[1], 'baselinePx'));
+    }
+
+    public function testFixedHeightAndEnclosingBordersMustFitTogether(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->layout('<div style="border:2px solid red"><div style="height:40px">A<br>B</div></div>',
+            new Paper(120, 42, 0));
+    }
+
+    public function testNestedBlocksPaintBehindTextAndExcludeMargins(): void
+    {
+        $html = '<body style="background:blue"><div style="margin:0 6px; padding:0 4px; width:48px; '
+            .'border:2px solid red; background:yellow"><p style="background:#3366cc">123456</p></div>End';
+        $pdf = Pdf::html($html, new Paper(140, 100, 10))->output();
+        self::assertStringContainsString("1.000000 0.000000 0.000000 rg\n12.00 66.00 45.00 1.50 re f", $pdf);
+        self::assertStringContainsString('12.00 34.50 45.00 1.50 re f', $pdf);
+        self::assertStringContainsString('12.00 36.00 1.50 30.00 re f', $pdf);
+        self::assertStringContainsString('55.50 36.00 1.50 30.00 re f', $pdf);
+        self::assertStringContainsString("1.000000 1.000000 0.000000 rg\n13.50 36.00 42.00 30.00 re f", $pdf);
+        self::assertStringContainsString("0.200000 0.400000 0.800000 rg\n16.50 36.00 36.00 30.00 re f", $pdf);
+        self::assertMatchesRegularExpression('~0.000000 0.000000 1.000000 rg.*42.00 30.00 re f.*36.00 30.00 re f.* /MCID 0~s', $pdf);
+        self::assertStringContainsString('16.50 55.50 Tm <3132333435> Tj', $pdf);
+        self::assertStringContainsString('16.50 40.50 Tm <36> Tj', $pdf);
+        self::assertStringContainsString('7.50 24.00 Tm <456e64> Tj', $pdf);
+        self::assertSame(2, substr_count($pdf, '/S /P '));
+    }
+
+    public function testBordersAndBackgroundsContinueAcrossPageBreaks(): void
+    {
+        $pdf = Pdf::html('<p style="border:2px solid #ff0000; background:yellow">A<br>B<br>C</p>',
+            new Paper(120, 44, 0))->output();
+        preg_match_all('/^stream\n(.*?)endstream$/ms', $pdf, $streams);
+        self::assertCount(2, $streams[1]);
+        self::assertStringContainsString('0.00 31.50 90.00 1.50 re f', $streams[1][0]);
+        self::assertStringContainsString('1.50 1.50 87.00 30.00 re f', $streams[1][0]);
+        self::assertStringContainsString('1.50 18.00 87.00 15.00 re f', $streams[1][1]);
+        self::assertStringContainsString('0.00 16.50 90.00 1.50 re f', $streams[1][1]);
+        self::assertSame(2, substr_count($pdf, '90.00 1.50 re f'));
+        self::assertSame(1, substr_count($pdf, '/S /P '));
+        self::assertSame(2, substr_count($pdf, '/Type /MCR '));
+    }
+
+    public function testEmptyBorderedBlocksReserveSpaceWithoutAddingTextOrAnInteriorFill(): void
+    {
+        $html = '<style>div { border: 4px solid green !important }</style>'
+            .'<div style="height:12px; border: 1px solid black"></div>End';
+        $pdf = Pdf::html($html, new Paper(120, 80, 0))->output();
+        self::assertSame(4, substr_count($pdf, '/Artifact BMC'));
+        self::assertStringContainsString('0.000000 0.501961 0.000000 rg', $pdf);
+        self::assertStringContainsString('0.00 34.50 Tm <456e64> Tj', $pdf);
+        self::assertSame(1, substr_count($pdf, '/S /P '));
+    }
+
     public function testCssCommentsAreNotTextOrMarkupAndSelectorsDoNotInsertWhitespace(): void
     {
         $html = '<style>/* <td> */ P { WIDTH: /* note */ 48PX }</style><p>12<span>34</span>56</p>';
@@ -192,7 +316,16 @@ final class CssTest extends TestCase
         yield ['<div style="height: 80px">A<p style="break-before:page">B</p></div>'];
         yield ['<style>@page {size: 19201px}</style>Text'];
         yield ['<style>body {background: #ff0}</style>Text'];
-        yield ['<style>p {background-color: red}</style><p>Text</p>'];
+        yield ['<style>html {background-color: red}</style><p>Text</p>'];
+        yield ['<style>body {border: 2px solid red}</style>Text'];
+        yield ['<p style="border: 2px dotted red">Text</p>'];
+        yield ['<p style="border: 2px solid #f00">Text</p>'];
+        yield ['<p style="border: 2px solid red blue">Text</p>'];
+        yield ['<p style="border: 2px solid red; width: 117px">Text</p>'];
+        yield ['<p style="border: 2px solid red; height: 77px">Text</p>'];
+        yield ['<p style="border: 31px solid red">Text</p>'];
+        yield ['<p style="break-inside: page">Text</p>'];
+        yield ['<p style="break-after: avoid-column">Text</p>'];
     }
 
     private function layout(string $html, Paper $paper = new Paper(120, 80, 0)): array

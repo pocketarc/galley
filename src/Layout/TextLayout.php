@@ -6,6 +6,7 @@ namespace PocketArc\Galley\Layout;
 
 use Generator;
 use InvalidArgumentException;
+use PocketArc\Galley\Css\PageBreak;
 use PocketArc\Galley\Html\Block;
 use PocketArc\Galley\Html\BreakType;
 use PocketArc\Galley\Paper;
@@ -17,29 +18,23 @@ final class TextLayout
     private const int BASELINE = 14;
     private const int COURIER_ADVANCE_PER_1000_EM = 600;
 
-    private readonly int $pageHeight;
-    private array $page = [];
-    private int $pageIndex = 0;
-    private int $usedOnPreviousPages = 0;
     private int $cursor = 0;
     private int $paragraph = 0;
-    private bool $pendingBreak = false;
+    private PageBreak $pendingBreak = PageBreak::Auto;
+    private array $boxes = [];
 
-    private function __construct(private readonly Paper $paper)
-    {
-        $this->pageHeight = $paper->heightPx - 2 * $paper->marginPx;
-    }
+    private function __construct(private readonly int $pageHeight) {}
 
     public static function pages(iterable $flow, Paper $paper): Generator
     {
-        $layout = new self($paper);
+        $layout = new self($paper->heightPx - 2 * $paper->marginPx);
         $width = $paper->widthPx - 2 * $paper->marginPx;
         if (self::columns($width) < 1 || $layout->pageHeight < self::LINE_HEIGHT) {
             throw new InvalidArgumentException('The page must be at least one character wide and one line high.');
         }
 
-        yield from $layout->contents($flow, $paper->marginPx, $width);
-        yield $layout->pageIndex => $layout->page;
+        $rows = $layout->contents($flow, $paper->marginPx, $width);
+        yield from Paginator::pages($rows, $layout->pageHeight, $paper->marginPx);
     }
 
     private static function columns(int $width): int
@@ -47,16 +42,12 @@ final class TextLayout
         return intdiv($width * 1000, self::FONT_SIZE * self::COURIER_ADVANCE_PER_1000_EM);
     }
 
-    private function makeRoom(int $height): Generator
+    private function takeBreak(): PageBreak
     {
-        if ($this->cursor > 0 && ($this->pendingBreak || $this->cursor + $height > $this->pageHeight)) {
-            yield $this->pageIndex => $this->page;
-            ++$this->pageIndex;
-            $this->page = [];
-            $this->usedOnPreviousPages += $this->cursor;
-            $this->cursor = 0;
-        }
-        $this->pendingBreak = false;
+        $break = $this->pendingBreak;
+        $this->pendingBreak = PageBreak::Auto;
+
+        return $break;
     }
 
     private function contents(iterable $flow, int $left, int $width): Generator
@@ -83,38 +74,79 @@ final class TextLayout
 
     private function block(Block $block, int $left, int $width): Generator
     {
-        $available = $width - $block->leftInset - $block->rightInset;
+        $border = $block->borderWidth;
+        $padding = $block->paddingLeft + $block->paddingRight;
+        $available = $width - $block->marginLeft - $block->marginRight - $padding - 2 * $border;
         $contentWidth = $block->width ?? $available;
         if ($contentWidth > $available || self::columns($contentWidth) < 1) {
             throw new InvalidArgumentException('The block must fit within the available width and be wide enough for at least one character.');
         }
-        if ($block->minimumHeight > $this->pageHeight) {
-            throw new InvalidArgumentException('The block is taller than the printable area of the page.');
+        if ($block->minimumHeight + 2 * $border > $this->pageHeight) {
+            throw new InvalidArgumentException('The block, including its borders, does not fit in the printable area.');
         }
 
-        $this->pendingBreak = $this->pendingBreak || $block->breakBefore;
-        if ($block->minimumHeight > 0) {
-            yield from $this->makeRoom($block->minimumHeight);
+        $this->pendingBreak = $this->pendingBreak->combine($block->breakBefore);
+        $left += $block->marginLeft;
+        $children = $this->contents($block->children, $left + $border + $block->paddingLeft, $contentWidth);
+        if ($border === 0 && $block->background === null && $block->height === null
+            && $block->minimumHeight === 0 && $block->breakInside === PageBreak::Auto) {
+            yield from $children;
+        } else {
+            yield from $this->blockRows($block, $children, $left, $contentWidth + $padding + 2 * $border);
         }
-        $start = $this->usedOnPreviousPages + $this->cursor;
-        yield from $this->contents($block->children, $left + $block->leftInset, $contentWidth);
+        $this->pendingBreak = $this->pendingBreak->combine($block->breakAfter);
+    }
 
-        $top = $start - $this->usedOnPreviousPages;
-        $bottom = $top + $block->minimumHeight;
-        if ($block->height !== null && ($top < 0 || $this->cursor > $bottom)) {
-            throw new InvalidArgumentException("The content exceeds the block's fixed height.");
+    private function blockRows(Block $block, iterable $children, int $left, int $width): Generator
+    {
+        $start = $this->cursor;
+        $this->cursor += $block->borderWidth;
+        $minimumBottom = $this->cursor + $block->minimumHeight;
+        if ($block->background !== null || $block->borderWidth > 0) {
+            $box = new BlockBox($block, $left, $start, $width);
+            $this->boxes[] = $box;
         }
-        $this->cursor = max($this->cursor, $bottom);
-        $this->pendingBreak = $this->pendingBreak || $block->breakAfter;
+
+        $last = null;
+        foreach ($children as $row) {
+            if ($block->height !== null && ($row->bottom > $minimumBottom
+                || ($last !== null && $row->breakBefore === PageBreak::Forced))) {
+                throw new InvalidArgumentException("The content exceeds the block's fixed height.");
+            }
+            if ($last === null) {
+                $row->top = $start;
+                $row->minimumBottom = max($row->minimumBottom, $minimumBottom + $block->borderWidth);
+            } else {
+                if ($block->height !== null) {
+                    $row->canBreakBefore = false;
+                }
+                $row->breakBefore = $row->breakBefore->combine($block->breakInside);
+                yield $last;
+            }
+            $last = $row;
+        }
+
+        $this->cursor = max($this->cursor, $minimumBottom) + $block->borderWidth;
+        if ($last === null && $this->cursor > $start) {
+            $last = new Row($start, $this->cursor, $this->takeBreak(), $this->boxes);
+        }
+        if (isset($box)) {
+            $box->bottom = $this->cursor;
+            array_pop($this->boxes);
+        }
+        if ($last !== null) {
+            $last->bottom = $this->cursor;
+            yield $last;
+        }
     }
 
     private function lines(string $text, int $left, int $width, bool $keepEmpty): Generator
     {
         foreach (self::wrap($text, self::columns($width), $keepEmpty) as [$line, $spaceAfter]) {
-            yield from $this->makeRoom(self::LINE_HEIGHT);
-            $baseline = $this->paper->marginPx + $this->cursor + self::BASELINE;
-            $this->page[] = new TextLine($line, $left, $baseline, self::FONT_SIZE, $this->paragraph, $spaceAfter);
+            $top = $this->cursor;
             $this->cursor += self::LINE_HEIGHT;
+            $textLine = new TextLine($line, $left, $top + self::BASELINE, self::FONT_SIZE, $this->paragraph, $spaceAfter);
+            yield new Row($top, $this->cursor, $this->takeBreak(), $this->boxes, $textLine);
         }
     }
 

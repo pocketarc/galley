@@ -1,14 +1,21 @@
 ---
 title: How paragraphs cross pages
-description: A page break changes where a line prints. It need not change which paragraph the line belongs to.
+description: Why a line that fits can move to the next sheet and how a paragraph keeps its borders, background and PDF tag across a break.
 docType: explanation
 audience: developers investigating line breaks and tagged text
 sources:
+  - src/Css/Declarations.php
+  - src/Css/PageBreak.php
   - src/Css/Stylesheet.php
   - src/Html/Block.php
   - src/Html/Flow.php
   - src/Layout/TextLayout.php
   - src/Layout/TextLine.php
+  - src/Layout/Row.php
+  - src/Layout/Paginator.php
+  - src/Layout/BlockBox.php
+  - src/Layout/Rectangle.php
+  - src/Paper.php
   - src/PdfWriter.php
   - tests/CssTest.php
   - tests/TextLayoutTest.php
@@ -31,14 +38,30 @@ Galley doesn't start a new page as soon as it fills the last row. It waits until
 
 An explicit [page break](/how-to/page-breaks/) waits until something needs space. A break after the last title has nothing to move. A break after one paragraph and another before the next move the second paragraph only once.
 
+## Why a line that fits can move
+
+Suppose the paragraph of book titles has `break-inside: avoid`. The first three titles still fit below the order number. When Galley reaches `Macbeth`, it looks back for the last place it could break without splitting the list. That's the gap between the order number and `The Tempest`. All four titles fit on a fresh sheet, so Galley moves them together. The order number gets a page to itself.
+
+Now suppose the order includes a fifth book, `Hamlet`. By the time Galley reaches it, the four titles already fill page two. There is nowhere earlier on that page to break without splitting the list. Galley leaves the four titles in place and prints `Hamlet` on page three.
+
+Galley makes that decision as each line arrives. It can move lines on the current page, but it never goes back to fill the space under the order number. A forced break also ends the current page, even inside a group marked `avoid`.
+
 ## When an empty block needs a page
 
 An empty `<div>` normally takes no space. Give it `min-height: 10px` and it needs ten pixels even though it has no text. After the order number and three titles have filled the sheet's four rows, that block needs a second sheet. A PDF reader may show a page with no text, but removing it would lose part of the layout.
 
-Galley checks that a block's reserved height fits before placing it. If the space left is too short, the block starts on the next page. A minimum height lets the contents grow beyond that reservation. A fixed height does not: Galley reports an error rather than cutting off the rest of a title.
+Galley checks that a block's reserved height fits before placing it. If the space left is too short, the block starts on the next page. The contents can grow beyond a minimum height. If they exceed a fixed height, Galley reports an error.
+
+## Where the background and borders end
+
+Consider the original four titles again, with automatic breaks and `border: 2px solid blue; background: yellow` on their paragraph. The order number leaves 60 pixels on page one. The top border takes two of those pixels, so only two titles fit. The yellow background and blue sides stop just below `Twelfth Night`, leaving 18 pixels unused.
+
+On page two, the background and sides resume at the top margin. There is no horizontal border at the page break. The bottom border appears once, below `Macbeth`.
+
+Galley decides which lines belong on a page before it draws that part of the block. If a line moves to the next sheet, its background goes with it. A [body background](/reference/html/#color) fills the printable area on every sheet, including any space the paragraph leaves unused.
 
 ## Keeping the paragraph together in the PDF
 
 Each line carries a paragraph number. A block boundary changes that number, but a `<br>` or a full page does not. The PDF writer groups the lines on each page by their paragraph number.
 
-The writer gives the book titles one paragraph tag in the PDF structure tree. That tag points to two pieces of page content: the first three titles on page one and `Macbeth` on page two. A reader that follows the structure tree can tell that the fourth title continues the paragraph, even though its position alone doesn't show that.
+In the bordered example, the writer gives the book titles one paragraph tag in the PDF structure tree. That tag points to the first two titles on page one and the last two on page two. A reader that follows the structure tree can tell that `King Lear` continues the paragraph, even though its position alone doesn't show that.

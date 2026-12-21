@@ -4,12 +4,19 @@ description: Supported elements, attributes, selectors and CSS properties for pa
 docType: reference
 audience: developers checking whether a template will render
 sources:
+  - proof/Reftest.php
   - src/Css/Stylesheet.php
   - src/Css/Declarations.php
+  - src/Css/PageBreak.php
   - src/Html/Block.php
   - src/Html/Markup.php
   - src/Html/Flow.php
   - src/Layout/TextLayout.php
+  - src/Layout/Row.php
+  - src/Layout/Paginator.php
+  - src/Layout/BlockBox.php
+  - src/Layout/Rectangle.php
+  - src/Paper.php
   - src/Pdf.php
   - src/PdfWriter.php
   - tests/CssTest.php
@@ -32,7 +39,7 @@ Every supported element also accepts `id`, `class`, `title` and `data-*`. A styl
 | `<html>` | `lang` | Sets the default document language. |
 | `<head>` | None | Groups document metadata. |
 | `<body>` | `style` | Contains the page content. Its background covers the printable area of every page. |
-| `<title>` | None | Supplies the PDF title, not visible page text. |
+| `<title>` | None | Sets the PDF title without printing it on the page. |
 | `<style>` | None | Supplies CSS rules for the whole document. |
 | `<meta>` | `charset`, `name`, `content` | Prints nothing. The input encoding remains UTF-8. |
 | `<link>` | `rel`, `href` | Accepts `author`, `help`, `match` or `mismatch` as `rel`. Proof uses the last two. The renderer follows no links. |
@@ -61,7 +68,7 @@ Galley chooses a value for each property separately. `!important` beats a normal
 
 ## Page size and margins
 
-Lengths are nonnegative whole numbers up to `19200px`. Zero can also be written as `0`. The following declarations apply only inside `@page` and override the corresponding [Paper defaults](/reference/php/#paper) on every sheet.
+Lengths are whole numbers from `0px` through `19200px`. Zero can also be written as `0`. The following declarations apply only inside `@page` and override the corresponding [Paper defaults](/reference/php/#paper) on every sheet.
 
 | Property | Values | Effect |
 | --- | --- | --- |
@@ -74,27 +81,43 @@ These declarations apply to `body`, `div` and `p`. Blocks have no default paddin
 
 | Property | Values | Effect |
 | --- | --- | --- |
-| `width` | `auto` or a length | Sets the content width. `auto` takes the width left after margins and padding. |
+| `width` | `auto` or a length | Sets the content width. `auto` takes the width left after margins, borders and padding. |
 | `margin-left`, `margin-right`, `padding-left`, `padding-right` | One length | Reserve space on that side of the content. |
-| `margin`, `padding` | `0` or zero followed by a length | Set both horizontal sides. The vertical value must be zero, as in `padding: 0 12px`. |
+| `margin`, `padding` | Zero, optionally followed by a length | Set both horizontal sides. The vertical value must be zero, as in `padding: 0 12px`. |
 | `height` | `auto` or a length | `auto` grows with the contents. A fixed height reserves space on one page. |
 | `min-height` | One length | Reserves at least this much space, even for an empty block. It can raise a smaller fixed height. |
-| `break-before`, `break-after` | `auto` or `page` | Allow normal pagination or [force a page break](/how-to/page-breaks/). |
+| `break-before`, `break-after` | `auto`, `page`, `avoid` or `avoid-page` | Allow, force or discourage a break at the start or end of the block. |
+| `break-inside` | `auto`, `avoid` or `avoid-page` | Allow or discourage breaks between lines or child blocks. |
 
-The content must be at least 10 pixels wide and fit its parent together with its margins and padding. A fixed or minimum height cannot exceed the printable page height. A block with a fixed height cannot split across pages or contain more than its reserved height.
+The content must be at least 10 pixels wide and fit its parent together with its margins, borders and padding. A fixed or minimum height plus the top and bottom borders cannot exceed the printable page height. Galley rejects content that exceeds a fixed height or forces a page break between rows of a fixed-height block.
+
+All three break properties default to `auto`. The values `avoid` and `avoid-page` have the same effect.
+
+- `break-after: avoid` on one block or `break-before: avoid` on the next asks Galley to keep the last line of the first block with the first line of the second.
+- `break-inside: avoid` applies to all the lines and child blocks inside the element. A group [too tall for one page](/explanation/pagination/#why-a-line-that-fits-can-move) can still split.
+- At the same boundary, a [forced page break](/how-to/page-breaks/) takes precedence over either form of avoidance. Two forced breaks at that boundary produce a single break. A forced break before the first row or after the last adds no page.
 
 ## Color
 
-`background` and `background-color` apply only to `body`. Both accept `black`, `white`, `red`, `green`, `blue`, `yellow` or a six-digit hexadecimal color such as `#3366cc`. The page margins stay white. Galley prints the specified color even on pages without text. It accepts `print-color-adjust: exact` on the root element and already prints exact colors by default.
+Colors are `black`, `white`, `red`, `green`, `blue`, `yellow` or a six-digit hexadecimal value such as `#3366cc`.
+
+| Property | Elements | Values and effect |
+| --- | --- | --- |
+| `background`, `background-color` | `body` | One color. Fills the printable area of every page, even a page without text. Page margins stay white. |
+| `background`, `background-color` | `p`, `div` | One color. Fills the content and padding. The underlying background shows through the margins and any block without a background. |
+| `border` | `p`, `div` | One length, `solid` and one color, in any order. For example, `border: 2px solid blue` adds two pixels on each side. |
+| `print-color-adjust` | `html` | `exact`. Galley already prints the specified colors by default. |
+
+When a block spans pages, its background and side borders continue on each page. The top border appears only at the start of the block and the bottom border only at the end. Each line must fit on a page with any borders that accompany it.
 
 ## Document metadata
 
 The first `<title>` supplies the document title. Galley omits the title and the viewer preference to display it if that title is missing or blank. A non-ASCII title needs `mbstring`, even though the page text must still be ASCII.
 
-Missing or empty `lang` omits the PDF language. Galley accepts a primary tag of two to eight ASCII letters, or `i` or `x` followed by a subtag. Each subtag consists of a hyphen and one to eight ASCII letters or digits. For example, `en-GB` is accepted and `en_GB` is rejected. Galley checks the shape, not a registry of languages. See [Set the PDF title and language](/how-to/metadata/).
+Missing or empty `lang` omits the PDF language. Galley accepts a primary tag of two to eight ASCII letters, or `i` or `x` followed by a subtag. Each subtag consists of a hyphen and one to eight ASCII letters or digits. For example, `en-GB` is accepted and `en_GB` is rejected. Galley checks the format only. See [Set the PDF title and language](/how-to/metadata/).
 
 ## Rejected input
 
 `Pdf::html()` throws `InvalidArgumentException` for unsupported elements, duplicate or unsupported attributes, unsupported styles, invalid dimensions, invalid document languages and unsupported page text. Examples include `<img>`, `<table>`, `<p hidden>`, `<p align="right">` and `<style>p { display: none }</style>`. Galley checks the original markup before parsing so that even a stray `<td>` cannot disappear silently.
 
-An unsupported declaration is an error even if its selector matches nothing or another declaration overrides it. A supported property on the wrong element, such as `background` on a matching `p`, is also an error. Galley does not load external stylesheets.
+An unsupported declaration is an error even if its selector matches nothing or another declaration overrides it. A supported property on the wrong element, such as `border` on a matching `body`, is also an error. Galley does not load external stylesheets.
