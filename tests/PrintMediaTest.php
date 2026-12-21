@@ -88,7 +88,7 @@ final class PrintMediaTest extends TestCase
         yield ['(min-width: 0) and (height: 3in)', true];
     }
 
-    public function testNestedRulesPreserveSourceOrderSpecificityAndImportance(): void
+    public function testNestedRulesPreserveSourceOrderAndImportance(): void
     {
         $html = '<style media="screen">@media print { #label { break-before: page !important } }</style>'
             .'<style>p { margin-left: 1px } @MEDIA print {'
@@ -98,6 +98,35 @@ final class PrintMediaTest extends TestCase
         $pdf = Pdf::html($html, new Paper(200, 200, 0))->output();
         self::assertStringContainsString('/Count 1 ', $pdf);
         self::assertStringContainsString('8.25 124.50 Tm <456e64> Tj', $pdf);
+    }
+
+    public function testNestedIdSelectorBeatsALaterTypeSelector(): void
+    {
+        $html = '<style>@media print { @media (width: 200px) { #label { margin-left: 12px } } }'
+            .'p { margin-left: 4px }</style><p id="label">A</p><p>B</p>';
+        $pdf = Pdf::html($html, new Paper(200, 200, 0))->output();
+        self::assertStringContainsString('9.00 139.50 Tm <41> Tj', $pdf);
+        self::assertStringContainsString('3.00 124.50 Tm <42> Tj', $pdf);
+    }
+
+    #[DataProvider('pageSizeQueries')]
+    public function testQueryListsCanResizeTheSheetOnlyWhenATypeMatchesOnItsOwn(string $query, Paper $expected): void
+    {
+        $rule = '@page { size: 4in; margin: 0 }';
+        foreach ([
+            '<style>@media '.$query.' { '.$rule.' }</style>',
+            '<style media="'.$query.'">'.$rule.'</style>',
+        ] as $style) {
+            self::assertEquals($expected, Pdf::html($style.'Text')->paper);
+        }
+    }
+
+    public static function pageSizeQueries(): iterable
+    {
+        yield ['print, (width: 8.5in)', new Paper(384, 384, 0)];
+        yield ['(width: 8.5in), print', new Paper(384, 384, 0)];
+        yield ['screen, (width: 8.5in)', new Paper(816, 1056, 0)];
+        yield ['(width: 8.5in), screen', new Paper(816, 1056, 0)];
     }
 
     public function testPaperDependentRulesCanSetMarginsButCannotResizeTheSheet(): void
