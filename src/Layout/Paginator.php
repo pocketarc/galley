@@ -28,6 +28,7 @@ final class Paginator
     private static function breakAt(array $page, Row $next, int $height): int
     {
         $fallback = null;
+        $lowestPenalty = PHP_INT_MAX;
         $earliestTop = $next->requiredBottom() - $height;
         for ($index = count($page); $index > 0; --$index) {
             $candidate = $page[$index] ?? $next;
@@ -37,10 +38,14 @@ final class Paginator
             if (!$candidate->canBreakBefore) {
                 continue;
             }
-            if ($candidate->breakBefore !== PageBreak::Avoid) {
+            $penalty = $candidate->breakPenalty();
+            if ($penalty === 0) {
                 return $index;
             }
-            $fallback ??= $index;
+            if ($penalty < $lowestPenalty) {
+                $fallback = $index;
+                $lowestPenalty = $penalty;
+            }
         }
 
         return $fallback ?? throw new InvalidArgumentException('The block, including its borders, does not fit in the printable area.');

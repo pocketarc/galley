@@ -127,6 +127,39 @@ final class CssTest extends TestCase
         }
     }
 
+    public function testBreakAfterAnEmptyChildFollowsTheReservedSpace(): void
+    {
+        foreach (['height', 'min-height'] as $property) {
+            $html = '<div style="'.$property.':40px; background:yellow"><p style="break-after:page"></p></div>B';
+            $pages = $this->layout('A'.$html);
+            self::assertCount(2, $pages);
+            self::assertSame(['A'], array_column($pages[0], 'text'));
+            self::assertEquals(new Rectangle('ffff00', 0, 20, 120, 40), $pages[0][1]);
+            self::assertSame(['B'], array_column($pages[1], 'text'));
+            self::assertSame([14], array_column($pages[1], 'baselinePx'));
+
+            $pages = $this->layout($html);
+            self::assertCount(2, $pages);
+            self::assertEquals([new Rectangle('ffff00', 0, 0, 120, 40)], $pages[0]);
+            self::assertSame(['B'], array_column($pages[1], 'text'));
+        }
+    }
+
+    public function testReservedSpaceKeepsItsIncomingAndOutgoingBreaksSeparate(): void
+    {
+        $html = '<p style="break-after:page">A</p><div style="min-height:40px; background:yellow">'
+            .'<div><p style="break-after:page"></p></div><p></p></div>B';
+        $pages = $this->layout($html);
+        self::assertCount(3, $pages);
+        self::assertSame(['A'], array_column($pages[0], 'text'));
+        self::assertEquals([new Rectangle('ffff00', 0, 0, 120, 40)], $pages[1]);
+        self::assertSame(['B'], array_column($pages[2], 'text'));
+
+        $pages = $this->layout('A<div style="height:40px"><p style="break-before:page"></p></div>B');
+        self::assertSame(['A'], array_column($pages[0], 'text'));
+        self::assertSame([54], array_column($pages[1], 'baselinePx'));
+    }
+
     public function testAutomaticDimensionsCanReplaceFixedDimensions(): void
     {
         $html = "<style>p\f{\fwidth:48px; height:40px\f} p {width:auto; height:auto}</style><p>123456</p>End";
@@ -199,6 +232,29 @@ final class CssTest extends TestCase
         self::assertSame(1, substr_count(Pdf::html($html, $paper)->output(), '/S /P '));
     }
 
+    public function testAnOversizedGroupStillHonorsNestedAvoidance(): void
+    {
+        foreach ([
+            '<p style="break-inside:avoid">D<br>E</p>',
+            '<p style="break-after:avoid">D</p><p>E</p>',
+            '<p>D</p><p style="break-before:avoid-page">E</p>',
+        ] as $child) {
+            $pages = $this->layout('<div style="break-inside:avoid">A<br>B<br>C'.$child.'</div>');
+            self::assertCount(2, $pages);
+            self::assertSame(['A', 'B', 'C'], array_column($pages[0], 'text'));
+            self::assertSame(['D', 'E'], array_column($pages[1], 'text'));
+            self::assertSame([14, 34], array_column($pages[1], 'baselinePx'));
+        }
+    }
+
+    public function testForcedBreakWinsInsideNestedAvoidanceGroups(): void
+    {
+        $html = '<div style="break-inside:avoid"><div style="break-inside:avoid-page">'
+            .'<p style="break-after:avoid">A</p><p style="break-before:page">B</p></div></div>';
+        $pages = $this->layout($html);
+        self::assertSame([['A'], ['B']], array_map(static fn (array $page) => array_column($page, 'text'), $pages));
+    }
+
     public function testAvoidanceCanGiveWayButAFixedHeightCannotSplit(): void
     {
         $html = '<p style="break-after:avoid">Intro</p>'
@@ -267,6 +323,20 @@ final class CssTest extends TestCase
         self::assertSame(['12345', '6'], array_column($this->layout($html)[0], 'text'));
     }
 
+    public function testHexBorderColorsStartANewTokenWithoutWhitespace(): void
+    {
+        $expected = $this->layout('<p style="border:2px solid red">Text</p>');
+        foreach ([
+            '<p style="border:2px solid/**/#ff0000">Text</p>',
+            '<p style="border:2px solid#ff0000">Text</p>',
+            '<style>p {border: 2px/**/#ff0000 solid}</style><p>Text</p>',
+            '<style>p {border: solid 2px#ff0000}</style><p>Text</p>',
+            '<p style="border:#ff0000 solid 2px">Text</p>',
+        ] as $html) {
+            self::assertEquals($expected, $this->layout($html));
+        }
+    }
+
     public function testCommentsInCompoundSelectorsAreNotTreatedAsWhitespace(): void
     {
         $html = '<style>p/**/.note { width: 48px } p/*},*//**/./**/note/**/#item { margin-left: 4px }'
@@ -320,6 +390,9 @@ final class CssTest extends TestCase
         yield ['<style>body {border: 2px solid red}</style>Text'];
         yield ['<p style="border: 2px dotted red">Text</p>'];
         yield ['<p style="border: 2px solid #f00">Text</p>'];
+        yield ['<p style="border: 2px solid#ff/**/0000">Text</p>'];
+        yield ['<p style="border: 2px #ff0000solid">Text</p>'];
+        yield ['<p style="border: 2pxsolid #ff0000">Text</p>'];
         yield ['<p style="border: 2px solid red blue">Text</p>'];
         yield ['<p style="border: 2px solid red; width: 117px">Text</p>'];
         yield ['<p style="border: 2px solid red; height: 77px">Text</p>'];

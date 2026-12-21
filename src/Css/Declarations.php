@@ -74,7 +74,7 @@ final class Declarations
             return $color === null ? [] : ['background-color' => $color];
         }
         if ($name === 'border') {
-            $parts = preg_split('/\s+/', $value);
+            $parts = preg_split('/\s+|(?=#)/', $value, flags: PREG_SPLIT_NO_EMPTY);
             if (count($parts) !== 3 || !in_array('solid', $parts, true)) {
                 return [];
             }

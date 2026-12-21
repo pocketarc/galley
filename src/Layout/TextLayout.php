@@ -20,7 +20,8 @@ final class TextLayout
 
     private int $cursor = 0;
     private int $paragraph = 0;
-    private PageBreak $pendingBreak = PageBreak::Auto;
+    private PageBreak $pendingBefore = PageBreak::Auto;
+    private PageBreak $pendingAfter = PageBreak::Auto;
     private array $boxes = [];
 
     private function __construct(private readonly int $pageHeight) {}
@@ -44,8 +45,8 @@ final class TextLayout
 
     private function takeBreak(): PageBreak
     {
-        $break = $this->pendingBreak;
-        $this->pendingBreak = PageBreak::Auto;
+        $break = $this->pendingBefore->combine($this->pendingAfter);
+        $this->pendingBefore = $this->pendingAfter = PageBreak::Auto;
 
         return $break;
     }
@@ -85,7 +86,8 @@ final class TextLayout
             throw new InvalidArgumentException('The block, including its borders, does not fit in the printable area.');
         }
 
-        $this->pendingBreak = $this->pendingBreak->combine($block->breakBefore);
+        $incoming = $block->minimumHeight > 0 || $border > 0 ? $this->takeBreak() : $this->pendingBefore;
+        $this->pendingBefore = $incoming->combine($block->breakBefore);
         $left += $block->marginLeft;
         $children = $this->contents($block->children, $left + $border + $block->paddingLeft, $contentWidth);
         if ($border === 0 && $block->background === null && $block->height === null
@@ -94,7 +96,7 @@ final class TextLayout
         } else {
             yield from $this->blockRows($block, $children, $left, $contentWidth + $padding + 2 * $border);
         }
-        $this->pendingBreak = $this->pendingBreak->combine($block->breakAfter);
+        $this->pendingAfter = $this->pendingAfter->combine($block->breakAfter);
     }
 
     private function blockRows(Block $block, iterable $children, int $left, int $width): Generator
@@ -120,7 +122,9 @@ final class TextLayout
                 if ($block->height !== null) {
                     $row->canBreakBefore = false;
                 }
-                $row->breakBefore = $row->breakBefore->combine($block->breakInside);
+                if ($block->breakInside === PageBreak::Avoid) {
+                    ++$row->avoidInsideDepth;
+                }
                 yield $last;
             }
             $last = $row;
@@ -128,7 +132,8 @@ final class TextLayout
 
         $this->cursor = max($this->cursor, $minimumBottom) + $block->borderWidth;
         if ($last === null && $this->cursor > $start) {
-            $last = new Row($start, $this->cursor, $this->takeBreak(), $this->boxes);
+            $last = new Row($start, $this->cursor, $this->pendingBefore, $this->boxes);
+            $this->pendingBefore = PageBreak::Auto;
         }
         if (isset($box)) {
             $box->bottom = $this->cursor;
