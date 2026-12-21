@@ -306,6 +306,43 @@ final class CssTest extends TestCase
         self::assertSame(2, substr_count($pdf, '/Type /MCR '));
     }
 
+    public function testFirstFragmentFitsBesideEarlierContentWithoutTheBottomBorder(): void
+    {
+        $pages = $this->layout('A<div style="border:30px solid red">B<br>C</div>', new Paper(120, 70, 0));
+        self::assertCount(2, $pages);
+        self::assertSame(['A', 'B'], array_column($pages[0], 'text'));
+        self::assertSame([14, 64], array_column($pages[0], 'baselinePx'));
+        self::assertSame(['C'], array_column($pages[1], 'text'));
+        self::assertSame([14], array_column($pages[1], 'baselinePx'));
+        self::assertContainsEquals(new Rectangle('ff0000', 0, 20, 120, 30), $pages[0]);
+        self::assertContainsEquals(new Rectangle('ff0000', 0, 20, 120, 30), $pages[1]);
+    }
+
+    public function testNestedBordersFitExactlyOnSeparateFragments(): void
+    {
+        $html = '<div style="border:10px solid red"><div style="border:25px solid blue">A<br>B</div></div>';
+        $pages = $this->layout($html, new Paper(120, 55, 0));
+        self::assertCount(2, $pages);
+        self::assertSame(['A'], array_column($pages[0], 'text'));
+        self::assertSame(['B'], array_column($pages[1], 'text'));
+        self::assertSame([49], array_column($pages[0], 'baselinePx'));
+        self::assertSame([14], array_column($pages[1], 'baselinePx'));
+        self::assertContainsEquals(new Rectangle('ff0000', 0, 0, 120, 10), $pages[0]);
+        self::assertContainsEquals(new Rectangle('0000ff', 10, 10, 100, 25), $pages[0]);
+        self::assertContainsEquals(new Rectangle('0000ff', 10, 20, 100, 25), $pages[1]);
+        self::assertContainsEquals(new Rectangle('ff0000', 0, 45, 120, 10), $pages[1]);
+    }
+
+    public function testTwoBordersCanExceedThePageHeightOnlyWhenSplit(): void
+    {
+        $paper = new Paper(120, 45, 0);
+        $pages = $this->layout('<div style="border:25px solid red">A<br>B</div>', $paper);
+        self::assertSame([['A'], ['B']], array_map(static fn (array $page) => array_column($page, 'text'), $pages));
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->layout('<div style="border:25px solid red"></div>', $paper);
+    }
+
     public function testEmptyBorderedBlocksReserveSpaceWithoutAddingTextOrAnInteriorFill(): void
     {
         $html = '<style>div { border: 4px solid green !important }</style>'
@@ -396,6 +433,7 @@ final class CssTest extends TestCase
         yield ['<p style="border: 2px solid red blue">Text</p>'];
         yield ['<p style="border: 2px solid red; width: 117px">Text</p>'];
         yield ['<p style="border: 2px solid red; height: 77px">Text</p>'];
+        yield ['<p style="border: 30px solid red; min-height: 21px">A<br>B</p>'];
         yield ['<p style="border: 31px solid red">Text</p>'];
         yield ['<p style="break-inside: page">Text</p>'];
         yield ['<p style="break-after: avoid-column">Text</p>'];

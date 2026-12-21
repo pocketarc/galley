@@ -24,18 +24,18 @@ final class TextLayout
     private PageBreak $pendingAfter = PageBreak::Auto;
     private array $boxes = [];
 
-    private function __construct(private readonly int $pageHeight) {}
+    private function __construct() {}
 
     public static function pages(iterable $flow, Paper $paper): Generator
     {
-        $layout = new self($paper->heightPx - 2 * $paper->marginPx);
+        $height = $paper->heightPx - 2 * $paper->marginPx;
         $width = $paper->widthPx - 2 * $paper->marginPx;
-        if (self::columns($width) < 1 || $layout->pageHeight < self::LINE_HEIGHT) {
+        if (self::columns($width) < 1 || $height < self::LINE_HEIGHT) {
             throw new InvalidArgumentException('The page must be at least one character wide and one line high.');
         }
 
-        $rows = $layout->contents($flow, $paper->marginPx, $width);
-        yield from Paginator::pages($rows, $layout->pageHeight, $paper->marginPx);
+        $rows = (new self())->contents($flow, $paper->marginPx, $width);
+        yield from Paginator::pages($rows, $height, $paper->marginPx);
     }
 
     private static function columns(int $width): int
@@ -82,9 +82,6 @@ final class TextLayout
         if ($contentWidth > $available || self::columns($contentWidth) < 1) {
             throw new InvalidArgumentException('The block must fit within the available width and be wide enough for at least one character.');
         }
-        if ($block->minimumHeight + 2 * $border > $this->pageHeight) {
-            throw new InvalidArgumentException('The block, including its borders, does not fit in the printable area.');
-        }
 
         $incoming = $block->minimumHeight > 0 || $border > 0 ? $this->takeBreak() : $this->pendingBefore;
         $this->pendingBefore = $incoming->combine($block->breakBefore);
@@ -117,7 +114,9 @@ final class TextLayout
             }
             if ($last === null) {
                 $row->top = $start;
-                $row->minimumBottom = max($row->minimumBottom, $minimumBottom + $block->borderWidth);
+                if ($block->minimumHeight > 0) {
+                    $row->minimumBottom = max($row->minimumBottom, $minimumBottom + $block->borderWidth);
+                }
             } else {
                 if ($block->height !== null) {
                     $row->canBreakBefore = false;
