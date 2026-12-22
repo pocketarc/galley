@@ -13,6 +13,7 @@ sources:
   - src/Css/MediaMatch.php
   - src/Css/Stylesheet.php
   - src/Css/Declarations.php
+  - src/Css/CounterStyle.php
   - src/Css/MarginContent.php
   - src/Html/Flow.php
   - src/Layout/LineBreaker.php
@@ -26,6 +27,7 @@ sources:
   - tests/MarginBoxCssTest.php
   - tests/MarginBoxTest.php
   - tests/PageGeometryTest.php
+  - tests/PageNumberingTest.php
   - tests/PdfTest.php
   - tests/PrintMediaTest.php
   - tests/TextLayoutTest.php
@@ -43,7 +45,7 @@ Galley requires PHP `^8.4` and `ext-dom`. Titles with non-ASCII characters also 
 
 `$pdf->papers` is a zero-indexed array with one `Paper` per output page in document order. Both properties are read-only. `$pdf->papers[0]` and `$pdf->paper` refer to the same object. Even an empty document has this first entry.
 
-`count($pdf->papers)` gives the value of [`counter(pages)`](/reference/html/#page-counters). Sheets with different labels or increments can share the same `Paper` object.
+`count($pdf->papers)` gives the physical sheet count used by [`counter(pages)`](/reference/html/#page-counters). It includes sheets without visible labels. Resetting, incrementing or setting `page` leaves the array indexes and count unchanged. Sheets with different labels can share the same `Paper` object.
 
 ```php
 use PocketArc\Galley\Pdf;
@@ -57,6 +59,14 @@ With the default US Letter paper, `$pdf->papers[0]` measures 816 by 1056 pixels 
 `$pdf->output(): string` returns the binary PDF bytes. It does not print them or set HTTP headers.
 
 `$pdf->save(string $path): void` writes those same bytes with `file_put_contents`. An existing file at that path is overwritten. The method does not create parent directories.
+
+### Page numbers
+
+`Pdf::html()` applies `counter-reset`, `counter-increment` and `counter-set` in that order on each matching sheet. Each [declaration](/reference/html/#counter-declarations) accepts `none` or one target, `page` or `pages`. Targeting `pages` restores that property's default for `page` and leaves the total unchanged.
+
+Each margin label can format the running number and total independently. The [counter styles](/reference/html/#counter-styles) include decimal, zero-padded decimal, Roman numerals and alphabetic labels. Roman numerals fall back to decimal outside 1 through 3999. Alphabetic labels do the same for zero and negative numbers. Zero padding applies only to 0 through 9.
+
+Galley marks the labels as pagination artifacts in the PDF. They add no paragraph tags.
 
 ## Font
 
@@ -131,9 +141,10 @@ Here `$paper->printableWidthPx` is 180. The right margin becomes 20 pixels, or 1
 | `new Paper(...)` | `InvalidArgumentException` | The default margin or any individual margin is negative, or the printable width or height is zero or negative. |
 | `Pdf::html(...)` | `InvalidArgumentException` | A sheet used by the document has too little printable space for one line and the font's narrowest character. At 16 pixels, both fonts need 20 pixels of height. Courier needs at least 10 pixels of width and Times-Roman needs at least 3. |
 | `Pdf::html(...)` | `InvalidArgumentException` | A block violates the [layout limits](/reference/html/#block-layout), a character is wider than the block, or content overflows a fixed height or forces a break inside it. |
-| `Pdf::html(...)` | `InvalidArgumentException` | A [margin box](/reference/html/#margin-boxes) uses an unsupported position, declaration, character or counter. |
-| `Pdf::html(...)` | `InvalidArgumentException` | A [page increment](/reference/html/#page-counters) falls outside the signed 32-bit range or the running number would exceed PHP's integer range. |
-| `Pdf::html(...)` | `InvalidArgumentException` | A top or bottom margin is too short for its text or the [labels exceed the available width](/reference/html/#alignment-and-overflow) on any sheet after Galley inserts the numbers. |
+| `Pdf::html(...)` | `InvalidArgumentException` | A [margin box](/reference/html/#margin-boxes) uses an unsupported position, declaration, character, counter name or style. |
+| `Pdf::html(...)` | `InvalidArgumentException` | A counter declaration has multiple targets, an unknown counter or an amount outside the signed 32-bit range (`-2147483648` through `2147483647`). |
+| `Pdf::html(...)` | `InvalidArgumentException` | Adding the increment would take `page` below `PHP_INT_MIN` or above `PHP_INT_MAX`. Galley checks this before applying `counter-set`, even on sheets without labels. |
+| `Pdf::html(...)` | `InvalidArgumentException` | A top or bottom margin is too short for its text or the [formatted labels exceed the available width](/reference/html/#alignment-and-overflow) on any sheet. |
 | `Pdf::html(...)` | `InvalidArgumentException` | Galley rejects markup, an attribute, a media query, a style, a language tag or a character in the page text. [CSS validation](/reference/html/#rejected-input) includes inactive groups. |
 | `Pdf::html(...)` | `InvalidArgumentException` | The [encoded PDF title or language tag](/reference/html/#document-metadata) exceeds 65,535 bytes. |
 | `Pdf::html(...)` | `InvalidArgumentException` | The document exceeds 8,191 pages or a single page contains more than 8,191 [paragraph tags](/reference/html/#text). |

@@ -76,7 +76,7 @@ final class Stylesheet
         $named = false;
         $firstOnly = false;
         foreach ($style as $property => [[, $byName, $count]]) {
-            if ($property[0] === '@' || $property === 'counter-increment') {
+            if ($property[0] === '@' || str_starts_with($property, 'counter-')) {
                 continue;
             }
             $named = $named || $byName;
@@ -105,7 +105,12 @@ final class Stylesheet
             $boxes[$box]['vertical-align'] ??= 'middle';
         }
 
-        return ['increment' => $rules['counter-increment'][1] ?? 1, 'boxes' => $boxes];
+        return [
+            'reset' => $rules['counter-reset'][1] ?? null,
+            'increment' => $rules['counter-increment'][1] ?? 1,
+            'set' => $rules['counter-set'][1] ?? null,
+            'boxes' => $boxes,
+        ];
     }
 
     private function resolvePaper(array $rules): Paper
@@ -325,7 +330,7 @@ final class Stylesheet
                 continue;
             }
             foreach ($declarations as [$property, $value]) {
-                if ($property === 'counter-increment' || $value instanceof MarginContent) {
+                if (str_starts_with($property, 'counter-') || $value instanceof MarginContent) {
                     $this->needsPageNumbers = true;
                     break;
                 }

@@ -7,6 +7,7 @@ sources:
   - proof/Reftest.php
   - src/Css/Stylesheet.php
   - src/Css/Declarations.php
+  - src/Css/CounterStyle.php
   - src/Css/MarginContent.php
   - src/Css/Length.php
   - src/Css/MediaMatch.php
@@ -34,6 +35,7 @@ sources:
   - tests/NamedPageCssTest.php
   - tests/NamedPageTest.php
   - tests/PageGeometryTest.php
+  - tests/PageNumberingTest.php
   - tests/PdfTest.php
   - tests/PrintMediaTest.php
   - tests/TextLayoutTest.php
@@ -145,7 +147,7 @@ The [first row](/explanation/pagination/#which-block-names-the-sheet) determines
 
 If a [landscape appendix](/how-to/page-breaks/#print-an-appendix-in-landscape) starts on page two, none of its sheets match `:first`. The pseudo-class is case-insensitive and can repeat. In a comma-separated list, Galley uses the most specific selector that matches the sheet.
 
-Galley chooses a value for `size`, `width`, `height`, each margin and `counter-increment` separately. The same rules apply to each property of each margin box. Galley compares matching declarations in this order.
+Galley chooses a value for each page property separately, including each margin and each [counter property](/reference/html/#page-counters). The same rules apply to each property of each margin box. Galley compares matching declarations in this order.
 
 1. An `!important` declaration beats a normal one, even in a general `@page` rule.
 2. A named selector beats an unnamed selector. For example, `Report` outranks `:first:first`.
@@ -206,7 +208,7 @@ The margins are 20 pixels at the top, 20 on the right, 30 at the bottom and 40 o
 
 ### Page rules in media queries
 
-A matching group can set margins, `width`, `height`, `counter-increment` and margin boxes in any `@page` rule. For `size` to apply, each enclosing list must also match without a width, height or orientation test. For example, `@media print, (width: 5in)` allows `size` because `print` matches on its own. If the match depends on a feature, Galley ignores `size` even with `!important`.
+A matching group can set margins, `width`, `height`, page counters and margin boxes in any `@page` rule. For `size` to apply, each enclosing list must also match without a width, height or orientation test. For example, `@media print, (width: 5in)` allows `size` because `print` matches on its own. If the match depends on a feature, Galley ignores `size` even with `!important`.
 
 ```html
 <style media="print">
@@ -242,25 +244,51 @@ Galley omits the box if no `content` declaration applies or the winning value is
 
 ## Page counters
 
-In margin box `content`, `counter(page)` prints the running number and `counter(pages)` prints the final number of sheets, including any without a label or body text. Counter names are case-sensitive. Both counters accept `decimal` as an optional second argument, as in `counter(page, decimal)`. It is the only supported style.
+In margin box `content`, `counter(page)` prints the running number. `counter(pages)` prints the total number of sheets, including sheets without labels or body text. Both names are case-sensitive.
 
-The running number starts at zero. Before generating each sheet's labels, Galley adds the increment from that sheet's [matching page rules](/reference/html/#page-selectors). The number carries across page name changes. Hiding a [cover footer](/how-to/page-numbers/) leaves the increment in effect.
+### Counter styles
 
-| `counter-increment` in `@page` | Effect on `page` |
+Each `counter()` accepts an optional, case-insensitive style name as its second argument. For example, `content: counter(page, lower-roman) " / " counter(pages, decimal-leading-zero)` prints `ii / 04` for page 2 of 4. Formatting leaves both values unchanged.
+
+| Style | Output |
 | --- | --- |
-| No matching declaration, `page` or `none` | Adds one |
-| `page 0` | Keeps the previous number |
-| `page` followed by an integer from `-2147483648` through `2147483647` | Adds that integer, including a negative value |
+| `decimal` (default) | Signed decimal text, such as `-3`, `0` or `12`. |
+| `decimal-leading-zero` | Pads 0 through 9 to `00` through `09`. All other values keep their decimal form, including `-3` and `10`. |
+| `lower-roman`, `upper-roman` | Roman numerals for 1 through 3999, such as `iv` or `IV`. All other values print in decimal, including `0` and `4000`. |
+| `lower-alpha`, `upper-alpha` | Letters for positive values. After `z` or `Z` comes `aa` or `AA`. Zero and negative values print in decimal. |
+| `lower-latin`, `upper-latin` | Aliases for `lower-alpha` and `upper-alpha`, respectively. |
 
-For example, if only the middle sheet matches `@page Returns { counter-increment: page 2 }` and the others use the default increment, the numbers are 1, 3 and 4. The total is 3 on every sheet.
+An unknown style raises `InvalidArgumentException`.
 
-Only `page` accepts an increment. Galley rejects `counter-reset`, `counter-set` and custom counters.
+### Counter declarations
+
+`counter-reset`, `counter-increment` and `counter-set` apply directly inside `@page`. Each accepts `none` or one counter name (`page` or `pages`) with an optional signed integer from `-2147483648` through `2147483647`. Galley rejects lists, custom counters and counter declarations on elements or inside margin boxes.
+
+The running number starts at zero. On every sheet, Galley applies the [winning declarations](/reference/html/#page-selectors) in the order below, even when the sheet has no visible label.
+
+| Property | Effect on `page` | With `page` alone | With `none`, a `pages` target or no declaration |
+| --- | --- | --- | --- |
+| `counter-reset` | Replaces the previous number before the increment | Resets to 0 | Keeps the previous number |
+| `counter-increment` | Adds the specified amount | Adds 1 | Adds 1 |
+| `counter-set` | Replaces the number after the increment | Sets it to 0 | Keeps the result of the increment |
+
+A declaration targeting `pages` can override an earlier declaration for the same property. The physical sheet count stays fixed. Both `counter-increment: pages 5` and `counter-increment: none` restore the default increment of 1. With `counter-increment: page 0`, Galley adds zero.
+
+The result carries over to the next sheet, even across a page name change. A named rule applies to every sheet with that name. Each example assumes no other counter declarations.
+
+| Rule | Matching sheets | Running numbers |
+| --- | --- | --- |
+| `@page Start { counter-reset: page }` | Only the third sheet, after [Roman front matter](/how-to/page-numbers/#restart-at-1-after-roman-front-matter) | 1, 2, 1, 2 |
+| `@page Returns { counter-increment: page 2 }` | Only the middle sheet of three | 1, 3, 4 |
+| `@page :first { counter-set: page 10 }` | The first sheet of three | 10, 11, 12 |
+
+Galley checks the sum against [PHP's integer range](/reference/php/#exceptions) before applying `counter-set`. An overflow raises `InvalidArgumentException`.
 
 ## Alignment and overflow
 
 Galley measures the top and bottom independently on each sheet, using the document [font](/reference/php/#font) and [root font size](/reference/html/#root-font-size). A margin with visible text must hold one line. The line height is 1.25 times the font size rounded up to a whole pixel, or 20 pixels at the default size.
 
-Each row spans the printable width between the side margins. Galley measures the text after substituting the numbers. Missing labels have zero width.
+Each row spans the printable width between the side margins. Galley measures the text after formatting both counters. Missing labels have zero width.
 
 - Without a center box, the left and right boxes share the row in proportion to their text widths. Their combined text must fit.
 - With a center box, both sides get equal space. The required width is the center text width plus twice the wider side's text width. Galley divides the row in those proportions so the center box stays centered. Even `content: ""` in the center limits each side to half the row. With `content: none`, the two sides can use unequal widths.
