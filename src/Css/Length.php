@@ -4,40 +4,77 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
-final class Length
+use InvalidArgumentException;
+use PocketArc\Galley\Paper;
+
+final readonly class Length
 {
-    private const int MAX_PIXELS = 19200;
-    private const int PIXELS_PER_INCH = 96;
+    public const int MAX_PIXELS = 19200;
+    public const int INITIAL_FONT_SIZE = 16;
 
-    // At 96 px per inch, only multiples of 3 whole pixels convert to a
-    // finite decimal in inches. Three pixels equal 0.03125 inches.
-    private const int MAX_FRACTION_DIGITS = 5;
+    private function __construct(private string $number, private string $unit) {}
 
-    public static function pixels(string $value): ?int
+    public static function parse(string $value, bool $percentage = false, bool $viewport = false): ?self
     {
         if ($value === '0') {
-            return 0;
+            return new self('0', 'px');
         }
-        if (!preg_match('/\A(\d+|\d*\.\d+)(in|px)\z/', $value, $parts)) {
+        if (!preg_match('/\A(\d+|\d*\.\d+)(px|in|em|rem|vw|vh|%)\z/', $value, $parts)) {
             return null;
         }
 
-        $unit = $parts[2] === 'in' ? self::PIXELS_PER_INCH : 1;
-        $number = explode('.', $parts[1]);
-        $whole = intval($number[0]);
-        $fraction = rtrim($number[1] ?? '', '0');
-        if ($whole > self::MAX_PIXELS || strlen($fraction) > self::MAX_FRACTION_DIGITS) {
+        [, $number, $unit] = $parts;
+        if (($unit === '%' && !$percentage) || (($unit === 'vw' || $unit === 'vh') && !$viewport)) {
             return null;
         }
-
-        $scale = 10 ** strlen($fraction);
-        $numerator = intval($fraction) * $unit;
-        if ($numerator % $scale !== 0) {
-            return null;
+        $length = new self($number, $unit);
+        if ($unit === 'px' || $unit === 'in') {
+            $length->resolve();
         }
 
-        $pixels = $whole * $unit + intdiv($numerator, $scale);
+        return $length;
+    }
 
-        return $pixels <= self::MAX_PIXELS ? $pixels : null;
+    public function isZero(): bool
+    {
+        return trim($this->number, '0.') === '';
+    }
+
+    public function resolve(int $fontSizePx = self::INITIAL_FONT_SIZE, ?int $percentOf = null, ?Paper $paper = null): int
+    {
+        $basis = match ($this->unit) {
+            'px' => 1,
+            'in' => 96,
+            'em', 'rem' => $fontSizePx,
+            '%' => $percentOf,
+            'vw' => $paper?->printableWidthPx,
+            'vh' => $paper?->printableHeightPx,
+            default => null,
+        };
+        $divisor = in_array($this->unit, ['%', 'vw', 'vh'], true) ? 100 : 1;
+        $parts = explode('.', $this->number);
+        $whole = intval($parts[0]);
+        $fraction = $parts[1] ?? '';
+        $error = 'Each CSS length must resolve to a whole number of pixels between 0 and 19200.';
+        if ($basis === null || $basis <= 0 || $basis > intdiv(PHP_INT_MAX, 10)
+            || $whole > intdiv(self::MAX_PIXELS * $divisor, $basis)) {
+            throw new InvalidArgumentException($error);
+        }
+
+        // Rounding could hide a fraction of a pixel and let an invalid length pass validation.
+        $scaled = 0;
+        for ($index = strlen($fraction) - 1; $index >= 0; --$index) {
+            $scaled += intval($fraction[$index]) * $basis;
+            if ($scaled % 10 !== 0) {
+                throw new InvalidArgumentException($error);
+            }
+            $scaled = intdiv($scaled, 10);
+        }
+        $scaled += $whole * $basis;
+        if ($scaled % $divisor !== 0 || $scaled > self::MAX_PIXELS * $divisor) {
+            throw new InvalidArgumentException($error);
+        }
+
+        return intdiv($scaled, $divisor);
     }
 }

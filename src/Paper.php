@@ -8,13 +8,35 @@ use InvalidArgumentException;
 
 final readonly class Paper
 {
+    public ?int $marginPx;
+    public int $marginTopPx;
+    public int $marginRightPx;
+    public int $marginBottomPx;
+    public int $marginLeftPx;
+    public int $printableWidthPx;
+    public int $printableHeightPx;
+
     public function __construct(
         public int $widthPx = 816,
         public int $heightPx = 1056,
-        public int $marginPx = 48,
+        int $marginPx = 48,
+        ?int $marginTopPx = null,
+        ?int $marginRightPx = null,
+        ?int $marginBottomPx = null,
+        ?int $marginLeftPx = null,
     ) {
-        if ($marginPx < 0 || $widthPx <= 2 * $marginPx || $heightPx <= 2 * $marginPx) {
-            throw new InvalidArgumentException('The page must be at least one character wide and one line high.');
+        $this->marginTopPx = $marginTopPx ?? $marginPx;
+        $this->marginRightPx = $marginRightPx ?? $marginPx;
+        $this->marginBottomPx = $marginBottomPx ?? $marginPx;
+        $this->marginLeftPx = $marginLeftPx ?? $marginPx;
+        $margins = [$this->marginTopPx, $this->marginRightPx, $this->marginBottomPx, $this->marginLeftPx];
+        if ($marginPx < 0 || min($margins) < 0 || $widthPx <= $this->marginLeftPx + $this->marginRightPx
+            || $heightPx <= $this->marginTopPx + $this->marginBottomPx) {
+            throw new InvalidArgumentException('The page margins leave no room for content. Reduce the margins or increase the page size.');
         }
+
+        $this->marginPx = min($margins) === max($margins) ? $this->marginTopPx : null;
+        $this->printableWidthPx = $widthPx - $this->marginLeftPx - $this->marginRightPx;
+        $this->printableHeightPx = $heightPx - $this->marginTopPx - $this->marginBottomPx;
     }
 }

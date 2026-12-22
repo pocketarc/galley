@@ -22,9 +22,8 @@ final class PdfWriter
         ?string $background = null,
     ): string {
         $lang = self::documentLanguage($language);
-        $margin = $paper->marginPx;
-        $fill = $background === null ? '' : self::drawRectangle(new Rectangle($background, $margin, $margin,
-            $paper->widthPx - 2 * $margin, $paper->heightPx - 2 * $margin), $paper);
+        $fill = $background === null ? '' : self::drawRectangle(new Rectangle($background,
+            $paper->marginLeftPx, $paper->marginTopPx, $paper->printableWidthPx, $paper->printableHeightPx), $paper);
         $mediaBox = sprintf('[0 0 %.2F %.2F]', $paper->widthPx * self::POINTS_PER_PX, $paper->heightPx * self::POINTS_PER_PX);
         $objects = [
             1 => '',

@@ -16,7 +16,7 @@ final readonly class Pdf
     {
         $flow = Flow::read($html, $paper);
         $paper = $flow->paper;
-        $pages = TextLayout::pages($flow, $paper, $font);
+        $pages = TextLayout::pages($flow, $font);
 
         $bytes = PdfWriter::write($pages, $paper, $font, $flow->language, $flow->title, $flow->background);
 

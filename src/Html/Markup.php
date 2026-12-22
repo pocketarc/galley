@@ -9,7 +9,7 @@ use InvalidArgumentException;
 final class Markup
 {
     private const array ATTRIBUTES = [
-        'html' => ['lang'],
+        'html' => ['lang', 'style'],
         'head' => [],
         'title' => [],
         'style' => ['media'],

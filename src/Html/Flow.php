@@ -19,6 +19,7 @@ final readonly class Flow implements IteratorAggregate
         private HTMLDocument $document,
         private Stylesheet $styles,
         public Paper $paper,
+        public int $fontSizePx,
         public ?string $language,
         public string $title,
         public ?string $background,
@@ -32,8 +33,8 @@ final readonly class Flow implements IteratorAggregate
         $styles = new Stylesheet($document, $paper);
         $body = $document->body === null ? [] : $styles->properties($document->body);
 
-        return new self($document, $styles, $styles->paper(), $document->documentElement?->getAttribute('lang'),
-            $document->title, $body['background-color'] ?? null);
+        return new self($document, $styles, $styles->paper, $styles->fontSizePx,
+            $document->documentElement?->getAttribute('lang'), $document->title, $body['background-color'] ?? null);
     }
 
     public function getIterator(): Generator
