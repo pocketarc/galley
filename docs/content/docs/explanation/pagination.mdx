@@ -24,6 +24,8 @@ sources:
   - src/PdfWriter.php
   - tests/CssTest.php
   - tests/FirstPageTest.php
+  - tests/NamedPageCssTest.php
+  - tests/NamedPageTest.php
   - tests/PageGeometryTest.php
   - tests/TextLayoutTest.php
   - tests/PdfTest.php
@@ -51,9 +53,30 @@ At `16px` the baseline sits 14 pixels below the top of the line. At `20px` it si
 
 ## Waiting for the next line
 
-Galley waits until it has another line to place before starting a new page. With the default font size and the first three books from the exercise, the slip ends exactly on row four. There is no second sheet. With four books, the fifth line starts a new sheet.
+Galley waits until it has another row to place before starting a new page. A row can hold a line of text or the space an empty block reserves. With the default font size and the first three books from the exercise, the slip ends exactly on row four. There is no second sheet. With four books, the fifth line starts a new sheet.
 
 An explicit [page break](/how-to/page-breaks/) waits until something needs space. A break after the last title has nothing to move. A break after one paragraph and another before the next move the second paragraph only once.
+
+## Which block names the sheet
+
+Suppose a report begins with a cover. The outer `<div>` asks for a sheet named `Report`, but its first paragraph asks for `Cover`.
+
+```html
+<style>
+  @page Cover:first { size: 120px 60px; margin: 10px }
+  @page Report { size: 210px 80px; margin: 0 }
+</style>
+<div style="page: Report">
+  <p style="page: Cover">Order 1042</p>
+  <div style="page: auto; width: 100vw; height: 100vh; background: yellow">Books</div>
+</div>
+```
+
+The outer block has no row before the cover. Galley follows the nested blocks to the first row that needs space, so `Order 1042` goes straight onto the first sheet. That sheet matches [`Cover:first`](/reference/html/#page-selectors). Its margins leave 100 by 40 pixels for content.
+
+For `Books`, `page: auto` picks up `Report` from the enclosing block. The name changes, so Galley starts a new sheet. The report begins on page two, where `:first` has already stopped matching. Another `Report` block could follow on that sheet. Even if the author added `break-after: page` to the cover, there would still be just one break between the two names.
+
+Galley needs the first sheet's printable dimensions before it can measure blocks in [viewport units](/reference/html/#lengths). Those dimensions stay fixed for the whole document. The yellow block therefore measures 100 by 40 pixels on the 210 by 80 pixel sheet. With `width: 100%`, it would fill all 210 pixels of its parent's width.
 
 ## When the next sheet is wider
 
@@ -86,6 +109,8 @@ Galley makes that decision as each line arrives. It can move lines on the curren
 ## When an empty block needs a page
 
 An empty `<div>` normally takes no space. Give it `min-height: 10px` and it needs ten pixels even though it has no text. After the order number and three titles have filled the sheet's four rows, that block needs a second sheet. A PDF reader may show a page with no text, but removing it would lose part of the layout.
+
+An empty cover with just `page: Cover` would leave `Books` on the first sheet, named `Report`. A positive height, minimum height or border width gives the empty cover a row of its own, so it can select `Cover:first` again. If the whole document has no rows, Galley still produces one sheet using the page name that applies to `body`.
 
 Galley checks that a block's reserved height fits before placing it. If the space left is too short, the block starts on the next page. The contents can grow beyond a minimum height. If they exceed a fixed height, Galley reports an error.
 

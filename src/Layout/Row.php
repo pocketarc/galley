@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Layout;
 
 use PocketArc\Galley\Css\PageBreak;
+use PocketArc\Galley\Paper;
 
 final class Row
 {
@@ -15,6 +16,7 @@ final class Row
     public function __construct(
         public int $top,
         public int $bottom,
+        public readonly Paper $paper,
         public readonly PageBreak $breakBefore,
         public readonly array $boxes,
         public readonly ?TextLine $line = null,

@@ -1,0 +1,69 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PocketArc\Galley\Tests;
+
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Font;
+use PocketArc\Galley\Paper;
+use PocketArc\Galley\Pdf;
+
+final class NamedPageProofTest extends TestCase
+{
+    public static function fixtures(): iterable
+    {
+        $breaks = [['AAA'], ['BBB']];
+        foreach (['001', '002', '003', '004'] as $number) {
+            $name = 'page-name-and-break-'.$number.'-print';
+            yield $name => [$name, $breaks];
+        }
+        yield 'page-name-and-break-print-ref' => ['page-name-and-break-print-ref', $breaks];
+
+        $siblings = [['a', 'b'], ['c']];
+        foreach (['001', '002', '003', '004', '005'] as $number) {
+            $name = 'page-name-siblings-'.$number.'-print';
+            yield $name => [$name, $siblings];
+        }
+        yield 'page-name-siblings-print-ref' => ['page-name-siblings-print-ref', $siblings];
+
+        foreach ([
+            'page-name-002-print' => [
+                ['1st page'],
+                ['2nd page'],
+                ['3rd page', 'Also 3rd page'],
+                ['4th page'],
+                ['5th page'],
+                ['6th page'],
+                ['7th page', 'Also 7th page'],
+                ['8th page'],
+            ],
+            'page-name-propagated-001-print' => [['a', 'b']],
+            'page-name-propagated-002-print' => [['a', 'b'], ['c'], ['d']],
+            'page-name-propagated-007-print' => [['a', 'b'], ['c'], ['d']],
+            'page-name-propagated-008-print' => [['a'], ['b'], ['c']],
+            'page-name-propagated-009-print' => [['a'], ['b', 'c']],
+        ] as $name => $pages) {
+            yield $name => [$name, $pages];
+            yield $name.'-ref' => [$name.'-ref', $pages];
+        }
+    }
+
+    #[DataProvider('fixtures')]
+    public function testTextOnEachSheet(string $name, array $expected): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-page/'.$name.'.html');
+        self::assertIsString($html);
+        $pdf = Pdf::html($html, new Paper(480, 288, 48), Font::TimesRoman);
+
+        preg_match_all('/^stream\n(.*?)endstream$/ms', $pdf->output(), $streams);
+        $pages = [];
+        foreach ($streams[1] as $stream) {
+            preg_match_all('/<([0-9a-f]*)> Tj/i', $stream, $lines);
+            $pages[] = array_map(static fn (string $hex) => rtrim(hex2bin($hex), ' '), $lines[1]);
+        }
+        self::assertSame($expected, $pages);
+        self::assertCount(count($expected), $pdf->papers);
+    }
+}

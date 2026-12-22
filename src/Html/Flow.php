@@ -19,6 +19,7 @@ final readonly class Flow implements IteratorAggregate
         private HTMLDocument $document,
         private Stylesheet $styles,
         public Paper $paper,
+        public string $firstPageName,
         public bool $hasFirstPageRules,
         public int $fontSizePx,
         public ?string $language,
@@ -32,15 +33,47 @@ final readonly class Flow implements IteratorAggregate
         $document = HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8');
 
         $styles = new Stylesheet($document, $paper);
-        $body = $document->body === null ? [] : $styles->properties($document->body);
+        $root = $document->documentElement;
+        $rootName = $root === null ? '' : ($styles->pageName($root) ?? '');
+        $body = $document->body;
+        $name = $body === null ? $rootName : ($styles->pageName($body) ?? $rootName);
+        // A nested block can supply the page name that determines the first sheet's dimensions for viewport units.
+        if ($body !== null) {
+            $name = self::firstPageName($body, $styles, $name) ?? $name;
+        }
+        $first = $styles->paperFor($name, true);
+        $background = $body === null ? null : ($styles->properties($body, $first)['background-color'] ?? null);
 
-        return new self($document, $styles, $styles->paper, $styles->hasFirstPageRules(), $styles->fontSizePx,
-            $document->documentElement?->getAttribute('lang'), $document->title, $body['background-color'] ?? null);
+        return new self($document, $styles, $first, $name, $styles->hasFirstPageRules($name), $styles->fontSizePx,
+            $root?->getAttribute('lang'), $document->title, $background);
     }
 
-    public function paperFor(int $index): Paper
+    private static function firstPageName(Element $parent, Stylesheet $styles, string $name): ?string
     {
-        return $index === 0 ? $this->paper : $this->styles->followingPaper();
+        foreach ($parent->childNodes as $node) {
+            if ($node instanceof Text && preg_match('/\S/', $node->data)) {
+                return $name;
+            }
+            if (!$node instanceof Element) {
+                continue;
+            }
+            if ($node->localName === 'br') {
+                return $name;
+            }
+            if (in_array($node->localName, ['div', 'p', 'span'], true)) {
+                $first = self::firstPageName($node, $styles, $styles->pageName($node) ?? $name);
+                if ($first !== null) {
+                    return $first;
+                }
+            }
+        }
+
+        return $styles->reservesSpace($parent) ? $name : null;
+    }
+
+    public function followingPaper(string $name): Paper
+    {
+        return $this->styles->paperFor($name, false);
     }
 
     public function getIterator(): Generator
@@ -48,7 +81,7 @@ final readonly class Flow implements IteratorAggregate
         yield from $this->children($this->document);
     }
 
-    private function children(HTMLDocument|Element $parent): Generator
+    private function children(HTMLDocument|Element $parent, string $name = ''): Generator
     {
         foreach ($parent->childNodes as $node) {
             if ($node instanceof Text) {
@@ -66,15 +99,16 @@ final readonly class Flow implements IteratorAggregate
 
             $tag = $node->localName;
             if (in_array($tag, ['body', 'p', 'div'], true)) {
-                $style = $this->styles->properties($node);
+                $style = $this->styles->properties($node, $this->paper);
+                $pageName = $style['page'] ?? $name;
                 if ($tag === 'body') {
                     unset($style['background-color']);
                 }
-                yield new Block($style, $this->children($node));
+                yield new Block($style, $this->children($node, $pageName), $pageName);
             } elseif ($tag === 'br') {
                 yield BreakType::Line;
             } elseif (in_array($tag, ['html', 'head', 'span'], true)) {
-                yield from $this->children($node);
+                yield from $this->children($node, $this->styles->pageName($node) ?? $name);
             } elseif ($tag === 'link' && in_array($node->getAttribute('rel'), ['match', 'mismatch', 'author', 'help'], true)) {
                 continue;
             } elseif (!in_array($tag, ['title', 'meta', 'style'], true)) {

@@ -48,7 +48,7 @@ final class PdfWriter
         $parentTree = [];
         $paragraphIds = [];
         $parts = [];
-        foreach ($pages as $page) {
+        foreach ($pages as [$paper, $page]) {
             $pageIndex = count($kids);
             // PDF 1.4 Appendix C limits arrays to 8,191 elements. Both the page tree's Kids array
             // and a paragraph's K array can have one entry per page.
@@ -58,7 +58,6 @@ final class PdfWriter
             $pageId = count($objects) + 1;
             $contentId = $pageId + 1;
             $kids[] = "{$pageId} 0 R";
-            $paper = $flow->paperFor($pageIndex);
             $papers[] = $paper;
             $override = $paper->widthPx !== $flow->paper->widthPx || $paper->heightPx !== $flow->paper->heightPx
                 ? ' /MediaBox '.self::mediaBox($paper) : '';

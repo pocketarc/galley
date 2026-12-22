@@ -32,6 +32,29 @@ sources:
   - proof/wpt/css/css-page/page-context-inherits-from-root-font-size-001-print.html
   - proof/wpt/css/css-page/page-context-inherits-from-root-font-size-002-print.html
   - proof/wpt/css/css-page/page-context-inherits-from-root-rem-print.html
+  - proof/wpt/css/css-page/page-name-002-print.html
+  - proof/wpt/css/css-page/page-name-002-print-ref.html
+  - proof/wpt/css/css-page/page-name-and-break-001-print.html
+  - proof/wpt/css/css-page/page-name-and-break-002-print.html
+  - proof/wpt/css/css-page/page-name-and-break-003-print.html
+  - proof/wpt/css/css-page/page-name-and-break-004-print.html
+  - proof/wpt/css/css-page/page-name-and-break-print-ref.html
+  - proof/wpt/css/css-page/page-name-propagated-001-print.html
+  - proof/wpt/css/css-page/page-name-propagated-001-print-ref.html
+  - proof/wpt/css/css-page/page-name-propagated-002-print.html
+  - proof/wpt/css/css-page/page-name-propagated-002-print-ref.html
+  - proof/wpt/css/css-page/page-name-propagated-007-print.html
+  - proof/wpt/css/css-page/page-name-propagated-007-print-ref.html
+  - proof/wpt/css/css-page/page-name-propagated-008-print.html
+  - proof/wpt/css/css-page/page-name-propagated-008-print-ref.html
+  - proof/wpt/css/css-page/page-name-propagated-009-print.html
+  - proof/wpt/css/css-page/page-name-propagated-009-print-ref.html
+  - proof/wpt/css/css-page/page-name-siblings-001-print.html
+  - proof/wpt/css/css-page/page-name-siblings-002-print.html
+  - proof/wpt/css/css-page/page-name-siblings-003-print.html
+  - proof/wpt/css/css-page/page-name-siblings-004-print.html
+  - proof/wpt/css/css-page/page-name-siblings-005-print.html
+  - proof/wpt/css/css-page/page-name-siblings-print-ref.html
   - proof/wpt/css/css-page/page-rule-specificity-001-print.html
   - proof/wpt/css/css-page/page-rule-specificity-002-print.html
   - proof/wpt/css/css-page/page-rule-specificity-003-print.html
@@ -67,6 +90,9 @@ sources:
   - src/PdfWriter.php
   - tests/CssTest.php
   - tests/FirstPageTest.php
+  - tests/NamedPageCssTest.php
+  - tests/NamedPageProofTest.php
+  - tests/NamedPageTest.php
   - tests/PageGeometryTest.php
   - tests/ReftestTest.php
   - tests/TextLayoutTest.php
@@ -90,7 +116,20 @@ A match requires the same number of selected pages and identical pixels in every
 
 ## What the upstream cases check
 
-Proof runs four local comparisons and 20 unmodified cases from [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) (WPT). Five upstream cases check pagination, seven check page sizing, three check orientation after the first page, four check margins relative to the root font size and one checks a print media query.
+Proof runs four local fixtures and 35 cases from [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) (WPT). Fifteen upstream cases check named pages, five check pagination, seven check page sizing, three check orientation after the first page, four check margins relative to the root font size and one checks a print media query.
+
+### Named pages
+
+All 15 cases use the same paper throughout. That makes it possible to check where a [change of page name](/explanation/pagination/#which-block-names-the-sheet) forces a break even when the sheets look alike.
+
+- The four `page-name-and-break` cases put a forced break and a name change between `AAA` and `BBB`. Their shared reference uses just one explicit break. An extra blank sheet would change the page count.
+- The five `page-name-siblings` cases put `a` and `b` together and `c` on the next sheet. In case 005, `b` gets its name from the body through `page: auto`.
+- The five `page-name-propagated` cases vary the names on nested blocks. In case 001 two lines share a sheet because both use the name `a`, even though the second sits inside wrappers named `b` and `c`.
+- In `page-name-002`, the text returns to the enclosing page name after each nested block. The reference puts ten lines on eight sheets, with two lines each on pages three and seven.
+
+Both sides could lose the same line and still match. `NamedPageProofTest.php` checks the page count and the text on each page of every test and reference against explicit expectations.
+
+None of these cases includes a named `@page` rule. A renderer could pass all 15 while ignoring `@page appendix { size: landscape }`. `NamedPageTest.php` checks the dimensions, margins and text positions of a landscape section between two portrait sheets. `NamedPageCssTest.php` checks which declarations win when named rules, `:first` and `!important` compete.
 
 ### Page breaks
 
@@ -151,4 +190,4 @@ Pagination case 003 would still pass if Galley ignored `avoid` entirely. A separ
 
 Even a mismatch can pass for the wrong reason. A typo in the text could make pagination case 004 differ from its reference without adding the second page. Separate PHP tests check the expected text on each page, the sheet dimensions and the background rectangle.
 
-The WPT results apply only to these 20 cases. As with [local fixtures](/how-to/visual-test/), Galley renders both sides of each comparison. Proof makes no comparison with a browser.
+The WPT results apply only to these 35 cases. As with [local fixtures](/how-to/visual-test/), Galley renders both sides of each comparison. Proof makes no comparison with a browser.

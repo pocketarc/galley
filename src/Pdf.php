@@ -15,7 +15,7 @@ final readonly class Pdf
     public static function html(string $html, Paper $paper = new Paper(), Font $font = Font::Courier): self
     {
         $flow = Flow::read($html, $paper);
-        $pages = TextLayout::pages($flow, $font);
+        $pages = TextLayout::sheets($flow, $font);
         [$bytes, $papers] = PdfWriter::write($pages, $flow, $font);
 
         return new self($bytes, $flow->paper, $papers);
