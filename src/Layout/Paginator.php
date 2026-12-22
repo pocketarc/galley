@@ -8,6 +8,7 @@ use Closure;
 use Generator;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\PageBreak;
+use PocketArc\Galley\PageLimitExceeded;
 use PocketArc\Galley\Paper;
 
 final class Paginator
@@ -19,10 +20,10 @@ final class Paginator
         Closure $nextPaper,
         Closure $planFrom,
         ?Closure $resume,
-        bool $trial,
+        ?int $coverProgress,
         ?SectionPlan $sections,
     ): Generator {
-        if ($trial && $sections?->hasCoverMinimum && !$sections->feasible) {
+        if ($coverProgress !== null && $sections?->hasCoverMinimum && !$sections->feasible) {
             throw new InvalidArgumentException(self::NO_FIT);
         }
         $page = [];
@@ -41,7 +42,7 @@ final class Paginator
                 $height = null;
                 $plan = null;
                 $resume = null;
-                $trial = false;
+                $coverProgress = null;
                 $rows->next();
                 continue;
             }
@@ -64,6 +65,18 @@ final class Paginator
             }
             // Wrapping on a narrower sheet can push the block's bottom border onto a later page.
             $earliestTop = $row->requiredBottom() - $next->printableHeightPx;
+            // On a wider second sheet, a soft break before the first overflow row
+            // can leave the sheet with only text carried over from the cover.
+            if ($coverProgress > 0) {
+                $progress = 0;
+                foreach ($page as $part) {
+                    $earliestTop = max($earliestTop, $part->bottom);
+                    $progress += $part->progress();
+                    if ($progress > $coverProgress) {
+                        break;
+                    }
+                }
+            }
             $constrained = $sections?->endSide() !== null;
             $alternatives = $resume !== null || $height !== $next->printableHeightPx || $constrained;
             $candidates = BreakPlan::candidates(self::penalties($page, $row, $rewrap ? 0 : $earliestTop), $alternatives);
@@ -81,25 +94,23 @@ final class Paginator
                 }
                 return;
             }
-            if ($trial && ($constrained || $height !== $next->printableHeightPx)) {
-                $plan = $planFrom($page[0]->top);
-                if (!$plan->allows(0, $height, $next->printableHeightPx)) {
-                    throw new InvalidArgumentException(self::NO_FIT);
-                }
-            }
             $cut = $candidates[0];
-            if (count($candidates) > 1 && $alternatives) {
+            if ($alternatives && ($coverProgress !== null || count($candidates) > 1)) {
                 $following = self::followingHeight($nextPaper, $row->pageName, $next);
                 if ($constrained || $height !== $next->printableHeightPx || $height !== $following) {
-                    $plan ??= $planFrom($page[0]->top);
+                    $plan ??= $planFrom($page[0]->top, $height, $next->printableHeightPx, $following);
                     $cut = $plan->choose($candidates, count($page), $next->printableHeightPx, $following);
+                    if ($cut === null && $coverProgress !== null) {
+                        throw new InvalidArgumentException(self::NO_FIT);
+                    }
+                    $cut ??= max($candidates);
                 }
             }
             yield self::validated(array_splice($page, 0, $cut));
             $side = 1 - $side;
             $plan?->advance($cut);
             $resume = null;
-            $trial = false;
+            $coverProgress = null;
             $height = $next->printableHeightPx;
         }
 
@@ -122,21 +133,31 @@ final class Paginator
     {
         $limit = array_find_key($page, static fn (Row $row) => $row->error !== null) ?? count($page);
         $minimum = 1;
-        foreach ($continuations as $cut => $rest) {
+        foreach ($continuations as $cut => $resume) {
             if ($cut > $limit || $cut < $minimum) {
                 continue;
             }
             try {
                 // An earlier break helps only if the moved content leaves room for new
                 // content after wrapping at the next page's width.
-                if (self::progress($rest->current()) <= self::progress(array_slice($page, $cut))) {
-                    // The first overflowing row must fit on the second sheet alongside any rows moved off the cover.
+                $moved = self::progress(array_slice($page, $cut));
+                $rest = $resume(0);
+                if (self::progress($rest->current()) <= $moved) {
                     if ($limit < count($page) || $page[$cut]->top >= $earliestTop) {
                         $fallback ??= [$cut, $rest];
+                    } elseif (!isset($fallback)) {
+                        // Requiring more progress at each break can add two sheets.
+                        $retry = $resume($moved);
+                        if (self::progress($retry->current()) > $moved) {
+                            $fallback = [$cut, $retry];
+                        }
                     }
                     $minimum = $cut + 1;
                     continue;
                 }
+            } catch (PageLimitExceeded $error) {
+                $pageLimit ??= $error;
+                continue;
             } catch (InvalidArgumentException $error) {
                 $firstError ??= $error;
                 continue;
@@ -146,6 +167,9 @@ final class Paginator
 
         if (isset($fallback)) {
             return $fallback;
+        }
+        if (isset($pageLimit) || $continuations->getReturn()) {
+            throw $pageLimit ?? new PageLimitExceeded();
         }
         self::validated(array_slice($page, 0, max($candidates)));
         throw $firstError ?? new InvalidArgumentException(self::NO_FIT);

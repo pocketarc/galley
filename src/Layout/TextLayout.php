@@ -11,6 +11,7 @@ use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Block;
 use PocketArc\Galley\Html\BreakType;
 use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\PageLimitExceeded;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\PdfWriter;
 
@@ -89,8 +90,11 @@ final class TextLayout
             $offset = $this->rowCount;
             $rows->next();
             $top = $rows->current()->top;
-            $plan = new BreakPlan($this->sectionRows($rows), $this->breaker->lineHeight, $side, null);
             $next = Paginator::followingHeight($this->paperFor(...), $this->pageName, $this->paper, $this->sheetIndex + 1);
+            $available = PdfWriter::MAX_PAGES - count($this->forcedSheets);
+            $height = $this->paper->printableHeightPx;
+            $capacity = new PageCapacity($available, $height, $next, $height);
+            $plan = new BreakPlan($this->sectionRows($rows, $capacity), $this->breaker->lineHeight, $side, null);
             // For a given starting side, only the space needed to finish an open block can vary.
             yield function (array $remaining) use ($offset, $top, $plan, $next): array {
                 if ($this->invalidSection) {
@@ -123,10 +127,14 @@ final class TextLayout
         }
     }
 
-    private function sectionRows(Generator $rows): Generator
+    private function sectionRows(Generator $rows, PageCapacity $capacity): Generator
     {
         while (($row = $rows->current()) instanceof Row) {
-            yield $row;
+            if (!$this->invalidSection && $capacity->accepts($row)) {
+                yield $row;
+            } else {
+                $this->invalidSection = true;
+            }
             $rows->next();
             if ($row->error !== null) {
                 $this->invalidSection = true;
@@ -134,7 +142,7 @@ final class TextLayout
         }
     }
 
-    private function groups(?SectionPlan $sections, bool $trial = false): Generator
+    private function groups(?SectionPlan $sections, ?int $coverProgress = null): Generator
     {
         if ($this->resumeAfter > 0 && $sections?->hasCoverMinimum) {
             // Rewrapping the cover text can change each block's remaining minimum height.
@@ -144,11 +152,13 @@ final class TextLayout
         $nextPaper = fn (string $name, int $offset): Paper => $this->paperFor($name, $this->sheetIndex + $offset);
         $probe = clone $this;
         $preview = $probe->rows();
-        $planFrom = fn (int $top): BreakPlan => new BreakPlan(
-            $this->remainingRows($probe, $preview, $top), $this->breaker->lineHeight,
-            $this->sheetIndex % 2, $sections?->endSide(),
-        );
-        foreach (Paginator::groups($this->rows(), $nextPaper, $planFrom, $resume, $trial, $sections) as $rows) {
+        $planFrom = function (int $top, int $height, int $next, int $following) use ($probe, $preview, $sections): BreakPlan {
+            $capacity = new PageCapacity(PdfWriter::MAX_PAGES - $this->sheetIndex, $height, $next, $following);
+
+            return new BreakPlan($this->remainingRows($probe, $preview, $top, $capacity), $this->breaker->lineHeight,
+                $this->sheetIndex % 2, $sections?->endSide());
+        };
+        foreach (Paginator::groups($this->rows(), $nextPaper, $planFrom, $resume, $coverProgress, $sections) as $rows) {
             yield $rows;
             ++$this->sheetIndex;
         }
@@ -160,6 +170,7 @@ final class TextLayout
         $first = min($cuts);
         $matches = [];
         $fitsOnSecond = [];
+        $overLimit = false;
         $measured = $sections;
         $following = Paginator::followingHeight($this->paperFor(...), $this->pageName, $next);
         foreach ($cuts as $index => $cut) {
@@ -168,23 +179,27 @@ final class TextLayout
                 if ($sections?->hasCoverMinimum) {
                     $measured = $probe->planSections();
                 }
-                $rows = $probe->coverRows($page, $next->printableHeightPx, $measured->hasRemainingMinimum ?? false);
+                $height = $next->printableHeightPx;
+                $capacity = new PageCapacity(PdfWriter::MAX_PAGES - 1, $height, $following, $height);
+                $rows = $probe->coverRows($page, $height, $capacity, $measured->hasRemainingMinimum ?? false);
                 $plan = new BreakPlan($rows, $this->breaker->lineHeight, 1, $measured?->endSide());
-                [$matches, $fitsOnSecond] = $rows->getReturn();
+                [$matches, $fitsOnSecond, $overLimit] = $rows->getReturn();
             }
             if (isset($fitsOnSecond[$cut]) && $measured?->endSide() === 0) {
                 continue;
             }
-            if (isset($plan, $matches[$cut]) && ($measured?->feasible === false
+            if (isset($plan, $matches[$cut]) && ($overLimit || $measured?->feasible === false
                 || !$plan->canStartAt($matches[$cut], $next->printableHeightPx, $following))) {
                 continue;
             }
-            $layout = new self($this->font, $this->flow, $cut);
-            yield $cut => $layout->groups($sections, $trial);
+            yield $cut => fn (int $moved) => (new self($this->font, $this->flow, $cut))
+                ->groups($sections, $trial ? $moved : null);
         }
+
+        return $overLimit;
     }
 
-    private function coverRows(array $page, int $height, bool $hasRemainingMinimum): Generator
+    private function coverRows(array $page, int $height, PageCapacity $capacity, bool $hasRemainingMinimum): Generator
     {
         $cut = $this->resumeAfter;
         $matches = [$cut => 0];
@@ -197,6 +212,11 @@ final class TextLayout
         foreach ($this->rows() as $index => $row) {
             if ($row === PageBreak::Forced) {
                 break;
+            }
+            // Text may still fit with different wrapping even if every matching
+            // cover break falls before the remaining rows.
+            if ($cut === count($page) && !$capacity->accepts($row)) {
+                return [$matches, [], true];
             }
             // Equal row counts can hide different split points within a word.
             $rewrapped += $row->progress();
@@ -224,10 +244,10 @@ final class TextLayout
         // If a section fits on the last sheet, every shorter suffix fits there too.
         $fitsOnSecond = array_filter($tops, static fn (int $top) => $bottom - $top <= $height);
 
-        return [$matches, $fitsOnSecond];
+        return [$matches, $fitsOnSecond, false];
     }
 
-    private function remainingRows(self $probe, Generator $rows, int $top): Generator
+    private function remainingRows(self $probe, Generator $rows, int $top, PageCapacity $capacity): Generator
     {
         while (($row = $rows->current()) !== null) {
             if ($row === PageBreak::Forced) {
@@ -238,6 +258,9 @@ final class TextLayout
                 }
                 $probe->sheetIndex = $index;
             } elseif ($row->top >= $top) {
+                if (!$capacity->accepts($row)) {
+                    throw new PageLimitExceeded();
+                }
                 yield $row;
             }
             $rows->next();

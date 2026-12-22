@@ -69,7 +69,7 @@ final class BreakPlan
         return $sides;
     }
 
-    public function choose(array $candidates, int $boundary, int $height, int $followingHeight): int
+    public function choose(array $candidates, int $boundary, int $height, int $followingHeight): ?int
     {
         // A fixed-height block may require leaving space unused several sheets earlier.
         foreach ([false, true] as $alternatives) {
@@ -91,18 +91,17 @@ final class BreakPlan
             }
         }
 
-        return max($candidates);
+        return null;
     }
 
-    public function allows(int $cut, int $height, int $followingHeight, bool $alternatives = true): bool
+    private function allows(int $cut, int $height, int $followingHeight, bool $alternatives): bool
     {
         // If every indivisible group fits on the shorter sheet, any overflowing group fits intact on the next page.
         if ($this->endSide === null && $this->tallest <= min($height, $followingHeight)) {
             return true;
         }
-        $side = $cut === 0 ? $this->side : 1 - $this->side;
 
-        return $this->fits($this->offset + $cut, $side, $height, $followingHeight, $alternatives, $this->endSide);
+        return $this->fits($this->offset + $cut, 1 - $this->side, $height, $followingHeight, $alternatives, $this->endSide);
     }
 
     public function canStartAt(int $row, int $height, int $followingHeight): bool

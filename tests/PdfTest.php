@@ -313,6 +313,48 @@ final class PdfTest extends TestCase
     {
         $html = '<style>@page { size:10px 20px; margin:0 } @page B:right { height:21px }</style>'
             .'A<div style="page:B">'.str_repeat('Z', 25000).'</div>';
+        $this->assertPageLimitWithBoundedMemory($html);
+    }
+
+    #[TestWith([''])]
+    #[TestWith(['@page :first { width:20px }'])]
+    public function testRejectingTheFirstSectionOverThePageLimitUsesBoundedMemory(string $cover): void
+    {
+        $html = '<style>@page { size:10px 40px; margin:0 } @page :left { height:60px }'.$cover.'</style>'
+            .str_repeat('Z', 1_000_000).'<div style="height:80px">X</div>';
+        $this->assertPageLimitWithBoundedMemory($html);
+    }
+
+    public function testUnusedPixelsOnDifferentSheetsCannotFitAnotherLine(): void
+    {
+        $html = '<style>@page { size:10px 1000px; margin:0 } @page :left { height:1001px }</style>'
+            .str_repeat('Z', 8191 * 50 + 1).'<div style="height:1002px">X</div>';
+        $this->assertPageLimitWithBoundedMemory($html);
+    }
+
+    public function testAnEarlierCoverFitErrorCannotHideThePageLimit(): void
+    {
+        $html = '<style>@page { size:10px 20px; margin:0 } @page :left { height:40px }'
+            .'@page :first { size:20px 40px }</style>A<p style="break-after:avoid">H</p>'
+            .'<div style="height:40px">X</div>'.str_repeat('Z', 12_283);
+
+        self::assertCount(8191, Pdf::html($html)->papers);
+        $this->assertPageLimitWithBoundedMemory($html.'Z');
+    }
+
+    #[TestWith([10, 4])]
+    #[TestWith([20, 8])]
+    public function testTheCoverAndAlternatingHeightsCanFillExactly8191Sheets(int $width, int $coverCharacters): void
+    {
+        $html = '<style>@page { size:10px 40px; margin:0 } @page :left { height:60px }'
+            .'@page :first { size:'.$width.'px 80px }</style>'.str_repeat('Z', $coverCharacters + 4095 * 5);
+
+        self::assertCount(8191, Pdf::html($html)->papers);
+        $this->assertPageLimitWithBoundedMemory($html.'Z');
+    }
+
+    private function assertPageLimitWithBoundedMemory(string $html): void
+    {
         memory_reset_peak_usage();
         $before = memory_get_usage();
         try {

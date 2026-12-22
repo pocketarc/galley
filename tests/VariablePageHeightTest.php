@@ -166,6 +166,25 @@ final class VariablePageHeightTest extends TestCase
         ], array_map(static fn (array $items) => array_column($items, 'text'), $pages));
     }
 
+    #[TestWith(['<p style="break-after:avoid">C</p>D'])]
+    #[TestWith(['C<p style="break-before:avoid">D</p>'])]
+    #[TestWith(['<div style="break-inside:avoid">C<br>D</div>'])]
+    public function testACoverRewrapCanBreakAfterTheHeadingToStartTheNamedSectionOnTheLeft(string $heading): void
+    {
+        $this->assertPdfPages('@page { size:40px 60px; margin:0 } @page :first { width:30px; height:100px }'
+            .'@page N:right { height:20px }',
+            'A<div>BBBBBBBBBB</div>'.$heading.'<div style="page:N;height:60px">X</div>',
+            ['ABBB', 'BBBBBBBC', 'D', 'X']);
+    }
+
+    public function testACoverBreakCanSaveTwoSheetsWhenTheAvoidedBlockMustSplit(): void
+    {
+        $this->assertPdfPages('@page { size:40px 40px; margin:0 } @page :first { size:30px 60px }'
+            .'@page N:left { height:60px }',
+            'A<div style="break-inside:avoid">BBBBBBBBBBBBB</div>C<br>D<div style="page:N;height:60px">X</div>',
+            ['ABBBBBB', 'BBBBBBB', 'CD', 'X']);
+    }
+
     #[TestWith([true, ''])]
     #[TestWith([false, ''])]
     #[TestWith([true, 'min-height:1px'])]
