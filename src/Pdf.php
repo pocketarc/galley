@@ -12,13 +12,15 @@ final readonly class Pdf
 {
     private function __construct(private string $bytes, public Paper $paper) {}
 
-    public static function html(string $html, Paper $paper = new Paper()): self
+    public static function html(string $html, Paper $paper = new Paper(), Font $font = Font::Courier): self
     {
-        $flow = Flow::read($html);
-        $paper = $flow->paper($paper);
-        $pages = TextLayout::pages($flow, $paper);
+        $flow = Flow::read($html, $paper);
+        $paper = $flow->paper;
+        $pages = TextLayout::pages($flow, $paper, $font);
 
-        return new self(PdfWriter::write($pages, $paper, $flow->language, $flow->title, $flow->background), $paper);
+        $bytes = PdfWriter::write($pages, $paper, $font, $flow->language, $flow->title, $flow->background);
+
+        return new self($bytes, $paper);
     }
 
     public function output(): string

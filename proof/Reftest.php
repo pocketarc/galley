@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Proof;
 
 use Dom\HTMLDocument;
+use PocketArc\Galley\Font;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
 use RuntimeException;
 
 final class Reftest
 {
-    public static function run(string $path): void
+    public static function run(string $path, Font $font = Font::Courier): void
     {
         $html = self::read($path);
         $document = HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8');
@@ -28,8 +29,8 @@ final class Reftest
         }
 
         $paper = new Paper(widthPx: 480, heightPx: 288, marginPx: 48);
-        $test = Pdf::html($html, $paper);
-        $control = Pdf::html(self::read($reference), $paper);
+        $test = Pdf::html($html, $paper, $font);
+        $control = Pdf::html(self::read($reference), $paper, $font);
         if ($test->paper->widthPx !== $control->paper->widthPx || $test->paper->heightPx !== $control->paper->heightPx) {
             throw new RuntimeException('The page sizes differ.');
         }

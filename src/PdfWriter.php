@@ -16,6 +16,7 @@ final class PdfWriter
     public static function write(
         iterable $pages,
         Paper $paper,
+        Font $font,
         ?string $language = null,
         string $title = '',
         ?string $background = null,
@@ -28,7 +29,7 @@ final class PdfWriter
         $objects = [
             1 => '',
             2 => '',
-            3 => '<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>',
+            3 => "<< /Type /Font /Subtype /Type1 /BaseFont /{$font->value} /Encoding /WinAnsiEncoding >>",
             4 => '<< /Type /StructTreeRoot /K 5 0 R /ParentTree 6 0 R >>',
             5 => '',
             6 => '',

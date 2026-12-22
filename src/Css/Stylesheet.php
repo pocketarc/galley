@@ -15,11 +15,12 @@ final class Stylesheet
     private array $page = [];
     private SplObjectStorage $styles;
 
-    public function __construct(HTMLDocument $document)
+    public function __construct(HTMLDocument $document, private readonly Paper $defaults)
     {
         $this->styles = new SplObjectStorage();
         foreach ($document->querySelectorAll('style') as $style) {
-            $this->read($document, self::withoutComments($style->textContent));
+            $media = self::withoutComments($style->getAttribute('media') ?? '');
+            $this->read($document, self::withoutComments($style->textContent), MediaMatch::evaluate($media, $defaults));
         }
         foreach ($document->querySelectorAll('[style]') as $element) {
             $css = self::withoutComments($element->getAttribute('style') ?? '');
@@ -27,11 +28,11 @@ final class Stylesheet
         }
     }
 
-    public function paper(Paper $defaults): Paper
+    public function paper(): Paper
     {
-        [$width, $height] = $this->page['size'][1] ?? [$defaults->widthPx, $defaults->heightPx];
+        [$width, $height] = $this->page['size'][1] ?? [$this->defaults->widthPx, $this->defaults->heightPx];
 
-        return new Paper($width, $height, $this->page['margin'][1] ?? $defaults->marginPx);
+        return new Paper($width, $height, $this->page['margin'][1] ?? $this->defaults->marginPx);
     }
 
     public function properties(Element $element): array
@@ -44,7 +45,13 @@ final class Stylesheet
         $clean = preg_replace_callback('~(?:/\*.*?\*/)+~s', static function (array $match) use ($css): string {
             [$comment, $start] = $match[0];
             $before = $start > 0 ? $css[$start - 1] : '';
-            $after = $css[$start + strlen($comment)] ?? '';
+            $end = $start + strlen($comment);
+            $after = $css[$end] ?? '';
+
+            if (($before === '.' && preg_match('/\d/', $after))
+                || ($after === '.' && preg_match('/\d/', $css[$end + 1] ?? ''))) {
+                return ' ';
+            }
 
             return $before === '.' || $before === ':' || $after === '.' || $after === '#' ? '' : ' ';
         }, $css, flags: PREG_OFFSET_CAPTURE);
@@ -55,28 +62,52 @@ final class Stylesheet
         return trim(str_replace("\f", " ", $clean));
     }
 
-    private function read(HTMLDocument $document, string $css): void
+    private function read(HTMLDocument $document, string $css, MediaMatch $media): void
     {
         $offset = 0;
+        $parents = [];
         while ($offset < strlen($css)) {
-            if (!preg_match('/([^{}]+)\{([^{}]*)\}\s*/A', $css, $rule, 0, $offset)) {
+            if (!preg_match('/([^{}]+)\{\s*|\}\s*/A', $css, $rule, 0, $offset)) {
                 throw new InvalidArgumentException('Invalid CSS rule.');
             }
             $offset += strlen($rule[0]);
+            if (!isset($rule[1])) {
+                $media = array_pop($parents) ?? throw new InvalidArgumentException('Invalid CSS rule.');
+                continue;
+            }
             $prelude = trim($rule[1]);
-            if (strtolower($prelude) === '@page') {
-                self::cascade($this->page, Declarations::parse($rule[2], page: true), []);
+            if (preg_match('/\A@media(?=\s|\(|\z)/i', $prelude)) {
+                $parents[] = $media;
+                $media = MediaMatch::evaluate(trim(substr($prelude, 6)), $this->defaults)->within($media);
                 continue;
             }
 
-            $declarations = Declarations::parse($rule[2]);
+            if (!preg_match('/([^{}]*)\}\s*/A', $css, $block, 0, $offset)) {
+                throw new InvalidArgumentException('Invalid CSS rule.');
+            }
+            $offset += strlen($block[0]);
+            if (strtolower($prelude) === '@page') {
+                $declarations = Declarations::parse($block[1], page: true);
+                if ($media === MediaMatch::BySize) {
+                    $declarations = array_filter($declarations, static fn (array $entry) => $entry[0] !== 'size');
+                }
+                if ($media !== MediaMatch::None) {
+                    self::cascade($this->page, $declarations, []);
+                }
+                continue;
+            }
+
+            $declarations = Declarations::parse($block[1]);
             foreach (explode(',', $prelude) as $selector) {
                 $selector = trim($selector);
                 $specificity = self::specificity($selector);
                 foreach ($document->querySelectorAll($selector) as $element) {
-                    $this->apply($element, $declarations, $specificity);
+                    $this->apply($element, $declarations, $specificity, $media);
                 }
             }
+        }
+        if ($parents !== []) {
+            throw new InvalidArgumentException('Invalid CSS rule.');
         }
     }
 
@@ -92,8 +123,12 @@ final class Stylesheet
         return [0, substr_count($selector, '#'), substr_count($selector, '.'), isset($parts[1]) ? 1 : 0];
     }
 
-    private function apply(Element $element, array $declarations, array $specificity): void
-    {
+    private function apply(
+        Element $element,
+        array $declarations,
+        array $specificity,
+        MediaMatch $media = MediaMatch::AnySize,
+    ): void {
         $tag = $element->localName;
         foreach ($declarations as [$property]) {
             $supported = match ($property) {
@@ -104,6 +139,10 @@ final class Stylesheet
             if (!$supported) {
                 throw new InvalidArgumentException("Unsupported CSS property on <{$tag}>: {$property}.");
             }
+        }
+
+        if ($media === MediaMatch::None) {
+            return;
         }
 
         $properties = $this->styles[$element] ?? [];

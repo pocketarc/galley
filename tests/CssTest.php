@@ -384,6 +384,15 @@ final class CssTest extends TestCase
         self::assertSame([4, 4, 0], array_column($pages[0], 'leftPx'));
     }
 
+    public function testACommentBeforeADotSeparatesLengthsButKeepsCompoundSelectorsTogether(): void
+    {
+        $html = '<style>@page { size: 2in/**/.5in; margin: 0 }'
+            .'.part1/**/.note { margin: 0/**/.25in }</style><p class="part1 note">Text</p>';
+        $pdf = Pdf::html($html);
+        self::assertEquals(new Paper(192, 48, 0), $pdf->paper);
+        self::assertStringContainsString('18.00 25.50 Tm <54657874> Tj', $pdf->output());
+    }
+
     #[DataProvider('unsupportedStyles')]
     public function testUnsupportedStylesFailRatherThanChangingTheOutputSilently(string $html): void
     {
@@ -395,7 +404,7 @@ final class CssTest extends TestCase
     {
         yield ['<style>.missing { display: none }</style>Text'];
         yield ['<style>p { width: 20%; width: 40px }</style>Text'];
-        yield ['<style>@media print { p { width: 40px } }</style>Text'];
+        yield ['<style>@media (color) { p { width: 40px } }</style>Text'];
         yield ['<style>p { width: 40px } junk</style>Text'];
         yield ['<style>p { height: 2px }</style><p>Text</p>'];
         yield ['<style>p { width: 40px }</style><td>Text</td>'];
@@ -441,6 +450,8 @@ final class CssTest extends TestCase
 
     private function layout(string $html, Paper $paper = new Paper(120, 80, 0)): array
     {
-        return iterator_to_array(TextLayout::pages(Flow::read($html), $paper));
+        $flow = Flow::read($html, $paper);
+
+        return iterator_to_array(TextLayout::pages($flow, $flow->paper));
     }
 }

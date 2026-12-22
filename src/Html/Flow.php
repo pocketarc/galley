@@ -18,26 +18,22 @@ final readonly class Flow implements IteratorAggregate
     private function __construct(
         private HTMLDocument $document,
         private Stylesheet $styles,
+        public Paper $paper,
         public ?string $language,
         public string $title,
         public ?string $background,
     ) {}
 
-    public static function read(string $html): self
+    public static function read(string $html, Paper $paper): self
     {
         Markup::validate($html);
         $document = HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8');
 
-        $styles = new Stylesheet($document);
+        $styles = new Stylesheet($document, $paper);
         $body = $document->body === null ? [] : $styles->properties($document->body);
 
-        return new self($document, $styles, $document->documentElement?->getAttribute('lang'), $document->title,
-            $body['background-color'] ?? null);
-    }
-
-    public function paper(Paper $defaults): Paper
-    {
-        return $this->styles->paper($defaults);
+        return new self($document, $styles, $styles->paper(), $document->documentElement?->getAttribute('lang'),
+            $document->title, $body['background-color'] ?? null);
     }
 
     public function getIterator(): Generator
