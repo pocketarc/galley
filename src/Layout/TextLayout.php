@@ -30,6 +30,7 @@ final class TextLayout
     private ?Row $previousRow = null;
     private array $empty = [];
     private array $afterBreak = [];
+    private array $forcedSheets = [];
 
     private function __construct(
         Font $font,
@@ -52,7 +53,7 @@ final class TextLayout
     public static function sheets(Flow $flow, Font $font = Font::Courier): Generator
     {
         $layout = new self($font, $flow);
-        $resume = static fn (int $count): Generator => (new self($font, $flow, $count))->groups();
+        $resume = static fn (int $count, bool $trial): Generator => (new self($font, $flow, $count))->groups(trial: $trial);
         foreach ($layout->groups($resume) as $rows) {
             $name = $rows[0]->pageName ?? $flow->firstPageName;
             $paper = $flow->paperFor($name, $layout->sheetIndex);
@@ -60,12 +61,33 @@ final class TextLayout
         }
     }
 
-    private function groups(?Closure $resume = null): Generator
+    private function groups(?Closure $resume = null, bool $trial = false): Generator
     {
         $nextPaper = fn (string $name, int $offset): Paper => $this->paperFor($name, $this->sheetIndex + $offset);
-        foreach (Paginator::groups($this->rows(), $nextPaper, $resume) as $rows) {
+        $probe = clone $this;
+        $preview = $probe->rows();
+        $planFrom = fn (int $top): BreakPlan =>
+            new BreakPlan($this->remainingRows($probe, $preview, $top), $this->breaker->lineHeight);
+        foreach (Paginator::groups($this->rows(), $nextPaper, $planFrom, $resume, $trial) as $rows) {
             yield $rows;
             ++$this->sheetIndex;
+        }
+    }
+
+    private function remainingRows(self $probe, Generator $rows, int $top): Generator
+    {
+        while (($row = $rows->current()) !== null) {
+            if ($row === PageBreak::Forced) {
+                // Earlier forced breaks must fall on the same sheets in both iterators.
+                $index = $this->forcedSheets[count($probe->forcedSheets)] ?? null;
+                if ($index === null) {
+                    return;
+                }
+                $probe->sheetIndex = $index;
+            } elseif ($row->top >= $top) {
+                yield $row;
+            }
+            $rows->next();
         }
     }
 
@@ -74,6 +96,7 @@ final class TextLayout
         if ($this->rowCount > 0 && ($name !== $this->pageName || $before === PageBreak::Forced)) {
             // A preceding block can span several sheets and change which side the next section starts on.
             yield PageBreak::Forced;
+            $this->forcedSheets[] = $this->sheetIndex;
         } elseif ($this->resumeAfter === 0 || $this->rowCount !== $this->resumeAfter) {
             return;
         }

@@ -17,6 +17,132 @@ final class VariablePageHeightTest extends TestCase
     private const string PAGES = '@page :right { size:112px 48px; margin:4px 8px }'
         .'@page :left { size:104px 96px; margin:8px 4px }';
 
+    private const string TALL_RIGHT = '@page { size:96px 40px; margin:0 }'
+        .'@page :right { height:80px } @page :first { height:40px }';
+
+    public function testATieWithTheLastPossibleBreakCanMoveAHeadingToTheNextSheet(): void
+    {
+        foreach ([48, 96, 192] as $width) {
+            $pages = $this->pages('A<p style="break-before:avoid;break-after:avoid">H</p>B<br>C<br>D'
+                .'<div style="height:60px">X</div>', '@page :first { width:'.$width.'px }',
+                '@page { size:96px 40px; margin:0 } @page :left { height:60px }');
+
+            self::assertSame([
+                ['A'], ['H', 'B', 'C'], ['D'], ['X'],
+            ], array_map(static fn (array $items) => array_column($items, 'text'), $pages));
+        }
+    }
+
+    public function testAVeryLongAvoidedBlockNeedsLittleMemoryToPlanTheFirstBreak(): void
+    {
+        $html = '<style>@page { size:10px 1600px; margin:0 } @page :right { height:2000px }</style>'
+            .str_repeat('A', 99).'<p style="break-after:avoid">H</p>'
+            .'<div style="break-inside:avoid">'.str_repeat('Z', 200000).'</div>';
+        $flow = Flow::read($html, new Paper());
+        $before = memory_get_usage();
+        $pages = TextLayout::pages($flow);
+        $first = $pages->current();
+        $allocated = memory_get_usage() - $before;
+
+        self::assertSame(array_fill(0, 99, 'A'), array_column($first, 'text'));
+        self::assertLessThan(4 * 1024 * 1024, $allocated);
+    }
+
+    public function testTiedBreaksPreferTheLaterLineUnlessItDisplacesAFixedBlock(): void
+    {
+        $body = 'Y<p style="break-after:avoid">H</p>I<br>J<br>K<br>A'
+            .'<div style="break-inside:avoid;break-before:avoid">B<br>C<p style="break-before:avoid">D</p></div>E<br>F';
+        $rules = '@page { size:96px 80px; margin:0 } @page :right { height:60px } @page :first { height:40px }';
+
+        $short = $this->pages($body.'<div style="height:20px">G</div>', pageRules: $rules);
+        $tall = $this->pages($body.'<div style="height:80px">G</div>', pageRules: $rules);
+
+        self::assertSame([
+            ['Y'], ['H', 'I', 'J', 'K'], ['A', 'B'], ['C', 'D', 'E', 'F'], ['G'],
+        ], array_map(static fn (array $items) => array_column($items, 'text'), $short));
+        self::assertSame([
+            ['Y'], ['H', 'I', 'J', 'K'], ['A'], ['B', 'C', 'D', 'E'], ['F'], ['G'],
+        ], array_map(static fn (array $items) => array_column($items, 'text'), $tall));
+    }
+
+    public function testBreakAfterYieldsToAnIndivisibleBlockOnTheThirdSheet(): void
+    {
+        foreach ([96, 48, 192] as $width) {
+            $pages = $this->pages('A<p style="break-after:avoid">H</p>B<br>C<br>D<div style="height:60px">X</div>',
+                '@page :first { width:'.$width.'px }', self::TALL_RIGHT);
+
+            self::assertSame([
+                [['A', 0, 14], ['H', 0, 34]],
+                [['B', 0, 14], ['C', 0, 34]],
+                [['D', 0, 14], ['X', 0, 34]],
+            ], $this->lines($pages));
+        }
+    }
+
+    public function testTheNextSectionUsesItsOwnBreaksAfterAFixedBlockAndANamedCover(): void
+    {
+        $body = 'A<p style="break-after:avoid">H</p>B<br>C<br>D<div style="height:60px">X</div>';
+        $pages = $this->pages($body.'<div style="page:Cover">123456</div>'
+            .'<div style="page:Notes">A<p style="break-after:avoid">H</p>B<br>C<br>D<br>E<br>F<br>G<br>I'
+            .'<div style="height:60px">X</div></div>',
+            '@page Cover { size:48px 40px } @page Notes:right { height:40px } @page Notes:left { height:80px }',
+            self::TALL_RIGHT);
+
+        self::assertSame([
+            ['A', 'H'], ['B', 'C'], ['D', 'X'], ['12345', '6'],
+            ['A', 'H'], ['B', 'C', 'D', 'E'], ['F', 'G'], ['I', 'X'],
+        ],
+            array_map(static fn (array $items) => array_column($items, 'text'), $pages));
+    }
+
+    public function testBreakAfterYieldsToAnIndivisibleBlockManySheetsLater(): void
+    {
+        $pages = $this->pages('A<p style="break-after:avoid">H</p>'
+            .str_repeat('1<br>2<br>3<br>4<br>5<br>6<br>', 10)
+            .'B<br>C<br>D<div style="height:60px">X</div>', pageRules: self::TALL_RIGHT);
+
+        $expected = [[['A', 0, 14], ['H', 0, 34]]];
+        for ($i = 0; $i < 10; $i++) {
+            $expected[] = [['1', 0, 14], ['2', 0, 34]];
+            $expected[] = [['3', 0, 14], ['4', 0, 34], ['5', 0, 54], ['6', 0, 74]];
+        }
+        $expected[] = [['B', 0, 14], ['C', 0, 34]];
+        $expected[] = [['D', 0, 14], ['X', 0, 34]];
+        self::assertSame($expected, $this->lines($pages));
+    }
+
+    public function testBreakAfterKeepsTheHeadingWithTheNextLineWhenTheRestCanSplit(): void
+    {
+        $pages = $this->pages('A<p style="break-after:avoid">H</p>B<br>C<br>D', pageRules: self::TALL_RIGHT);
+
+        self::assertSame([
+            [['A', 0, 14]],
+            [['H', 0, 14], ['B', 0, 34]],
+            [['C', 0, 14], ['D', 0, 34]],
+        ], $this->lines($pages));
+    }
+
+    public function testNestedBreakBeforeKeepsTheGroupOnTwoSheetsWhenTheThirdIsNarrower(): void
+    {
+        $this->assertNestedBreakBefore('@page :right { width:48px } @page :first { width:96px }');
+    }
+
+    public function testNestedBreakBeforeKeepsTheGroupOnTwoSheetsWhenTheThirdCannotHoldALine(): void
+    {
+        $this->assertNestedBreakBefore('@page :right { height:1px } @page :first { height:60px }');
+    }
+
+    private function assertNestedBreakBefore(string $overrides): void
+    {
+        $pages = $this->pages('A<div style="break-inside:avoid">B<br>C<p style="break-before:avoid">D</p>E</div>',
+            pageRules: '@page { size:96px 60px; margin:0 } '.$overrides);
+
+        self::assertSame([
+            [['A', 0, 14], ['B', 0, 34]],
+            [['C', 0, 14], ['D', 0, 34], ['E', 0, 54]],
+        ], $this->lines($pages));
+    }
+
     public function testNestedBordersCloseOnlyOnTheLastFragment(): void
     {
         $pages = $this->pages('<div style="border:2px solid red"><p style="border:1px solid blue">'
@@ -153,9 +279,9 @@ final class VariablePageHeightTest extends TestCase
         self::assertCount(1, array_unique(array_column(array_merge(...$pages), 'paragraph')));
     }
 
-    private function pages(string $body, string $css = ''): array
+    private function pages(string $body, string $css = '', string $pageRules = self::PAGES): array
     {
-        $html = '<style>'.self::PAGES.$css.'</style>'.$body;
+        $html = '<style>'.$pageRules.$css.'</style>'.$body;
 
         return iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
     }
