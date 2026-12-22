@@ -16,15 +16,21 @@ final class Paginator
     {
         $page = [];
         foreach ($rows as $row) {
+            if ($row === PageBreak::Forced) {
+                yield self::validated($page);
+                $page = [];
+                $resume = null;
+                continue;
+            }
             $height = $row->paper->printableHeightPx;
             $top = $page[0]->top ?? $row->top;
-            if ($row->requiredBottom() - $top > $height || ($page !== [] && $row->breakBefore === PageBreak::Forced)) {
+            if ($row->requiredBottom() - $top > $height) {
                 if ($resume !== null) {
                     // Wrapping on a narrower sheet can push the block's bottom border onto a later page.
                     $candidates = self::breaks($page, $row, 0);
                     do {
                         $cut = array_pop($candidates);
-                        $rest = $resume($cut, $row);
+                        $rest = $resume($cut);
                     } while ($rest !== null && $candidates !== [] && !self::keepsTogether($rest, array_slice($page, $cut)));
                     if ($rest !== null) {
                         yield self::validated(array_slice($page, 0, $cut));
@@ -130,7 +136,9 @@ final class Paginator
             }
             $line = $row->line;
             if ($line !== null) {
-                $page[] = new TextLine($line->text, $line->leftPx, $margin + $line->baselinePx - $top,
+                // Mirrored margins can shift the text horizontally without changing line breaks.
+                $left = $line->leftPx + $paper->marginLeftPx - $row->paper->marginLeftPx;
+                $page[] = new TextLine($line->text, $left, $margin + $line->baselinePx - $top,
                     $line->fontSizePx, $line->paragraph, $line->spaceAfter);
             }
         }

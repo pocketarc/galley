@@ -40,10 +40,44 @@ final class NamedPageCssTest extends TestCase
             .'@page:first:first:first { size: 180px; margin: 18px; margin-top: 19px !important }'
             .'@page { margin: 20px; margin-right: 21px !important }');
 
-        self::assertEquals(new Paper(240, 360, 0, 17, 21, 8, 14), $styles->paperFor('Report', true));
-        self::assertEquals(new Paper(240, 360, 0, 8, 21, 8, 8), $styles->paperFor('Report', false));
-        self::assertEquals(new Paper(180, 180, 0, 19, 21, 18, 18), $styles->paperFor('report', true));
-        self::assertEquals(new Paper(200, 300, 0, 20, 21, 20, 20), $styles->paperFor('', false));
+        self::assertEquals(new Paper(240, 360, 0, 17, 21, 8, 14), $styles->paperFor('Report', 0));
+        self::assertEquals(new Paper(240, 360, 0, 8, 21, 8, 8), $styles->paperFor('Report', 1));
+        self::assertEquals(new Paper(180, 180, 0, 19, 21, 18, 18), $styles->paperFor('report', 0));
+        self::assertEquals(new Paper(200, 300, 0, 20, 21, 20, 20), $styles->paperFor('', 1));
+    }
+
+    public function testNamesOutrankFirstAndFirstOutranksRepeatedSides(): void
+    {
+        $styles = $this->styles('@page Report:right:first { margin: 2px }'
+            .'@page Report:first { margin: 4px }'
+            .'@page Report, Notes { margin: 6px }'
+            .'@page :first { margin: 8px }'
+            .'@page :right:right:right { margin: 10px }'
+            .'@page :left { margin: 12px }');
+
+        self::assertEquals(new Paper(200, 300, 2), $styles->paperFor('Report', 0));
+        self::assertEquals(new Paper(200, 300, 6), $styles->paperFor('Report', 1));
+        self::assertEquals(new Paper(200, 300, 6), $styles->paperFor('Report', 2));
+        self::assertEquals(new Paper(200, 300, 6), $styles->paperFor('Notes', 0));
+        self::assertFalse($styles->hasFirstPageRules('Notes'));
+        self::assertEquals(new Paper(200, 300, 8), $styles->paperFor('', 0));
+        self::assertEquals(new Paper(200, 300, 12), $styles->paperFor('', 1));
+        self::assertEquals(new Paper(200, 300, 10), $styles->paperFor('', 2));
+    }
+
+    public function testImportantSideRulesOutrankFirstAndBreakTiesByRepetitionThenSourceOrder(): void
+    {
+        $styles = $this->styles('@page :right:right { margin: 10px !important }'
+            .'@page :RIGHT:right { margin-left: 14px !important }'
+            .'@page :right { margin: 8px !important }'
+            .'@page Report:first:right { margin: 4px }');
+
+        self::assertFalse($styles->hasFirstPageRules('Report'));
+        $right = $styles->paperFor('Report', 0);
+        self::assertEquals(new Paper(200, 300, 0, 10, 10, 10, 14), $right);
+        self::assertEquals(new Paper(200, 300, 0), $styles->paperFor('Report', 1));
+        self::assertSame($right, $styles->paperFor('Report', 2));
+        self::assertSame($right, $styles->paperFor('', 0));
     }
 
     public function testSelectorListsUseTheMostSpecificMatchForEachSheet(): void
@@ -53,15 +87,51 @@ final class NamedPageCssTest extends TestCase
             .'@page auto, AUTO:first { size: 1px !important }');
 
         $percent = new Paper(200, 300, 0, 30, 20, 30, 20);
-        self::assertEquals($percent, $styles->paperFor('Report', true));
-        self::assertEquals(new Paper(200, 300, 4), $styles->paperFor('Report', false));
-        self::assertEquals(new Paper(200, 300, 2), $styles->paperFor('', true));
+        self::assertEquals($percent, $styles->paperFor('Report', 0));
+        self::assertEquals(new Paper(200, 300, 4), $styles->paperFor('Report', 1));
+        self::assertEquals(new Paper(200, 300, 2), $styles->paperFor('', 0));
         foreach (['_Notes', '-End2', 'none'] as $name) {
-            self::assertEquals($percent, $styles->paperFor($name, false));
-            self::assertEquals($percent, $styles->paperFor($name, true));
+            self::assertEquals($percent, $styles->paperFor($name, 1));
+            self::assertEquals($percent, $styles->paperFor($name, 0));
         }
-        self::assertSame($styles->paperFor('', false), $styles->paperFor('auto', false));
-        self::assertSame($styles->paperFor('', true), $styles->paperFor('AUTO', true));
+        self::assertSame($styles->paperFor('', 1), $styles->paperFor('auto', 1));
+        self::assertSame($styles->paperFor('', 0), $styles->paperFor('AUTO', 0));
+    }
+
+    public function testAListOfNamesAndSidesUsesOnlyTheMatchingSelectors(): void
+    {
+        $styles = $this->styles('@page Report, :right { margin: 12px }'
+            .'@page :right { margin-left: 8px }');
+
+        foreach ([0, 1, 2] as $index) {
+            self::assertEquals(new Paper(200, 300, 12), $styles->paperFor('Report', $index));
+        }
+        self::assertEquals(new Paper(200, 300, 0), $styles->paperFor('', 1));
+        self::assertEquals(new Paper(200, 300, 0, 12, 12, 12, 8), $styles->paperFor('', 2));
+    }
+
+    public function testFirstRightWidthAppliesOnlyToTheNamedFirstSheet(): void
+    {
+        $styles = $this->styles('@page Report:first:right { width: auto }');
+
+        self::assertTrue($styles->hasFirstPageRules('Report'));
+        self::assertFalse($styles->hasFirstPageRules(''));
+        self::assertEquals(new Paper(200, 300, 0), $styles->paperFor('Report', 0));
+        self::assertSame($styles->paperFor('', 2), $styles->paperFor('Report', 2));
+    }
+
+    public function testContradictorySidesAndFirstLeftNeverAffectThePaper(): void
+    {
+        $styles = $this->styles('@page :left:right { height: 20px }'
+            .'@page :first:left { margin: 12px } @page Report:left:first { size: 100px }');
+
+        self::assertFalse($styles->hasFirstPageRules(''));
+        self::assertFalse($styles->hasFirstPageRules('Report'));
+        $paper = $styles->paperFor('', 0);
+        self::assertEquals(new Paper(200, 300, 0), $paper);
+        foreach ([0, 1, 2] as $index) {
+            self::assertSame($paper, $styles->paperFor('Report', $index));
+        }
     }
 
     public function testOnlyWinningFirstRulesDistinguishCachedPapers(): void
@@ -73,11 +143,53 @@ final class NamedPageCssTest extends TestCase
         self::assertTrue($styles->hasFirstPageRules('Cover'));
         self::assertTrue($styles->hasFirstPageRules(''));
         self::assertTrue($styles->hasFirstPageRules('Unknown'));
-        self::assertSame($styles->paperFor('Report', true), $styles->paperFor('Report', false));
-        self::assertSame($styles->paperFor('Cover', true), $styles->paperFor('Cover', true));
-        self::assertSame($styles->paperFor('', false), $styles->paperFor('Cover', false));
-        self::assertSame($styles->paperFor('', true), $styles->paperFor('Unknown', true));
-        self::assertSame($styles->paperFor('', false), $styles->paperFor('Other', false));
+        self::assertSame($styles->paperFor('Report', 0), $styles->paperFor('Report', 1));
+        self::assertSame($styles->paperFor('Cover', 0), $styles->paperFor('Cover', 0));
+        self::assertSame($styles->paperFor('', 1), $styles->paperFor('Cover', 1));
+        self::assertSame($styles->paperFor('', 0), $styles->paperFor('Unknown', 0));
+        self::assertSame($styles->paperFor('', 1), $styles->paperFor('Other', 1));
+    }
+
+    public function testFirstSheetAndEachSideHaveSeparateCachedPapers(): void
+    {
+        $styles = $this->styles('@page :left { size: 240px 360px }'
+            .'@page :right { size: 400px 600px }'
+            .'@page Report:first { margin: 5% }');
+
+        $right = $styles->paperFor('Report', 2);
+        $left = $styles->paperFor('Report', 1);
+        $first = $styles->paperFor('Report', 0);
+        self::assertEquals(new Paper(400, 600, 0), $right);
+        self::assertEquals(new Paper(240, 360, 0), $left);
+        self::assertEquals(new Paper(400, 600, 0, 30, 20, 30, 20), $first);
+        self::assertTrue($styles->hasFirstPageRules('Report'));
+        self::assertFalse($styles->hasFirstPageRules(''));
+        self::assertSame($right, $styles->paperFor('', 0));
+        self::assertSame($left, $styles->paperFor('Report', 3));
+        self::assertSame($right, $styles->paperFor('Report', 4));
+        self::assertSame($first, $styles->paperFor('Report', 0));
+    }
+
+    #[DataProvider('invalidSheetDimensions')]
+    public function testOnlyTheRequestedSheetResolvesInvalidDimensions(string $css, int $invalidIndex): void
+    {
+        $styles = $this->styles($css);
+
+        self::assertSame($invalidIndex !== 1, $styles->hasFirstPageRules(''));
+        foreach ([0, 1, 2] as $index) {
+            if ($index !== $invalidIndex) {
+                self::assertEquals(new Paper(200, 300, 0), $styles->paperFor('', $index));
+            }
+        }
+        $this->expectException(InvalidArgumentException::class);
+        $styles->paperFor('', $invalidIndex);
+    }
+
+    public static function invalidSheetDimensions(): iterable
+    {
+        yield ['@page :first:right { size: 20px; margin: 12px }', 0];
+        yield ['@page :left { size: 20px; margin: 12px }', 1];
+        yield ['@page :right { size: 20px; margin: 12px } @page :first { size: 200px 300px; margin: 0 }', 2];
     }
 
     public function testOnlyTheRequestedNameAndSheetResolveLengths(): void
@@ -87,10 +199,10 @@ final class NamedPageCssTest extends TestCase
             .'@page Unused { size: 1px } html { font-size: 12px }');
 
         self::assertTrue($styles->hasFirstPageRules('Report'));
-        self::assertEquals(new Paper(200, 300, 12), $styles->paperFor('Report', false));
-        self::assertEquals(new Paper(200, 300, 0), $styles->paperFor('Cover', true));
+        self::assertEquals(new Paper(200, 300, 12), $styles->paperFor('Report', 1));
+        self::assertEquals(new Paper(200, 300, 0), $styles->paperFor('Cover', 0));
         $this->expectException(InvalidArgumentException::class);
-        $styles->paperFor('Report', true);
+        $styles->paperFor('Report', 0);
     }
 
     public function testLosingNamedRulesReuseTheGenericPaper(): void
@@ -98,10 +210,10 @@ final class NamedPageCssTest extends TestCase
         $styles = $this->styles('@page { margin: 5px !important }'
             .'@page Report { margin: 10px } @page Cover:first { margin: 12px }');
 
-        $paper = $styles->paperFor('', false);
+        $paper = $styles->paperFor('', 1);
         self::assertFalse($styles->hasFirstPageRules('Cover'));
-        self::assertSame($paper, $styles->paperFor('Cover', true));
-        self::assertSame($paper, $styles->paperFor('Report', false));
+        self::assertSame($paper, $styles->paperFor('Cover', 0));
+        self::assertSame($paper, $styles->paperFor('Report', 1));
     }
 
     public function testSizeDependentMediaSuppressOnlySizeAndScreenRulesDoNotApply(): void
@@ -110,9 +222,22 @@ final class NamedPageCssTest extends TestCase
             .'@media (width: 200px) { @media print { @page Report:first { size: 50px !important; margin: 5% } } }'
             .'@media screen { @page Report { margin: 60% !important } @page Other:first { size: 40px } }');
 
-        self::assertEquals(new Paper(400, 600, 0, 30, 20, 30, 20), $styles->paperFor('Report', true));
-        self::assertEquals(new Paper(400, 600, 0), $styles->paperFor('Report', false));
+        self::assertEquals(new Paper(400, 600, 0, 30, 20, 30, 20), $styles->paperFor('Report', 0));
+        self::assertEquals(new Paper(400, 600, 0), $styles->paperFor('Report', 1));
         self::assertFalse($styles->hasFirstPageRules('Other'));
+    }
+
+    public function testWidthMediaQueriesSuppressSideSizesButKeepMargins(): void
+    {
+        $styles = $this->styles('@media print { @page :right { size: 400px 600px } }'
+            .'@media (width: 200px) { @page :right { size: 100px } }'
+            .'@media (width: 200px) { @page :first:right { size: 50px !important }'
+            .'@page :right { margin: 5% } @page :left { size: 80px; margin: 10px } }');
+
+        self::assertFalse($styles->hasFirstPageRules(''));
+        self::assertEquals(new Paper(400, 600, 0, 30, 20, 30, 20), $styles->paperFor('', 0));
+        self::assertEquals(new Paper(200, 300, 10), $styles->paperFor('', 1));
+        self::assertSame($styles->paperFor('', 0), $styles->paperFor('', 2));
     }
 
     public function testSpaceReservationUsesRawWinningLengthsBeforeViewportResolution(): void
@@ -132,7 +257,7 @@ final class NamedPageCssTest extends TestCase
         }
         $element = $document->querySelector('p');
         self::assertSame('Wide', $styles->pageName($element));
-        $paper = $styles->paperFor('Wide', true);
+        $paper = $styles->paperFor('Wide', 0);
         self::assertSame(['page' => 'Wide', 'height' => 2, 'width' => 20, 'border' => [4, 'ff0000']],
             $styles->properties($element, $paper));
         self::assertSame([1, 'ff0000'], $styles->properties($element, new Paper(100, 100, 0))['border']);

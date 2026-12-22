@@ -14,6 +14,7 @@ final class Stylesheet
 {
     public readonly int $fontSizePx;
     public private(set) bool $needsPageNumbers = false;
+    public private(set) bool $hasSideGeometry = false;
     private array $pageRules = [];
     private array $papers = [];
     private SplObjectStorage $styles;
@@ -34,35 +35,41 @@ final class Stylesheet
         $this->fontSizePx = $style['font-size'][1] ?? Length::INITIAL_FONT_SIZE;
     }
 
-    public function paperFor(string $name, bool $first): Paper
+    public function paperFor(string $name, int $index): Paper
     {
         if (!isset($this->pageRules[$name])) {
             $name = '';
         }
-        if (isset($this->papers[$name][$first])) {
-            return $this->papers[$name][$first];
+        $position = $index === 0 ? 'first' : self::side($index);
+        if (isset($this->papers[$name][$position])) {
+            return $this->papers[$name][$position];
         }
-        [$name, $first, $rules] = $this->pageStyle($name, $first);
+        [$key, $variant, $rules] = $this->pageStyle($name, $index);
+        $paper = $this->papers[$key][$variant] ??= $this->resolvePaper($rules);
 
-        return $this->papers[$name][$first] ??= $this->resolvePaper($rules);
+        return $this->papers[$name][$position] = $paper;
     }
 
     public function hasFirstPageRules(string $name): bool
     {
-        [, $first] = $this->pageStyle($name, true);
+        [, $variant] = $this->pageStyle($name, 0);
 
-        return $first;
+        return $variant === 'first';
     }
 
-    private function pageStyle(string $name, bool $first, ?string $side = null): array
+    private static function side(int $index): string
     {
+        return $index % 2 === 0 ? 'right' : 'left';
+    }
+
+    private function pageStyle(string $name, int $index): array
+    {
+        $side = self::side($index);
         $matches = [];
         foreach ($name === '' ? [''] : ['', $name] as $key) {
             $matches[] = $this->pageRules[$key]['all'] ?? [];
-            if ($side !== null) {
-                $matches[] = $this->pageRules[$key][$side] ?? [];
-            }
-            if ($first) {
+            $matches[] = $this->pageRules[$key][$side] ?? [];
+            if ($index === 0) {
                 $matches[] = $this->pageRules[$key]['first'] ?? [];
             }
         }
@@ -78,15 +85,19 @@ final class Stylesheet
 
         $named = false;
         $firstOnly = false;
-        foreach ($style as $property => [[, $byName, $count]]) {
+        $bySide = false;
+        foreach ($style as $property => [[, $byName, $firstCount, $sideCount]]) {
             if (!self::isPaperProperty($property)) {
                 continue;
             }
             $named = $named || $byName;
-            $firstOnly = $firstOnly || $count > 0;
+            $firstOnly = $firstOnly || $firstCount > 0;
+            $bySide = $bySide || $sideCount > 0;
         }
 
-        return [$named ? $name : '', $firstOnly, $style];
+        $variant = $firstOnly ? 'first' : ($bySide ? $side : 'all');
+
+        return [$named ? $name : '', $variant, $style];
     }
 
     private static function isPaperProperty(string $property): bool
@@ -96,7 +107,7 @@ final class Stylesheet
 
     public function marginsFor(string $name, int $index): array
     {
-        [, , $rules] = $this->pageStyle($name, $index === 0, $index % 2 === 0 ? 'right' : 'left');
+        [, , $rules] = $this->pageStyle($name, $index);
         $boxes = [];
         foreach ($rules as $property => [, $value]) {
             if ($property[0] === '@') {
@@ -322,12 +333,12 @@ final class Stylesheet
 
     private function readPage(string $list, array $declarations, MediaMatch $media): void
     {
-        $hasGeometry = array_any($declarations, static fn (array $entry) => self::isPaperProperty($entry[0]));
-        $needsNumbers = array_any($declarations, static fn (array $entry) =>
-            str_starts_with($entry[0], 'counter-') || $entry[1] instanceof MarginContent);
         if ($media === MediaMatch::BySize) {
             $declarations = array_filter($declarations, static fn (array $entry) => $entry[0] !== 'size');
         }
+        $hasGeometry = array_any($declarations, static fn (array $entry) => self::isPaperProperty($entry[0]));
+        $needsNumbers = array_any($declarations, static fn (array $entry) =>
+            str_starts_with($entry[0], 'counter-') || $entry[1] instanceof MarginContent);
         foreach (explode(',', $list) as $selector) {
             $selector = trim($selector);
             if (($selector === '' && $list !== '')
@@ -341,10 +352,6 @@ final class Stylesheet
             $first = substr_count($pseudo, ':first');
             $left = substr_count($pseudo, ':left');
             $right = substr_count($pseudo, ':right');
-            if ($hasGeometry && $left + $right > 0) {
-                throw new InvalidArgumentException('The :left and :right selectors support only margin boxes and page counters. '
-                    .'Set the page size and margins in general, named or first-page rules.');
-            }
             if ($media === MediaMatch::None || $declarations === [] || strtolower($name) === 'auto') {
                 continue;
             }
@@ -360,6 +367,7 @@ final class Stylesheet
                 default => 'all',
             };
             $this->needsPageNumbers = $this->needsPageNumbers || $needsNumbers;
+            $this->hasSideGeometry = $this->hasSideGeometry || ($hasGeometry && $left + $right > 0);
             $this->pageRules[$name][$kind] ??= [];
             self::cascade($this->pageRules[$name][$kind], $declarations, [$name !== '', $first, $left + $right]);
         }

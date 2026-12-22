@@ -18,6 +18,7 @@ sources:
   - src/PdfWriter.php
   - tests/MarginBoxCssTest.php
   - tests/MarginBoxTest.php
+  - tests/MirroredMarginsTest.php
   - tests/PageNumberingTest.php
 ---
 
@@ -68,7 +69,9 @@ If the [footer overflows](/reference/html/#alignment-and-overflow), shorten the 
 
 ## Put page numbers on the outer edges of facing pages
 
-Use `@bottom-right` on right-hand sheets and `@bottom-left` on left-hand sheets. Set the bottom margin once in the general `@page` rule.
+Leave 72 pixels for binding along the inside edge and 36 pixels on the outside. The cover is on the right, so give it the wider left margin. Swap the margins on left-hand sheets.
+
+Put the page number in `@bottom-right` on right-hand sheets and `@bottom-left` on left-hand sheets.
 
 To start numbering at 1 on the packing slip, use `:first:right` to hide the cover's footer and set the cover's increment to zero.
 
@@ -77,11 +80,12 @@ use PocketArc\Galley\Pdf;
 
 $html = <<<'HTML'
 <style>
-  @page { margin-bottom: 32px }
   @page :right {
+    margin: 48px 36px 48px 72px;
     @bottom-right { content: counter(page) "/" counter(pages) }
   }
   @page :left {
+    margin: 48px 72px 48px 36px;
     @bottom-left { content: counter(page) "/" counter(pages) }
   }
   @page :first:right {
@@ -97,7 +101,9 @@ HTML;
 $pdf = Pdf::html($html);
 ```
 
-Check that the cover has no footer. The packing slip is the second sheet, so `1/3` appears on the left. The returns form prints `2/3` on the right.
+Check that the cover has no footer. On the packing slip, `1/3` sits on the left and the binding space is on the right. On the returns form, `2/3` sits on the right and the binding space is on the left.
+
+If you need more room for binding, increase the inside margin on both sides by the same amount. This keeps the [printable width](/reference/html/#page-size-and-margins) equal when a long form flows onto another sheet.
 
 ## Restart at 1 after Roman front matter
 

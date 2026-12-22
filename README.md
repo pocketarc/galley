@@ -26,7 +26,14 @@ Use `:left` and `:right` to put page numbers at the outer edges of facing pages.
 
 The first page is always on the right. Pages alternate between right and left even if you restart page numbering.
 
-In `:left` and `:right` rules, you can set only margin boxes and page counters. Set the page size and margins in general, named or first-page rules.
+To leave extra space for binding, swap the left and right margins on facing pages. This example sets the inside margin to 72 pixels and the outside margin to 36 pixels.
+
+```css
+@page :right { margin: 48px 36px 48px 72px }
+@page :left  { margin: 48px 72px 48px 36px }
+```
+
+The first sheet can have a different printable width and height. From the second sheet onward, the printable width and height must match on both sides of an automatic page break. To change either dimension, insert a forced page break or change the page name.
 
 Use `counter(page, lower-roman)` for lowercase Roman numerals (i, ii, iii) or `counter(page, upper-alpha)` for uppercase letters (A, B, C).
 
@@ -75,6 +82,8 @@ Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. 
 Proof runs 35 unmodified [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page). Fifteen cover named pages, five cover pagination and seven cover page sizes. Three check which page rules apply after the first page. Four check how the root font size affects page margins. One covers print media queries. The tests and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`. The results apply only to these 35 tests.
 
 Proof compares five original [page counter inputs](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes) against local references. The upstream references use CSS Grid, which Galley does not support. The local references use fixed-height blocks and literal page numbers.
+
+Proof also compares the original [facing pages test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-left-right-001-print.html) with a local reference. The upstream reference uses clipping, vertical margins and `:nth-child()`. The local reference uses fixed-height blocks to position the yellow squares in opposite corners.
 
 Proof uses Times-Roman for the Web Platform Tests and Courier for local fixtures. In the print media query test, a sentence must fit on one line in a four-inch-wide block. In Courier, the last word wraps onto a second line.
 

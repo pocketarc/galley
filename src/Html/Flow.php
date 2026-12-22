@@ -21,6 +21,7 @@ final readonly class Flow implements IteratorAggregate
         public Paper $paper,
         public string $firstPageName,
         public bool $hasFirstPageRules,
+        public bool $hasSideGeometry,
         public int $fontSizePx,
         public ?string $language,
         public string $title,
@@ -41,11 +42,11 @@ final readonly class Flow implements IteratorAggregate
         if ($body !== null) {
             $name = self::firstPageName($body, $styles, $name) ?? $name;
         }
-        $first = $styles->paperFor($name, true);
+        $first = $styles->paperFor($name, 0);
         $background = $body === null ? null : ($styles->properties($body, $first)['background-color'] ?? null);
 
-        return new self($document, $styles, $first, $name, $styles->hasFirstPageRules($name), $styles->fontSizePx,
-            $root?->getAttribute('lang'), $document->title, $background);
+        return new self($document, $styles, $first, $name, $styles->hasFirstPageRules($name),
+            $styles->hasSideGeometry, $styles->fontSizePx, $root?->getAttribute('lang'), $document->title, $background);
     }
 
     private static function firstPageName(Element $parent, Stylesheet $styles, string $name): ?string
@@ -71,9 +72,9 @@ final readonly class Flow implements IteratorAggregate
         return $styles->reservesSpace($parent) ? $name : null;
     }
 
-    public function followingPaper(string $name): Paper
+    public function paperFor(string $name, int $index): Paper
     {
-        return $this->styles->paperFor($name, false);
+        return $this->styles->paperFor($name, $index);
     }
 
     public function marginsFor(string $name, int $index): array
