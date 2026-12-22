@@ -29,14 +29,20 @@ final readonly class LineBreaker
         $this->baseline = intdiv(7 * $sizePx + 4, 8);
     }
 
-    public function advance(string $text): int
+    public function advanceIfFits(string $text, int $maxAdvance): ?int
     {
         if ($this->font === Font::Courier) {
-            return strlen($text) * self::COURIER_ADVANCE;
+            $length = strlen($text);
+
+            return $length > intdiv($maxAdvance, self::COURIER_ADVANCE) ? null : $length * self::COURIER_ADVANCE;
         }
         $width = 0;
         for ($i = 0; $i < strlen($text); ++$i) {
-            $width += self::TIMES_ROMAN_WINANSI_ADVANCES[ord($text[$i])];
+            $glyph = self::TIMES_ROMAN_WINANSI_ADVANCES[ord($text[$i])];
+            if ($glyph > $maxAdvance - $width) {
+                return null;
+            }
+            $width += $glyph;
         }
 
         return $width;

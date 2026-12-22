@@ -11,6 +11,8 @@ use PocketArc\Galley\Paper;
 
 final readonly class MarginLayout
 {
+    private const string WIDTH_ERROR = 'The text in the page margin must fit on one line without overlapping adjacent boxes.';
+
     private LineBreaker $breaker;
 
     public function __construct(Font $font, private int $fontSizePx)
@@ -20,6 +22,7 @@ final readonly class MarginLayout
 
     public function lines(Paper $paper, array $boxes, int $page, int $pages): Generator
     {
+        $maxAdvance = intdiv($paper->printableWidthPx * 1000, $this->fontSizePx);
         foreach (['top', 'bottom'] as $edge) {
             $height = $edge === 'top' ? $paper->marginTopPx : $paper->marginBottomPx;
             $top = $edge === 'top' ? 0 : $paper->heightPx - $height;
@@ -30,7 +33,8 @@ final readonly class MarginLayout
                 if ($box !== null) {
                     $text = $box['content']->text($page, $pages);
                     $texts[$position] = $text;
-                    $advances[$position] = $this->breaker->advance($text);
+                    $advances[$position] = $this->breaker->advanceIfFits($text, $maxAdvance)
+                        ?? throw new InvalidArgumentException(self::WIDTH_ERROR);
                 }
             }
             if (array_sum($advances) === 0) {
@@ -41,7 +45,7 @@ final readonly class MarginLayout
                 throw new InvalidArgumentException('The page margin must be tall enough for one line of text.');
             }
 
-            $widths = $this->widths($advances, $paper->printableWidthPx);
+            $widths = self::widths($advances, $paper->printableWidthPx, $maxAdvance);
             $left = $paper->marginLeftPx;
             foreach ($widths as $position => $width) {
                 if (($texts[$position] ?? '') !== '') {
@@ -66,14 +70,14 @@ final readonly class MarginLayout
         }
     }
 
-    private function widths(array $advances, int $available): array
+    private static function widths(array $advances, int $available, int $maxAdvance): array
     {
         $left = $advances['left'] ?? 0;
         $right = $advances['right'] ?? 0;
         // Unequal side widths must not shift the center box (CSS Paged Media 3, section 5.3.2.2).
         $total = isset($advances['center']) ? 2 * max($left, $right) + $advances['center'] : $left + $right;
-        if ($total > intdiv($available * 1000, $this->fontSizePx)) {
-            throw new InvalidArgumentException('The text in the page margin must fit on one line without overlapping adjacent boxes.');
+        if ($total > $maxAdvance) {
+            throw new InvalidArgumentException(self::WIDTH_ERROR);
         }
 
         if (isset($advances['center'])) {

@@ -175,6 +175,21 @@ final class MarginBoxTest extends TestCase
         self::assertStringContainsString('Tm <'.bin2hex($text)."> Tj\n<31> Tj\nET\nEMC", $pdf->output());
     }
 
+    #[DataProvider('labelFonts')]
+    public function testLabelsBeyondThe32BitAdvanceRangeRaiseALayoutError(Font $font): void
+    {
+        $html = '<style>@page { @top-left { content:"'.str_repeat('A', 3_600_000).'" } }</style>Body';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The text in the page margin must fit on one line');
+        Pdf::html($html, font: $font);
+    }
+
+    public static function labelFonts(): iterable
+    {
+        yield [Font::Courier];
+        yield [Font::TimesRoman];
+    }
+
     public function testUnusedAndSuppressedLabelsDoNotNeedSpace(): void
     {
         $base = '<style>@page { margin:0 }';
