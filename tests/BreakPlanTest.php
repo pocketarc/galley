@@ -22,11 +22,18 @@ final class BreakPlanTest extends TestCase
     #[TestWith([[2001], [20], [0]])]
     #[TestWith([[20, 1981], [20], [0]])]
     #[TestWith([[2001], [2001], []])]
-    public function testATallGroupLimitsTheSearchForEndingSides(array $group, array $after, array $expected): void
-    {
+    #[TestWith([[20, 20], [2001, 20], [0], 2000, 2021])]
+    #[TestWith([[20, 20], [2001, 20], [1], 2021, 2000])]
+    public function testATallGroupLimitsTheSearchForEndingSides(
+        array $group,
+        array $after,
+        array $expected,
+        int $height = 2001,
+        int $followingHeight = 2000,
+    ): void {
         $plan = new BreakPlan($this->rows($group, $after), 20, 1, null);
 
-        self::assertSame($expected, $plan->endingSides(2001, 2000, []));
+        self::assertSame($expected, $plan->endingSides($height, $followingHeight, []));
         $fits = (new ReflectionProperty($plan, 'fits'))->getValue($plan);
         $states = new RecursiveIteratorIterator(new RecursiveArrayIterator($fits));
         self::assertLessThanOrEqual(20, iterator_count($states));
@@ -37,6 +44,17 @@ final class BreakPlanTest extends TestCase
         $plan = new BreakPlan($this->rows([2001], [20]), 20, 1, null);
 
         self::assertSame([0, 1], $plan->endingSides(2021, 2000, []));
+    }
+
+    #[TestWith([2000, 2041, 0])]
+    #[TestWith([2041, 2000, 1])]
+    public function testThePrecedingGroupFitsExactlyWithTheTallBlock(int $height, int $followingHeight, int $tallSide): void
+    {
+        $plan = new BreakPlan($this->rows([20, 20], [2001, 20]), 20, 1, null);
+
+        self::assertSame([0, 1], $plan->endingSides($height, $followingHeight, []));
+        self::assertSame([$tallSide], $plan->endingSides($height, $followingHeight, [400 => 1]));
+        self::assertSame([0, 1], $plan->endingSides($height, $followingHeight, []));
     }
 
     public function testOneExtraPixelInTheLastGroupRulesOutARightEnding(): void

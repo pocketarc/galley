@@ -13,6 +13,8 @@ final class BreakPlan
     private int $uniformPrefix = 0;
     private int $tallest = 0;
     private int $tallestStart = 0;
+    private int $precedingStart = 0;
+    private int $precedingHeight = 0;
     private int $lastGroupStart = 0;
     private array $heights = [];
     private array $minimums = [];
@@ -59,6 +61,9 @@ final class BreakPlan
             foreach ($extra as $row => $space) {
                 $plan->heights[$row] = ($this->heights[$row] ?? $this->lineHeight) + $space;
                 $plan->uniformPrefix = min($plan->uniformPrefix, $row);
+                if ($row >= $this->precedingStart && $row < $this->tallestStart) {
+                    $plan->precedingHeight += $space;
+                }
             }
         }
 
@@ -120,10 +125,15 @@ final class BreakPlan
 
     private function measure(Generator $rows): void
     {
+        $previousStart = $previousHeight = 0;
         // Most rows contain one line of text and can start a new page.
         foreach ($rows as $row) {
             $index = $this->count++;
-            if (!isset($groupTop) || $row->canBreakBefore) {
+            if (!isset($groupTop)) {
+                $groupTop = $row->top;
+            } elseif ($row->canBreakBefore) {
+                $previousStart = $this->lastGroupStart;
+                $previousHeight = $row->top - $groupTop;
                 $groupTop = $row->top;
                 $this->lastGroupStart = $index;
             }
@@ -131,6 +141,8 @@ final class BreakPlan
             if ($required > $this->tallest) {
                 $this->tallest = $required;
                 $this->tallestStart = $this->lastGroupStart;
+                $this->precedingStart = $previousStart;
+                $this->precedingHeight = $previousHeight;
             }
             $height = $row->bottom - $row->top;
             if ($height !== $this->lineHeight) {
@@ -164,9 +176,9 @@ final class BreakPlan
         if ($group >= $start && $this->tallest > $taller) {
             return false;
         }
-        // The group must start a new sheet if even the taller sheet cannot hold it and the preceding row together.
-        if ($group > $start && $group < $this->lastGroupStart && $this->tallest > $shorter
-            && $this->tallest + ($this->heights[$group - 1] ?? $this->lineHeight) > $taller) {
+        // If the groups cannot fit together even on the taller sheet, the second must start on a new sheet.
+        if ($start <= $this->precedingStart && $group < $this->lastGroupStart && $this->tallest > $shorter
+            && $this->tallest + $this->precedingHeight > $taller) {
             $tallSide = $height > $followingHeight ? $side : 1 - $side;
             if (!$this->search($group, $tallSide, $taller, $shorter, true, $endSide)) {
                 return false;
@@ -193,12 +205,18 @@ final class BreakPlan
         $heights = [$side => $height, 1 - $side => $followingHeight];
         // A suspended generator per sheet can exhaust memory before the PDF writer checks the page limit.
         $stack = [];
+        $previousCut = [];
         $current = $side;
         $row = $start;
         [$first, $last] = $this->breakRange($start, $height, $followingHeight);
         while (true) {
             $next = 1 - $current;
             $fits = false;
+            while (isset($previousCut[$next][$last])) {
+                $earlier = $previousCut[$next][$last];
+                $previousCut[$next][$last] = $previousCut[$next][$earlier] ?? $earlier;
+                $last = $earlier;
+            }
             foreach ($this->breaks($first, $last) as $cut => $penalty) {
                 if ($cut === $this->count) {
                     $fits = $endSide === null || $current === $endSide;
@@ -218,6 +236,11 @@ final class BreakPlan
             }
 
             $memo[$current][$row] = $fits;
+            // Only exhaustive searches rule out an entire range of breaks.
+            // A preferred break can end the search early.
+            if ($alternatives && !$fits) {
+                $previousCut[$current][$row] = $previousCut[$current][$row - 1] ?? $row - 1;
+            }
             if ($stack === []) {
                 return $fits;
             }

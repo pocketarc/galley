@@ -57,6 +57,20 @@ final class VariablePageHeightTest extends TestCase
             ['A', $page, $page, $page, $page, 'X']);
     }
 
+    #[TestWith(['<div style="height:40px">AB</div>', 'Y', ['XY']])]
+    #[TestWith(['AB', '<div style="height:21px">Y</div>', ['X', 'Y']])]
+    public function testTheBlocksAroundATallBlockDetermineWhichSideEndsTheSection(
+        string $before,
+        string $after,
+        array $ending,
+    ): void {
+        $left = str_repeat('Z', 101);
+        $right = str_repeat('Z', 100);
+        $this->assertPdfPages('@page { size:10px 2000px; margin:0 } @page N:left { height:2021px }',
+            'A<div style="page:N">'.str_repeat('Z', 400).$before.'<div style="height:2001px">X</div>'.$after.'</div>',
+            ['A', $left, $right, $left, str_repeat('Z', 98).'AB', ...$ending]);
+    }
+
     #[TestWith(['left', 'A', ['A', '1234567890', 'X']])]
     #[TestWith(['right', 'A<div style="page:Pad">Z</div>', ['A', 'Z', '1234567890', 'X']])]
     public function testWrappedLinesCountTowardTheMinimumHeightAcrossPageNames(
