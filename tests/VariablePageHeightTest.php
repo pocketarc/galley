@@ -12,6 +12,7 @@ use PocketArc\Galley\Layout\Rectangle;
 use PocketArc\Galley\Layout\TextLayout;
 use PocketArc\Galley\Layout\TextLine;
 use PocketArc\Galley\Paper;
+use PocketArc\Galley\Pdf;
 
 final class VariablePageHeightTest extends TestCase
 {
@@ -20,6 +21,93 @@ final class VariablePageHeightTest extends TestCase
 
     private const string TALL_RIGHT = '@page { size:96px 40px; margin:0 }'
         .'@page :right { height:80px } @page :first { height:40px }';
+
+    #[TestWith(['A<br>B<br>C', ['AB', 'C']])]
+    #[TestWith(['A<br>B<br>C<br>D<br>E<br>F<br>G', ['AB', 'CDE', 'FG']])]
+    #[TestWith(['A<p style="width:96px;break-before:avoid;break-after:avoid">H</p>B', ['A', 'HB']])]
+    public function testPdfBreaksAfterANarrowCover(string $body, array $expected): void
+    {
+        $this->assertPdfPages('@page { size:96px 60px; margin:0 } @page :right { height:40px }'
+            .'@page :first { width:48px }', $body, $expected);
+    }
+
+    #[TestWith(['A<p style="break-after:avoid">H</p>B', ['AH', 'B']])]
+    #[TestWith(['A<p style="width:96px;break-before:avoid;break-after:avoid">H</p>B', ['A', 'H', 'B']])]
+    public function testHeadingBreaksWhenTheNextSheetCanOnlyFitOneLine(string $body, array $expected): void
+    {
+        $this->assertPdfPages('@page { size:96px 20px; margin:0 } @page :first { size:48px 40px }',
+            $body, $expected);
+    }
+
+    public function testEachNotesSectionStartsOnTheRight(): void
+    {
+        $section = 'A<p style="break-after:avoid">H</p>B<br>C'
+            .'<div style="page:Notes;height:60px">X</div><div style="page:Pad">Z</div>';
+        $this->assertPdfPages('@page { size:96px 40px; margin:0 } @page Notes:right { height:60px }',
+            str_repeat($section, 100), array_merge(...array_fill(0, 100, ['AH', 'BC', 'X', 'Z'])));
+    }
+
+    #[TestWith(['left', 'A', ['A', '1234567890', 'X']])]
+    #[TestWith(['right', 'A<div style="page:Pad">Z</div>', ['A', 'Z', '1234567890', 'X']])]
+    public function testWrappedLinesCountTowardTheMinimumHeightAcrossPageNames(
+        string $side,
+        string $prefix,
+        array $expected,
+    ): void {
+        $this->assertPdfPages('@page { size:96px 40px; margin:0 } @page B { height:80px } @page B:'.$side.' { width:48px }',
+            $prefix.'<div style="page:B;min-height:80px">1234567890<div style="page:C">X</div></div>', $expected);
+    }
+
+    public function testTheMinimumHeightCanChangeWhichSideAnEarlierSectionEndsOn(): void
+    {
+        $this->assertPdfPages('@page { size:96px 40px; margin:0 } @page B { height:80px } @page B:right { width:48px }',
+            'A<p style="break-after:avoid">H</p>B<br>C'
+            .'<div style="page:B;min-height:80px">1234567890<div style="page:C">X</div></div>',
+            ['AH', 'BC', '1234567890', 'X']);
+    }
+
+    public function testNestedMinimumHeightsCanEndOnDifferentSheets(): void
+    {
+        $this->assertPdfPages('@page { size:96px 40px; margin:0 } @page B { height:120px }'
+            .'@page B:left { width:48px } @page D { height:20px }',
+            'A<div style="page:B;min-height:120px">Y<div style="min-height:80px">1234567890'
+            .'<div style="page:C">X</div></div><div style="page:D">Z</div></div>',
+            ['A', 'Y1234567890', 'X', 'Z']);
+    }
+
+    public function testARewrapCanReduceTheMinimumHeightRemainingAfterAForcedBreak(): void
+    {
+        $this->assertPdfPages('@page { size:48px 80px; margin:0 } @page :first { size:96px 20px }'
+            .'@page C:right { height:40px } @page C:left { height:60px }',
+            'A<div style="min-height:80px">1234567890<div style="page:C">X</div></div>',
+            ['A', '1234567890', 'X']);
+    }
+
+    public function testAMinimumHeightCanSpanSeveralSectionsAndBothSidesOfTheSheet(): void
+    {
+        $this->assertPdfPages('@page { size:96px 40px; margin:0 } @page B { height:160px }'
+            .'@page B:left { width:48px } @page D { height:60px }',
+            'A<div style="page:B;min-height:160px">1234567890<div style="page:C">X<br>Y<br>Z</div>'
+            .'<div style="page:D">D</div></div>', ['A', '1234567890', 'XY', 'Z', 'D']);
+    }
+
+    public function testTheFinalFragmentMustStillSatisfyTheMinimumHeight(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('does not fit in the printable area');
+        $this->pages('A<div style="page:B;min-height:80px">1234567890<div style="page:C">X</div></div>',
+            pageRules: '@page { size:96px 40px; margin:0 } @page B { height:80px } @page B:right { width:48px }');
+    }
+
+    public function testAHeadingCanStayOnTheCoverToAvoidTwoExtraSheets(): void
+    {
+        $rules = '@page { size:96px 80px; margin:0 } @page :right { height:60px } @page :first { height:40px }';
+        $body = 'B<br>C<br>D<br>E<br>F<br>G<br>I<div style="height:80px">X</div>';
+
+        $this->assertPdfPages($rules, 'A<p style="break-after:avoid">H</p>'.$body, ['AH', 'BCDE', 'FGI', 'X']);
+        $this->assertPdfPages($rules, 'A<p style="break-before:page;break-after:avoid">H</p>'.$body,
+            ['A', 'HB', 'C', 'DEFG', 'I', 'X']);
+    }
 
     public function testATieWithTheLastPossibleBreakCanMoveAHeadingToTheNextSheet(): void
     {
@@ -363,6 +451,18 @@ final class VariablePageHeightTest extends TestCase
             [['Z', 4, 22]],
         ], $this->lines($pages));
         self::assertCount(1, array_unique(array_column(array_merge(...$pages), 'paragraph')));
+    }
+
+    private function assertPdfPages(string $rules, string $body, array $expected): void
+    {
+        $pdf = Pdf::html('<style>'.$rules.'</style>'.$body);
+        preg_match_all('/^stream\n(.*?)endstream$/ms', $pdf->output(), $streams);
+        $pages = [];
+        foreach ($streams[1] as $stream) {
+            preg_match_all('/<([0-9a-f]+)> Tj/i', $stream, $lines);
+            $pages[] = implode(array_map(static fn (string $hex) => rtrim(hex2bin($hex), ' '), $lines[1]));
+        }
+        self::assertSame($expected, $pages);
     }
 
     private function pages(string $body, string $css = '', string $pageRules = self::PAGES): array

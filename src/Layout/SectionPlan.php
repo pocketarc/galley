@@ -4,47 +4,71 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Layout;
 
+use Generator;
+
 final class SectionPlan
 {
-    private array $ends = [];
-    private array $flexible = [];
-    private array $required = [];
+    public readonly bool $hasCoverMinimum;
+    private int $state = 0;
+    private array $steps = [];
 
-    public function allowAlternative(): void
+    public function __construct(Generator $right, Generator $left)
     {
-        $this->flexible[count($this->ends)] = true;
+        $states = [$right->current()];
+        $this->hasCoverMinimum = $states[0] !== [];
+        $right->next();
+        $left->next();
+        $paths = [];
+        $reachable = [[true, true]];
+        $id = 0;
+        while ($right->valid() && $states !== []) {
+            $next = $keys = [];
+            foreach ($states as $state => $minimums) {
+                $paths[$state] = [];
+                foreach ([$right->current(), $left->current()] as $side => $measure) {
+                    $previous = 1 - $side;
+                    if (!isset($reachable[$state][$previous])) {
+                        continue;
+                    }
+                    [$ends, $remaining] = $measure($minimums);
+                    if ($ends === []) {
+                        continue;
+                    }
+                    $key = implode(',', $remaining);
+                    $target = $keys[$key] ??= ++$id;
+                    $next[$target] = $remaining;
+                    foreach ($ends as $end) {
+                        $reachable[$target][$end] = true;
+                    }
+                    $paths[$state][$previous] = [$target, $ends];
+                }
+                unset($reachable[$state]);
+            }
+            $states = $next;
+            $right->next();
+            $left->next();
+        }
+
+        $terminal = count($paths);
+        for ($state = $terminal - 1; $state >= 0; --$state) {
+            foreach ($paths[$state] as $side => [$target, $ends]) {
+                if ($target >= $terminal || array_intersect($ends, array_keys($this->steps[$target] ?? [])) !== []) {
+                    $this->steps[$state][$side] = $target;
+                }
+            }
+            unset($paths[$state]);
+        }
     }
 
     public function endSide(): ?int
     {
-        return $this->required[count($this->ends)] ?? null;
+        $steps = $this->steps[$this->state] ?? [];
+
+        return count($steps) === 1 ? array_key_first($steps) : null;
     }
 
-    public function finish(int $side): void
+    public function advance(int $side): void
     {
-        $this->ends[] = $side;
-    }
-
-    public function retry(): bool
-    {
-        // A retry can help only if an earlier break can change the section's starting side.
-        for ($index = count($this->ends) - 1; $index >= 0; --$index) {
-            if (isset($this->required[$index])) {
-                return false;
-            }
-            $this->required[$index] = 1 - $this->ends[$index];
-            if (isset($this->flexible[$index])) {
-                $this->restart();
-
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    public function restart(): void
-    {
-        $this->ends = $this->flexible = [];
+        $this->state = $this->steps[$this->state][$side] ?? -1;
     }
 }

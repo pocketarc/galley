@@ -16,8 +16,10 @@ sources:
   - src/Font.php
   - src/Html/Block.php
   - src/Html/Flow.php
+  - src/Layout/BreakPlan.php
   - src/Layout/LineBreaker.php
   - src/Layout/MarginLayout.php
+  - src/Layout/SectionPlan.php
   - src/Layout/TextLayout.php
   - src/Layout/TextLine.php
   - src/Layout/Row.php
@@ -129,6 +131,14 @@ The four titles need 80 pixels together. If page two has only 60 pixels of print
 With the original 80 pixels on page two, a fifth book, `Hamlet`, would start page three. With 100 pixels, all five titles fit together on page two.
 
 Once the first four titles move to page two, Galley leaves the space under the order number empty. A forced break ends the current page even inside a group marked `avoid`.
+
+Now suppose the cover holds just the order number and a `Books` heading. Left-hand sheets hold four lines and later right-hand sheets hold three. Seven one-line titles follow the heading, then a returns form with `height: 80px`. The form needs a full left-hand sheet.
+
+Galley looks ahead to see where the form will fit. Even with `break-after: avoid`, it leaves `Books` on the cover. The titles fill sheets two and three, leaving sheet four for the form.
+
+Adding `break-before: page` to the heading keeps it with the first title. The heading and titles now take eight lines, and only seven fit on sheets two and three. The list spills onto sheet four, and sheet five is too short for the form. The form prints on sheet six.
+
+Saving two sheets takes priority over `avoid` here. Galley doesn't guarantee the fewest possible sheets for the whole document.
 
 ## When an empty block needs a page
 

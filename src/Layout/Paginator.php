@@ -32,7 +32,7 @@ final class Paginator
                     throw new InvalidArgumentException(self::NO_FIT);
                 }
                 yield self::validated($page);
-                $sections?->finish($side);
+                $sections?->advance($side);
                 $side = 1 - $side;
                 $page = [];
                 $height = null;
@@ -61,19 +61,22 @@ final class Paginator
             }
             // Wrapping on a narrower sheet can push the block's bottom border onto a later page.
             $earliestTop = $rewrap ? 0 : $row->requiredBottom() - $next->printableHeightPx;
-            $alternatives = $resume !== null || $height !== $next->printableHeightPx || $sections !== null;
+            $constrained = $sections?->endSide() !== null;
+            $alternatives = $resume !== null || $height !== $next->printableHeightPx || $constrained;
             $candidates = BreakPlan::candidates(self::penalties($page, $row, $earliestTop), $alternatives);
             if ($candidates === []) {
                 throw new InvalidArgumentException(self::NO_FIT);
             }
-            if (count($candidates) > 1) {
-                $sections?->allowAlternative();
-            }
             if ($rewrap) {
-                yield from self::rewrap($page, $candidates, $resume);
+                [$cut, $rest] = self::rewrap($page, $candidates, $resume);
+                yield array_slice($page, 0, $cut);
+                // On PHP 8.5, yield from can skip the current page if the generator has already started.
+                while ($rest->valid()) {
+                    yield $rest->current();
+                    $rest->next();
+                }
                 return;
             }
-            $constrained = $sections?->endSide() !== null;
             if ($trial && ($constrained || $height !== $next->printableHeightPx)) {
                 $plan = $planFrom($page[0]->top);
                 if (!$plan->allows(0, $height, $next->printableHeightPx)) {
@@ -81,7 +84,7 @@ final class Paginator
                 }
             }
             $cut = $candidates[0];
-            if (count($candidates) > 1 && ($constrained || $resume !== null || $height !== $next->printableHeightPx)) {
+            if (count($candidates) > 1 && $alternatives) {
                 $following = self::followingHeight($nextPaper, $row->pageName, $next);
                 if ($constrained || $height !== $next->printableHeightPx || $height !== $following) {
                     $plan ??= $planFrom($page[0]->top);
@@ -111,7 +114,7 @@ final class Paginator
         return $page;
     }
 
-    private static function rewrap(array $page, array $candidates, Closure $resume): Generator
+    private static function rewrap(array $page, array $candidates, Closure $resume): array
     {
         $limit = array_find_key($page, static fn (Row $row) => $row->error !== null) ?? count($page);
         $minimum = 1;
@@ -132,16 +135,11 @@ final class Paginator
                 $firstError ??= $error;
                 continue;
             }
-            yield array_slice($page, 0, $cut);
-            yield from $rest;
-            return;
+            return [$cut, $rest];
         }
 
         if (isset($fallback)) {
-            [$cut, $rest] = $fallback;
-            yield array_slice($page, 0, $cut);
-            yield from $rest;
-            return;
+            return $fallback;
         }
         self::validated(array_slice($page, 0, max($candidates)));
         throw $firstError ?? new InvalidArgumentException(self::NO_FIT);
@@ -159,10 +157,10 @@ final class Paginator
         return $length;
     }
 
-    private static function followingHeight(Closure $nextPaper, string $name, Paper $next): int
+    public static function followingHeight(Closure $nextPaper, string $name, Paper $next, int $index = 2): int
     {
         try {
-            $following = $nextPaper($name, 2);
+            $following = $nextPaper($name, $index);
         } catch (InvalidArgumentException) {
             return 0;
         }

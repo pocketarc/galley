@@ -30,6 +30,10 @@ final class TextLayout
     private array $empty = [];
     private array $afterBreak = [];
     private array $forcedSheets = [];
+    private bool $measuringSections = false;
+    private bool $invalidSection = false;
+    private array $openedMinimums = [];
+    private array $closedMinimums = [];
 
     private function __construct(
         private readonly Font $font,
@@ -53,8 +57,8 @@ final class TextLayout
     {
         // A forced break can change which side the next section starts on.
         // Once we yield a page, we can't revise its breaks.
-        $sections = $flow->hasSideDependentSections() ? self::planSections($flow, $font) : null;
         $layout = new self($font, $flow);
+        $sections = $flow->hasSideDependentSections() ? $layout->planSections() : null;
         foreach ($layout->groups($sections) as $rows) {
             $name = $rows[0]->pageName ?? $flow->firstPageName;
             $paper = $flow->paperFor($name, $layout->sheetIndex);
@@ -62,30 +66,76 @@ final class TextLayout
         }
     }
 
-    private static function planSections(Flow $flow, Font $font): SectionPlan
+    private function planSections(): SectionPlan
     {
-        $sections = new SectionPlan();
-        do {
-            try {
-                $layout = new self($font, $flow);
-                iterator_count($layout->groups($sections));
-                $sections->restart();
+        return new SectionPlan((clone $this)->sections(0), (clone $this)->sections(1));
+    }
 
-                return $sections;
-            } catch (InvalidArgumentException $error) {
-                $firstError ??= $error;
+    private function sections(int $side): Generator
+    {
+        // The first section always starts on the cover.
+        $this->measuringSections = true;
+        $rows = $this->rows();
+        while ($rows->current() instanceof Row) {
+            $rows->next();
+        }
+        // The innermost block's minimum height must be on top of the stack.
+        yield array_reverse($this->openedMinimums);
+        $this->sheetIndex = $side === 0 ? 2 : 1;
+        while ($rows->current() === PageBreak::Forced) {
+            $this->openedMinimums = $this->closedMinimums = [];
+            $this->invalidSection = false;
+            $offset = $this->rowCount;
+            $rows->next();
+            $top = $rows->current()->top;
+            $plan = new BreakPlan($this->sectionRows($rows), $this->breaker->lineHeight, $side, null);
+            $next = Paginator::followingHeight($this->paperFor(...), $this->pageName, $this->paper, $this->sheetIndex + 1);
+            // For a given starting side, only the space needed to finish an open block can vary.
+            yield function (array $remaining) use ($offset, $top, $plan, $next): array {
+                if ($this->invalidSection) {
+                    return [[], []];
+                }
+                $extra = [];
+                $added = 0;
+                foreach ($this->closedMinimums as [$row, $bottom]) {
+                    $space = array_pop($remaining) - ($bottom - $top + $added);
+                    if ($space > 0) {
+                        $index = $row - $offset - 1;
+                        $extra[$index] = ($extra[$index] ?? 0) + $space;
+                        $added += $space;
+                    }
+                }
+                $used = $this->previousRow->bottom - $top + $added;
+                foreach ($remaining as $index => $minimum) {
+                    $remaining[$index] = max(0, $minimum - $used);
+                }
+
+                return [
+                    $plan->endingSides($this->paper->printableHeightPx, $next, $extra),
+                    array_merge($remaining, array_reverse($this->openedMinimums)),
+                ];
+            };
+        }
+    }
+
+    private function sectionRows(Generator $rows): Generator
+    {
+        while (($row = $rows->current()) instanceof Row) {
+            yield $row;
+            $rows->next();
+            if ($row->error !== null) {
+                $this->invalidSection = true;
             }
-        } while ($sections->retry());
-
-        throw $firstError;
+        }
     }
 
     private function groups(?SectionPlan $sections, bool $trial = false): Generator
     {
-        $resume = $this->resumeAfter === 0
-            ? fn (int $count, bool $trial): Generator =>
-                (new self($this->font, $this->flow, $count))->groups($sections, $trial)
-            : null;
+        $resume = $this->resumeAfter === 0 ? function (int $count, bool $trial) use ($sections): Generator {
+            $layout = new self($this->font, $this->flow, $count);
+            // Rewrapping the cover text can change each block's remaining minimum height.
+            return $layout->groups($sections?->hasCoverMinimum ? $layout->planSections() : $sections, $trial);
+        } : null;
         $nextPaper = fn (string $name, int $offset): Paper => $this->paperFor($name, $this->sheetIndex + $offset);
         $probe = clone $this;
         $preview = $probe->rows();
@@ -126,7 +176,16 @@ final class TextLayout
             return;
         }
         $this->pageName = $name;
-        $this->paper = $this->paperFor($name, $this->sheetIndex);
+        try {
+            $this->paper = $this->paperFor($name, $this->sheetIndex);
+        } catch (InvalidArgumentException $error) {
+            if (!$this->measuringSections) {
+                throw $error;
+            }
+            // A sheet can be invalid on one side and valid on the other.
+            $this->invalidSection = true;
+            $this->paper = $this->flow->paper;
+        }
     }
 
     private function paperFor(string $name, int $index): Paper
@@ -151,7 +210,10 @@ final class TextLayout
         }
         $error = $this->measureEmpty($this->empty, $this->paper) ?? $this->measureEmpty($this->afterBreak, $this->paper);
         if ($error !== null) {
-            throw new InvalidArgumentException($error);
+            if (!$this->measuringSections) {
+                throw new InvalidArgumentException($error);
+            }
+            $this->invalidSection = true;
         }
     }
 
@@ -261,12 +323,18 @@ final class TextLayout
         }
 
         $started = false;
+        $spanning = false;
         $last = null;
         foreach ($children as $row) {
             if ($row === PageBreak::Forced) {
                 if ($last !== null) {
                     if ($block->height !== null) {
                         throw new InvalidArgumentException("The content exceeds the block's fixed height.");
+                    }
+                    if ($this->measuringSections && !$spanning && $block->minimumHeight > 0) {
+                        // A block's remaining minimum height depends on how its text wrapped before the forced break.
+                        $this->openedMinimums[] = max(0, $minimumBottom - $last->bottom);
+                        $spanning = true;
                     }
                     // The block's bottom border belongs on its last row, even across a forced break.
                     yield $last;
@@ -296,7 +364,12 @@ final class TextLayout
             $last = $row;
         }
 
-        $this->cursor = max($this->cursor, $minimumBottom) + $block->borderWidth;
+        if ($spanning) {
+            $this->closedMinimums[] = [$this->rowCount, $this->cursor];
+        } else {
+            $this->cursor = max($this->cursor, $minimumBottom);
+        }
+        $this->cursor += $block->borderWidth;
         if ($last === null && $this->cursor > $start) {
             yield from $this->selectPage($block->pageName, $this->pendingBefore);
             $error = $box->measure($this->paper, $this->breaker);

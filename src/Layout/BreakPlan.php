@@ -46,6 +46,28 @@ final class BreakPlan
         $this->side = 1 - $this->side;
     }
 
+    public function endingSides(int $height, int $followingHeight, array $extra): array
+    {
+        $plan = $this;
+        if ($extra !== []) {
+            $plan = clone $this;
+            $plan->fits = [];
+            foreach ($extra as $row => $space) {
+                $plan->heights[$row] = ($this->heights[$row] ?? $this->lineHeight) + $space;
+            }
+        }
+
+        // The required ending side affects which rows fit but leaves their measurements unchanged.
+        $sides = [];
+        foreach ([0, 1] as $end) {
+            if ($plan->fits(0, $this->side, $height, $followingHeight, true, $end)) {
+                $sides[] = $end;
+            }
+        }
+
+        return $sides;
+    }
+
     public function choose(array $candidates, int $boundary, int $height, int $followingHeight): int
     {
         // A fixed-height block may require leaving space unused several sheets earlier.
@@ -77,7 +99,7 @@ final class BreakPlan
         }
         $side = $cut === 0 ? $this->side : 1 - $this->side;
 
-        return $this->fits($this->offset + $cut, $side, $height, $followingHeight, $alternatives);
+        return $this->fits($this->offset + $cut, $side, $height, $followingHeight, $alternatives, $this->endSide);
     }
 
     private function measure(Generator $rows): void
@@ -105,11 +127,17 @@ final class BreakPlan
         }
     }
 
-    private function fits(int $start, int $side, int $height, int $followingHeight, bool $alternatives): bool
-    {
+    private function fits(
+        int $start,
+        int $side,
+        int $height,
+        int $followingHeight,
+        bool $alternatives,
+        ?int $endSide,
+    ): bool {
         // The first page can have its own size. On subsequent pages, only the
         // starting row and the page side determine which rows fit.
-        $memo = &$this->fits[$alternatives ? 1 : 0];
+        $memo = &$this->fits[$endSide ?? 2][$alternatives ? 1 : 0];
         $heights = [$side => $height, 1 - $side => $followingHeight];
         $stack = [$start => null];
         $current = $side;
@@ -122,7 +150,7 @@ final class BreakPlan
                 if ($cut === null) {
                     $memo[$current][$row] = false;
                 } elseif ($cut === $this->count) {
-                    $memo[$current][$row] = $this->endSide === null || $current === $this->endSide;
+                    $memo[$current][$row] = $endSide === null || $current === $endSide;
                 } elseif (!isset($memo[$next][$cut])) {
                     $stack[$cut] = null;
                     $current = $next;
@@ -153,7 +181,7 @@ final class BreakPlan
                 return;
             }
             $size = $this->heights[$end] ?? $this->lineHeight;
-            $required = $this->minimums[$end] ?? $size;
+            $required = max($this->minimums[$end] ?? 0, $size);
             if ($used + $required > $height) {
                 break;
             }
