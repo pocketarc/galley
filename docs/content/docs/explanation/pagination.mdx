@@ -30,6 +30,7 @@ sources:
   - tests/FirstPageTest.php
   - tests/MarginBoxCssTest.php
   - tests/MarginBoxTest.php
+  - tests/MirroredMarginsTest.php
   - tests/NamedPageCssTest.php
   - tests/NamedPageTest.php
   - tests/PageGeometryTest.php
@@ -105,6 +106,16 @@ Galley keeps track of how much text the first sheet used. It wraps the rest at t
 
 The choice of unit matters here. A width of `50vw` would stay at 50 pixels on both sheets because [viewport units](/reference/html/#lengths) use the first sheet's printable area.
 
+## How mirrored margins move a paragraph
+
+Suppose the original packing slip needs space for binding. The first sheet is on the right, so its inside edge is on the left. With a 40-pixel inside margin and a 24-pixel outside margin, the book titles start 40 pixels from the left on sheet one. On sheet two, `Macbeth` starts 24 pixels from the left.
+
+Both sheets still have 224 pixels of printable width and 80 pixels of printable height. Galley can keep the same line breaks and shift each line to the new left margin. It positions the paragraph's background and borders using the margins of the sheet that holds each part.
+
+When text flows from sheet one to sheet two, Galley can wrap the remaining text again if the printable dimensions change. At any forced break, including a change of page name, Galley measures the next content on its new sheet.
+
+From sheet two onward, Galley reuses the rows it has already measured at each automatic break. A different printable width could change where lines wrap, and a different printable height could change which rows fit. That's why [both printable dimensions must match](/reference/html/#printable-dimensions-at-page-breaks) across these breaks. The sheets themselves can differ in size.
+
 ## Why a line that fits can move
 
 Suppose the paragraph of book titles has `break-inside: avoid`. The first three titles still fit below the order number. When Galley reaches `Macbeth`, it looks back for the last place it could break without splitting the list. That's the gap between the order number and `The Tempest`. All four titles fit on a fresh sheet, so Galley moves them together. The order number gets a page to itself.
@@ -139,7 +150,7 @@ In the bordered example, the writer gives the book titles one paragraph tag in t
 
 On the original slip, the first sheet is full before Galley reaches `Macbeth`. A footer on that sheet needs to say `Page 1 of 2`, but the total depends on where the last title lands.
 
-Galley keeps each sheet's paper, page name and PDF drawing commands as it lays out the body. Once it knows the total, it goes through the sheets in order. The first sheet is on the right, the second on the left, and the sides alternate from there. By then the printable area is fixed, so [side selectors](/reference/html/#page-selectors) can change margin boxes and counters only.
+Galley applies the [side selectors](/reference/html/#page-selectors) when it lays out the body. It keeps each sheet's paper, page name and PDF drawing commands. Once it knows the total, it goes through the sheets in order and fits each label into the margins for that sheet.
 
 Galley uses the sheet's position and name to choose the counter declarations before it calculates the running number. It applies any reset, adds the increment and applies any `counter-set`. The result carries over to the next sheet, even if the current footer is hidden.
 
