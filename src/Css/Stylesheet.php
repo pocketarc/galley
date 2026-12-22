@@ -49,20 +49,44 @@ final class Stylesheet
         return $this->papers[$name][$position] = $paper;
     }
 
-    public function hasSideDependentSections(): bool
+    public function hasAvoidance(): bool
     {
-        if (!array_any($this->pageRules, static fn (array $rules) => isset($rules['left']) || isset($rules['right']))) {
+        foreach ($this->styles as $element) {
+            foreach ($this->styles[$element] as [, $value]) {
+                if ($value === PageBreak::Avoid) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    public function needsSectionPlan(): bool
+    {
+        $sides = array_any($this->pageRules, static fn (array $rules) => isset($rules['left']) || isset($rules['right']));
+        $cover = array_any($this->pageRules, static fn (array $rules) => isset($rules['first']));
+        if (!$sides && !$cover) {
             return false;
         }
         $names = ['' => true];
         $forced = false;
+        $minimum = false;
         foreach ($this->styles as $element) {
             $style = $this->styles[$element];
+            $minimum = $minimum || isset($style['min-height']);
             $names[$style['page'][1] ?? ''] = true;
             $forced = $forced || ($style['break-before'][1] ?? null) === PageBreak::Forced
                 || ($style['break-after'][1] ?? null) === PageBreak::Forced;
         }
         if (!$forced && count($names) === 1) {
+            return false;
+        }
+        // A minimum height can span a forced break even when both sides of a sheet have identical dimensions.
+        if ($minimum && $cover) {
+            return true;
+        }
+        if (!$sides) {
             return false;
         }
         foreach ($names as $name => $_) {

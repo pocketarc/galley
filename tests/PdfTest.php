@@ -6,6 +6,7 @@ namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Paper;
@@ -271,6 +272,41 @@ final class PdfTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
         Pdf::html(str_repeat('X', 8192), new Paper(10, 20, 0));
+    }
+
+    #[TestWith(['@page Notes:right { height:21px }', 8189, ['AH', 'BC']])]
+    #[TestWith(['', 8189, ['AH', 'BC']])]
+    #[TestWith(['@page Notes:right { height:21px }', 2, ['A', 'HB', 'C']])]
+    #[TestWith(['', 2, ['A', 'HB', 'C']])]
+    public function testBreakAfterAvoidYieldsOnlyWhenNotesWouldExceedThePageLimit(
+        string $rules,
+        int $notePages,
+        array $openingPages,
+    ): void {
+        $html = '<style>@page { size:96px 40px; margin:0 } @page Notes { size:10px 20px }'.$rules.'</style>'
+            .'A<p style="break-after:avoid">H</p>B<br>C<div style="page:Notes">'.str_repeat('Z', $notePages).'</div>';
+        $pdf = Pdf::html($html)->output();
+
+        $expected = [...$openingPages, ...array_fill(0, $notePages, 'Z')];
+        self::assertStringContainsString('/Type /Pages /Count '.count($expected).' ', $pdf);
+        preg_match_all('/^stream\n(.*?)endstream$/ms', $pdf, $streams);
+        $pages = [];
+        foreach ($streams[1] as $stream) {
+            preg_match_all('~<([a-f0-9]+)> Tj~', $stream, $lines);
+            $pages[] = implode(array_map(static fn (string $hex) => rtrim(hex2bin($hex), ' '), $lines[1]));
+        }
+        self::assertSame($expected, $pages);
+    }
+
+    public function testAPageLimitRetryPreservesForcedBreaks(): void
+    {
+        $html = '<style>@page { size:96px 40px; margin:0 } @page Notes { size:10px 20px }</style>'
+            .'A<p style="break-before:page;break-after:avoid">H</p>B<br>C'
+            .'<div style="page:Notes">'.str_repeat('Z', 8189).'</div>';
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('A document can have at most 8,191 pages.');
+        Pdf::html($html);
     }
 
     public function testRejectingANamedSectionOverThePageLimitUsesBoundedMemory(): void

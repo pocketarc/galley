@@ -85,10 +85,11 @@ final class VariablePageHeightTest extends TestCase
             ['A', '1234567890', 'X']);
     }
 
-    public function testAnAvoidedBlockSplitsOnTheCoverToMeetTheMinimumHeightAcrossSections(): void
+    #[TestWith(['@page C:right { height:20px } @page C:left { height:40px }'])]
+    #[TestWith(['@page C { height:20px }'])]
+    public function testAnAvoidedBlockSplitsOnTheCoverToMeetTheMinimumHeightAcrossSections(string $rules): void
     {
-        $this->assertPdfPages('@page { size:96px 120px; margin:0 } @page :first { width:10px }'
-            .'@page C:right { height:20px } @page C:left { height:40px }',
+        $this->assertPdfPages('@page { size:96px 120px; margin:0 } @page :first { width:10px }'.$rules,
             '<div style="min-height:120px">A<div style="break-inside:avoid">BCDEFG</div>'
             .'<div style="page:C">X</div></div>', ['ABCDEF', 'G', 'X']);
     }
@@ -169,6 +170,7 @@ final class VariablePageHeightTest extends TestCase
     #[TestWith([false, ''])]
     #[TestWith([true, 'min-height:1px'])]
     #[TestWith([true, 'min-height:18000px'])]
+    #[TestWith([false, 'min-height:18000px'])]
     public function testATallNarrowCoverNeedsFewPassesToStartNotesOnTheLeft(bool $explicitBreaks, string $style): void
     {
         $linesPerPage = 900;

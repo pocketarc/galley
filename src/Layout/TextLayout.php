@@ -59,7 +59,7 @@ final class TextLayout
         // A forced break can change which side the next section starts on.
         // Once we yield a page, we can't revise its breaks.
         $layout = new self($font, $flow);
-        $sections = $flow->hasSideDependentSections() ? $layout->planSections() : null;
+        $sections = $flow->needsSectionPlan() ? $layout->planSections() : null;
         foreach ($layout->groups($sections) as $rows) {
             $name = $rows[0]->pageName ?? $flow->firstPageName;
             $paper = $flow->paperFor($name, $layout->sheetIndex);
@@ -159,7 +159,7 @@ final class TextLayout
         $trial = count($cuts) > 1;
         $first = min($cuts);
         $matches = [];
-        $tooLate = count($page) + 1;
+        $fitsOnSecond = [];
         $measured = $sections;
         $following = Paginator::followingHeight($this->paperFor(...), $this->pageName, $next);
         foreach ($cuts as $index => $cut) {
@@ -168,11 +168,11 @@ final class TextLayout
                 if ($sections?->hasCoverMinimum) {
                     $measured = $probe->planSections();
                 }
-                $rows = $probe->coverRows($page, $next->printableHeightPx);
+                $rows = $probe->coverRows($page, $next->printableHeightPx, $measured->hasRemainingMinimum ?? false);
                 $plan = new BreakPlan($rows, $this->breaker->lineHeight, 1, $measured?->endSide());
-                [$matches, $tooLate] = $rows->getReturn();
+                [$matches, $fitsOnSecond] = $rows->getReturn();
             }
-            if ($cut >= $tooLate && $measured?->endSide() === 0) {
+            if (isset($fitsOnSecond[$cut]) && $measured?->endSide() === 0) {
                 continue;
             }
             if (isset($plan, $matches[$cut]) && ($measured?->feasible === false
@@ -184,7 +184,7 @@ final class TextLayout
         }
     }
 
-    private function coverRows(array $page, int $height): Generator
+    private function coverRows(array $page, int $height, bool $hasRemainingMinimum): Generator
     {
         $cut = $this->resumeAfter;
         $matches = [$cut => 0];
@@ -192,6 +192,8 @@ final class TextLayout
         $onCover = $rewrapped = $bottom = 0;
         $start = $page[$cut - 1]->bottom;
         $hasMinimum = array_any($page, static fn (Row $row) => $row->minimumBottom > $start);
+        $sharedMinimum = !$hasRemainingMinimum && !array_any(array_slice($page, $cut),
+            static fn (Row $row) => $row->minimumBottom > 0);
         foreach ($this->rows() as $index => $row) {
             if ($row === PageBreak::Forced) {
                 break;
@@ -203,6 +205,11 @@ final class TextLayout
                 $onCover += $page[$cut]->progress();
                 ++$cut;
                 if ($hasMinimum && (!isset($matches[$cut - 1]) || $row->bottom !== $page[$cut - 1]->bottom)) {
+                    // A minimum height met on the cover needs no extra space on a later sheet
+                    // if the cover uses at least as much height as that sheet.
+                    if ($sharedMinimum && $page[$cut - 1]->bottom >= $row->bottom) {
+                        $tops[$cut] = $onCover === $rewrapped ? $row->bottom : $row->top;
+                    }
                     continue;
                 }
                 if ($onCover === $rewrapped) {
@@ -215,9 +222,9 @@ final class TextLayout
         }
 
         // If a section fits on the last sheet, every shorter suffix fits there too.
-        $tooLate = array_find_key($tops, static fn (int $top) => $bottom - $top <= $height);
+        $fitsOnSecond = array_filter($tops, static fn (int $top) => $bottom - $top <= $height);
 
-        return [$matches, $tooLate ?? count($page) + 1];
+        return [$matches, $fitsOnSecond];
     }
 
     private function remainingRows(self $probe, Generator $rows, int $top): Generator

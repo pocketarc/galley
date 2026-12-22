@@ -10,6 +10,7 @@ use Dom\Text;
 use Generator;
 use InvalidArgumentException;
 use IteratorAggregate;
+use PocketArc\Galley\Css\PageBreak;
 use PocketArc\Galley\Css\Stylesheet;
 use PocketArc\Galley\Paper;
 
@@ -24,6 +25,7 @@ final readonly class Flow implements IteratorAggregate
         public ?string $language,
         public string $title,
         public ?string $background,
+        private bool $ignoreAvoidance = false,
     ) {}
 
     public static function read(string $html, Paper $paper): self
@@ -75,9 +77,19 @@ final readonly class Flow implements IteratorAggregate
         return $this->styles->paperFor($name, $index);
     }
 
-    public function hasSideDependentSections(): bool
+    public function needsSectionPlan(): bool
     {
-        return $this->styles->hasSideDependentSections();
+        return $this->styles->needsSectionPlan();
+    }
+
+    public function withoutAvoidance(): ?self
+    {
+        if (!$this->styles->hasAvoidance()) {
+            return null;
+        }
+
+        return new self($this->document, $this->styles, $this->paper, $this->firstPageName,
+            $this->fontSizePx, $this->language, $this->title, $this->background, ignoreAvoidance: true);
     }
 
     public function marginsFor(string $name, int $index): array
@@ -114,6 +126,9 @@ final readonly class Flow implements IteratorAggregate
             $tag = $node->localName;
             if (in_array($tag, ['body', 'p', 'div'], true)) {
                 $style = $this->styles->properties($node, $this->paper);
+                if ($this->ignoreAvoidance) {
+                    $style = array_filter($style, static fn ($value) => $value !== PageBreak::Avoid);
+                }
                 $pageName = $style['page'] ?? $name;
                 if ($tag === 'body') {
                     unset($style['background-color']);

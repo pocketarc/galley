@@ -57,7 +57,7 @@ final class PdfWriter
             // PDF 1.4 Appendix C limits arrays to 8,191 elements. Both the page tree's Kids array
             // and a paragraph's K array can have one entry per page.
             if ($pageIndex >= self::MAX_PAGES) {
-                throw new InvalidArgumentException('A document can have at most 8,191 pages.');
+                throw new PageLimitExceeded('A document can have at most 8,191 pages.');
             }
             $pageId = count($objects) + 1;
             $contentId = $pageId + 1;

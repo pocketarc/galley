@@ -9,6 +9,7 @@ use Generator;
 final class SectionPlan
 {
     public readonly bool $hasCoverMinimum;
+    public readonly bool $hasRemainingMinimum;
     public readonly bool $feasible;
     private int $state = 0;
     private array $steps = [];
@@ -17,6 +18,7 @@ final class SectionPlan
     {
         $states = [$right->current()];
         $this->hasCoverMinimum = $states[0] !== [];
+        $this->hasRemainingMinimum = array_any($states[0], static fn (int $height) => $height > 0);
         $right->next();
         $left->next();
         $paths = [];
