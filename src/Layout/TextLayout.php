@@ -36,10 +36,10 @@ final class TextLayout
         private readonly Flow $flow,
         private readonly int $resumeAfter = 0,
     ) {
-        $this->paper = $flow->paper;
-        $this->pageName = $flow->firstPageName;
-        $this->sheetIndex = $resumeAfter > 0 ? 1 : 0;
         $this->breaker = new LineBreaker($font, $flow->fontSizePx);
+        $this->pageName = $flow->firstPageName;
+        $this->paper = $this->paperFor($this->pageName, 0);
+        $this->sheetIndex = $resumeAfter > 0 ? 1 : 0;
     }
 
     public static function pages(Flow $flow, Font $font = Font::Courier): Generator
@@ -52,34 +52,18 @@ final class TextLayout
     public static function sheets(Flow $flow, Font $font = Font::Courier): Generator
     {
         $layout = new self($font, $flow);
-        $layout->validatePaper($flow->paper);
-        $onFirstOverflow = static function () use ($flow, $font): ?Closure {
-            if (self::sameArea($flow->paper, $flow->paperFor($flow->firstPageName, 1))) {
-                return null;
-            }
-
-            return static fn (int $count): Generator => (new self($font, $flow, $count))->groups();
-        };
-        foreach ($layout->groups($onFirstOverflow) as $rows) {
+        $resume = static fn (int $count): Generator => (new self($font, $flow, $count))->groups();
+        foreach ($layout->groups($resume) as $rows) {
             $name = $rows[0]->pageName ?? $flow->firstPageName;
-            $measured = $rows[0]->paper ?? $flow->paper;
             $paper = $flow->paperFor($name, $layout->sheetIndex);
-            if (!self::sameArea($measured, $paper)) {
-                throw new InvalidArgumentException('The printable width or height cannot change at an automatic page break '
-                    .'after the second sheet. Insert a forced page break or change the page name.');
-            }
             yield [$paper, Paginator::place($rows, $paper, $layout->breaker), $name];
         }
     }
 
-    private static function sameArea(Paper $a, Paper $b): bool
+    private function groups(?Closure $resume = null): Generator
     {
-        return $a->printableWidthPx === $b->printableWidthPx && $a->printableHeightPx === $b->printableHeightPx;
-    }
-
-    private function groups(?Closure $onFirstOverflow = null): Generator
-    {
-        foreach (Paginator::groups($this->rows(), $onFirstOverflow) as $rows) {
+        $nextPaper = fn (string $name, int $offset): Paper => $this->paperFor($name, $this->sheetIndex + $offset);
+        foreach (Paginator::groups($this->rows(), $nextPaper, $resume) as $rows) {
             yield $rows;
             ++$this->sheetIndex;
         }
@@ -94,15 +78,17 @@ final class TextLayout
             return;
         }
         $this->pageName = $name;
-        $this->paper = $this->flow->paperFor($name, $this->sheetIndex);
-        $this->validatePaper($this->paper);
+        $this->paper = $this->paperFor($name, $this->sheetIndex);
     }
 
-    private function validatePaper(Paper $paper): void
+    private function paperFor(string $name, int $index): Paper
     {
+        $paper = $this->flow->paperFor($name, $index);
         if (!$this->breaker->fitsCharacter($paper->printableWidthPx) || $paper->printableHeightPx < $this->breaker->lineHeight) {
             throw new InvalidArgumentException('The page must be at least one character wide and one line high.');
         }
+
+        return $paper;
     }
 
     private function rows(): Generator

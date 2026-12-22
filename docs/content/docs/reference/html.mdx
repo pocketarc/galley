@@ -5,6 +5,7 @@ docType: reference
 audience: developers checking whether a template will render
 sources:
   - proof/Reftest.php
+  - proof/fixtures/variable-height-print.html
   - src/Css/Stylesheet.php
   - src/Css/Declarations.php
   - src/Css/CounterStyle.php
@@ -40,6 +41,7 @@ sources:
   - tests/PdfTest.php
   - tests/PrintMediaTest.php
   - tests/TextLayoutTest.php
+  - tests/VariablePageHeightTest.php
 ---
 
 ## Text
@@ -220,14 +222,20 @@ The margins are 20 pixels at the top, 20 on the right, 30 at the bottom and 40 o
 
 ### Printable dimensions at page breaks
 
-The printable width and height can change between sheets one and two and at any forced break. A [page name change](/reference/html/#named-pages), `break-before: page` or `break-after: page` forces a break.
+Printable height can change at every page break, including automatic breaks between `:left` and `:right` sheets within a named section.
 
-From sheet two onward, both printable dimensions must stay the same across each automatic break. The margins and the sheet dimensions can differ. For example, these rules leave 200 by 100 pixels for content on both sides.
+Printable width can change at an automatic break from sheet one to sheet two. Later automatic breaks require equal printable widths, even when the sheets differ in size. A [page name change](/reference/html/#named-pages), `break-before: page` or `break-after: page` forces a break and allows a new width on any sheet.
 
-```css
-@page :right { size: 260px 120px; margin: 10px 20px 10px 40px }
-@page :left  { size: 280px 120px; margin: 10px 60px 10px 20px }
+```html
+<style>
+  @page { size: 144px 100px }
+  @page :right { margin: 16px 16px 24px 32px }
+  @page :left  { margin: 36px 32px 44px 16px }
+</style>
+<p>Line 1 Line 2 Line 3 Line 4 Line 5 Line 6 Line 7 Line 8</p>
 ```
+
+Both sides have 96 pixels of printable width. In the default 16-pixel Courier, the paragraph wraps to eight lines, each 20 pixels high. Sheets one and three have 60 pixels of printable height and hold three lines each. Sheets two and four have 20 pixels and hold one line each.
 
 ### Page rules in media queries
 
@@ -344,7 +352,7 @@ A fixed or minimum height plus the top and bottom borders cannot exceed the prin
 All three break properties default to `auto`. The values `avoid` and `avoid-page` have the same effect.
 
 - `break-after: avoid` on one block or `break-before: avoid` on the next asks Galley to keep the last line of the first block with the first line of the second.
-- `break-inside: avoid` applies to all the lines and child blocks inside the element. A group [too tall for one page](/explanation/pagination/#why-a-line-that-fits-can-move) can still split.
+- `break-inside: avoid` applies to all the lines and child blocks inside the element. A group [too tall for the next sheet](/explanation/pagination/#why-a-line-that-fits-can-move) can still split.
 - At the same boundary, a [forced page break](/how-to/page-breaks/) takes precedence over either form of avoidance. A page name change, `break-after: page` and `break-before: page` together produce a single break. A forced break before the first row or after the last adds no page.
 
 ## Color
@@ -382,7 +390,7 @@ Galley rejects the page names `initial`, `inherit`, `unset`, `revert`, `revert-l
 
 Whitespace separates `@page` from a page name. The name and any pseudo-classes must stay together, as in `@page Report:first:right`. Galley rejects `@pageReport`, `@page Report :first`, `@page Report:right :first`, unsupported pseudo-classes such as `:blank` and empty entries in a selector list.
 
-Galley throws `InvalidArgumentException` if an automatic break onto the third or a later sheet changes the [printable width or height](/reference/html/#printable-dimensions-at-page-breaks). For example, with a printable width of 200 pixels on the right and 180 on the left, text can flow from the first sheet to the second. An automatic break onto the third sheet fails.
+Galley throws `InvalidArgumentException` if an automatic break onto the third or a later sheet changes the [printable width](/reference/html/#printable-dimensions-at-page-breaks). For example, with a printable width of 200 pixels on the right and 180 on the left, text can flow from the first sheet to the second. An automatic break onto the third sheet fails.
 
 Galley checks absolute lengths, root font sizes and media query lengths as it parses them. It resolves relative page and block lengths after the cascade. An unused page name never triggers a check of the resulting sheet dimensions.
 

@@ -12,36 +12,59 @@ use PocketArc\Galley\Paper;
 
 final class Paginator
 {
-    public static function groups(iterable $rows, ?Closure $onFirstOverflow = null): Generator
+    private const string NO_FIT = 'The block, including its borders, does not fit in the printable area.';
+
+    public static function groups(Generator $rows, Closure $nextPaper, ?Closure $resume = null): Generator
     {
         $page = [];
-        foreach ($rows as $row) {
+        $height = null;
+        while (($row = $rows->current()) !== null) {
             if ($row === PageBreak::Forced) {
                 yield self::validated($page);
                 $page = [];
-                $onFirstOverflow = null;
+                $height = null;
+                $resume = null;
+                $rows->next();
                 continue;
             }
-            $height = $row->paper->printableHeightPx;
+            $height ??= $row->paper->printableHeightPx;
             $top = $page[0]->top ?? $row->top;
-            if ($row->requiredBottom() - $top > $height) {
-                $resume = $page !== [] && $onFirstOverflow !== null ? $onFirstOverflow() : null;
-                $onFirstOverflow = null;
-                if ($resume !== null) {
-                    // Wrapping on a narrower sheet can push the block's bottom border onto a later page.
-                    $candidates = self::breaks($page, $row, 0);
-                    do {
-                        $cut = array_pop($candidates);
-                        $rest = $resume($cut);
-                    } while ($candidates !== [] && !self::keepsTogether($rest, array_slice($page, $cut)));
-                    yield self::validated(array_slice($page, 0, $cut));
-                    yield from $rest;
-                    return;
-                }
-                $candidates = self::breaks($page, $row, $row->requiredBottom() - $height);
-                yield self::validated(array_splice($page, 0, array_pop($candidates)));
+            if ($row->requiredBottom() - $top <= $height) {
+                $page[] = $row;
+                $rows->next();
+                continue;
             }
-            $page[] = $row;
+            if ($page === []) {
+                throw new InvalidArgumentException(self::NO_FIT);
+            }
+
+            $next = $nextPaper($row->pageName, 1);
+            $rewrap = $row->paper->printableWidthPx !== $next->printableWidthPx;
+            if ($rewrap && $resume === null) {
+                throw new InvalidArgumentException('The printable width cannot change at an automatic page break '
+                    .'after the second sheet. Force a page break or change the page name.');
+            }
+            // Wrapping on a narrower sheet can push the block's bottom border onto a later page.
+            $earliestTop = $rewrap ? 0 : $row->requiredBottom() - $next->printableHeightPx;
+            $candidates = self::breaks($page, $row, $earliestTop);
+            if ($candidates === []) {
+                throw new InvalidArgumentException(self::NO_FIT);
+            }
+            if ($rewrap) {
+                do {
+                    $cut = array_pop($candidates);
+                    $rest = $resume($cut);
+                } while ($candidates !== [] && !self::keepsTogether($rest, array_slice($page, $cut)));
+                yield self::validated(array_slice($page, 0, $cut));
+                yield from $rest;
+                return;
+            }
+            $cut = count($candidates) > 1 && ($resume !== null || $height !== $next->printableHeightPx)
+                ? self::chooseBreak($page, $rows, $candidates, $height, $next, $nextPaper)
+                : array_pop($candidates);
+            yield self::validated(array_splice($page, 0, $cut));
+            $resume = null;
+            $height = $next->printableHeightPx;
         }
 
         yield self::validated($page);
@@ -81,11 +104,52 @@ final class Paginator
         return $length;
     }
 
-    private static function breaks(array $page, Row $next, int $earliestTop): array
+    private static function chooseBreak(
+        array &$page,
+        Generator $rows,
+        array $candidates,
+        int $height,
+        Paper $next,
+        Closure $nextPaper,
+    ): int {
+        // A second break could leave the moved lines alone on the next page.
+        $boundary = count($page);
+        while (count($candidates) > 1) {
+            $cut = array_pop($candidates);
+            $top = $page[$cut]->top;
+            while (($row = $rows->current()) instanceof Row && $row->requiredBottom() - $top <= $next->printableHeightPx) {
+                $page[] = $row;
+                $rows->next();
+            }
+            if (!$row instanceof Row) {
+                return $cut;
+            }
+
+            try {
+                $following ??= $nextPaper($row->pageName, 2);
+            } catch (InvalidArgumentException) {
+                return $candidates[0];
+            }
+            if ($following->printableWidthPx !== $next->printableWidthPx) {
+                return $candidates[0];
+            }
+            if ($height === $next->printableHeightPx && $height === $following->printableHeightPx) {
+                return $cut;
+            }
+            $breaks = self::breaks($page, $row, $row->requiredBottom() - $following->printableHeightPx, $cut);
+            if ($breaks !== [] && array_pop($breaks) > $boundary) {
+                return $cut;
+            }
+        }
+
+        return $candidates[0];
+    }
+
+    private static function breaks(array $page, Row $next, int $earliestTop, int $start = 0): array
     {
         $candidates = [];
         $lowestPenalty = PHP_INT_MAX;
-        for ($index = count($page); $index > 0; --$index) {
+        for ($index = count($page); $index > $start; --$index) {
             $candidate = $page[$index] ?? $next;
             if ($candidate->top < $earliestTop) {
                 break;
@@ -101,10 +165,6 @@ final class Paginator
                     break;
                 }
             }
-        }
-
-        if ($candidates === []) {
-            throw new InvalidArgumentException('The block, including its borders, does not fit in the printable area.');
         }
 
         return $candidates;

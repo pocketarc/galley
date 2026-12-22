@@ -6,6 +6,7 @@ audience: developers investigating line breaks and tagged text
 sources:
   - docs/content/docs/how-to/page-numbers.mdx
   - docs/content/docs/tutorials/small-paper.mdx
+  - proof/fixtures/variable-height-print.html
   - src/Css/CounterStyle.php
   - src/Css/Declarations.php
   - src/Css/Length.php
@@ -37,6 +38,7 @@ sources:
   - tests/PageNumberingTest.php
   - tests/TextLayoutTest.php
   - tests/PdfTest.php
+  - tests/VariablePageHeightTest.php
 ---
 
 In the [packing slip exercise](/tutorials/small-paper/), the order number and the first three book titles fit on one sheet. The last title, `Macbeth`, prints on its own on the next sheet. To a reader, the four books still form one list. To Galley, they form one paragraph with three explicit line breaks.
@@ -84,7 +86,7 @@ The outer block has no row before the cover. Galley follows the nested blocks to
 
 For `Books`, `page: auto` picks up `Report` from the enclosing block. The name changes, so Galley starts a new sheet. The report begins on page two, where `:first` has already stopped matching. Another `Report` block could follow on that sheet. Even if the author added `break-after: page` to the cover, there would still be just one break between the two names.
 
-Galley needs the first sheet's printable dimensions before it can measure blocks in [viewport units](/reference/html/#lengths). Those dimensions stay fixed for the whole document. The yellow block therefore measures 100 by 40 pixels on the 210 by 80 pixel sheet. With `width: 100%`, it would fill all 210 pixels of its parent's width.
+Galley uses the first sheet's printable dimensions for [viewport units](/reference/html/#lengths) throughout the document. The yellow block therefore measures 100 by 40 pixels on the 210 by 80 pixel sheet. With `width: 100%`, it would fill all 210 pixels of its parent's width.
 
 ## When the next sheet is wider
 
@@ -112,17 +114,21 @@ Suppose the original packing slip needs space for binding. The first sheet is on
 
 Both sheets still have 224 pixels of printable width and 80 pixels of printable height. Galley can keep the same line breaks and shift each line to the new left margin. It positions the paragraph's background and borders using the margins of the sheet that holds each part.
 
-When text flows from sheet one to sheet two, Galley can wrap the remaining text again if the printable dimensions change. At any forced break, including a change of page name, Galley measures the next content on its new sheet.
+In the [alternating margins example](/reference/html/#printable-dimensions-at-page-breaks), the printable width stays at 96 pixels. The top and bottom margins leave 60 pixels on the right and just 20 on the left. At 20 pixels per line, the first sheet holds lines 1 through 3. Line 4 fills the second sheet. The third has room for lines 5 through 7, leaving line 8 for the fourth.
 
-From sheet two onward, Galley reuses the rows it has already measured at each automatic break. A different printable width could change where lines wrap, and a different printable height could change which rows fit. That's why [both printable dimensions must match](/reference/html/#printable-dimensions-at-page-breaks) across these breaks. The sheets themselves can differ in size.
+With the same printable width, Galley can reuse the wrapped lines and check how many rows fit on each sheet. This also works within a named section, where `@page Notes:left` and `@page Notes:right` can give successive sheets different printable heights.
+
+A wider or narrower line can put different words together. Galley can rewrap a paragraph as it flows from sheet one to sheet two. Later automatic breaks require the same printable width. At any forced break, including a change of page name, Galley measures the next content at the new width.
 
 ## Why a line that fits can move
 
 Suppose the paragraph of book titles has `break-inside: avoid`. The first three titles still fit below the order number. When Galley reaches `Macbeth`, it looks back for the last place it could break without splitting the list. That's the gap between the order number and `The Tempest`. All four titles fit on a fresh sheet, so Galley moves them together. The order number gets a page to itself.
 
-Now suppose the order includes a fifth book, `Hamlet`. By the time Galley reaches it, the four titles already fill page two. There is nowhere earlier on that page to break without splitting the list. Galley leaves the four titles in place and prints `Hamlet` on page three.
+The four titles need 80 pixels together. If page two has only 60 pixels of printable height, Galley leaves the first three below the order number and moves only `Macbeth`.
 
-Galley makes that decision as each line arrives. It can move lines on the current page, but it never goes back to fill the space under the order number. A forced break also ends the current page, even inside a group marked `avoid`.
+With the original 80 pixels on page two, a fifth book, `Hamlet`, would start page three. With 100 pixels, all five titles fit together on page two.
+
+Once the first four titles move to page two, Galley leaves the space under the order number empty. A forced break ends the current page even inside a group marked `avoid`.
 
 ## When an empty block needs a page
 
@@ -130,7 +136,7 @@ An empty `<div>` normally takes no space. Give it `min-height: 10px` and it need
 
 An empty cover with just `page: Cover` would leave `Books` on the first sheet, named `Report`. A positive height, minimum height or border width gives the empty cover a row of its own, so it can select `Cover:first` again. If the whole document has no rows, Galley still produces one sheet using the page name that applies to `body`.
 
-Galley checks that a block's reserved height fits before placing it. If the space left is too short, the block starts on the next page. The contents can grow beyond a minimum height. If they exceed a fixed height, Galley reports an error.
+If the block needs more space than remains, its reserved height and borders must fit on the next sheet. Galley raises an error if they exceed that sheet's printable height, even if a later sheet is taller. The contents can grow beyond a minimum height. Exceeding a fixed height raises an error.
 
 ## Where the background and borders end
 
