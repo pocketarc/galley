@@ -8,8 +8,13 @@ sources:
   - proof/run.php
   - proof/Reftest.php
   - proof/Rasterizer.php
+  - proof/fixtures/page-count-print.html
   - proof/fixtures/pagination-print.html
   - proof/fixtures/pagination-ref.html
+  - proof/fixtures/second-page-print.html
+  - proof/fixtures/two-pages-ref.html
+  - proof/fixtures/wrap-print.html
+  - proof/fixtures/wrap-ref.html
   - proof/wpt/css/css-page/basic-pagination-001-print.html
   - proof/wpt/css/css-page/basic-pagination-001-print-ref.html
   - proof/wpt/css/css-page/basic-pagination-002-print.html
@@ -21,25 +26,38 @@ sources:
   - proof/wpt/css/css-page/basic-pagination-005-print.html
   - proof/wpt/css/css-page/media-queries-001-print.html
   - proof/wpt/css/css-page/media-queries-001-print-ref.html
+  - proof/wpt/css/css-page/page-context-inherits-from-root-001-print-ref.html
+  - proof/wpt/css/css-page/page-context-inherits-from-root-002-print-ref.html
+  - proof/wpt/css/css-page/page-context-inherits-from-root-em-rem-print.html
+  - proof/wpt/css/css-page/page-context-inherits-from-root-font-size-001-print.html
+  - proof/wpt/css/css-page/page-context-inherits-from-root-font-size-002-print.html
+  - proof/wpt/css/css-page/page-context-inherits-from-root-rem-print.html
   - proof/wpt/css/css-page/page-size-001-print.html
   - proof/wpt/css/css-page/page-size-001-print-ref.html
   - proof/wpt/css/css-page/page-size-002-print.html
   - proof/wpt/css/css-page/page-size-002-print-ref.html
   - proof/wpt/css/css-page/page-size-003-print.html
   - proof/wpt/css/css-page/page-size-003-print-ref.html
+  - proof/wpt/css/css-page/page-size-013-print.html
+  - proof/wpt/css/css-page/page-size-013-print-ref.html
+  - proof/wpt/css/css-page/page-size-014-print.html
+  - proof/wpt/css/css-page/page-size-014-print-ref.html
   - src/Css/Declarations.php
   - src/Css/Length.php
   - src/Css/MediaMatch.php
   - src/Css/PageBreak.php
   - src/Css/Stylesheet.php
   - src/Font.php
+  - src/Html/Flow.php
   - src/Layout/BlockBox.php
   - src/Layout/LineBreaker.php
   - src/Layout/Paginator.php
   - src/Layout/TextLayout.php
+  - src/Paper.php
   - src/Pdf.php
   - src/PdfWriter.php
   - tests/CssTest.php
+  - tests/PageGeometryTest.php
   - tests/TextLayoutTest.php
   - tests/PdfTest.php
   - tests/PrintMediaTest.php
@@ -57,14 +75,32 @@ Galley renders both documents. Poppler's `pdftoppm` turns every page into an ima
 
 ## What the upstream cases check
 
-Proof runs nine unmodified cases from [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) (WPT). The five `basic-pagination` tests use a sheet 293 pixels square. A yellow background makes the area inside the five-pixel page margin visible even without text.
+Proof runs four local comparisons and 15 unmodified cases from [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) (WPT). Five upstream cases check pagination, five check page sizing, four check margins relative to the root font size and one checks a print media query.
+
+### Page breaks
+
+The five `basic-pagination` tests use a sheet 293 pixels square. A yellow background makes the area inside the five-pixel page margin visible even without text.
 
 - **001** puts a break after the last block. Its output must match one page with no forced break.
 - **002** forces breaks before and after the body and both blocks. The reference instead gives each block the full 283 pixels of printable height. Both documents should have exactly two pages.
 - **003** brings two rules together between the blocks. The first block ends with `break-after: avoid` and the second starts with `break-before: page`. The forced break wins. The reference needs no break rule. Each yellow block is 283 pixels high with a five-pixel white border on all sides. With zero page margin, each block fills a sheet and puts the text and color in the same positions as the test.
 - **004 and 005** force a break between a block of text and an empty block. The empty block needs ten pixels because of its minimum height, so it occupies a page of its own. Both tests must differ from a one-page reference. Looking only at the first page would miss the extra page in 004. Looking only at the last would miss it in 005.
 
-The three `page-size` cases put one label on each of three sheets. The tests force a break before each label. The references give each block the full printable height. Case 001 leaves 304 pixels after subtracting two 48-pixel margins from 400 pixels. Cases 002 and 003 both leave 50 pixels. The first uses a sheet 50 pixels tall with no margin. The second uses a sheet 100 pixels tall with 25-pixel margins.
+### Sheet size and printable area
+
+Cases 001 through 003 of `page-size` put one label on each of three sheets. The tests force a break before each label. The references give each block the full printable height. Case 001 leaves 304 pixels after subtracting two 48-pixel margins from 400 pixels. Cases 002 and 003 both leave 50 pixels. The first uses a sheet 50 pixels tall with no margin. The second uses a sheet 100 pixels tall with 25-pixel margins.
+
+Cases 013 and 014 start with a square sheet 500 pixels across. Case 013 asks for a printable area of 200 by 300 pixels with 50-pixel margins. Case 014 asks for `width: 40%`, `height: 60%` and `margin: 10%`. All three percentages use the original 500 pixels.
+
+Both references set the sheet directly to 300 by 400 pixels. If Galley kept the original square, Proof would report a size difference before comparing any pixels. The yellow block fills the printable area on page one, so the text that follows belongs on page two.
+
+### Margins relative to the root font size
+
+The four `page-context-inherits-from-root` cases contain no text. Two green blocks set to `height: 100vh` fill the printable area of two successive sheets. The white space around the green shows how Galley resolved the margins on a 400 by 200 pixel sheet.
+
+Three cases use a 10-pixel root font and express the margins in `em`, `rem` or a mixture of both. They share a reference with 20-pixel top and bottom margins and 40-pixel side margins. The fourth doubles the root font size to 20 pixels. Its reference doubles the margins, leaving a green rectangle 240 pixels wide and 120 pixels tall.
+
+Both sides use `100vh`, so a mistake in the block height could affect them equally. A separate PHP test checks the size and position of the green rectangle on both pages.
 
 ## Why the font matters to a media query test
 
@@ -84,4 +120,4 @@ Pagination case 003 would still pass if Galley ignored `avoid` entirely. A separ
 
 Even a mismatch can pass for the wrong reason. A typo in the text could make pagination case 004 differ from its reference without adding the second page. Separate PHP tests check the expected text on each page, the sheet dimensions and the background rectangle.
 
-The WPT results apply only to these nine cases. As with [local fixtures](/how-to/visual-test/), Galley renders both sides of each comparison. Proof makes no comparison with a browser.
+The WPT results apply only to these 15 cases. As with [local fixtures](/how-to/visual-test/), Galley renders both sides of each comparison. Proof makes no comparison with a browser.

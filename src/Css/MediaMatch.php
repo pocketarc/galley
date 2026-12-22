@@ -61,7 +61,7 @@ enum MediaMatch
             return $parts[1] === $orientation;
         }
         if (!preg_match('/\A\(\s*(min-|max-)?(width|height)\s*:\s*([^\s()]+)\s*\)\z/', $term, $parts)
-            || ($limit = Length::pixels($parts[3])) === null) {
+            || ($limit = Length::parse($parts[3])?->resolve()) === null) {
             throw new InvalidArgumentException("Unsupported CSS media query: {$term}.");
         }
 

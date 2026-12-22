@@ -53,7 +53,7 @@ final class TextLayoutTest extends TestCase
     {
         $paper = new Paper(widthPx: 80, heightPx: 60, marginPx: 10);
         $flow = Flow::read('First<br>Next<br>Last', $paper);
-        $pages = iterator_to_array(TextLayout::pages($flow, $flow->paper));
+        $pages = iterator_to_array(TextLayout::pages($flow));
 
         self::assertSame([10, 10], array_column($pages[0], 'leftPx'));
         self::assertSame([24, 44], array_column($pages[0], 'baselinePx'));
@@ -84,7 +84,7 @@ final class TextLayoutTest extends TestCase
     private function lines(string $html, Paper $paper = new Paper()): array
     {
         $flow = Flow::read($html, $paper);
-        $pages = TextLayout::pages($flow, $flow->paper);
+        $pages = TextLayout::pages($flow);
 
         return array_map(static fn (array $page) => array_column($page, 'text'), iterator_to_array($pages));
     }

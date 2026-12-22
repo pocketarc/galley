@@ -6,6 +6,7 @@ audience: developers investigating line breaks and tagged text
 sources:
   - docs/content/docs/tutorials/small-paper.mdx
   - src/Css/Declarations.php
+  - src/Css/Length.php
   - src/Css/PageBreak.php
   - src/Css/Stylesheet.php
   - src/Font.php
@@ -22,6 +23,7 @@ sources:
   - src/Pdf.php
   - src/PdfWriter.php
   - tests/CssTest.php
+  - tests/PageGeometryTest.php
   - tests/TextLayoutTest.php
   - tests/PdfTest.php
 ---
@@ -30,15 +32,25 @@ In the [packing slip exercise](/tutorials/small-paper/), the order number and th
 
 ## Counting lines
 
-Galley subtracts the margins from the [paper size](/reference/php/#paper) to get the printable area. On the small sheet that leaves 224 by 80 pixels. Each line occupies 20 pixels, so four lines fit. How much text fits on each line depends on the [font](/reference/php/#font).
+The slip measures 288 by 144 pixels. Its 32-pixel margins leave a [printable area](/reference/php/#paper) of 224 by 80 pixels. At the default font size, each line occupies 20 pixels, so four lines fit. How much text fits on each line depends on the [font](/reference/php/#font).
 
 In the default 16-pixel Courier, every character takes 9.6 pixels. That gives the slip 23 columns. Suppose the third book is `The Merchant of Venice`. Its 22 characters fit on one line. Adding `padding: 0 16px` to the list leaves 192 pixels, or 20 columns. Now `Venice` starts a new line on page two.
 
 With Times-Roman, Galley adds up the widths of the individual characters, including spaces. The same title fits on one line even with the padding, so only `Macbeth` moves to page two. In either font, a word that fits on a fresh line moves there intact. A word wider than the entire line splits. A `<span>` inside a word leaves it intact for wrapping.
 
+## What moves the first line
+
+On a fixed sheet, moving space from one margin to the opposite margin shifts the text without changing how much fits. With `@page { margin: 16px 24px 48px 40px }` on the original slip, the left and right margins still take 64 pixels between them. So do the top and bottom margins. The order number moves eight pixels right and 16 pixels up. The same four lines fit.
+
+An explicit [printable width or height](/reference/html/#page-size-and-margins) changes which measurement stays fixed. If the printable width is `224px`, adding eight pixels to the left margin makes the sheet eight pixels wider. The lines keep their original width.
+
+Changing the [root font size](/reference/html/#root-font-size) affects both the width of the characters and the space between lines. The line height is 1.25 times the font size, rounded up to a whole pixel. The baseline sits seven eighths of the font size below the top of each line. Galley rounds that distance to the nearest pixel, rounding half a pixel up.
+
+At `16px` the baseline sits 14 pixels below the top of the line. At `20px` it sits 18 pixels down, and each line takes 25 pixels. The original slip now holds just three lines of 18 Courier characters each. Both `King Lear` and `Macbeth` move to page two.
+
 ## Waiting for the next line
 
-Galley waits until it has another line to place before starting a new page. With the first three books from the exercise, the slip ends exactly on row four. There is no second sheet. With four books, the fifth line starts a new sheet.
+Galley waits until it has another line to place before starting a new page. With the default font size and the first three books from the exercise, the slip ends exactly on row four. There is no second sheet. With four books, the fifth line starts a new sheet.
 
 An explicit [page break](/how-to/page-breaks/) waits until something needs space. A break after the last title has nothing to move. A break after one paragraph and another before the next move the second paragraph only once.
 

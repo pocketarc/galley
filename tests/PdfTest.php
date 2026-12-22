@@ -45,6 +45,33 @@ final class PdfTest extends TestCase
         self::assertSame(Pdf::html($html, $paper, Font::Courier)->output(), Pdf::html($html, $paper)->output());
     }
 
+    public function testLongLinesUseSeparatePdfStringsWithoutResettingTheTextPosition(): void
+    {
+        $style = '<style>:root { font-size: 1px } @page { size: 19200px 100px; margin: 0 }</style>';
+        foreach ([65535 => [65535], 65536 => [65535, 1], 66000 => [65535, 465]] as $length => $sizes) {
+            $text = str_repeat('i', 65534).'A'.str_repeat('l', $length - 65535);
+            $pdf = Pdf::html($style.$text, font: Font::TimesRoman)->output();
+            self::assertSame(1, substr_count($pdf, ' Tm '));
+            self::assertSame(1, substr_count($pdf, '/S /P '));
+            preg_match_all('~<([a-f0-9]*)> Tj~', $pdf, $matches);
+            $strings = array_map('hex2bin', $matches[1]);
+            self::assertSame($sizes, array_map('strlen', $strings));
+            self::assertSame($text, implode('', $strings));
+            self::assertStringContainsString(implode("\n", $matches[0]), $pdf);
+        }
+    }
+
+    public function testSpaceAfterALongLineCountsTowardsThePdfStringLimit(): void
+    {
+        $style = '<style>:root { font-size: 1px } @page { size: 19200px 100px; margin: 0 }</style>';
+        $text = str_repeat('i', 65535);
+        $pdf = Pdf::html($style.$text.'<br>Next', font: Font::TimesRoman)->output();
+        preg_match_all('~<([a-f0-9]*)> Tj~', $pdf, $matches);
+        self::assertSame([65535, 1, 4], array_map('strlen', array_map('hex2bin', $matches[1])));
+        self::assertSame($text.' Next', hex2bin(implode('', $matches[1])));
+        self::assertSame(2, substr_count($pdf, ' Tm '));
+    }
+
     public function testTimesRomanFitsExactWidthsAndUsesWinAnsiPunctuation(): void
     {
         $html = '<p style="width: 16px">00 000</p><div style="width: 10px">ii</div>'
@@ -97,6 +124,9 @@ final class PdfTest extends TestCase
         self::assertMatchesRegularExpression('~/Type /Catalog [^\n]*?/Lang \(en-GB\)~', $pdf);
         self::assertStringNotContainsString('/Lang', Pdf::html('<html lang=""><p>Hello</p>')->output());
         self::assertStringNotContainsString('/Lang', Pdf::html('Hello')->output());
+        foreach (['i-klingon', 'X-example', 'es-419'] as $tag) {
+            self::assertStringContainsString('/Lang ('.$tag.')', Pdf::html('<html lang="'.$tag.'">Text</html>')->output());
+        }
     }
 
     public function testTheDocumentTitleGoesInTheInfoDictionaryAndNotOnThePage(): void
@@ -119,6 +149,36 @@ final class PdfTest extends TestCase
         $pdf = Pdf::html('<title>Caf&eacute; &#x1f331;</title><p>Report</p>')->output();
 
         self::assertStringContainsString('/Title <feff00430061006600e90020d83cdf31>', $pdf);
+    }
+
+    public function testAsciiTitleLimitCountsBytesBeforeHexEncoding(): void
+    {
+        $title = str_repeat('a', 65535);
+        $pdf = Pdf::html('<title>'.$title.'</title>Text')->output();
+        self::assertStringContainsString('/Title <'.bin2hex($title).'>', $pdf);
+
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<title>'.$title.'b</title>Text');
+    }
+
+    public function testUnicodeTitleLimitIncludesTheByteOrderMarkAndSurrogatePairs(): void
+    {
+        $title = str_repeat('a', 32764).'🌱';
+        $pdf = Pdf::html('<title>'.$title.'</title>Text')->output();
+        self::assertStringContainsString('/Title <feff'.str_repeat('0061', 32764).'d83cdf31>', $pdf);
+
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<title>'.$title.'b</title>Text');
+    }
+
+    public function testLanguageTagsFitInOnePdfString(): void
+    {
+        $language = 'eng'.str_repeat('-a', 32766);
+        $pdf = Pdf::html('<html lang="'.$language.'">Text</html>')->output();
+        self::assertStringContainsString('/Lang ('.$language.')', $pdf);
+
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<html lang="'.$language.'a">Text</html>');
     }
 
     public function testBlankAndMissingTitlesOmitTitleMetadataAndViewerPreferences(): void
@@ -162,6 +222,55 @@ final class PdfTest extends TestCase
             preg_match_all('~<([a-f0-9]+)> Tj~', $fragment, $lines);
             self::assertSame($index === 0 ? ['Two '] : ['Three ', 'Four'], array_map('hex2bin', $lines[1]));
         }
+    }
+
+    public function testLargeDocumentsGroupParagraphsAndKeepPageReferencesInOrder(): void
+    {
+        $html = '<style>:root { font-size: 1px }</style>'.str_repeat('<p>X</p>', 8190).'<p>A<br>B</p><p>C</p>';
+        $pdf = Pdf::html($html, new Paper(100, 16382, 0))->output();
+        self::assertSame(8192, substr_count($pdf, '/S /P '));
+        self::assertSame(8193, substr_count($pdf, '/Type /MCR '));
+        self::assertSame(1, preg_match('~/Nums \[0 \[([^\]]+)\] 1 \[(\d+) 0 R (\d+) 0 R\]\]~', $pdf, $page));
+        [, $firstPage, $continued, $last] = $page;
+        self::assertSame(8191, substr_count($firstPage, ' 0 R'));
+        self::assertStringEndsWith(" {$continued} 0 R", $firstPage);
+        self::assertSame(1, preg_match('~/S /Document /P 4 0 R /K \[(\d+) 0 R (\d+) 0 R\]~', $pdf, $groups));
+        [, $firstGroup, $secondGroup] = $groups;
+        $division = " 0 obj\n<< /Type /StructElem /S /Div /P 5 0 R /K ";
+        self::assertStringContainsString("\n{$firstGroup}{$division}[{$firstPage}]", $pdf);
+        self::assertStringContainsString("\n{$secondGroup}{$division}[{$last} 0 R]", $pdf);
+        self::assertStringContainsString("\n{$continued} 0 obj\n<< /Type /StructElem /S /P /P {$firstGroup} 0 R ", $pdf);
+        self::assertStringContainsString("\n{$last} 0 obj\n<< /Type /StructElem /S /P /P {$secondGroup} 0 R ", $pdf);
+    }
+
+    public function testTooManyParagraphTagsOnOnePageAreRejected(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>:root { font-size: 1px }</style>'.str_repeat('<p>X</p>', 8192), new Paper(100, 19200, 0));
+    }
+
+    public function testPageParentTreeSplitsAtThePairLimit(): void
+    {
+        $pdf = Pdf::html(str_repeat('X', 8191), new Paper(10, 20, 0))->output();
+        self::assertStringContainsString('/Type /Pages /Count 8191 ', $pdf);
+        self::assertSame(8191, substr_count($pdf, '/Type /MCR '));
+        self::assertSame(1, preg_match('~6 0 obj\n<< /Kids \[(\d+) 0 R (\d+) 0 R (\d+) 0 R\]~', $pdf, $leaves));
+        self::assertSame(1, preg_match('~/S /Document /P 4 0 R /K \[(\d+) 0 R\]~', $pdf, $paragraph));
+        foreach ([[0, 4094], [4095, 8189], [8190, 8190]] as $index => [$start, $end]) {
+            $id = $leaves[$index + 1];
+            $pairs = [];
+            for ($page = $start; $page <= $end; ++$page) {
+                $pairs[] = "{$page} [{$paragraph[1]} 0 R]";
+            }
+            $expected = "\n{$id} 0 obj\n<< /Limits [{$start} {$end}] /Nums [".implode(' ', $pairs).'] >>';
+            self::assertStringContainsString($expected, $pdf);
+        }
+    }
+
+    public function testTooManyPagesForOnePageTreeAreRejected(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html(str_repeat('X', 8192), new Paper(10, 20, 0));
     }
 
     public function testExtractedTextKeepsWordBoundariesButNotBreaksInsideWords(): void
@@ -212,6 +321,11 @@ final class PdfTest extends TestCase
         yield ['<!-- note --!><td>ABC</td> -->'];
         yield ['<html lang="en) /Other (value"><p>Test</p>'];
         yield ['<html lang="en_US"><p>Test</p>'];
+        yield ['<html lang="i">Text</html>'];
+        yield ['<html lang="x">Text</html>'];
+        yield ['<html lang="a-test">Text</html>'];
+        yield ['<html lang="en--GB">Text</html>'];
+        yield ['<html lang="en-subtag123">Text</html>'];
         yield ['<span lang="fr">Bonjour</span>'];
         yield ['<p>caf&eacute;</p>'];
         yield ['<p hidden>Text</p>'];

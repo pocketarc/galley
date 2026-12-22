@@ -10,13 +10,13 @@ use PocketArc\Galley\Css\PageBreak;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Block;
 use PocketArc\Galley\Html\BreakType;
-use PocketArc\Galley\Paper;
+use PocketArc\Galley\Html\Flow;
 
 final class TextLayout
 {
-    private const int FONT_SIZE = 16;
-    private const int LINE_HEIGHT = 20;
-    private const int BASELINE = 14;
+    private readonly LineBreaker $breaker;
+    private readonly int $lineHeight;
+    private readonly int $baseline;
 
     private int $cursor = 0;
     private int $paragraph = 0;
@@ -24,19 +24,23 @@ final class TextLayout
     private PageBreak $pendingAfter = PageBreak::Auto;
     private array $boxes = [];
 
-    private function __construct(private readonly LineBreaker $breaker) {}
-
-    public static function pages(iterable $flow, Paper $paper, Font $font = Font::Courier): Generator
+    private function __construct(Font $font, private readonly int $fontSizePx)
     {
-        $breaker = new LineBreaker($font, self::FONT_SIZE);
-        $height = $paper->heightPx - 2 * $paper->marginPx;
-        $width = $paper->widthPx - 2 * $paper->marginPx;
-        if (!$breaker->fitsCharacter($width) || $height < self::LINE_HEIGHT) {
+        $this->breaker = new LineBreaker($font, $fontSizePx);
+        $this->lineHeight = intdiv(5 * $fontSizePx + 3, 4);
+        $this->baseline = intdiv(7 * $fontSizePx + 4, 8);
+    }
+
+    public static function pages(Flow $flow, Font $font = Font::Courier): Generator
+    {
+        $paper = $flow->paper;
+        $layout = new self($font, $flow->fontSizePx);
+        if (!$layout->breaker->fitsCharacter($paper->printableWidthPx) || $paper->printableHeightPx < $layout->lineHeight) {
             throw new InvalidArgumentException('The page must be at least one character wide and one line high.');
         }
 
-        $rows = (new self($breaker))->contents($flow, $paper->marginPx, $width);
-        yield from Paginator::pages($rows, $height, $paper->marginPx);
+        $rows = $layout->contents($flow, $paper->marginLeftPx, $paper->printableWidthPx);
+        yield from Paginator::pages($rows, $paper->printableHeightPx, $paper->marginTopPx);
     }
 
     private function takeBreak(): PageBreak
@@ -144,8 +148,8 @@ final class TextLayout
     {
         foreach ($this->breaker->wrap($text, $width, $keepEmpty) as [$line, $spaceAfter]) {
             $top = $this->cursor;
-            $this->cursor += self::LINE_HEIGHT;
-            $textLine = new TextLine($line, $left, $top + self::BASELINE, self::FONT_SIZE, $this->paragraph, $spaceAfter);
+            $this->cursor += $this->lineHeight;
+            $textLine = new TextLine($line, $left, $top + $this->baseline, $this->fontSizePx, $this->paragraph, $spaceAfter);
             yield new Row($top, $this->cursor, $this->takeBreak(), $this->boxes, $textLine);
         }
     }

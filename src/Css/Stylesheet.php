@@ -12,7 +12,9 @@ use SplObjectStorage;
 
 final class Stylesheet
 {
-    private array $page = [];
+    public readonly int $fontSizePx;
+    public readonly Paper $paper;
+    private array $pageRules = [];
     private SplObjectStorage $styles;
 
     public function __construct(HTMLDocument $document, private readonly Paper $defaults)
@@ -26,18 +28,50 @@ final class Stylesheet
             $css = self::withoutComments($element->getAttribute('style') ?? '');
             $this->apply($element, Declarations::parse($css), [1, 0, 0, 0]);
         }
+        $root = $document->documentElement;
+        $style = $root === null ? [] : ($this->styles[$root] ?? []);
+        $this->fontSizePx = $style['font-size'][1] ?? Length::INITIAL_FONT_SIZE;
+        $this->paper = $this->resolvePaper();
     }
 
-    public function paper(): Paper
+    private function resolvePaper(): Paper
     {
-        [$width, $height] = $this->page['size'][1] ?? [$this->defaults->widthPx, $this->defaults->heightPx];
+        $page = array_map(static fn (array $entry) => $entry[1], $this->pageRules);
+        $defaults = $this->defaults;
+        $width = ($page['size'][0] ?? null)?->resolve($this->fontSizePx) ?? $defaults->widthPx;
+        $height = ($page['size'][1] ?? null)?->resolve($this->fontSizePx) ?? $defaults->heightPx;
+        $top = ($page['margin-top'] ?? null)?->resolve($this->fontSizePx, $height) ?? $defaults->marginTopPx;
+        $right = ($page['margin-right'] ?? null)?->resolve($this->fontSizePx, $width) ?? $defaults->marginRightPx;
+        $bottom = ($page['margin-bottom'] ?? null)?->resolve($this->fontSizePx, $height) ?? $defaults->marginBottomPx;
+        $left = ($page['margin-left'] ?? null)?->resolve($this->fontSizePx, $width) ?? $defaults->marginLeftPx;
+        $width = $this->sheetLength($page['width'] ?? null, $width, $left, $right);
+        $height = $this->sheetLength($page['height'] ?? null, $height, $top, $bottom);
 
-        return new Paper($width, $height, $this->page['margin'][1] ?? $this->defaults->marginPx);
+        return new Paper($width, $height, 0, $top, $right, $bottom, $left);
+    }
+
+    private function sheetLength(?Length $content, int $size, int $start, int $end): int
+    {
+        if ($content === null) {
+            return $size;
+        }
+
+        return $start + $content->resolve($this->fontSizePx, $size) + $end;
     }
 
     public function properties(Element $element): array
     {
-        return array_map(static fn (array $entry) => $entry[1], $this->styles[$element] ?? []);
+        $properties = [];
+        foreach ($this->styles[$element] ?? [] as $name => [, $value]) {
+            if ($value instanceof Length) {
+                $value = $value->resolve($this->fontSizePx, paper: $this->paper);
+            } elseif ($name === 'border') {
+                $value[0] = $value[0]->resolve($this->fontSizePx, paper: $this->paper);
+            }
+            $properties[$name] = $value;
+        }
+
+        return $properties;
     }
 
     private static function withoutComments(string $css): string
@@ -92,7 +126,7 @@ final class Stylesheet
                     $declarations = array_filter($declarations, static fn (array $entry) => $entry[0] !== 'size');
                 }
                 if ($media !== MediaMatch::None) {
-                    self::cascade($this->page, $declarations, []);
+                    self::cascade($this->pageRules, $declarations, []);
                 }
                 continue;
             }
@@ -132,7 +166,7 @@ final class Stylesheet
         $tag = $element->localName;
         foreach ($declarations as [$property]) {
             $supported = match ($property) {
-                'print-color-adjust' => $tag === 'html',
+                'print-color-adjust', 'font-size' => $tag === 'html',
                 'border' => $tag === 'p' || $tag === 'div',
                 default => in_array($tag, ['body', 'p', 'div'], true),
             };

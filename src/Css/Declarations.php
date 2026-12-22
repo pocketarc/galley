@@ -41,20 +41,49 @@ final class Declarations
 
     private static function page(string $name, string $value): array
     {
+        if ($name === 'width' || $name === 'height') {
+            if ($value === 'auto') {
+                return [$name => null];
+            }
+            $length = Length::parse($value, percentage: true);
+
+            return $length === null || $length->isZero() ? [] : [$name => $length];
+        }
+        $sides = ['margin-top', 'margin-right', 'margin-bottom', 'margin-left'];
+        if (in_array($name, $sides, true)) {
+            $margin = Length::parse($value, percentage: true);
+
+            return $margin === null ? [] : [$name => $margin];
+        }
         if ($name === 'margin') {
-            $margin = Length::pixels($value);
+            $values = preg_split('/\s+/', $value);
+            if (count($values) > 4) {
+                return [];
+            }
+            $margins = [];
+            foreach ($values as $side) {
+                $length = Length::parse($side, percentage: true);
+                if ($length === null) {
+                    return [];
+                }
+                $margins[] = $length;
+            }
+            $margins[1] ??= $margins[0];
+            $margins[2] ??= $margins[0];
+            $margins[3] ??= $margins[1];
 
-            return $margin === null ? [] : ['margin' => $margin];
+            return array_combine($sides, $margins);
         }
-        if ($name !== 'size') {
-            return [];
+        if ($name === 'size') {
+            $dimensions = preg_split('/\s+/', $value);
+            $width = Length::parse($dimensions[0]);
+            $height = isset($dimensions[1]) ? Length::parse($dimensions[1]) : $width;
+            if (count($dimensions) <= 2 && $width !== null && !$width->isZero() && $height !== null && !$height->isZero()) {
+                return ['size' => [$width, $height]];
+            }
         }
 
-        $sides = preg_split('/\s+/', $value);
-        $width = Length::pixels($sides[0]);
-        $height = Length::pixels($sides[1] ?? $sides[0]);
-
-        return count($sides) <= 2 && $width > 0 && $height > 0 ? ['size' => [$width, $height]] : [];
+        return [];
     }
 
     private static function element(string $name, string $value): array
@@ -68,6 +97,11 @@ final class Declarations
         if ($name === 'print-color-adjust' && $value === 'exact') {
             return [$name => $value];
         }
+        if ($name === 'font-size') {
+            $size = Length::parse($value, percentage: true)?->resolve(percentOf: Length::INITIAL_FONT_SIZE);
+
+            return $size === null || $size === 0 ? [] : [$name => $size];
+        }
         if ($name === 'background' || $name === 'background-color') {
             $color = self::color($value);
 
@@ -80,7 +114,7 @@ final class Declarations
             }
             $width = $color = null;
             foreach ($parts as $part) {
-                $width ??= Length::pixels($part);
+                $width ??= Length::parse($part, viewport: true);
                 $color ??= self::color($part);
             }
 
@@ -88,8 +122,8 @@ final class Declarations
         }
         if ($name === 'margin' || $name === 'padding') {
             $sides = preg_split('/\s+/', $value);
-            $horizontal = Length::pixels($sides[1] ?? $sides[0]);
-            if (count($sides) > 2 || Length::pixels($sides[0]) !== 0 || $horizontal === null) {
+            $horizontal = Length::parse($sides[1] ?? $sides[0], viewport: true);
+            if (count($sides) > 2 || !Length::parse($sides[0], viewport: true)?->isZero() || $horizontal === null) {
                 return [];
             }
 
@@ -99,9 +133,9 @@ final class Declarations
             return [$name => null];
         }
         $dimensions = ['width', 'height', 'min-height', 'margin-left', 'margin-right', 'padding-left', 'padding-right'];
-        $pixels = Length::pixels($value);
+        $length = Length::parse($value, viewport: true);
 
-        return in_array($name, $dimensions, true) && $pixels !== null ? [$name => $pixels] : [];
+        return in_array($name, $dimensions, true) && $length !== null ? [$name => $length] : [];
     }
 
     private static function color(string $value): ?string

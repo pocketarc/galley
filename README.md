@@ -6,7 +6,9 @@ Galley wraps printable ASCII text on US Letter pages by default. You can use pla
 
 Set the paper size and margins with `@page` in a `<style>` element. Galley supports CSS for text wrapping, spacing and page breaks, as well as solid borders and background colors on `p` and `div` elements. Apply them in `<style>` or in a block's `style` attribute.
 
-Specify lengths in pixels (`px`) or inches (`in`). Galley converts inches at 96 pixels per inch. Each length must resolve to a whole number of pixels. Use `@media print` or `<style media="print">` for print styles. Before applying `@page` rules, Galley evaluates width, height and orientation queries against the full paper size passed to `Pdf::html()`, including margins.
+Specify absolute lengths in pixels (`px`) or inches (`in`). One inch equals 96 pixels. Set `font-size` on `:root` to control the document’s default text size and the value of `em` and `rem`. Use `@page { margin: 10px 20px 30px 40px }` to set the top, right, bottom and left margins in that order. Left and right margin percentages use the sheet width. Top and bottom margin percentages use the sheet height. For blocks, `100vw` equals the printable width and `100vh` equals the printable height. Each length must resolve to a whole number of pixels.
+
+Use `@media print` or `<style media="print">` for print styles. Before applying `@page` rules, Galley evaluates width, height and orientation queries against the full paper size passed to `Pdf::html()`, including margins.
 
 Galley uses one PDF tag per paragraph, even when the paragraph spans several pages. To set the PDF's document language, use the `lang` attribute on the root element, for example `<html lang="en-GB">`.
 
@@ -44,9 +46,9 @@ Proof compares each page with the corresponding reference page at 96 dpi. By def
 
 Save local tests in `proof/fixtures/`. Use filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof also runs nine unmodified [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page). Five cover pagination, three cover page sizes and one covers print media queries. The tests and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`. The results apply only to these nine tests.
+Proof also runs 15 unmodified [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page). Five cover pagination, five cover page sizes, four check how the root font size affects page margins and one covers print media queries. The tests and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`. The results apply only to these 15 tests.
 
-Proof uses Times-Roman for all nine upstream tests and Courier for local fixtures. The media query test requires the sentence to fit on one line in a four-inch-wide block. Courier wraps the last word onto a second line.
+Proof uses Times-Roman for all 15 upstream tests and Courier for local fixtures. The media query test requires a sentence to fit on one line in a four-inch-wide block. In Courier, the last word wraps onto a second line.
 
 ## Documentation
 
