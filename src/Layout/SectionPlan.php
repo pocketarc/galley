@@ -11,6 +11,7 @@ final class SectionPlan
     public readonly bool $hasCoverMinimum;
     public readonly bool $hasRemainingMinimum;
     public readonly bool $feasible;
+    public readonly bool $overLimit;
     private int $state = 0;
     private array $steps = [];
 
@@ -23,8 +24,10 @@ final class SectionPlan
         $left->next();
         $paths = [];
         $reachable = [[true, true]];
+        $overLimit = false;
         $id = 0;
         while ($right->valid() && $states !== []) {
+            $overLimit = false;
             $next = $keys = [];
             foreach ($states as $state => $minimums) {
                 $paths[$state] = [];
@@ -33,7 +36,12 @@ final class SectionPlan
                     if (!isset($reachable[$state][$previous])) {
                         continue;
                     }
-                    [$ends, $remaining] = $measure($minimums);
+                    $result = $measure($minimums);
+                    if ($result === null) {
+                        $overLimit = true;
+                        continue;
+                    }
+                    [$ends, $remaining] = $result;
                     if ($ends === []) {
                         continue;
                     }
@@ -62,6 +70,7 @@ final class SectionPlan
             unset($paths[$state]);
         }
         $this->feasible = $terminal === 0 || isset($this->steps[0]);
+        $this->overLimit = !$this->feasible && $overLimit;
     }
 
     public function endSide(): ?int

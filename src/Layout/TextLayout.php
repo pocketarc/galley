@@ -36,6 +36,8 @@ final class TextLayout
     private bool $invalidSection = false;
     private array $openedMinimums = [];
     private array $closedMinimums = [];
+    private bool $measuringCover = false;
+    private array $coverMinimums = [];
 
     private function __construct(
         private readonly Font $font,
@@ -94,9 +96,14 @@ final class TextLayout
             $available = PdfWriter::MAX_PAGES - count($this->forcedSheets);
             $height = $this->paper->printableHeightPx;
             $capacity = new PageCapacity($available, $height, $next, $height);
-            $plan = new BreakPlan($this->sectionRows($rows, $capacity), $this->breaker->lineHeight, $side, null);
+            $section = $this->sectionRows($rows, $capacity);
+            $plan = new BreakPlan($section, $this->breaker->lineHeight, $side, null);
+            $overLimit = $section->getReturn();
             // For a given starting side, only the space needed to finish an open block can vary.
-            yield function (array $remaining) use ($offset, $top, $plan, $next): array {
+            yield function (array $remaining) use ($offset, $top, $plan, $next, $overLimit): ?array {
+                if ($overLimit) {
+                    return null;
+                }
                 if ($this->invalidSection) {
                     return [[], []];
                 }
@@ -110,36 +117,42 @@ final class TextLayout
                         $added += $space;
                     }
                 }
+                $ends = $plan->endingSides($this->paper->printableHeightPx, $next, $extra);
+                if ($ends === []) {
+                    return [[], []];
+                }
                 $used = $this->previousRow->bottom - $top + $added;
                 $available = PdfWriter::MAX_PAGES - count($this->forcedSheets);
                 if ($used > $available * max($this->paper->printableHeightPx, $next)) {
-                    return [[], []];
+                    return null;
                 }
                 foreach ($remaining as $index => $minimum) {
                     $remaining[$index] = max(0, $minimum - $used);
                 }
 
-                return [
-                    $plan->endingSides($this->paper->printableHeightPx, $next, $extra),
-                    array_merge($remaining, array_reverse($this->openedMinimums)),
-                ];
+                return [$ends, array_merge($remaining, array_reverse($this->openedMinimums))];
             };
         }
     }
 
     private function sectionRows(Generator $rows, PageCapacity $capacity): Generator
     {
+        $overLimit = false;
         while (($row = $rows->current()) instanceof Row) {
-            if (!$this->invalidSection && $capacity->accepts($row)) {
-                yield $row;
-            } else {
-                $this->invalidSection = true;
+            if (!$this->invalidSection && !$overLimit) {
+                if ($capacity->accepts($row)) {
+                    yield $row;
+                } else {
+                    $overLimit = true;
+                }
             }
             $rows->next();
             if ($row->error !== null) {
                 $this->invalidSection = true;
             }
         }
+
+        return $overLimit;
     }
 
     private function groups(?SectionPlan $sections, ?int $coverProgress = null): Generator
@@ -181,16 +194,22 @@ final class TextLayout
                 }
                 $height = $next->printableHeightPx;
                 $capacity = new PageCapacity(PdfWriter::MAX_PAGES - 1, $height, $following, $height);
-                $rows = $probe->coverRows($page, $height, $capacity, $measured->hasRemainingMinimum ?? false);
+                $rows = $probe->coverRows($page, $height, $capacity, $measured);
                 $plan = new BreakPlan($rows, $this->breaker->lineHeight, 1, $measured?->endSide());
                 [$matches, $fitsOnSecond, $overLimit] = $rows->getReturn();
+                $overLimit = $overLimit || $measured?->overLimit;
             }
             if (isset($fitsOnSecond[$cut]) && $measured?->endSide() === 0) {
                 continue;
             }
-            if (isset($plan, $matches[$cut]) && ($overLimit || $measured?->feasible === false
-                || !$plan->canStartAt($matches[$cut], $next->printableHeightPx, $following))) {
-                continue;
+            if (isset($plan, $matches[$cut])) {
+                if ($overLimit || $measured?->feasible === false) {
+                    continue;
+                }
+                if (!array_any($matches[$cut], static fn (array $extra, int $row) =>
+                    $plan->canStartAt($row, $next->printableHeightPx, $following, $extra))) {
+                    continue;
+                }
             }
             yield $cut => fn (int $moved) => (new self($this->font, $this->flow, $cut))
                 ->groups($sections, $trial ? $moved : null);
@@ -199,16 +218,20 @@ final class TextLayout
         return $overLimit;
     }
 
-    private function coverRows(array $page, int $height, PageCapacity $capacity, bool $hasRemainingMinimum): Generator
+    private function coverRows(array $page, int $height, PageCapacity $capacity, ?SectionPlan $sections): Generator
     {
         $cut = $this->resumeAfter;
-        $matches = [$cut => 0];
+        $matches = [$cut => [0 => []]];
         $tops = [];
         $onCover = $rewrapped = $bottom = 0;
         $start = $page[$cut - 1]->bottom;
         $hasMinimum = array_any($page, static fn (Row $row) => $row->minimumBottom > $start);
-        $sharedMinimum = !$hasRemainingMinimum && !array_any(array_slice($page, $cut),
+        $spansSection = $hasMinimum && $sections?->hasCoverMinimum;
+        $sharedMinimum = $spansSection && !$sections->hasRemainingMinimum && !array_any(array_slice($page, $cut),
             static fn (Row $row) => $row->minimumBottom > 0);
+        $this->measuringCover = $hasMinimum;
+        $boundaries = [0 => $cut];
+        $positions = [0 => $start];
         foreach ($this->rows() as $index => $row) {
             if ($row === PageBreak::Forced) {
                 break;
@@ -221,30 +244,67 @@ final class TextLayout
             // Equal row counts can hide different split points within a word.
             $rewrapped += $row->progress();
             $bottom = max($bottom, $row->requiredBottom());
+            $previousCut = $cut;
             while (isset($page[$cut]) && $onCover + $page[$cut]->progress() <= $rewrapped) {
                 $onCover += $page[$cut]->progress();
                 ++$cut;
-                if ($hasMinimum && (!isset($matches[$cut - 1]) || $row->bottom !== $page[$cut - 1]->bottom)) {
-                    // A minimum height met on the cover needs no extra space on a later sheet
-                    // if the cover uses at least as much height as that sheet.
-                    if ($sharedMinimum && $page[$cut - 1]->bottom >= $row->bottom) {
-                        $tops[$cut] = $onCover === $rewrapped ? $row->bottom : $row->top;
+                if ($spansSection) {
+                    $shift = $page[$cut - 1]->bottom - $row->bottom;
+                    $aligned = $shift === 0 && isset($matches[$cut - 1]) && $onCover === $rewrapped;
+                    if (!$aligned && (!$sharedMinimum || $shift < 0)) {
+                        continue;
                     }
-                    continue;
                 }
                 if ($onCover === $rewrapped) {
-                    $matches[$cut] = $index + 1;
-                } elseif (!$hasMinimum) {
+                    $matches[$cut] = [$index + 1 => []];
+                } else {
                     $tops[$cut] = $row->top;
+                    // A break inside a rewrapped line can leave the same number of lines or one fewer.
+                    if ($row->line !== null && $row->error === null && $row->minimumBottom === 0
+                        && $row->bottom - $row->top === $this->breaker->lineHeight) {
+                        $matches[$cut] = [$index => [], $index + 1 => []];
+                    }
                 }
+            }
+            if ($this->measuringCover && $cut > $previousCut) {
+                $boundaries[$index + 1] = $cut;
+                $positions[$index] = $row->top;
+                $positions[$index + 1] = $row->bottom;
+                $this->measuringCover = $cut < count($page);
             }
             yield $row;
         }
 
+        $this->adjustCoverMinimums($page, $matches, $boundaries, $positions);
         // If a section fits on the last sheet, every shorter suffix fits there too.
-        $fitsOnSecond = array_filter($tops, static fn (int $top) => $bottom - $top <= $height);
+        $fitsOnSecond = array_filter(array_diff_key($tops, $matches), static fn (int $top) => $bottom - $top <= $height);
 
         return [$matches, $fitsOnSecond, false];
+    }
+
+    private function adjustCoverMinimums(array $page, array &$matches, array $boundaries, array $positions): void
+    {
+        foreach ($this->coverMinimums as [$first, $last, $gap]) {
+            if (!isset($boundaries[$first])) {
+                continue;
+            }
+            $start = $boundaries[$first];
+            $offset = $page[$start - 1]->bottom - $positions[$first];
+            $end = $boundaries[$last + 1] ?? count($page);
+            for ($cut = $start + 1; $cut <= $end; ++$cut) {
+                foreach ($matches[$cut] ?? [] as $row => $extra) {
+                    if ($row > $last) {
+                        continue;
+                    }
+                    // Extra height in inner blocks counts toward the enclosing block's minimum height.
+                    $shift = $page[$cut - 1]->bottom - $positions[$row] - $offset + array_sum($extra);
+                    $change = max(0, $gap - $shift) - max(0, $gap);
+                    if ($change !== 0) {
+                        $matches[$cut][$row][$last] = ($extra[$last] ?? 0) + $change;
+                    }
+                }
+            }
+        }
     }
 
     private function remainingRows(self $probe, Generator $rows, int $top, PageCapacity $capacity): Generator
@@ -415,6 +475,7 @@ final class TextLayout
 
     private function blockRows(Block $block, iterable $children, BlockBox $box): Generator
     {
+        $first = $this->measuringCover ? max(0, $this->rowCount - $this->resumeAfter) : null;
         $start = $this->cursor;
         $this->cursor += $block->borderWidth;
         $minimumBottom = $this->cursor + $block->minimumHeight;
@@ -468,6 +529,11 @@ final class TextLayout
         if ($spanning) {
             $this->closedMinimums[] = [$this->rowCount, $this->cursor];
         } else {
+            // The cover break determines how much extra height the last row needs to meet the block's minimum height.
+            if ($first !== null && $block->height === null && $block->minimumHeight > 0 && $last !== null
+                && $this->rowCount > $this->resumeAfter) {
+                $this->coverMinimums[] = [$first, $this->rowCount - $this->resumeAfter - 1, $minimumBottom - $this->cursor];
+            }
             $this->cursor = max($this->cursor, $minimumBottom);
         }
         $this->cursor += $block->borderWidth;

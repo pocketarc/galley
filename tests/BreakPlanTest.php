@@ -8,6 +8,7 @@ use Generator;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Css\PageBreak;
+use PocketArc\Galley\Layout\BreakPenalties;
 use PocketArc\Galley\Layout\BreakPlan;
 use PocketArc\Galley\Layout\Row;
 use PocketArc\Galley\Layout\RowHeights;
@@ -83,6 +84,31 @@ final class BreakPlanTest extends TestCase
         $fits = (new ReflectionProperty($plan, 'fits'))->getValue($plan);
         $states = new RecursiveIteratorIterator(new RecursiveArrayIterator($fits));
         self::assertLessThanOrEqual(4 * ($lines + 3), iterator_count($states));
+    }
+
+    #[TestWith([800])]
+    #[TestWith([3200])]
+    public function testTheProgressCheckReusesThreePenaltyRunsAcrossAllCuts(int $n): void
+    {
+        $plan = new BreakPlan($this->nestedAvoidance($n), 3, 0, null);
+        $cuts = [...range($n - 1, 1), $n];
+
+        self::assertSame($n, $plan->choose($cuts, $n, 3 * $n + 1, 3 * $n));
+        $index = (new ReflectionProperty($plan, 'penalties'))->getValue($plan);
+        self::assertInstanceOf(BreakPenalties::class, $index);
+        $tree = (new ReflectionProperty($index, 'tree'))->getValue($index);
+        self::assertNotEmpty($tree);
+        self::assertLessThanOrEqual(6, count($tree));
+    }
+
+    private function nestedAvoidance(int $n): Generator
+    {
+        $paper = new Paper();
+        for ($i = 0; $i <= 2 * $n; ++$i) {
+            $row = new Row(3 * $i, 3 * $i + 3, $paper, '', $i === $n ? PageBreak::Avoid : PageBreak::Auto, []);
+            $row->avoidInsideDepth = $i > $n ? 2 : 0;
+            yield $row;
+        }
     }
 
     private function rows(array $group, array $after = [], ?array $before = null): Generator

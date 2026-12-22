@@ -24,6 +24,9 @@ final class Paginator
         ?SectionPlan $sections,
     ): Generator {
         if ($coverProgress !== null && $sections?->hasCoverMinimum && !$sections->feasible) {
+            if ($sections->overLimit) {
+                throw new PageLimitExceeded();
+            }
             throw new InvalidArgumentException(self::NO_FIT);
         }
         $page = [];

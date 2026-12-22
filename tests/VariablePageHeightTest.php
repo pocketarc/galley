@@ -225,6 +225,60 @@ final class VariablePageHeightTest extends TestCase
             ['ABBBBBB', 'BBBBBBB', 'CD', 'X']);
     }
 
+    #[TestWith([800])]
+    #[TestWith([3200])]
+    public function testNestedAvoidanceLeavesOneLineOnTheThirdSheet(int $n): void
+    {
+        $height = 3 * $n;
+        $first = str_repeat('Z', 3 * $n);
+        $second = str_repeat('B', 3 * $n);
+
+        $this->assertPdfPages('html { font-size:2px } @page { size:4px '.$height.'px; margin:0 }'
+            .'@page :left { height:'.($height + 1).'px }',
+            $first.'<div style="break-before:avoid;break-inside:avoid"><div style="break-inside:avoid">'
+            .$second.'BBB</div></div>',
+            [$first, $second, 'BBB']);
+    }
+
+    #[TestWith([100, 0, 152, 51, 50])]
+    #[TestWith([800, 0, 1202, 401, 400])]
+    #[TestWith([800, 21, 1202, 401, 400])]
+    #[TestWith([800, 16000, 1202, 401, 400])]
+    #[TestWith([800, 16000, 802, 399, 201])]
+    #[TestWith([800, 15980, 1202, 401, 400, 'A'])]
+    public function testCoverCutsBetweenRewrappedLinesNeedFewPassesToPlaceAFixedBlockOnTheLeft(
+        int $n,
+        int $minimum,
+        int $length,
+        int $coverLines,
+        int $leftLines,
+        string $prefix = '',
+    ): void {
+        $leftHeight = 10 * $n;
+        $text = str_repeat('Z', $length);
+        if ($minimum > 0) {
+            $text = '<div style="min-height:'.$minimum.'px">'.$text.'</div>';
+        }
+        $html = '<style>@page { size:20px '.$leftHeight.'px; margin:0 }'
+            .'@page :right { height:'.(5 * $n).'px } @page :first { width:10px; height:'.(20 * $n).'px }</style>'
+            .$prefix.$text.'<div style="height:'.$leftHeight.'px">X</div>';
+        $flow = Flow::read($html, new Paper());
+        $document = (new ReflectionProperty($flow, 'document'))->getValue($flow);
+        $document->registerNodeClass(Text::class, CountedLayoutText::class);
+        CountedLayoutText::$released = 0;
+
+        $pages = iterator_to_array(TextLayout::pages($flow));
+
+        self::assertSame([
+            [...str_split($prefix), ...array_fill(0, $coverLines, 'Z')],
+            array_fill(0, $leftLines, 'ZZ'),
+            ['Z'],
+            ['X'],
+        ], array_map(static fn (array $items) => array_column($items, 'text'), $pages));
+        self::assertGreaterThanOrEqual(2, CountedLayoutText::$released);
+        self::assertLessThanOrEqual(20 * 2, CountedLayoutText::$released);
+    }
+
     #[TestWith([true, ''])]
     #[TestWith([false, ''])]
     #[TestWith([true, 'min-height:1px'])]

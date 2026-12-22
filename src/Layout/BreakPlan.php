@@ -16,8 +16,7 @@ final class BreakPlan
     private int $precedingHeight = 0;
     private int $lastGroupStart = 0;
     private RowHeights $heights;
-    private array $penaltyStarts = [];
-    private array $penalties = [];
+    private readonly BreakPenalties $penalties;
     private array $fits = [];
 
     public function __construct(
@@ -26,7 +25,7 @@ final class BreakPlan
         private int $side,
         private readonly ?int $endSide,
     ) {
-        $this->heights = $this->measure($rows, $lineHeight);
+        [$this->heights, $this->penalties] = $this->measure($rows, $lineHeight);
     }
 
     public static function candidates(Generator $penalties, bool $alternatives): array
@@ -51,15 +50,10 @@ final class BreakPlan
 
     public function endingSides(int $height, int $followingHeight, array $extra): array
     {
-        $plan = $this;
-        if ($extra !== []) {
-            $plan = clone $this;
-            $plan->fits = [];
-            $plan->heights = $this->heights->withExtra($extra);
-            foreach ($extra as $row => $space) {
-                if ($row >= $this->precedingStart && $row < $this->tallestStart) {
-                    $plan->precedingHeight += $space;
-                }
+        $plan = $extra === [] ? $this : $this->withExtra($extra);
+        foreach ($extra as $row => $space) {
+            if ($row >= $this->precedingStart && $row < $this->tallestStart) {
+                $plan->precedingHeight += $space;
             }
         }
 
@@ -91,8 +85,8 @@ final class BreakPlan
                 // A second break could leave the moved lines alone on the next page.
                 $start = $this->offset + $cut;
                 [$first, $last] = $this->heights->breakRange($start, $height, $followingHeight);
-                $breaks = self::candidates($this->breaks($first, $last), false);
-                if ($breaks[0] > $this->offset + $boundary) {
+                $preferred = $this->penalties->preferred($first, $last);
+                if ($preferred !== null && $preferred > $this->offset + $boundary) {
                     return $cut;
                 }
             }
@@ -114,14 +108,27 @@ final class BreakPlan
         return $this->fits($this->offset + $cut, 1 - $this->side, $height, $followingHeight, $alternatives, $this->endSide);
     }
 
-    public function canStartAt(int $row, int $height, int $followingHeight): bool
+    public function canStartAt(int $row, int $height, int $followingHeight, array $extra = []): bool
     {
+        if ($extra !== []) {
+            return $this->withExtra($extra)->search($row, $this->side, $height, $followingHeight, true, $this->endSide);
+        }
+
         return $this->fits($row, $this->side, $height, $followingHeight, true, $this->endSide);
     }
 
-    private function measure(Generator $rows, int $lineHeight): RowHeights
+    private function withExtra(array $extra): self
     {
-        $heights = $minimums = [];
+        $plan = clone $this;
+        $plan->heights = $this->heights->withExtra($extra);
+        $plan->fits = [];
+
+        return $plan;
+    }
+
+    private function measure(Generator $rows, int $lineHeight): array
+    {
+        $heights = $minimums = $starts = $penalties = [];
         $previousStart = $previousHeight = 0;
         // Most rows contain one line of text and can start a new page.
         foreach ($rows as $row) {
@@ -151,12 +158,15 @@ final class BreakPlan
             // A single break-inside rule can span thousands of lines.
             $penalty = $row->canBreakBefore ? $row->breakPenalty() : PHP_INT_MAX;
             if ($penalty !== ($previous ?? null)) {
-                $this->penaltyStarts[] = $index;
-                $this->penalties[] = $previous = $penalty;
+                $starts[] = $index;
+                $penalties[] = $previous = $penalty;
             }
         }
 
-        return new RowHeights($this->count, $lineHeight, $heights, $minimums);
+        return [
+            new RowHeights($this->count, $lineHeight, $heights, $minimums),
+            new BreakPenalties($this->count, $starts, $penalties),
+        ];
     }
 
     private function fits(
@@ -214,7 +224,7 @@ final class BreakPlan
                 $previousCut[$next][$last] = $previousCut[$next][$earlier] ?? $earlier;
                 $last = $earlier;
             }
-            foreach ($this->breaks($first, $last) as $cut => $penalty) {
+            foreach ($this->penalties->breaks($first, $last) as $cut => $penalty) {
                 if ($cut === $this->count) {
                     $fits = $endSide === null || $current === $endSide;
                     break;
@@ -246,32 +256,6 @@ final class BreakPlan
             $first = $stack[$row];
             unset($stack[$row]);
             $current = $next;
-        }
-    }
-
-    private function breaks(int $first, int $end): Generator
-    {
-        if ($end === $this->count) {
-            yield $end => 0;
-            return;
-        }
-        $run = 0;
-        $last = count($this->penaltyStarts) - 1;
-        while ($run < $last) {
-            $middle = intdiv($run + $last + 1, 2);
-            if ($this->penaltyStarts[$middle] <= $end) {
-                $run = $middle;
-            } else {
-                $last = $middle - 1;
-            }
-        }
-        for ($cut = $end; $cut >= $first; --$cut) {
-            if ($cut < $this->penaltyStarts[$run]) {
-                --$run;
-            }
-            if ($this->penalties[$run] !== PHP_INT_MAX) {
-                yield $cut => $this->penalties[$run];
-            }
         }
     }
 }

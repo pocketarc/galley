@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Font;
+use PocketArc\Galley\PageLimitExceeded;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
 
@@ -307,6 +308,63 @@ final class PdfTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('A document can have at most 8,191 pages.');
         Pdf::html($html);
+    }
+
+    #[TestWith(['ABC'])]
+    #[TestWith(['A<div style="width:20px">B</div>C'])]
+    public function testCoverTrialsPreserveTheNamedSectionPageLimit(string $opening): void
+    {
+        $html = '<style>@page { size:20px 40px; margin:0 } @page :first { width:10px }'
+            .'@page N { size:10px 20px }</style><div style="min-height:1px">'.$opening
+            .'<div style="page:N">'.str_repeat('Z', 8200).'</div></div>';
+
+        $this->expectException(PageLimitExceeded::class);
+        Pdf::html($html);
+    }
+
+    public function testCoverTrialsPreserveABlockFitErrorInANamedSection(): void
+    {
+        $html = '<style>@page { size:20px 40px; margin:0 } @page :first { width:10px }'
+            .'@page N { size:10px 20px }</style><div style="min-height:1px">ABC'
+            .'<div style="page:N;height:40px">Z</div></div>';
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The block, including its borders, does not fit in the printable area.');
+        Pdf::html($html);
+    }
+
+    public function testAnIndivisibleBlockTallerThanThePageBudgetStillFailsToFit(): void
+    {
+        $html = '<style>html { font-size:1px } @page { size:8px 4px; margin:0 }'
+            .'@page :first { width:4px } @page N { size:4px 4px; margin:1px }</style>'
+            .'<div style="min-height:1px">ABCDEFGHIJKLM'
+            .'<div style="page:N;height:17000px">Z</div></div>';
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The block, including its borders, does not fit in the printable area.');
+        Pdf::html($html);
+    }
+
+    public function testADiscardedSideOverThePageLimitCannotHideALaterBlockFitError(): void
+    {
+        $html = '<style>@page { size:20px 40px; margin:0 } @page :first { width:10px }'
+            .'@page N { size:10px 20px } @page N:right { size:960px 1640px }'
+            .'@page M { size:20px 20px }</style><div style="min-height:1px">ABC'
+            .'<div style="page:N">'.str_repeat('Z', 8200).'</div>';
+
+        self::assertCount(3, Pdf::html($html.'</div>')->papers);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The block, including its borders, does not fit in the printable area.');
+        Pdf::html($html.'<div style="page:M;height:40px">X</div></div>');
+    }
+
+    public function testCoverTrialsCanUseTheSideWithinThePageLimit(): void
+    {
+        $html = '<style>@page { size:20px 40px; margin:0 } @page :first { width:10px }'
+            .'@page N { size:10px 20px } @page N:left { size:960px 1640px }</style>'
+            .'<div style="min-height:1px">ABCDEF<div style="page:N">'.str_repeat('Z', 8200).'</div></div>';
+
+        self::assertSame([10, 20, 20, 960], array_column(Pdf::html($html)->papers, 'widthPx'));
     }
 
     public function testRejectingANamedSectionOverThePageLimitUsesBoundedMemory(): void
