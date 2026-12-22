@@ -35,6 +35,13 @@ final class BreakPenalties
         return min($last, ($this->starts[$run + 1] ?? $this->count) - 1);
     }
 
+    public function before(int $cut): int
+    {
+        $run = $this->runAt($cut - 1);
+
+        return $this->penalties[$run] === PHP_INT_MAX ? $this->starts[$run] - 1 : $cut - 1;
+    }
+
     public function breaks(int $first, int $last): Generator
     {
         if ($last === $this->count) {

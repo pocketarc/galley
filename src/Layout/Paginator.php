@@ -14,6 +14,8 @@ use PocketArc\Galley\Paper;
 final class Paginator
 {
     private const string NO_FIT = 'The block, including its borders, does not fit in the printable area.';
+    private const string WIDTH_CHANGE = 'The printable width cannot change at an automatic page break '
+        .'after the second sheet. Force a page break or change the page name.';
 
     public static function groups(
         Generator $rows,
@@ -23,11 +25,12 @@ final class Paginator
         ?int $coverProgress,
         ?SectionPlan $sections,
     ): Generator {
-        if ($coverProgress !== null && $sections?->hasCoverMinimum && !$sections->feasible) {
-            if ($sections->overLimit) {
-                throw new PageLimitExceeded();
-            }
-            throw new InvalidArgumentException(self::NO_FIT);
+        if ($coverProgress !== null && $sections?->hasCoverMinimum && $sections->failure() !== null) {
+            throw match ($sections->failure()) {
+                SectionFailure::PageLimit => new PageLimitExceeded(),
+                SectionFailure::Width => new InvalidArgumentException(self::WIDTH_CHANGE),
+                SectionFailure::Block => new InvalidArgumentException(self::NO_FIT),
+            };
         }
         $page = [];
         $side = $resume === null ? 1 : 0;
@@ -63,8 +66,7 @@ final class Paginator
             $next = $nextPaper($row->pageName, 1);
             $rewrap = $row->paper->printableWidthPx !== $next->printableWidthPx;
             if ($rewrap && $resume === null) {
-                throw new InvalidArgumentException('The printable width cannot change at an automatic page break '
-                    .'after the second sheet. Force a page break or change the page name.');
+                throw new InvalidArgumentException(self::WIDTH_CHANGE);
             }
             // Wrapping on a narrower sheet can push the block's bottom border onto a later page.
             $earliestTop = $row->requiredBottom() - $next->printableHeightPx;

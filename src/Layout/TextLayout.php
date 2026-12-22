@@ -38,6 +38,7 @@ final class TextLayout
     private array $closedMinimums = [];
     private bool $measuringCover = false;
     private array $coverMinimums = [];
+    private ?array $spanningMinimums = null;
 
     private function __construct(
         private readonly Font $font,
@@ -98,18 +99,30 @@ final class TextLayout
             $capacity = new PageCapacity($available, $height, $next, $height);
             $section = $this->sectionRows($rows, $capacity);
             $plan = new BreakPlan($section, $this->breaker->lineHeight, $side, null);
-            $overLimit = $section->getReturn();
+            $result = $section->getReturn();
+            if ($result === null) {
+                yield static fn (array $remaining) => [[], []];
+                continue;
+            }
+            if ($result instanceof SectionFailure) {
+                yield static fn (array $remaining) => $result;
+                continue;
+            }
+            [$closed, $opened, $bottom] = $result;
+            $span = $bottom - $top;
+            $limit = $available * max($height, $next);
+            if ($closed === []) {
+                $ends = $plan->endingSides($height, $next, []);
+                yield static fn (array $remaining) => self::sectionResult($ends, $span, $limit, $remaining, $opened);
+                continue;
+            }
             // For a given starting side, only the space needed to finish an open block can vary.
-            yield function (array $remaining) use ($offset, $top, $plan, $next, $overLimit): ?array {
-                if ($overLimit) {
-                    return null;
-                }
-                if ($this->invalidSection) {
-                    return [[], []];
-                }
+            yield static function (array $remaining) use (
+                $offset, $top, $plan, $height, $next, $closed, $opened, $span, $limit,
+            ): array|SectionFailure {
                 $extra = [];
                 $added = 0;
-                foreach ($this->closedMinimums as [$row, $bottom]) {
+                foreach ($closed as [$row, $bottom]) {
                     $space = array_pop($remaining) - ($bottom - $top + $added);
                     if ($space > 0) {
                         $index = $row - $offset - 1;
@@ -117,33 +130,48 @@ final class TextLayout
                         $added += $space;
                     }
                 }
-                $ends = $plan->endingSides($this->paper->printableHeightPx, $next, $extra);
-                if ($ends === []) {
-                    return [[], []];
-                }
-                $used = $this->previousRow->bottom - $top + $added;
-                $available = PdfWriter::MAX_PAGES - count($this->forcedSheets);
-                if ($used > $available * max($this->paper->printableHeightPx, $next)) {
-                    return null;
-                }
-                foreach ($remaining as $index => $minimum) {
-                    $remaining[$index] = max(0, $minimum - $used);
-                }
 
-                return [$ends, array_merge($remaining, array_reverse($this->openedMinimums))];
+                return self::sectionResult($plan->endingSides($height, $next, $extra), $span + $added, $limit, $remaining, $opened);
             };
         }
     }
 
+    private static function sectionResult(
+        array $ends,
+        int $used,
+        int $limit,
+        array $remaining,
+        array $opened,
+    ): array|SectionFailure {
+        if ($ends === []) {
+            return [[], []];
+        }
+        if ($used > $limit) {
+            return SectionFailure::PageLimit;
+        }
+        foreach ($remaining as $index => $minimum) {
+            $remaining[$index] = max(0, $minimum - $used);
+        }
+
+        return [$ends, array_merge($remaining, $opened)];
+    }
+
     private function sectionRows(Generator $rows, PageCapacity $capacity): Generator
     {
-        $overLimit = false;
+        $failure = null;
         while (($row = $rows->current()) instanceof Row) {
-            if (!$this->invalidSection && !$overLimit) {
-                if ($capacity->accepts($row)) {
-                    yield $row;
+            if (!$this->invalidSection && $failure === null) {
+                if (!$capacity->accepts($row)) {
+                    $failure = SectionFailure::PageLimit;
+                } elseif ($capacity->unavailable) {
+                    try {
+                        $this->paperFor($row->pageName, $this->sheetIndex + 1);
+                        $failure = SectionFailure::Width;
+                    } catch (InvalidArgumentException) {
+                        $failure = SectionFailure::Block;
+                    }
                 } else {
-                    $overLimit = true;
+                    yield $row;
                 }
             }
             $rows->next();
@@ -152,7 +180,11 @@ final class TextLayout
             }
         }
 
-        return $overLimit;
+        if ($this->invalidSection) {
+            return null;
+        }
+
+        return $failure ?? [$this->closedMinimums, array_reverse($this->openedMinimums), $this->previousRow->bottom];
     }
 
     private function groups(?SectionPlan $sections, ?int $coverProgress = null): Generator
@@ -184,30 +216,42 @@ final class TextLayout
         $matches = [];
         $fitsOnSecond = [];
         $overLimit = false;
-        $measured = $sections;
+        $limitReached = false;
         $following = Paginator::followingHeight($this->paperFor(...), $this->pageName, $next);
         foreach ($cuts as $index => $cut) {
             if ($index === 1) {
                 $probe = new self($this->font, $this->flow, $first);
-                if ($sections?->hasCoverMinimum) {
-                    $measured = $probe->planSections();
-                }
                 $height = $next->printableHeightPx;
                 $capacity = new PageCapacity(PdfWriter::MAX_PAGES - 1, $height, $following, $height);
-                $rows = $probe->coverRows($page, $height, $capacity, $measured);
-                $plan = new BreakPlan($rows, $this->breaker->lineHeight, 1, $measured?->endSide());
-                [$matches, $fitsOnSecond, $overLimit] = $rows->getReturn();
-                $overLimit = $overLimit || $measured?->overLimit;
+                $rows = (clone $probe)->coverRows($page, $height, $capacity, $sections);
+                $plan = new BreakPlan($rows, $this->breaker->lineHeight, 1, null);
+                [$matches, $fitsOnSecond, $overLimit, $openings] = $rows->getReturn();
+                if ($openings !== []) {
+                    $measure = SectionPlan::trials((clone $probe)->sections(0), (clone $probe)->sections(1));
+                }
             }
-            if (isset($fitsOnSecond[$cut]) && $measured?->endSide() === 0) {
+            if (isset($fitsOnSecond[$cut]) && !$sections?->hasCoverMinimum && $sections?->endSide() === 0) {
                 continue;
             }
             if (isset($plan, $matches[$cut])) {
-                if ($overLimit || $measured?->feasible === false) {
+                if ($overLimit) {
                     continue;
                 }
-                if (!array_any($matches[$cut], static fn (array $extra, int $row) =>
-                    $plan->canStartAt($row, $next->printableHeightPx, $following, $extra))) {
+                $possible = false;
+                foreach ($matches[$cut] as $row => $extra) {
+                    [$failure, $endSide] = isset($measure, $openings[$cut][$row])
+                        ? $measure($openings[$cut][$row])
+                        : [$sections?->failure(), $sections?->endSide()];
+                    if ($failure !== null) {
+                        $limitReached = $limitReached || $failure === SectionFailure::PageLimit;
+                        continue;
+                    }
+                    if ($plan->canStartAt($row, $next->printableHeightPx, $following, $extra, $endSide)) {
+                        $possible = true;
+                        break;
+                    }
+                }
+                if (!$possible) {
                     continue;
                 }
             }
@@ -215,7 +259,7 @@ final class TextLayout
                 ->groups($sections, $trial ? $moved : null);
         }
 
-        return $overLimit;
+        return $overLimit || $limitReached;
     }
 
     private function coverRows(array $page, int $height, PageCapacity $capacity, ?SectionPlan $sections): Generator
@@ -225,11 +269,11 @@ final class TextLayout
         $tops = [];
         $onCover = $rewrapped = $bottom = 0;
         $start = $page[$cut - 1]->bottom;
-        $hasMinimum = array_any($page, static fn (Row $row) => $row->minimumBottom > $start);
-        $spansSection = $hasMinimum && $sections?->hasCoverMinimum;
-        $sharedMinimum = $spansSection && !$sections->hasRemainingMinimum && !array_any(array_slice($page, $cut),
-            static fn (Row $row) => $row->minimumBottom > 0);
-        $this->measuringCover = $hasMinimum;
+        if ($sections?->hasCoverMinimum) {
+            $this->spanningMinimums = [];
+        }
+        $this->measuringCover = $this->spanningMinimums !== null
+            || array_any($page, static fn (Row $row) => $row->minimumBottom > $start);
         $boundaries = [0 => $cut];
         $positions = [0 => $start];
         foreach ($this->rows() as $index => $row) {
@@ -239,7 +283,7 @@ final class TextLayout
             // Text may still fit with different wrapping even if every matching
             // cover break falls before the remaining rows.
             if ($cut === count($page) && !$capacity->accepts($row)) {
-                return [$matches, [], true];
+                return [$matches, [], true, []];
             }
             // Equal row counts can hide different split points within a word.
             $rewrapped += $row->progress();
@@ -248,13 +292,6 @@ final class TextLayout
             while (isset($page[$cut]) && $onCover + $page[$cut]->progress() <= $rewrapped) {
                 $onCover += $page[$cut]->progress();
                 ++$cut;
-                if ($spansSection) {
-                    $shift = $page[$cut - 1]->bottom - $row->bottom;
-                    $aligned = $shift === 0 && isset($matches[$cut - 1]) && $onCover === $rewrapped;
-                    if (!$aligned && (!$sharedMinimum || $shift < 0)) {
-                        continue;
-                    }
-                }
                 if ($onCover === $rewrapped) {
                     $matches[$cut] = [$index + 1 => []];
                 } else {
@@ -279,7 +316,21 @@ final class TextLayout
         // If a section fits on the last sheet, every shorter suffix fits there too.
         $fitsOnSecond = array_filter(array_diff_key($tops, $matches), static fn (int $top) => $bottom - $top <= $height);
 
-        return [$matches, $fitsOnSecond, false];
+        $openings = [];
+        foreach (array_reverse($this->spanningMinimums ?? []) as [$first, $gap]) {
+            $start = $first === null ? null : $boundaries[$first] ?? null;
+            $offset = $start === null ? 0 : $page[$start - 1]->bottom - $positions[$first];
+            foreach ($matches as $cut => $trials) {
+                foreach ($trials as $row => $extra) {
+                    $shift = $start === null || $cut <= $start
+                        ? 0
+                        : $page[$cut - 1]->bottom - $positions[$row] - $offset + array_sum($extra);
+                    $openings[$cut][$row][] = max(0, $gap - $shift);
+                }
+            }
+        }
+
+        return [$matches, $fitsOnSecond, false, $openings];
     }
 
     private function adjustCoverMinimums(array $page, array &$matches, array $boundaries, array $positions): void
@@ -492,6 +543,9 @@ final class TextLayout
                 if ($last !== null) {
                     if ($block->height !== null) {
                         throw new InvalidArgumentException("The content exceeds the block's fixed height.");
+                    }
+                    if ($this->spanningMinimums !== null && $block->minimumHeight > 0) {
+                        $this->spanningMinimums[] = [$first, $minimumBottom - $last->bottom];
                     }
                     if ($this->measuringSections && !$spanning && $block->minimumHeight > 0) {
                         // A block's remaining minimum height depends on how its text wrapped before the forced break.

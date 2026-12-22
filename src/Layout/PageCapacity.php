@@ -6,6 +6,8 @@ namespace PocketArc\Galley\Layout;
 
 final class PageCapacity
 {
+    public private(set) bool $unavailable = false;
+
     public function __construct(
         private int $sheets,
         private int $free,
@@ -22,6 +24,10 @@ final class PageCapacity
             return true;
         }
         while ($height > $this->free) {
+            if ($this->next === 0) {
+                $this->unavailable = true;
+                return true;
+            }
             if (--$this->sheets <= 0) {
                 return false;
             }

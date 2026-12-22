@@ -322,6 +322,22 @@ final class PdfTest extends TestCase
         Pdf::html($html);
     }
 
+    #[TestWith(['left', 1])]
+    #[TestWith(['right', 1])]
+    #[TestWith(['left', 40])]
+    #[TestWith(['right', 40])]
+    public function testCoverTrialsPreserveAnUnsupportedWidthChangeInANamedSection(string $side, int $minimum): void
+    {
+        $html = '<style>@page { size:20px 40px; margin:0 } @page :first { width:10px }'
+            .'@page N { size:10px 20px } @page N:'.$side.' { width:20px }</style>'
+            .'<div style="min-height:'.$minimum.'px">ABC<div style="page:N">'.str_repeat('Z', 4096).'</div></div>';
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageMatches('/^The printable width cannot change at an automatic page break '
+            .'after the second sheet\. Force a page break or change the page name\.$/D');
+        Pdf::html($html);
+    }
+
     public function testCoverTrialsPreserveABlockFitErrorInANamedSection(): void
     {
         $html = '<style>@page { size:20px 40px; margin:0 } @page :first { width:10px }'

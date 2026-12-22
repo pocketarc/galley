@@ -101,6 +101,47 @@ final class BreakPlanTest extends TestCase
         self::assertLessThanOrEqual(6, count($tree));
     }
 
+    #[TestWith([200])]
+    #[TestWith([1600])]
+    public function testPreferredSearchSkipsFailedCutsBeforeTwoConsecutiveTallBlocks(int $n): void
+    {
+        $height = 3 * $n;
+        $block = $height + 1;
+        $rows = [$block, ...array_fill(0, 4 * $n, 3), $block, $block];
+        $plan = new BreakPlan($this->avoidedRows($rows), 3, 0, null);
+
+        self::assertNull($plan->choose(range($n, 1), $n, $height, 2 * $height));
+        $previousCuts = (new ReflectionProperty($plan, 'previousCuts'))->getValue($plan);
+        $longest = 0;
+        foreach ($previousCuts[2][0] as $links) {
+            foreach ($links as $failedRow => $previous) {
+                $longest = max($longest, $failedRow - $previous);
+            }
+        }
+        self::assertGreaterThanOrEqual(intdiv($n, 2), $longest);
+    }
+
+    public function testPreferredSearchStopsAtAFailedZeroPenaltyCutEvenWhenAnEarlierCutFits(): void
+    {
+        $plan = new BreakPlan($this->avoidedRows(array_fill(0, 7, 3), zeroPenaltyAt: 3), 3, 0, 1);
+
+        self::assertSame(1, $plan->choose([1], 1, 9, 12));
+        $fits = (new ReflectionProperty($plan, 'fits'))->getValue($plan);
+        self::assertFalse($fits[1][0][0][4]);
+        self::assertFalse($fits[1][0][0][3]);
+        self::assertArrayNotHasKey(2, $fits[1][0][0]);
+        self::assertFalse($fits[1][0][1][1]);
+        self::assertTrue($fits[1][1][0][2]);
+    }
+
+    private function avoidedRows(array $heights, ?int $zeroPenaltyAt = null): Generator
+    {
+        foreach ($this->rows([], [], $heights) as $index => $row) {
+            $row->avoidInsideDepth = $index === $zeroPenaltyAt ? 0 : 1;
+            yield $row;
+        }
+    }
+
     private function nestedAvoidance(int $n): Generator
     {
         $paper = new Paper();

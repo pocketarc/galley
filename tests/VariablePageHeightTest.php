@@ -134,6 +134,13 @@ final class VariablePageHeightTest extends TestCase
             .'<div style="page:C">X</div></div>', ['ABCDEF', 'G', 'X']);
     }
 
+    public function testCoverTrialsSupportAMinimumHeightThatStartsAfterTheCoverAndSpansSections(): void
+    {
+        $this->assertPdfPages('@page { size:20px 60px; margin:0 } @page :first { width:10px; height:40px }'
+            .'@page N:right { height:20px }',
+            'ABCD<div style="min-height:40px">Y<div style="page:N;height:40px">Z</div></div>', ['A', 'BCD', 'Y', 'Z']);
+    }
+
     public function testAMinimumHeightCanSpanSeveralSectionsAndBothSidesOfTheSheet(): void
     {
         $this->assertPdfPages('@page { size:96px 40px; margin:0 } @page B { height:160px }'
@@ -277,6 +284,73 @@ final class VariablePageHeightTest extends TestCase
         ], array_map(static fn (array $items) => array_column($items, 'text'), $pages));
         self::assertGreaterThanOrEqual(2, CountedLayoutText::$released);
         self::assertLessThanOrEqual(20 * 2, CountedLayoutText::$released);
+    }
+
+    #[TestWith([100, 61, 30])]
+    #[TestWith([800, 481, 240])]
+    public function testCoverCutsNeedFewPassesWithAMinimumHeightAcrossPageNames(
+        int $n,
+        int $coverLines,
+        int $leftLines,
+    ): void {
+        $coverHeight = 20 * $n;
+        $leftHeight = 6 * $n;
+        $html = '<style>@page { size:20px '.$leftHeight.'px; margin:0 }'
+            .'@page :right { height:'.(3 * $n).'px } @page :first { width:10px; height:'.$coverHeight.'px }</style>'
+            .'<div style="min-height:'.$coverHeight.'px">'.str_repeat('Z', intdiv(6 * $n, 5) + 2)
+            .'<div style="height:'.$leftHeight.'px">X</div><div style="page:N">Y</div></div>';
+        $flow = Flow::read($html, new Paper());
+        $document = (new ReflectionProperty($flow, 'document'))->getValue($flow);
+        $document->registerNodeClass(Text::class, CountedLayoutText::class);
+        CountedLayoutText::$released = 0;
+
+        $pages = iterator_to_array(TextLayout::pages($flow));
+
+        self::assertSame([
+            array_fill(0, $coverLines, 'Z'),
+            array_fill(0, $leftLines, 'ZZ'),
+            ['Z'],
+            ['X'],
+            ['Y'],
+        ], array_map(static fn (array $items) => array_column($items, 'text'), $pages));
+        self::assertGreaterThanOrEqual(3, CountedLayoutText::$released);
+        self::assertLessThanOrEqual(20 * 3, CountedLayoutText::$released);
+    }
+
+    public function testALongCoverUsesBoundedMemoryWhenItsMinimumHeightSpansManyForcedSections(): void
+    {
+        $coverHeight = 9600;
+        $text = str_repeat('Z', 11_526);
+        $html = '<style>html {font-size:2px} @page {size:8px 2880px;margin:0}'
+            .' @page :right {height:1440px} @page :first {width:4px;height:'.$coverHeight.'px}</style>'
+            .'<div style="min-height:'.$coverHeight.'px">'.$text.'<div style="height:2880px">X</div>'
+            .str_repeat('<div style="page:N;break-before:page">Y</div>', 320).'</div>';
+        $flow = Flow::read($html, new Paper());
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $pages = iterator_to_array(TextLayout::pages($flow));
+        $allocated = memory_get_peak_usage() - $before;
+
+        self::assertCount(324, $pages);
+        self::assertSame($text.'X'.str_repeat('Y', 320), implode(array_column(array_merge(...$pages), 'text')));
+        self::assertLessThan(32 * 1024 * 1024, $allocated);
+    }
+
+    public function testCoverTrialsUseLittleMemoryForEachForcedSection(): void
+    {
+        $flow = Flow::read('<style>@page { size:20px 600px; margin:0 } @page :right { height:300px }'
+            .'@page :first { width:10px; height:2000px }</style><div style="min-height:2000px">'.str_repeat('Z', 122)
+            .'<div style="height:600px">X</div>'.str_repeat('<div style="page:N;break-before:page">Y</div>', 2000).'</div>',
+            new Paper());
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $pages = 0;
+        foreach (TextLayout::pages($flow) as $page) {
+            ++$pages;
+        }
+
+        self::assertSame(2004, $pages);
+        self::assertLessThan(16 * 1024 * 1024, memory_get_peak_usage() - $before);
     }
 
     #[TestWith([true, ''])]

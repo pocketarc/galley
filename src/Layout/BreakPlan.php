@@ -18,6 +18,7 @@ final class BreakPlan
     private RowHeights $heights;
     private readonly BreakPenalties $penalties;
     private array $fits = [];
+    private array $previousCuts = [];
 
     public function __construct(
         Generator $rows,
@@ -108,20 +109,20 @@ final class BreakPlan
         return $this->fits($this->offset + $cut, 1 - $this->side, $height, $followingHeight, $alternatives, $this->endSide);
     }
 
-    public function canStartAt(int $row, int $height, int $followingHeight, array $extra = []): bool
+    public function canStartAt(int $row, int $height, int $followingHeight, array $extra, ?int $endSide): bool
     {
         if ($extra !== []) {
-            return $this->withExtra($extra)->search($row, $this->side, $height, $followingHeight, true, $this->endSide);
+            return $this->withExtra($extra)->search($row, $this->side, $height, $followingHeight, true, $endSide);
         }
 
-        return $this->fits($row, $this->side, $height, $followingHeight, true, $this->endSide);
+        return $this->fits($row, $this->side, $height, $followingHeight, true, $endSide);
     }
 
     private function withExtra(array $extra): self
     {
         $plan = clone $this;
         $plan->heights = $this->heights->withExtra($extra);
-        $plan->fits = [];
+        $plan->fits = $plan->previousCuts = [];
 
         return $plan;
     }
@@ -212,7 +213,7 @@ final class BreakPlan
         $heights = [$side => $height, 1 - $side => $followingHeight];
         // A suspended generator per sheet can exhaust memory before the PDF writer checks the page limit.
         $stack = [];
-        $previousCut = [];
+        $previousCut = &$this->previousCuts[$endSide ?? 2][$alternatives ? 1 : 0];
         $current = $side;
         $row = $start;
         [$first, $last] = $this->heights->breakRange($start, $height, $followingHeight);
@@ -240,14 +241,12 @@ final class BreakPlan
                     $fits = $memo[$next][$cut];
                     break;
                 }
+                $earlier = $previousCut[$next][$cut] ?? $this->penalties->before($cut);
+                $last = $previousCut[$next][$cut] = $previousCut[$next][$earlier] ?? $earlier;
+                continue 2;
             }
 
             $memo[$current][$row] = $fits;
-            // Only exhaustive searches rule out an entire range of breaks.
-            // A preferred break can end the search early.
-            if ($alternatives && !$fits) {
-                $previousCut[$current][$row] = $previousCut[$current][$row - 1] ?? $row - 1;
-            }
             if ($stack === []) {
                 return $fits;
             }
