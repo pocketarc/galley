@@ -7,6 +7,7 @@ namespace PocketArc\Galley\Tests;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
@@ -18,9 +19,11 @@ final class PageGeometryTest extends TestCase
     {
         $pdf = $this->upstream('page-context-inherits-from-root-'.$name);
         self::assertStringContainsString('/MediaBox [0 0 300.00 150.00]', $pdf);
-        self::assertStringContainsString('/Type /Pages /Count 2 ', $pdf);
-        self::assertSame(2, substr_count($pdf, "0.000000 0.501961 0.000000 rg\n".$rectangle.' re f'));
-        self::assertStringNotContainsString(' Tj', $pdf);
+        foreach ($this->twoPageStreams($pdf) as $stream) {
+            self::assertSame(1, substr_count($stream, ' re f'));
+            self::assertStringContainsString("0.000000 0.501961 0.000000 rg\n".$rectangle.' re f', $stream);
+            self::assertStringNotContainsString(' Tj', $stream);
+        }
     }
 
     public static function rootCases(): iterable
@@ -38,11 +41,10 @@ final class PageGeometryTest extends TestCase
         foreach (['013-print', '014-print', '013-print-ref', '014-print-ref'] as $name) {
             $pdf = $this->upstream('page-size-'.$name);
             self::assertStringContainsString('/MediaBox [0 0 225.00 300.00]', $pdf);
-            preg_match_all('/^stream\n(.*?)endstream$/ms', $pdf, $streams);
-            self::assertCount(2, $streams[1]);
-            self::assertStringContainsString('37.50 37.50 150.00 225.00 re f', $streams[1][0]);
-            self::assertStringNotContainsString(' re f', $streams[1][1]);
-            foreach ($streams[1] as $index => $stream) {
+            $streams = $this->twoPageStreams($pdf);
+            self::assertStringContainsString('37.50 37.50 150.00 225.00 re f', $streams[0]);
+            self::assertStringNotContainsString(' re f', $streams[1]);
+            foreach ($streams as $index => $stream) {
                 self::assertStringContainsString('37.50 252.00 Tm', $stream);
                 preg_match_all('/<([0-9a-f]*)> Tj/', $stream, $lines);
                 self::assertSame($index === 0
@@ -62,12 +64,33 @@ final class PageGeometryTest extends TestCase
         self::assertSame([10, 20, 30, 40], [$paper->marginTopPx, $paper->marginRightPx,
             $paper->marginBottomPx, $paper->marginLeftPx]);
         self::assertSame([48, 40], [$paper->printableWidthPx, $paper->printableHeightPx]);
-        self::assertStringContainsString('/Type /Pages /Count 2 ', $pdf->output());
-        self::assertSame(3, substr_count($pdf->output(), '30.00 22.50 36.00 30.00 re f'));
-        self::assertStringContainsString("0.000000 0.000000 1.000000 rg\n30.00 37.50 36.00 15.00 re f", $pdf->output());
-        self::assertStringContainsString('30.00 42.00 Tm <3132333435>', $pdf->output());
-        self::assertStringContainsString('30.00 27.00 Tm <3637383930>', $pdf->output());
-        self::assertStringContainsString('30.00 42.00 Tm <31>', $pdf->output());
+        [$first, $second] = $this->twoPageStreams($pdf->output());
+        foreach ([$first, $second] as $stream) {
+            self::assertSame(2, substr_count($stream, ' re f'));
+            self::assertStringContainsString("1.000000 0.000000 0.000000 rg\n30.00 22.50 36.00 30.00 re f", $stream);
+        }
+        self::assertStringContainsString("0.000000 0.000000 1.000000 rg\n30.00 22.50 36.00 30.00 re f", $first);
+        self::assertStringContainsString("0.000000 0.000000 1.000000 rg\n30.00 37.50 36.00 15.00 re f", $second);
+        self::assertStringContainsString('30.00 42.00 Tm <3132333435>', $first);
+        self::assertStringContainsString('30.00 27.00 Tm <3637383930>', $first);
+        self::assertStringContainsString('30.00 42.00 Tm <31>', $second);
+    }
+
+    public function testSharedLengthsDiscardInsignificantZerosDuringParsing(): void
+    {
+        $zeros = str_repeat('0', 5000);
+        $text = str_repeat('<p>Test</p>', 500);
+        $expected = Pdf::html('<style>p { width: 100px }</style>'.$text)->output();
+        foreach (['100px' => '100.'.$zeros.'px', '6.25em' => '6.25'.$zeros.'em'] as $short => $long) {
+            self::assertEquals(Length::parse($short), Length::parse($long));
+            self::assertSame($expected, Pdf::html('<style>p { width: '.$long.' }</style>'.$text)->output());
+        }
+    }
+
+    public function testSharedPercentageUsesTheCorrectBasisOnEachSide(): void
+    {
+        $html = '<style>@page { size: 400px 200px; margin: 12.5% }</style>Text';
+        self::assertEquals(new Paper(400, 200, 0, 25, 50, 25, 50), Pdf::html($html)->paper);
     }
 
     public function testEachMarginCascadesIndependentlyBeforeResolvingItsPercentage(): void
@@ -183,6 +206,15 @@ final class PageGeometryTest extends TestCase
         yield ['p { height: .1vh }'];
         yield ['p { padding-left: 0.1000000000000001em }'];
         yield ['p { width: 999999999999999999999vw }'];
+    }
+
+    private function twoPageStreams(string $pdf): array
+    {
+        self::assertStringContainsString('/Type /Pages /Count 2 ', $pdf);
+        preg_match_all('/^stream\n(.*?)endstream$/ms', $pdf, $streams);
+        self::assertCount(2, $streams[1]);
+
+        return $streams[1];
     }
 
     private function upstream(string $name): string
