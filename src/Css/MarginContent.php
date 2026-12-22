@@ -8,9 +8,6 @@ use InvalidArgumentException;
 
 final readonly class MarginContent
 {
-    private const int PAGE = 0;
-    private const int PAGES = 1;
-
     private function __construct(private array $parts) {}
 
     public static function parse(string $value, array $strings): ?self
@@ -25,12 +22,14 @@ final readonly class MarginContent
         while ($offset < strlen($value)) {
             if (preg_match('/\x1f(\d+)\x1f\s*/A', $value, $token, 0, $offset)) {
                 $literal .= $strings[$token[1]];
-            } elseif (preg_match('/(?i:counter)\(\s*(pages?)\s*(?:,\s*(?i:decimal)\s*)?\)\s*/A', $value, $token, 0, $offset)) {
+            } elseif (preg_match('/(?i:counter)\(\s*(pages?)\s*(?:,\s*([a-zA-Z-]+)\s*)?\)\s*/A', $value, $token, 0, $offset)) {
                 if ($literal !== '') {
                     $parts[] = preg_replace('/\s+/', ' ', $literal);
                     $literal = '';
                 }
-                $parts[] = $token[1] === 'page' ? self::PAGE : self::PAGES;
+                $style = CounterStyle::parse($token[2] ?? 'decimal')
+                    ?? throw new InvalidArgumentException('Galley does not support this content in a page margin box.');
+                $parts[] = [$token[1], $style];
             } else {
                 throw new InvalidArgumentException('Galley does not support this content in a page margin box.');
             }
@@ -50,11 +49,12 @@ final readonly class MarginContent
     {
         $text = '';
         foreach ($this->parts as $part) {
-            $text .= match ($part) {
-                self::PAGE => $page,
-                self::PAGES => $pages,
-                default => $part,
-            };
+            if (is_string($part)) {
+                $text .= $part;
+            } else {
+                [$name, $style] = $part;
+                $text .= $style->format($name === 'page' ? $page : $pages);
+            }
         }
 
         return trim($text);
