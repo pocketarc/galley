@@ -29,6 +29,12 @@ final class Row
         return max($this->bottom, $this->minimumBottom);
     }
 
+    public function progress(): int
+    {
+        // Empty lines and sized empty blocks count as progress even when the byte offset stays the same.
+        return $this->line === null ? 1 : max(1, strlen($this->line->text) + ($this->line->spaceAfter ? 1 : 0));
+    }
+
     public function breakPenalty(): int
     {
         return match ($this->breakBefore) {

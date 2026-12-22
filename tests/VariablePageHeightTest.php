@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Tests;
 
+use Dom\Text;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -13,6 +14,7 @@ use PocketArc\Galley\Layout\TextLayout;
 use PocketArc\Galley\Layout\TextLine;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
+use ReflectionProperty;
 
 final class VariablePageHeightTest extends TestCase
 {
@@ -81,6 +83,14 @@ final class VariablePageHeightTest extends TestCase
             .'@page C:right { height:40px } @page C:left { height:60px }',
             'A<div style="min-height:80px">1234567890<div style="page:C">X</div></div>',
             ['A', '1234567890', 'X']);
+    }
+
+    public function testAnAvoidedBlockSplitsOnTheCoverToMeetTheMinimumHeightAcrossSections(): void
+    {
+        $this->assertPdfPages('@page { size:96px 120px; margin:0 } @page :first { width:10px }'
+            .'@page C:right { height:20px } @page C:left { height:40px }',
+            '<div style="min-height:120px">A<div style="break-inside:avoid">BCDEFG</div>'
+            .'<div style="page:C">X</div></div>', ['ABCDEF', 'G', 'X']);
     }
 
     public function testAMinimumHeightCanSpanSeveralSectionsAndBothSidesOfTheSheet(): void
@@ -153,6 +163,35 @@ final class VariablePageHeightTest extends TestCase
         self::assertSame([
             ['A'], ['H'], ['B', 'C'], ['D'], ['X'],
         ], array_map(static fn (array $items) => array_column($items, 'text'), $pages));
+    }
+
+    #[TestWith([true, ''])]
+    #[TestWith([false, ''])]
+    #[TestWith([true, 'min-height:1px'])]
+    #[TestWith([true, 'min-height:18000px'])]
+    public function testATallNarrowCoverNeedsFewPassesToStartNotesOnTheLeft(bool $explicitBreaks, string $style): void
+    {
+        $linesPerPage = 900;
+        $body = $explicitBreaks ? str_repeat('A<br>', $linesPerPage + 1).'B' : str_repeat('A', 10 * $linesPerPage + 5).'B';
+        $html = '<style>@page { size:96px '.(20 * $linesPerPage).'px; margin:0 }'
+            .'@page :first { width:48px } @page Notes:right { height:20px }</style>'
+            .'<div style="'.$style.'">'.$body.'<div style="page:Notes;height:40px">X</div></div>';
+        $flow = Flow::read($html, new Paper());
+        $document = (new ReflectionProperty($flow, 'document'))->getValue($flow);
+        $document->registerNodeClass(Text::class, CountedLayoutText::class);
+        CountedLayoutText::$released = 0;
+
+        $pages = iterator_to_array(TextLayout::pages($flow));
+
+        self::assertSame([
+            [$explicitBreaks ? 'A' : 'AAAAA'],
+            array_fill(0, $linesPerPage, $explicitBreaks ? 'A' : 'AAAAAAAAAA'),
+            ['B'],
+            ['X'],
+        ], array_map(static fn (array $items) => array_column($items, 'text'), $pages));
+        $nodes = $explicitBreaks ? $linesPerPage + 3 : 2;
+        self::assertGreaterThanOrEqual($nodes, CountedLayoutText::$released);
+        self::assertLessThanOrEqual(20 * $nodes, CountedLayoutText::$released);
     }
 
     #[TestWith(['A<br>H<br>B<br>'])]
@@ -439,6 +478,16 @@ final class VariablePageHeightTest extends TestCase
         $this->pages('A<br>B<br>C<br>D<div style="height:41px">E<br>F</div>');
     }
 
+    #[TestWith([''])]
+    #[TestWith(['@page :first { width:48px }'])]
+    public function testACoverBreakCannotMoveOneLineJustToSkipTheShortSheet(string $cover): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('does not fit in the printable area');
+        $this->pages('A<br>B<div style="height:60px">X</div>', $cover,
+            '@page { size:96px 60px; margin:0 } @page :left { height:20px }');
+    }
+
     public function testOneParagraphRewrapsAfterTheCoverAndFollowsAlternatingHeights(): void
     {
         $pages = $this->pages('<p>12345ABCDEFGHIJabcdefghijKLMNOPQRSTklmnopqrst0123456789UVWXYZabcdZ</p>',
@@ -485,5 +534,15 @@ final class VariablePageHeightTest extends TestCase
         }
 
         return $lines;
+    }
+}
+
+final class CountedLayoutText extends Text
+{
+    public static int $released = 0;
+
+    public function __destruct()
+    {
+        ++self::$released;
     }
 }

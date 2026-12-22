@@ -12,6 +12,7 @@ use PocketArc\Galley\Html\Block;
 use PocketArc\Galley\Html\BreakType;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Paper;
+use PocketArc\Galley\PdfWriter;
 
 final class TextLayout
 {
@@ -106,6 +107,10 @@ final class TextLayout
                     }
                 }
                 $used = $this->previousRow->bottom - $top + $added;
+                $available = PdfWriter::MAX_PAGES - count($this->forcedSheets);
+                if ($used > $available * max($this->paper->printableHeightPx, $next)) {
+                    return [[], []];
+                }
                 foreach ($remaining as $index => $minimum) {
                     $remaining[$index] = max(0, $minimum - $used);
                 }
@@ -131,11 +136,11 @@ final class TextLayout
 
     private function groups(?SectionPlan $sections, bool $trial = false): Generator
     {
-        $resume = $this->resumeAfter === 0 ? function (int $count, bool $trial) use ($sections): Generator {
-            $layout = new self($this->font, $this->flow, $count);
+        if ($this->resumeAfter > 0 && $sections?->hasCoverMinimum) {
             // Rewrapping the cover text can change each block's remaining minimum height.
-            return $layout->groups($sections?->hasCoverMinimum ? $layout->planSections() : $sections, $trial);
-        } : null;
+            $sections = $this->planSections();
+        }
+        $resume = $this->resumeAfter === 0 ? $this->continuations(...) : null;
         $nextPaper = fn (string $name, int $offset): Paper => $this->paperFor($name, $this->sheetIndex + $offset);
         $probe = clone $this;
         $preview = $probe->rows();
@@ -147,6 +152,72 @@ final class TextLayout
             yield $rows;
             ++$this->sheetIndex;
         }
+    }
+
+    private function continuations(array $page, array $cuts, Paper $next, ?SectionPlan $sections): Generator
+    {
+        $trial = count($cuts) > 1;
+        $first = min($cuts);
+        $matches = [];
+        $tooLate = count($page) + 1;
+        $measured = $sections;
+        $following = Paginator::followingHeight($this->paperFor(...), $this->pageName, $next);
+        foreach ($cuts as $index => $cut) {
+            if ($index === 1) {
+                $probe = new self($this->font, $this->flow, $first);
+                if ($sections?->hasCoverMinimum) {
+                    $measured = $probe->planSections();
+                }
+                $rows = $probe->coverRows($page, $next->printableHeightPx);
+                $plan = new BreakPlan($rows, $this->breaker->lineHeight, 1, $measured?->endSide());
+                [$matches, $tooLate] = $rows->getReturn();
+            }
+            if ($cut >= $tooLate && $measured?->endSide() === 0) {
+                continue;
+            }
+            if (isset($plan, $matches[$cut]) && ($measured?->feasible === false
+                || !$plan->canStartAt($matches[$cut], $next->printableHeightPx, $following))) {
+                continue;
+            }
+            $layout = new self($this->font, $this->flow, $cut);
+            yield $cut => $layout->groups($sections, $trial);
+        }
+    }
+
+    private function coverRows(array $page, int $height): Generator
+    {
+        $cut = $this->resumeAfter;
+        $matches = [$cut => 0];
+        $tops = [];
+        $onCover = $rewrapped = $bottom = 0;
+        $start = $page[$cut - 1]->bottom;
+        $hasMinimum = array_any($page, static fn (Row $row) => $row->minimumBottom > $start);
+        foreach ($this->rows() as $index => $row) {
+            if ($row === PageBreak::Forced) {
+                break;
+            }
+            // Equal row counts can hide different split points within a word.
+            $rewrapped += $row->progress();
+            $bottom = max($bottom, $row->requiredBottom());
+            while (isset($page[$cut]) && $onCover + $page[$cut]->progress() <= $rewrapped) {
+                $onCover += $page[$cut]->progress();
+                ++$cut;
+                if ($hasMinimum && (!isset($matches[$cut - 1]) || $row->bottom !== $page[$cut - 1]->bottom)) {
+                    continue;
+                }
+                if ($onCover === $rewrapped) {
+                    $matches[$cut] = $index + 1;
+                } elseif (!$hasMinimum) {
+                    $tops[$cut] = $row->top;
+                }
+            }
+            yield $row;
+        }
+
+        // If a section fits on the last sheet, every shorter suffix fits there too.
+        $tooLate = array_find_key($tops, static fn (int $top) => $bottom - $top <= $height);
+
+        return [$matches, $tooLate ?? count($page) + 1];
     }
 
     private function remainingRows(self $probe, Generator $rows, int $top): Generator

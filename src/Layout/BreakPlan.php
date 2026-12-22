@@ -16,6 +16,7 @@ final class BreakPlan
     private array $penaltyStarts = [];
     private array $penalties = [];
     private array $fits = [];
+    private array $lastPageStarts = [];
 
     public function __construct(
         Generator $rows,
@@ -51,7 +52,7 @@ final class BreakPlan
         $plan = $this;
         if ($extra !== []) {
             $plan = clone $this;
-            $plan->fits = [];
+            $plan->fits = $plan->lastPageStarts = [];
             foreach ($extra as $row => $space) {
                 $plan->heights[$row] = ($this->heights[$row] ?? $this->lineHeight) + $space;
             }
@@ -78,7 +79,9 @@ final class BreakPlan
                 }
                 $fallback ??= $cut;
                 // A second break could leave the moved lines alone on the next page.
-                $breaks = self::candidates($this->breaks($this->offset + $cut, $height, $followingHeight), false);
+                $start = $this->offset + $cut;
+                [$first, $last] = $this->breakRange($start, $height, $followingHeight);
+                $breaks = self::candidates($this->breaks($first, $last), false);
                 if ($breaks[0] > $this->offset + $boundary) {
                     return $cut;
                 }
@@ -100,6 +103,11 @@ final class BreakPlan
         $side = $cut === 0 ? $this->side : 1 - $this->side;
 
         return $this->fits($this->offset + $cut, $side, $height, $followingHeight, $alternatives, $this->endSide);
+    }
+
+    public function canStartAt(int $row, int $height, int $followingHeight): bool
+    {
+        return $this->fits($row, $this->side, $height, $followingHeight, true, $this->endSide);
     }
 
     private function measure(Generator $rows): void
@@ -138,47 +146,66 @@ final class BreakPlan
         // The first page can have its own size. On subsequent pages, only the
         // starting row and the page side determine which rows fit.
         $memo = &$this->fits[$endSide ?? 2][$alternatives ? 1 : 0];
+        if (isset($memo[$side][$start])) {
+            return $memo[$side][$start];
+        }
         $heights = [$side => $height, 1 - $side => $followingHeight];
-        $stack = [$start => null];
+        // A suspended generator per sheet can exhaust memory before the PDF writer checks the page limit.
+        $stack = [];
         $current = $side;
-        while ($stack !== []) {
-            $row = array_key_last($stack);
+        $row = $start;
+        [$first, $last] = $this->breakRange($start, $height, $followingHeight);
+        while (true) {
             $next = 1 - $current;
-            if (!isset($memo[$current][$row])) {
-                $cuts = $stack[$row] ??= $this->breaks($row, $heights[$current], $heights[$next]);
-                $cut = $cuts->key();
-                if ($cut === null) {
-                    $memo[$current][$row] = false;
-                } elseif ($cut === $this->count) {
-                    $memo[$current][$row] = $endSide === null || $current === $endSide;
-                } elseif (!isset($memo[$next][$cut])) {
-                    $stack[$cut] = null;
+            $fits = false;
+            foreach ($this->breaks($first, $last) as $cut => $penalty) {
+                if ($cut === $this->count) {
+                    $fits = $endSide === null || $current === $endSide;
+                    break;
+                }
+                if (!isset($memo[$next][$cut])) {
+                    $stack[$row] = $first;
+                    $row = $cut;
                     $current = $next;
-                    continue;
-                } elseif ($memo[$next][$cut]) {
-                    $memo[$current][$row] = true;
-                } elseif (!$alternatives && $cuts->current() === 0) {
-                    $memo[$current][$row] = false;
-                } else {
-                    $cuts->next();
-                    continue;
+                    [$first, $last] = $this->breakRange($row, $heights[$current], $heights[1 - $current]);
+                    continue 2;
+                }
+                if ($memo[$next][$cut] || (!$alternatives && $penalty === 0)) {
+                    $fits = $memo[$next][$cut];
+                    break;
                 }
             }
 
+            $memo[$current][$row] = $fits;
+            if ($stack === []) {
+                return $fits;
+            }
+            $last = $row;
+            $row = array_key_last($stack);
+            $first = $stack[$row];
             unset($stack[$row]);
             $current = $next;
         }
-
-        return $memo[$side][$start];
     }
 
-    private function breaks(int $start, int $height, int $followingHeight): Generator
+    private function breakRange(int $start, int $height, int $followingHeight): array
     {
+        if ($this->heights === [] && $this->minimums === []) {
+            $end = $start + intdiv($height, $this->lineHeight);
+            if ($end >= $this->count) {
+                return [$this->count, $this->count];
+            }
+            return [max($start + 1, $end + 1 - intdiv($followingHeight, $this->lineHeight)), $end];
+        }
+        // If a section fits on the last sheet, every shorter suffix fits there too.
+        if ($start >= ($this->lastPageStarts[$height] ?? $this->count)) {
+            return [$this->count, $this->count];
+        }
         $used = 0;
         for ($end = $start; ; ++$end) {
             if ($end >= $this->count) {
-                yield $this->count => 0;
-                return;
+                $this->lastPageStarts[$height] = $start;
+                return [$this->count, $this->count];
             }
             $size = $this->heights[$end] ?? $this->lineHeight;
             $required = max($this->minimums[$end] ?? 0, $size);
@@ -188,6 +215,21 @@ final class BreakPlan
             $used += $size;
         }
 
+        $first = $end + 1;
+        while ($first > $start + 1 && $required <= $followingHeight) {
+            --$first;
+            $required += $this->heights[$first - 1] ?? $this->lineHeight;
+        }
+
+        return [$first, $end];
+    }
+
+    private function breaks(int $first, int $end): Generator
+    {
+        if ($end === $this->count) {
+            yield $end => 0;
+            return;
+        }
         $run = 0;
         $last = count($this->penaltyStarts) - 1;
         while ($run < $last) {
@@ -198,14 +240,13 @@ final class BreakPlan
                 $last = $middle - 1;
             }
         }
-        for ($cut = $end; $cut > $start && $required <= $followingHeight; --$cut) {
+        for ($cut = $end; $cut >= $first; --$cut) {
             if ($cut < $this->penaltyStarts[$run]) {
                 --$run;
             }
             if ($this->penalties[$run] !== PHP_INT_MAX) {
                 yield $cut => $this->penalties[$run];
             }
-            $required += $this->heights[$cut - 1] ?? $this->lineHeight;
         }
     }
 }

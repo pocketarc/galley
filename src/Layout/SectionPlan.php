@@ -9,6 +9,7 @@ use Generator;
 final class SectionPlan
 {
     public readonly bool $hasCoverMinimum;
+    public readonly bool $feasible;
     private int $state = 0;
     private array $steps = [];
 
@@ -58,6 +59,7 @@ final class SectionPlan
             }
             unset($paths[$state]);
         }
+        $this->feasible = $terminal === 0 || isset($this->steps[0]);
     }
 
     public function endSide(): ?int

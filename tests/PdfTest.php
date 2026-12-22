@@ -273,6 +273,34 @@ final class PdfTest extends TestCase
         Pdf::html(str_repeat('X', 8192), new Paper(10, 20, 0));
     }
 
+    public function testRejectingANamedSectionOverThePageLimitUsesBoundedMemory(): void
+    {
+        $html = '<style>@page { size:10px 20px; margin:0 } @page B:right { height:21px }</style>'
+            .'A<div style="page:B">'.str_repeat('Z', 25000).'</div>';
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        try {
+            Pdf::html($html);
+            self::fail();
+        } catch (InvalidArgumentException $error) {
+            $allocated = memory_get_peak_usage() - $before;
+            self::assertSame('A document can have at most 8,191 pages.', $error->getMessage());
+            self::assertLessThan(32 * 1024 * 1024, $allocated);
+        }
+    }
+
+    public function testANamedSectionOverThePageLimitOnTheRightCanFitOnTheLeft(): void
+    {
+        $text = str_repeat('Z', 8192);
+        $html = '<style>@page { size:10px 40px; margin:0 } @page B:right { height:20px }'
+            .'@page B:left { size:960px 1640px }</style>ABCD<div style="page:B">'.$text.'</div>';
+        $pdf = Pdf::html($html);
+
+        self::assertSame([10, 10, 10, 960], array_column($pdf->papers, 'widthPx'));
+        preg_match_all('~<([a-f0-9]+)> Tj~', $pdf->output(), $lines);
+        self::assertSame('ABCD'.$text, hex2bin(implode('', $lines[1])));
+    }
+
     public function testExtractedTextKeepsWordBoundariesButNotBreaksInsideWords(): void
     {
         $paper = new Paper(widthPx: 48, heightPx: 40, marginPx: 0);

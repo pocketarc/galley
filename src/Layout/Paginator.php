@@ -22,6 +22,9 @@ final class Paginator
         bool $trial,
         ?SectionPlan $sections,
     ): Generator {
+        if ($trial && $sections?->hasCoverMinimum && !$sections->feasible) {
+            throw new InvalidArgumentException(self::NO_FIT);
+        }
         $page = [];
         $side = $resume === null ? 1 : 0;
         $height = null;
@@ -60,15 +63,16 @@ final class Paginator
                     .'after the second sheet. Force a page break or change the page name.');
             }
             // Wrapping on a narrower sheet can push the block's bottom border onto a later page.
-            $earliestTop = $rewrap ? 0 : $row->requiredBottom() - $next->printableHeightPx;
+            $earliestTop = $row->requiredBottom() - $next->printableHeightPx;
             $constrained = $sections?->endSide() !== null;
             $alternatives = $resume !== null || $height !== $next->printableHeightPx || $constrained;
-            $candidates = BreakPlan::candidates(self::penalties($page, $row, $earliestTop), $alternatives);
+            $candidates = BreakPlan::candidates(self::penalties($page, $row, $rewrap ? 0 : $earliestTop), $alternatives);
             if ($candidates === []) {
                 throw new InvalidArgumentException(self::NO_FIT);
             }
             if ($rewrap) {
-                [$cut, $rest] = self::rewrap($page, $candidates, $resume);
+                $continuations = $resume($page, $candidates, $next, $sections);
+                [$cut, $rest] = self::rewrap($page, $candidates, $continuations, $earliestTop);
                 yield array_slice($page, 0, $cut);
                 // On PHP 8.5, yield from can skip the current page if the generator has already started.
                 while ($rest->valid()) {
@@ -114,20 +118,22 @@ final class Paginator
         return $page;
     }
 
-    private static function rewrap(array $page, array $candidates, Closure $resume): array
+    private static function rewrap(array $page, array $candidates, Generator $continuations, int $earliestTop): array
     {
         $limit = array_find_key($page, static fn (Row $row) => $row->error !== null) ?? count($page);
         $minimum = 1;
-        foreach ($candidates as $cut) {
+        foreach ($continuations as $cut => $rest) {
             if ($cut > $limit || $cut < $minimum) {
                 continue;
             }
-            $rest = $resume($cut, count($candidates) > 1);
             try {
                 // An earlier break helps only if the moved content leaves room for new
                 // content after wrapping at the next page's width.
                 if (self::progress($rest->current()) <= self::progress(array_slice($page, $cut))) {
-                    $fallback ??= [$cut, $rest];
+                    // The first overflowing row must fit on the second sheet alongside any rows moved off the cover.
+                    if ($limit < count($page) || $page[$cut]->top >= $earliestTop) {
+                        $fallback ??= [$cut, $rest];
+                    }
                     $minimum = $cut + 1;
                     continue;
                 }
@@ -149,9 +155,7 @@ final class Paginator
     {
         $length = 0;
         foreach ($rows as $row) {
-            // Empty lines and sized empty blocks count as progress even when the byte offset stays the same.
-            $line = $row->line;
-            $length += $line === null ? 1 : max(1, strlen($line->text) + ($line->spaceAfter ? 1 : 0));
+            $length += $row->progress();
         }
 
         return $length;

@@ -18,6 +18,7 @@ final class PdfWriter
     // Acrobat limits strings to 65,535 decoded bytes (PDF Reference 1.4, Table C.1).
     private const int MAX_STRING_BYTES = 65535;
     private const int MAX_ARRAY_ITEMS = 8191;
+    public const int MAX_PAGES = self::MAX_ARRAY_ITEMS;
 
     public static function write(iterable $pages, Flow $flow, Font $font): array
     {
@@ -55,7 +56,7 @@ final class PdfWriter
             $pageIndex = count($kids);
             // PDF 1.4 Appendix C limits arrays to 8,191 elements. Both the page tree's Kids array
             // and a paragraph's K array can have one entry per page.
-            if ($pageIndex >= self::MAX_ARRAY_ITEMS) {
+            if ($pageIndex >= self::MAX_PAGES) {
                 throw new InvalidArgumentException('A document can have at most 8,191 pages.');
             }
             $pageId = count($objects) + 1;
