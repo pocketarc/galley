@@ -20,7 +20,27 @@ final readonly class LineBreaker
         112 => 500, 500, 333, 389, 278, 500, 500, 722, 500, 500, 444, 480, 200, 480, 541,
     ];
 
-    public function __construct(private Font $font, private int $sizePx) {}
+    public int $lineHeight;
+    public int $baseline;
+
+    public function __construct(private Font $font, private int $sizePx)
+    {
+        $this->lineHeight = intdiv(5 * $sizePx + 3, 4);
+        $this->baseline = intdiv(7 * $sizePx + 4, 8);
+    }
+
+    public function advance(string $text): int
+    {
+        if ($this->font === Font::Courier) {
+            return strlen($text) * self::COURIER_ADVANCE;
+        }
+        $width = 0;
+        for ($i = 0; $i < strlen($text); ++$i) {
+            $width += self::TIMES_ROMAN_WINANSI_ADVANCES[ord($text[$i])];
+        }
+
+        return $width;
+    }
 
     public function fitsCharacter(int $width): bool
     {

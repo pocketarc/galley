@@ -1,0 +1,494 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PocketArc\Galley\Tests;
+
+use Dom\HTMLDocument;
+use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Css\MarginContent;
+use PocketArc\Galley\Css\Stylesheet;
+use PocketArc\Galley\Paper;
+
+final class MarginBoxCssTest extends TestCase
+{
+    public function testPagesWithoutMarginRulesHaveNoBoxesAndIncrementByOne(): void
+    {
+        $styles = $this->styles('@page { margin: 12px }');
+
+        foreach (['', 'Report'] as $name) {
+            foreach ([false, true] as $first) {
+                self::assertSame(['increment' => 1, 'boxes' => []], $styles->marginsFor($name, $first));
+            }
+        }
+    }
+
+    public function testAllSixPositionsHaveTheirOwnDefaultAlignment(): void
+    {
+        $styles = $this->styles('@PAGE {'
+            .'@TOP-LEFT { CONTENT: "A" } @top-center { content: "B" } @top-right { content: "C" }'
+            .'@bottom-left { content: "D" } @bottom-center { content: "E" } @Bottom-Right { content: "F" }'
+            .'}');
+
+        $this->assertBoxes([
+            'top-left' => ['A', 'left', 'middle'],
+            'top-center' => ['B', 'center', 'middle'],
+            'top-right' => ['C', 'right', 'middle'],
+            'bottom-left' => ['D', 'left', 'middle'],
+            'bottom-center' => ['E', 'center', 'middle'],
+            'bottom-right' => ['F', 'right', 'middle'],
+        ], $styles);
+        self::assertTrue($styles->hasMarginBoxes);
+    }
+
+    public function testOnlyActiveGeneratedContentRequiresDeferredPdfStreams(): void
+    {
+        $styles = $this->styles('@page { margin: 20px; counter-increment: page 3;'
+            .'@top-left { content:none } @top-center { text-align:right } }'
+            .'@media screen { @page { @top-right { content:"Screen" } } }');
+        self::assertFalse($styles->hasMarginBoxes);
+        self::assertSame(3, $styles->marginsFor('', false)['increment']);
+    }
+
+    public function testOnlyBoxesWithWinningGeneratedContentAppear(): void
+    {
+        $styles = $this->styles('@page {'
+            .'@top-left { content: "Heading"; text-align: right }'
+            .'@top-center { vertical-align: bottom } @top-right {}'
+            .'@bottom-left { content: none } @bottom-center { content: normal }'
+            .'@bottom-right { content: "Footer"; vertical-align: top }'
+            .'}'
+            .'@page :first { @top-left { content: NoNe } @bottom-right { content: NORMAL } }'
+            .'@page Report { @top-left { content: "Report" } @top-center { content: "Index" } }');
+
+        $this->assertBoxes([
+            'top-left' => ['Heading', 'right', 'middle'],
+            'bottom-right' => ['Footer', 'right', 'top'],
+        ], $styles);
+        self::assertSame([], $styles->marginsFor('', true)['boxes']);
+        $this->assertBoxes([
+            'top-left' => ['Report', 'right', 'middle'],
+            'top-center' => ['Index', 'center', 'bottom'],
+        ], $styles, 'Report', true);
+    }
+
+    public function testPageDeclarationsBeforeBetweenAndAfterBoxesKeepTheirSourceOrder(): void
+    {
+        $styles = $this->styles('@page {'
+            .'size: 240px 360px; margin: 8px; margin-left: 11px !important; counter-increment: page 2;'
+            .'@top-left { content: "Old"; text-align: right; vertical-align: bottom }'
+            .'margin: 12px; counter-increment: page 3;'
+            .'@bottom-right { content: "Footer" }'
+            .'margin-top: 15px;'
+            .'@top-left { content: "New"; vertical-align: top }'
+            .'margin-bottom: 17px; counter-increment: page -4'
+            .'}');
+
+        self::assertEquals(new Paper(240, 360, 0, 15, 12, 17, 11), $styles->paperFor('', false));
+        self::assertSame(-4, $styles->marginsFor('', false)['increment']);
+        $this->assertBoxes([
+            'top-left' => ['New', 'right', 'top'],
+            'bottom-right' => ['Footer', 'right', 'middle'],
+        ], $styles);
+    }
+
+    public function testPageSizeAndMarginsCanFollowTheLastBox(): void
+    {
+        $styles = $this->styles('@page Report {'
+            .'@top-center { content: "Report" }'
+            .'size: 400px 600px; margin: 5%'
+            .'}');
+
+        self::assertEquals(new Paper(400, 600, 0, 30, 20, 30, 20), $styles->paperFor('Report', false));
+        $this->assertBoxes(['top-center' => ['Report', 'center', 'middle']], $styles, 'Report');
+    }
+
+    public function testPunctuationAndOppositeQuotesInsideStringsStayLiteral(): void
+    {
+        $styles = $this->styles(<<<'CSS'
+            @page {
+                @top-left {
+                    content: '}; @bottom-right { content: "fake"; } /*keep*/ '
+                             "It's: !important; {" ' counter(page) !important';
+                    text-align: center
+                }
+                @top-right { content: "/*" }
+                margin-top: 13px
+            }
+            @page { @bottom-center { content: "none" } }
+            CSS);
+
+        self::assertEquals(new Paper(200, 300, 0, 13, 0, 0, 0), $styles->paperFor('', false));
+        $this->assertBoxes([
+            'top-left' => [
+                '}; @bottom-right { content: "fake"; } /*keep*/ '
+                    ."It's: !important; { counter(page) !important",
+                'center',
+                'middle',
+            ],
+            'top-right' => ['/*', 'right', 'middle'],
+            'bottom-center' => ['none', 'center', 'middle'],
+        ], $styles);
+    }
+
+    public function testAnImportantMarkerInsideAStringDoesNotAffectTheCascade(): void
+    {
+        $styles = $this->styles('@page { @top-left { content: "Old !important" } }'
+            .'@page { @top-left { content: "New" } }');
+
+        $this->assertBoxes(['top-left' => ['New', 'left', 'middle']], $styles);
+    }
+
+    public function testLineBreaksCanTerminateAHexEscapeOrContinueAString(): void
+    {
+        foreach (["\n", "\r\n", "\r", "\f"] as $break) {
+            $styles = $this->styles('@page { @top-left { content: "\50'.$break.'a\\'.$break.'ge " counter(page) } }');
+            $this->assertBoxes(['top-left' => ['Page 3', 'left', 'middle']], $styles);
+        }
+    }
+
+    public function testTheInternalStringDelimiterOnlyHasMeaningOutsideComments(): void
+    {
+        $styles = $this->styles("/*\x1f*/ @page { margin:10px; @top-left { content:\"P\" } }");
+        self::assertEquals(new Paper(200, 300, 10), $styles->paperFor('', false));
+        $this->assertBoxes(['top-left' => ['P', 'left', 'middle']], $styles);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->styles("@page { @top-left { content: \"A\" \x1f0\x1f } }");
+    }
+
+    public function testCommentsSeparateTokensWithoutAddingTextOrExposingTheirContents(): void
+    {
+        $styles = $this->styles(<<<'CSS'
+            @PAGE/**/Report/**/:FiRsT {
+                COUNTER-INCREMENT/**/: page/**/+2 !/**/IMPORTANT;
+                @TOP-CENTER/**/{
+                    CONTENT: "  Chap"/* " ; } @bottom-left { */"ter   "
+                        CoUnTeR(/**/page/**/) "  /  " counter( pages ) "   " !/**/important;
+                    TEXT-ALIGN: RIGHT;
+                    VERTICAL-ALIGN: BoTtOm
+                }
+            }
+            @page Report:first {
+                counter-increment: page 8;
+                @top-center { content: "Later" }
+            }
+            CSS);
+
+        self::assertSame(2, $styles->marginsFor('Report', true)['increment']);
+        $this->assertBoxes([
+            'top-center' => ['Chapter 3 / 12', 'right', 'bottom'],
+        ], $styles, 'Report', true);
+    }
+
+    public function testContentResolvesCountersOnEveryCallAndCollapsesWhitespaceAfterJoining(): void
+    {
+        $styles = $this->styles(<<<'CSS'
+            @page {
+                @bottom-center {
+                    content: "   Page" "  " '   ' counter(page) "  of " "   " counter(pages) "   "
+                }
+                @bottom-right { content: "["counter(page)"]"counter(pages) }
+            }
+            CSS);
+
+        $boxes = $styles->marginsFor('', false)['boxes'];
+        $content = $boxes['bottom-center']['content'];
+        self::assertInstanceOf(MarginContent::class, $content);
+        self::assertSame('Page 1 of 9', $content->text(1, 9));
+        self::assertSame('Page 0 of 10', $content->text(0, 10));
+        self::assertSame('Page -12 of 345', $content->text(-12, 345));
+        self::assertSame('Page 1 of 9', $content->text(1, 9));
+        self::assertSame('[17]100', $boxes['bottom-right']['content']->text(17, 100));
+    }
+
+    public function testLongSequencesOfStringsAndCommentsPreserveTokenBoundaries(): void
+    {
+        $styles = $this->styles('@page { @top-left { content: '
+            .str_repeat('"a;}"/* { " ; */', 1024)
+            .'counter(page) } margin: 9px }');
+
+        $this->assertBoxes([
+            'top-left' => [str_repeat('a;}', 1024).'3', 'left', 'middle'],
+        ], $styles);
+        self::assertEquals(new Paper(200, 300, 9), $styles->paperFor('', false));
+    }
+
+    public function testSpecificityAndSourceOrderDecideEachPropertyIndependently(): void
+    {
+        $styles = $this->styles('@page Report:first:first { counter-increment: page -2;'
+            .'@top-left { content: "Older"; text-align: right; vertical-align: bottom } }'
+            .'@page Report:first:first { counter-increment: page 0; @top-left { content: "Newer" } }'
+            .'@page Report:first { counter-increment: page 3;'
+            .'@top-left { content: "Once"; text-align: left; vertical-align: middle } }'
+            .'@page Report { counter-increment: page 4;'
+            .'@top-left { content: "Named"; text-align: center; vertical-align: top !important } }'
+            .'@page :first:first:first { counter-increment: page 5;'
+            .'@top-left { content: "First"; text-align: right; vertical-align: bottom !important } }'
+            .'@page { counter-increment: page 6;'
+            .'@top-left { content: "Default"; text-align: left; vertical-align: middle !important } }');
+
+        $this->assertBoxes(['top-left' => ['Newer', 'right', 'top']], $styles, 'Report', true);
+        $this->assertBoxes(['top-left' => ['Named', 'center', 'top']], $styles, 'Report');
+        $this->assertBoxes(['top-left' => ['First', 'right', 'bottom']], $styles, 'report', true);
+        $this->assertBoxes(['top-left' => ['Default', 'left', 'middle']], $styles);
+        self::assertSame(0, $styles->marginsFor('Report', true)['increment']);
+        self::assertSame(4, $styles->marginsFor('Report', false)['increment']);
+        self::assertSame(5, $styles->marginsFor('report', true)['increment']);
+        self::assertSame(6, $styles->marginsFor('', false)['increment']);
+    }
+
+    public function testImportantDeclarationsBeatLaterDeclarationsAndMoreSpecificRules(): void
+    {
+        $styles = $this->styles('@page { counter-increment: page 0 !important;'
+            .'@bottom-right { content: "Fixed" !IMPORTANT; content: "Later";'
+            .'text-align: left !important; text-align: center }'
+            .'@top-left { content: none !important }'
+            .'counter-increment: page 4 }'
+            .'@page Report:first { counter-increment: page 8;'
+            .'@bottom-right { content: "Named"; text-align: right; vertical-align: top }'
+            .'@top-left { content: "Hidden" } }');
+
+        $this->assertBoxes(['bottom-right' => ['Fixed', 'left', 'middle']], $styles);
+        $this->assertBoxes(['bottom-right' => ['Fixed', 'left', 'top']], $styles, 'Report', true);
+        self::assertSame(0, $styles->marginsFor('', false)['increment']);
+        self::assertSame(0, $styles->marginsFor('Report', true)['increment']);
+    }
+
+    public function testLaterImportantDeclarationsWinAtEqualSpecificity(): void
+    {
+        $styles = $this->styles('@page { counter-increment: page 7 !important;'
+            .'@top-left { content: "Old" !important; text-align: right !important }'
+            .'@top-left { content: "New" !important; text-align: center !important }'
+            .'counter-increment: none !important }');
+
+        $this->assertBoxes(['top-left' => ['New', 'center', 'middle']], $styles);
+        self::assertSame(1, $styles->marginsFor('', false)['increment']);
+    }
+
+    public function testSelectorListsUseTheMostSpecificMatchForEachPage(): void
+    {
+        $styles = $this->styles('@page :first, Report:first, _Notes, -End2 { counter-increment: page 2;'
+            .'@bottom-center { content: "List"; vertical-align: top } }'
+            .'@page Report { counter-increment: page 3; @bottom-center { content: "Named" } }'
+            .'@page :first { counter-increment: page 4; @bottom-center { content: "First" } }'
+            .'@page auto, AUTO:first { counter-increment: page 9 !important;'
+            .'@bottom-center { content: "Auto" !important } }');
+
+        $this->assertBoxes(['bottom-center' => ['List', 'center', 'top']], $styles, 'Report', true);
+        $this->assertBoxes(['bottom-center' => ['Named', 'center', 'middle']], $styles, 'Report');
+        $this->assertBoxes(['bottom-center' => ['First', 'center', 'top']], $styles, '', true);
+        self::assertSame(2, $styles->marginsFor('Report', true)['increment']);
+        self::assertSame(3, $styles->marginsFor('Report', false)['increment']);
+        self::assertSame(4, $styles->marginsFor('', true)['increment']);
+
+        foreach (['_Notes', '-End2'] as $name) {
+            foreach ([false, true] as $first) {
+                $this->assertBoxes(['bottom-center' => ['List', 'center', 'top']], $styles, $name, $first);
+                self::assertSame(2, $styles->marginsFor($name, $first)['increment']);
+            }
+        }
+
+        self::assertSame(['increment' => 1, 'boxes' => []], $styles->marginsFor('auto', false));
+        $this->assertBoxes(['bottom-center' => ['First', 'center', 'top']], $styles, 'AUTO', true);
+        self::assertSame(4, $styles->marginsFor('AUTO', true)['increment']);
+    }
+
+    public function testActiveMediaParticipateInSourceOrderAndInactiveMediaHaveNoEffect(): void
+    {
+        $styles = $this->styles('@page { counter-increment: page 2; @top-left { content: "Base" } }'
+            .'@media print { @page { counter-increment: page 3;'
+            .'@top-left { content: "Print"; text-align: right } } }'
+            .'@media (width: 200px) { @media print { @page { counter-increment: page 4;'
+            .'@top-left { content: "Matched"; vertical-align: bottom } } } }'
+            .'@page { @top-left { text-align: center } }'
+            .'@media (width: 201px) { @page { counter-increment: page 5 !important;'
+            .'@top-left { content: "Wrong width" !important } } }'
+            .'@media screen { @page Report:first { counter-increment: page 6 !important;'
+            .'@top-left { content: none !important } @bottom-right { content: "Screen" } } }');
+
+        $this->assertBoxes(['top-left' => ['Matched', 'center', 'bottom']], $styles);
+        $this->assertBoxes(['top-left' => ['Matched', 'center', 'bottom']], $styles, 'Report', true);
+        self::assertSame(4, $styles->marginsFor('', false)['increment']);
+        self::assertSame(4, $styles->marginsFor('Report', true)['increment']);
+    }
+
+    public function testGeneratedContentAndIncrementsDoNotDistinguishCachedPapers(): void
+    {
+        $styles = $this->styles('@page { margin: 5px; @top-right { content: "Every" } }'
+            .'@page Report:first { @top-right { content: "First" } }'
+            .'@page Count:first { counter-increment: page 0 }'
+            .'@page Notes { counter-increment: page -1; @bottom-left { content: "Notes" } }'
+            .'@page Cover:first { margin-top: 10px; @top-right { content: none } }');
+
+        $paper = $styles->paperFor('', false);
+        foreach (['', 'Report', 'Count', 'Notes', 'Unknown'] as $name) {
+            self::assertFalse($styles->hasFirstPageRules($name));
+            self::assertSame($paper, $styles->paperFor($name, false));
+            self::assertSame($paper, $styles->paperFor($name, true));
+        }
+
+        $this->assertBoxes(['top-right' => ['First', 'right', 'middle']], $styles, 'Report', true);
+        $this->assertBoxes(['top-right' => ['Every', 'right', 'middle']], $styles, 'Report');
+        self::assertSame(0, $styles->marginsFor('Count', true)['increment']);
+        self::assertSame(1, $styles->marginsFor('Count', false)['increment']);
+        self::assertSame(-1, $styles->marginsFor('Notes', false)['increment']);
+        self::assertTrue($styles->hasFirstPageRules('Cover'));
+        self::assertSame($paper, $styles->paperFor('Cover', false));
+        self::assertEquals(new Paper(200, 300, 0, 10, 5, 5, 5), $styles->paperFor('Cover', true));
+        self::assertSame([], $styles->marginsFor('Cover', true)['boxes']);
+    }
+
+    public function testGenericFirstContentDoesNotCreateAFirstPagePaper(): void
+    {
+        $styles = $this->styles('@page { counter-increment: page 3 }'
+            .'@page :first { counter-increment: none; @top-center { content: "Title" } }');
+
+        foreach (['', 'Report'] as $name) {
+            self::assertFalse($styles->hasFirstPageRules($name));
+            self::assertSame($styles->paperFor($name, false), $styles->paperFor($name, true));
+            self::assertSame(1, $styles->marginsFor($name, true)['increment']);
+            self::assertSame(['increment' => 3, 'boxes' => []], $styles->marginsFor($name, false));
+            $this->assertBoxes(['top-center' => ['Title', 'center', 'middle']], $styles, $name, true);
+        }
+    }
+
+    #[DataProvider('increments')]
+    public function testExplicitIncrementsOverrideThePreviousValue(string $value, int $expected): void
+    {
+        $styles = $this->styles('@page { counter-increment: page 7 }'
+            .'@page Report { counter-increment: '.$value.' }');
+
+        self::assertSame(7, $styles->marginsFor('', false)['increment']);
+        self::assertSame($expected, $styles->marginsFor('Report', false)['increment']);
+        self::assertSame($expected, $styles->marginsFor('Report', true)['increment']);
+    }
+
+    public static function increments(): iterable
+    {
+        yield ['page', 1];
+        yield ['none', 1];
+        yield ['NoNe', 1];
+        yield ['page 0', 0];
+        yield ['page -0', 0];
+        yield ['page +12', 12];
+        yield ['page+2', 2];
+        yield ['page -23', -23];
+        yield ['page 00017', 17];
+        yield ["page\t\n+3", 3];
+        yield ['page/**/-5', -5];
+        yield ['page 2147483647', 2147483647];
+        yield ['page -2147483648', -2147483648];
+    }
+
+    #[DataProvider('invalidRules')]
+    public function testInvalidRulesFailEvenInInactiveMedia(string $rule): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->styles($rule);
+    }
+
+    public static function invalidRules(): iterable
+    {
+        foreach (self::unsupportedRules() as $rule) {
+            yield [$rule];
+            yield ['@media screen { '.$rule.' }'];
+        }
+    }
+
+    private static function unsupportedRules(): iterable
+    {
+        foreach ([
+            '', 'PAGE', 'Page', 'pages', 'chapter', 'chapter 2', 'none 2', 'none page',
+            'page none', 'page 1.5', 'page 1e2', 'page + 1', 'page -', 'page +',
+            'page --2', 'page 2px', 'page 1 2', 'page 1 page 2', 'page 1 chapter',
+            'page 2/**/3', 'pa/**/ge 1', 'page +/**/2', 'page1', 'page-2',
+            'page -2147483649', 'page 2147483648',
+            'page 999999999999999999999999999999999999',
+            'page -999999999999999999999999999999999999',
+        ] as $value) {
+            yield '@page { counter-increment: '.$value.' }';
+        }
+
+        foreach ([
+            '', 'title', '123', 'normal "Text"', 'none counter(page)', 'no/**/ne',
+            'url("image.png")', 'attr(title)', 'var(--title)', 'counters(page, ".")',
+            'counter(Page)', 'counter(PAGES)', 'counter(chapter)', 'counter("page")',
+            'counter()', 'counter(page,)', 'counter(page, upper-roman)', 'counter(page pages)',
+            'counter(page', 'counter(page))', 'counter (page)', 'counter/**/(page)',
+            'count/**/er(page)', 'counter(p/**/age)', 'counter(page) junk',
+            '"A", "B"', '"A" + "B"', '"A" !im/**/portant', '"A" !important !important',
+            '"café"', "\"A\x01B\"", "\"A\x7fB\"", "\"A\nB\"", '"unterminated', "'unterminated",
+            '"\0"', '"\7f"', '"\80"', '"\0000e9"', '"\110000"', "\"\x1f0\x1f\"",
+        ] as $value) {
+            yield '@page { @top-left { content: '.$value.' } }';
+        }
+
+        foreach ([
+            'text-align: justify', 'text-align: middle', 'text-align: le/**/ft',
+            'vertical-align: center', 'vertical-align: baseline', 'vertical-align: 2px',
+            'margin: 0', 'padding: 1px', 'color: red', 'font-size: 12px',
+            'size: 200px', 'page: Report', 'counter-increment: page', 'counter-reset: page',
+            'content "Missing colon"', 'content: "A" text-align: right',
+        ] as $declaration) {
+            yield '@page { @top-left { '.$declaration.' } }';
+        }
+
+        foreach ([
+            '@top-left-corner', '@bottom-right-corner', '@left-middle', '@right-top',
+            '@unknown', '@top-left extra', '@top-left:first', '@top-le/**/ft',
+        ] as $selector) {
+            yield '@page { '.$selector.' { content: "Text" } }';
+        }
+
+        yield '@page { counter-reset: page 2 }';
+        yield '@page { counter-set: page 2 }';
+        yield '@page { content: "Text" }';
+        yield '@page { text-align: center }';
+        yield '@page { vertical-align: middle }';
+        yield '@page { display: none; @top-left { content: "Text" } }';
+        yield '@page { @top-left { content: "Text" } display: none }';
+        yield '@page { @top-left { content: "Text" } margin: invalid }';
+        yield '@page { margin: 5px @top-left { content: "Text" } }';
+        yield '@page { @top-left; }';
+        yield '@page { @top-left { @bottom-right { content: "Nested" } } }';
+        yield '@page { @top-left { content: "Text"; @unknown {} } }';
+        yield '@page { @media print { @top-left { content: "Nested" } } }';
+        yield '@page { @page Report { @top-left { content: "Nested" } } }';
+        yield '@page { p { content: "Text" } }';
+        yield '@top-left { content: "Outside" }';
+        yield 'p { counter-increment: page }';
+        yield '@page Report :first { @top-left { content: "Text" } }';
+        yield '@page Report, :left { @top-left { content: "Text" } }';
+        yield '@page A/**/B { @top-left { content: "Text" } }';
+        yield '@page { @top-left { content: "Text" }';
+        yield '@page { @top-left { content: "Text"';
+        yield '@page { @top-left { content: "Text" /* unterminated } }';
+    }
+
+    private function assertBoxes(array $expected, Stylesheet $styles, string $name = '', bool $first = false): void
+    {
+        $boxes = $styles->marginsFor($name, $first)['boxes'];
+        self::assertCount(count($expected), $boxes);
+
+        foreach ($expected as $position => [$text, $horizontal, $vertical]) {
+            self::assertArrayHasKey($position, $boxes);
+            $box = $boxes[$position];
+            self::assertIsArray($box);
+            self::assertEqualsCanonicalizing(['content', 'text-align', 'vertical-align'], array_keys($box));
+            self::assertInstanceOf(MarginContent::class, $box['content']);
+            self::assertSame($text, $box['content']->text(3, 12), $position);
+            self::assertSame($horizontal, $box['text-align'], $position);
+            self::assertSame($vertical, $box['vertical-align'], $position);
+        }
+    }
+
+    private function styles(string $css): Stylesheet
+    {
+        $document = HTMLDocument::createFromString('<!doctype html><style>'.$css.'</style>', overrideEncoding: 'UTF-8');
+
+        return new Stylesheet($document, new Paper(200, 300, 0));
+    }
+}

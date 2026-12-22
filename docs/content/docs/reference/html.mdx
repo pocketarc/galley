@@ -7,6 +7,7 @@ sources:
   - proof/Reftest.php
   - src/Css/Stylesheet.php
   - src/Css/Declarations.php
+  - src/Css/MarginContent.php
   - src/Css/Length.php
   - src/Css/MediaMatch.php
   - src/Css/PageBreak.php
@@ -15,16 +16,21 @@ sources:
   - src/Html/Markup.php
   - src/Html/Flow.php
   - src/Layout/LineBreaker.php
+  - src/Layout/MarginLayout.php
+  - src/Layout/TextLine.php
   - src/Layout/TextLayout.php
   - src/Layout/Row.php
   - src/Layout/Paginator.php
   - src/Layout/BlockBox.php
+  - src/Layout/BlockWidth.php
   - src/Layout/Rectangle.php
   - src/Paper.php
   - src/Pdf.php
   - src/PdfWriter.php
   - tests/CssTest.php
   - tests/FirstPageTest.php
+  - tests/MarginBoxCssTest.php
+  - tests/MarginBoxTest.php
   - tests/NamedPageCssTest.php
   - tests/NamedPageTest.php
   - tests/PageGeometryTest.php
@@ -35,7 +41,7 @@ sources:
 
 ## Text
 
-Galley parses the input as UTF-8. Printable page text is limited to ASCII from space through `~` (U+0020 to U+007E). The limit applies **after** HTML character references expand. `&amp;` prints `&`, but `&eacute;` and `&nbsp;` produce characters outside the range.
+Galley parses the input as UTF-8. Printable page text is limited to ASCII from space through `~` (U+0020 to U+007E). In body text the limit applies **after** HTML character references expand. `&amp;` prints `&`, but `&eacute;` and `&nbsp;` produce characters outside the range.
 
 Spaces, tabs, line feeds, carriage returns and form feeds collapse to a single space within a line of text. Leading and trailing whitespace around a block or explicit line break disappears. Use `<br>` for a line break. Two consecutive `<br>` elements between words leave a blank line.
 
@@ -43,7 +49,7 @@ A line of page text can exceed 65,535 bytes. Galley splits longer lines across m
 
 Galley groups consecutive lines between block boundaries under one PDF paragraph tag. Wrapping, `<span>` and `<br>` keep the same tag. For example, `<div>A<br>B</div><p>C</p>` produces two tags. Empty blocks produce none.
 
-A document can have up to 8,191 pages. Each page can contain up to 8,191 paragraph tags, so the document can have more than 8,191 tags in total. A paragraph that spans pages counts once on each page where it appears.
+A document can have up to 8,191 pages. Each page can contain up to 8,191 paragraph tags, so the document can have more than 8,191 tags in total. A paragraph that spans pages counts once on each page where it appears. [Margin boxes](/reference/html/#margin-boxes) add no paragraph tags.
 
 ## Elements and attributes
 
@@ -139,7 +145,7 @@ The [first row](/explanation/pagination/#which-block-names-the-sheet) determines
 
 If a [landscape appendix](/how-to/page-breaks/#print-an-appendix-in-landscape) starts on page two, none of its sheets match `:first`. The pseudo-class is case-insensitive and can repeat. In a comma-separated list, Galley uses the most specific selector that matches the sheet.
 
-Galley chooses a value for `size`, `width`, `height` and each margin separately. It compares matching declarations in this order.
+Galley chooses a value for `size`, `width`, `height`, each margin and `counter-increment` separately. The same rules apply to each property of each margin box. Galley compares matching declarations in this order.
 
 1. An `!important` declaration beats a normal one, even in a general `@page` rule.
 2. A named selector beats an unnamed selector. For example, `Report` outranks `:first:first`.
@@ -200,7 +206,7 @@ The margins are 20 pixels at the top, 20 on the right, 30 at the bottom and 40 o
 
 ### Page rules in media queries
 
-A matching group can set margins, `width` and `height` in any `@page` rule. For `size` to apply, each enclosing list must also match without a width, height or orientation test. For example, `@media print, (width: 5in)` allows `size` because `print` matches on its own. If the match depends on a feature, Galley ignores `size` even with `!important`.
+A matching group can set margins, `width`, `height`, `counter-increment` and margin boxes in any `@page` rule. For `size` to apply, each enclosing list must also match without a width, height or orientation test. For example, `@media print, (width: 5in)` allows `size` because `print` matches on its own. If the match depends on a feature, Galley ignores `size` even with `!important`.
 
 ```html
 <style media="print">
@@ -212,6 +218,54 @@ A matching group can set margins, `width` and `height` in any `@page` rule. For 
 ```
 
 With the default US Letter paper, the width query matches. The result is a 4 by 6 inch sheet with a quarter-inch margin on every edge.
+
+## Margin boxes
+
+Galley supports six single-line boxes directly inside `@page`. Page declarations can appear before, between or after the boxes. A declaration immediately before a box must end with a semicolon.
+
+| Margin | Left | Center | Right |
+| --- | --- | --- | --- |
+| Top | `@top-left` | `@top-center` | `@top-right` |
+| Bottom | `@bottom-left` | `@bottom-center` | `@bottom-right` |
+
+Each box accepts only these properties.
+
+| Property | Values | Default |
+| --- | --- | --- |
+| `content` | One or more quoted strings or [counters](/reference/html/#page-counters) in any order, or the single keyword `none` or `normal` | No box |
+| `text-align` | `left`, `center` or `right` within the box | The position in the box name |
+| `vertical-align` | `top`, `middle` or `bottom` within the margin | `middle` |
+
+Galley joins the parts of `content` without adding spaces. Strings accept single or double quotes and CSS escapes for printable ASCII and whitespace. Galley collapses runs of whitespace to one space and trims the result. In a CSS string, `"&amp;"` prints the five literal characters.
+
+Galley omits the box if no `content` declaration applies or the winning value is `none` or `normal`. An empty string creates a box with zero text width. Alignment [cascades separately](/reference/html/#page-selectors), so a named rule can change a label and keep its alignment.
+
+## Page counters
+
+In margin box `content`, `counter(page)` prints the running number and `counter(pages)` prints the final number of sheets, including any without a label or body text. Counter names are case-sensitive. Both counters accept `decimal` as an optional second argument, as in `counter(page, decimal)`. It is the only supported style.
+
+The running number starts at zero. Before generating each sheet's labels, Galley adds the increment from that sheet's [matching page rules](/reference/html/#page-selectors). The number carries across page name changes. Hiding a [cover footer](/how-to/page-numbers/) leaves the increment in effect.
+
+| `counter-increment` in `@page` | Effect on `page` |
+| --- | --- |
+| No matching declaration, `page` or `none` | Adds one |
+| `page 0` | Keeps the previous number |
+| `page` followed by an integer from `-2147483648` through `2147483647` | Adds that integer, including a negative value |
+
+For example, if only the middle sheet matches `@page Returns { counter-increment: page 2 }` and the others use the default increment, the numbers are 1, 3 and 4. The total is 3 on every sheet.
+
+Only `page` accepts an increment. Galley rejects `counter-reset`, `counter-set` and custom counters.
+
+## Alignment and overflow
+
+Galley measures the top and bottom independently on each sheet, using the document [font](/reference/php/#font) and [root font size](/reference/html/#root-font-size). A margin with visible text must hold one line. The line height is 1.25 times the font size rounded up to a whole pixel, or 20 pixels at the default size.
+
+Each row spans the printable width between the side margins. Galley measures the text after substituting the numbers. Missing labels have zero width.
+
+- Without a center box, the left and right boxes share the row in proportion to their text widths. Their combined text must fit.
+- With a center box, both sides get equal space. The required width is the center text width plus twice the wider side's text width. Galley divides the row in those proportions so the center box stays centered. Even `content: ""` in the center limits each side to half the row. With `content: none`, the two sides can use unequal widths.
+
+If a label would overflow on any sheet, `Pdf::html()` throws `InvalidArgumentException`. Labels never wrap or move body text onto another sheet.
 
 ## Block layout
 
@@ -245,7 +299,7 @@ Colors are `black`, `white`, `red`, `green`, `blue`, `yellow`, `cyan`, `pink` or
 
 | Property | Elements | Values and effect |
 | --- | --- | --- |
-| `background`, `background-color` | `body` | One color. Fills the printable area of every page, even a page without text. Page margins stay white. |
+| `background`, `background-color` | `body` | One color. Fills the printable area of every page, even a page without text. The background stops at the page margins. |
 | `background`, `background-color` | `p`, `div` | One color. Fills the content and padding. The underlying background shows through the margins and any block without a background. |
 | `border` | `p`, `div` | One length, `solid` and one color, in any order. For example, `border: 2px solid blue` adds two pixels on each side. |
 | `print-color-adjust` | `html` | `exact`. Galley already prints the specified colors by default. |

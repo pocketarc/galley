@@ -14,9 +14,8 @@ final class Declarations
         'cyan' => '00ffff', 'pink' => 'ffc0cb',
     ];
 
-    public static function parse(string $css, bool $page = false): array
+    private static function split(string $css): iterable
     {
-        $declarations = [];
         foreach (explode(';', $css) as $declaration) {
             $declaration = trim($declaration);
             if ($declaration === '') {
@@ -26,9 +25,15 @@ final class Declarations
                 throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}.");
             }
 
-            $name = strtolower($parts[1]);
-            $value = trim($parts[2]);
-            if ($name !== 'page') {
+            yield $declaration => [strtolower($parts[1]), trim($parts[2]), isset($parts[3])];
+        }
+    }
+
+    public static function parse(string $css, bool $page = false): array
+    {
+        $declarations = [];
+        foreach (self::split($css) as $declaration => [$name, $value, $important]) {
+            if ($name !== 'page' && $name !== 'counter-increment') {
                 $value = strtolower($value);
             }
             $properties = $page ? self::page($name, $value) : self::element($name, $value);
@@ -36,7 +41,7 @@ final class Declarations
                 throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}.");
             }
             foreach ($properties as $property => $parsed) {
-                $declarations[] = [$property, $parsed, isset($parts[3])];
+                $declarations[] = [$property, $parsed, $important];
             }
         }
 
@@ -45,6 +50,16 @@ final class Declarations
 
     private static function page(string $name, string $value): array
     {
+        if ($name === 'counter-increment') {
+            if (strtolower($value) === 'none' || $value === 'page') {
+                return [$name => 1];
+            }
+            if (preg_match('/\Apage(?:\s+|(?=\+))([+-]?\d+)\z/', $value, $parts)
+                && $parts[1] >= -2147483648 && $parts[1] <= 2147483647) {
+                return [$name => intval($parts[1])];
+            }
+            throw new InvalidArgumentException('Galley does not support this page counter increment.');
+        }
         if ($name === 'width' || $name === 'height') {
             if ($value === 'auto') {
                 return [$name => null];
@@ -91,6 +106,29 @@ final class Declarations
         }
 
         return [];
+    }
+
+    public static function marginBox(string $box, string $css, array $strings): array
+    {
+        $declarations = [];
+        foreach (self::split($css) as [$name, $value, $important]) {
+            if ($name === 'content') {
+                $value = MarginContent::parse($value, $strings);
+            } else {
+                $value = strtolower($value);
+                $allowed = match ($name) {
+                    'text-align' => ['left', 'center', 'right'],
+                    'vertical-align' => ['top', 'middle', 'bottom'],
+                    default => [],
+                };
+                if (!in_array($value, $allowed, true)) {
+                    throw new InvalidArgumentException('Galley does not support this declaration in a page margin box.');
+                }
+            }
+            $declarations[] = ['@'.$box.'.'.$name, $value, $important];
+        }
+
+        return $declarations;
     }
 
     public static function isPageName(string $value): bool

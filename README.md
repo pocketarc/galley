@@ -10,6 +10,8 @@ Use `@page :first` to set the size or margins of the first sheet. For example, `
 
 To print an appendix in landscape, add `@page appendix { size: landscape }` and `.appendix { page: appendix }` to your stylesheet. Wrap the appendix in `<div class="appendix">`. Galley starts a new sheet when the page name changes. The first paragraph after the appendix uses the surrounding page style again. Page names are case-sensitive.
 
+To center a page number such as "Page 2 of 5" in the bottom margin, use `@page { @bottom-center { content: "Page " counter(page) " of " counter(pages) } }`. To hide the number on the cover, add `@page :first { @bottom-center { content: none } }`. The cover still counts as page 1. Each header or footer must fit on one line within its margin.
+
 Specify absolute lengths in pixels (`px`) or inches (`in`). One inch equals 96 pixels. Set `font-size` on `:root` to control the document’s default text size and the value of `em` and `rem`. Use `@page { margin: 10px 20px 30px 40px }` to set the top, right, bottom and left margins in that order. Left and right margin percentages use the sheet width. Top and bottom margin percentages use the sheet height. For blocks, `100vw` equals the printable width of the first sheet and `100vh` equals its printable height. Both values stay the same throughout the document. Each length must resolve to a whole number of pixels.
 
 Use `@media print` or `<style media="print">` for print styles. Before applying `@page` rules, Galley evaluates width, height and orientation queries against the full paper size passed to `Pdf::html()`, including margins.
@@ -51,6 +53,8 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
 Proof runs 35 unmodified [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page). Fifteen cover named pages, five cover pagination and seven cover page sizes. Three check which page rules apply after the first page. Four check how the root font size affects page margins. One covers print media queries. The tests and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`. The results apply only to these 35 tests.
+
+In four separate comparisons, Proof uses the original [page counter inputs](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes) with local references. The upstream references use CSS Grid, which Galley doesn't support. The local references use fixed-height blocks and literal page numbers.
 
 Proof uses Times-Roman for the Web Platform Tests and Courier for local fixtures. In the print media query test, a sentence must fit on one line in a four-inch-wide block. In Courier, the last word wraps onto a second line.
 

@@ -74,8 +74,16 @@ sources:
   - proof/wpt/css/css-page/page-size-013-print-ref.html
   - proof/wpt/css/css-page/page-size-014-print.html
   - proof/wpt/css/css-page/page-size-014-print-ref.html
+  - proof/wpt/with-local-references/margin-boxes/content-004-print.html
+  - proof/wpt/with-local-references/margin-boxes/content-004-print-ref.html
+  - proof/wpt/with-local-references/margin-boxes/content-005-print.html
+  - proof/wpt/with-local-references/margin-boxes/content-005-print-ref.html
+  - proof/wpt/with-local-references/margin-boxes/content-007-print.html
+  - proof/wpt/with-local-references/margin-boxes/content-008-print.html
+  - proof/wpt/with-local-references/margin-boxes/content-008-print-ref.html
   - src/Css/Declarations.php
   - src/Css/Length.php
+  - src/Css/MarginContent.php
   - src/Css/MediaMatch.php
   - src/Css/PageBreak.php
   - src/Css/Stylesheet.php
@@ -83,6 +91,7 @@ sources:
   - src/Html/Flow.php
   - src/Layout/BlockBox.php
   - src/Layout/LineBreaker.php
+  - src/Layout/MarginLayout.php
   - src/Layout/Paginator.php
   - src/Layout/TextLayout.php
   - src/Paper.php
@@ -90,6 +99,7 @@ sources:
   - src/PdfWriter.php
   - tests/CssTest.php
   - tests/FirstPageTest.php
+  - tests/MarginBoxTest.php
   - tests/NamedPageCssTest.php
   - tests/NamedPageProofTest.php
   - tests/NamedPageTest.php
@@ -116,7 +126,9 @@ A match requires the same number of selected pages and identical pixels in every
 
 ## What the upstream cases check
 
-Proof runs four local fixtures and 35 cases from [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) (WPT). Fifteen upstream cases check named pages, five check pagination, seven check page sizing, three check orientation after the first page, four check margins relative to the root font size and one checks a print media query.
+Proof runs 43 comparisons in three groups. Four use [local fixtures](/how-to/visual-test/), 35 use unmodified [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) (WPT) and four pair unchanged WPT inputs with [local references for page counters](/explanation/visual-tests/#why-page-counters-use-local-references).
+
+Of the 35 unmodified cases, 15 check named pages, five check pagination, seven check page sizing, three check orientation after the first page, four check margins relative to the root font size and one checks a print media query.
 
 ### Named pages
 
@@ -178,7 +190,19 @@ In `media-queries-001`, the background starts red. The query turns it green for 
 
 The images can still differ because the test limits the body to `4in` (384 pixels). The reference leaves all six printable inches available. The sentence `This page should have a green background.` has 41 characters including spaces. At 9.6 pixels per character, Courier fits only 40 on the narrower line. The last word, `background.`, wraps in the test and stays on the first line in the reference.
 
-Proof uses proportional Times-Roman for every WPT case and its reference. With those [character widths](/explanation/pagination/#counting-lines), the sentence fits on one line in both files and the images match. Local fixtures and their references use Courier.
+Proof uses Times-Roman on both sides whenever the input comes from WPT. With those [character widths](/explanation/pagination/#counting-lines), the sentence fits on one line in both files and the images match. The four local fixtures and their references use Courier.
+
+## Why page counters use local references
+
+The upstream references for four [margin box inputs](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes) use CSS Grid, which Galley doesn't support. Proof keeps the inputs unchanged and compares them with local documents that put literal labels in fixed-height blocks.
+
+On Proof's 288-pixel-high sheet, the inputs reserve `4em` (64 pixels) above and below the body. The local references set both vertical margins to zero and stack three blocks 64, 160 and 64 pixels high. A mistake in a [counter](/reference/html/#page-counters) or a label's position can change the image because the reference uses ordinary body text.
+
+- **004** prints `Page 1 of 3` in both margins, then updates both labels on each sheet.
+- **005 and 007** hide both labels on the first sheet. Case 005 forces page breaks. Case 007 names the middle sheet, so the name changes force the same breaks. Both use the reference for 005, where the first visible labels read `Page 2 of 3`.
+- **008** adds two to the running number on each sheet. The footers read `2`, `4`, `6` and `8`. The first header still reads `There are 4 pages`.
+
+Pixels alone cannot tell a generated label from a paragraph in the same position. `MarginBoxTest.php` checks each input's label text, coordinates and PDF pagination markers.
 
 ## What can slip through
 
@@ -190,4 +214,4 @@ Pagination case 003 would still pass if Galley ignored `avoid` entirely. A separ
 
 Even a mismatch can pass for the wrong reason. A typo in the text could make pagination case 004 differ from its reference without adding the second page. Separate PHP tests check the expected text on each page, the sheet dimensions and the background rectangle.
 
-The WPT results apply only to these 35 cases. As with [local fixtures](/how-to/visual-test/), Galley renders both sides of each comparison. Proof makes no comparison with a browser.
+Only the 35 unmodified cases measure agreement with upstream WPT references. Galley renders both sides of all 43 comparisons. Proof makes no comparison with a browser.
