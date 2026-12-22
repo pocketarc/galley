@@ -108,16 +108,15 @@ final class SectionPlan
 
     public static function trials(Generator $right, Generator $left): Closure
     {
-        $outcomes = $rightSections = $leftSections = $solved = [];
+        $outcomes = $measures = $solved = [];
+        $runs = self::runs($right, $left);
 
-        return static function (array $minimums) use (
-            $right, $left, &$rightSections, &$leftSections, &$outcomes, &$solved,
-        ): array {
+        return static function (array $minimums) use ($runs, &$measures, &$outcomes, &$solved): array {
             $key = implode(',', $minimums);
             if (!isset($outcomes[$key])) {
                 $plan = new self(
-                    self::replay($minimums, $right, $rightSections),
-                    self::replay($minimums, $left, $leftSections),
+                    self::replay($minimums, $runs, $measures, 0),
+                    self::replay($minimums, $runs, $measures, 1),
                     $solved,
                 );
                 $outcomes[$key] = [$plan->failure(), $plan->endSide()];
@@ -127,16 +126,55 @@ final class SectionPlan
         };
     }
 
-    private static function replay(array $minimums, Generator $source, array &$measures): Generator
+    private static function runs(Generator $right, Generator $left): Generator
+    {
+        // Cover trials need only the ending side, but the final layout needs every forced break.
+        $pending = null;
+        $right->next();
+        $left->next();
+        while ($right->valid()) {
+            $rightSection = $right->current();
+            $leftSection = $left->current();
+            if (!$rightSection instanceof SectionSpan || !$leftSection instanceof SectionSpan) {
+                if ($pending !== null) {
+                    yield $pending;
+                    $pending = null;
+                }
+                yield [$rightSection, $leftSection];
+            } elseif ($pending === null) {
+                $pending = [$rightSection, $leftSection];
+            } else {
+                $fromRight = $pending[0]->followedBy($rightSection, $leftSection);
+                $fromLeft = $pending[1]->followedBy($rightSection, $leftSection);
+                if ($fromRight === null || $fromLeft === null) {
+                    yield $pending;
+                    $pending = [$rightSection, $leftSection];
+                } else {
+                    $pending = [$fromRight, $fromLeft];
+                }
+            }
+            $right->next();
+            $left->next();
+        }
+        if ($pending !== null) {
+            yield $pending;
+        }
+    }
+
+    private static function replay(array $minimums, Generator $source, array &$measures, int $side): Generator
     {
         yield $minimums;
-        yield from $measures;
-        while ($source->valid()) {
-            $source->next();
-            if ($source->valid()) {
+        for ($index = 0; ; ++$index) {
+            if (!isset($measures[$index])) {
+                if ($index > 0) {
+                    $source->next();
+                }
+                if (!$source->valid()) {
+                    return;
+                }
                 $measures[] = $source->current();
-                yield $source->current();
             }
+            yield $measures[$index][$side];
         }
     }
 

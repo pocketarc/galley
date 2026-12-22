@@ -9,10 +9,48 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Layout\SectionFailure;
 use PocketArc\Galley\Layout\SectionPlan;
+use PocketArc\Galley\Layout\SectionSpan;
+use ReflectionFunction;
 
 final class SectionPlanTest extends TestCase
 {
     private const int SECTIONS = 100;
+
+    public function testTrialsReuseForcedSectionsBeforeTheMinimumHeightIsMet(): void
+    {
+        $sections = static function (int $side): Generator {
+            yield [];
+            for ($i = 0; $i < 320; ++$i) {
+                yield new SectionSpan($side === 0 ? 2 : 4, [$side]);
+            }
+            yield static fn (array $remaining) => $remaining[0] <= ($side === 0 ? 10 : 20)
+                ? [[$side], []]
+                : [[], []];
+        };
+        $trial = SectionPlan::trials($sections(0), $sections(1));
+
+        foreach (range(1000, 960) as $minimum) {
+            $expected = match (true) {
+                $minimum > 980 => [SectionFailure::Block, null],
+                $minimum > 970 => [null, 0],
+                default => [null, null],
+            };
+            self::assertSame($expected, $trial([$minimum]));
+        }
+        self::assertCount(2, (new ReflectionFunction($trial))->getStaticVariables()['measures']);
+    }
+
+    public function testBothEndingSidesCanShareOnlyTheSameHeightAdjustment(): void
+    {
+        $either = new SectionSpan(20, [0, 1]);
+        $right = new SectionSpan(30, [0]);
+        $left = new SectionSpan(30, [1]);
+
+        self::assertNull($either->followedBy($right, $either));
+        self::assertSame([[0, 1], [0, 10]], $either->followedBy($right, $left)([12, 60]));
+        self::assertSame([[0], [10]], $either->followedBy($right, $right)([60]));
+        self::assertSame([[1], [0]], $right->followedBy($either, $left)([60]));
+    }
 
     #[DataProvider('endings')]
     public function testCoverTrialsReuseSectionsAfterTheMinimumHeightIsMet(

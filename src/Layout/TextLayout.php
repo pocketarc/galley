@@ -113,6 +113,10 @@ final class TextLayout
             $limit = $available * max($height, $next);
             if ($closed === []) {
                 $ends = $plan->endingSides($height, $next, []);
+                if ($opened === [] && $ends !== [] && $span <= $limit) {
+                    yield new SectionSpan($span, $ends);
+                    continue;
+                }
                 yield static fn (array $remaining) => self::sectionResult($ends, $span, $limit, $remaining, $opened);
                 continue;
             }
@@ -158,7 +162,10 @@ final class TextLayout
 
     private function sectionRows(Generator $rows, PageCapacity $capacity): Generator
     {
-        $failure = null;
+        $first = $rows->current();
+        $failure = $first->requiredBottom() - $first->top > $first->paper->printableHeightPx
+            ? SectionFailure::Block
+            : null;
         while (($row = $rows->current()) instanceof Row) {
             if (!$this->invalidSection && $failure === null) {
                 if (!$capacity->accepts($row)) {

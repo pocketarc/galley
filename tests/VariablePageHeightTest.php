@@ -336,6 +336,19 @@ final class VariablePageHeightTest extends TestCase
         self::assertLessThan(32 * 1024 * 1024, $allocated);
     }
 
+    public function testAForcedSectionCanLeaveAMinimumHeightForTheLastNamedPage(): void
+    {
+        $rules = 'html { font-size:2px } @page { size:12px 960px; margin:0 }'
+            .'@page :first { size:4px 4800px } @page N:left { height:4800px } @page N:right { height:4px }';
+        $body = '<div style="min-height:4800px">'.str_repeat('Z', 5761)
+            .str_repeat('<div style="break-before:page">Y</div>', 320)
+            .'<div style="page:N;height:6px">X</div></div>';
+
+        $this->assertPdfPages($rules, $body, [
+            str_repeat('Z', 2559), str_repeat('Z', 3200), 'ZZ', ...array_fill(0, 320, 'Y'), 'X',
+        ]);
+    }
+
     public function testCoverTrialsUseLittleMemoryForEachForcedSection(): void
     {
         $flow = Flow::read('<style>@page { size:20px 600px; margin:0 } @page :right { height:300px }'

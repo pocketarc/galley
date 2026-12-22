@@ -338,11 +338,27 @@ final class PdfTest extends TestCase
         Pdf::html($html);
     }
 
-    public function testCoverTrialsPreserveABlockFitErrorInANamedSection(): void
+    #[TestWith(['', 1, 'Z'])]
+    #[TestWith(['@page N:left { width:20px }', 0, 'Z<br>Z'])]
+    #[TestWith(['@page N:right { width:20px }', 0, 'Z<br>Z'])]
+    #[TestWith(['@page N:left { width:20px }', 1, 'Z<br>Z'])]
+    #[TestWith(['@page N:right { width:20px }', 1, 'Z<br>Z'])]
+    public function testCoverTrialsPreserveABlockFitErrorInANamedSection(string $rules, int $minimum, string $text): void
+    {
+        $html = '<style>@page { size:20px 40px; margin:0 } @page :first { width:10px }'
+            .'@page N { size:10px 20px }'.$rules.'</style><div style="min-height:'.$minimum.'px">ABC'
+            .'<div style="page:N;height:40px">'.$text.'</div></div>';
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The block, including its borders, does not fit in the printable area.');
+        Pdf::html($html);
+    }
+
+    public function testAnOversizedFirstBlockPrecedesTheNamedSectionPageLimit(): void
     {
         $html = '<style>@page { size:20px 40px; margin:0 } @page :first { width:10px }'
             .'@page N { size:10px 20px }</style><div style="min-height:1px">ABC'
-            .'<div style="page:N;height:40px">Z</div></div>';
+            .'<div style="page:N"><div style="height:40px">Z</div>'.str_repeat('Z', 8200).'</div></div>';
 
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('The block, including its borders, does not fit in the printable area.');
