@@ -9,7 +9,7 @@ use PocketArc\Galley\Paper;
 
 final class Length
 {
-    public const int MAX_PIXELS = 19200;
+    public const int MAX_PIXELS = Paper::MAX_DIMENSION_PX;
     public const int INITIAL_FONT_SIZE = 16;
 
     private ?int $cachedBasis = null;

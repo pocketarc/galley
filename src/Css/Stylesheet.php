@@ -55,12 +55,8 @@ final class Stylesheet
         if ($content === null) {
             return $size;
         }
-        $length = $start + $content->resolve($this->fontSizePx, $size) + $end;
-        if ($length > Length::MAX_PIXELS) {
-            throw new InvalidArgumentException('The page width or height exceeds 19200 pixels.');
-        }
 
-        return $length;
+        return $start + $content->resolve($this->fontSizePx, $size) + $end;
     }
 
     public function properties(Element $element): array

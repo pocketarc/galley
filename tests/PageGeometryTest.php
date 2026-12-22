@@ -148,6 +148,30 @@ final class PageGeometryTest extends TestCase
         self::assertStringContainsString('0.00 17.25 Tm <43>', $pdf);
     }
 
+    public function testSheetDimensionsCanReachTheLimitIncludingMargins(): void
+    {
+        $pdf = Pdf::html('Text', new Paper(19200, 19200, 1))->output();
+        self::assertStringContainsString('/MediaBox [0 0 14400.00 14400.00]', $pdf);
+        self::assertSame($pdf, Pdf::html('<style>@page { size: 200in; margin: 1px }</style>Text')->output());
+        $html = '<style>@page { width: 19198px; height: 19198px; margin: 1px }</style>Text';
+        self::assertSame($pdf, Pdf::html($html)->output());
+    }
+
+    #[DataProvider('oversizedSheets')]
+    public function testPaperRejectsOversizedSheetsBeforeLayout(int $width, int $height): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        new Paper($width, $height, 1);
+    }
+
+    public static function oversizedSheets(): iterable
+    {
+        yield [19201, 100];
+        yield [100, 19201];
+        yield [PHP_INT_MAX, 100];
+        yield [100, PHP_INT_MAX];
+    }
+
     #[DataProvider('invalidMargins')]
     public function testPaperRejectsNegativeSidesAndEmptyPrintableAreas(int $top, int $right, int $bottom, int $left): void
     {
@@ -195,7 +219,8 @@ final class PageGeometryTest extends TestCase
         yield ['@page { size: 400px 201px; margin: 10% 0 }'];
         yield ['@page { size: 50% }'];
         yield ['@page { margin: 1vw }'];
-        yield ['@page { width: 19200px; margin: 1px }'];
+        yield ['@page { width: 19199px; margin: 1px }'];
+        yield ['@page { height: 19199px; margin: 1px }'];
         yield ['@page { height: 0 }'];
         yield ['@page { width: 0.1% }'];
         yield [':root { font-size: 0 }'];

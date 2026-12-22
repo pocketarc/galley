@@ -63,7 +63,7 @@ $pdf = Pdf::html('<p>The Merchant of Venice</p>', font: Font::TimesRoman);
 
 ### Constructor parameters
 
-All dimensions are in pixels. Each side that you omit or pass as `null` takes the value of `$marginPx`.
+All dimensions are in pixels. The sheet width and height, including margins, can each be up to 19,200 pixels (`Paper::MAX_DIMENSION_PX`). Each side that you omit or pass as `null` takes the value of `$marginPx`.
 
 | Parameter in call order | Default | Meaning |
 | --- | --- | --- |
@@ -108,6 +108,7 @@ Here `$paper->printableWidthPx` is 180. The right margin becomes 20 pixels, or 1
 
 | Operation | Exception | Condition |
 | --- | --- | --- |
+| `new Paper(...)` | `InvalidArgumentException` | `$widthPx` or `$heightPx` exceeds `Paper::MAX_DIMENSION_PX` (19,200 pixels). |
 | `new Paper(...)` | `InvalidArgumentException` | The default margin or any individual margin is negative, or the printable width or height is zero or negative. |
 | `Pdf::html(...)` | `InvalidArgumentException` | The printable area after `@page` cannot fit one line and the font's narrowest character. At 16 pixels, both fonts need 20 pixels of height. Courier needs at least 10 pixels of width and Times-Roman needs at least 3. |
 | `Pdf::html(...)` | `InvalidArgumentException` | A block violates the [layout limits](/reference/html/#block-layout), a character is wider than the block, or content overflows a fixed height or forces a break inside it. |
