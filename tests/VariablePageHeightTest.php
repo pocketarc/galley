@@ -49,6 +49,14 @@ final class VariablePageHeightTest extends TestCase
             str_repeat($section, 100), array_merge(...array_fill(0, 100, ['AH', 'BC', 'X', 'Z'])));
     }
 
+    public function testANamedSectionEndsOnTheLeftWhenItsLastBlockIsOnePixelTooTallForTheRight(): void
+    {
+        $page = str_repeat('Z', 100);
+        $this->assertPdfPages('@page { size:10px 2000px; margin:0 } @page N:left { height:2001px }',
+            'A<div style="page:N">'.str_repeat($page, 4).'<div style="height:2001px">X</div></div>',
+            ['A', $page, $page, $page, $page, 'X']);
+    }
+
     #[TestWith(['left', 'A', ['A', '1234567890', 'X']])]
     #[TestWith(['right', 'A<div style="page:Pad">Z</div>', ['A', 'Z', '1234567890', 'X']])]
     public function testWrappedLinesCountTowardTheMinimumHeightAcrossPageNames(
