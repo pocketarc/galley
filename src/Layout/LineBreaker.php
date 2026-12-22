@@ -31,11 +31,6 @@ final readonly class LineBreaker
 
     public function wrap(string $text, int $width, bool $keepEmpty): Generator
     {
-        $text = trim(preg_replace('/\s+/', ' ', $text));
-        if ($text === '' && !$keepEmpty) {
-            return;
-        }
-
         $limit = intdiv($width * 1000, $this->sizePx);
         $lines = match ($this->font) {
             Font::Courier => explode("\n", wordwrap($text, intdiv($limit, self::COURIER_ADVANCE), "\n", true)),

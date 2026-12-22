@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley;
 
 use InvalidArgumentException;
+use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\Rectangle;
 use PocketArc\Galley\Layout\TextLine;
 use RuntimeException;
@@ -17,18 +18,14 @@ final class PdfWriter
     private const int MAX_STRING_BYTES = 65535;
     private const int MAX_ARRAY_ITEMS = 8191;
 
-    public static function write(
-        iterable $pages,
-        Paper $paper,
-        Font $font,
-        ?string $language = null,
-        string $title = '',
-        ?string $background = null,
-    ): string {
-        $lang = self::documentLanguage($language);
-        $fill = $background === null ? '' : self::drawRectangle(new Rectangle($background,
-            $paper->marginLeftPx, $paper->marginTopPx, $paper->printableWidthPx, $paper->printableHeightPx), $paper);
-        $mediaBox = sprintf('[0 0 %.2F %.2F]', $paper->widthPx * self::POINTS_PER_PX, $paper->heightPx * self::POINTS_PER_PX);
+    public static function write(iterable $pages, Flow $flow, Font $font): array
+    {
+        $lang = self::documentLanguage($flow->language);
+        $title = $flow->title;
+        $background = $flow->background;
+        // Pages inherit the first sheet's MediaBox from the page tree.
+        $mediaBox = self::mediaBox($flow->paper);
+        $papers = [];
         $objects = [
             1 => '',
             2 => '',
@@ -61,11 +58,16 @@ final class PdfWriter
             $pageId = count($objects) + 1;
             $contentId = $pageId + 1;
             $kids[] = "{$pageId} 0 R";
-            $objects[$pageId] = "<< /Type /Page /Parent 2 0 R /StructParents {$pageIndex} /Contents {$contentId} 0 R >>";
+            $paper = $flow->paperFor($pageIndex);
+            $papers[] = $paper;
+            $override = $paper->widthPx !== $flow->paper->widthPx || $paper->heightPx !== $flow->paper->heightPx
+                ? ' /MediaBox '.self::mediaBox($paper) : '';
+            $objects[$pageId] = "<< /Type /Page /Parent 2 0 R{$override} /StructParents {$pageIndex} /Contents {$contentId} 0 R >>";
             $objects[$contentId] = '';
 
             $parents = [];
-            $stream = $fill;
+            $stream = $background === null ? '' : self::drawRectangle(new Rectangle($background,
+                $paper->marginLeftPx, $paper->marginTopPx, $paper->printableWidthPx, $paper->printableHeightPx), $paper);
             $paragraphs = [];
             foreach ($page as $item) {
                 if ($item instanceof Rectangle) {
@@ -101,7 +103,12 @@ final class PdfWriter
         $objects[5] = '<< /Type /StructElem /S /Document /P 4 0 R /K ['.self::documentKids($objects, $parts).'] >>';
         $objects[6] = self::parentTree($objects, $parentTree);
 
-        return self::serialize($objects, $infoId);
+        return [self::serialize($objects, $infoId), $papers];
+    }
+
+    private static function mediaBox(Paper $paper): string
+    {
+        return sprintf('[0 0 %.2F %.2F]', $paper->widthPx * self::POINTS_PER_PX, $paper->heightPx * self::POINTS_PER_PX);
     }
 
     private static function documentKids(array &$objects, array $parts): string

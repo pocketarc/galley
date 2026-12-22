@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Html;
 
+use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Css\PageBreak;
 
 final readonly class Block
@@ -15,7 +16,7 @@ final readonly class Block
     public int $borderWidth;
     public ?string $borderColor;
     public ?string $background;
-    public ?int $width;
+    public int|Length|null $width;
     public ?int $height;
     public int $minimumHeight;
     public PageBreak $breakBefore;

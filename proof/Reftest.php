@@ -30,21 +30,67 @@ final class Reftest
 
         $paper = new Paper(widthPx: 480, heightPx: 288, marginPx: 48);
         $test = Pdf::html($html, $paper, $font);
-        $control = Pdf::html(self::read($reference), $paper, $font);
-        if ($test->paper->widthPx !== $control->paper->widthPx || $test->paper->heightPx !== $control->paper->heightPx) {
-            throw new RuntimeException('The page sizes differ.');
-        }
+        $referenceHtml = self::read($reference);
+        $referenceDocument = HTMLDocument::createFromString($referenceHtml, LIBXML_NOERROR, 'UTF-8');
+        $control = Pdf::html($referenceHtml, $paper, $font);
 
         self::compare(
-            Rasterizer::pages($test->output(), $test->paper),
-            Rasterizer::pages($control->output(), $control->paper),
+            self::selectPages($document, Rasterizer::pages($test->output(), $test->papers)),
+            self::selectPages($referenceDocument, Rasterizer::pages($control->output(), $control->papers)),
             $link->getAttribute('rel') === 'match',
         );
     }
 
+    public static function selectPages(HTMLDocument $document, array $pages): array
+    {
+        $meta = $document->querySelectorAll('meta[name="reftest-pages" i]');
+        if ($meta->length === 0) {
+            return $pages;
+        }
+
+        $content = $meta->item(0)?->getAttribute('content');
+        if ($meta->length !== 1 || $content === null) {
+            throw new RuntimeException('The reftest-pages selection is invalid.');
+        }
+
+        $selected = [];
+        foreach (explode(',', $content) as $part) {
+            if (!preg_match('/\A(\d*)(?:\s*-\s*(\d*))?\z/', trim($part), $bounds)) {
+                throw new RuntimeException('The reftest-pages selection is invalid.');
+            }
+
+            $from = $bounds[1];
+            $to = $bounds[2] ?? $from;
+            $first = $from === '' ? 1 : intval($from);
+            $last = $to === '' ? PHP_INT_MAX : intval($to);
+            if (($from === '' && $to === '') || $first < 1 || $last < $first) {
+                throw new RuntimeException('The reftest-pages selection is invalid.');
+            }
+
+            $limit = min($last, count($pages));
+            for ($number = $first; $number <= $limit; $number++) {
+                $selected[$number - 1] = true;
+            }
+        }
+        if ($selected === []) {
+            throw new RuntimeException('No pages match the reftest-pages selection.');
+        }
+
+        return array_intersect_key($pages, $selected);
+    }
+
     public static function compare(array $actual, array $expected, bool $mustMatch): void
     {
-        if (array_filter($actual) === [] && array_filter($expected) === []) {
+        $indices = array_keys($actual);
+        $actual = array_values($actual);
+        $expected = array_values($expected);
+        foreach ($actual as $index => $page) {
+            if (isset($expected[$index]) && $page['size'] !== $expected[$index]['size']) {
+                throw new RuntimeException(sprintf('Page %d has different dimensions in the two documents.', $indices[$index] + 1));
+            }
+        }
+
+        if (array_filter(array_column($actual, 'digest')) === [] && array_filter(array_column($expected, 'digest')) === []) {
             throw new RuntimeException('Both documents are blank.');
         }
 
@@ -62,7 +108,7 @@ final class Reftest
 
         foreach ($actual as $index => $page) {
             if ($page !== $expected[$index]) {
-                throw new RuntimeException(sprintf('The first difference is on page %d.', $index + 1));
+                throw new RuntimeException(sprintf('The first difference is on page %d.', $indices[$index] + 1));
             }
         }
     }

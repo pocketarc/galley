@@ -11,6 +11,7 @@ final class Declarations
     private const array COLORS = [
         'black' => '000000', 'white' => 'ffffff', 'red' => 'ff0000',
         'green' => '008000', 'blue' => '0000ff', 'yellow' => 'ffff00',
+        'cyan' => '00ffff', 'pink' => 'ffc0cb',
     ];
 
     public static function parse(string $css, bool $page = false): array
@@ -75,6 +76,9 @@ final class Declarations
             return array_combine($sides, $margins);
         }
         if ($name === 'size') {
+            if (in_array($value, ['auto', 'portrait', 'landscape'], true)) {
+                return ['size' => $value];
+            }
             $dimensions = preg_split('/\s+/', $value);
             $width = Length::parse($dimensions[0]);
             $height = isset($dimensions[1]) ? Length::parse($dimensions[1]) : $width;
@@ -133,7 +137,7 @@ final class Declarations
             return [$name => null];
         }
         $dimensions = ['width', 'height', 'min-height', 'margin-left', 'margin-right', 'padding-left', 'padding-right'];
-        $length = Length::parse($value, viewport: true);
+        $length = Length::parse($value, percentage: $name === 'width', viewport: true);
 
         return in_array($name, $dimensions, true) && $length !== null ? [$name => $length] : [];
     }

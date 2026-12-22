@@ -24,6 +24,7 @@ sources:
   - src/Pdf.php
   - src/PdfWriter.php
   - tests/CssTest.php
+  - tests/FirstPageTest.php
   - tests/PageGeometryTest.php
   - tests/PdfTest.php
   - tests/PrintMediaTest.php
@@ -76,7 +77,9 @@ Every supported element also accepts `id`, `class`, `title` and `data-*`. A styl
 
 Selectors can combine a type (`html`, `body`, `p` or `div`) with classes and IDs, as in `p.note#total`. The type is optional. Class and ID names start with an ASCII letter or underscore and can also contain digits and hyphens after the first character. `:root` selects the `html` element and must stand alone. Combinators such as the space in `div p` are unsupported.
 
-Galley chooses a value for each property separately. `!important` beats a normal declaration. At equal importance, inline styles beat selectors. Among selectors, Galley compares the number of IDs first, then classes (including `:root`), then types. The last declaration wins a tie, even if it appears in a later `<style>` element after the text it affects.
+`:first-of-type` matches the first element of its type among siblings. For example, `div:first-of-type` matches the first `<div>` under each parent even if a `<p>` comes before it. Page breaks have no effect on this selector.
+
+Galley chooses a value for each property separately. `!important` beats a normal declaration. At equal importance, inline styles beat selectors. Among selectors, Galley compares the number of IDs first, then classes and pseudo-classes (`:root` and `:first-of-type`), then types. The last declaration wins a tie, even if it appears in a later `<style>` element after the text it affects.
 
 ## Lengths
 
@@ -90,7 +93,7 @@ All lengths accept `px` and `in`. The available relative units depend on where t
 | Media query width or height | 16 pixels | None |
 | `@page` size | Root font size | None |
 | `@page` margins, width and height | Root font size | `%` of the [sheet dimension](/reference/html/#page-size-and-margins) |
-| Block dimensions, spacing and borders | Root font size | `100vw` equals the printable width and `100vh` equals the printable height, even in nested blocks. |
+| Block dimensions, spacing and borders | Root font size | `100vw` and `100vh` use the first sheet's printable width and height throughout the document. Only [block width](/reference/html/#block-layout) also accepts `%`. |
 
 ## Root font size
 
@@ -113,11 +116,15 @@ Galley tests the full [Paper](/reference/php/#paper) passed to `Pdf::html()`, in
 
 ## Page size and margins
 
-An `@page` rule applies to every sheet. The sheet includes the margins. The printable area lies inside them.
+An `@page` rule without a selector applies to every sheet. `@page :first` applies only to the first sheet. The sheet includes the margins. The printable area lies inside them.
+
+Galley chooses a value for `size`, `width`, `height` and each margin separately. A declaration marked `!important` in a general `@page` rule beats a normal declaration in `@page :first`. At equal importance, the rule with more occurrences of `:first` wins. For example, `@page :first:first` outranks `@page :first`, which outranks `@page` on the first sheet. The last declaration wins a tie.
 
 | Property | Values | Effect |
 | --- | --- | --- |
-| `size` | One or two positive lengths | Sets the starting sheet dimensions. One length gives a square. Two give width then height. |
+| `size` | `auto` (default) | Uses the dimensions of the [Paper](/reference/php/#paper) passed to `Pdf::html()`. |
+| `size` | `portrait` or `landscape` | `portrait` uses the supplied paper's longer side as the height. `landscape` uses it as the width. A square stays square. |
+| `size` | One or two positive lengths | One length gives a square. Two give width then height. |
 | `margin` | One to four lengths | Sets all four page margins. |
 | `margin-top`, `margin-right`, `margin-bottom`, `margin-left` | One length | Sets the margin on that edge. |
 | `width`, `height` | `auto` or a positive length | Sets the printable dimension. `auto` keeps the starting sheet dimension. |
@@ -131,17 +138,24 @@ The `margin` shorthand expands to four values.
 | `10px 20px 30px` | 10px | 20px | 30px | 20px |
 | `10px 20px 30px 40px` | 10px | 20px | 30px | 40px |
 
-Each side cascades separately. An earlier `margin-left: 7px !important` survives a later `margin: 0`. At equal importance the later declaration wins. Unspecified sides keep their [Paper defaults](/reference/php/#paper).
+An earlier `margin-left: 7px !important` survives a later `margin: 0`. Unspecified margins stay on their original edges even when the orientation changes.
 
-Galley takes the starting dimensions from `size` or, if absent, from `Paper`. Percentages for `width` and the left and right margins use the starting width. Percentages for `height` and the top and bottom margins use the starting height.
+The winning `size` sets the starting dimensions for that sheet. Percentages for `width` and the left and right margins use the starting width. Percentages for `height` and the top and bottom margins use the starting height.
 
-By default, the printable area takes the space left between the margins. An explicit `width` or `height` sets that printable dimension directly. Galley adds the two corresponding margins to get the final sheet dimension. It calculates percentages only once.
+By default, the printable area takes the space left between the margins. An explicit `width` or `height` sets that printable dimension directly. Galley adds the two corresponding margins to get the final sheet dimension. It calculates percentages once per sheet using the starting dimensions.
+
+Changing `size` leaves any explicit `width` or `height` in effect. Setting either property to `auto` restores that starting dimension. For example, these rules give every sheet a printable width of 100 pixels. The first sheet keeps the supplied paper's portrait height. Later sheets have a printable height of 60 pixels.
+
+```css
+@page { width: 100px; height: 60px }
+@page :first { size: portrait; height: auto }
+```
 
 The final sheet width and height, including margins, must each be at least 4 CSS pixels and at most 19,200. Galley checks these limits even if the text would fit on a smaller sheet.
 
 The printable area can be smaller than 4 pixels in either dimension if it fits one line and the font's narrowest character. For example, with a 1-pixel root font, `@page { width: 2px; height: 2px; margin: 1px }` gives a sheet measuring 4 by 4 pixels. The printable area measures 2 by 2 pixels.
 
-`auto` restores the default for one dimension. For example, `@page { width: 100px; height: 60px } @page { height: auto }` keeps the 100-pixel printable width and restores the starting sheet height.
+The following example combines percentage margins with a percentage width and viewport units.
 
 ```html
 <style>
@@ -156,7 +170,7 @@ The margins are 20 pixels at the top, 20 on the right, 30 at the bottom and 40 o
 
 ### Page rules in media queries
 
-A matching group can set margins, `width` and `height`. For `size` to apply, each enclosing list must also match without a width, height or orientation test. For example, `@media print, (width: 5in)` allows `size` because `print` matches on its own. If the match depends on a feature, Galley ignores `size` even with `!important`.
+A matching group can set margins, `width` and `height` in both `@page` and `@page :first`. For `size` to apply, each enclosing list must also match without a width, height or orientation test. For example, `@media print, (width: 5in)` allows `size` because `print` matches on its own. If the match depends on a feature, Galley ignores `size` even with `!important`.
 
 ```html
 <style media="print">
@@ -171,17 +185,19 @@ With the default US Letter paper, the width query matches. The result is a 4 by 
 
 ## Block layout
 
-These declarations apply to `body`, `div` and `p`. Blocks have no default padding or margins. Block [lengths](/reference/html/#lengths) accept `vw` and `vh`. Percentages are unsupported.
+These declarations apply to `body`, `div` and `p`. Blocks have no default padding or margins. Block [lengths](/reference/html/#lengths) accept `vw` and `vh`. Only `width` accepts a percentage.
 
 | Property | Values | Effect |
 | --- | --- | --- |
-| `width` | `auto` or a length | Sets the content width. `auto` takes the width left after margins, borders and padding. |
+| `width` | `auto`, a length or a percentage | Sets the content width. `auto` takes the width left after margins, borders and padding. |
 | `margin-left`, `margin-right`, `padding-left`, `padding-right` | One length | Reserve space on that side of the content. |
 | `margin`, `padding` | Zero, optionally followed by a length | Set both horizontal sides. The vertical value must be zero, as in `padding: 0 12px`. |
 | `height` | `auto` or a length | `auto` grows with the contents. A fixed height reserves space on one page. |
 | `min-height` | One length | Reserves at least this much space, even for an empty block. It can raise a smaller fixed height. |
 | `break-before`, `break-after` | `auto`, `page`, `avoid` or `avoid-page` | Allow, force or discourage a break at the start or end of the block. |
 | `break-inside` | `auto`, `avoid` or `avoid-page` | Allow or discourage breaks between lines or child blocks. |
+
+Galley calculates a percentage width from the parent's content width on the current sheet. For `body`, the basis is the sheet's printable width. When a [nested block spans pages](/explanation/pagination/#when-the-next-sheet-is-wider), Galley recalculates the parent and child widths on each sheet. Each result must be a whole number of pixels. For example, `50%` is valid inside a 100-pixel parent and fails if the parent becomes 101 pixels wide on page two.
 
 The content, margins, borders and padding must fit within the parent's content width. Even an empty block must be wide enough for the font's narrowest character. At the default size, the minimum is 10 pixels for Courier and 3 pixels for Times-Roman. Each character in the text must also fit on a line by itself. A `W` in 16-pixel Times-Roman needs at least 16 pixels.
 
@@ -195,7 +211,7 @@ All three break properties default to `auto`. The values `avoid` and `avoid-page
 
 ## Color
 
-Colors are `black`, `white`, `red`, `green`, `blue`, `yellow` or a six-digit hexadecimal value such as `#3366cc`.
+Colors are `black`, `white`, `red`, `green`, `blue`, `yellow`, `cyan`, `pink` or a six-digit hexadecimal value such as `#3366cc`.
 
 | Property | Elements | Values and effect |
 | --- | --- | --- |
@@ -224,6 +240,6 @@ Examples of unsupported input include `<img>`, `<table>`, `<p hidden>`, `<p alig
 
 Galley checks the syntax of every query, selector and declaration, including those in inactive groups such as `@media screen`. An unsupported declaration is an error even if its selector matches nothing or another declaration overrides it. Galley also checks property support on every matching element, so `body { border: 1px solid red }` fails even inside an inactive group.
 
-Galley checks absolute lengths, root font sizes and media query lengths as it parses them. It resolves relative page and block lengths after the cascade. For example, `@page { size: 400px 201px; margin: 10% }` fails because the top and bottom margins would each be 20.1 pixels.
+Galley checks absolute lengths, root font sizes and media query lengths as it parses them. It resolves relative page and block lengths after the cascade. For example, `@page { size: 400px 201px; margin: 10% }` fails because the top and bottom margins would each be 20.1 pixels. If `@page :first` sets a height of 200 pixels through `size: 400px 200px`, the fractional margins cause an error only when the document needs a second sheet.
 
 Galley does not load external stylesheets.

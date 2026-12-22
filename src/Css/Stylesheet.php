@@ -14,7 +14,9 @@ final class Stylesheet
 {
     public readonly int $fontSizePx;
     public readonly Paper $paper;
+    private ?Paper $followingPaper = null;
     private array $pageRules = [];
+    private array $firstPageRules = [];
     private SplObjectStorage $styles;
 
     public function __construct(HTMLDocument $document, private readonly Paper $defaults)
@@ -31,15 +33,32 @@ final class Stylesheet
         $root = $document->documentElement;
         $style = $root === null ? [] : ($this->styles[$root] ?? []);
         $this->fontSizePx = $style['font-size'][1] ?? Length::INITIAL_FONT_SIZE;
-        $this->paper = $this->resolvePaper();
+        $this->paper = $this->resolvePaper($this->firstPageRules);
     }
 
-    private function resolvePaper(): Paper
+    public function hasFirstPageRules(): bool
     {
-        $page = array_map(static fn (array $entry) => $entry[1], $this->pageRules);
+        return $this->pageRules !== $this->firstPageRules;
+    }
+
+    public function followingPaper(): Paper
+    {
+        return $this->followingPaper ??= $this->hasFirstPageRules() ? $this->resolvePaper($this->pageRules) : $this->paper;
+    }
+
+    private function resolvePaper(array $rules): Paper
+    {
+        $page = array_map(static fn (array $entry) => $entry[1], $rules);
         $defaults = $this->defaults;
-        $width = ($page['size'][0] ?? null)?->resolve($this->fontSizePx) ?? $defaults->widthPx;
-        $height = ($page['size'][1] ?? null)?->resolve($this->fontSizePx) ?? $defaults->heightPx;
+        $width = $defaults->widthPx;
+        $height = $defaults->heightPx;
+        $size = $page['size'] ?? 'auto';
+        if (is_array($size)) {
+            $width = $size[0]->resolve($this->fontSizePx);
+            $height = $size[1]->resolve($this->fontSizePx);
+        } elseif (($size === 'portrait' && $width > $height) || ($size === 'landscape' && $height > $width)) {
+            [$width, $height] = [$height, $width];
+        }
         $top = ($page['margin-top'] ?? null)?->resolve($this->fontSizePx, $height) ?? $defaults->marginTopPx;
         $right = ($page['margin-right'] ?? null)?->resolve($this->fontSizePx, $width) ?? $defaults->marginRightPx;
         $bottom = ($page['margin-bottom'] ?? null)?->resolve($this->fontSizePx, $height) ?? $defaults->marginBottomPx;
@@ -63,7 +82,7 @@ final class Stylesheet
     {
         $properties = [];
         foreach ($this->styles[$element] ?? [] as $name => [, $value]) {
-            if ($value instanceof Length) {
+            if ($value instanceof Length && !$value->isPercentage()) {
                 $value = $value->resolve($this->fontSizePx, paper: $this->paper);
             } elseif ($name === 'border') {
                 $value[0] = $value[0]->resolve($this->fontSizePx, paper: $this->paper);
@@ -87,7 +106,7 @@ final class Stylesheet
                 return ' ';
             }
 
-            return $before === '.' || $before === ':' || $after === '.' || $after === '#' ? '' : ' ';
+            return $before === '.' || $before === ':' || $after === '.' || $after === '#' || $after === ':' ? '' : ' ';
         }, $css, flags: PREG_OFFSET_CAPTURE);
         if ($clean === null || str_contains($clean, "\v")) {
             throw new InvalidArgumentException('Invalid CSS rule.');
@@ -120,13 +139,17 @@ final class Stylesheet
                 throw new InvalidArgumentException('Invalid CSS rule.');
             }
             $offset += strlen($block[0]);
-            if (strtolower($prelude) === '@page') {
+            if (preg_match('/\A@page\s*((?::first)*)\z/i', $prelude, $selector)) {
                 $declarations = Declarations::parse($block[1], page: true);
                 if ($media === MediaMatch::BySize) {
                     $declarations = array_filter($declarations, static fn (array $entry) => $entry[0] !== 'size');
                 }
                 if ($media !== MediaMatch::None) {
-                    self::cascade($this->pageRules, $declarations, []);
+                    $specificity = [substr_count($selector[1], ':')];
+                    self::cascade($this->firstPageRules, $declarations, $specificity);
+                    if ($selector[1] === '') {
+                        self::cascade($this->pageRules, $declarations, $specificity);
+                    }
                 }
                 continue;
             }
@@ -150,11 +173,11 @@ final class Stylesheet
         if (strtolower($selector) === ':root') {
             return [0, 0, 1, 0];
         }
-        if ($selector === '' || !preg_match('/\A(html|body|p|div)?(?:[.#][a-z_][a-z0-9_-]*)*\z/i', $selector, $parts)) {
+        if ($selector === '' || !preg_match('/\A(html|body|p|div)?(?:[.#][a-z_][a-z0-9_-]*|:first-of-type)*\z/i', $selector, $parts)) {
             throw new InvalidArgumentException("Unsupported CSS selector: {$selector}.");
         }
 
-        return [0, substr_count($selector, '#'), substr_count($selector, '.'), isset($parts[1]) ? 1 : 0];
+        return [0, substr_count($selector, '#'), substr_count($selector, '.') + substr_count($selector, ':'), isset($parts[1]) ? 1 : 0];
     }
 
     private function apply(

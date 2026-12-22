@@ -5,18 +5,47 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Layout;
 
 use Generator;
+use InvalidArgumentException;
+use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Html\Block;
+use PocketArc\Galley\Paper;
 
 final class BlockBox
 {
     public ?int $bottom = null;
+    public private(set) int $contentLeft;
+    public private(set) int $contentWidth;
+    private int $left;
+    private int $width;
+    private ?Paper $paper = null;
 
     public function __construct(
         private readonly Block $block,
-        private readonly int $left,
+        private readonly ?self $parent,
         private readonly int $top,
-        private readonly int $width,
     ) {}
+
+    public function fit(Paper $paper, LineBreaker $breaker): void
+    {
+        if ($this->paper === $paper) {
+            return;
+        }
+        $this->parent?->fit($paper, $breaker);
+        $width = $this->parent->contentWidth ?? $paper->printableWidthPx;
+        $block = $this->block;
+        $edges = $block->paddingLeft + $block->paddingRight + 2 * $block->borderWidth;
+        $available = $width - $block->marginLeft - $block->marginRight - $edges;
+        $content = $block->width instanceof Length ? $block->width->resolve(percentOf: $width) : $block->width ?? $available;
+        if ($content > $available || !$breaker->fitsCharacter($content)) {
+            throw new InvalidArgumentException('The block must fit within the available width and be wide enough for at least one character.');
+        }
+
+        $this->left = ($this->parent->contentLeft ?? $paper->marginLeftPx) + $block->marginLeft;
+        $this->width = $content + $edges;
+        $this->contentLeft = $this->left + $block->borderWidth + $block->paddingLeft;
+        $this->contentWidth = $content;
+        $this->paper = $paper;
+    }
 
     public function rectangles(int $pageTop, int $pageBottom, int $margin): Generator
     {

@@ -403,7 +403,7 @@ final class CssTest extends TestCase
     public static function unsupportedStyles(): iterable
     {
         yield ['<style>.missing { display: none }</style>Text'];
-        yield ['<style>p { width: 20%; width: 40px }</style>Text'];
+        yield ['<style>p { width: 20%%; width: 40px }</style>Text'];
         yield ['<style>@media (color) { p { width: 40px } }</style>Text'];
         yield ['<style>p { width: 40px } junk</style>Text'];
         yield ['<style>p { height: 2px }</style><p>Text</p>'];
