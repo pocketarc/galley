@@ -23,7 +23,7 @@ final readonly class Block
     public PageBreak $breakAfter;
     public PageBreak $breakInside;
 
-    public function __construct(array $style, public iterable $children)
+    public function __construct(array $style, public iterable $children, public string $pageName)
     {
         $this->marginLeft = $style['margin-left'] ?? 0;
         $this->marginRight = $style['margin-right'] ?? 0;

@@ -1,6 +1,6 @@
 ---
 title: Start a section on a new page
-description: Give a returns form its own page or keep the heading with the first field when space runs short.
+description: Give a returns form its own page, keep its heading with the first field or print a landscape appendix between portrait pages.
 docType: how-to
 audience: PHP developers composing a multi-page document
 sources:
@@ -13,8 +13,11 @@ sources:
   - src/Layout/TextLayout.php
   - src/Layout/Row.php
   - src/Layout/Paginator.php
+  - src/Paper.php
   - src/Pdf.php
+  - src/PdfWriter.php
   - tests/CssTest.php
+  - tests/NamedPageTest.php
   - tests/TextLayoutTest.php
 ---
 
@@ -78,8 +81,31 @@ In the shorter slip, change the opening `<div>` to `<div style="break-inside: av
 
 If the form still splits, check the fields for forced breaks. For example, `break-before: page` on the `Reason` paragraph leaves `Returns` on page one and starts page two with `Reason`. The forced break wins over both `avoid` rules. Remove it to keep the form together.
 
+## Print an appendix in landscape
+
+Set the document to portrait and give the appendix a [page name](/reference/html/#named-pages). Wrap the entire appendix in one `<div>`. Put the returns form after the closing `</div>` so it prints in portrait again.
+
+```html
+<style>
+  @page { size: portrait }
+  @page appendix { size: landscape }
+  .appendix { page: appendix }
+</style>
+<p>Order 1042</p>
+<div class="appendix">
+  <p>Appendix</p>
+  <p>Stock by warehouse</p>
+</div>
+<p>Returns</p>
+```
+
+Check that page one shows `Order 1042` in portrait, page two shows both appendix paragraphs in landscape and page three shows `Returns` in portrait. A longer appendix can span several landscape sheets.
+
+The change of name forces a break at each end of the appendix. You can omit `break-before` and `break-after`. If the appendix stays in portrait, check that `page: appendix` and `@page appendix` use the same capitalization.
+
 ## If the break fails
 
 - If Galley throws `InvalidArgumentException`, check the [supported declarations](/reference/html/#block-layout). Move any break on a `<span>` to its enclosing block and remove any fixed height that prevents the section from spanning pages.
 - If a section stays on the same sheet, look for `break-before: auto` in its inline style or a competing [CSS rule](/reference/html/#css-rules).
+- If a form splits despite `break-inside: avoid`, check whether a field sets a different page name. Set `page: auto` on that field to use the form's name.
 - If you see a page with no text, check empty blocks for `height`, `min-height` or a border. A break alone adds no sheet at either end, but a block that reserves space can occupy one.

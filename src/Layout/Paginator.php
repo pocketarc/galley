@@ -8,30 +8,33 @@ use Closure;
 use Generator;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\PageBreak;
+use PocketArc\Galley\Paper;
 
 final class Paginator
 {
-    public static function groups(iterable $rows, int $height, ?Closure $resume = null): Generator
+    public static function groups(iterable $rows, ?Closure $resume = null): Generator
     {
         $page = [];
         foreach ($rows as $row) {
+            $height = $row->paper->printableHeightPx;
             $top = $page[0]->top ?? $row->top;
             if ($row->requiredBottom() - $top > $height || ($page !== [] && $row->breakBefore === PageBreak::Forced)) {
-                // Wrapping on a narrower sheet can push the block's bottom border onto a later page.
-                $earliestTop = $resume === null ? $row->requiredBottom() - $height : 0;
-                $candidates = self::breaks($page, $row, $earliestTop);
-                $cut = array_pop($candidates);
                 if ($resume !== null) {
-                    $rest = $resume($cut);
-                    while ($candidates !== [] && !self::keepsTogether($rest, array_slice($page, $cut))) {
+                    // Wrapping on a narrower sheet can push the block's bottom border onto a later page.
+                    $candidates = self::breaks($page, $row, 0);
+                    do {
                         $cut = array_pop($candidates);
-                        $rest = $resume($cut);
+                        $rest = $resume($cut, $row);
+                    } while ($rest !== null && $candidates !== [] && !self::keepsTogether($rest, array_slice($page, $cut)));
+                    if ($rest !== null) {
+                        yield self::validated(array_slice($page, 0, $cut));
+                        yield from $rest;
+                        return;
                     }
-                    yield self::validated(array_slice($page, 0, $cut));
-                    yield from $rest;
-                    return;
+                    $resume = null;
                 }
-                yield self::validated(array_splice($page, 0, $cut));
+                $candidates = self::breaks($page, $row, $row->requiredBottom() - $height);
+                yield self::validated(array_splice($page, 0, array_pop($candidates)));
             }
             $page[] = $row;
         }
@@ -102,7 +105,7 @@ final class Paginator
         return $candidates;
     }
 
-    public static function place(array $rows, int $margin): array
+    public static function place(array $rows, Paper $paper, LineBreaker $breaker): array
     {
         if ($rows === []) {
             return [];
@@ -110,6 +113,7 @@ final class Paginator
 
         $top = $rows[0]->top;
         $bottom = $rows[array_key_last($rows)]->bottom;
+        $margin = $paper->marginTopPx;
         $painted = [];
         $page = [];
         foreach ($rows as $row) {
@@ -117,6 +121,8 @@ final class Paginator
                 $id = spl_object_id($box);
                 if (!isset($painted[$id])) {
                     $painted[$id] = true;
+                    // The box may already have the next fragment's dimensions when Galley paints the previous sheet.
+                    $box->measure($paper, $breaker);
                     foreach ($box->rectangles($top, $bottom, $margin) as $rectangle) {
                         $page[] = $rectangle;
                     }

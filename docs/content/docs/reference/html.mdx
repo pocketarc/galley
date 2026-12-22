@@ -25,6 +25,8 @@ sources:
   - src/PdfWriter.php
   - tests/CssTest.php
   - tests/FirstPageTest.php
+  - tests/NamedPageCssTest.php
+  - tests/NamedPageTest.php
   - tests/PageGeometryTest.php
   - tests/PdfTest.php
   - tests/PrintMediaTest.php
@@ -49,7 +51,7 @@ Every supported element also accepts `id`, `class`, `title` and `data-*`. A styl
 
 | Element | Additional attributes | Effect |
 | --- | --- | --- |
-| `<html>` | `lang`, `style` | Sets the document language and accepts `font-size` and `print-color-adjust`. |
+| `<html>` | `lang`, `style` | Sets the document language and accepts `font-size`, `page` and `print-color-adjust`. |
 | `<head>` | None | Groups document metadata. |
 | `<body>` | `style` | Contains the page content. Its background covers the printable area of every page. |
 | `<title>` | None | Sets the PDF title without printing it on the page. |
@@ -114,11 +116,39 @@ The winning value also sets the size of `em` and `rem` in page and block declara
 
 Galley tests the full [Paper](/reference/php/#paper) passed to `Pdf::html()`, including margins, before applying any `@page` rules. Changing the page size or margins never triggers a second evaluation.
 
+## Named pages
+
+The `page` property applies to `html`, `body`, `div` and `p`. It takes one name or the keyword `auto` (the default). With `auto`, the element uses the nearest ancestor's explicit page name. If no ancestor supplies a name, the page is unnamed.
+
+Names are case-sensitive, unescaped ASCII identifiers. A name starts with a letter or underscore, optionally preceded by a hyphen, or with two hyphens. The remaining characters can be letters, digits, underscores or hyphens. Examples include `Report_2-A`, `-notes`, `--part` and `none`. The keyword `auto` is case-insensitive.
+
+Galley starts a new sheet when successive rows use different names, including a change to or from an unnamed page. This forces a break even if the names have no matching `@page` rules or the sheets have identical dimensions. Adjacent blocks with the same name can share a sheet.
+
+The [first row](/explanation/pagination/#which-block-names-the-sheet) determines the first sheet's name. An empty block contributes a row only if it reserves space through a positive `height`, `min-height` or border width. A document with no rows gets one sheet with the name that applies to `body`.
+
+### Page selectors
+
+| Rule | Sheets it matches |
+| --- | --- |
+| `@page` | Every sheet |
+| `@page :first` | The first sheet of the document |
+| `@page Report` | Every sheet named `Report` |
+| `@page Report:first` | The first sheet of the document if its name is `Report` |
+| `@page Report:first, Notes` | The first sheet if named `Report`, plus every sheet named `Notes` |
+| `@page auto` | No sheets |
+
+If a [landscape appendix](/how-to/page-breaks/#print-an-appendix-in-landscape) starts on page two, none of its sheets match `:first`. The pseudo-class is case-insensitive and can repeat. In a comma-separated list, Galley uses the most specific selector that matches the sheet.
+
+Galley chooses a value for `size`, `width`, `height` and each margin separately. It compares matching declarations in this order.
+
+1. An `!important` declaration beats a normal one, even in a general `@page` rule.
+2. A named selector beats an unnamed selector. For example, `Report` outranks `:first:first`.
+3. More occurrences of `:first` win. For example, `Report:first` outranks `Report`.
+4. The last declaration wins a tie.
+
 ## Page size and margins
 
-An `@page` rule without a selector applies to every sheet. `@page :first` applies only to the first sheet. The sheet includes the margins. The printable area lies inside them.
-
-Galley chooses a value for `size`, `width`, `height` and each margin separately. A declaration marked `!important` in a general `@page` rule beats a normal declaration in `@page :first`. At equal importance, the rule with more occurrences of `:first` wins. For example, `@page :first:first` outranks `@page :first`, which outranks `@page` on the first sheet. The last declaration wins a tie.
+The sheet includes the margins. The printable area lies inside them. Each sheet starts with the supplied paper and uses the declarations from its [matching page rules](/reference/html/#page-selectors).
 
 | Property | Values | Effect |
 | --- | --- | --- |
@@ -170,7 +200,7 @@ The margins are 20 pixels at the top, 20 on the right, 30 at the bottom and 40 o
 
 ### Page rules in media queries
 
-A matching group can set margins, `width` and `height` in both `@page` and `@page :first`. For `size` to apply, each enclosing list must also match without a width, height or orientation test. For example, `@media print, (width: 5in)` allows `size` because `print` matches on its own. If the match depends on a feature, Galley ignores `size` even with `!important`.
+A matching group can set margins, `width` and `height` in any `@page` rule. For `size` to apply, each enclosing list must also match without a width, height or orientation test. For example, `@media print, (width: 5in)` allows `size` because `print` matches on its own. If the match depends on a feature, Galley ignores `size` even with `!important`.
 
 ```html
 <style media="print">
@@ -207,7 +237,7 @@ All three break properties default to `auto`. The values `avoid` and `avoid-page
 
 - `break-after: avoid` on one block or `break-before: avoid` on the next asks Galley to keep the last line of the first block with the first line of the second.
 - `break-inside: avoid` applies to all the lines and child blocks inside the element. A group [too tall for one page](/explanation/pagination/#why-a-line-that-fits-can-move) can still split.
-- At the same boundary, a [forced page break](/how-to/page-breaks/) takes precedence over either form of avoidance. Two forced breaks at that boundary produce a single break. A forced break before the first row or after the last adds no page.
+- At the same boundary, a [forced page break](/how-to/page-breaks/) takes precedence over either form of avoidance. A page name change, `break-after: page` and `break-before: page` together produce a single break. A forced break before the first row or after the last adds no page.
 
 ## Color
 
@@ -240,6 +270,12 @@ Examples of unsupported input include `<img>`, `<table>`, `<p hidden>`, `<p alig
 
 Galley checks the syntax of every query, selector and declaration, including those in inactive groups such as `@media screen`. An unsupported declaration is an error even if its selector matches nothing or another declaration overrides it. Galley also checks property support on every matching element, so `body { border: 1px solid red }` fails even inside an inactive group.
 
-Galley checks absolute lengths, root font sizes and media query lengths as it parses them. It resolves relative page and block lengths after the cascade. For example, `@page { size: 400px 201px; margin: 10% }` fails because the top and bottom margins would each be 20.1 pixels. If `@page :first` sets a height of 200 pixels through `size: 400px 200px`, the fractional margins cause an error only when the document needs a second sheet.
+Galley rejects the page names `initial`, `inherit`, `unset`, `revert`, `revert-layer` and `default` regardless of case. Quoted names, names starting with a digit and lists such as `page: Report, Notes` are invalid. The `page` property is invalid inside an `@page` rule.
+
+In `@page Report:first`, whitespace separates `@page` from the name and `:first` follows the name immediately. Galley rejects `@pageReport`, `@page Report :first`, other pseudo-classes such as `:left` and empty entries in a selector list.
+
+Galley checks absolute lengths, root font sizes and media query lengths as it parses them. It resolves relative page and block lengths after the cascade. An unused page name never triggers a check of the resulting sheet dimensions.
+
+For example, `@page { size: 400px 201px; margin: 10% }` fails because the top and bottom margins would each be 20.1 pixels. If `@page :first` sets a height of 200 pixels through `size: 400px 200px`, the fractional margins cause an error only when the document needs a second sheet.
 
 Galley does not load external stylesheets.

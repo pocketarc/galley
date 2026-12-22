@@ -27,7 +27,10 @@ final class Declarations
             }
 
             $name = strtolower($parts[1]);
-            $value = strtolower(trim($parts[2]));
+            $value = trim($parts[2]);
+            if ($name !== 'page') {
+                $value = strtolower($value);
+            }
             $properties = $page ? self::page($name, $value) : self::element($name, $value);
             if ($properties === []) {
                 throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}.");
@@ -90,8 +93,17 @@ final class Declarations
         return [];
     }
 
+    public static function isPageName(string $value): bool
+    {
+        return preg_match('/\A(?:--|-?[a-zA-Z_])[a-zA-Z0-9_-]*\z/', $value) === 1
+            && !in_array(strtolower($value), ['initial', 'inherit', 'unset', 'revert', 'revert-layer', 'default'], true);
+    }
+
     private static function element(string $name, string $value): array
     {
+        if ($name === 'page' && self::isPageName($value)) {
+            return [$name => strtolower($value) === 'auto' ? null : $value];
+        }
         if (in_array($name, ['break-before', 'break-after', 'break-inside'], true)) {
             $break = $value === 'avoid-page' ? PageBreak::Avoid : PageBreak::tryFrom($value);
 

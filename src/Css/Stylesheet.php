@@ -13,10 +13,8 @@ use SplObjectStorage;
 final class Stylesheet
 {
     public readonly int $fontSizePx;
-    public readonly Paper $paper;
-    private ?Paper $followingPaper = null;
     private array $pageRules = [];
-    private array $firstPageRules = [];
+    private array $papers = [];
     private SplObjectStorage $styles;
 
     public function __construct(HTMLDocument $document, private readonly Paper $defaults)
@@ -33,17 +31,55 @@ final class Stylesheet
         $root = $document->documentElement;
         $style = $root === null ? [] : ($this->styles[$root] ?? []);
         $this->fontSizePx = $style['font-size'][1] ?? Length::INITIAL_FONT_SIZE;
-        $this->paper = $this->resolvePaper($this->firstPageRules);
     }
 
-    public function hasFirstPageRules(): bool
+    public function paperFor(string $name, bool $first): Paper
     {
-        return $this->pageRules !== $this->firstPageRules;
+        if (!isset($this->pageRules[$name])) {
+            $name = '';
+        }
+        if (isset($this->papers[$name][$first])) {
+            return $this->papers[$name][$first];
+        }
+        [$name, $first, $rules] = $this->pageStyle($name, $first);
+
+        return $this->papers[$name][$first] ??= $this->resolvePaper($rules);
     }
 
-    public function followingPaper(): Paper
+    public function hasFirstPageRules(string $name): bool
     {
-        return $this->followingPaper ??= $this->hasFirstPageRules() ? $this->resolvePaper($this->pageRules) : $this->paper;
+        [, $first] = $this->pageStyle($name, true);
+
+        return $first;
+    }
+
+    private function pageStyle(string $name, bool $first): array
+    {
+        $matches = [];
+        foreach ($name === '' ? [''] : ['', $name] as $key) {
+            $matches[] = $this->pageRules[$key]['all'] ?? [];
+            if ($first) {
+                $matches[] = $this->pageRules[$key]['first'] ?? [];
+            }
+        }
+
+        $style = [];
+        foreach ($matches as $rules) {
+            foreach ($rules as $property => $entry) {
+                if (!isset($style[$property]) || $entry[0] > $style[$property][0]) {
+                    $style[$property] = $entry;
+                }
+            }
+        }
+
+        $named = false;
+        $firstOnly = false;
+        foreach ($style as [[, $byName, $count]]) {
+            $named = $named || $byName;
+            $firstOnly = $firstOnly || $count > 0;
+        }
+
+        return [$named ? $name : '', $firstOnly, $style];
     }
 
     private function resolvePaper(array $rules): Paper
@@ -78,14 +114,34 @@ final class Stylesheet
         return $start + $content->resolve($this->fontSizePx, $size) + $end;
     }
 
-    public function properties(Element $element): array
+    public function pageName(Element $element): ?string
+    {
+        return $this->styles[$element]['page'][1] ?? null;
+    }
+
+    public function reservesSpace(Element $element): bool
+    {
+        $style = $this->styles[$element] ?? [];
+        $height = $style['height'][1] ?? null;
+        $minimum = $style['min-height'][1] ?? null;
+        $border = $style['border'][1][0] ?? null;
+        foreach ([$height, $minimum, $border] as $length) {
+            if ($length !== null && !$length->isZero()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function properties(Element $element, Paper $paper): array
     {
         $properties = [];
         foreach ($this->styles[$element] ?? [] as $name => [, $value]) {
             if ($value instanceof Length && !$value->isPercentage()) {
-                $value = $value->resolve($this->fontSizePx, paper: $this->paper);
+                $value = $value->resolve($this->fontSizePx, paper: $paper);
             } elseif ($name === 'border') {
-                $value[0] = $value[0]->resolve($this->fontSizePx, paper: $this->paper);
+                $value[0] = $value[0]->resolve($this->fontSizePx, paper: $paper);
             }
             $properties[$name] = $value;
         }
@@ -139,18 +195,8 @@ final class Stylesheet
                 throw new InvalidArgumentException('Invalid CSS rule.');
             }
             $offset += strlen($block[0]);
-            if (preg_match('/\A@page\s*((?::first)*)\z/i', $prelude, $selector)) {
-                $declarations = Declarations::parse($block[1], page: true);
-                if ($media === MediaMatch::BySize) {
-                    $declarations = array_filter($declarations, static fn (array $entry) => $entry[0] !== 'size');
-                }
-                if ($media !== MediaMatch::None) {
-                    $specificity = [substr_count($selector[1], ':')];
-                    self::cascade($this->firstPageRules, $declarations, $specificity);
-                    if ($selector[1] === '') {
-                        self::cascade($this->pageRules, $declarations, $specificity);
-                    }
-                }
+            if (preg_match('/\A@page(?=\s|:|\z)/i', $prelude)) {
+                $this->readPage(trim(substr($prelude, 5)), $block[1], $media);
                 continue;
             }
 
@@ -165,6 +211,31 @@ final class Stylesheet
         }
         if ($parents !== []) {
             throw new InvalidArgumentException('Invalid CSS rule.');
+        }
+    }
+
+    private function readPage(string $list, string $block, MediaMatch $media): void
+    {
+        $declarations = Declarations::parse($block, page: true);
+        if ($media === MediaMatch::BySize) {
+            $declarations = array_filter($declarations, static fn (array $entry) => $entry[0] !== 'size');
+        }
+        foreach (explode(',', $list) as $selector) {
+            $selector = trim($selector);
+            if (($selector === '' && $list !== '')
+                || !preg_match('/\A([^:]*)(?::first)*\z/i', $selector, $parts)
+                || ($parts[1] !== '' && !Declarations::isPageName($parts[1]))) {
+                throw new InvalidArgumentException("Unsupported CSS selector: {$selector}.");
+            }
+
+            $name = $parts[1];
+            if ($media === MediaMatch::None || $declarations === [] || strtolower($name) === 'auto') {
+                continue;
+            }
+            $count = substr_count($selector, ':');
+            $kind = $count === 0 ? 'all' : 'first';
+            $this->pageRules[$name][$kind] ??= [];
+            self::cascade($this->pageRules[$name][$kind], $declarations, [$name !== '', $count]);
         }
     }
 
@@ -189,6 +260,7 @@ final class Stylesheet
         $tag = $element->localName;
         foreach ($declarations as [$property]) {
             $supported = match ($property) {
+                'page' => in_array($tag, ['html', 'body', 'p', 'div'], true),
                 'print-color-adjust', 'font-size' => $tag === 'html',
                 'border' => $tag === 'p' || $tag === 'div',
                 default => in_array($tag, ['body', 'p', 'div'], true),
