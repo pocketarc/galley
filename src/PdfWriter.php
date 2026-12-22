@@ -6,6 +6,7 @@ namespace PocketArc\Galley;
 
 use InvalidArgumentException;
 use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Layout\MarginLayout;
 use PocketArc\Galley\Layout\Rectangle;
 use PocketArc\Galley\Layout\TextLine;
 use RuntimeException;
@@ -48,7 +49,9 @@ final class PdfWriter
         $parentTree = [];
         $paragraphIds = [];
         $parts = [];
-        foreach ($pages as [$paper, $page]) {
+        $needsPageNumbers = $flow->needsPageNumbers();
+        $pageNames = [];
+        foreach ($pages as [$paper, $page, $pageName]) {
             $pageIndex = count($kids);
             // PDF 1.4 Appendix C limits arrays to 8,191 elements. Both the page tree's Kids array
             // and a paragraph's K array can have one entry per page.
@@ -94,8 +97,36 @@ final class PdfWriter
                 $stream .= "ET\nEMC\n";
             }
             $parentTree[] = $pageIndex.' ['.implode(' ', $parents).']';
-            $objects[$contentId] = '<< /Length '.strlen($stream)." >>\nstream\n{$stream}endstream";
+            if (!$needsPageNumbers) {
+                $objects[$contentId] = self::contentStream($stream);
+                continue;
+            }
+            // Keep each page's body stream so we can free its layout before counter(pages) is known.
+            $pageNames[$contentId] = $pageName;
+            $objects[$contentId] = $stream;
         }
+
+        $margins = null;
+        $index = 0;
+        $number = 0;
+        foreach ($pageNames as $contentId => $name) {
+            $paper = $papers[$index];
+            ['increment' => $step, 'boxes' => $boxes] = $flow->marginsFor($name, $index === 0);
+            if (($step > 0 && $number > PHP_INT_MAX - $step) || ($step < 0 && $number < PHP_INT_MIN - $step)) {
+                throw new InvalidArgumentException('The page counter is outside the supported integer range.');
+            }
+            $number += $step;
+            $stream = $objects[$contentId];
+            if ($boxes !== []) {
+                $margins ??= new MarginLayout($font, $flow->fontSizePx);
+                foreach ($margins->lines($paper, $boxes, $number, count($papers)) as $line) {
+                    $stream .= "/Artifact << /Type /Pagination >> BDC\nBT\n".self::drawLine($line, $paper)."ET\nEMC\n";
+                }
+            }
+            $objects[$contentId] = self::contentStream($stream);
+            ++$index;
+        }
+        unset($pageNames);
 
         $objects[2] = '<< /Type /Pages /Count '.count($kids).' /Kids ['.implode(' ', $kids).']'
             ." /MediaBox {$mediaBox} /Resources << /Font << /F1 3 0 R >> >> >>";
@@ -103,6 +134,11 @@ final class PdfWriter
         $objects[6] = self::parentTree($objects, $parentTree);
 
         return [self::serialize($objects, $infoId), $papers];
+    }
+
+    private static function contentStream(string $stream): string
+    {
+        return '<< /Length '.strlen($stream)." >>\nstream\n{$stream}endstream";
     }
 
     private static function mediaBox(Paper $paper): string

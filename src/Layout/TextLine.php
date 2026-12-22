@@ -8,8 +8,8 @@ final readonly class TextLine
 {
     public function __construct(
         public string $text,
-        public int $leftPx,
-        public int $baselinePx,
+        public int|float $leftPx,
+        public int|float $baselinePx,
         public int $fontSizePx,
         public int $paragraph = 0,
         public bool $spaceAfter = false,

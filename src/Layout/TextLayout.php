@@ -16,8 +16,6 @@ use PocketArc\Galley\Paper;
 final class TextLayout
 {
     private readonly LineBreaker $breaker;
-    private readonly int $lineHeight;
-    private readonly int $baseline;
 
     private int $cursor = 0;
     private int $paragraph = 0;
@@ -38,10 +36,7 @@ final class TextLayout
     ) {
         $this->paper = $flow->paper;
         $this->pageName = $flow->firstPageName;
-        $fontSizePx = $flow->fontSizePx;
-        $this->breaker = new LineBreaker($font, $fontSizePx);
-        $this->lineHeight = intdiv(5 * $fontSizePx + 3, 4);
-        $this->baseline = intdiv(7 * $fontSizePx + 4, 8);
+        $this->breaker = new LineBreaker($font, $flow->fontSizePx);
     }
 
     public static function pages(Flow $flow, Font $font = Font::Courier): Generator
@@ -72,7 +67,7 @@ final class TextLayout
         }
         foreach (Paginator::groups($layout->rows(), $resume) as $rows) {
             $paper = $rows[0]->paper ?? $flow->paper;
-            yield [$paper, Paginator::place($rows, $paper, $layout->breaker)];
+            yield [$paper, Paginator::place($rows, $paper, $layout->breaker), $rows[0]->pageName ?? $flow->firstPageName];
         }
     }
 
@@ -90,7 +85,7 @@ final class TextLayout
 
     private function validatePaper(Paper $paper): void
     {
-        if (!$this->breaker->fitsCharacter($paper->printableWidthPx) || $paper->printableHeightPx < $this->lineHeight) {
+        if (!$this->breaker->fitsCharacter($paper->printableWidthPx) || $paper->printableHeightPx < $this->breaker->lineHeight) {
             throw new InvalidArgumentException('The page must be at least one character wide and one line high.');
         }
     }
@@ -288,8 +283,8 @@ final class TextLayout
     private function line(string $text, int $left, bool $spaceAfter, ?string $error): Row
     {
         $top = $this->cursor;
-        $this->cursor += $this->lineHeight;
-        $line = new TextLine($text, $left, $top + $this->baseline, $this->flow->fontSizePx, $this->paragraph, $spaceAfter);
+        $this->cursor += $this->breaker->lineHeight;
+        $line = new TextLine($text, $left, $top + $this->breaker->baseline, $this->flow->fontSizePx, $this->paragraph, $spaceAfter);
 
         return $this->advance(new Row($top, $this->cursor, $this->paper, $this->pageName,
             $this->takeBreak(), $this->boxes, $line, $error));

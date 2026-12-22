@@ -13,6 +13,7 @@ use SplObjectStorage;
 final class Stylesheet
 {
     public readonly int $fontSizePx;
+    public private(set) bool $needsPageNumbers = false;
     private array $pageRules = [];
     private array $papers = [];
     private SplObjectStorage $styles;
@@ -22,7 +23,7 @@ final class Stylesheet
         $this->styles = new SplObjectStorage();
         foreach ($document->querySelectorAll('style') as $style) {
             $media = self::withoutComments($style->getAttribute('media') ?? '');
-            $this->read($document, self::withoutComments($style->textContent), MediaMatch::evaluate($media, $defaults));
+            $this->read($document, $style->textContent, MediaMatch::evaluate($media, $defaults));
         }
         foreach ($document->querySelectorAll('[style]') as $element) {
             $css = self::withoutComments($element->getAttribute('style') ?? '');
@@ -74,12 +75,37 @@ final class Stylesheet
 
         $named = false;
         $firstOnly = false;
-        foreach ($style as [[, $byName, $count]]) {
+        foreach ($style as $property => [[, $byName, $count]]) {
+            if ($property[0] === '@' || $property === 'counter-increment') {
+                continue;
+            }
             $named = $named || $byName;
             $firstOnly = $firstOnly || $count > 0;
         }
 
         return [$named ? $name : '', $firstOnly, $style];
+    }
+
+    public function marginsFor(string $name, bool $first): array
+    {
+        [, , $rules] = $this->pageStyle($name, $first);
+        $boxes = [];
+        foreach ($rules as $property => [, $value]) {
+            if ($property[0] === '@') {
+                [$box, $key] = explode('.', substr($property, 1));
+                $boxes[$box][$key] = $value;
+            }
+        }
+        foreach ($boxes as $box => $style) {
+            if (!isset($style['content'])) {
+                unset($boxes[$box]);
+                continue;
+            }
+            $boxes[$box]['text-align'] ??= explode('-', $box)[1];
+            $boxes[$box]['vertical-align'] ??= 'middle';
+        }
+
+        return ['increment' => $rules['counter-increment'][1] ?? 1, 'boxes' => $boxes];
     }
 
     private function resolvePaper(array $rules): Paper
@@ -149,10 +175,22 @@ final class Stylesheet
         return $properties;
     }
 
-    private static function withoutComments(string $css): string
+    private static function withoutComments(string $css, ?array &$strings = null): string
     {
-        $clean = preg_replace_callback('~(?:/\*.*?\*/)+~s', static function (array $match) use ($css): string {
+        // The rule and declaration parsers can split on punctuation inside quoted strings.
+        $pattern = <<<'REGEX'
+            ~(?:/\*.*?\*/)+|"(?:[^"\\]++|\\.)*+"|'(?:[^'\\]++|\\.)*+'|["'\x1f]~s
+            REGEX;
+        $clean = preg_replace_callback($pattern, static function (array $match) use ($css, &$strings): string {
             [$comment, $start] = $match[0];
+            if ($comment[0] !== '/') {
+                if ($strings === null || strlen($comment) === 1) {
+                    throw new InvalidArgumentException('The CSS string is invalid.');
+                }
+                $strings[] = self::stringValue(substr($comment, 1, -1));
+
+                return "\x1f".array_key_last($strings)."\x1f";
+            }
             $before = $start > 0 ? $css[$start - 1] : '';
             $end = $start + strlen($comment);
             $after = $css[$end] ?? '';
@@ -171,8 +209,37 @@ final class Stylesheet
         return trim(str_replace("\f", " ", $clean));
     }
 
+    private static function stringValue(string $raw): string
+    {
+        $value = preg_replace_callback('~\\\\(?:([0-9a-f]{1,6})(?:\r\n|[ \t\r\n\f])?|\r\n|[\r\n\f]|(.))|[\r\n\f]~is',
+            static function (array $escape): string {
+                if ($escape[0][0] !== '\\') {
+                    throw new InvalidArgumentException('The CSS string is invalid.');
+                }
+                if (isset($escape[2])) {
+                    return $escape[2];
+                }
+                if (!isset($escape[1])) {
+                    return '';
+                }
+                $code = hexdec($escape[1]);
+                if ($code > 127) {
+                    throw new InvalidArgumentException('Galley supports only printable ASCII text.');
+                }
+
+                return chr($code);
+            }, $raw);
+        if ($value === null || preg_match('/[^\t\r\n\f\x20-\x7e]/', $value)) {
+            throw new InvalidArgumentException('Galley supports only printable ASCII text.');
+        }
+
+        return $value;
+    }
+
     private function read(HTMLDocument $document, string $css, MediaMatch $media): void
     {
+        $strings = [];
+        $css = self::withoutComments($css, $strings);
         $offset = 0;
         $parents = [];
         while ($offset < strlen($css)) {
@@ -191,14 +258,15 @@ final class Stylesheet
                 continue;
             }
 
+            if (preg_match('/\A@page(?=\s|:|\z)/i', $prelude)) {
+                $declarations = self::pageDeclarations($css, $offset, $strings);
+                $this->readPage(trim(substr($prelude, 5)), $declarations, $media);
+                continue;
+            }
             if (!preg_match('/([^{}]*)\}\s*/A', $css, $block, 0, $offset)) {
                 throw new InvalidArgumentException('Invalid CSS rule.');
             }
             $offset += strlen($block[0]);
-            if (preg_match('/\A@page(?=\s|:|\z)/i', $prelude)) {
-                $this->readPage(trim(substr($prelude, 5)), $block[1], $media);
-                continue;
-            }
 
             $declarations = Declarations::parse($block[1]);
             foreach (explode(',', $prelude) as $selector) {
@@ -214,9 +282,33 @@ final class Stylesheet
         }
     }
 
-    private function readPage(string $list, string $block, MediaMatch $media): void
+    private static function pageDeclarations(string $css, int &$offset, array $strings): array
     {
-        $declarations = Declarations::parse($block, page: true);
+        $declarations = [];
+        while (preg_match('/([^{}]*)([{}])\s*/A', $css, $block, 0, $offset)) {
+            $offset += strlen($block[0]);
+            if ($block[2] === '}') {
+                array_push($declarations, ...Declarations::parse($block[1], page: true));
+
+                return $declarations;
+            }
+            $start = strrpos($block[1], ';');
+            $start = $start === false ? 0 : $start + 1;
+            $box = trim(substr($block[1], $start));
+            if (!preg_match('/\A@(top|bottom)-(left|center|right)\z/i', $box)
+                || !preg_match('/([^{}]*)\}\s*/A', $css, $inner, 0, $offset)) {
+                throw new InvalidArgumentException('The CSS @page rule is invalid.');
+            }
+            $offset += strlen($inner[0]);
+            array_push($declarations, ...Declarations::parse(substr($block[1], 0, $start), page: true));
+            array_push($declarations, ...Declarations::marginBox(strtolower(substr($box, 1)), $inner[1], $strings));
+        }
+
+        throw new InvalidArgumentException('The CSS @page rule is invalid.');
+    }
+
+    private function readPage(string $list, array $declarations, MediaMatch $media): void
+    {
         if ($media === MediaMatch::BySize) {
             $declarations = array_filter($declarations, static fn (array $entry) => $entry[0] !== 'size');
         }
@@ -231,6 +323,12 @@ final class Stylesheet
             $name = $parts[1];
             if ($media === MediaMatch::None || $declarations === [] || strtolower($name) === 'auto') {
                 continue;
+            }
+            foreach ($declarations as [$property, $value]) {
+                if ($property === 'counter-increment' || $value instanceof MarginContent) {
+                    $this->needsPageNumbers = true;
+                    break;
+                }
             }
             $count = substr_count($selector, ':');
             $kind = $count === 0 ? 'all' : 'first';

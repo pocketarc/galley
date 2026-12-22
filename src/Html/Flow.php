@@ -76,6 +76,16 @@ final readonly class Flow implements IteratorAggregate
         return $this->styles->paperFor($name, false);
     }
 
+    public function marginsFor(string $name, bool $first): array
+    {
+        return $this->styles->marginsFor($name, $first);
+    }
+
+    public function needsPageNumbers(): bool
+    {
+        return $this->styles->needsPageNumbers;
+    }
+
     public function getIterator(): Generator
     {
         yield from $this->children($this->document);

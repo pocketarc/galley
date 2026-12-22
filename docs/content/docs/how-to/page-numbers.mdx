@@ -1,0 +1,65 @@
+---
+title: Print page numbers
+description: Center Page X of Y in the footer, leave the cover unmarked and change the label on the returns form.
+docType: how-to
+audience: PHP developers adding footers to a multi-page PDF
+sources:
+  - src/Css/Stylesheet.php
+  - src/Css/Declarations.php
+  - src/Css/MarginContent.php
+  - src/Html/Flow.php
+  - src/Layout/LineBreaker.php
+  - src/Layout/MarginLayout.php
+  - src/Layout/TextLayout.php
+  - src/Layout/Paginator.php
+  - src/Paper.php
+  - src/Pdf.php
+  - src/PdfWriter.php
+  - tests/MarginBoxCssTest.php
+  - tests/MarginBoxTest.php
+---
+
+## Add a footer and hide it on the cover
+
+Put `@bottom-center` inside `@page`. Use `counter(page)` for the current number and `counter(pages)` for the total. Keep the spaces around the numbers inside the quotes.
+
+To hide the footer on the cover, set `content: none` in the same box under `@page :first`.
+
+For a different footer on the returns form, give its container the [page name](/reference/html/#named-pages) `Returns`. Use the same spelling in `@page Returns`. The name change starts a new sheet.
+
+```php
+use PocketArc\Galley\Pdf;
+
+$html = <<<'HTML'
+<style>
+  @page {
+    @bottom-center { content: "Page " counter(page) " of " counter(pages) }
+  }
+  @page :first {
+    @bottom-center { content: none }
+  }
+  @page Returns {
+    @bottom-center { content: "Returns - Page " counter(page) " of " counter(pages) }
+  }
+</style>
+<p>Order 1042</p>
+<p style="break-before: page">Packing slip</p>
+<div style="page: Returns">Reason for return: __________</div>
+HTML;
+
+$pdf = Pdf::html($html);
+```
+
+## Check the three sheets
+
+Save the PDF with `$pdf->save('order.pdf')` and open it. The cover counts as page one even though its footer is hidden.
+
+| Sheet | Body | Centered footer |
+| --- | --- | --- |
+| 1 | Order 1042 | No footer |
+| 2 | Packing slip | `Page 2 of 3` |
+| 3 | `Reason for return: __________` | `Returns - Page 3 of 3` |
+
+To start numbering at one on the packing slip, add `counter-increment: page 0;` inside `@page :first` just before `@bottom-center`. The footers become `Page 1 of 3` and `Returns - Page 2 of 3`. The total still includes the cover.
+
+If the [footer overflows](/reference/html/#alignment-and-overflow), shorten the label or widen the printable area. Allow room for every digit in both numbers. The bottom margin must also hold one line, 20 pixels at the default font size.

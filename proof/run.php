@@ -10,6 +10,7 @@ require dirname(__DIR__).'/vendor/autoload.php';
 $suites = [
     'Local fixtures' => ['fixtures', Font::Courier],
     'Web Platform Tests' => ['wpt/css/css-page', Font::TimesRoman],
+    'Web Platform Test inputs with local references' => ['wpt/with-local-references/margin-boxes', Font::TimesRoman],
 ];
 
 $passed = 0;

@@ -7,12 +7,14 @@ sources:
   - docs/content/docs/tutorials/small-paper.mdx
   - src/Css/Declarations.php
   - src/Css/Length.php
+  - src/Css/MarginContent.php
   - src/Css/PageBreak.php
   - src/Css/Stylesheet.php
   - src/Font.php
   - src/Html/Block.php
   - src/Html/Flow.php
   - src/Layout/LineBreaker.php
+  - src/Layout/MarginLayout.php
   - src/Layout/TextLayout.php
   - src/Layout/TextLine.php
   - src/Layout/Row.php
@@ -24,6 +26,7 @@ sources:
   - src/PdfWriter.php
   - tests/CssTest.php
   - tests/FirstPageTest.php
+  - tests/MarginBoxTest.php
   - tests/NamedPageCssTest.php
   - tests/NamedPageTest.php
   - tests/PageGeometryTest.php
@@ -124,6 +127,16 @@ Galley decides which lines belong on a page before it draws that part of the blo
 
 ## Keeping the paragraph together in the PDF
 
-Each line carries a paragraph number. A block boundary changes that number, but a `<br>` or a full page does not. The PDF writer groups the lines on each page by their paragraph number.
+Each line of body text carries a paragraph number. A block boundary changes that number, but a `<br>` or a full page does not. The PDF writer groups the lines on each page by their paragraph number.
 
 In the bordered example, the writer gives the book titles one paragraph tag in the PDF structure tree. That tag points to the first two titles on page one and the last two on page two. A reader that follows the structure tree can tell that `King Lear` continues the paragraph, even though its position alone doesn't show that.
+
+## Why Galley draws footers last
+
+On the original slip, the first sheet is full before Galley reaches `Macbeth`. A footer on that sheet needs to say `Page 1 of 2`, but the total depends on where the last title lands.
+
+Galley keeps each sheet's paper, page name and PDF drawing commands as it lays out the body. Once it knows the total, it goes through the sheets in order, applies each sheet's [counter increment](/reference/html/#page-counters) and draws the labels.
+
+The slip's 32-pixel bottom margin already has room for a 20-pixel line. [Adding a footer](/how-to/page-numbers/) leaves the first four body lines in place. Enlarging the margin on that same sheet would reduce the space for the books and could change the page count.
+
+The PDF marks each label as a pagination artifact. The footer appears below the list, and the paragraph tag still connects the book titles across the break.

@@ -13,13 +13,18 @@ sources:
   - src/Css/MediaMatch.php
   - src/Css/Stylesheet.php
   - src/Css/Declarations.php
+  - src/Css/MarginContent.php
   - src/Html/Flow.php
   - src/Layout/LineBreaker.php
+  - src/Layout/MarginLayout.php
+  - src/Layout/TextLine.php
   - src/Layout/Paginator.php
   - src/Layout/TextLayout.php
   - src/PdfWriter.php
   - tests/CssTest.php
   - tests/FirstPageTest.php
+  - tests/MarginBoxCssTest.php
+  - tests/MarginBoxTest.php
   - tests/PageGeometryTest.php
   - tests/PdfTest.php
   - tests/PrintMediaTest.php
@@ -37,6 +42,8 @@ Galley requires PHP `^8.4` and `ext-dom`. Titles with non-ASCII characters also 
 `$pdf->paper` is the [Paper](/reference/php/#paper) for the first sheet after Galley applies the [page rules](/reference/html/#page-size-and-margins). The `Paper` passed to `Pdf::html()` stays unchanged.
 
 `$pdf->papers` is a zero-indexed array with one `Paper` per output page in document order. Both properties are read-only. `$pdf->papers[0]` and `$pdf->paper` refer to the same object. Even an empty document has this first entry.
+
+`count($pdf->papers)` gives the value of [`counter(pages)`](/reference/html/#page-counters). Sheets with different labels or increments can share the same `Paper` object.
 
 ```php
 use PocketArc\Galley\Pdf;
@@ -124,6 +131,9 @@ Here `$paper->printableWidthPx` is 180. The right margin becomes 20 pixels, or 1
 | `new Paper(...)` | `InvalidArgumentException` | The default margin or any individual margin is negative, or the printable width or height is zero or negative. |
 | `Pdf::html(...)` | `InvalidArgumentException` | A sheet used by the document has too little printable space for one line and the font's narrowest character. At 16 pixels, both fonts need 20 pixels of height. Courier needs at least 10 pixels of width and Times-Roman needs at least 3. |
 | `Pdf::html(...)` | `InvalidArgumentException` | A block violates the [layout limits](/reference/html/#block-layout), a character is wider than the block, or content overflows a fixed height or forces a break inside it. |
+| `Pdf::html(...)` | `InvalidArgumentException` | A [margin box](/reference/html/#margin-boxes) uses an unsupported position, declaration, character or counter. |
+| `Pdf::html(...)` | `InvalidArgumentException` | A [page increment](/reference/html/#page-counters) falls outside the signed 32-bit range or the running number would exceed PHP's integer range. |
+| `Pdf::html(...)` | `InvalidArgumentException` | A top or bottom margin is too short for its text or the [labels exceed the available width](/reference/html/#alignment-and-overflow) on any sheet after Galley inserts the numbers. |
 | `Pdf::html(...)` | `InvalidArgumentException` | Galley rejects markup, an attribute, a media query, a style, a language tag or a character in the page text. [CSS validation](/reference/html/#rejected-input) includes inactive groups. |
 | `Pdf::html(...)` | `InvalidArgumentException` | The [encoded PDF title or language tag](/reference/html/#document-metadata) exceeds 65,535 bytes. |
 | `Pdf::html(...)` | `InvalidArgumentException` | The document exceeds 8,191 pages or a single page contains more than 8,191 [paragraph tags](/reference/html/#text). |
