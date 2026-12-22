@@ -63,6 +63,66 @@ final class NamedPageTest extends TestCase
         self::assertStringContainsString('0.00 30.00 75.00 30.00 re f', $pdf->output());
     }
 
+    public function testForcedBreakUsesTheContinuationOrTheNewNamedPaper(): void
+    {
+        $style = '<style>@page { margin:0 } @page Cover:first { size:48px 20px }'
+            .'@page Cover { size:96px 40px } @page Report { size:144px 40px }</style>';
+        $first = $style.'<body style="page:Cover">A';
+        $same = $first.'<p style="break-before:page">123456789012</p>';
+        $changed = $first.'<p style="break-before:page;page:Report">123456789012</p>';
+
+        self::assertSame([['A'], ['1234567890', '12']], $this->lines($same));
+        self::assertSame([['A'], ['123456789012']], $this->lines($changed));
+        self::assertSame(96, Pdf::html($same)->papers[1]->widthPx);
+        self::assertSame(144, Pdf::html($changed)->papers[1]->widthPx);
+    }
+
+    public function testEmptyChildrenUseLittleMemoryWhileWaitingForTheNextRow(): void
+    {
+        $style = '<style>@page { size:48px 60px; margin:0 } @page Wide { size:200px 60px }'
+            .'.empty { width:80px }</style>';
+        foreach (['', 'break-before:page'] as $break) {
+            $html = $style.'A<div style="width:50%;'.$break.'">'
+                .str_repeat('<div class="empty"></div><div style="width:50%"></div>', 5000)
+                .'<p style="page:Wide">B</p></div>';
+            $flow = Flow::read($html, new Paper());
+            memory_reset_peak_usage();
+            $before = memory_get_usage();
+            $pages = iterator_to_array(TextLayout::pages($flow));
+            $allocated = memory_get_peak_usage() - $before;
+
+            self::assertLessThan(1024 * 1024, $allocated);
+            self::assertSame([['A'], ['B']], array_map(static fn (array $page) => array_column($page, 'text'), $pages));
+        }
+    }
+
+    public function testEmptyChildrenWithDifferentConstraintsMustEachFitTheDestination(): void
+    {
+        $html = '<style>@page { size:200px 60px; margin:0 } @page Narrow { size:96px 60px }</style>'
+            .'A<div style="width:50%"><div style="width:40px"></div>'
+            .'<div style="width:40px;padding-right:9px"></div><div style="width:40px"></div>'
+            .'<p style="page:Narrow">B</p></div>';
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html($html);
+    }
+
+    public function testDistinctPercentagesKeepTheirFractionalDigits(): void
+    {
+        $html = '<style>@page { size:200px 60px; margin:0 }</style>A<div>'
+            .'<div style="width:50.5%"></div><div style="width:50.05%"></div>B</div>';
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html($html);
+    }
+
+    public function testEqualWidthsInsideDifferentParentsAreCheckedSeparately(): void
+    {
+        $html = '<style>@page { size:200px 60px; margin:0 }</style>A<div>'
+            .'<div><div style="width:80px"></div></div>'
+            .'<div style="width:50px"><div style="width:80px"></div></div>B</div>';
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html($html);
+    }
+
     public function testNamedFragmentsRemeasureTheEnclosingBorderAndBackground(): void
     {
         $html = '<style>@page { size:100px 44px; margin:0 } @page Chart { size:216px 80px; margin:10px }</style>'

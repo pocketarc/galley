@@ -14,6 +14,7 @@ final class Length
 
     private ?int $cachedBasis = null;
     private int $cachedPixels;
+    private ?string $key = null;
 
     private function __construct(
         private readonly int $whole,
@@ -51,6 +52,11 @@ final class Length
     public function isPercentage(): bool
     {
         return $this->unit === '%';
+    }
+
+    public function key(): string
+    {
+        return $this->key ??= $this->whole.'.'.$this->fraction.$this->unit;
     }
 
     public function resolve(int $fontSizePx = self::INITIAL_FONT_SIZE, ?int $percentOf = null, ?Paper $paper = null): int

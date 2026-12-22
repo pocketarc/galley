@@ -17,6 +17,7 @@ final class Row
         public int $top,
         public int $bottom,
         public readonly Paper $paper,
+        public readonly string $pageName,
         public readonly PageBreak $breakBefore,
         public readonly array $boxes,
         public readonly ?TextLine $line = null,

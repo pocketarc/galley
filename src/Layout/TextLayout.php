@@ -58,7 +58,11 @@ final class TextLayout
         $resume = null;
         if ($flow->hasFirstPageRules) {
             $resume = static function (int $count, Row $next) use ($flow, $font): ?Generator {
-                if ($next->breakBefore !== PageBreak::Forced && $flow->paper == $flow->followingPaper($flow->firstPageName)) {
+                if ($next->pageName !== $flow->firstPageName) {
+                    // The first row's layout already accounts for the next sheet's dimensions.
+                    return null;
+                }
+                if ($flow->paper == $flow->followingPaper($flow->firstPageName)) {
                     return null;
                 }
                 $layout = new self($font, $flow, $count);
@@ -107,12 +111,14 @@ final class TextLayout
         }
     }
 
-    private function measureEmpty(array $boxes, Paper $paper): ?string
+    private function measureEmpty(array $constraints, Paper $paper): ?string
     {
-        foreach ($boxes as $box) {
-            $error = $box->measure($paper, $this->breaker);
-            if ($error !== null) {
-                return $error;
+        foreach ($constraints as $group) {
+            foreach ($group as $constraint) {
+                $error = $constraint->measure($paper->printableWidthPx, $this->breaker);
+                if ($error !== null) {
+                    return $error;
+                }
             }
         }
 
@@ -192,9 +198,9 @@ final class TextLayout
                     throw new InvalidArgumentException($error);
                 }
             } elseif ($afterBreak) {
-                $this->afterBreak[] = $box;
+                $box->constraint->defer($this->afterBreak);
             } else {
-                $this->empty[] = $box;
+                $box->constraint->defer($this->empty);
             }
         }
         $this->pendingAfter = $this->pendingAfter->combine($block->breakAfter);
@@ -237,7 +243,8 @@ final class TextLayout
         if ($last === null && $this->cursor > $start) {
             $this->selectPage($block->pageName);
             $error = $box->measure($this->paper, $this->breaker);
-            $last = new Row($start, $this->cursor, $this->paper, $this->pendingBefore, $this->boxes, error: $error);
+            $last = new Row($start, $this->cursor, $this->paper, $this->pageName, $this->pendingBefore,
+                $this->boxes, error: $error);
             $this->pendingBefore = PageBreak::Auto;
             $this->advance($last);
         }
@@ -284,6 +291,7 @@ final class TextLayout
         $this->cursor += $this->lineHeight;
         $line = new TextLine($text, $left, $top + $this->baseline, $this->flow->fontSizePx, $this->paragraph, $spaceAfter);
 
-        return $this->advance(new Row($top, $this->cursor, $this->paper, $this->takeBreak(), $this->boxes, $line, $error));
+        return $this->advance(new Row($top, $this->cursor, $this->paper, $this->pageName,
+            $this->takeBreak(), $this->boxes, $line, $error));
     }
 }
