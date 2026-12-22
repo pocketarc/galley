@@ -40,16 +40,22 @@ final class MarginBoxCssTest extends TestCase
             'bottom-center' => ['E', 'center', 'middle'],
             'bottom-right' => ['F', 'right', 'middle'],
         ], $styles);
-        self::assertTrue($styles->hasMarginBoxes);
+        self::assertTrue($styles->needsPageNumbers);
     }
 
-    public function testOnlyActiveGeneratedContentRequiresDeferredPdfStreams(): void
+    public function testPageIncrementsRequireCountingEvenWithoutLabels(): void
     {
-        $styles = $this->styles('@page { margin: 20px; counter-increment: page 3;'
+        $styles = $this->styles('@page { counter-increment: page 3 }');
+        self::assertTrue($styles->needsPageNumbers);
+        self::assertSame(['increment' => 3, 'boxes' => []], $styles->marginsFor('', false));
+    }
+
+    public function testInactiveAndSuppressedLabelsDoNotRequireCounting(): void
+    {
+        $styles = $this->styles('@page { margin: 20px;'
             .'@top-left { content:none } @top-center { text-align:right } }'
-            .'@media screen { @page { @top-right { content:"Screen" } } }');
-        self::assertFalse($styles->hasMarginBoxes);
-        self::assertSame(3, $styles->marginsFor('', false)['increment']);
+            .'@media screen { @page { counter-increment: page 3; @top-right { content:"Screen" } } }');
+        self::assertFalse($styles->needsPageNumbers);
     }
 
     public function testOnlyBoxesWithWinningGeneratedContentAppear(): void
@@ -380,7 +386,7 @@ final class MarginBoxCssTest extends TestCase
         yield ["page\t\n+3", 3];
         yield ['page/**/-5', -5];
         yield ['page 2147483647', 2147483647];
-        yield ['page -2147483648', -2147483648];
+        yield ['page -2147483648', -2147483647 - 1];
     }
 
     #[DataProvider('invalidRules')]

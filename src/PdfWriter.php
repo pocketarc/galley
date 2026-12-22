@@ -49,7 +49,7 @@ final class PdfWriter
         $parentTree = [];
         $paragraphIds = [];
         $parts = [];
-        $hasMargins = $flow->hasMarginBoxes();
+        $needsPageNumbers = $flow->needsPageNumbers();
         $pageNames = [];
         foreach ($pages as [$paper, $page, $pageName]) {
             $pageIndex = count($kids);
@@ -97,7 +97,7 @@ final class PdfWriter
                 $stream .= "ET\nEMC\n";
             }
             $parentTree[] = $pageIndex.' ['.implode(' ', $parents).']';
-            if (!$hasMargins) {
+            if (!$needsPageNumbers) {
                 $objects[$contentId] = self::contentStream($stream);
                 continue;
             }

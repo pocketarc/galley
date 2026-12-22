@@ -89,6 +89,28 @@ final class MarginBoxTest extends TestCase
         self::assertSame(10, substr_count($pdf->output(), '/Type /MCR '));
     }
 
+    #[DataProvider('counterLimits')]
+    public function testCounterLimitsApplyEvenWithoutVisibleLabels(string $step, string $box): void
+    {
+        $style = '<style>@page { counter-increment:page '.$step.'; '.$box.' }</style>';
+        $this->assertMargins(Pdf::html($style.'A'), [[]]);
+
+        if (PHP_INT_SIZE === 4) {
+            $this->expectException(InvalidArgumentException::class);
+            $this->expectExceptionMessage('The page counter is outside the supported integer range.');
+        }
+        $this->assertMargins(Pdf::html($style.'A<p style="break-before:page">B</p>'), [[], []]);
+    }
+
+    public static function counterLimits(): iterable
+    {
+        foreach (['2147483647', '-2147483648'] as $step) {
+            yield [$step, ''];
+            yield [$step, '@top-left { content:none }'];
+            yield [$step, '@top-left { content:"" }'];
+        }
+    }
+
     public function testNestedPageNamesCanSharePaperAndChangeTheCounterStep(): void
     {
         $pdf = Pdf::html(<<<'HTML'

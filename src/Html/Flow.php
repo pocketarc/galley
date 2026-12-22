@@ -81,9 +81,9 @@ final readonly class Flow implements IteratorAggregate
         return $this->styles->marginsFor($name, $first);
     }
 
-    public function hasMarginBoxes(): bool
+    public function needsPageNumbers(): bool
     {
-        return $this->styles->hasMarginBoxes;
+        return $this->styles->needsPageNumbers;
     }
 
     public function getIterator(): Generator

@@ -13,7 +13,7 @@ use SplObjectStorage;
 final class Stylesheet
 {
     public readonly int $fontSizePx;
-    public private(set) bool $hasMarginBoxes = false;
+    public private(set) bool $needsPageNumbers = false;
     private array $pageRules = [];
     private array $papers = [];
     private SplObjectStorage $styles;
@@ -324,9 +324,9 @@ final class Stylesheet
             if ($media === MediaMatch::None || $declarations === [] || strtolower($name) === 'auto') {
                 continue;
             }
-            foreach ($declarations as [, $value]) {
-                if ($value instanceof MarginContent) {
-                    $this->hasMarginBoxes = true;
+            foreach ($declarations as [$property, $value]) {
+                if ($property === 'counter-increment' || $value instanceof MarginContent) {
+                    $this->needsPageNumbers = true;
                     break;
                 }
             }
