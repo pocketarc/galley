@@ -140,6 +140,93 @@ final class FirstPageTest extends TestCase
         }
     }
 
+    public static function emptyDescendants(): iterable
+    {
+        $empty = '<div style="width:96px"></div>';
+        yield 'before text' => ['<div style="height:20px">'.$empty.'B</div>'];
+        yield 'after text' => ['<div style="height:20px">B'.$empty.'</div>'];
+        yield 'only child' => ['<div style="min-height:20px">'.$empty.'</div>'];
+        yield 'inside empty wrappers' => ['<div style="border:2px solid red"><div>'.$empty.'</div></div>'];
+        yield 'inside a block with automatic height' => ['<div><div>'.$empty.'</div>B</div>'];
+    }
+
+    #[DataProvider('emptyDescendants')]
+    public function testEmptyChildrenMoveWithTheirParentToAWiderSheet(string $block): void
+    {
+        $style = '<style>@page { size:192px 60px; margin:0 } @page:first { size:48px 20px }</style>';
+        $pdf = Pdf::html($style.'A'.$block);
+        self::assertCount(2, $pdf->papers);
+        self::assertSame(Pdf::html($style.'A'.str_replace('width:96px', 'width:40px', $block))->output(), $pdf->output());
+    }
+
+    #[DataProvider('emptyDescendants')]
+    public function testEmptyChildrenMustFitTheNarrowerSheetTheirParentMovesTo(string $block): void
+    {
+        $style = '<style>@page { size:48px 60px; margin:0 } @page:first { size:192px 20px }</style>';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The block must fit within the available width');
+        Pdf::html($style.'A'.$block);
+    }
+
+    public function testEmptyChildrenStayWithTheirOwnFragmentOfASplitBlock(): void
+    {
+        $style = '<style>@page { size:48px 60px; margin:0 } @page:first { size:192px 20px }</style>';
+        $empty = '<div style="width:96px"></div>';
+        $html = $style.'<div style="background:green">'.$empty.'A'.$empty.'B</div>';
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertSame([['A'], ['B']], array_map(static fn (array $items) => array_column($items, 'text'), $pages));
+        self::assertContainsEquals(new Rectangle('008000', 0, 0, 192, 20), $pages[0]);
+        self::assertContainsEquals(new Rectangle('008000', 0, 0, 48, 20), $pages[1]);
+    }
+
+    public function testAvoidingASplitCanMoveAnEmptyChildWithARowThatInitiallyFits(): void
+    {
+        $style = '<style>@page { size:192px 60px; margin:0 } @page:first { size:48px 40px }</style>';
+        $html = $style.'A<div style="break-inside:avoid">B<div style="width:96px"></div>C</div>';
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertSame([['A'], ['B', 'C']], array_map(static fn (array $items) => array_column($items, 'text'), $pages));
+    }
+
+    public function testBottomBordersCanMoveAWideBlockToTheSecondSheet(): void
+    {
+        $style = '<style>@page { size:192px 60px; margin:0 } @page:first { size:48px 42px }</style>';
+        $html = $style.'A<div style="border:2px solid red;width:96px">B</div>';
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertSame([['A'], ['B']], array_map(static fn (array $items) => array_column($items, 'text'), $pages));
+        self::assertCount(1, $pages[0]);
+        self::assertCount(5, $pages[1]);
+        self::assertContainsEquals(new Rectangle('ff0000', 0, 0, 100, 2), $pages[1]);
+        self::assertContainsEquals(new Rectangle('ff0000', 0, 22, 100, 2), $pages[1]);
+        self::assertSame([16], array_column($pages[1], 'baselinePx'));
+    }
+
+    public function testRetryingAWideBlockDoesNotRetainAnExceptionTracePerLine(): void
+    {
+        $html = '<style>@page { size:192px 5120px; margin:0 } @page:first { size:48px 5120px }</style>'
+            .'A'.str_repeat('<div>', 48).'<div style="width:96px;break-inside:avoid">'
+            .str_repeat('B<br>', 256).'</div>'.str_repeat('</div>', 48);
+        $flow = Flow::read($html, new Paper());
+        $before = memory_get_usage();
+        $pages = TextLayout::pages($flow);
+        $first = $pages->current();
+        $allocated = memory_get_usage() - $before;
+
+        self::assertSame(['A'], array_column($first, 'text'));
+        self::assertLessThan(4 * 1024 * 1024, $allocated);
+        $pages->next();
+        self::assertSame(array_fill(0, 256, 'B'), array_column($pages->current(), 'text'));
+        $pages->next();
+        self::assertFalse($pages->valid());
+    }
+
+    public function testAWidthErrorStillAppliesWhenBothBordersFitOnTheCover(): void
+    {
+        $style = '<style>@page { size:192px 60px; margin:0 } @page:first { size:48px 44px }</style>';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The block must fit within the available width');
+        Pdf::html($style.'A<div style="border:2px solid red;width:96px">B</div>');
+    }
+
     public function testABlockCanSplitAcrossNarrowerSheetsAfterTheCover(): void
     {
         $style = '<style>@page { size: 48px 22px; margin: 0 } @page:first { size: 192px 20px }</style>';
@@ -250,6 +337,12 @@ final class FirstPageTest extends TestCase
         yield ['<style>@page:first { size: 200px 20px }</style>A<p style="width:120px">B</p>'];
         yield ['<style>@page:first { size: 100px 20px } @page { size: 101px 40px }</style><p style="width:50%">123456</p>'];
         yield ['<style>@page:first { size: 48px 20px }</style>A<div style="width:100px"></div>'];
+        yield ['<style>@page:first { size: 48px 42px }</style>A<div style="width:96px;border:2px solid red">B<br>C</div>'];
+        yield ['<style>@page:first { size: 48px 42px }</style>A<div style="width:96px;border:2px solid red">12345678901</div>'];
+        foreach (['B', 'BB'] as $text) {
+            yield ['<style>@page:first { size:48px 40px } @page { size:192px 20px }</style>'
+                .'A<div style="break-inside:avoid;width:96px">'.$text.'<div>C</div></div>'];
+        }
         yield ['<style>@page:first { size: 192px 20px } @page { size:48px 22px }</style>A<p>B</p><div style="height:23px">C</div>'];
     }
 

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Layout;
 
-use InvalidArgumentException;
 use PocketArc\Galley\Css\PageBreak;
 
 final class Row
@@ -19,7 +18,7 @@ final class Row
         public readonly PageBreak $breakBefore,
         public readonly array $boxes,
         public readonly ?TextLine $line = null,
-        public ?InvalidArgumentException $error = null,
+        public ?string $error = null,
     ) {}
 
     public function requiredBottom(): int

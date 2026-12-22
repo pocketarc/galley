@@ -18,6 +18,7 @@ final class BlockBox
     private int $left;
     private int $width;
     private ?Paper $paper = null;
+    private ?string $error = null;
 
     public function __construct(
         private readonly Block $block,
@@ -25,19 +26,24 @@ final class BlockBox
         private readonly int $top,
     ) {}
 
-    public function fit(Paper $paper, LineBreaker $breaker): void
+    public function measure(Paper $paper, LineBreaker $breaker): ?string
     {
         if ($this->paper === $paper) {
-            return;
+            return $this->error;
         }
-        $this->parent?->fit($paper, $breaker);
+        $this->error = $this->parent?->measure($paper, $breaker);
         $width = $this->parent->contentWidth ?? $paper->printableWidthPx;
         $block = $this->block;
         $edges = $block->paddingLeft + $block->paddingRight + 2 * $block->borderWidth;
         $available = $width - $block->marginLeft - $block->marginRight - $edges;
-        $content = $block->width instanceof Length ? $block->width->resolve(percentOf: $width) : $block->width ?? $available;
+        try {
+            $content = $block->width instanceof Length ? $block->width->resolve(percentOf: $width) : $block->width ?? $available;
+        } catch (InvalidArgumentException $error) {
+            $this->error ??= $error->getMessage();
+            $content = 0;
+        }
         if ($content > $available || !$breaker->fitsCharacter($content)) {
-            throw new InvalidArgumentException('The block must fit within the available width and be wide enough for at least one character.');
+            $this->error ??= 'The block must fit within the available width and be wide enough for at least one character.';
         }
 
         $this->left = ($this->parent->contentLeft ?? $paper->marginLeftPx) + $block->marginLeft;
@@ -45,6 +51,8 @@ final class BlockBox
         $this->contentLeft = $this->left + $block->borderWidth + $block->paddingLeft;
         $this->contentWidth = $content;
         $this->paper = $paper;
+
+        return $this->error;
     }
 
     public function rectangles(int $pageTop, int $pageBottom, int $margin): Generator

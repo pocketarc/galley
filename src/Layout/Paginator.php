@@ -27,20 +27,28 @@ final class Paginator
                         $cut = array_pop($candidates);
                         $rest = $resume($cut);
                     }
-                    yield array_slice($page, 0, $cut);
+                    yield self::validated(array_slice($page, 0, $cut));
                     yield from $rest;
                     return;
                 }
-                yield array_splice($page, 0, $cut);
-            }
-            // A row that doesn't fit on the first page may fit at the next page's width.
-            if ($row->error !== null) {
-                throw $row->error;
+                yield self::validated(array_splice($page, 0, $cut));
             }
             $page[] = $row;
         }
 
-        yield $page;
+        yield self::validated($page);
+    }
+
+    private static function validated(array $page): array
+    {
+        // A block that's too wide for the first page may fit on a wider page after pagination.
+        foreach ($page as $row) {
+            if ($row->error !== null) {
+                throw new InvalidArgumentException($row->error);
+            }
+        }
+
+        return $page;
     }
 
     private static function keepsTogether(Generator $rest, array $moved): bool

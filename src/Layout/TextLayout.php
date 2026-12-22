@@ -26,7 +26,9 @@ final class TextLayout
     private array $boxes = [];
     private Paper $paper;
     private int $rowCount = 0;
-    private array $pendingEmpty = [];
+    private ?Row $previousRow = null;
+    private ?string $emptyError = null;
+    private ?string $afterBreakError = null;
 
     private function __construct(
         Font $font,
@@ -77,17 +79,22 @@ final class TextLayout
                 yield $row;
             }
         }
-        foreach ($this->pendingEmpty as $box) {
-            $box->fit($this->paper, $this->breaker);
+        $error = $this->emptyError ?? $this->afterBreakError;
+        if ($error !== null) {
+            throw new InvalidArgumentException($error);
         }
     }
 
-    private function advance(): void
+    private function advance(Row $row): Row
     {
-        $this->pendingEmpty = [];
+        $row->error ??= $this->emptyError ?? $this->afterBreakError;
+        $this->emptyError = $this->afterBreakError = null;
+        $this->previousRow = $row;
         if (++$this->rowCount === $this->resumeAfter) {
             $this->paper = $this->flow->paperFor(1);
         }
+
+        return $row;
     }
 
     private function takeBreak(): PageBreak
@@ -100,6 +107,7 @@ final class TextLayout
 
     private function contents(iterable $flow, ?BlockBox $parent): Generator
     {
+        $start = $this->rowCount;
         $text = '';
         foreach ($flow as $part) {
             if (is_string($part)) {
@@ -113,6 +121,11 @@ final class TextLayout
             if ($part instanceof Block) {
                 ++$this->paragraph;
                 yield from $this->block($part, $parent);
+                // Empty children have no row of their own to determine which page they occupy.
+                if ($this->rowCount > $start && $this->emptyError !== null) {
+                    $this->previousRow->error ??= $this->emptyError;
+                    $this->emptyError = null;
+                }
                 ++$this->paragraph;
             }
         }
@@ -136,12 +149,11 @@ final class TextLayout
             yield from $this->blockRows($block, $children, $box);
         }
         if ($start === $this->cursor) {
-            if ($afterBreak && $this->flow->hasFirstPageRules && $this->resumeAfter === 0 && $this->rowCount > 0) {
-                $this->pendingEmpty[] = $box;
+            $error = $box->measure($this->paper, $this->breaker);
+            if ($afterBreak) {
+                $this->afterBreakError ??= $error;
             } else {
-                // An empty block between the last row and the break belongs on the first page.
-                $paper = !$afterBreak && $this->rowCount === $this->resumeAfter ? $this->flow->paper : $this->paper;
-                $box->fit($paper, $this->breaker);
+                $this->emptyError ??= $error;
             }
         }
         $this->pendingAfter = $this->pendingAfter->combine($block->breakAfter);
@@ -175,25 +187,17 @@ final class TextLayout
             }
             if ($block->height !== null && ($row->bottom > $minimumBottom
                 || ($last !== null && $row->breakBefore === PageBreak::Forced))) {
-                $row->error ??= new InvalidArgumentException("The content exceeds the block's fixed height.");
-            }
-            if ($row->error !== null) {
-                yield $row;
-                return;
+                $row->error ??= "The content exceeds the block's fixed height.";
             }
             $last = $row;
         }
 
         $this->cursor = max($this->cursor, $minimumBottom) + $block->borderWidth;
         if ($last === null && $this->cursor > $start) {
-            $last = new Row($start, $this->cursor, $this->pendingBefore, $this->boxes);
-            try {
-                $box->fit($this->paper, $this->breaker);
-            } catch (InvalidArgumentException $error) {
-                $last->error = $error;
-            }
+            $error = $box->measure($this->paper, $this->breaker);
+            $last = new Row($start, $this->cursor, $this->pendingBefore, $this->boxes, error: $error);
             $this->pendingBefore = PageBreak::Auto;
-            $this->advance();
+            $this->advance($last);
         }
         if ($paint) {
             $box->bottom = $this->cursor;
@@ -212,26 +216,31 @@ final class TextLayout
             return;
         }
         $paper = $this->paper;
+        $error = $parent?->measure($paper, $this->breaker);
+        $left = $parent->contentLeft ?? $paper->marginLeftPx;
+        $width = $parent->contentWidth ?? $paper->printableWidthPx;
+        // A byte offset into the collapsed text stays valid when the page width changes mid-paragraph.
+        $offset = 0;
         try {
-            $parent?->fit($paper, $this->breaker);
-            $left = $parent->contentLeft ?? $paper->marginLeftPx;
-            $width = $parent->contentWidth ?? $paper->printableWidthPx;
-            // A byte offset into the collapsed text stays valid when the page width changes mid-paragraph.
-            $offset = 0;
             foreach ($this->breaker->wrap($text, $width, $keepEmpty) as [$line, $spaceAfter]) {
-                $top = $this->cursor;
-                $this->cursor += $this->lineHeight;
-                $textLine = new TextLine($line, $left, $top + $this->baseline, $this->flow->fontSizePx, $this->paragraph, $spaceAfter);
-                $this->advance();
-                yield new Row($top, $this->cursor, $this->takeBreak(), $this->boxes, $textLine);
+                yield $this->line($line, $left, $spaceAfter, $error);
                 $offset += strlen($line) + ($spaceAfter ? 1 : 0);
                 if ($this->paper !== $paper && $offset < strlen($text)) {
                     yield from $this->lines(substr($text, $offset), $parent, $keepEmpty);
                     return;
                 }
             }
-        } catch (InvalidArgumentException $error) {
-            yield new Row($this->cursor, $this->cursor + $this->lineHeight, $this->takeBreak(), $this->boxes, error: $error);
+        } catch (InvalidArgumentException $failure) {
+            yield $this->line(substr($text, $offset), $left, $keepEmpty, $error ?? $failure->getMessage());
         }
+    }
+
+    private function line(string $text, int $left, bool $spaceAfter, ?string $error): Row
+    {
+        $top = $this->cursor;
+        $this->cursor += $this->lineHeight;
+        $line = new TextLine($text, $left, $top + $this->baseline, $this->flow->fontSizePx, $this->paragraph, $spaceAfter);
+
+        return $this->advance(new Row($top, $this->cursor, $this->takeBreak(), $this->boxes, $line, $error));
     }
 }

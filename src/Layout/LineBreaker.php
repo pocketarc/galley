@@ -33,7 +33,7 @@ final readonly class LineBreaker
     {
         $limit = intdiv($width * 1000, $this->sizePx);
         $lines = match ($this->font) {
-            Font::Courier => explode("\n", wordwrap($text, intdiv($limit, self::COURIER_ADVANCE), "\n", true)),
+            Font::Courier => self::courierLines($text, intdiv($limit, self::COURIER_ADVANCE)),
             Font::TimesRoman => self::proportionalLines($text, $limit),
         };
         $offset = 0;
@@ -44,6 +44,27 @@ final readonly class LineBreaker
                 ++$offset;
             }
             yield [$line, $spaceAfter || ($keepEmpty && $line !== '' && $offset === strlen($text))];
+        }
+    }
+
+    private static function courierLines(string $text, int $columns): Generator
+    {
+        if ($columns < 1) {
+            throw new InvalidArgumentException('The next glyph is wider than the block.');
+        }
+        $start = 0;
+        while (true) {
+            $chunk = substr($text, $start, $columns + 1);
+            $end = strpos(wordwrap($chunk, $columns, "\n", true), "\n");
+            if ($end === false) {
+                yield $chunk;
+                return;
+            }
+            yield substr($chunk, 0, $end);
+            $start += $end;
+            if ($text[$start] === ' ' || $text[$start] === "\n") {
+                ++$start;
+            }
         }
     }
 
