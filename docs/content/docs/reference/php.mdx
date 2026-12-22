@@ -19,6 +19,7 @@ sources:
   - src/Layout/TextLayout.php
   - src/PdfWriter.php
   - tests/CssTest.php
+  - tests/FirstPageTest.php
   - tests/PageGeometryTest.php
   - tests/PdfTest.php
   - tests/PrintMediaTest.php
@@ -33,7 +34,18 @@ Galley requires PHP `^8.4` and `ext-dom`. Titles with non-ASCII characters also 
 
 `Pdf::html(string $html, Paper $paper = new Paper(), Font $font = Font::Courier): self` parses the [HTML input](/reference/html/), lays out all pages and returns a `Pdf` containing the complete PDF 1.4 document. Empty input produces one blank page.
 
-`$pdf->paper` is a read-only [Paper](/reference/php/#paper) with the sheet dimensions, margins and printable dimensions Galley used after applying `@page`. The `Paper` passed to `Pdf::html()` stays unchanged.
+`$pdf->paper` is the [Paper](/reference/php/#paper) for the first sheet after Galley applies the [page rules](/reference/html/#page-size-and-margins). The `Paper` passed to `Pdf::html()` stays unchanged.
+
+`$pdf->papers` is a zero-indexed array with one `Paper` per output page in document order. Both properties are read-only. `$pdf->papers[0]` and `$pdf->paper` refer to the same object. Even an empty document has this first entry.
+
+```php
+use PocketArc\Galley\Pdf;
+
+$pdf = Pdf::html('<style>@page { size: landscape } @page :first { size: portrait }</style>'
+    . '<p>Cover</p><p style="break-before: page">Order details</p>');
+```
+
+With the default US Letter paper, `$pdf->papers[0]` measures 816 by 1056 pixels and `$pdf->papers[1]` measures 1056 by 816 pixels. Both sheets retain 48-pixel margins on every side.
 
 `$pdf->output(): string` returns the binary PDF bytes. It does not print them or set HTTP headers.
 
@@ -110,7 +122,7 @@ Here `$paper->printableWidthPx` is 180. The right margin becomes 20 pixels, or 1
 | --- | --- | --- |
 | `new Paper(...)` or `Pdf::html(...)` | `InvalidArgumentException` | The sheet width or height, including margins, is below 4 CSS pixels or above 19,200. Galley checks these limits again after applying `@page`, even if the text would fit. |
 | `new Paper(...)` | `InvalidArgumentException` | The default margin or any individual margin is negative, or the printable width or height is zero or negative. |
-| `Pdf::html(...)` | `InvalidArgumentException` | The printable area after `@page` cannot fit one line and the font's narrowest character. At 16 pixels, both fonts need 20 pixels of height. Courier needs at least 10 pixels of width and Times-Roman needs at least 3. |
+| `Pdf::html(...)` | `InvalidArgumentException` | A sheet used by the document has too little printable space for one line and the font's narrowest character. At 16 pixels, both fonts need 20 pixels of height. Courier needs at least 10 pixels of width and Times-Roman needs at least 3. |
 | `Pdf::html(...)` | `InvalidArgumentException` | A block violates the [layout limits](/reference/html/#block-layout), a character is wider than the block, or content overflows a fixed height or forces a break inside it. |
 | `Pdf::html(...)` | `InvalidArgumentException` | Galley rejects markup, an attribute, a media query, a style, a language tag or a character in the page text. [CSS validation](/reference/html/#rejected-input) includes inactive groups. |
 | `Pdf::html(...)` | `InvalidArgumentException` | The [encoded PDF title or language tag](/reference/html/#document-metadata) exceeds 65,535 bytes. |

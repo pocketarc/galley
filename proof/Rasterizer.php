@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Proof;
 
-use PocketArc\Galley\Paper;
 use RuntimeException;
 
 final class Rasterizer
 {
-    public static function pages(string $pdf, Paper $paper): array
+    public static function pages(string $pdf, array $papers): array
     {
         $process = proc_open(['pdftoppm', '-r', '96', '-'], [
             0 => ['pipe', 'r'],
@@ -20,7 +19,6 @@ final class Rasterizer
         }
 
         [$input, $output] = $pipes;
-        $pages = [];
         try {
             $written = fwrite($input, $pdf);
             fclose($input);
@@ -28,28 +26,7 @@ final class Rasterizer
                 throw new RuntimeException('Cannot run pdftoppm. Check that it is on your PATH.');
             }
 
-            $dimensions = "{$paper->widthPx} {$paper->heightPx}\n";
-            $length = $paper->widthPx * $paper->heightPx * 3;
-            while (($magic = fgets($output)) !== false) {
-                if ($magic !== "P6\n" || fgets($output) !== $dimensions || fgets($output) !== "255\n") {
-                    throw new RuntimeException('Unexpected raster output from pdftoppm.');
-                }
-
-                $digest = hash_init('sha256');
-                $blank = true;
-                $remaining = $length;
-                while ($remaining > 0) {
-                    $pixels = fread($output, min(65536, $remaining));
-                    if ($pixels === false || $pixels === '') {
-                        throw new RuntimeException('Unexpected raster output from pdftoppm.');
-                    }
-                    $blank = $blank && strspn($pixels, "\xff") === strlen($pixels);
-                    hash_update($digest, $pixels);
-                    $remaining -= strlen($pixels);
-                }
-
-                $pages[] = $blank ? null : hash_final($digest);
-            }
+            $pages = self::readPages($output, $papers);
         } finally {
             fclose($output);
             $status = proc_close($process);
@@ -58,7 +35,35 @@ final class Rasterizer
         if ($status !== 0) {
             throw new RuntimeException('Cannot run pdftoppm. Check that it is on your PATH.');
         }
-        if ($pages === []) {
+
+        return $pages;
+    }
+
+    public static function readPages($output, array $papers): array
+    {
+        $pages = [];
+        foreach ($papers as $index => $paper) {
+            $size = "{$paper->widthPx} {$paper->heightPx}";
+            if (fgets($output) !== "P6\n" || fgets($output) !== "$size\n" || fgets($output) !== "255\n") {
+                throw new RuntimeException(sprintf('pdftoppm produced unexpected raster output for page %d.', $index + 1));
+            }
+
+            $digest = hash_init('sha256');
+            $blank = true;
+            $remaining = $paper->widthPx * $paper->heightPx * 3;
+            while ($remaining > 0) {
+                $pixels = fread($output, min(65536, $remaining));
+                if ($pixels === false || $pixels === '') {
+                    throw new RuntimeException('Unexpected raster output from pdftoppm.');
+                }
+                $blank = $blank && strspn($pixels, "\xff") === strlen($pixels);
+                hash_update($digest, $pixels);
+                $remaining -= strlen($pixels);
+            }
+
+            $pages[] = ['size' => $size, 'digest' => $blank ? null : hash_final($digest)];
+        }
+        if ($pages === [] || fgetc($output) !== false) {
             throw new RuntimeException('Unexpected raster output from pdftoppm.');
         }
 

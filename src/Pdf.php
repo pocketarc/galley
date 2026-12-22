@@ -10,17 +10,15 @@ use RuntimeException;
 
 final readonly class Pdf
 {
-    private function __construct(private string $bytes, public Paper $paper) {}
+    private function __construct(private string $bytes, public Paper $paper, public array $papers) {}
 
     public static function html(string $html, Paper $paper = new Paper(), Font $font = Font::Courier): self
     {
         $flow = Flow::read($html, $paper);
-        $paper = $flow->paper;
         $pages = TextLayout::pages($flow, $font);
+        [$bytes, $papers] = PdfWriter::write($pages, $flow, $font);
 
-        $bytes = PdfWriter::write($pages, $paper, $font, $flow->language, $flow->title, $flow->background);
-
-        return new self($bytes, $paper);
+        return new self($bytes, $flow->paper, $papers);
     }
 
     public function output(): string

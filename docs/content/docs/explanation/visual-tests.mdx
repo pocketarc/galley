@@ -32,12 +32,21 @@ sources:
   - proof/wpt/css/css-page/page-context-inherits-from-root-font-size-001-print.html
   - proof/wpt/css/css-page/page-context-inherits-from-root-font-size-002-print.html
   - proof/wpt/css/css-page/page-context-inherits-from-root-rem-print.html
+  - proof/wpt/css/css-page/page-rule-specificity-001-print.html
+  - proof/wpt/css/css-page/page-rule-specificity-002-print.html
+  - proof/wpt/css/css-page/page-rule-specificity-003-print.html
+  - proof/wpt/css/css-page/page-rule-specificity-print-landscape-ref.html
+  - proof/wpt/css/css-page/page-rule-specificity-print-portrait-ref.html
   - proof/wpt/css/css-page/page-size-001-print.html
   - proof/wpt/css/css-page/page-size-001-print-ref.html
   - proof/wpt/css/css-page/page-size-002-print.html
   - proof/wpt/css/css-page/page-size-002-print-ref.html
   - proof/wpt/css/css-page/page-size-003-print.html
   - proof/wpt/css/css-page/page-size-003-print-ref.html
+  - proof/wpt/css/css-page/page-size-004-print.html
+  - proof/wpt/css/css-page/page-size-004-print-ref.html
+  - proof/wpt/css/css-page/page-size-005-print.html
+  - proof/wpt/css/css-page/page-size-005-print-ref.html
   - proof/wpt/css/css-page/page-size-013-print.html
   - proof/wpt/css/css-page/page-size-013-print-ref.html
   - proof/wpt/css/css-page/page-size-014-print.html
@@ -57,7 +66,9 @@ sources:
   - src/Pdf.php
   - src/PdfWriter.php
   - tests/CssTest.php
+  - tests/FirstPageTest.php
   - tests/PageGeometryTest.php
+  - tests/ReftestTest.php
   - tests/TextLayoutTest.php
   - tests/PdfTest.php
   - tests/PrintMediaTest.php
@@ -71,11 +82,15 @@ The reference describes that same result differently. It uses `<br>` between the
 
 ## What counts as a match
 
-Galley renders both documents. Poppler's `pdftoppm` turns every page into an image at 96 dpi. The default sheet gives a 480 by 288 pixel image. A fixture can change the sheet with `@page`, but the test and reference must agree on its size. Proof compares the page counts and the pixels on corresponding pages. A difference on the last page matters just as much as a difference on the first.
+Galley renders both documents. Poppler's `pdftoppm` turns every page into an image at 96 dpi. Proof expects one image for each entry in [`$pdf->papers`](/reference/php/#pdf) and checks its dimensions against that sheet. With Proof's default paper and `@page :first { size: portrait }`, the first image measures 288 by 480 pixels. Later images measure 480 by 288 pixels.
+
+Proof then [selects pages](/how-to/visual-test/#compare-only-the-returns-page) independently in each file. By default it takes every page. It pairs the first selected page in the test with the first selected page in the reference, and so on.
+
+A match requires the same number of selected pages and identical pixels in every pair. A mismatch requires a difference in the counts or pixels. In both modes Proof rejects a pair with different dimensions. It also rejects a comparison if every selected page in both files is blank.
 
 ## What the upstream cases check
 
-Proof runs four local comparisons and 15 unmodified cases from [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) (WPT). Five upstream cases check pagination, five check page sizing, four check margins relative to the root font size and one checks a print media query.
+Proof runs four local comparisons and 20 unmodified cases from [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) (WPT). Five upstream cases check pagination, seven check page sizing, three check orientation after the first page, four check margins relative to the root font size and one checks a print media query.
 
 ### Page breaks
 
@@ -90,9 +105,25 @@ The five `basic-pagination` tests use a sheet 293 pixels square. A yellow backgr
 
 Cases 001 through 003 of `page-size` put one label on each of three sheets. The tests force a break before each label. The references give each block the full printable height. Case 001 leaves 304 pixels after subtracting two 48-pixel margins from 400 pixels. Cases 002 and 003 both leave 50 pixels. The first uses a sheet 50 pixels tall with no margin. The second uses a sheet 100 pixels tall with 25-pixel margins.
 
+Cases 004 and 005 start with a square sheet, 100 pixels across in 004 and 500 in 005. The next two sheets both measure 320 by 200 pixels. Each colored block fills the sheet's height, so the breaks happen automatically. The references force the breaks before the second and third blocks.
+
+The tests give each block `width: 50%`. The references use fixed widths. The yellow block on page one is 50 pixels wide in 004 and 250 in 005. The cyan and pink blocks on pages two and three are each 160 pixels wide in both references. Reusing the yellow block's width would make those blocks too narrow in 004 and too wide in 005.
+
 Cases 013 and 014 start with a square sheet 500 pixels across. Case 013 asks for a printable area of 200 by 300 pixels with 50-pixel margins. Case 014 asks for `width: 40%`, `height: 60%` and `margin: 10%`. All three percentages use the original 500 pixels.
 
 Both references set the sheet directly to 300 by 400 pixels. If Galley kept the original square, Proof would report a size difference before comparing any pixels. The yellow block fills the printable area on page one, so the text that follows belongs on page two.
+
+### Why the orientation tests select page two
+
+The three `page-rule-specificity` cases ask which orientation applies once `@page :first` stops matching. Each test forces a break after the first `<div>` and selects page two with `<meta name="reftest-pages" content="2">`. Its reference contains only the expected second page.
+
+| Case | First sheet | Second sheet |
+| --- | --- | --- |
+| 001 | Portrait | Landscape by default on Proof's paper |
+| 002 | Portrait | Landscape from `@page { size: landscape }` |
+| 003 | Landscape | Portrait from `@page { size: portrait }` |
+
+If Galley mistakenly printed both sheets in landscape in case 002, the first image could still agree with Galley's own dimensions and the second could still match the reference. A separate PHP test in `FirstPageTest.php` checks the expected dimensions and margins of both sheets and the position of each `Portrait` or `Landscape` label in the PDF.
 
 ### Margins relative to the root font size
 
@@ -120,4 +151,4 @@ Pagination case 003 would still pass if Galley ignored `avoid` entirely. A separ
 
 Even a mismatch can pass for the wrong reason. A typo in the text could make pagination case 004 differ from its reference without adding the second page. Separate PHP tests check the expected text on each page, the sheet dimensions and the background rectangle.
 
-The WPT results apply only to these 15 cases. As with [local fixtures](/how-to/visual-test/), Galley renders both sides of each comparison. Proof makes no comparison with a browser.
+The WPT results apply only to these 20 cases. As with [local fixtures](/how-to/visual-test/), Galley renders both sides of each comparison. Proof makes no comparison with a browser.

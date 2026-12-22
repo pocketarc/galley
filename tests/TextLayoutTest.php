@@ -7,7 +7,9 @@ namespace PocketArc\Galley\Tests;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Layout\LineBreaker;
 use PocketArc\Galley\Layout\TextLayout;
 use PocketArc\Galley\Paper;
 
@@ -32,6 +34,30 @@ final class TextLayoutTest extends TestCase
         $paper = new Paper(widthPx: 48, heightPx: 100, marginPx: 0);
 
         self::assertSame([['aa bb', 'cc', '12345', '67 dd']], $this->lines('aa bb cc 123<span>4567</span> dd', $paper));
+    }
+
+    public function testFirstCourierLineDoesNotAllocateTheRemainingLines(): void
+    {
+        $text = str_repeat('x', 131072);
+        $breaker = new LineBreaker(Font::Courier, 16);
+        $before = memory_get_usage();
+        $lines = $breaker->wrap($text, 10, false);
+        $first = $lines->current();
+        $allocated = memory_get_usage() - $before;
+
+        self::assertSame(['x', false], $first);
+        self::assertLessThan(strlen($text), $allocated);
+    }
+
+    public function testCourierResumesACutWordOnAWiderPageAndPreservesExplicitBreaks(): void
+    {
+        $html = '<style>@page { size: 96px 60px; margin: 0 } @page:first { size: 48px 40px }</style>'
+            .'ab cdefgh ijk xyz<br><br>End';
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+
+        self::assertSame([['ab', 'cdefg'], ['h ijk xyz', '', 'End']],
+            array_map(static fn (array $page) => array_column($page, 'text'), $pages));
+        self::assertSame([true, false, true, false, false], array_column(array_merge(...$pages), 'spaceAfter'));
     }
 
     public function testWrappedLinesContinueOnTheNextPageWithoutATrailingPage(): void

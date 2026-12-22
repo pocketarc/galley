@@ -9,8 +9,12 @@ sources:
   - proof/Reftest.php
   - proof/Rasterizer.php
   - proof/fixtures/two-pages-ref.html
+  - proof/wpt/css/css-page/page-rule-specificity-001-print.html
+  - proof/wpt/css/css-page/page-rule-specificity-print-landscape-ref.html
   - proof/wpt/css/css-page/basic-pagination-003-print.html
   - proof/wpt/css/css-page/basic-pagination-003-print-ref.html
+  - src/Css/Stylesheet.php
+  - src/Html/Markup.php
   - src/Layout/BlockBox.php
   - src/Layout/TextLayout.php
   - tests/CssTest.php
@@ -40,7 +44,7 @@ Save the expected layout as `proof/fixtures/returns-ref.html`. Use a different e
 
 Include exactly one reference link in the test. Its `href` must resolve to a different `.html` file in the fixture directory or a subdirectory.
 
-For a different sheet size, set the same [page size](/reference/html/#page-size-and-margins) in both files. For example, insert `<style>@page { size: 288px 144px; margin: 32px }</style>` before the first paragraph in each file to use the small packing slip. Proof rejects different sheet sizes even for `rel="mismatch"`.
+For a different sheet size, set the same [page size](/reference/html/#page-size-and-margins) in both files. For example, insert `<style>@page { size: 288px 144px; margin: 32px }</style>` before the first paragraph in each file to use the small packing slip. Each pair of pages you compare must have the same dimensions, even for `rel="mismatch"`.
 
 The margins can differ. To check a colored page with a white margin, follow [case 003](/explanation/visual-tests/#what-the-upstream-cases-check). In the reference, set the page margin to zero and put the background on a `<div>` for each page. Give each block a white border as wide as the original margin. Set its `height` to the sheet height minus twice that margin so the color fills the space between the borders.
 
@@ -48,6 +52,27 @@ The margins can differ. To check a colored page with a white margin, follow [cas
 
 Run `composer proof` and look for `PASS returns-print.html` under `Local fixtures`. Change `Returns` to `Refunds` in the reference alone. Run the command again. It should report the first difference on page 2. Restore `Returns` and rerun the check.
 
-If the two documents should differ, use `rel="mismatch"` instead. A different page count or a difference on any page is enough. Proof rejects a pair of entirely blank documents in either mode.
+If the two documents should differ, use `rel="mismatch"`. A different number of selected pages or a pixel difference on any selected pair is enough. In either mode, at least one selected page across the two files must contain something other than white pixels.
 
 The test and its reference both use Galley's page break code. To catch a mistake shared by both, also check the page contents in a layout test. See [What a visual test proves](/explanation/visual-tests/).
+
+## Compare only the returns page
+
+To check the layout after the break against a one-page reference, insert this line after the reference link in `returns-print.html`.
+
+```html
+<meta name="reftest-pages" content="2">
+```
+
+Replace the contents of `returns-ref.html` with `<!doctype html><div>Returns</div>`. Keep any style needed to give the reference the same dimensions and margins as page two. Run `composer proof` again. Proof should match page two of the test with page one of the reference. If the pixels differ, the error reports the original page number in the test.
+
+Proof selects pages independently in each file. Omit the tag to use every page in that file. To select several pages, use one tag with a comma-separated list. Count from 1 and include both ends of each range.
+
+| To compare | Set `content` to |
+| --- | --- |
+| The first two pages | `-2` |
+| Pages two through four | `2-4` |
+| Page three through the end | `3-` |
+| Page one and every page after page three | `1, 4-` |
+
+Proof keeps each available page once in document order. For example, `3-6, 2-3` selects pages two and three in a three-page file. If selection fails, check for a duplicate tag, an empty entry, zero or a reversed range. Each file must yield at least one page.

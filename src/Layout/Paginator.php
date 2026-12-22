@@ -4,32 +4,79 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Layout;
 
+use Closure;
 use Generator;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\PageBreak;
 
 final class Paginator
 {
-    public static function pages(iterable $rows, int $height, int $margin): Generator
+    public static function groups(iterable $rows, int $height, ?Closure $resume = null): Generator
     {
         $page = [];
         foreach ($rows as $row) {
             $top = $page[0]->top ?? $row->top;
             if ($row->requiredBottom() - $top > $height || ($page !== [] && $row->breakBefore === PageBreak::Forced)) {
-                $breakAt = self::breakAt($page, $row, $height);
-                yield self::place(array_splice($page, 0, $breakAt), $margin);
+                // Wrapping on a narrower sheet can push the block's bottom border onto a later page.
+                $earliestTop = $resume === null ? $row->requiredBottom() - $height : 0;
+                $candidates = self::breaks($page, $row, $earliestTop);
+                $cut = array_pop($candidates);
+                if ($resume !== null) {
+                    $rest = $resume($cut);
+                    while ($candidates !== [] && !self::keepsTogether($rest, array_slice($page, $cut))) {
+                        $cut = array_pop($candidates);
+                        $rest = $resume($cut);
+                    }
+                    yield self::validated(array_slice($page, 0, $cut));
+                    yield from $rest;
+                    return;
+                }
+                yield self::validated(array_splice($page, 0, $cut));
             }
             $page[] = $row;
         }
 
-        yield self::place($page, $margin);
+        yield self::validated($page);
     }
 
-    private static function breakAt(array $page, Row $next, int $height): int
+    private static function validated(array $page): array
     {
-        $fallback = null;
+        // A block that's too wide for the first page may fit on a wider page after pagination.
+        foreach ($page as $row) {
+            if ($row->error !== null) {
+                throw new InvalidArgumentException($row->error);
+            }
+        }
+
+        return $page;
+    }
+
+    private static function keepsTogether(Generator $rest, array $moved): bool
+    {
+        // An earlier break helps only if the moved content leaves room for new content at the next page's width.
+        try {
+            return self::progress($rest->current()) > self::progress($moved);
+        } catch (InvalidArgumentException) {
+            return false;
+        }
+    }
+
+    private static function progress(array $rows): int
+    {
+        $length = 0;
+        foreach ($rows as $row) {
+            // Empty lines and sized empty blocks count as progress even when the byte offset stays the same.
+            $line = $row->line;
+            $length += $line === null ? 1 : max(1, strlen($line->text) + ($line->spaceAfter ? 1 : 0));
+        }
+
+        return $length;
+    }
+
+    private static function breaks(array $page, Row $next, int $earliestTop): array
+    {
+        $candidates = [];
         $lowestPenalty = PHP_INT_MAX;
-        $earliestTop = $next->requiredBottom() - $height;
         for ($index = count($page); $index > 0; --$index) {
             $candidate = $page[$index] ?? $next;
             if ($candidate->top < $earliestTop) {
@@ -39,19 +86,23 @@ final class Paginator
                 continue;
             }
             $penalty = $candidate->breakPenalty();
-            if ($penalty === 0) {
-                return $index;
-            }
             if ($penalty < $lowestPenalty) {
-                $fallback = $index;
+                $candidates[] = $index;
                 $lowestPenalty = $penalty;
+                if ($penalty === 0) {
+                    break;
+                }
             }
         }
 
-        return $fallback ?? throw new InvalidArgumentException('The block, including its borders, does not fit in the printable area.');
+        if ($candidates === []) {
+            throw new InvalidArgumentException('The block, including its borders, does not fit in the printable area.');
+        }
+
+        return $candidates;
     }
 
-    private static function place(array $rows, int $margin): array
+    public static function place(array $rows, int $margin): array
     {
         if ($rows === []) {
             return [];

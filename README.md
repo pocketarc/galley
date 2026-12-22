@@ -6,7 +6,9 @@ Galley wraps printable ASCII text on US Letter pages by default. You can use pla
 
 Set the paper size and margins with `@page` in a `<style>` element. Galley supports CSS for text wrapping, spacing and page breaks, as well as solid borders and background colors on `p` and `div` elements. Apply them in `<style>` or in a block's `style` attribute.
 
-Specify absolute lengths in pixels (`px`) or inches (`in`). One inch equals 96 pixels. Set `font-size` on `:root` to control the document’s default text size and the value of `em` and `rem`. Use `@page { margin: 10px 20px 30px 40px }` to set the top, right, bottom and left margins in that order. Left and right margin percentages use the sheet width. Top and bottom margin percentages use the sheet height. For blocks, `100vw` equals the printable width and `100vh` equals the printable height. Each length must resolve to a whole number of pixels.
+Use `@page :first` to set the size or margins of the first sheet. For example, `@page { size: landscape } @page :first { size: portrait }` makes the first sheet portrait and all subsequent sheets landscape. `$pdf->paper` describes the first sheet. `$pdf->papers` lists all sheets in page order. If you specify a block's width as a percentage, Galley calculates it from the parent's content width on each page.
+
+Specify absolute lengths in pixels (`px`) or inches (`in`). One inch equals 96 pixels. Set `font-size` on `:root` to control the document’s default text size and the value of `em` and `rem`. Use `@page { margin: 10px 20px 30px 40px }` to set the top, right, bottom and left margins in that order. Left and right margin percentages use the sheet width. Top and bottom margin percentages use the sheet height. For blocks, `100vw` equals the printable width of the first sheet and `100vh` equals its printable height. Both values stay the same throughout the document. Each length must resolve to a whole number of pixels.
 
 Use `@media print` or `<style media="print">` for print styles. Before applying `@page` rules, Galley evaluates width, height and orientation queries against the full paper size passed to `Pdf::html()`, including margins.
 
@@ -42,13 +44,13 @@ Pdf::html('<p>First page</p><p style="break-before: page">Second page</p>')
 
 For the visual tests, install Poppler and make sure `pdftoppm` is on your `PATH`.
 
-Proof compares each page with the corresponding reference page at 96 dpi. By default, Proof uses 5-by-3-inch pages with half-inch margins. Use `@page` in a fixture to change the page size or margins.
+Proof compares the number of selected pages, their dimensions and their pixels at 96 dpi. By default, Proof compares all pages and uses 5-by-3-inch sheets with half-inch margins. Use `@page` to change the sheet size or margins. To compare only the second page of a file, add `<meta name="reftest-pages" content="2">` to that file.
 
-Save local tests in `proof/fixtures/`. Use filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
+Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof also runs 15 unmodified [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page). Five cover pagination, five cover page sizes, four check how the root font size affects page margins and one covers print media queries. The tests and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`. The results apply only to these 15 tests.
+Proof also runs 20 unmodified [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page). Five cover pagination and seven cover page sizes. Three check which page rules apply after the first page. Four check how the root font size affects page margins. One covers print media queries. The tests and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`. The results apply only to these 20 tests.
 
-Proof uses Times-Roman for all 15 upstream tests and Courier for local fixtures. The media query test requires a sentence to fit on one line in a four-inch-wide block. In Courier, the last word wraps onto a second line.
+Proof uses Times-Roman for all 20 upstream tests and Courier for local fixtures. The print media query test requires a sentence to fit on one line in a four-inch-wide block. In Courier, the last word wraps onto a second line.
 
 ## Documentation
 

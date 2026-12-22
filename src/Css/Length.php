@@ -48,6 +48,11 @@ final class Length
         return $this->whole === 0 && $this->fraction === '';
     }
 
+    public function isPercentage(): bool
+    {
+        return $this->unit === '%';
+    }
+
     public function resolve(int $fontSizePx = self::INITIAL_FONT_SIZE, ?int $percentOf = null, ?Paper $paper = null): int
     {
         $basis = match ($this->unit) {

@@ -23,6 +23,7 @@ sources:
   - src/Pdf.php
   - src/PdfWriter.php
   - tests/CssTest.php
+  - tests/FirstPageTest.php
   - tests/PageGeometryTest.php
   - tests/TextLayoutTest.php
   - tests/PdfTest.php
@@ -53,6 +54,26 @@ At `16px` the baseline sits 14 pixels below the top of the line. At `20px` it si
 Galley waits until it has another line to place before starting a new page. With the default font size and the first three books from the exercise, the slip ends exactly on row four. There is no second sheet. With four books, the fifth line starts a new sheet.
 
 An explicit [page break](/how-to/page-breaks/) waits until something needs space. A break after the last title has nothing to move. A break after one paragraph and another before the next move the second paragraph only once.
+
+## When the next sheet is wider
+
+Suppose a 15-digit order number sits in a paragraph that takes half the width inside a blue border. The first sheet has room for just one line.
+
+```html
+<style>
+  @page { size: 196px 42px; margin: 0 }
+  @page :first { size: 100px 22px }
+</style>
+<div style="border: 2px solid blue">
+  <p style="width: 50%; background: yellow">123456789012345</p>
+</div>
+```
+
+The side borders leave 96 pixels inside the `<div>` on page one. Half of that is 48 pixels, enough for `12345` in Courier. On page two the same borders leave 192 pixels, so the yellow paragraph now has 96 pixels. All ten remaining digits, `6789012345`, fit on one line.
+
+Galley keeps track of how much text the first sheet used. It wraps the rest at the new width, picking up at the next character even in the middle of a word. When the break falls between words, Galley preserves the space between them in the PDF. Both parts keep the same [paragraph tag](/explanation/pagination/#keeping-the-paragraph-together-in-the-pdf).
+
+The choice of unit matters here. A width of `50vw` would stay at 50 pixels on both sheets because [viewport units](/reference/html/#lengths) use the first sheet's printable area.
 
 ## Why a line that fits can move
 

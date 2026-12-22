@@ -18,6 +18,7 @@ final class Row
         public readonly PageBreak $breakBefore,
         public readonly array $boxes,
         public readonly ?TextLine $line = null,
+        public ?string $error = null,
     ) {}
 
     public function requiredBottom(): int
