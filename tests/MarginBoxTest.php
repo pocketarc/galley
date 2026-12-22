@@ -89,6 +89,66 @@ final class MarginBoxTest extends TestCase
         self::assertSame(10, substr_count($pdf->output(), '/Type /MCR '));
     }
 
+    public function testOuterFootersKeepAlternatingWhenAChapterRestartsTheCounter(): void
+    {
+        $pdf = Pdf::html(<<<'HTML'
+            <style>
+              @page :right { @bottom-right { content: counter(page) "/" counter(pages) } }
+              @page :left { @bottom-left { content: counter(page) "/" counter(pages) } }
+              @page Chapter:left { counter-reset: page; @top-left { content: "Chapter" } }
+            </style>
+            A<div style="page:Chapter">B<p style="break-before:page">C</p></div>D
+            HTML);
+
+        $this->assertMargins($pdf, [
+            [['554.40 15.00', '1/4']],
+            [['36.00 771.00', 'Chapter'], ['36.00 15.00', '1/4']],
+            [['554.40 15.00', '2/4']],
+            [['36.00 15.00', '3/4']],
+        ]);
+        foreach ($pdf->papers as $paper) {
+            self::assertSame($pdf->paper, $paper);
+        }
+    }
+
+    public function testEachSideIncrementsTheCounterAcrossAutomaticAndForcedBreaks(): void
+    {
+        $pdf = Pdf::html(<<<'HTML'
+            <style>
+              @page { size: 96px 80px; margin: 20px 0 }
+              @page :right { counter-increment: page 2; @top-right { content: counter(page) } }
+              @page :left { counter-increment: page 3; @top-left { content: counter(page) } }
+            </style>
+            <p>ABCDEFGHIJKLMNOPQRSTU</p><p style="break-before:page">End</p>
+            HTML);
+
+        $this->assertMargins($pdf, [
+            [['64.80 49.50', '2']],
+            [['0.00 49.50', '5']],
+            [['64.80 49.50', '7']],
+        ]);
+        preg_match_all('/ 0\.00 (?:34|19)\.50 Tm <([0-9a-f]+)> Tj/', $pdf->output(), $lines);
+        self::assertSame(['ABCDEFGHIJ', 'KLMNOPQRST', 'U', 'End'], array_map('hex2bin', $lines[1]));
+    }
+
+    public function testAnOversizedLeftLabelIsIgnoredUntilThereIsALeftSheet(): void
+    {
+        $style = <<<'HTML'
+            <style>
+              @page { size: 96px 60px; margin: 20px 0 }
+              @page :right { counter-set: page 0; @top-right { content: counter(page) } }
+              @page :left { @top-left { content: "12345678901" } }
+            </style>
+            HTML;
+        $empty = Pdf::html($style);
+        $this->assertMargins($empty, [[['64.80 34.50', '0']]]);
+        self::assertStringNotContainsString('/MCID', $empty->output());
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The text in the page margin must fit on one line');
+        Pdf::html($style.'A<br>B');
+    }
+
     #[DataProvider('counterLimits')]
     public function testCounterLimitsApplyEvenWithoutVisibleLabels(string $step, string $box): void
     {
@@ -242,6 +302,12 @@ final class MarginBoxTest extends TestCase
             [['48.00 37.50', '4']],
             [['48.00 37.50', '6']],
             [['48.00 37.50', '8']],
+        ]];
+        yield ['009', [
+            [['48.00 205.50', 'There are 4 pages'], ['48.00 37.50', '0']],
+            [['48.00 37.50', '3']],
+            [['48.00 37.50', '3']],
+            [['48.00 37.50', '6']],
         ]];
     }
 

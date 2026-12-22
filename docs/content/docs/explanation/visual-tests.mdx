@@ -83,6 +83,8 @@ sources:
   - proof/wpt/with-local-references/margin-boxes/content-007-print.html
   - proof/wpt/with-local-references/margin-boxes/content-008-print.html
   - proof/wpt/with-local-references/margin-boxes/content-008-print-ref.html
+  - proof/wpt/with-local-references/margin-boxes/content-009-print.html
+  - proof/wpt/with-local-references/margin-boxes/content-009-print-ref.html
   - src/Css/CounterStyle.php
   - src/Css/Declarations.php
   - src/Css/Length.php
@@ -136,7 +138,7 @@ The reference puts each label in an ordinary paragraph below a 192-pixel block. 
 
 ## What the upstream cases check
 
-Proof runs 44 comparisons in three groups. Five use [local fixtures](/how-to/visual-test/), 35 use unmodified [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) (WPT) and four pair unchanged WPT inputs with [local references for page counters](/explanation/visual-tests/#why-page-counters-use-local-references).
+Proof runs 45 comparisons in three groups. Five use [local fixtures](/how-to/visual-test/), 35 use unmodified [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) (WPT) and five pair unchanged WPT inputs with [local references for page counters](/explanation/visual-tests/#why-page-counters-use-local-references).
 
 Of the 35 unmodified cases, 15 check named pages, five check pagination, seven check page sizing, three check orientation after the first page, four check margins relative to the root font size and one checks a print media query.
 
@@ -204,13 +206,14 @@ Proof uses Times-Roman on both sides whenever the input comes from WPT. With tho
 
 ## Why page counters use local references
 
-The upstream references for four [margin box inputs](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes) use CSS Grid, which Galley doesn't support. Proof keeps the inputs unchanged and compares them with local documents that put literal labels in fixed-height blocks.
+The upstream references for five [margin box inputs](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes) use CSS Grid, which Galley doesn't support. Proof keeps the inputs unchanged and compares them with local documents that put literal labels in fixed-height blocks.
 
 On Proof's 288-pixel-high sheet, the inputs reserve `4em` (64 pixels) above and below the body. The local references set both vertical margins to zero and stack three blocks 64, 160 and 64 pixels high. A mistake in a [counter](/reference/html/#page-counters) or a label's position can change the image because the reference uses ordinary body text.
 
 - **004** prints `Page 1 of 3` in both margins, then updates both labels on each sheet.
 - **005 and 007** hide both labels on the first sheet. Case 005 forces page breaks. Case 007 names the middle sheet, so the name changes force the same breaks. Both use the reference for 005, where the first visible labels read `Page 2 of 3`.
 - **008** adds two to the running number on each sheet. The footers read `2`, `4`, `6` and `8`. The first header still reads `There are 4 pages`.
+- **009** adds zero on the right and three on the left. In [physical sheet order](/explanation/pagination/#why-galley-draws-footers-last), the increments are `0`, `3`, `0`, `3`, so the footers read `0`, `3`, `3`, `6`. Only the second sheet has a page name. If Galley restarted on the right at each name change, the second footer would also read `0`.
 
 Pixels alone cannot tell a generated label from a paragraph in the same position. `MarginBoxTest.php` checks each input's label text, coordinates and PDF pagination markers.
 
@@ -224,4 +227,4 @@ Pagination case 003 would still pass if Galley ignored `avoid` entirely. A separ
 
 Even a mismatch can pass for the wrong reason. A typo in the text could make pagination case 004 differ from its reference without adding the second page. Separate PHP tests check the expected text on each page, the sheet dimensions and the background rectangle.
 
-Only the 35 unmodified cases measure agreement with upstream WPT references. Galley renders both sides of all 44 comparisons. Proof makes no comparison with a browser.
+Only the 35 unmodified cases measure agreement with upstream WPT references. Galley renders both sides of all 45 comparisons. Proof makes no comparison with a browser.

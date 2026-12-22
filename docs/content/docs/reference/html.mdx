@@ -140,19 +140,30 @@ The [first row](/explanation/pagination/#which-block-names-the-sheet) determines
 | --- | --- |
 | `@page` | Every sheet |
 | `@page :first` | The first sheet of the document |
+| `@page :right` | Physical sheets 1, 3, 5 and so on |
+| `@page :left` | Physical sheets 2, 4, 6 and so on |
+| `@page :first:right` | The first sheet of the document |
 | `@page Report` | Every sheet named `Report` |
 | `@page Report:first` | The first sheet of the document if its name is `Report` |
+| `@page Report:left` | Every left-hand sheet named `Report` |
 | `@page Report:first, Notes` | The first sheet if named `Report`, plus every sheet named `Notes` |
 | `@page auto` | No sheets |
 
-If a [landscape appendix](/how-to/page-breaks/#print-an-appendix-in-landscape) starts on page two, none of its sheets match `:first`. The pseudo-class is case-insensitive and can repeat. In a comma-separated list, Galley uses the most specific selector that matches the sheet.
+The first physical sheet is always on the right. Neither a page name change nor a change to the running number restarts the sequence. A [landscape appendix](/how-to/page-breaks/#print-an-appendix-in-landscape) that starts on the second sheet begins on the left. None of its sheets match `:first`.
+
+A rule with `:left` or `:right` accepts only [margin boxes](/reference/html/#margin-boxes) and [page counter declarations](/reference/html/#counter-declarations). This applies to the whole rule if any selector in a comma-separated list includes a side.
+
+Page pseudo-classes are case-insensitive and can repeat in any order. Repetition increases specificity without changing which sheets match. Both `:right:first` and `:first:right` match the first sheet. A selector combining `:left` with `:first` or `:right` is valid but never matches.
+
+In a comma-separated list, Galley uses the most specific selector that matches each sheet. For example, `@page Report:left, :right` matches left-hand sheets named `Report` and all right-hand sheets.
 
 Galley chooses a value for each page property separately, including each margin and each [counter property](/reference/html/#page-counters). The same rules apply to each property of each margin box. Galley compares matching declarations in this order.
 
 1. An `!important` declaration beats a normal one, even in a general `@page` rule.
 2. A named selector beats an unnamed selector. For example, `Report` outranks `:first:first`.
 3. More occurrences of `:first` win. For example, `Report:first` outranks `Report`.
-4. The last declaration wins a tie.
+4. More occurrences of `:left` or `:right` win. For example, `Report:right:right` outranks `Report:right`, and `:first:right` outranks `:first`.
+5. The last declaration wins a tie.
 
 ## Page size and margins
 
@@ -208,7 +219,7 @@ The margins are 20 pixels at the top, 20 on the right, 30 at the bottom and 40 o
 
 ### Page rules in media queries
 
-A matching group can set margins, `width`, `height`, page counters and margin boxes in any `@page` rule. For `size` to apply, each enclosing list must also match without a width, height or orientation test. For example, `@media print, (width: 5in)` allows `size` because `print` matches on its own. If the match depends on a feature, Galley ignores `size` even with `!important`.
+A matching group follows the same [page selector restrictions](/reference/html/#page-selectors). For `size` to apply, each enclosing list must also match without a width, height or orientation test. For example, `@media print, (width: 5in)` allows `size` because `print` matches on its own. If the match depends on a feature, Galley ignores `size` even with `!important`.
 
 ```html
 <style media="print">
@@ -354,7 +365,9 @@ Galley checks the syntax of every query, selector and declaration, including tho
 
 Galley rejects the page names `initial`, `inherit`, `unset`, `revert`, `revert-layer` and `default` regardless of case. Quoted names, names starting with a digit and lists such as `page: Report, Notes` are invalid. The `page` property is invalid inside an `@page` rule.
 
-In `@page Report:first`, whitespace separates `@page` from the name and `:first` follows the name immediately. Galley rejects `@pageReport`, `@page Report :first`, other pseudo-classes such as `:left` and empty entries in a selector list.
+Whitespace separates `@page` from a page name. The name and any pseudo-classes must stay together, as in `@page Report:first:right`. Galley rejects `@pageReport`, `@page Report :first`, `@page Report:right :first`, unsupported pseudo-classes such as `:blank` and empty entries in a selector list.
+
+Galley rejects `size`, `margin`, individual page margins, printable `width` and printable `height` in any rule with `:left` or `:right`. For example, `@page Report, :right { margin: 12px }` fails because one selector includes a side. The restriction applies even to selectors that never match and to rules in inactive media groups.
 
 Galley checks absolute lengths, root font sizes and media query lengths as it parses them. It resolves relative page and block lengths after the cascade. An unused page name never triggers a check of the resulting sheet dimensions.
 
