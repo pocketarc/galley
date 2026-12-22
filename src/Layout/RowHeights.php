@@ -8,7 +8,13 @@ final class RowHeights
 {
     private readonly array $rows;
     private array $bottoms = [];
-    private array $limits = [];
+    private readonly array $minimumRows;
+    private int $firstLeaf = 1;
+    private array $maximums = [];
+    private array $extra = [];
+    private array $changes = [];
+    private array $shifts = [];
+    private array $changedBottoms = [];
 
     public function __construct(
         private readonly int $count,
@@ -23,33 +29,58 @@ final class RowHeights
             $adjustment += $height - $lineHeight;
             $this->bottoms[] = ($row + 1) * $lineHeight + $adjustment;
         }
+
+        $this->minimumRows = array_keys($minimums);
+        if ($minimums === []) {
+            return;
+        }
+        // An earlier row at its minimum height can extend past the page break even if the last row fits.
+        while ($this->firstLeaf < count($minimums)) {
+            $this->firstLeaf *= 2;
+        }
+        $this->maximums = array_fill(0, 2 * $this->firstLeaf, 0);
+        foreach ($this->minimumRows as $index => $row) {
+            $this->maximums[$this->firstLeaf + $index] = $this->baseTop($row) + $minimums[$row];
+        }
+        for ($node = $this->firstLeaf - 1; $node > 0; --$node) {
+            $this->maximums[$node] = max($this->maximums[2 * $node], $this->maximums[2 * $node + 1]);
+        }
     }
 
     public function withExtra(array $extra): self
     {
-        $heights = $this->heights;
+        // The section's indexes exclude the cumulative offset from the few rows adjusted per trial.
+        $trial = clone $this;
         foreach ($extra as $row => $space) {
-            $heights[$row] = ($heights[$row] ?? $this->lineHeight) + $space;
+            $trial->extra[$row] = ($trial->extra[$row] ?? 0) + $space;
         }
-        ksort($heights);
+        ksort($trial->extra);
+        $trial->changes = array_keys($trial->extra);
+        $trial->shifts = $trial->changedBottoms = [];
+        $shift = 0;
+        foreach ($trial->extra as $row => $space) {
+            $shift += $space;
+            $trial->shifts[] = $shift;
+            $trial->changedBottoms[] = $this->baseTop($row + 1) + $shift;
+        }
 
-        return new self($this->count, $this->lineHeight, $heights, $this->minimums);
+        return $trial;
     }
 
     public function breakRange(int $start, int $height, int $followingHeight): array
     {
-        $end = $this->rowAt($this->top($start) + $height);
-        if ($this->minimums !== []) {
-            // A row's minimum height can extend past later rows.
-            [$limits, $rows] = $this->limits[$height] ??= $this->minimumLimits($height);
-            $end = min($end, $rows[self::upperBound($limits, $start - 1)] ?? $this->count);
+        $bottom = $this->top($start) + $height;
+        $end = $this->rowAt($bottom);
+        if ($this->minimums !== [] && $start < $end) {
+            $end = $this->minimumLimit($start, $end, $bottom);
         }
         if ($end === $this->count) {
             return [$end, $end];
         }
 
         // The first overflowing row must fit on the next sheet alongside any lines moved there.
-        $required = max($this->heights[$end] ?? $this->lineHeight, $this->minimums[$end] ?? 0);
+        $rowHeight = ($this->heights[$end] ?? $this->lineHeight) + ($this->extra[$end] ?? 0);
+        $required = max($rowHeight, $this->minimums[$end] ?? 0);
         if ($required > $followingHeight) {
             return [$end + 1, $end];
         }
@@ -58,24 +89,54 @@ final class RowHeights
         return [max($start + 1, $this->rowAt($earliest - 1) + 1), $end];
     }
 
-    private function minimumLimits(int $height): array
+    private function minimumLimit(int $start, int $end, int $bottom): int
     {
-        $limits = $rows = [];
-        $previous = -1;
-        foreach ($this->minimums as $row => $minimum) {
-            // A row's minimum height applies only to pages that start on or before that row.
-            $last = min($row, $this->rowAt($this->top($row) + $minimum - $height - 1));
-            // Earlier minimum heights already cover all page starts through the previous limit.
-            if ($last > $previous) {
-                $limits[] = $previous = $last;
-                $rows[] = $row;
+        $change = self::upperBound($this->changes, $start - 1);
+        while ($start < $end) {
+            $limit = $bottom - ($this->shifts[$change - 1] ?? 0);
+            $row = $this->firstOverflow($start, $limit);
+            // Minimum height is measured from the row's top, so extra space shifts only subsequent rows.
+            $last = $this->changes[$change] ?? $this->count;
+            if ($row <= $last || $last >= $end) {
+                return min($end, $row);
             }
+            $start = $last + 1;
+            ++$change;
         }
 
-        return [$limits, $rows];
+        return $end;
+    }
+
+    private function firstOverflow(int $start, int $limit): int
+    {
+        $node = $this->firstLeaf + self::upperBound($this->minimumRows, $start - 1);
+        $end = 2 * $this->firstLeaf;
+        while ($node < $end) {
+            if ($node % 2 === 1 && $this->maximums[$node] > $limit) {
+                while ($node < $this->firstLeaf) {
+                    $node *= 2;
+                    if ($this->maximums[$node] <= $limit) {
+                        ++$node;
+                    }
+                }
+
+                return $this->minimumRows[$node - $this->firstLeaf];
+            }
+            $node = intdiv($node + 1, 2);
+            $end = intdiv($end, 2);
+        }
+
+        return $this->count;
     }
 
     private function top(int $row): int
+    {
+        $change = self::upperBound($this->changes, $row - 1) - 1;
+
+        return $this->baseTop($row) + ($this->shifts[$change] ?? 0);
+    }
+
+    private function baseTop(int $row): int
     {
         $previous = self::upperBound($this->rows, $row - 1) - 1;
         if ($previous < 0) {
@@ -90,12 +151,16 @@ final class RowHeights
         if ($position < 0) {
             return -1;
         }
+        // The indexed bottom excludes extra space added during the trial.
+        $change = self::upperBound($this->changedBottoms, $position);
+        $position -= $this->shifts[$change - 1] ?? 0;
         $next = self::upperBound($this->bottoms, $position);
         $start = $next === 0 ? 0 : $this->rows[$next - 1] + 1;
         $space = $position - ($this->bottoms[$next - 1] ?? 0);
 
         // An indexed row can exceed the space left even when a standard line fits.
-        return min($this->rows[$next] ?? $this->count, $start + intdiv($space, $this->lineHeight));
+        return min($this->changes[$change] ?? $this->count, $this->rows[$next] ?? $this->count,
+            $start + intdiv($space, $this->lineHeight));
     }
 
     private static function upperBound(array $values, int $target): int

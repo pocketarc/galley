@@ -67,6 +67,32 @@ final class BreakPlanTest extends TestCase
         self::assertSame([1], $plan->endingSides(2001, 2000, [401 => 1]));
     }
 
+    public function testTrialsShareThePagesAfterTheAdjustedRow(): void
+    {
+        $rows = $this->rows([], [], [6, ...array_fill(0, 800, 80)]);
+        $plan = new BreakPlan($rows, 3, 1, null);
+
+        self::assertSame([1], $plan->endingSides(80, 80, [0 => 1]));
+        $cache = new ReflectionProperty($plan, 'fits');
+        $fits = $cache->getValue($plan);
+        self::assertTrue($fits[1][1][0][1]);
+        self::assertFalse($fits[0][1][0][1]);
+        self::assertArrayNotHasKey(0, $fits[1][1][1]);
+        self::assertSame([], $plan->endingSides(80, 80, [0 => 75]));
+        self::assertSame([1], $plan->endingSides(80, 80, [0 => 74]));
+        self::assertSame($fits, $cache->getValue($plan));
+    }
+
+    public function testAReusedShortcutCannotSkipAnAdjustedRowThatNowStartsANewPage(): void
+    {
+        $plan = new BreakPlan($this->rows([], [], array_fill(0, 6, 3)), 3, 0, null);
+
+        self::assertTrue($plan->canStartAt(0, 13, 9, [], 0));
+        self::assertTrue($plan->canStartAt(0, 13, 9, [0 => 1], 0));
+        self::assertFalse($plan->canStartAt(0, 13, 9, [2 => 1], 0));
+        self::assertTrue($plan->canStartAt(0, 13, 9, [3 => 1], 0));
+    }
+
     #[TestWith([100])]
     #[TestWith([800])]
     public function testOnlyExceptionalRowsNeedIndexedHeightsAcrossALongParagraph(int $linesPerPage): void

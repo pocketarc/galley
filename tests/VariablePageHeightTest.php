@@ -317,6 +317,30 @@ final class VariablePageHeightTest extends TestCase
         self::assertLessThanOrEqual(20 * 3, CountedLayoutText::$released);
     }
 
+    #[TestWith([100, 159, 2, 37, 12])]
+    #[TestWith([800, 1278, 3, 293, 106])]
+    public function testParagraphMinimumHeightsApplyAfterASpanningBlockEnds(
+        int $n,
+        int $coverLetters,
+        int $thirdPageLetters,
+        int $pairsAfterY,
+        int $lastPagePairs,
+    ): void {
+        $height = 3 * $n;
+        $rules = 'html { font-size:2px } @page { size:12px '.intdiv($height, 5).'px; margin:0 }'
+            .'@page :first { width:4px; height:'.$height.'px } @page N:left { height:'.$height.'px }'
+            .'@page N:right { height:4px } p { page:N; min-height:4px }';
+        $body = '<div style="min-height:'.$height.'px">'.str_repeat('Z', intdiv(18 * $n, 5) + 1)
+            .'<div style="page:N;height:6px">Y</div></div>'.str_repeat('<p>A<br>B</p>', 2 * $n);
+        $left = 'B'.str_repeat('AB', intdiv($n, 2) - 1);
+
+        $this->assertPdfPages($rules, $body, [
+            str_repeat('Z', $coverLetters), str_repeat('Z', 2 * $n), str_repeat('Z', $thirdPageLetters),
+            'Y'.str_repeat('AB', $pairsAfterY),
+            'A', $left, 'A', $left, 'A', $left, 'A', 'B'.str_repeat('AB', $lastPagePairs),
+        ]);
+    }
+
     public function testALongCoverUsesBoundedMemoryWhenItsMinimumHeightSpansManyForcedSections(): void
     {
         $coverHeight = 9600;

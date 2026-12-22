@@ -19,6 +19,8 @@ final class BreakPlan
     private readonly BreakPenalties $penalties;
     private array $fits = [];
     private array $previousCuts = [];
+    private ?self $original = null;
+    private int $lastChange = -1;
 
     public function __construct(
         Generator $rows,
@@ -123,8 +125,16 @@ final class BreakPlan
         $plan = clone $this;
         $plan->heights = $this->heights->withExtra($extra);
         $plan->fits = $plan->previousCuts = [];
+        $plan->original = $this;
+        $plan->lastChange = max(array_keys($extra));
 
         return $plan;
+    }
+
+    private function cacheFor(int $row): self
+    {
+        // All rows after the section's last adjusted row share the same offset.
+        return $this->original !== null && $row > $this->lastChange ? $this->original : $this;
     }
 
     private function measure(Generator $rows, int $lineHeight): array
@@ -206,47 +216,54 @@ final class BreakPlan
     ): bool {
         // The first page can have its own size. On subsequent pages, only the
         // starting row and the page side determine which rows fit.
-        $memo = &$this->fits[$endSide ?? 2][$alternatives ? 1 : 0];
-        if (isset($memo[$side][$start])) {
-            return $memo[$side][$start];
+        $end = $endSide ?? 2;
+        $mode = $alternatives ? 1 : 0;
+        $known = $this->cacheFor($start)->fits[$end][$mode][$side][$start] ?? null;
+        if ($known !== null) {
+            return $known;
         }
         $heights = [$side => $height, 1 - $side => $followingHeight];
         // A suspended generator per sheet can exhaust memory before the PDF writer checks the page limit.
         $stack = [];
-        $previousCut = &$this->previousCuts[$endSide ?? 2][$alternatives ? 1 : 0];
         $current = $side;
         $row = $start;
         [$first, $last] = $this->heights->breakRange($start, $height, $followingHeight);
         while (true) {
             $next = 1 - $current;
             $fits = false;
-            while (isset($previousCut[$next][$last])) {
+            $cache = $this->cacheFor($last);
+            $previousCut = &$cache->previousCuts[$end][$mode];
+            // A shortcut from another trial can skip a newly possible page break at an adjusted row.
+            $stop = $cache === $this ? 0 : $this->lastChange;
+            while ($last > $stop && isset($previousCut[$next][$last])) {
                 $earlier = $previousCut[$next][$last];
                 $previousCut[$next][$last] = $previousCut[$next][$earlier] ?? $earlier;
-                $last = $earlier;
+                $last = max($stop, $earlier);
             }
             foreach ($this->penalties->breaks($first, $last) as $cut => $penalty) {
                 if ($cut === $this->count) {
                     $fits = $endSide === null || $current === $endSide;
                     break;
                 }
-                if (!isset($memo[$next][$cut])) {
+                $cache = $this->cacheFor($cut);
+                $known = $cache->fits[$end][$mode][$next][$cut] ?? null;
+                if ($known === null) {
                     $stack[$row] = $first;
                     $row = $cut;
                     $current = $next;
                     [$first, $last] = $this->heights->breakRange($row, $heights[$current], $heights[1 - $current]);
                     continue 2;
                 }
-                if ($memo[$next][$cut] || (!$alternatives && $penalty === 0)) {
-                    $fits = $memo[$next][$cut];
+                if ($known || (!$alternatives && $penalty === 0)) {
+                    $fits = $known;
                     break;
                 }
-                $earlier = $previousCut[$next][$cut] ?? $this->penalties->before($cut);
-                $last = $previousCut[$next][$cut] = $previousCut[$next][$earlier] ?? $earlier;
+                $cache->previousCuts[$end][$mode][$next][$cut] ??= $this->penalties->before($cut);
+                $last = $cut;
                 continue 2;
             }
 
-            $memo[$current][$row] = $fits;
+            $this->cacheFor($row)->fits[$end][$mode][$current][$row] = $fits;
             if ($stack === []) {
                 return $fits;
             }
