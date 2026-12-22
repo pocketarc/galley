@@ -20,13 +20,20 @@ final class Paginator
         Closure $planFrom,
         ?Closure $resume,
         bool $trial,
+        ?SectionPlan $sections,
     ): Generator {
         $page = [];
+        $side = $resume === null ? 1 : 0;
         $height = null;
         $plan = null;
         while (($row = $rows->current()) !== null) {
             if ($row === PageBreak::Forced) {
+                if ($sections?->endSide() !== null && $sections->endSide() !== $side) {
+                    throw new InvalidArgumentException(self::NO_FIT);
+                }
                 yield self::validated($page);
+                $sections?->finish($side);
+                $side = 1 - $side;
                 $page = [];
                 $height = null;
                 $plan = null;
@@ -54,41 +61,35 @@ final class Paginator
             }
             // Wrapping on a narrower sheet can push the block's bottom border onto a later page.
             $earliestTop = $rewrap ? 0 : $row->requiredBottom() - $next->printableHeightPx;
-            // If later sheets have equal heights, earlier cuts with the same penalty only rewrap more of the cover.
-            $keepTies = $rewrap
-                ? self::followingHeight($nextPaper, $row->pageName, $next) !== $next->printableHeightPx
-                : $resume !== null || $height !== $next->printableHeightPx;
-            $candidates = BreakPlan::candidates(self::penalties($page, $row, $earliestTop), $keepTies);
+            $alternatives = $resume !== null || $height !== $next->printableHeightPx || $sections !== null;
+            $candidates = BreakPlan::candidates(self::penalties($page, $row, $earliestTop), $alternatives);
             if ($candidates === []) {
                 throw new InvalidArgumentException(self::NO_FIT);
             }
+            if (count($candidates) > 1) {
+                $sections?->allowAlternative();
+            }
             if ($rewrap) {
-                foreach ($candidates as $index => $cut) {
-                    $trial = $index !== array_key_last($candidates);
-                    $rest = $resume($cut, $trial);
-                    if (!$trial || self::keepsTogether($rest, array_slice($page, $cut))) {
-                        break;
-                    }
-                }
-                yield self::validated(array_slice($page, 0, $cut));
-                yield from $rest;
+                yield from self::rewrap($page, $candidates, $resume);
                 return;
             }
-            if ($trial && $height !== $next->printableHeightPx) {
+            $constrained = $sections?->endSide() !== null;
+            if ($trial && ($constrained || $height !== $next->printableHeightPx)) {
                 $plan = $planFrom($page[0]->top);
                 if (!$plan->allows(0, $height, $next->printableHeightPx)) {
                     throw new InvalidArgumentException(self::NO_FIT);
                 }
             }
             $cut = $candidates[0];
-            if (count($candidates) > 1 && ($resume !== null || $height !== $next->printableHeightPx)) {
+            if (count($candidates) > 1 && ($constrained || $resume !== null || $height !== $next->printableHeightPx)) {
                 $following = self::followingHeight($nextPaper, $row->pageName, $next);
-                if ($height !== $next->printableHeightPx || $height !== $following) {
+                if ($constrained || $height !== $next->printableHeightPx || $height !== $following) {
                     $plan ??= $planFrom($page[0]->top);
                     $cut = $plan->choose($candidates, count($page), $next->printableHeightPx, $following);
                 }
             }
             yield self::validated(array_splice($page, 0, $cut));
+            $side = 1 - $side;
             $plan?->advance($cut);
             $resume = null;
             $trial = false;
@@ -110,14 +111,40 @@ final class Paginator
         return $page;
     }
 
-    private static function keepsTogether(Generator $rest, array $moved): bool
+    private static function rewrap(array $page, array $candidates, Closure $resume): Generator
     {
-        // An earlier break helps only if the moved content leaves room for new content at the next page's width.
-        try {
-            return self::progress($rest->current()) > self::progress($moved);
-        } catch (InvalidArgumentException) {
-            return false;
+        $limit = array_find_key($page, static fn (Row $row) => $row->error !== null) ?? count($page);
+        $minimum = 1;
+        foreach ($candidates as $cut) {
+            if ($cut > $limit || $cut < $minimum) {
+                continue;
+            }
+            $rest = $resume($cut, count($candidates) > 1);
+            try {
+                // An earlier break helps only if the moved content leaves room for new
+                // content after wrapping at the next page's width.
+                if (self::progress($rest->current()) <= self::progress(array_slice($page, $cut))) {
+                    $fallback ??= [$cut, $rest];
+                    $minimum = $cut + 1;
+                    continue;
+                }
+            } catch (InvalidArgumentException $error) {
+                $firstError ??= $error;
+                continue;
+            }
+            yield array_slice($page, 0, $cut);
+            yield from $rest;
+            return;
         }
+
+        if (isset($fallback)) {
+            [$cut, $rest] = $fallback;
+            yield array_slice($page, 0, $cut);
+            yield from $rest;
+            return;
+        }
+        self::validated(array_slice($page, 0, max($candidates)));
+        throw $firstError ?? new InvalidArgumentException(self::NO_FIT);
     }
 
     private static function progress(array $rows): int

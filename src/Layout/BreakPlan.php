@@ -17,26 +17,21 @@ final class BreakPlan
     private array $penalties = [];
     private array $fits = [];
 
-    public function __construct(Generator $rows, private readonly int $lineHeight)
-    {
+    public function __construct(
+        Generator $rows,
+        private readonly int $lineHeight,
+        private int $side,
+        private readonly ?int $endSide,
+    ) {
         $this->measure($rows);
     }
 
-    public static function candidates(Generator $penalties, bool $keepTies = true): array
+    public static function candidates(Generator $penalties, bool $alternatives): array
     {
         $groups = [];
         foreach ($penalties as $index => $penalty) {
-            if ($penalty === PHP_INT_MAX || $penalty > ($initial ?? PHP_INT_MAX)) {
-                continue;
-            }
-            $initial ??= $penalty;
-            if ($initial === 0) {
-                return [$index];
-            }
-            if ($keepTies || !isset($groups[$penalty])) {
-                $groups[$penalty][] = $index;
-            }
-            if (!$keepTies && $penalty === 0) {
+            $groups[$penalty][] = $index;
+            if (!$alternatives && $penalty === 0) {
                 break;
             }
         }
@@ -48,31 +43,41 @@ final class BreakPlan
     public function advance(int $count): void
     {
         $this->offset += $count;
+        $this->side = 1 - $this->side;
     }
 
     public function choose(array $candidates, int $boundary, int $height, int $followingHeight): int
     {
-        // A second break could leave the moved lines alone on the next page.
-        foreach ($candidates as $cut) {
-            // A soft break can leave too little room for a fixed-height block several sheets later.
-            if (!$this->allows($cut, $height, $followingHeight)) {
-                continue;
+        // A fixed-height block may require leaving space unused several sheets earlier.
+        foreach ([false, true] as $alternatives) {
+            foreach ($candidates as $cut) {
+                if (!$this->allows($cut, $height, $followingHeight, $alternatives)) {
+                    continue;
+                }
+                $fallback ??= $cut;
+                // A second break could leave the moved lines alone on the next page.
+                $breaks = self::candidates($this->breaks($this->offset + $cut, $height, $followingHeight), false);
+                if ($breaks[0] > $this->offset + $boundary) {
+                    return $cut;
+                }
             }
-            $fallback ??= $cut;
-            $breaks = $this->breaks($this->offset + $cut, $height, $followingHeight);
-            if ($breaks[0] > $this->offset + $boundary) {
-                return $cut;
+            if (isset($fallback)) {
+                return $fallback;
             }
         }
 
-        return $fallback ?? max($candidates);
+        return max($candidates);
     }
 
-    public function allows(int $cut, int $height, int $followingHeight): bool
+    public function allows(int $cut, int $height, int $followingHeight, bool $alternatives = true): bool
     {
         // If every indivisible group fits on the shorter sheet, any overflowing group fits intact on the next page.
-        return $this->tallest <= min($height, $followingHeight)
-            || $this->fits($this->offset + $cut, $height, $followingHeight);
+        if ($this->endSide === null && $this->tallest <= min($height, $followingHeight)) {
+            return true;
+        }
+        $side = $cut === 0 ? $this->side : 1 - $this->side;
+
+        return $this->fits($this->offset + $cut, $side, $height, $followingHeight, $alternatives);
     }
 
     private function measure(Generator $rows): void
@@ -100,29 +105,52 @@ final class BreakPlan
         }
     }
 
-    private function fits(int $start, int $height, int $followingHeight): bool
+    private function fits(int $start, int $side, int $height, int $followingHeight, bool $alternatives): bool
     {
-        // The remaining layout depends only on the row's starting position and page side.
-        return $this->fits[$height][$start] ??= $this->canFinish($start, $height, $followingHeight);
-    }
-
-    private function canFinish(int $start, int $height, int $followingHeight): bool
-    {
-        foreach ($this->breaks($start, $height, $followingHeight) as $cut) {
-            if ($cut === $this->count || $this->fits($cut, $followingHeight, $height)) {
-                return true;
+        // The first page can have its own size. On subsequent pages, only the
+        // starting row and the page side determine which rows fit.
+        $memo = &$this->fits[$alternatives ? 1 : 0];
+        $heights = [$side => $height, 1 - $side => $followingHeight];
+        $stack = [$start => null];
+        $current = $side;
+        while ($stack !== []) {
+            $row = array_key_last($stack);
+            $next = 1 - $current;
+            if (!isset($memo[$current][$row])) {
+                $cuts = $stack[$row] ??= $this->breaks($row, $heights[$current], $heights[$next]);
+                $cut = $cuts->key();
+                if ($cut === null) {
+                    $memo[$current][$row] = false;
+                } elseif ($cut === $this->count) {
+                    $memo[$current][$row] = $this->endSide === null || $current === $this->endSide;
+                } elseif (!isset($memo[$next][$cut])) {
+                    $stack[$cut] = null;
+                    $current = $next;
+                    continue;
+                } elseif ($memo[$next][$cut]) {
+                    $memo[$current][$row] = true;
+                } elseif (!$alternatives && $cuts->current() === 0) {
+                    $memo[$current][$row] = false;
+                } else {
+                    $cuts->next();
+                    continue;
+                }
             }
+
+            unset($stack[$row]);
+            $current = $next;
         }
 
-        return false;
+        return $memo[$side][$start];
     }
 
-    private function breaks(int $start, int $height, int $followingHeight): array
+    private function breaks(int $start, int $height, int $followingHeight): Generator
     {
         $used = 0;
         for ($end = $start; ; ++$end) {
             if ($end >= $this->count) {
-                return [$this->count];
+                yield $this->count => 0;
+                return;
             }
             $size = $this->heights[$end] ?? $this->lineHeight;
             $required = $this->minimums[$end] ?? $size;
@@ -132,11 +160,6 @@ final class BreakPlan
             $used += $size;
         }
 
-        return self::candidates($this->penalties($start, $end, $required, $followingHeight));
-    }
-
-    private function penalties(int $start, int $end, int $required, int $followingHeight): Generator
-    {
         $run = 0;
         $last = count($this->penaltyStarts) - 1;
         while ($run < $last) {
@@ -151,7 +174,9 @@ final class BreakPlan
             if ($cut < $this->penaltyStarts[$run]) {
                 --$run;
             }
-            yield $cut => $this->penalties[$run];
+            if ($this->penalties[$run] !== PHP_INT_MAX) {
+                yield $cut => $this->penalties[$run];
+            }
             $required += $this->heights[$cut - 1] ?? $this->lineHeight;
         }
     }

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Layout;
 
-use Closure;
 use Generator;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\PageBreak;
@@ -33,7 +32,7 @@ final class TextLayout
     private array $forcedSheets = [];
 
     private function __construct(
-        Font $font,
+        private readonly Font $font,
         private readonly Flow $flow,
         private readonly int $resumeAfter = 0,
     ) {
@@ -52,23 +51,49 @@ final class TextLayout
 
     public static function sheets(Flow $flow, Font $font = Font::Courier): Generator
     {
+        // A forced break can change which side the next section starts on.
+        // Once we yield a page, we can't revise its breaks.
+        $sections = $flow->hasSideDependentSections() ? self::planSections($flow, $font) : null;
         $layout = new self($font, $flow);
-        $resume = static fn (int $count, bool $trial): Generator => (new self($font, $flow, $count))->groups(trial: $trial);
-        foreach ($layout->groups($resume) as $rows) {
+        foreach ($layout->groups($sections) as $rows) {
             $name = $rows[0]->pageName ?? $flow->firstPageName;
             $paper = $flow->paperFor($name, $layout->sheetIndex);
             yield [$paper, Paginator::place($rows, $paper, $layout->breaker), $name];
         }
     }
 
-    private function groups(?Closure $resume = null, bool $trial = false): Generator
+    private static function planSections(Flow $flow, Font $font): SectionPlan
     {
+        $sections = new SectionPlan();
+        do {
+            try {
+                $layout = new self($font, $flow);
+                iterator_count($layout->groups($sections));
+                $sections->restart();
+
+                return $sections;
+            } catch (InvalidArgumentException $error) {
+                $firstError ??= $error;
+            }
+        } while ($sections->retry());
+
+        throw $firstError;
+    }
+
+    private function groups(?SectionPlan $sections, bool $trial = false): Generator
+    {
+        $resume = $this->resumeAfter === 0
+            ? fn (int $count, bool $trial): Generator =>
+                (new self($this->font, $this->flow, $count))->groups($sections, $trial)
+            : null;
         $nextPaper = fn (string $name, int $offset): Paper => $this->paperFor($name, $this->sheetIndex + $offset);
         $probe = clone $this;
         $preview = $probe->rows();
-        $planFrom = fn (int $top): BreakPlan =>
-            new BreakPlan($this->remainingRows($probe, $preview, $top), $this->breaker->lineHeight);
-        foreach (Paginator::groups($this->rows(), $nextPaper, $planFrom, $resume, $trial) as $rows) {
+        $planFrom = fn (int $top): BreakPlan => new BreakPlan(
+            $this->remainingRows($probe, $preview, $top), $this->breaker->lineHeight,
+            $this->sheetIndex % 2, $sections?->endSide(),
+        );
+        foreach (Paginator::groups($this->rows(), $nextPaper, $planFrom, $resume, $trial, $sections) as $rows) {
             yield $rows;
             ++$this->sheetIndex;
         }

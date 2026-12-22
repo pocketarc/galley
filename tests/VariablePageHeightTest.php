@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\Rectangle;
@@ -31,6 +32,51 @@ final class VariablePageHeightTest extends TestCase
                 ['A'], ['H', 'B', 'C'], ['D'], ['X'],
             ], array_map(static fn (array $items) => array_column($items, 'text'), $pages));
         }
+    }
+
+    #[TestWith(['@page :right { height:40px }'])]
+    #[TestWith(['@page :first { height:40px }'])]
+    public function testARewrapCannotLeaveAWideHeadingOnTheCover(string $height): void
+    {
+        $pages = $this->pages('A<p style="width:96px;break-before:avoid;break-after:avoid">H</p>B',
+            $height.'@page :first { width:48px }', '@page { size:96px 60px; margin:0 }');
+
+        self::assertSame([
+            [['A', 0, 14]],
+            [['H', 0, 14], ['B', 0, 34]],
+        ], $this->lines($pages));
+    }
+
+    public function testARewrapCanLeaveTheWideHeadingAloneToHonorTheNextBreak(): void
+    {
+        $pages = $this->pages('A<p style="width:96px">H</p><p style="break-after:avoid">B</p>C',
+            pageRules: '@page { size:96px 40px; margin:0 } @page :first { width:48px }');
+
+        self::assertSame([
+            ['A'], ['H'], ['B', 'C'],
+        ], array_map(static fn (array $items) => array_column($items, 'text'), $pages));
+    }
+
+    public function testARewrapCanLeaveOneLineAloneToStartTheNamedSectionOnTheRight(): void
+    {
+        $pages = $this->pages('A<br>H<br>B<br>C<br>D<div style="page:Notes;height:60px">X</div>',
+            '@page Notes:right { height:60px }', '@page { size:96px 40px; margin:0 } @page :first { width:48px }');
+
+        self::assertSame([
+            ['A'], ['H'], ['B', 'C'], ['D'], ['X'],
+        ], array_map(static fn (array $items) => array_column($items, 'text'), $pages));
+    }
+
+    #[TestWith(['A<br>H<br>B<br>'])]
+    #[TestWith(['<div style="break-inside:avoid">A<p style="break-before:avoid">H</p>B</div>'])]
+    public function testAnEarlierBreakCanBeRequiredForALaterFixedBlock(string $start): void
+    {
+        $pages = $this->pages($start.'C<br>D<div style="height:60px">X</div>',
+            pageRules: '@page { size:96px 40px; margin:0 } @page :left { height:60px }');
+
+        self::assertSame([
+            ['A'], ['H', 'B', 'C'], ['D'], ['X'],
+        ], array_map(static fn (array $items) => array_column($items, 'text'), $pages));
     }
 
     public function testAVeryLongAvoidedBlockNeedsLittleMemoryToPlanTheFirstBreak(): void
@@ -79,6 +125,35 @@ final class VariablePageHeightTest extends TestCase
         }
     }
 
+    #[TestWith(['break-before:page', self::TALL_RIGHT])]
+    #[TestWith(['page:Notes', self::TALL_RIGHT])]
+    #[TestWith(['page:Notes', '@page { size:96px 40px; margin:0 }'])]
+    public function testBreakAfterYieldsToAFixedBlockAcrossAForcedBreak(string $break, string $rules): void
+    {
+        $pages = $this->pages('A<p style="break-after:avoid">H</p>B<br>C<div style="'.$break.';height:60px">X</div>',
+            '@page Notes:right { height:80px } @page Notes:left { height:40px }', $rules);
+
+        self::assertSame([
+            ['A', 'H'], ['B', 'C'], ['X'],
+        ], array_map(static fn (array $items) => array_column($items, 'text'), $pages));
+    }
+
+    public function testTheNamedSectionUsesItsOwnWidthAndMarginsOnEachSide(): void
+    {
+        $pages = $this->pages('A<p style="break-after:avoid">H</p>B<br>C'
+            .'<div style="page:Notes;height:60px">123456</div>'
+            .'<div style="page:Notes;break-before:page">123456</div>',
+            '@page Notes:right { size:60px 88px; margin:4px 6px }'
+            .'@page Notes:left { size:112px 56px; margin:8px }', self::TALL_RIGHT);
+
+        self::assertSame([
+            [['A', 0, 14], ['H', 0, 34]],
+            [['B', 0, 14], ['C', 0, 34]],
+            [['12345', 6, 18], ['6', 6, 38]],
+            [['123456', 8, 22]],
+        ], $this->lines($pages));
+    }
+
     public function testTheNextSectionUsesItsOwnBreaksAfterAFixedBlockAndANamedCover(): void
     {
         $body = 'A<p style="break-after:avoid">H</p>B<br>C<br>D<div style="height:60px">X</div>';
@@ -109,6 +184,17 @@ final class VariablePageHeightTest extends TestCase
         $expected[] = [['B', 0, 14], ['C', 0, 34]];
         $expected[] = [['D', 0, 14], ['X', 0, 34]];
         self::assertSame($expected, $this->lines($pages));
+    }
+
+    public function testPlanningAFixedBlockHundredsOfSheetsLater(): void
+    {
+        $pages = $this->pages('A<p style="break-after:avoid">H</p>'
+            .str_repeat('1<br>2<br>3<br>4<br>5<br>6<br>', 150)
+            .'B<br>C<br>D<div style="height:60px">X</div>', pageRules: self::TALL_RIGHT);
+
+        self::assertGreaterThanOrEqual(303, count($pages));
+        self::assertSame(1, count($pages) % 2);
+        self::assertSame('AH'.str_repeat('123456', 150).'BCDX', implode(array_column(array_merge(...$pages), 'text')));
     }
 
     public function testBreakAfterKeepsTheHeadingWithTheNextLineWhenTheRestCanSplit(): void

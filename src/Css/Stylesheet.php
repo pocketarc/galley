@@ -49,6 +49,38 @@ final class Stylesheet
         return $this->papers[$name][$position] = $paper;
     }
 
+    public function hasSideDependentSections(): bool
+    {
+        if (!array_any($this->pageRules, static fn (array $rules) => isset($rules['left']) || isset($rules['right']))) {
+            return false;
+        }
+        $names = ['' => true];
+        $forced = false;
+        foreach ($this->styles as $element) {
+            $style = $this->styles[$element];
+            $names[$style['page'][1] ?? ''] = true;
+            $forced = $forced || ($style['break-before'][1] ?? null) === PageBreak::Forced
+                || ($style['break-after'][1] ?? null) === PageBreak::Forced;
+        }
+        if (!$forced && count($names) === 1) {
+            return false;
+        }
+        foreach ($names as $name => $_) {
+            try {
+                $left = $this->paperFor($name, 1);
+                $right = $this->paperFor($name, 2);
+            } catch (InvalidArgumentException) {
+                return true;
+            }
+            if ($left->printableHeightPx !== $right->printableHeightPx
+                || $left->printableWidthPx !== $right->printableWidthPx) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static function side(int $index): string
     {
         return $index % 2 === 0 ? 'right' : 'left';

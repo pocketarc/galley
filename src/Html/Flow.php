@@ -75,6 +75,11 @@ final readonly class Flow implements IteratorAggregate
         return $this->styles->paperFor($name, $index);
     }
 
+    public function hasSideDependentSections(): bool
+    {
+        return $this->styles->hasSideDependentSections();
+    }
+
     public function marginsFor(string $name, int $index): array
     {
         return $this->styles->marginsFor($name, $index);
