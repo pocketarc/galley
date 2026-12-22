@@ -45,6 +45,33 @@ final class PdfTest extends TestCase
         self::assertSame(Pdf::html($html, $paper, Font::Courier)->output(), Pdf::html($html, $paper)->output());
     }
 
+    public function testLongLinesUseSeparatePdfStringsWithoutResettingTheTextPosition(): void
+    {
+        $style = '<style>:root { font-size: 1px } @page { size: 19200px 100px; margin: 0 }</style>';
+        foreach ([65535 => [65535], 65536 => [65535, 1], 66000 => [65535, 465]] as $length => $sizes) {
+            $text = str_repeat('i', 65534).'A'.str_repeat('l', $length - 65535);
+            $pdf = Pdf::html($style.$text, font: Font::TimesRoman)->output();
+            self::assertSame(1, substr_count($pdf, ' Tm '));
+            self::assertSame(1, substr_count($pdf, '/S /P '));
+            preg_match_all('~<([a-f0-9]*)> Tj~', $pdf, $matches);
+            $strings = array_map('hex2bin', $matches[1]);
+            self::assertSame($sizes, array_map('strlen', $strings));
+            self::assertSame($text, implode('', $strings));
+            self::assertStringContainsString(implode("\n", $matches[0]), $pdf);
+        }
+    }
+
+    public function testSpaceAfterALongLineCountsTowardsThePdfStringLimit(): void
+    {
+        $style = '<style>:root { font-size: 1px } @page { size: 19200px 100px; margin: 0 }</style>';
+        $text = str_repeat('i', 65535);
+        $pdf = Pdf::html($style.$text.'<br>Next', font: Font::TimesRoman)->output();
+        preg_match_all('~<([a-f0-9]*)> Tj~', $pdf, $matches);
+        self::assertSame([65535, 1, 4], array_map('strlen', array_map('hex2bin', $matches[1])));
+        self::assertSame($text.' Next', hex2bin(implode('', $matches[1])));
+        self::assertSame(2, substr_count($pdf, ' Tm '));
+    }
+
     public function testTimesRomanFitsExactWidthsAndUsesWinAnsiPunctuation(): void
     {
         $html = '<p style="width: 16px">00 000</p><div style="width: 10px">ii</div>'

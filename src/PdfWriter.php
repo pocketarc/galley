@@ -13,6 +13,9 @@ final class PdfWriter
 {
     private const float POINTS_PER_PX = 72 / 96;
 
+    // Acrobat limits strings to 65,535 decoded bytes (PDF Reference 1.4, Table C.1).
+    private const int MAX_STRING_BYTES = 65535;
+
     public static function write(
         iterable $pages,
         Paper $paper,
@@ -143,13 +146,21 @@ final class PdfWriter
 
     private static function drawLine(TextLine $line, Paper $paper): string
     {
-        return sprintf(
-            "/F1 %.2F Tf 1 0 0 1 %.2F %.2F Tm <%s> Tj\n",
+        $stream = sprintf(
+            '/F1 %.2F Tf 1 0 0 1 %.2F %.2F Tm ',
             $line->fontSizePx * self::POINTS_PER_PX,
             $line->leftPx * self::POINTS_PER_PX,
             ($paper->heightPx - $line->baselinePx) * self::POINTS_PER_PX,
-            bin2hex($line->text.($line->spaceAfter ? ' ' : '')),
         );
+        $text = $line->text.($line->spaceAfter ? ' ' : '');
+        $offset = 0;
+        do {
+            $chunk = substr($text, $offset, self::MAX_STRING_BYTES);
+            $stream .= '<'.bin2hex($chunk)."> Tj\n";
+            $offset += self::MAX_STRING_BYTES;
+        } while ($offset < strlen($text));
+
+        return $stream;
     }
 
     private static function serialize(array $objects, ?int $infoId): string
