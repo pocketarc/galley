@@ -216,6 +216,27 @@ final class MirroredMarginsTest extends TestCase
         self::assertContainsEquals(new Rectangle('0000ff', 0, 40, 52, 2), $pages[2]);
     }
 
+    public function testOnlyAnAutomaticContinuationUsesTheFirstSectionsLeftPage(): void
+    {
+        $html = '<style>@page { size:96px 20px; margin:0 } @page :left { size:1px }'
+            .'@page Notes:left { size:120px 40px }</style>A';
+        $first = new Paper(96, 20, 0);
+        self::assertEquals([$first], Pdf::html($html)->papers);
+        self::assertEquals([$first, new Paper(120, 40, 0)], Pdf::html($html.'<p style="page:Notes">B</p>')->papers);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('sheet width and height');
+        Pdf::html($html.'<br>B');
+    }
+
+    public function testAnUnusedSideRuleLeavesAnAvoidedBreakIntact(): void
+    {
+        $html = '<style>@page { size:96px 40px; margin:0 } @page Notes:left { size:1px }</style>'
+            .'A<div style="break-inside:avoid">B<br>C</div>';
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertSame([[['A', 0, 14]], [['B', 0, 14], ['C', 0, 34]]], $this->lines($pages));
+    }
+
     public function testNamedSectionAfterTwoAutomaticBreaksOnlyResolvesItsActualSide(): void
     {
         $html = '<style>@page { margin:0; size:96px 40px } @page :first { size:48px 20px }'

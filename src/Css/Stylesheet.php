@@ -14,7 +14,6 @@ final class Stylesheet
 {
     public readonly int $fontSizePx;
     public private(set) bool $needsPageNumbers = false;
-    public private(set) bool $hasSideGeometry = false;
     private array $pageRules = [];
     private array $papers = [];
     private SplObjectStorage $styles;
@@ -50,13 +49,6 @@ final class Stylesheet
         return $this->papers[$name][$position] = $paper;
     }
 
-    public function hasFirstPageRules(string $name): bool
-    {
-        [, $variant] = $this->pageStyle($name, 0);
-
-        return $variant === 'first';
-    }
-
     private static function side(int $index): string
     {
         return $index % 2 === 0 ? 'right' : 'left';
@@ -87,7 +79,7 @@ final class Stylesheet
         $firstOnly = false;
         $bySide = false;
         foreach ($style as $property => [[, $byName, $firstCount, $sideCount]]) {
-            if (!self::isPaperProperty($property)) {
+            if ($property[0] === '@' || str_starts_with($property, 'counter-')) {
                 continue;
             }
             $named = $named || $byName;
@@ -98,11 +90,6 @@ final class Stylesheet
         $variant = $firstOnly ? 'first' : ($bySide ? $side : 'all');
 
         return [$named ? $name : '', $variant, $style];
-    }
-
-    private static function isPaperProperty(string $property): bool
-    {
-        return $property[0] !== '@' && !str_starts_with($property, 'counter-');
     }
 
     public function marginsFor(string $name, int $index): array
@@ -336,7 +323,6 @@ final class Stylesheet
         if ($media === MediaMatch::BySize) {
             $declarations = array_filter($declarations, static fn (array $entry) => $entry[0] !== 'size');
         }
-        $hasGeometry = array_any($declarations, static fn (array $entry) => self::isPaperProperty($entry[0]));
         $needsNumbers = array_any($declarations, static fn (array $entry) =>
             str_starts_with($entry[0], 'counter-') || $entry[1] instanceof MarginContent);
         foreach (explode(',', $list) as $selector) {
@@ -367,7 +353,6 @@ final class Stylesheet
                 default => 'all',
             };
             $this->needsPageNumbers = $this->needsPageNumbers || $needsNumbers;
-            $this->hasSideGeometry = $this->hasSideGeometry || ($hasGeometry && $left + $right > 0);
             $this->pageRules[$name][$kind] ??= [];
             self::cascade($this->pageRules[$name][$kind], $declarations, [$name !== '', $first, $left + $right]);
         }

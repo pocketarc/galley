@@ -53,18 +53,14 @@ final class TextLayout
     {
         $layout = new self($font, $flow);
         $layout->validatePaper($flow->paper);
-        $resume = null;
-        if ($flow->hasFirstPageRules || $flow->hasSideGeometry) {
-            $resume = static function (int $count) use ($flow, $font): ?Generator {
-                if (self::sameArea($flow->paper, $flow->paperFor($flow->firstPageName, 1))) {
-                    return null;
-                }
-                $layout = new self($font, $flow, $count);
+        $onFirstOverflow = static function () use ($flow, $font): ?Closure {
+            if (self::sameArea($flow->paper, $flow->paperFor($flow->firstPageName, 1))) {
+                return null;
+            }
 
-                return $layout->groups();
-            };
-        }
-        foreach ($layout->groups($resume) as $rows) {
+            return static fn (int $count): Generator => (new self($font, $flow, $count))->groups();
+        };
+        foreach ($layout->groups($onFirstOverflow) as $rows) {
             $name = $rows[0]->pageName ?? $flow->firstPageName;
             $measured = $rows[0]->paper ?? $flow->paper;
             $paper = $flow->paperFor($name, $layout->sheetIndex);
@@ -81,9 +77,9 @@ final class TextLayout
         return $a->printableWidthPx === $b->printableWidthPx && $a->printableHeightPx === $b->printableHeightPx;
     }
 
-    private function groups(?Closure $resume = null): Generator
+    private function groups(?Closure $onFirstOverflow = null): Generator
     {
-        foreach (Paginator::groups($this->rows(), $resume) as $rows) {
+        foreach (Paginator::groups($this->rows(), $onFirstOverflow) as $rows) {
             yield $rows;
             ++$this->sheetIndex;
         }

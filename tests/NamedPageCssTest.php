@@ -59,7 +59,6 @@ final class NamedPageCssTest extends TestCase
         self::assertEquals(new Paper(200, 300, 6), $styles->paperFor('Report', 1));
         self::assertEquals(new Paper(200, 300, 6), $styles->paperFor('Report', 2));
         self::assertEquals(new Paper(200, 300, 6), $styles->paperFor('Notes', 0));
-        self::assertFalse($styles->hasFirstPageRules('Notes'));
         self::assertEquals(new Paper(200, 300, 8), $styles->paperFor('', 0));
         self::assertEquals(new Paper(200, 300, 12), $styles->paperFor('', 1));
         self::assertEquals(new Paper(200, 300, 10), $styles->paperFor('', 2));
@@ -72,7 +71,6 @@ final class NamedPageCssTest extends TestCase
             .'@page :right { margin: 8px !important }'
             .'@page Report:first:right { margin: 4px }');
 
-        self::assertFalse($styles->hasFirstPageRules('Report'));
         $right = $styles->paperFor('Report', 0);
         self::assertEquals(new Paper(200, 300, 0, 10, 10, 10, 14), $right);
         self::assertEquals(new Paper(200, 300, 0), $styles->paperFor('Report', 1));
@@ -112,12 +110,12 @@ final class NamedPageCssTest extends TestCase
 
     public function testFirstRightWidthAppliesOnlyToTheNamedFirstSheet(): void
     {
-        $styles = $this->styles('@page Report:first:right { width: auto }');
+        $styles = $this->styles('@page { width: 160px } @page Report:first:right { width: auto }');
 
-        self::assertTrue($styles->hasFirstPageRules('Report'));
-        self::assertFalse($styles->hasFirstPageRules(''));
+        $general = $styles->paperFor('', 0);
+        self::assertEquals(new Paper(160, 300, 0), $general);
         self::assertEquals(new Paper(200, 300, 0), $styles->paperFor('Report', 0));
-        self::assertSame($styles->paperFor('', 2), $styles->paperFor('Report', 2));
+        self::assertSame($general, $styles->paperFor('Report', 2));
     }
 
     public function testContradictorySidesAndFirstLeftNeverAffectThePaper(): void
@@ -125,8 +123,6 @@ final class NamedPageCssTest extends TestCase
         $styles = $this->styles('@page :left:right { height: 20px }'
             .'@page :first:left { margin: 12px } @page Report:left:first { size: 100px }');
 
-        self::assertFalse($styles->hasFirstPageRules(''));
-        self::assertFalse($styles->hasFirstPageRules('Report'));
         $paper = $styles->paperFor('', 0);
         self::assertEquals(new Paper(200, 300, 0), $paper);
         foreach ([0, 1, 2] as $index) {
@@ -139,10 +135,8 @@ final class NamedPageCssTest extends TestCase
         $styles = $this->styles('@page :first { size: 120px } @page Report { size: 160px }'
             .'@page Cover:first { margin: 10px }');
 
-        self::assertFalse($styles->hasFirstPageRules('Report'));
-        self::assertTrue($styles->hasFirstPageRules('Cover'));
-        self::assertTrue($styles->hasFirstPageRules(''));
-        self::assertTrue($styles->hasFirstPageRules('Unknown'));
+        self::assertEquals(new Paper(120, 120, 0), $styles->paperFor('', 0));
+        self::assertEquals(new Paper(120, 120, 10), $styles->paperFor('Cover', 0));
         self::assertSame($styles->paperFor('Report', 0), $styles->paperFor('Report', 1));
         self::assertSame($styles->paperFor('Cover', 0), $styles->paperFor('Cover', 0));
         self::assertSame($styles->paperFor('', 1), $styles->paperFor('Cover', 1));
@@ -162,8 +156,6 @@ final class NamedPageCssTest extends TestCase
         self::assertEquals(new Paper(400, 600, 0), $right);
         self::assertEquals(new Paper(240, 360, 0), $left);
         self::assertEquals(new Paper(400, 600, 0, 30, 20, 30, 20), $first);
-        self::assertTrue($styles->hasFirstPageRules('Report'));
-        self::assertFalse($styles->hasFirstPageRules(''));
         self::assertSame($right, $styles->paperFor('', 0));
         self::assertSame($left, $styles->paperFor('Report', 3));
         self::assertSame($right, $styles->paperFor('Report', 4));
@@ -175,7 +167,6 @@ final class NamedPageCssTest extends TestCase
     {
         $styles = $this->styles($css);
 
-        self::assertSame($invalidIndex !== 1, $styles->hasFirstPageRules(''));
         foreach ([0, 1, 2] as $index) {
             if ($index !== $invalidIndex) {
                 self::assertEquals(new Paper(200, 300, 0), $styles->paperFor('', $index));
@@ -198,7 +189,6 @@ final class NamedPageCssTest extends TestCase
             .'@page Report:first { margin: 0.1em } @page Cover:first { margin: 0 }'
             .'@page Unused { size: 1px } html { font-size: 12px }');
 
-        self::assertTrue($styles->hasFirstPageRules('Report'));
         self::assertEquals(new Paper(200, 300, 12), $styles->paperFor('Report', 1));
         self::assertEquals(new Paper(200, 300, 0), $styles->paperFor('Cover', 0));
         $this->expectException(InvalidArgumentException::class);
@@ -211,7 +201,6 @@ final class NamedPageCssTest extends TestCase
             .'@page Report { margin: 10px } @page Cover:first { margin: 12px }');
 
         $paper = $styles->paperFor('', 1);
-        self::assertFalse($styles->hasFirstPageRules('Cover'));
         self::assertSame($paper, $styles->paperFor('Cover', 0));
         self::assertSame($paper, $styles->paperFor('Report', 1));
     }
@@ -224,7 +213,7 @@ final class NamedPageCssTest extends TestCase
 
         self::assertEquals(new Paper(400, 600, 0, 30, 20, 30, 20), $styles->paperFor('Report', 0));
         self::assertEquals(new Paper(400, 600, 0), $styles->paperFor('Report', 1));
-        self::assertFalse($styles->hasFirstPageRules('Other'));
+        self::assertSame($styles->paperFor('', 0), $styles->paperFor('Other', 0));
     }
 
     public function testWidthMediaQueriesSuppressSideSizesButKeepMargins(): void
@@ -234,7 +223,6 @@ final class NamedPageCssTest extends TestCase
             .'@media (width: 200px) { @page :first:right { size: 50px !important }'
             .'@page :right { margin: 5% } @page :left { size: 80px; margin: 10px } }');
 
-        self::assertFalse($styles->hasFirstPageRules(''));
         self::assertEquals(new Paper(400, 600, 0, 30, 20, 30, 20), $styles->paperFor('', 0));
         self::assertEquals(new Paper(200, 300, 10), $styles->paperFor('', 1));
         self::assertSame($styles->paperFor('', 0), $styles->paperFor('', 2));

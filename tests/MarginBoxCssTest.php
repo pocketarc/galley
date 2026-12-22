@@ -313,7 +313,6 @@ final class MarginBoxCssTest extends TestCase
         self::assertEquals(new Paper(200, 300, 0), $right);
         self::assertSame($left, $styles->paperFor('', 3));
         self::assertSame($right, $styles->paperFor('', 2));
-        self::assertFalse($styles->hasFirstPageRules(''));
         $this->assertBoxes([], $styles, '', 0);
         $this->assertBoxes(['top-center' => ['Text', 'center', 'middle']], $styles, '', 1);
         $this->assertBoxes([], $styles, '', 2);
@@ -342,7 +341,6 @@ final class MarginBoxCssTest extends TestCase
         self::assertSame(9, $styles->marginsFor('Report', 0)['set']);
         self::assertNull($styles->marginsFor('Report', 2)['set']);
         self::assertSame(2, $styles->marginsFor('Report', 2)['increment']);
-        self::assertFalse($styles->hasFirstPageRules('Report'));
         self::assertSame($styles->paperFor('', 1), $styles->paperFor('Report', 0));
     }
 
@@ -405,7 +403,6 @@ final class MarginBoxCssTest extends TestCase
 
         $paper = $styles->paperFor('', 1);
         foreach (['', 'Report', 'Count', 'Notes', 'Unknown'] as $name) {
-            self::assertFalse($styles->hasFirstPageRules($name));
             self::assertSame($paper, $styles->paperFor($name, 1));
             self::assertSame($paper, $styles->paperFor($name, 0));
         }
@@ -415,7 +412,6 @@ final class MarginBoxCssTest extends TestCase
         self::assertSame(0, $styles->marginsFor('Count', 0)['increment']);
         self::assertSame(1, $styles->marginsFor('Count', 1)['increment']);
         self::assertSame(-1, $styles->marginsFor('Notes', 1)['increment']);
-        self::assertTrue($styles->hasFirstPageRules('Cover'));
         self::assertSame($paper, $styles->paperFor('Cover', 1));
         self::assertEquals(new Paper(200, 300, 0, 10, 5, 5, 5), $styles->paperFor('Cover', 0));
         self::assertSame([], $styles->marginsFor('Cover', 0)['boxes']);
@@ -427,7 +423,6 @@ final class MarginBoxCssTest extends TestCase
             .'@page :first { counter-increment: none; @top-center { content: "Title" } }');
 
         foreach (['', 'Report'] as $name) {
-            self::assertFalse($styles->hasFirstPageRules($name));
             self::assertSame($styles->paperFor($name, 1), $styles->paperFor($name, 0));
             self::assertSame(1, $styles->marginsFor($name, 0)['increment']);
             self::assertSame(['reset' => null, 'increment' => 3, 'set' => null, 'boxes' => []], $styles->marginsFor($name, 1));
@@ -446,7 +441,6 @@ final class MarginBoxCssTest extends TestCase
         self::assertSame(['reset' => 2, 'increment' => 5, 'set' => 9, 'boxes' => []], $styles->marginsFor('', 0));
         self::assertSame(['reset' => 2, 'increment' => -3, 'set' => 0, 'boxes' => []], $styles->marginsFor('Report', 1));
         self::assertSame(['reset' => -4, 'increment' => 7, 'set' => null, 'boxes' => []], $styles->marginsFor('Report', 0));
-        self::assertFalse($styles->hasFirstPageRules('Report'));
         self::assertSame($styles->paperFor('', 1), $styles->paperFor('Report', 0));
     }
 

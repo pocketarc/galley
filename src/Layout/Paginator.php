@@ -12,32 +12,31 @@ use PocketArc\Galley\Paper;
 
 final class Paginator
 {
-    public static function groups(iterable $rows, ?Closure $resume = null): Generator
+    public static function groups(iterable $rows, ?Closure $onFirstOverflow = null): Generator
     {
         $page = [];
         foreach ($rows as $row) {
             if ($row === PageBreak::Forced) {
                 yield self::validated($page);
                 $page = [];
-                $resume = null;
+                $onFirstOverflow = null;
                 continue;
             }
             $height = $row->paper->printableHeightPx;
             $top = $page[0]->top ?? $row->top;
             if ($row->requiredBottom() - $top > $height) {
+                $resume = $page !== [] && $onFirstOverflow !== null ? $onFirstOverflow() : null;
+                $onFirstOverflow = null;
                 if ($resume !== null) {
                     // Wrapping on a narrower sheet can push the block's bottom border onto a later page.
                     $candidates = self::breaks($page, $row, 0);
                     do {
                         $cut = array_pop($candidates);
                         $rest = $resume($cut);
-                    } while ($rest !== null && $candidates !== [] && !self::keepsTogether($rest, array_slice($page, $cut)));
-                    if ($rest !== null) {
-                        yield self::validated(array_slice($page, 0, $cut));
-                        yield from $rest;
-                        return;
-                    }
-                    $resume = null;
+                    } while ($candidates !== [] && !self::keepsTogether($rest, array_slice($page, $cut)));
+                    yield self::validated(array_slice($page, 0, $cut));
+                    yield from $rest;
+                    return;
                 }
                 $candidates = self::breaks($page, $row, $row->requiredBottom() - $height);
                 yield self::validated(array_splice($page, 0, array_pop($candidates)));

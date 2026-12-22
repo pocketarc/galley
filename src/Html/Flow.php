@@ -20,8 +20,6 @@ final readonly class Flow implements IteratorAggregate
         private Stylesheet $styles,
         public Paper $paper,
         public string $firstPageName,
-        public bool $hasFirstPageRules,
-        public bool $hasSideGeometry,
         public int $fontSizePx,
         public ?string $language,
         public string $title,
@@ -45,8 +43,8 @@ final readonly class Flow implements IteratorAggregate
         $first = $styles->paperFor($name, 0);
         $background = $body === null ? null : ($styles->properties($body, $first)['background-color'] ?? null);
 
-        return new self($document, $styles, $first, $name, $styles->hasFirstPageRules($name),
-            $styles->hasSideGeometry, $styles->fontSizePx, $root?->getAttribute('lang'), $document->title, $background);
+        return new self($document, $styles, $first, $name, $styles->fontSizePx,
+            $root?->getAttribute('lang'), $document->title, $background);
     }
 
     private static function firstPageName(Element $parent, Stylesheet $styles, string $name): ?string
