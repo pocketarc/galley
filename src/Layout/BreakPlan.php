@@ -10,26 +10,23 @@ final class BreakPlan
 {
     private int $offset = 0;
     private int $count = 0;
-    private int $uniformPrefix = 0;
     private int $tallest = 0;
     private int $tallestStart = 0;
     private int $precedingStart = 0;
     private int $precedingHeight = 0;
     private int $lastGroupStart = 0;
-    private array $heights = [];
-    private array $minimums = [];
+    private RowHeights $heights;
     private array $penaltyStarts = [];
     private array $penalties = [];
     private array $fits = [];
-    private array $lastPageStarts = [];
 
     public function __construct(
         Generator $rows,
-        private readonly int $lineHeight,
+        int $lineHeight,
         private int $side,
         private readonly ?int $endSide,
     ) {
-        $this->measure($rows);
+        $this->heights = $this->measure($rows, $lineHeight);
     }
 
     public static function candidates(Generator $penalties, bool $alternatives): array
@@ -57,10 +54,9 @@ final class BreakPlan
         $plan = $this;
         if ($extra !== []) {
             $plan = clone $this;
-            $plan->fits = $plan->lastPageStarts = [];
+            $plan->fits = [];
+            $plan->heights = $this->heights->withExtra($extra);
             foreach ($extra as $row => $space) {
-                $plan->heights[$row] = ($this->heights[$row] ?? $this->lineHeight) + $space;
-                $plan->uniformPrefix = min($plan->uniformPrefix, $row);
                 if ($row >= $this->precedingStart && $row < $this->tallestStart) {
                     $plan->precedingHeight += $space;
                 }
@@ -71,7 +67,7 @@ final class BreakPlan
         foreach ([0, 1] as $end) {
             // The final group must fit entirely on the last sheet.
             $endHeight = $end === $this->side ? $height : $followingHeight;
-            [, $last] = $plan->breakRange($this->lastGroupStart, $endHeight, 0);
+            [, $last] = $plan->heights->breakRange($this->lastGroupStart, $endHeight, 0);
             if ($last < $this->count) {
                 continue;
             }
@@ -94,7 +90,7 @@ final class BreakPlan
                 $fallback ??= $cut;
                 // A second break could leave the moved lines alone on the next page.
                 $start = $this->offset + $cut;
-                [$first, $last] = $this->breakRange($start, $height, $followingHeight);
+                [$first, $last] = $this->heights->breakRange($start, $height, $followingHeight);
                 $breaks = self::candidates($this->breaks($first, $last), false);
                 if ($breaks[0] > $this->offset + $boundary) {
                     return $cut;
@@ -123,8 +119,9 @@ final class BreakPlan
         return $this->fits($row, $this->side, $height, $followingHeight, true, $this->endSide);
     }
 
-    private function measure(Generator $rows): void
+    private function measure(Generator $rows, int $lineHeight): RowHeights
     {
+        $heights = $minimums = [];
         $previousStart = $previousHeight = 0;
         // Most rows contain one line of text and can start a new page.
         foreach ($rows as $row) {
@@ -145,11 +142,11 @@ final class BreakPlan
                 $this->precedingHeight = $previousHeight;
             }
             $height = $row->bottom - $row->top;
-            if ($height !== $this->lineHeight) {
-                $this->heights[$index] = $height;
+            if ($height !== $lineHeight) {
+                $heights[$index] = $height;
             }
             if ($row->minimumBottom > $row->bottom) {
-                $this->minimums[$index] = $row->minimumBottom - $row->top;
+                $minimums[$index] = $row->minimumBottom - $row->top;
             }
             // A single break-inside rule can span thousands of lines.
             $penalty = $row->canBreakBefore ? $row->breakPenalty() : PHP_INT_MAX;
@@ -158,8 +155,8 @@ final class BreakPlan
                 $this->penalties[] = $previous = $penalty;
             }
         }
-        $this->uniformPrefix = min(array_key_first($this->heights) ?? $this->count,
-            array_key_first($this->minimums) ?? $this->count);
+
+        return new RowHeights($this->count, $lineHeight, $heights, $minimums);
     }
 
     private function fits(
@@ -208,7 +205,7 @@ final class BreakPlan
         $previousCut = [];
         $current = $side;
         $row = $start;
-        [$first, $last] = $this->breakRange($start, $height, $followingHeight);
+        [$first, $last] = $this->heights->breakRange($start, $height, $followingHeight);
         while (true) {
             $next = 1 - $current;
             $fits = false;
@@ -226,7 +223,7 @@ final class BreakPlan
                     $stack[$row] = $first;
                     $row = $cut;
                     $current = $next;
-                    [$first, $last] = $this->breakRange($row, $heights[$current], $heights[1 - $current]);
+                    [$first, $last] = $this->heights->breakRange($row, $heights[$current], $heights[1 - $current]);
                     continue 2;
                 }
                 if ($memo[$next][$cut] || (!$alternatives && $penalty === 0)) {
@@ -250,45 +247,6 @@ final class BreakPlan
             unset($stack[$row]);
             $current = $next;
         }
-    }
-
-    private function breakRange(int $start, int $height, int $followingHeight): array
-    {
-        $end = $start + intdiv($height, $this->lineHeight);
-        if ($end < $this->uniformPrefix) {
-            return [max($start + 1, $end + 1 - intdiv($followingHeight, $this->lineHeight)), $end];
-        }
-        // If a section fits on the last sheet, every shorter suffix fits there too.
-        if ($this->uniformPrefix === $this->count || $start >= ($this->lastPageStarts[$height] ?? $this->count)) {
-            return [$this->count, $this->count];
-        }
-        $end = max($start, $this->uniformPrefix);
-        $used = ($end - $start) * $this->lineHeight;
-        while (true) {
-            if ($end >= $this->count) {
-                $this->lastPageStarts[$height] = $start;
-                return [$this->count, $this->count];
-            }
-            $size = $this->heights[$end] ?? $this->lineHeight;
-            $required = max($this->minimums[$end] ?? 0, $size);
-            if ($used + $required > $height) {
-                break;
-            }
-            $used += $size;
-            ++$end;
-        }
-
-        $first = $end + 1;
-        while ($first > $start + 1 && $required <= $followingHeight) {
-            if ($first <= $this->uniformPrefix) {
-                $first = max($start + 1, $first - 1 - intdiv($followingHeight - $required, $this->lineHeight));
-                break;
-            }
-            --$first;
-            $required += $this->heights[$first - 1] ?? $this->lineHeight;
-        }
-
-        return [$first, $end];
     }
 
     private function breaks(int $first, int $end): Generator

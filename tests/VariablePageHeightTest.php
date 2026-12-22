@@ -71,6 +71,24 @@ final class VariablePageHeightTest extends TestCase
             ['A', $left, $right, $left, str_repeat('Z', 98).'AB', ...$ending]);
     }
 
+    #[TestWith([10])]
+    #[TestWith([900])]
+    public function testANamedSectionFitsWrappedLinesBetweenFixedHeightBlocks(int $n): void
+    {
+        $height = 20 * $n;
+        $left = str_repeat('Z', $n + 1);
+        $right = str_repeat('Z', $n);
+
+        $this->assertPdfPages('@page { size:10px '.$height.'px; margin:0 } @page N:left { height:'.($height + 21).'px }',
+            'A<div style="page:N"><div style="height:21px">A</div>'.str_repeat('Z', 12 * $n)
+            .'<div style="height:'.($height + 1).'px">X</div><div style="height:21px">Y</div></div>',
+            [
+                'A', 'A'.$right,
+                $right, $left, $right, $left, $right, $left, $right, $left, $right, $left,
+                str_repeat('Z', $n - 5), 'X', 'Y',
+            ]);
+    }
+
     #[TestWith(['left', 'A', ['A', '1234567890', 'X']])]
     #[TestWith(['right', 'A<div style="page:Pad">Z</div>', ['A', 'Z', '1234567890', 'X']])]
     public function testWrappedLinesCountTowardTheMinimumHeightAcrossPageNames(

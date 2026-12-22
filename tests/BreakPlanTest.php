@@ -10,6 +10,7 @@ use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Css\PageBreak;
 use PocketArc\Galley\Layout\BreakPlan;
 use PocketArc\Galley\Layout\Row;
+use PocketArc\Galley\Layout\RowHeights;
 use PocketArc\Galley\Paper;
 use RecursiveArrayIterator;
 use RecursiveIteratorIterator;
@@ -65,13 +66,33 @@ final class BreakPlanTest extends TestCase
         self::assertSame([1], $plan->endingSides(2001, 2000, [401 => 1]));
     }
 
-    private function rows(array $group, array $after = []): Generator
+    #[TestWith([100])]
+    #[TestWith([800])]
+    public function testOnlyExceptionalRowsNeedIndexedHeightsAcrossALongParagraph(int $linesPerPage): void
+    {
+        $height = 20 * $linesPerPage;
+        $lines = 12 * $linesPerPage;
+        $before = [21, ...array_fill(0, $lines, 20)];
+        $plan = new BreakPlan($this->rows([$height + 1], [21], $before), 20, 1, null);
+
+        self::assertSame([0], $plan->endingSides($height + 21, $height, []));
+        $index = (new ReflectionProperty($plan, 'heights'))->getValue($plan);
+        self::assertInstanceOf(RowHeights::class, $index);
+        $tallBottom = 21 + $lines * 20 + $height + 1;
+        self::assertSame([21, $tallBottom, $tallBottom + 21], (new ReflectionProperty($index, 'bottoms'))->getValue($index));
+        $fits = (new ReflectionProperty($plan, 'fits'))->getValue($plan);
+        $states = new RecursiveIteratorIterator(new RecursiveArrayIterator($fits));
+        self::assertLessThanOrEqual(4 * ($lines + 3), iterator_count($states));
+    }
+
+    private function rows(array $group, array $after = [], ?array $before = null): Generator
     {
         $paper = new Paper();
         $top = 0;
-        foreach (array_merge(array_fill(0, 400, 20), $group, $after) as $index => $height) {
+        $before ??= array_fill(0, 400, 20);
+        foreach (array_merge($before, $group, $after) as $index => $height) {
             $row = new Row($top, $top + $height, $paper, 'N', PageBreak::Auto, []);
-            $row->canBreakBefore = $index <= 400 || $index >= 400 + count($group);
+            $row->canBreakBefore = $index <= count($before) || $index >= count($before) + count($group);
             yield $row;
             $top += $height;
         }
