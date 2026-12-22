@@ -15,6 +15,7 @@ final class PdfWriter
 
     // Acrobat limits strings to 65,535 decoded bytes (PDF Reference 1.4, Table C.1).
     private const int MAX_STRING_BYTES = 65535;
+    private const int MAX_ARRAY_ITEMS = 8191;
 
     public static function write(
         iterable $pages,
@@ -52,6 +53,11 @@ final class PdfWriter
         $parts = [];
         foreach ($pages as $page) {
             $pageIndex = count($kids);
+            // PDF 1.4 Appendix C limits arrays to 8,191 elements. Both the page tree's Kids array
+            // and a paragraph's K array can have one entry per page.
+            if ($pageIndex >= self::MAX_ARRAY_ITEMS) {
+                throw new InvalidArgumentException('A document can have at most 8,191 pages.');
+            }
             $pageId = count($objects) + 1;
             $contentId = $pageId + 1;
             $kids[] = "{$pageId} 0 R";
@@ -67,6 +73,9 @@ final class PdfWriter
                 } else {
                     $paragraphs[$item->paragraph][] = $item;
                 }
+            }
+            if (count($paragraphs) > self::MAX_ARRAY_ITEMS) {
+                throw new InvalidArgumentException('A page can have at most 8,191 paragraph tags.');
             }
             foreach ($paragraphs as $paragraph => $lines) {
                 if (!isset($paragraphIds[$paragraph])) {
@@ -87,30 +96,73 @@ final class PdfWriter
             $objects[$contentId] = '<< /Length '.strlen($stream)." >>\nstream\n{$stream}endstream";
         }
 
-        $paragraphRefs = [];
-        foreach ($parts as $id => $fragments) {
-            $paragraphRefs[] = "{$id} 0 R";
-            $objects[$id] = '<< /Type /StructElem /S /P /P 5 0 R /K ['.implode(' ', $fragments).'] >>';
-        }
         $objects[2] = '<< /Type /Pages /Count '.count($kids).' /Kids ['.implode(' ', $kids).']'
             ." /MediaBox {$mediaBox} /Resources << /Font << /F1 3 0 R >> >> >>";
-        $objects[5] = '<< /Type /StructElem /S /Document /P 4 0 R /K ['.implode(' ', $paragraphRefs).'] >>';
-        $objects[6] = '<< /Nums ['.implode(' ', $parentTree).'] >>';
+        $objects[5] = '<< /Type /StructElem /S /Document /P 4 0 R /K ['.self::documentKids($objects, $parts).'] >>';
+        $objects[6] = self::parentTree($objects, $parentTree);
 
         return self::serialize($objects, $infoId);
     }
 
+    private static function documentKids(array &$objects, array $parts): string
+    {
+        if (count($parts) <= self::MAX_ARRAY_ITEMS) {
+            return self::paragraphs($objects, $parts, 5);
+        }
+
+        $divisions = [];
+        foreach (array_chunk($parts, self::MAX_ARRAY_ITEMS, true) as $group) {
+            $id = count($objects) + 1;
+            $children = self::paragraphs($objects, $group, $id);
+            $objects[$id] = "<< /Type /StructElem /S /Div /P 5 0 R /K [{$children}] >>";
+            $divisions[] = "{$id} 0 R";
+        }
+
+        return implode(' ', $divisions);
+    }
+
+    private static function paragraphs(array &$objects, array $parts, int $parentId): string
+    {
+        $references = [];
+        foreach ($parts as $id => $fragments) {
+            $references[] = "{$id} 0 R";
+            $objects[$id] = "<< /Type /StructElem /S /P /P {$parentId} 0 R /K [".implode(' ', $fragments).'] >>';
+        }
+
+        return implode(' ', $references);
+    }
+
+    private static function parentTree(array &$objects, array $pairs): string
+    {
+        // The 8,191-element limit allows 4,095 key-value pairs per Nums array.
+        $capacity = intdiv(self::MAX_ARRAY_ITEMS, 2);
+        if (count($pairs) <= $capacity) {
+            return '<< /Nums ['.implode(' ', $pairs).'] >>';
+        }
+
+        $leaves = [];
+        foreach (array_chunk($pairs, $capacity, true) as $leaf) {
+            $limits = array_key_first($leaf).' '.array_key_last($leaf);
+            $objects[] = "<< /Limits [{$limits}] /Nums [".implode(' ', $leaf).'] >>';
+            $leaves[] = count($objects).' 0 R';
+        }
+
+        return '<< /Kids ['.implode(' ', $leaves).'] >>';
+    }
+
     private static function encodeTitle(string $title): string
     {
-        if (!preg_match('/[^\x20-\x7e]/', $title)) {
-            return bin2hex($title);
+        if (preg_match('/[^\x20-\x7e]/', $title)) {
+            if (!function_exists('mb_convert_encoding')) {
+                throw new RuntimeException('Enable the PHP mbstring extension to encode PDF titles that contain non-ASCII characters.');
+            }
+            $title = "\xfe\xff".mb_convert_encoding($title, 'UTF-16BE', 'UTF-8');
+        }
+        if (strlen($title) > self::MAX_STRING_BYTES) {
+            throw new InvalidArgumentException('The encoded document title exceeds 65,535 bytes.');
         }
 
-        if (!function_exists('mb_convert_encoding')) {
-            throw new RuntimeException('Enable the PHP mbstring extension to encode PDF titles that contain non-ASCII characters.');
-        }
-
-        return 'feff'.bin2hex(mb_convert_encoding($title, 'UTF-16BE', 'UTF-8'));
+        return bin2hex($title);
     }
 
     private static function documentLanguage(?string $language): string
@@ -118,8 +170,19 @@ final class PdfWriter
         if ($language === null || $language === '') {
             return '';
         }
-        if (!preg_match('/\A(?:[a-z]{2,8}|[ix]-[a-z0-9]{1,8})(?:-[a-z0-9]{1,8})*\z/i', $language)) {
+        if (strlen($language) > self::MAX_STRING_BYTES) {
+            throw new InvalidArgumentException('The document language tag exceeds 65,535 bytes.');
+        }
+        $subtags = explode('-', $language);
+        $primary = array_shift($subtags);
+        $specialPrefix = $subtags !== [] && in_array(strtolower($primary), ['i', 'x'], true);
+        if (!$specialPrefix && !preg_match('/\A[a-z]{2,8}\z/i', $primary)) {
             throw new InvalidArgumentException('Invalid document language.');
+        }
+        foreach ($subtags as $subtag) {
+            if (!preg_match('/\A[a-z0-9]{1,8}\z/i', $subtag)) {
+                throw new InvalidArgumentException('Invalid document language.');
+            }
         }
 
         return " /Lang ({$language})";

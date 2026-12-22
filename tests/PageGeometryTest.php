@@ -42,7 +42,8 @@ final class PageGeometryTest extends TestCase
             $pdf = $this->upstream('page-size-'.$name);
             self::assertStringContainsString('/MediaBox [0 0 225.00 300.00]', $pdf);
             $streams = $this->twoPageStreams($pdf);
-            self::assertStringContainsString('37.50 37.50 150.00 225.00 re f', $streams[0]);
+            self::assertSame(1, substr_count($streams[0], ' re f'));
+            self::assertStringContainsString("1.000000 1.000000 0.000000 rg\n37.50 37.50 150.00 225.00 re f", $streams[0]);
             self::assertStringNotContainsString(' re f', $streams[1]);
             foreach ($streams as $index => $stream) {
                 self::assertStringContainsString('37.50 252.00 Tm', $stream);
@@ -148,6 +149,16 @@ final class PageGeometryTest extends TestCase
         self::assertStringContainsString('0.00 17.25 Tm <43>', $pdf);
     }
 
+    public function testSmallestSheetCanContainASmallerPrintableArea(): void
+    {
+        $style = '<style>:root { font-size: 1px }</style>';
+        $pdf = Pdf::html($style.'X', new Paper(4, 4, 1))->output();
+        self::assertStringContainsString('/MediaBox [0 0 3.00 3.00]', $pdf);
+        self::assertSame($pdf, Pdf::html($style.'<style>@page { size: 4px; margin: 1px }</style>X')->output());
+        $html = '<style>@page { width: 2px; height: 2px; margin: 1px }</style>X';
+        self::assertSame($pdf, Pdf::html($style.$html)->output());
+    }
+
     public function testSheetDimensionsCanReachTheLimitIncludingMargins(): void
     {
         $pdf = Pdf::html('Text', new Paper(19200, 19200, 1))->output();
@@ -157,15 +168,17 @@ final class PageGeometryTest extends TestCase
         self::assertSame($pdf, Pdf::html($html)->output());
     }
 
-    #[DataProvider('oversizedSheets')]
-    public function testPaperRejectsOversizedSheetsBeforeLayout(int $width, int $height): void
+    #[DataProvider('invalidSheetSizes')]
+    public function testPaperRejectsInvalidSheetSizesBeforeLayout(int $width, int $height): void
     {
         $this->expectException(InvalidArgumentException::class);
         new Paper($width, $height, 1);
     }
 
-    public static function oversizedSheets(): iterable
+    public static function invalidSheetSizes(): iterable
     {
+        yield [3, 4];
+        yield [4, 3];
         yield [19201, 100];
         yield [100, 19201];
         yield [PHP_INT_MAX, 100];
@@ -212,6 +225,10 @@ final class PageGeometryTest extends TestCase
 
     public static function invalidGeometry(): iterable
     {
+        yield [':root { font-size: 1px } @page { size: 1px 2px; margin: 0 }'];
+        yield [':root { font-size: 1px } @page { size: 3px 4px; margin: 0 }'];
+        yield [':root { font-size: 1px } @page { size: 4px 3px; margin: 0 }'];
+        yield [':root { font-size: 1px } @page { width: 1px; margin: 1px }'];
         yield ['@page { margin: 0 1px 2px 3px 4px }'];
         yield ['@page { margin-top: 1px 2px }'];
         yield ['@page { margin: -1% }'];

@@ -63,7 +63,7 @@ $pdf = Pdf::html('<p>The Merchant of Venice</p>', font: Font::TimesRoman);
 
 ### Constructor parameters
 
-All dimensions are in pixels. The sheet width and height, including margins, can each be up to 19,200 pixels (`Paper::MAX_DIMENSION_PX`). Each side that you omit or pass as `null` takes the value of `$marginPx`.
+All dimensions are in CSS pixels. The sheet width and height, including margins, must each be at least 4 pixels (`Paper::MIN_DIMENSION_PX`) and at most 19,200 pixels (`Paper::MAX_DIMENSION_PX`). Each side that you omit or pass as `null` takes the value of `$marginPx`.
 
 | Parameter in call order | Default | Meaning |
 | --- | --- | --- |
@@ -108,10 +108,12 @@ Here `$paper->printableWidthPx` is 180. The right margin becomes 20 pixels, or 1
 
 | Operation | Exception | Condition |
 | --- | --- | --- |
-| `new Paper(...)` | `InvalidArgumentException` | `$widthPx` or `$heightPx` exceeds `Paper::MAX_DIMENSION_PX` (19,200 pixels). |
+| `new Paper(...)` or `Pdf::html(...)` | `InvalidArgumentException` | The sheet width or height, including margins, is below 4 CSS pixels or above 19,200. Galley checks these limits again after applying `@page`, even if the text would fit. |
 | `new Paper(...)` | `InvalidArgumentException` | The default margin or any individual margin is negative, or the printable width or height is zero or negative. |
 | `Pdf::html(...)` | `InvalidArgumentException` | The printable area after `@page` cannot fit one line and the font's narrowest character. At 16 pixels, both fonts need 20 pixels of height. Courier needs at least 10 pixels of width and Times-Roman needs at least 3. |
 | `Pdf::html(...)` | `InvalidArgumentException` | A block violates the [layout limits](/reference/html/#block-layout), a character is wider than the block, or content overflows a fixed height or forces a break inside it. |
 | `Pdf::html(...)` | `InvalidArgumentException` | Galley rejects markup, an attribute, a media query, a style, a language tag or a character in the page text. [CSS validation](/reference/html/#rejected-input) includes inactive groups. |
-| `Pdf::html(...)` | `RuntimeException` | The title needs non-ASCII encoding and `mb_convert_encoding` is unavailable. |
+| `Pdf::html(...)` | `InvalidArgumentException` | The [encoded PDF title or language tag](/reference/html/#document-metadata) exceeds 65,535 bytes. |
+| `Pdf::html(...)` | `InvalidArgumentException` | The document exceeds 8,191 pages or a single page contains more than 8,191 [paragraph tags](/reference/html/#text). |
+| `Pdf::html(...)` | `RuntimeException` | The title contains a character outside printable ASCII and `mb_convert_encoding` is unavailable. |
 | `$pdf->save(...)` | `RuntimeException` | The write returns `false` or a byte count smaller than the PDF. PHP may also emit a warning. |

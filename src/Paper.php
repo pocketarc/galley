@@ -8,6 +8,7 @@ use InvalidArgumentException;
 
 final readonly class Paper
 {
+    public const int MIN_DIMENSION_PX = 4;
     public const int MAX_DIMENSION_PX = 19200;
 
     public ?int $marginPx;
@@ -27,8 +28,8 @@ final readonly class Paper
         ?int $marginBottomPx = null,
         ?int $marginLeftPx = null,
     ) {
-        if ($widthPx > self::MAX_DIMENSION_PX || $heightPx > self::MAX_DIMENSION_PX) {
-            throw new InvalidArgumentException('The sheet width or height, including margins, exceeds 19,200 pixels.');
+        if (min($widthPx, $heightPx) < self::MIN_DIMENSION_PX || max($widthPx, $heightPx) > self::MAX_DIMENSION_PX) {
+            throw new InvalidArgumentException('The sheet width and height, including margins, must each be between 4 and 19,200 pixels.');
         }
 
         $this->marginTopPx = $marginTopPx ?? $marginPx;

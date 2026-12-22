@@ -36,6 +36,12 @@ Galley parses the input as UTF-8. Printable page text is limited to ASCII from s
 
 Spaces, tabs, line feeds, carriage returns and form feeds collapse to a single space within a line of text. Leading and trailing whitespace around a block or explicit line break disappears. Use `<br>` for a line break. Two consecutive `<br>` elements between words leave a blank line.
 
+A line of page text can exceed 65,535 bytes. Galley splits longer lines across multiple PDF strings without adding a line break.
+
+Galley groups consecutive lines between block boundaries under one PDF paragraph tag. Wrapping, `<span>` and `<br>` keep the same tag. For example, `<div>A<br>B</div><p>C</p>` produces two tags. Empty blocks produce none.
+
+A document can have up to 8,191 pages. Each page can contain up to 8,191 paragraph tags, so the document can have more than 8,191 tags in total. A paragraph that spans pages counts once on each page where it appears.
+
 ## Elements and attributes
 
 Every supported element also accepts `id`, `class`, `title` and `data-*`. A stylesheet can select elements by `id` or `class`. The `title` attribute does not set the PDF title. Galley accepts `<!doctype html>` and ordinary HTML comments.
@@ -129,7 +135,11 @@ Each side cascades separately. An earlier `margin-left: 7px !important` survives
 
 Galley takes the starting dimensions from `size` or, if absent, from `Paper`. Percentages for `width` and the left and right margins use the starting width. Percentages for `height` and the top and bottom margins use the starting height.
 
-By default, the printable area takes the space left between the margins. An explicit `width` or `height` sets that printable dimension directly. Galley adds the two corresponding margins to get the final sheet dimension, which must then be at most 19,200 pixels. It calculates percentages only once.
+By default, the printable area takes the space left between the margins. An explicit `width` or `height` sets that printable dimension directly. Galley adds the two corresponding margins to get the final sheet dimension. It calculates percentages only once.
+
+The final sheet width and height, including margins, must each be at least 4 CSS pixels and at most 19,200. Galley checks these limits even if the text would fit on a smaller sheet.
+
+The printable area can be smaller than 4 pixels in either dimension if it fits one line and the font's narrowest character. For example, with a 1-pixel root font, `@page { width: 2px; height: 2px; margin: 1px }` gives a sheet measuring 4 by 4 pixels. The printable area measures 2 by 2 pixels.
 
 `auto` restores the default for one dimension. For example, `@page { width: 100px; height: 60px } @page { height: auto }` keeps the 100-pixel printable width and restores the starting sheet height.
 
@@ -198,13 +208,19 @@ When a block spans pages, its background and side borders continue on each page.
 
 ## Document metadata
 
-The first `<title>` supplies the document title. Galley omits the title and the viewer preference to display it if that title is missing or blank. A non-ASCII title needs `mbstring`, even though the page text must still be ASCII.
+The first `<title>` supplies the document title. Galley omits the title and the viewer preference to display it if that title is missing or blank.
 
-Missing or empty `lang` omits the PDF language. Galley accepts a primary tag of two to eight ASCII letters, or `i` or `x` followed by a subtag. Each subtag consists of a hyphen and one to eight ASCII letters or digits. For example, `en-GB` is accepted and `en_GB` is rejected. Galley checks the format only. See [Set the PDF title and language](/how-to/metadata/).
+The encoded PDF title and the language tag can each occupy up to 65,535 bytes.
+
+A title containing only printable ASCII uses one byte per character. If any character falls outside that range, Galley requires `mbstring` to encode the entire title as UTF-16BE. The byte order mark counts as two bytes. Each code unit adds two bytes, so a surrogate pair adds four.
+
+Missing or empty `lang` omits the PDF language. Galley accepts a primary tag of two to eight ASCII letters, or `i` or `x` followed by a subtag. Each subtag consists of a hyphen and one to eight ASCII letters or digits. For example, `en-GB` is accepted and `en_GB` is rejected. Galley checks only the format and length. See [Set the PDF title and language](/how-to/metadata/).
 
 ## Rejected input
 
-`Pdf::html()` throws `InvalidArgumentException` for unsupported elements, duplicate or unsupported attributes, unsupported styles, invalid dimensions, invalid document languages and unsupported page text. Examples include `<img>`, `<table>`, `<p hidden>`, `<p align="right">` and `<style>p { display: none }</style>`. Galley checks the original markup before parsing so that even a stray `<td>` cannot disappear silently.
+`Pdf::html()` throws `InvalidArgumentException` for unsupported elements, duplicate or unsupported attributes, unsupported styles, invalid dimensions, invalid document languages and unsupported page text. It also throws this exception if the document exceeds the [page or paragraph limits](/reference/html/#text) or either [metadata limit](/reference/html/#document-metadata).
+
+Examples of unsupported input include `<img>`, `<table>`, `<p hidden>`, `<p align="right">` and `<style>p { display: none }</style>`. Galley checks the original markup before parsing so that even a stray `<td>` cannot disappear silently.
 
 Galley checks the syntax of every query, selector and declaration, including those in inactive groups such as `@media screen`. An unsupported declaration is an error even if its selector matches nothing or another declaration overrides it. Galley also checks property support on every matching element, so `body { border: 1px solid red }` fails even inside an inactive group.
 
