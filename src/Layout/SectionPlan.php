@@ -23,7 +23,7 @@ final class SectionPlan
         $paths = $names = $latest = [];
         $reachable = [[true, true]];
         $id = 0;
-        for ($section = 0; $right->valid() && $states !== []; ++$section) {
+        for ($section = 0; $right->valid(); ++$section) {
             $next = $keys = [];
             foreach ($states as $state => $minimums) {
                 if ($solved !== null) {
