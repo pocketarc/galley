@@ -25,11 +25,12 @@ final class Paginator
         ?int $coverProgress,
         ?SectionPlan $sections,
     ): Generator {
-        if ($coverProgress !== null && $sections?->hasCoverMinimum && $sections->failure() !== null) {
-            throw match ($sections->failure()) {
+        if ($coverProgress !== null && $sections?->hasCoverMinimum && ($failure = $sections->failure()) !== null) {
+            throw match ($failure) {
                 SectionFailure::PageLimit => new PageLimitExceeded(),
                 SectionFailure::Width => new InvalidArgumentException(self::WIDTH_CHANGE),
                 SectionFailure::Block => new InvalidArgumentException(self::NO_FIT),
+                default => new InvalidArgumentException($failure),
             };
         }
         $page = [];

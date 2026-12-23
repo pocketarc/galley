@@ -20,7 +20,7 @@ final class PageCapacity
         // A row can't span the unused space on separate sheets.
         // Break restrictions can only increase the minimum sheet count.
         $height = $row->bottom - $row->top;
-        if ($height > max($this->free, $this->next, $this->following)) {
+        if ($this->next !== 0 && $height > max($this->free, $this->next, $this->following)) {
             return true;
         }
         while ($height > $this->free) {

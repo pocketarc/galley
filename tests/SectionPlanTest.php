@@ -5,16 +5,44 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Tests;
 
 use Generator;
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Layout\SectionFailure;
 use PocketArc\Galley\Layout\SectionPlan;
 use PocketArc\Galley\Layout\SectionSpan;
+use PocketArc\Galley\Pdf;
 use ReflectionFunction;
 
 final class SectionPlanTest extends TestCase
 {
     private const int SECTIONS = 100;
+    private const string WIDTH_ERROR = 'The block must fit within the available width and be wide enough for at least one character.';
+
+    #[TestWith(['height:20px', "The content exceeds the block's fixed height."])]
+    #[TestWith(['width:20px', self::WIDTH_ERROR])]
+    public function testCoverTrialsPreserveTheValidationErrorOnBothSides(string $style, string $message): void
+    {
+        $html = '<style>@page { size:20px 40px; margin:0 } @page :first { width:10px }'
+            .'@page N { size:10px 60px }</style><div style="min-height:1px">ABC'
+            .'<div style="page:N;'.$style.'">XY</div></div>';
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+        Pdf::html($html);
+    }
+
+    #[TestWith(['height:20px'])]
+    #[TestWith(['width:20px'])]
+    public function testCoverTrialsCanStartTheNamedSectionOnTheWiderSide(string $style): void
+    {
+        $html = '<style>@page { size:20px 40px; margin:0 } @page :first { width:10px }'
+            .'@page N { size:10px 60px } @page N:left { width:20px }</style><div style="min-height:1px">ABCDEF'
+            .'<div style="page:N;'.$style.'">XY</div></div>';
+
+        self::assertSame([10, 20, 20, 20], array_column(Pdf::html($html)->papers, 'widthPx'));
+    }
 
     public function testTrialsReuseForcedSectionsBeforeTheMinimumHeightIsMet(): void
     {
@@ -55,7 +83,7 @@ final class SectionPlanTest extends TestCase
     #[DataProvider('endings')]
     public function testCoverTrialsReuseSectionsAfterTheMinimumHeightIsMet(
         array $lastSection,
-        ?SectionFailure $failure,
+        SectionFailure|string|null $failure,
         ?int $endSide,
     ): void {
         $measured = 0;
@@ -81,15 +109,18 @@ final class SectionPlanTest extends TestCase
             'right only' => [[$right, [[], []]], null, 0],
             'left only' => [[[[], []], $left], null, 1],
             'neither side' => [[[[], []], [[], []]], SectionFailure::Block, null],
+            'invalid width' => [[SectionFailure::Block, self::WIDTH_ERROR], self::WIDTH_ERROR, null],
+            'page limit before width' => [[SectionFailure::PageLimit, self::WIDTH_ERROR], SectionFailure::PageLimit, null],
+            'page limit after width' => [[self::WIDTH_ERROR, SectionFailure::PageLimit], SectionFailure::PageLimit, null],
             'over the page limit' => [[SectionFailure::PageLimit, [[], []]], SectionFailure::PageLimit, null],
         ];
     }
 
-    private function sections(int $side, array|SectionFailure $lastSection, int &$measured): Generator
+    private function sections(int $side, array|SectionFailure|string $lastSection, int &$measured): Generator
     {
         yield [];
         for ($section = 1; $section <= self::SECTIONS; ++$section) {
-            yield static function (array $remaining) use ($side, $section, $lastSection, &$measured): array|SectionFailure {
+            yield static function (array $remaining) use ($side, $section, $lastSection, &$measured): array|SectionFailure|string {
                 ++$measured;
                 if ($section === self::SECTIONS) {
                     return $lastSection;

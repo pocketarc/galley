@@ -11,6 +11,7 @@ final class Row
 {
     public int $minimumBottom = 0;
     public bool $canBreakBefore = true;
+    public bool $softWrapAfter = false;
     public int $avoidInsideDepth = 0;
 
     public function __construct(

@@ -213,6 +213,65 @@ final class VariablePageHeightTest extends TestCase
         self::assertLessThanOrEqual(20 * 3, CountedLayoutText::$released);
     }
 
+    #[TestWith([200, 1, 12])]
+    #[TestWith([1600, 1, 12])]
+    #[TestWith([1600, 48, 12])]
+    #[TestWith([1600, 1, 12000])]
+    public function testCoverTrialsAccountForEveryRowBeforeTheNextNamedSection(int $n, int $lines, int $width): void
+    {
+        $height = 3 * $n;
+        $left = intdiv($height, 8);
+        $html = '<style>html {font-size:2px} @page {size:'.$width.'px '.$left.'px;margin:0}'
+            .'@page :right {height:'.($height / 2).'px} @page :first {width:4px;height:'.$height.'px}'
+            .'@page N:left {height:3px}</style><div style="min-height:'.$height.'px;break-after:avoid">'
+            .str_repeat('Z', 3 * $n).'</div><div style="height:'.($left - 3 * $lines).'px">X</div>'
+            .implode('<br>', array_fill(0, $lines, 'W')).'<div style="page:N;height:6px">Y</div>';
+        $flow = Flow::read($html, new Paper());
+        $document = (new ReflectionProperty($flow, 'document'))->getValue($flow);
+        $document->registerNodeClass(Text::class, CountedLayoutText::class);
+        CountedLayoutText::$released = 0;
+
+        $pages = iterator_to_array(TextLayout::pages($flow));
+
+        self::assertSame([array_fill(0, $n, 'ZZZ'), ['X', ...array_fill(0, $lines, 'W')], ['Y']],
+            array_map(static fn (array $items) => array_column($items, 'text'), $pages));
+        self::assertGreaterThanOrEqual(3 + $lines, CountedLayoutText::$released);
+        self::assertLessThanOrEqual(20 * (3 + $lines), CountedLayoutText::$released);
+    }
+
+    #[TestWith([40, '<br>W', 'A'])]
+    #[TestWith([160, '<br>W', 'A'])]
+    #[TestWith([160, ' W', 'AA'])]
+    #[TestWith([160, 'W', 'AAA'])]
+    public function testCoverTrialsReuseTheLinesBeforeTheLastTextRun(
+        int $lines,
+        string $ending,
+        string $second,
+    ): void {
+        $html = '<style>@page { size:30px '.(20 * $lines).'px; margin:0 }'
+            .'@page :right { height:'.(40 * $lines).'px } @page :first { width:10px; height:'.(80 * $lines).'px }'
+            .'@page N:left { height:20px }</style>'
+            .'<div style="min-height:'.(60 * $lines).'px">'.str_repeat('Z', 3 * $lines).'</div>'
+            .'<div style="break-inside:avoid">'.str_repeat('A', $lines).$ending.'</div>'
+            .str_repeat('D', 6 * $lines).'<div style="page:N;height:40px">Y</div>';
+        $flow = Flow::read($html, new Paper());
+        $document = (new ReflectionProperty($flow, 'document'))->getValue($flow);
+        $document->registerNodeClass(Text::class, CountedLayoutText::class);
+        CountedLayoutText::$released = 0;
+
+        $pages = iterator_to_array(TextLayout::pages($flow));
+
+        self::assertSame([
+            [...array_fill(0, 3 * $lines, 'Z'), ...array_fill(0, $lines - strlen($second), 'A')],
+            [$second],
+            ['W', ...array_fill(0, 2 * $lines - 1, 'DDD')],
+            ['DDD'],
+            ['Y'],
+        ], array_map(static fn (array $items) => array_column($items, 'text'), $pages));
+        self::assertGreaterThanOrEqual(5, CountedLayoutText::$released);
+        self::assertLessThanOrEqual(20 * 5, CountedLayoutText::$released);
+    }
+
     public function testAnEarlierCoverBreakCanMoveTheLastLineWithItsRemainingMinimumHeight(): void
     {
         $this->assertPdfPages('@page {size:30px 60px;margin:0} @page :right {height:140px}'

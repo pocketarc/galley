@@ -114,15 +114,20 @@ final class BreakPlan
         return $this->fits($this->offset + $cut, 1 - $this->side, $height, $followingHeight, $alternatives, $this->endSide);
     }
 
-    public function canStartAt(int $row, int $height, int $followingHeight, array $extra, ?int $endSide): bool
-    {
-        if ($extra !== []) {
-            $plan = $this->adjustedPlan($row, max($height, $followingHeight), $extra);
-
-            return $plan !== null && $plan->search($row, $this->side, $height, $followingHeight, true, $endSide);
+    public function canStartAt(
+        int $row,
+        int $height,
+        int $followingHeight,
+        array $extra,
+        ?int $endSide,
+        int $minimumBreak = 0,
+    ): bool {
+        if ($extra === [] && $minimumBreak === 0) {
+            return $this->fits($row, $this->side, $height, $followingHeight, true, $endSide);
         }
+        $plan = $extra === [] ? $this : $this->adjustedPlan($row, max($height, $followingHeight), $extra);
 
-        return $this->fits($row, $this->side, $height, $followingHeight, true, $endSide);
+        return $plan !== null && $plan->search($row, $this->side, $height, $followingHeight, true, $endSide, $minimumBreak);
     }
 
     private function adjustedPlan(int $start, int $maxHeight, array $extra): ?self
@@ -231,13 +236,14 @@ final class BreakPlan
         int $followingHeight,
         bool $alternatives,
         ?int $endSide,
+        int $minimumBreak = 0,
     ): bool {
         // The first page can have its own size. On subsequent pages, only the
         // starting row and the page side determine which rows fit.
         $end = $endSide ?? 2;
         $mode = $alternatives ? 1 : 0;
         $known = $this->cacheFor($start)->fits[$end][$mode][$side][$start] ?? null;
-        if ($known !== null) {
+        if ($known !== null && ($minimumBreak === 0 || !$known)) {
             return $known;
         }
         $heights = [$side => $height, 1 - $side => $followingHeight];
@@ -246,6 +252,7 @@ final class BreakPlan
         $current = $side;
         $row = $start;
         [$first, $last] = $this->heights->breakRange($start, $height, $followingHeight);
+        $first = max($first, $minimumBreak);
         while (true) {
             $next = 1 - $current;
             $fits = false;
@@ -288,7 +295,9 @@ final class BreakPlan
                 continue 2;
             }
 
-            $this->cacheFor($row)->fits[$end][$mode][$current][$row] = $fits;
+            if ($row !== $start || $minimumBreak === 0) {
+                $this->cacheFor($row)->fits[$end][$mode][$current][$row] = $fits;
+            }
             if ($stack === []) {
                 return $fits;
             }

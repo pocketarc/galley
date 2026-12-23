@@ -83,6 +83,19 @@ final class BreakPlanTest extends TestCase
         self::assertSame($fits, $cache->getValue($plan));
     }
 
+    #[TestWith([[], 9])]
+    #[TestWith([[2 => 1], 10])]
+    public function testARequiredFirstBreakIsLocalToOneCoverTrial(array $extra, int $height): void
+    {
+        $plan = new BreakPlan($this->rows([], [], array_fill(0, 6, 3)), 3, 1, null);
+
+        self::assertFalse($plan->canStartAt(0, $height, $height, $extra, 1, 3));
+        self::assertTrue($plan->canStartAt(0, $height, $height, $extra, 1));
+        self::assertFalse($plan->canStartAt(0, $height, $height, $extra, 1, 3));
+        self::assertTrue($plan->canStartAt(0, $height, $height, $extra, 1, 2));
+        self::assertTrue($plan->canStartAt(0, $height, $height, $extra, 0, 3));
+    }
+
     public function testAReusedShortcutCannotSkipAnAdjustedRowThatNowStartsANewPage(): void
     {
         $plan = new BreakPlan($this->rows([], [], array_fill(0, 6, 3)), 3, 0, null);

@@ -30,7 +30,7 @@ final class SectionPlan
                     $name = implode(',', [...array_keys($reachable[$state]), '', ...$minimums]);
                     if (isset($solved[$section][$name])) {
                         $outcome = $solved[$section][$name];
-                        if ($outcome instanceof SectionFailure) {
+                        if (!is_array($outcome)) {
                             $this->failures[$state] = $outcome;
                         } else {
                             $this->steps[$state] = $outcome;
@@ -46,7 +46,7 @@ final class SectionPlan
                         continue;
                     }
                     $result = $measure($minimums);
-                    if ($result instanceof SectionFailure) {
+                    if (!is_array($result)) {
                         $this->rememberFailure($state, $result);
                         continue;
                     }
@@ -99,9 +99,11 @@ final class SectionPlan
         }
     }
 
-    private function rememberFailure(int $state, SectionFailure $error): void
+    private function rememberFailure(int $state, SectionFailure|string $error): void
     {
-        if ($error === SectionFailure::PageLimit || !isset($this->failures[$state])) {
+        $current = $this->failures[$state] ?? null;
+        if ($current === null || $error === SectionFailure::PageLimit
+            || (is_string($error) && $current instanceof SectionFailure && $current !== SectionFailure::PageLimit)) {
             $this->failures[$state] = $error;
         }
     }
@@ -178,7 +180,7 @@ final class SectionPlan
         }
     }
 
-    public function failure(): ?SectionFailure
+    public function failure(): SectionFailure|string|null
     {
         return $this->failures[$this->state] ?? null;
     }

@@ -53,9 +53,42 @@ final class PageCapacityTest extends TestCase
         $pages->next();
     }
 
-    public function testCoverTrialsStopMeasuringAtTheUnavailableThirdSheet(): void
+    public function testSectionPlanningStopsAtTheFirstRowOnAnInvalidSecondSheet(): void
     {
-        $flow = $this->measuredFlow('@page :right { width:20px }');
+        $flow = $this->measuredFlow('@page :left { height:10px }', '<div style="page:N">Y</div>');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The page must be at least one character wide and one line high.');
+        try {
+            iterator_to_array(TextLayout::pages($flow));
+        } finally {
+            self::assertSame(['A', 'B', 'C'], array_keys(MeasuredRowText::$rows));
+        }
+    }
+
+    #[TestWith(['', ''])]
+    #[TestWith(['', '<div style="page:N">Y</div>'])]
+    #[TestWith(['@page :first { width:10px }', '<div style="page:N">Y</div>'])]
+    #[TestWith(['@page :first { width:10px } @page :left { width:30px }', '<div style="page:N">Y</div>'])]
+    public function testOpeningMeasurementsStopAtTheUnavailableThirdSheet(string $rules, string $suffix): void
+    {
+        $flow = $this->measuredFlow('@page :right { width:20px }'.$rules, $suffix);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The printable width cannot change at an automatic page break after the second sheet.');
+        try {
+            iterator_to_array(TextLayout::pages($flow));
+        } finally {
+            self::assertSame(['A', 'B', 'C', 'D', 'E'], array_keys(MeasuredRowText::$rows));
+        }
+    }
+
+    public function testAnOversizedRowStillStopsLookaheadAtTheUnavailableThirdSheet(): void
+    {
+        $html = '<style>@page { size:20px 40px; margin:0 } @page :right { width:10px }</style>'
+            .'A<br>B<br>C<br>D<div style="height:41px">E</div><div style="height:41px">F</div>'
+            .'<div style="page:N">G</div>';
+        $flow = $this->trackRows($html);
 
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('The printable width cannot change at an automatic page break after the second sheet.');
@@ -74,9 +107,29 @@ final class PageCapacityTest extends TestCase
         self::assertSame([['A', 'B'], ['CD', 'EF']], array_map(static fn (array $page) => array_column($page, 'text'), $pages));
     }
 
-    private function measuredFlow(string $rules): Flow
+    #[TestWith([0])]
+    #[TestWith([1])]
+    public function testRewrappingKeepsTheBreaksNeededByLaterNamedSections(int $minimum): void
     {
-        $html = '<style>@page { size:10px 40px; margin:0 }'.$rules.'</style>'.implode('<br>', range('A', 'Z'));
+        $html = '<style>@page { size:20px 40px; margin:0 } @page :right { width:10px }'
+            .'@page N { width:10px } @page Last:left { height:60px }</style>'
+            .'<div style="min-height:'.$minimum.'px">ABCDEF<div style="page:N">GHIJ</div></div>'
+            .'<div style="page:Last;height:60px">X</div>';
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+
+        self::assertSame([['A', 'B'], ['CD', 'EF'], ['G'], ['H', 'I'], ['J'], ['X']],
+            array_map(static fn (array $page) => array_column($page, 'text'), $pages));
+    }
+
+    private function measuredFlow(string $rules, string $suffix = ''): Flow
+    {
+        $html = '<style>@page { size:10px 40px; margin:0 }'.$rules.'</style>'.implode('<br>', range('A', 'Z')).$suffix;
+
+        return $this->trackRows($html);
+    }
+
+    private function trackRows(string $html): Flow
+    {
         $flow = Flow::read($html, new Paper());
         $document = (new ReflectionProperty($flow, 'document'))->getValue($flow);
         $document->registerNodeClass(Text::class, MeasuredRowText::class);
