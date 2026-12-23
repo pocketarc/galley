@@ -96,6 +96,19 @@ final class BreakPlanTest extends TestCase
         self::assertTrue($plan->canStartAt(0, $height, $height, $extra, 0, 3));
     }
 
+    public function testOnlyACutInsideTheLineCanLeaveTheFirstRowsMinimumOnTheCover(): void
+    {
+        $rows = $this->rows([], [], [3, 3, 3]);
+        $rows->current()->minimumBottom = 12;
+        $plan = new BreakPlan($rows, 3, 1, null);
+
+        self::assertFalse($plan->canStartAt(0, 9, 9, [], 1));
+        self::assertTrue($plan->canStartAt(0, 9, 9, [], 1, insideLine: true));
+        self::assertFalse($plan->canStartAt(0, 9, 9, [2 => 1], 1, insideLine: true));
+        self::assertTrue($plan->canStartAt(0, 9, 9, [2 => 1], 0, insideLine: true));
+        self::assertFalse($plan->canStartAt(0, 9, 9, [], 1));
+    }
+
     public function testAReusedShortcutCannotSkipAnAdjustedRowThatNowStartsANewPage(): void
     {
         $plan = new BreakPlan($this->rows([], [], array_fill(0, 6, 3)), 3, 0, null);

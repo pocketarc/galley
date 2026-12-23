@@ -167,6 +167,46 @@ final class VariablePageHeightTest extends TestCase
             [$text, 'X']);
     }
 
+    #[TestWith([200, 30, 12000])]
+    #[TestWith([1600, 30, 12000])]
+    #[TestWith([1600, 27, 12000])]
+    #[TestWith([1600, 30, 3600])]
+    #[TestWith([1600, 27, 3600])]
+    #[TestWith([1600, 30, 600])]
+    #[TestWith([1600, 30, 12000, 1])]
+    #[TestWith([1600, 26, 12000, 1])]
+    #[TestWith([1600, 30, 12000, 0, 1])]
+    public function testCoverTrialsReuseRewrappedLinesAfterALeadingRow(
+        int $lines,
+        int $block,
+        int $width,
+        int $border = 0,
+        ?int $minimum = null,
+    ): void {
+        $length = 3 * $lines;
+        $coverWidth = 4 + 2 * $border;
+        $coverHeight = $length + 3 + 2 * $border;
+        $html = '<style>html { font-size:2px } @page { size:'.$width.'px 30px; margin:0 } @page :right { height:20px }'
+            .'@page :first { width:'.$coverWidth.'px; height:'.$coverHeight.'px }</style>'
+            .'X<div style="min-height:'.($minimum ?? $length).'px;border:'.$border.'px solid red;break-after:avoid">'
+            .str_repeat('Z', $length).'</div>'
+            .'<div style="height:'.$block.'px">B</div>';
+        $flow = Flow::read($html, new Paper());
+        $document = (new ReflectionProperty($flow, 'document'))->getValue($flow);
+        $document->registerNodeClass(Text::class, CountedLayoutText::class);
+        CountedLayoutText::$released = 0;
+
+        $pages = iterator_to_array(TextLayout::pages($flow));
+
+        $onCover = $block === 30 ? $lines : $lines - 1;
+        self::assertSame([
+            ['X', ...array_fill(0, $onCover, 'ZZZ')],
+            $block === 30 ? ['B'] : ['ZZZ', 'B'],
+        ], array_map(static fn (array $page) => array_column($page, 'text'), $pages));
+        self::assertGreaterThanOrEqual(3, CountedLayoutText::$released);
+        self::assertLessThanOrEqual(20 * 3, CountedLayoutText::$released);
+    }
+
     #[TestWith([200])]
     #[TestWith([1600])]
     public function testTheParagraphFillsTheCoverWhenTheNamedSectionMustStartOnTheRight(int $n): void

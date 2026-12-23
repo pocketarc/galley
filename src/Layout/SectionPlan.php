@@ -13,7 +13,6 @@ final class SectionPlan
     private int $state = 0;
     private array $steps = [];
     private array $failures = [];
-    private array $rejected = [];
 
     public function __construct(Generator $right, Generator $left, ?array &$solved = null)
     {
@@ -30,12 +29,7 @@ final class SectionPlan
                 if ($solved !== null) {
                     $name = implode(',', [...array_keys($reachable[$state]), '', ...$minimums]);
                     if (isset($solved[$section][$name])) {
-                        $outcome = $solved[$section][$name];
-                        if (!is_array($outcome)) {
-                            $this->failures[$state] = $outcome;
-                        } else {
-                            $this->steps[$state] = $outcome;
-                        }
+                        [$this->steps[$state], $this->failures[$state]] = $solved[$section][$name];
                         continue;
                     }
                     $names[$state] = [$section, $name];
@@ -48,11 +42,12 @@ final class SectionPlan
                     }
                     $result = $measure($minimums);
                     if (!is_array($result)) {
-                        $this->rememberFailure($state, $result);
+                        $this->failures[$state][$previous] = $result;
                         continue;
                     }
                     [$ends, $remaining] = $result;
                     if ($ends === []) {
+                        $this->failures[$state][$previous] = SectionFailure::Block;
                         continue;
                     }
                     $key = implode(',', $remaining);
@@ -62,9 +57,6 @@ final class SectionPlan
                         $reachable[$target][$end] = true;
                     }
                     $paths[$state][$previous] = [$target, $ends];
-                }
-                if ($paths[$state] !== []) {
-                    $this->keepSideFailure($state);
                 }
                 unset($reachable[$state]);
             }
@@ -84,18 +76,15 @@ final class SectionPlan
             foreach (array_pop($paths) as $side => [$target, $ends]) {
                 if (array_intersect($ends, array_keys($this->steps[$target] ?? [])) !== []) {
                     $this->steps[$state][$side] = $target;
-                } elseif (($failure = $this->failures[$target] ?? $this->rejected[$target] ?? null) !== null) {
-                    $this->rememberFailure($state, $failure);
+                } else {
+                    $this->failures[$state][$side] = self::preferredFailure(
+                        array_intersect_key($this->failures[$target], array_flip($ends)),
+                    );
                 }
-            }
-            if (isset($this->steps[$state])) {
-                $this->keepSideFailure($state);
-            } else {
-                $this->failures[$state] ??= SectionFailure::Block;
             }
             if (isset($names[$state])) {
                 [$section, $name] = $names[$state];
-                $latest[$section][$name] = $this->steps[$state] ?? $this->failures[$state];
+                $latest[$section][$name] = [$this->steps[$state] ?? null, $this->failures[$state] ?? []];
             }
         }
         foreach ($latest as $section => $outcomes) {
@@ -103,22 +92,14 @@ final class SectionPlan
         }
     }
 
-    private function keepSideFailure(int $state): void
+    private static function preferredFailure(array $failures): SectionFailure|string
     {
-        // This error applies only if the preceding section must end on this side.
-        if (isset($this->failures[$state])) {
-            $this->rejected[$state] = $this->failures[$state];
-            unset($this->failures[$state]);
+        if (in_array(SectionFailure::PageLimit, $failures, true)) {
+            return SectionFailure::PageLimit;
         }
-    }
 
-    private function rememberFailure(int $state, SectionFailure|string $error): void
-    {
-        $current = $this->failures[$state] ?? null;
-        if ($current === null || $error === SectionFailure::PageLimit
-            || (is_string($error) && $current instanceof SectionFailure && $current !== SectionFailure::PageLimit)) {
-            $this->failures[$state] = $error;
-        }
+        return array_find($failures, static fn ($failure) => is_string($failure))
+            ?? $failures[array_key_first($failures)] ?? SectionFailure::Block;
     }
 
     public static function trials(Generator $right, Generator $left): Closure
@@ -195,17 +176,14 @@ final class SectionPlan
 
     public function failure(): SectionFailure|string|null
     {
-        return $this->failures[$this->state] ?? null;
+        return isset($this->steps[$this->state]) || !isset($this->failures[$this->state])
+            ? null
+            : self::preferredFailure($this->failures[$this->state]);
     }
 
     public function failureForEnd(int $side): SectionFailure|string|null
     {
-        $end = $this->endSide();
-        if ($end === null || $end === $side) {
-            return null;
-        }
-
-        return $this->rejected[$this->state] ?? SectionFailure::Block;
+        return $this->failures[$this->state][$side] ?? null;
     }
 
     public function endSide(): ?int

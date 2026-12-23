@@ -121,19 +121,25 @@ final class BreakPlan
         array $extra,
         ?int $endSide,
         int $minimumBreak = 0,
+        bool $insideLine = false,
     ): bool {
-        if ($extra === [] && $minimumBreak === 0) {
+        $continued = $insideLine && $this->heights->hasMinimumAt($row);
+        $adjusted = $continued || $extra !== [];
+        if (!$adjusted && $minimumBreak === 0) {
             return $this->fits($row, $this->side, $height, $followingHeight, true, $endSide);
         }
-        $plan = $extra === [] ? $this : $this->adjustedPlan($row, max($height, $followingHeight), $extra);
+        $plan = $adjusted ? $this->adjustedPlan($row, max($height, $followingHeight), $extra, $continued) : $this;
 
         return $plan !== null && $plan->search($row, $this->side, $height, $followingHeight, true, $endSide, $minimumBreak);
     }
 
-    private function adjustedPlan(int $start, int $maxHeight, array $extra): ?self
+    private function adjustedPlan(int $start, int $maxHeight, array $extra, bool $continued = false): ?self
     {
-        $heights = $this->heights->withExtra($extra);
+        $heights = $this->heights->withExtra($extra, $continued ? $start : null);
         $changedRows = array_keys($extra);
+        if ($continued && !isset($extra[$start])) {
+            $changedRows[] = $start;
+        }
         foreach ($changedRows as $row) {
             if ($row < $start) {
                 continue;

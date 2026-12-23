@@ -97,6 +97,29 @@ final class SectionPlanTest extends TestCase
             .'<div style="height:40px">X</div><div style="page:N;width:30px">XYZ</div>');
     }
 
+    #[TestWith(['ABCDEFG', 'left', 0, "The content exceeds the block's fixed height."])]
+    #[TestWith(['ABCDEFG', 'left', 1, "The content exceeds the block's fixed height."])]
+    #[TestWith(['ABCDEFG', 'right', 0, self::WIDTH_ERROR])]
+    #[TestWith(['ABCDEFG', 'right', 1, self::WIDTH_ERROR])]
+    #[TestWith(['ABC', 'right', 1, "The content exceeds the block's fixed height."])]
+    #[TestWith(['ABC', 'left', 1, self::WIDTH_ERROR])]
+    #[TestWith(['ABCDEFG<div style="page:Q">Q</div>', 'right', 1, "The content exceeds the block's fixed height."])]
+    public function testWhenBothSidesFailTheOpeningDeterminesWhichErrorToReport(
+        string $opening,
+        string $wider,
+        int $minimum,
+        string $message,
+    ): void {
+        $html = '<style>@page { size:20px 40px; margin:0 } @page :first { width:10px }'
+            .'@page N { size:10px 60px } @page N:'.$wider.' { width:30px }</style>'
+            .'<div style="min-height:'.$minimum.'px">'.$opening
+            .'<div style="page:N;width:20px;height:20px">XYZ</div></div>';
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+        Pdf::html($html);
+    }
+
     #[TestWith(['height:20px', "The content exceeds the block's fixed height."])]
     #[TestWith(['width:20px', self::WIDTH_ERROR])]
     public function testCoverTrialsPreserveTheValidationErrorOnBothSides(string $style, string $message): void

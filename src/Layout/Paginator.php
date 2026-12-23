@@ -90,18 +90,16 @@ final class Paginator
                 try {
                     [$cut, $rest] = self::rewrap($page, $candidates, $continuations, $earliestTop);
                 } catch (InvalidArgumentException $error) {
-                    $failure = $endSide === null ? null : $sections->failureForEnd(1 - $endSide);
-                    if ($error instanceof PageLimitExceeded || $failure === null || $failure === SectionFailure::Block) {
+                    $right = $sections?->failureForEnd(0);
+                    $left = $sections?->failureForEnd(1);
+                    if ($right === $left || ($error instanceof PageLimitExceeded && $endSide !== null)) {
                         throw $error;
                     }
-                    // The error belongs to the next section only if the current section
-                    // could have ended on the opposite side.
+                    // The next section can produce a different layout error on each side.
                     $opening = $resume($page, $candidates, $next, null, $row, openingOnly: true);
                     [, $remaining] = self::rewrap($page, $candidates, $opening, $earliestTop);
-                    while ($remaining->valid()) {
-                        $remaining->next();
-                    }
-                    throw self::sectionError($failure);
+                    $failure = iterator_count($remaining) % 2 === 0 ? $right : $left;
+                    throw $failure === null ? $error : self::sectionError($failure);
                 }
                 yield array_slice($page, 0, $cut);
                 // On PHP 8.5, yield from can skip the current page if the generator has already started.

@@ -15,6 +15,7 @@ final class RowHeights
     private array $changes = [];
     private array $shifts = [];
     private array $changedBottoms = [];
+    private ?int $continued = null;
 
     public function __construct(
         private readonly int $count,
@@ -47,10 +48,16 @@ final class RowHeights
         }
     }
 
-    public function withExtra(array $extra): self
+    public function hasMinimumAt(int $row): bool
+    {
+        return isset($this->minimums[$row]);
+    }
+
+    public function withExtra(array $extra, ?int $continued = null): self
     {
         // The section's indexes exclude the cumulative offset from the few rows adjusted per trial.
         $trial = clone $this;
+        $trial->continued = $continued;
         foreach ($extra as $row => $space) {
             $trial->extra[$row] = ($trial->extra[$row] ?? 0) + $space;
         }
@@ -112,6 +119,10 @@ final class RowHeights
 
     private function minimumLimit(int $start, int $end, int $bottom): int
     {
+        // When a page starts mid-line, the block's first row is already on the cover.
+        if ($start === $this->continued) {
+            ++$start;
+        }
         $change = self::upperBound($this->changes, $start - 1);
         while ($start < $end) {
             $limit = $bottom - ($this->shifts[$change - 1] ?? 0);

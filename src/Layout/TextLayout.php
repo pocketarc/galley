@@ -288,6 +288,7 @@ final class TextLayout
                 $possible = false;
                 $required = isset($page[$cut]) && $page[$cut]->top < $earliestTop && !isset($errors[$cut])
                     ? $minimumBreak : 0;
+                $split = $page[$cut - 1]->softWrapAfter ? array_key_first($matches[$cut]) : null;
                 if ($required > 0 && $cut > $runStart && count($matches[$cut]) > 1) {
                     --$required;
                 }
@@ -299,7 +300,8 @@ final class TextLayout
                         $limitReached = $limitReached || $failure === SectionFailure::PageLimit;
                         continue;
                     }
-                    if ($plan->canStartAt($row, $next->printableHeightPx, $following, $extra, $endSide, $required)) {
+                    if ($plan->canStartAt($row, $next->printableHeightPx, $following, $extra, $endSide, $required,
+                        insideLine: $row === $split)) {
                         $possible = true;
                         break;
                     }
@@ -353,14 +355,16 @@ final class TextLayout
                     $matches[$cut] = [$index + 1 => []];
                 } else {
                     $tops[$cut] = $row->top;
-                    if ($row->line !== null && $row->error === null && $row->minimumBottom === 0) {
-                        if ($row->bottom - $row->top === $this->breaker->lineHeight) {
+                    if ($row->line !== null && $row->error === null) {
+                        $border = $row->line->baselinePx - $this->breaker->baseline - $row->top;
+                        $extra = $border === 0 ? [] : [$index => -$border];
+                        if ($row->softWrapAfter) {
                             // A break inside a rewrapped line can save at most one line.
-                            $matches[$cut] = [$index => [], $index + 1 => []];
-                        } elseif ($row->line->baselinePx === $row->top + $this->breaker->baseline) {
-                            // Extra height below the text marks the block's last line.
-                            // The rest of that line still needs a row on the next sheet.
-                            $lastLines[$cut] = $index;
+                            $matches[$cut] = [$index => $extra, $index + 1 => []];
+                        } else {
+                            // If the last line fits on the next sheet and the row already meets the minimum
+                            // height, moving the break changes only the space below the text.
+                            $lastLines[$cut] = [$index => $extra];
                         }
                     }
                 }
@@ -394,9 +398,9 @@ final class TextLayout
             }
         }
 
-        foreach ($lastLines as $cut => $index) {
+        foreach ($lastLines as $cut => $match) {
             if (!isset($errors[$cut])) {
-                $matches[$cut] = [$index => []];
+                $matches[$cut] = $match;
             }
         }
         $this->adjustCoverMinimums($page, $matches, $boundaries, $positions);
