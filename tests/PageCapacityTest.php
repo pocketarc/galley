@@ -98,6 +98,65 @@ final class PageCapacityTest extends TestCase
         }
     }
 
+    #[TestWith(['A', 'right', 'B'])]
+    #[TestWith(['ABC', 'left', 'DE'])]
+    public function testConsecutiveTallBlocksCannotSkipTheShortSheet(string $opening, string $short, string $first): void
+    {
+        $html = '<style>@page { size:10px 40px; margin:0 } @page N:'.$short.' { height:20px }</style>'
+            .$opening.'<div style="page:N"><div style="height:40px">'.$first.'</div><div style="height:40px">X</div>';
+        foreach (['', '<div style="width:20px">Z</div>', str_repeat('Z', 12_500)] as $suffix) {
+            $flow = $this->trackRows($html.$suffix.'</div>');
+            try {
+                iterator_to_array(TextLayout::pages($flow));
+                self::fail();
+            } catch (InvalidArgumentException $error) {
+                self::assertSame('The block, including its borders, does not fit in the printable area.', $error->getMessage());
+                self::assertSame([$opening, $first, 'X'], array_keys(MeasuredRowText::$rows));
+            }
+        }
+    }
+
+    #[TestWith(['<div style="width:20px">Z</div>'])]
+    #[TestWith([null])]
+    public function testAnImpossibleBreakSeveralPagesIntoASectionPrecedesALaterError(?string $suffix): void
+    {
+        $html = '<style>@page { size:10px 40px; margin:0 } @page N:right { height:20px }</style>'
+            .'A<div style="page:N">BCDE<div style="height:40px">X</div>';
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The block, including its borders, does not fit in the printable area.');
+        Pdf::html($html.($suffix ?? str_repeat('Z', 12_500)).'</div>');
+    }
+
+    #[TestWith(['<div style="width:20px">Z</div>', 'The block must fit within the available width'])]
+    #[TestWith([null, 'A document can have at most 8,191 pages.'])]
+    public function testAnEarlierBreakCanMakeTheLaterErrorReachable(?string $suffix, string $message): void
+    {
+        $html = '<style>@page { size:10px 60px; margin:0 } @page N:right { height:40px }</style>'
+            .'A<div style="page:N">BCDEFGHI<div style="height:60px">X</div>';
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html.'</div>', new Paper())));
+
+        self::assertSame([['A'], ['B', 'C'], ['D', 'E'], ['F', 'G', 'H'], ['I'], ['X']],
+            array_map(static fn (array $page) => array_column($page, 'text'), $pages));
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+        Pdf::html($html.($suffix ?? str_repeat('Z', 21_000)).'</div>');
+    }
+
+    #[TestWith([1, 'does not fit in the printable area'])]
+    #[TestWith([60, 'must fit within the available width'])]
+    public function testTheMinimumRemainingAfterTheCoverCanMoveTheTallBlock(int $minimum, string $message): void
+    {
+        $html = '<style>@page { size:10px 60px; margin:0 } @page N:right { height:40px }</style>'
+            .'<div style="min-height:'.$minimum.'px">A<div style="page:N">B</div></div>'
+            .'<div style="page:N">CD<div style="height:60px">X</div><div style="width:20px">Z</div></div>';
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+        Pdf::html($html);
+    }
+
     public function testTheOtherSideStillReachesTheNextSectionWhenOneSideFails(): void
     {
         $html = '<style>@page { size:10px 40px; margin:0 } @page N:left { width:20px }'

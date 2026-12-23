@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Layout;
 
+use Closure;
 use Generator;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\PageBreak;
@@ -110,53 +111,64 @@ final class TextLayout
         while ($rows->current() === PageBreak::Forced) {
             $this->openedMinimums = $this->closedMinimums = [];
             $this->sectionError = null;
-            $offset = $this->rowCount;
-            $rows->next();
-            $top = $rows->current()->top;
-            $next = Paginator::followingHeight($this->paperFor(...), $this->pageName, $this->paper, $this->sheetIndex + 1);
-            $available = PdfWriter::MAX_PAGES - count($this->forcedSheets);
-            $height = $this->paper->printableHeightPx;
-            $capacity = new PageCapacity($available, $height, $next, $height);
-            $section = $this->sectionRows($rows, $capacity);
-            $plan = new BreakPlan($section, $this->breaker->lineHeight, $side, null);
-            $result = $section->getReturn();
-            if (!is_array($result)) {
-                yield static fn (array $remaining) => $result;
-                while ($rows->current() instanceof Row) {
-                    $rows->next();
-                }
-                continue;
+            yield $this->measureSection($rows, $side);
+            while ($rows->current() instanceof Row) {
+                $rows->next();
             }
-            [$closed, $opened, $bottom] = $result;
-            $span = $bottom - $top;
-            $limit = $available * max($height, $next);
-            if ($closed === []) {
-                $ends = $plan->endingSides($height, $next, []);
-                if ($opened === [] && $ends !== [] && $span <= $limit) {
-                    yield new SectionSpan($span, $ends);
-                    continue;
-                }
-                yield static fn (array $remaining) => self::sectionResult($ends, $span, $limit, $remaining, $opened);
-                continue;
-            }
-            // For a given starting side, only the space needed to finish an open block can vary.
-            yield static function (array $remaining) use (
-                $offset, $top, $plan, $height, $next, $closed, $opened, $span, $limit,
-            ): array|SectionFailure {
-                $extra = [];
-                $added = 0;
-                foreach ($closed as [$row, $bottom]) {
-                    $space = array_pop($remaining) - ($bottom - $top + $added);
-                    if ($space > 0) {
-                        $index = $row - $offset - 1;
-                        $extra[$index] = ($extra[$index] ?? 0) + $space;
-                        $added += $space;
-                    }
-                }
-
-                return self::sectionResult($plan->endingSides($height, $next, $extra), $span + $added, $limit, $remaining, $opened);
-            };
         }
+    }
+
+    private function measureSection(Generator $rows, int $side): SectionSpan|Closure
+    {
+        $offset = $this->rowCount;
+        $rows->next();
+        $top = $rows->current()->top;
+        $next = Paginator::followingHeight($this->paperFor(...), $this->pageName, $this->paper, $this->sheetIndex + 1);
+        $available = PdfWriter::MAX_PAGES - count($this->forcedSheets);
+        $height = $this->paper->printableHeightPx;
+        $section = $this->sectionRows($rows, $available, $next);
+        $plan = new BreakPlan($section, $this->breaker->lineHeight, $side, null);
+        $failure = $section->getReturn();
+        if ($failure === SectionFailure::Block || ($failure !== null && $next === 0)) {
+            return static fn (array $remaining) => $failure;
+        }
+
+        $closed = $this->closedMinimums;
+        $opened = array_reverse($this->openedMinimums);
+        $span = $this->previousRow->bottom - $top;
+        $limit = $available * max($height, $next);
+        if ($closed === [] && $failure === null) {
+            $ends = $plan->endingSides($height, $next, []);
+            if ($opened === [] && $ends !== [] && $span <= $limit) {
+                return new SectionSpan($span, $ends);
+            }
+
+            return static fn (array $remaining) => self::sectionResult($ends, $span, $limit, $remaining, $opened);
+        }
+
+        // For a given starting side, only the space needed to finish an open block can vary.
+        return static function (array $remaining) use (
+            $offset, $top, $plan, $height, $next, $closed, $opened, $span, $limit, $failure,
+        ): array|SectionFailure|string {
+            $extra = [];
+            $added = 0;
+            foreach ($closed as [$row, $bottom]) {
+                $space = array_pop($remaining) - ($bottom - $top + $added);
+                if ($space > 0) {
+                    $index = $row - $offset - 1;
+                    $extra[$index] = ($extra[$index] ?? 0) + $space;
+                    $added += $space;
+                }
+            }
+            if ($failure !== null) {
+                // The capacity estimate is a lower bound, so it may skip short sheets.
+                // Layout cannot skip a sheet, but a valid break earlier in the section
+                // can move the block to a taller sheet.
+                return $plan->canFitPrefix($height, $next, $extra) ? $failure : SectionFailure::Block;
+            }
+
+            return self::sectionResult($plan->endingSides($height, $next, $extra), $span + $added, $limit, $remaining, $opened);
+        };
     }
 
     private static function skipOpeningRows(Generator $rows, PageCapacity $capacity): void
@@ -186,15 +198,24 @@ final class TextLayout
         return [$ends, array_merge($remaining, $opened)];
     }
 
-    private function sectionRows(Generator $rows, PageCapacity $capacity): Generator
+    private function sectionRows(Generator $rows, int $available, int $next): Generator
     {
         $first = $rows->current();
-        if ($first->requiredBottom() - $first->top > $first->paper->printableHeightPx) {
+        $height = $first->paper->printableHeightPx;
+        $firstBottom = $first->top + $height;
+        if ($first->requiredBottom() > $firstBottom) {
             return $this->sectionError ?? $first->error ?? SectionFailure::Block;
         }
+        $capacity = new PageCapacity($available, $height, $next, $height);
         while (($row = $rows->current()) instanceof Row) {
             if (($error = $this->sectionError ?? $row->error) !== null) {
                 return $error;
+            }
+            if ($firstBottom !== null && $row->requiredBottom() > $firstBottom) {
+                if ($this->closedMinimums === [] && $next > 0 && $row->requiredBottom() - $row->top > $next) {
+                    return SectionFailure::Block;
+                }
+                $firstBottom = null;
             }
             $failure = $capacity->add($row);
             if ($failure === SectionFailure::Width) {
@@ -214,8 +235,7 @@ final class TextLayout
             }
         }
 
-        return $this->sectionError
-            ?? [$this->closedMinimums, array_reverse($this->openedMinimums), $this->previousRow->bottom];
+        return $this->sectionError;
     }
 
     private function groups(?SectionPlan $sections, ?int $coverProgress = null): Generator

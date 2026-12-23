@@ -51,6 +51,16 @@ final class BreakPlan
         $this->side = 1 - $this->side;
     }
 
+    public function canFitPrefix(int $height, int $followingHeight, array $extra): bool
+    {
+        $extra = array_filter($extra, fn (int $row) => $row < $this->count, ARRAY_FILTER_USE_KEY);
+        if ($extra === [] && $this->tallest <= min($height, $followingHeight)) {
+            return true;
+        }
+
+        return $this->canStartAt(0, $height, $followingHeight, $extra, null);
+    }
+
     public function endingSides(int $height, int $followingHeight, array $extra): array
     {
         $plan = $extra === [] ? $this : $this->adjustedPlan(0, max($height, $followingHeight), $extra);
