@@ -623,7 +623,7 @@ final class MarginBoxCssTest extends TestCase
             self::assertSame('000000', $box['color']);
             self::assertInstanceOf(MarginContent::class, $box['content']);
             self::assertSame($text, $box['content']->text(3, 12), $position);
-            self::assertSame($horizontal, $box['text-align'], $position);
+            self::assertSame($horizontal, $box['text-align']->value, $position);
             self::assertSame($vertical, $box['vertical-align'], $position);
         }
     }
