@@ -45,6 +45,7 @@ sources:
   - tests/PageNumberingTest.php
   - tests/PdfTest.php
   - tests/PrintMediaTest.php
+  - tests/TextColorTest.php
   - tests/TextLayoutTest.php
   - tests/VariablePageHeightTest.php
 ---
@@ -67,7 +68,7 @@ Every supported element also accepts `id`, `class`, `title` and `data-*`. A styl
 
 | Element | Additional attributes | Effect |
 | --- | --- | --- |
-| `<html>` | `lang`, `style` | Sets the document language and accepts `font-size`, `page` and `print-color-adjust`. |
+| `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), `font-size`, `page` and `print-color-adjust`. |
 | `<head>` | None | Groups document metadata. |
 | `<body>` | `style` | Contains the page content. Its background covers the printable area of every page. |
 | `<title>` | None | Sets the PDF title without printing it on the page. |
@@ -75,7 +76,7 @@ Every supported element also accepts `id`, `class`, `title` and `data-*`. A styl
 | `<meta>` | `charset`, `name`, `content` | Prints nothing. The input encoding remains UTF-8. |
 | `<link>` | `rel`, `href` | Accepts `author`, `help`, `match` or `mismatch` as `rel`. Proof uses the last two. The renderer follows no links. |
 | `<p>`, `<div>` | `style` | Start and end a block. An empty block can reserve space without adding a line. |
-| `<span>` | None | Continues the surrounding text without inserting a space. |
+| `<span>` | None | Continues the surrounding text in the same color without inserting a space. It accepts no styles. |
 | `<br>` | None | Ends the current line. |
 
 ## CSS rules
@@ -163,7 +164,7 @@ The [first row](/explanation/pagination/#which-block-names-the-sheet) determines
 
 The first physical sheet is always on the right. Neither a page name change nor a change to the running number restarts the sequence. A [landscape appendix](/how-to/page-breaks/#print-an-appendix-in-landscape) that starts on the second sheet begins on the left. None of its sheets match `:first`.
 
-Rules with `:left` or `:right` accept all supported `@page` declarations, including [`size`, margins, `width` and `height`](/reference/html/#page-size-and-margins) and [page counters](/reference/html/#counter-declarations). They also accept [margin boxes](/reference/html/#margin-boxes). The same applies to named selectors and selector lists.
+Rules with `:left` or `:right` accept all supported `@page` declarations, including [`size`, margins, `width` and `height`](/reference/html/#page-size-and-margins), [`color`](/reference/html/#color) and [page counters](/reference/html/#counter-declarations). They also accept [margin boxes](/reference/html/#margin-boxes). The same applies to named selectors and selector lists.
 
 Page pseudo-classes are case-insensitive and can repeat in any order. Repetition increases specificity without changing which sheets match. Both `:right:first` and `:first:right` match the first sheet. A selector combining `:left` with `:first` or `:right` is valid but never matches.
 
@@ -287,12 +288,15 @@ Each box accepts only these properties.
 | Property | Values | Default |
 | --- | --- | --- |
 | `content` | One or more quoted strings or [counters](/reference/html/#page-counters) in any order, or the single keyword `none` or `normal` | No box |
+| `color` | One [color](/reference/html/#color) | The text color of `@page` |
 | `text-align` | `left`, `center` or `right` within the box | The position in the box name |
 | `vertical-align` | `top`, `middle` or `bottom` within the margin | `middle` |
 
+The page and `body` inherit their text colors independently from `html`. A `color` declaration in `@page` sets the default for all headers and footers on matching sheets. A declaration inside a margin box affects only that box. With `color: currentColor`, the page uses the color of `html` and a box uses the page color.
+
 Galley joins the parts of `content` without adding spaces. Strings accept single or double quotes and CSS escapes for printable ASCII and whitespace. Galley collapses runs of whitespace to one space and trims the result. In a CSS string, `"&amp;"` prints the five literal characters.
 
-Galley omits the box if no `content` declaration applies or the winning value is `none` or `normal`. An empty string creates a box with zero text width. Alignment [cascades separately](/reference/html/#page-selectors), so a named rule can change a label and keep its alignment.
+Galley omits the box if no `content` declaration applies or the winning value is `none` or `normal`. An empty string creates a box with zero text width. Color and alignment [cascade separately](/reference/html/#page-selectors), so a named rule can change a label and keep its color and alignment.
 
 ## Page counters
 
@@ -382,20 +386,24 @@ The values `avoid` and `avoid-page` have the same effect.
 
 ## Color
 
-Backgrounds and solid borders accept all 148 opaque [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors) and hexadecimal values with 3, 4, 6 or 8 digits after `#`. Names and hexadecimal digits are case-insensitive.
+Text, backgrounds and solid borders accept all 148 opaque [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), hexadecimal values with 3, 4, 6 or 8 digits after `#` and the keyword `currentColor`. Names, hexadecimal digits and the keyword are case-insensitive.
 
 The alpha channel must be fully opaque (`F` in `#RGBA` or `FF` in `#RRGGBBAA`). Galley expands `#RGB` and `#RGBA` by repeating each digit. For example, `RebeccaPurple`, `#639`, `#639F`, `#663399` and `#663399ff` all give the same purple.
 
-Galley rejects transparency, including `transparent`, `#639E` and `#663399FE`. It also rejects `currentColor`, color functions such as `rgb()` and the `color` property for text.
+Text defaults to black. After the [cascade](/reference/html/#css-rules), an element inherits its parent's text color if no `color` declaration applies or if `color: currentColor` wins. On `html`, both cases give black. Changing the text color leaves sheet dimensions, margins, line wrapping and page breaks unchanged.
 
-| Property | Elements | Values and effect |
+| Property | Where it applies | Values and effect |
 | --- | --- | --- |
+| `color` | `html`, `body`, `p`, `div` | One color. Sets the element's text color. |
+| `color` | `@page` and individual [margin boxes](/reference/html/#margin-boxes) | One color. Sets the text color of headers and footers. |
 | `background`, `background-color` | `body` | One color. Fills the printable area of every page, even a page without text. The background stops at the page margins. |
 | `background`, `background-color` | `p`, `div` | One color. Fills the content and padding. The underlying background shows through the margins and any block without a background. |
-| `border` | `p`, `div` | One length, `solid` and one color, in any order. For example, `border: 2px solid blue` adds two pixels on each side. |
+| `border` | `p`, `div` | One length, `solid` and an optional color, in any order. The color defaults to `currentColor`. |
 | `print-color-adjust` | `html` | `exact`. Galley already prints the specified colors by default. |
 
-`background` and `background-color` count as one property in the [cascade](/reference/html/#css-rules).
+For backgrounds and borders, `currentColor` uses the final text color of the same element, even if the winning `color` declaration comes later. For example, `p { border: 2px solid; color: navy }` gives the paragraph navy text and a two-pixel navy border on every side.
+
+`background` and `background-color` count as one property in the cascade.
 
 When a block spans pages, its background and side borders continue on each page. The top border appears only at the start of the block and the bottom border only at the end. Each line must fit on a page with any borders that accompany it.
 
@@ -416,6 +424,8 @@ Missing or empty `lang` omits the PDF language. Galley accepts a primary tag of 
 Examples of unsupported input include `<img>`, `<table>`, `<p hidden>`, `<p align="right">` and `<style>p { display: none }</style>`. Galley checks the original markup before parsing so that even a stray `<td>` cannot disappear silently.
 
 Galley checks the syntax of every query, selector and declaration, including those in inactive groups such as `@media screen`. An unsupported declaration is an error even if its selector matches nothing or another declaration overrides it. Galley also checks property support on every matching element, so `body { border: 1px solid red }` fails even inside an inactive group.
+
+Galley rejects color functions such as `rgb()` and transparency in any form, including `transparent`, `#639E` and `#663399FE`. The same limits apply in `@page` and its margin boxes. A rule such as `.word { color: red }` fails if it matches a `<span>`.
 
 Galley rejects the page names `initial`, `inherit`, `unset`, `revert`, `revert-layer` and `default` regardless of case. Quoted names, names starting with a digit and lists such as `page: Report, Notes` are invalid. The `page` property is invalid inside an `@page` rule.
 

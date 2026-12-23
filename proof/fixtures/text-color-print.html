@@ -1,0 +1,20 @@
+<!doctype html>
+<link rel="match" href="text-color-ref.html">
+<style>
+  @page {
+    size: 240px 120px;
+    margin: 20px 12px;
+    @top-left { content: "Invoice"; }
+    @bottom-left { content: "Copy " counter(page); color: #666; }
+  }
+  @page :left { color: teal; }
+  html { color: navy; }
+  body { color: maroon; }
+  div { color: green; border: 2px solid; }
+  .rule { height: 4px; background: currentColor; }
+  .paid { break-before: page; color: currentColor; }
+</style>
+<p>Order 17</p>
+<div>Total 42</div>
+<p class="rule"></p>
+<p class="paid">Paid</p>

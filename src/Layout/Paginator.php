@@ -361,7 +361,7 @@ final class Paginator
                 // Mirrored margins can shift the text horizontally without changing line breaks.
                 $left = $line->leftPx + $paper->marginLeftPx - $row->paper->marginLeftPx;
                 $page[] = new TextLine($line->text, $left, $margin + $line->baselinePx - $top,
-                    $line->fontSizePx, $line->paragraph, $line->spaceAfter);
+                    $line->fontSizePx, $line->paragraph, $line->spaceAfter, $line->color);
             }
         }
 

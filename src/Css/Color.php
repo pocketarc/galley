@@ -6,6 +6,9 @@ namespace PocketArc\Galley\Css;
 
 final class Color
 {
+    public const string BLACK = '000000';
+    public const string CURRENT = 'currentcolor';
+
     private const array NAMED = [
         'aliceblue' => 'f0f8ff', 'antiquewhite' => 'faebd7', 'aqua' => '00ffff',
         'aquamarine' => '7fffd4', 'azure' => 'f0ffff', 'beige' => 'f5f5dc',
@@ -59,9 +62,17 @@ final class Color
         'yellowgreen' => '9acd32',
     ];
 
+    public static function resolve(?string $color, string $inherited): string
+    {
+        return $color === null || $color === self::CURRENT ? $inherited : $color;
+    }
+
     public static function parse(string $value): ?string
     {
         $value = strtolower($value);
+        if ($value === self::CURRENT) {
+            return self::CURRENT;
+        }
         if (!str_starts_with($value, '#')) {
             return self::NAMED[$value] ?? null;
         }

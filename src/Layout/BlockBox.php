@@ -12,6 +12,7 @@ final class BlockBox
 {
     public ?int $bottom = null;
     public readonly BlockWidth $constraint;
+    public string $color { get => $this->block->color; }
     public private(set) int $contentLeft;
     public private(set) int $contentWidth;
     private readonly int $offset;
