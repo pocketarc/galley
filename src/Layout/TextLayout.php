@@ -14,6 +14,7 @@ use PocketArc\Galley\Html\BreakType;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\PdfWriter;
+use WeakMap;
 
 final class TextLayout
 {
@@ -38,6 +39,7 @@ final class TextLayout
     private array $openedMinimums = [];
     private array $closedMinimums = [];
     private bool $measuringCover = false;
+    private ?WeakMap $wrappedText = null;
     private array $coverMinimums = [];
     private ?array $spanningMinimums = null;
 
@@ -289,7 +291,7 @@ final class TextLayout
                 $capacity = new PageCapacity(PdfWriter::MAX_PAGES - 1, $height, $following, $height);
                 $rows = (clone $probe)->coverRows($page, $height, $capacity, $sections);
                 $plan = new BreakPlan($rows, $this->breaker->lineHeight, 1, null);
-                [$matches, $fitsOnSecond, $openings, $errors] = $rows->getReturn();
+                [$matches, $fitsOnSecond, $openings, $errors, $starts] = $rows->getReturn();
                 if (isset($matches[count($page)]) && !array_any($page, static fn (Row $part) => $part->error !== null)) {
                     $minimumBreak = array_key_first($matches[count($page)]) + 1;
                     // A <br> starts a new line within the same PDF paragraph.
@@ -313,6 +315,9 @@ final class TextLayout
                     --$required;
                 }
                 foreach ($matches[$cut] as $row => $extra) {
+                    if (isset($starts[$cut]) && $row !== $starts[$cut] && !isset($errors[$cut])) {
+                        continue;
+                    }
                     [$failure, $endSide] = isset($measure, $openings[$cut][$row])
                         ? $measure($openings[$cut][$row])
                         : [$sections?->failure(), $sections?->endSide()];
@@ -345,6 +350,8 @@ final class TextLayout
     {
         $cut = $this->resumeAfter;
         $matches = [$cut => [0 => []]];
+        $this->wrappedText = new WeakMap();
+        $splits = $starts = [];
         $lastLines = [];
         $tops = [];
         $onCover = $rewrapped = $bottom = 0;
@@ -384,6 +391,7 @@ final class TextLayout
                         if ($row->softWrapAfter) {
                             // A break inside a rewrapped line can save at most one line.
                             $matches[$cut] = [$index => $extra, $index + 1 => []];
+                            $splits[$cut] = $onCover;
                         } else {
                             // If the last line fits on the next sheet and the row already meets the minimum
                             // height, moving the break changes only the space below the text.
@@ -391,6 +399,10 @@ final class TextLayout
                         }
                     }
                 }
+            }
+            if (!$row->softWrapAfter && $splits !== []) {
+                $this->matchSplits($starts, $splits, $row, $index, $rewrapped);
+                $splits = [];
             }
             if ($this->measuringCover && $cut > $previousCut) {
                 $boundaries[$index + 1] = $cut;
@@ -417,7 +429,7 @@ final class TextLayout
                 }
             }
             if (is_string($failure)) {
-                return [[], [], [], $errors];
+                return [[], [], [], $errors, []];
             }
         }
 
@@ -444,7 +456,27 @@ final class TextLayout
             }
         }
 
-        return [$matches, $fitsOnSecond, $openings, $errors];
+        return [$matches, $fitsOnSecond, $openings, $errors, $starts];
+    }
+
+    private function matchSplits(array &$starts, array $splits, Row $last, int $index, int $rewrapped): void
+    {
+        if (!isset($this->wrappedText[$last])) {
+            return;
+        }
+        [$text, $width] = $this->wrappedText[$last];
+        // Each explicit line break adds a space to the PDF text but no width to the run.
+        $start = $rewrapped - strlen($text) - ($last->line->spaceAfter ? 1 : 0);
+        foreach ($this->breaker->suffixStarts($text, $width) as $offset) {
+            while ($splits !== [] && end($splits) >= $start + $offset) {
+                $starts[array_key_last($splits)] = $index;
+                array_pop($splits);
+            }
+            if ($splits === []) {
+                return;
+            }
+            --$index;
+        }
     }
 
     private function adjustCoverMinimums(array $page, array &$matches, array $boundaries, array $positions): void
@@ -759,6 +791,10 @@ final class TextLayout
                 $offset += strlen($line) + ($spaceAfter ? 1 : 0);
                 $row = $this->line($line, $left, $spaceAfter, $error);
                 $row->softWrapAfter = $offset < strlen($text);
+                if ($this->wrappedText !== null && !$row->softWrapAfter && $line !== $text) {
+                    // Rows from several paragraphs can be buffered at once.
+                    $this->wrappedText[$row] = [$text, $width];
+                }
                 yield $row;
                 if ($this->skippingSection) {
                     return;

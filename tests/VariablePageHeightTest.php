@@ -8,6 +8,7 @@ use Dom\Text;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\Rectangle;
 use PocketArc\Galley\Layout\TextLayout;
@@ -165,6 +166,45 @@ final class VariablePageHeightTest extends TestCase
         $this->assertPdfPages('html {font-size:2px} @page {size:12px 4px;margin:0} @page :first {size:4px '.$height.'px}',
             '<div style="min-height:'.$height.'px;break-after:avoid">'.$text.'</div>X',
             [$text, 'X']);
+    }
+
+    #[TestWith([200, 600, Font::Courier, 1, ''])]
+    #[TestWith([1600, 4800, Font::Courier, 1, ''])]
+    #[TestWith([1600, 4800, Font::Courier, 3, '<br>'])]
+    #[TestWith([1600, 4888, Font::TimesRoman, 3, '<br>'])]
+    public function testCoverBreaksInsideTheSameRewrappedLineShareTheLineCount(
+        int $lines,
+        int $width,
+        Font $font,
+        int $fullLines,
+        string $ending,
+    ): void {
+        $height = 7 * $lines;
+        $html = '<style>html { font-size:5px } @page { size:'.$width.'px 7px; margin:0 }'
+            .'@page :first { size:4px '.$height.'px } @page N:left { height:14px }</style>'
+            .str_repeat('Z', $fullLines * $lines + 2).$ending.'<div style="page:N;height:14px">X</div>';
+        $flow = Flow::read($html, new Paper());
+        $document = (new ReflectionProperty($flow, 'document'))->getValue($flow);
+        $document->registerNodeClass(Text::class, CountedLayoutText::class);
+        CountedLayoutText::$released = 0;
+
+        $pages = iterator_to_array(TextLayout::pages($flow, $font));
+
+        self::assertSame([['Z'], ...array_fill(0, $fullLines, [str_repeat('Z', $lines)]), ['Z'], ['X']],
+            array_map(static fn (array $items) => array_column($items, 'text'), $pages));
+        self::assertGreaterThanOrEqual(2, CountedLayoutText::$released);
+        self::assertLessThanOrEqual(40, CountedLayoutText::$released);
+    }
+
+    public function testRewrappedLineCountsPreserveTheWidthErrorBeforeAnUnavailableThirdSheet(): void
+    {
+        $html = '<style>html { font-size:4px } @page { size:12px 55px; margin:0 }'
+            .'@page :right { width:42px } @page :first { width:9px; height:20px }</style>'
+            .str_repeat('Z', 48).'<div style="width:15px">Y</div>X<br>Y<br>Z';
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The block must fit within the available width');
+        Pdf::html($html);
     }
 
     #[TestWith([200, 30, 12000])]

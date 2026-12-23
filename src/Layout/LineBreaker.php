@@ -73,6 +73,53 @@ final readonly class LineBreaker
         }
     }
 
+    public function suffixStarts(string $text, int $width): Generator
+    {
+        // With greedy wrapping, starting later never increases the line count.
+        $limit = intdiv($width * 1000, $this->sizePx);
+        $end = strlen($text);
+        while ($end > 0) {
+            $start = $end;
+            $free = $limit;
+            $partial = $end < strlen($text);
+            if ($text[$start - 1] === ' ') {
+                --$start;
+                $partial = false;
+            }
+            while ($start > 0) {
+                $glyph = $text[$start - 1];
+                if ($glyph === ' ' && $partial) {
+                    // Greedy wrapping can split only the first word on a line.
+                    for ($i = $end; $i < strlen($text) && $text[$i] !== ' '; ++$i) {
+                        $free -= $this->advance($text[$i]);
+                        if ($free < 0) {
+                            break 2;
+                        }
+                    }
+                    $partial = false;
+                }
+                $free -= $this->advance($glyph);
+                if ($free < 0) {
+                    break;
+                }
+                --$start;
+            }
+            if (($text[$start] ?? null) === ' ') {
+                ++$start;
+            }
+            if ($start >= $end) {
+                throw new InvalidArgumentException('The next glyph is wider than the block.');
+            }
+            yield $start;
+            $end = $start;
+        }
+    }
+
+    private function advance(string $glyph): int
+    {
+        return $this->font === Font::Courier ? self::COURIER_ADVANCE : self::TIMES_ROMAN_WINANSI_ADVANCES[ord($glyph)];
+    }
+
     private static function courierLines(string $text, int $columns): Generator
     {
         if ($columns < 1) {
