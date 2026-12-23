@@ -87,19 +87,7 @@ final class Paginator
                 throw new InvalidArgumentException(self::NO_FIT);
             }
             if ($rewrap) {
-                try {
-                    [$cut, $rest] = $resume($page, $candidates, $next, $sections, $earliestTop);
-                } catch (InvalidArgumentException $error) {
-                    $right = $sections?->failureForEnd(0);
-                    $left = $sections?->failureForEnd(1);
-                    if ($right === $left || ($error instanceof PageLimitExceeded && $endSide !== null)) {
-                        throw $error;
-                    }
-                    // The next section can produce a different layout error on each side.
-                    [, $remaining] = $resume($page, $candidates, $next, null, $earliestTop, openingOnly: true);
-                    $failure = iterator_count($remaining) % 2 === 0 ? $right : $left;
-                    throw $failure === null ? $error : self::sectionError($failure);
-                }
+                [$cut, $rest] = self::resumeAfterCover($resume, $page, $candidates, $next, $sections, $earliestTop);
                 yield array_slice($page, 0, $cut);
                 // On PHP 8.5, yield from can skip the current page if the generator has already started.
                 while ($rest->valid()) {
@@ -140,6 +128,34 @@ final class Paginator
         yield self::validated($page);
     }
 
+    private static function resumeAfterCover(
+        Closure $resume,
+        array $page,
+        array $candidates,
+        Paper $next,
+        ?SectionPlan $sections,
+        int $earliestTop,
+    ): array {
+        $right = $sections?->failureForEnd(0);
+        $left = $sections?->failureForEnd(1);
+        if ($right === null || $left === null || $sections->hasCoverMinimum) {
+            try {
+                return $resume($page, $candidates, $next, $sections, $earliestTop);
+            } catch (InvalidArgumentException $error) {
+                if (($right === null && $left === null) || ($error instanceof PageLimitExceeded && $sections->endSide() !== null)) {
+                    throw $error;
+                }
+                $right ??= $error;
+                $left ??= $error;
+            }
+        }
+
+        // If both sections fail validation, the opening section's error takes precedence.
+        [, $remaining] = $resume($page, $candidates, $next, null, $earliestTop, openingOnly: true);
+        $failure = iterator_count($remaining) % 2 === 0 ? $right : $left;
+        throw $failure instanceof InvalidArgumentException ? $failure : self::sectionError($failure);
+    }
+
     private static function sectionError(SectionFailure|string $failure): InvalidArgumentException
     {
         return match ($failure) {
@@ -170,12 +186,17 @@ final class Paginator
         int $firstProgressCut,
     ): array {
         $limit = array_find_key($page, static fn (Row $row) => $row->error !== null) ?? count($page);
-        $first = min($candidates);
+        $first = $firstProgressCut;
+        foreach ($candidates as $cut) {
+            if ($cut < $first && self::canFallBack($page, $cut, $limit, $earliestTop)) {
+                $first = $cut;
+            }
+        }
         $bound = $firstProgressCut;
         while ($bound > $first) {
             // An earlier break can put a named section on its required side or move a block that's too wide off the cover.
             $fallbacks = [];
-            $nextBound = null;
+            $nextBound = $first;
             foreach ($candidates as $cut) {
                 if (!self::canFallBack($page, $cut, $limit, $earliestTop)) {
                     continue;
@@ -185,9 +206,6 @@ final class Paginator
                     break;
                 }
                 $fallbacks[$cut] = true;
-            }
-            if ($nextBound === null) {
-                return self::rewrap($page, $candidates, $trials($bound), $earliestTop, $limit);
             }
             $choice = self::rewrap($page, $candidates, $trials($bound), $earliestTop, $limit, $fallbacks);
             if ($choice !== null) {
@@ -199,7 +217,9 @@ final class Paginator
             $bound = $nextBound;
         }
 
-        return self::rewrap($page, $candidates, $trials(1), $earliestTop, $limit);
+        // With an earlier break, no content beyond the original cover fits
+        // on sheet 2. None of those breaks qualify as fallbacks.
+        return self::rewrap($page, $candidates, $trials($first), $earliestTop, $limit);
     }
 
     private static function canFallBack(array $page, int $cut, int $limit, int $earliestTop): bool
