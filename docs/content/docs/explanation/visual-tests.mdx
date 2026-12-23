@@ -76,6 +76,8 @@ sources:
   - proof/wpt/css/css-page/page-size-004-print-ref.html
   - proof/wpt/css/css-page/page-size-005-print.html
   - proof/wpt/css/css-page/page-size-005-print-ref.html
+  - proof/wpt/css/css-page/page-size-010-print.html
+  - proof/wpt/css/css-page/page-size-010-print-ref.html
   - proof/wpt/css/css-page/page-size-013-print.html
   - proof/wpt/css/css-page/page-size-013-print-ref.html
   - proof/wpt/css/css-page/page-size-014-print.html
@@ -101,6 +103,7 @@ sources:
   - src/Font.php
   - src/Html/Flow.php
   - src/Layout/BlockBox.php
+  - src/Layout/BlockWidth.php
   - src/Layout/LineBreaker.php
   - src/Layout/MarginLayout.php
   - src/Layout/Paginator.php
@@ -116,6 +119,7 @@ sources:
   - tests/NamedPageCssTest.php
   - tests/NamedPageProofTest.php
   - tests/NamedPageTest.php
+  - tests/NamedPaperSizeTest.php
   - tests/PageGeometryTest.php
   - tests/PageNumberingTest.php
   - tests/ReftestTest.php
@@ -160,9 +164,9 @@ At `15pt`, each Courier character takes 12 pixels. The 16 characters in `Invoice
 
 ## What the upstream cases check
 
-Proof runs 48 comparisons. Seven use [local fixtures](/how-to/visual-test/) and 35 use unmodified [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) (WPT). Six pair unchanged WPT inputs with local references. Five of those check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references) and one checks [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference).
+Proof runs 49 comparisons. Seven use [local fixtures](/how-to/visual-test/) and 36 use unmodified [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) (WPT). Six pair unchanged WPT inputs with local references. Five of those check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references) and one checks [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference).
 
-Of the 35 unmodified cases, 15 check named pages, five check pagination, seven check page sizing, three check orientation after the first page, four check margins relative to the root font size and one checks a print media query.
+Of the 36 unmodified cases, 15 check named pages, five check pagination, eight check page sizing, three check orientation after the first page, four check margins relative to the root font size and one checks a print media query.
 
 ### Named pages
 
@@ -193,6 +197,10 @@ Cases 001 through 003 of `page-size` put one label on each of three sheets. The 
 Cases 004 and 005 start with a square sheet, 100 pixels across in 004 and 500 in 005. The next two sheets both measure 320 by 200 pixels. Each colored block fills the sheet's height, so the breaks happen automatically. The references force the breaks before the second and third blocks.
 
 The tests give each block `width: 50%`. The references use fixed widths. The yellow block on page one is 50 pixels wide in 004 and 250 in 005. The cyan and pink blocks on pages two and three are each 160 pixels wide in both references. Reusing the yellow block's width would make those blocks too narrow in 004 and too wide in 005.
+
+Case 010 prints the same paragraph on six sheets, one portrait and one landscape for each of [`letter`, `legal` and `ledger`](/reference/html/#page-size-and-margins). In the test, the paragraph fills the space between one-inch margins. The reference gives each sheet explicit pixel dimensions and 96-pixel margins. It also fixes the width of each paragraph.
+
+On Legal paper, the reference paragraph is 624 pixels wide in portrait and 1,152 in landscape. If Galley turned the sheet but kept the portrait line width, the sheet dimensions would still match. The paragraph would wrap to six lines in the test and three in the reference. `NamedPaperSizeTest.php` also checks each sheet's PDF dimensions, label and total line count in both documents. That count includes the label.
 
 Cases 013 and 014 start with a square sheet 500 pixels across. Case 013 asks for a printable area of 200 by 300 pixels with 50-pixel margins. Case 014 asks for `width: 40%`, `height: 60%` and `margin: 10%`. All three percentages use the original 500 pixels.
 
@@ -257,4 +265,4 @@ Pagination case 003 would still pass if Galley ignored `avoid` entirely. A separ
 
 Even a mismatch can pass for the wrong reason. A typo in the text could make pagination case 004 differ from its reference without adding the second page. Separate PHP tests check the expected text on each page, the sheet dimensions and the background rectangle.
 
-Only the 35 unmodified cases measure agreement with upstream WPT references. Galley renders both sides of all 48 comparisons. Proof makes no comparison with a browser.
+Only the 36 unmodified cases measure agreement with upstream WPT references. Galley renders both sides of all 49 comparisons. Proof makes no comparison with a browser.

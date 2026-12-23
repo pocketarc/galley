@@ -37,6 +37,7 @@ sources:
   - tests/MirroredMarginsTest.php
   - tests/NamedPageCssTest.php
   - tests/NamedPageTest.php
+  - tests/NamedPaperSizeTest.php
   - tests/PageGeometryTest.php
   - tests/PageNumberingTest.php
   - tests/PdfTest.php
@@ -180,11 +181,20 @@ The sheet includes the margins. The printable area lies inside them. Each sheet 
 | Property | Values | Effect |
 | --- | --- | --- |
 | `size` | `auto` (default) | Uses the dimensions of the [Paper](/reference/php/#paper) passed to `Pdf::html()`. |
-| `size` | `portrait` or `landscape` | `portrait` uses the supplied paper's longer side as the height. `landscape` uses it as the width. A square stays square. |
+| `size` | `portrait` or `landscape` alone | `portrait` uses the supplied paper's longer side as the height. `landscape` uses it as the width. A square stays square. |
+| `size` | `letter` | 8.5 by 11 inches in portrait. |
+| `size` | `legal` | 8.5 by 14 inches in portrait. |
+| `size` | `ledger` | 11 by 17 inches in portrait. |
 | `size` | One or two positive lengths | One length gives a square. Two give width then height. |
 | `margin` | One to four lengths | Sets all four page margins. |
 | `margin-top`, `margin-right`, `margin-bottom`, `margin-left` | One length | Sets the margin on that edge. |
 | `width`, `height` | `auto` or a positive length | Sets the printable dimension. `auto` keeps the starting sheet dimension. |
+
+The three paper sizes default to portrait. Each accepts `portrait` or `landscape` before or after the size name. Both `size: legal landscape` and `size: landscape legal` give a starting width of 14 inches and a height of 8.5 inches.
+
+Size keywords are case-insensitive. In `@page letter { size: legal }`, `letter` is a case-sensitive [page selector](/reference/html/#page-selectors). The rule sets the paper size to Legal only for sheets named `letter`.
+
+Galley rejects other paper sizes by name, including `A4`. Explicit [lengths](/reference/html/#lengths) must resolve to whole CSS pixels.
 
 The `margin` shorthand expands to four values.
 
@@ -197,7 +207,7 @@ The `margin` shorthand expands to four values.
 
 An earlier `margin-left: 7px !important` survives a later `margin: 0`. Unspecified margins stay on their original edges even when the orientation changes.
 
-The winning `size` sets the starting dimensions for that sheet. Percentages for `width` and the left and right margins use the starting width. Percentages for `height` and the top and bottom margins use the starting height.
+The paper size and orientation cascade together as one `size` value. If `size: letter` wins over `size: legal landscape`, the sheet starts in Letter portrait. Margins, `width` and `height` cascade separately. Percentages for `width` and the left and right margins use the starting width. Percentages for `height` and the top and bottom margins use the starting height.
 
 By default, the printable area takes the space left between the margins. An explicit `width` or `height` sets that printable dimension directly. Galley adds the two corresponding margins to get the final sheet dimension. It calculates percentages once per sheet using the starting dimensions.
 
