@@ -44,6 +44,7 @@ final class TextLayout
         private readonly Font $font,
         private readonly Flow $flow,
         private readonly int $resumeAfter = 0,
+        private readonly bool $openingOnly = false,
     ) {
         $this->breaker = new LineBreaker($font, $flow->fontSizePx);
         $this->pageName = $flow->firstPageName;
@@ -245,6 +246,7 @@ final class TextLayout
         Paper $next,
         ?SectionPlan $sections,
         Row $overflow,
+        bool $openingOnly = false,
     ): Generator {
         $trial = count($cuts) > 1;
         $first = min($cuts);
@@ -306,7 +308,7 @@ final class TextLayout
                     continue;
                 }
             }
-            $resume = fn (int $moved) => (new self($this->font, $this->flow, $cut))
+            $resume = fn (int $moved) => (new self($this->font, $this->flow, $cut, $openingOnly))
                 ->groups($sections, $trial ? $moved : null);
             yield $cut => [$resume, $errors];
         }
@@ -373,12 +375,22 @@ final class TextLayout
             if ($failure === SectionFailure::Width && !$sections?->hasCoverMinimum) {
                 break;
             }
-            $rows->next();
+            // Moving the cover break can reduce the extra space needed to meet the minimum height.
+            if ($failure === SectionFailure::Block
+                && !array_any($this->coverMinimums, static fn (array $minimum) => $minimum[1] === $index && $minimum[2] > 0)) {
+                break;
+            }
+            if (!is_string($failure)) {
+                $rows->next();
+            }
             if ($row->error !== null) {
                 // Only the first width error matters for each break. Any earlier break would still put that row on a later sheet.
                 while ($unchecked <= $previousCut) {
                     $errors[$unchecked++] = $row->error;
                 }
+            }
+            if (is_string($failure)) {
+                return [[], [], false, [], $errors];
             }
         }
 
@@ -493,6 +505,9 @@ final class TextLayout
     {
         $skip = $this->resumeAfter;
         foreach ($this->contents($this->flow, null, $this->pageName) as $row) {
+            if ($this->openingOnly && $row === PageBreak::Forced) {
+                return;
+            }
             if ($skip > 0) {
                 --$skip;
             } else {

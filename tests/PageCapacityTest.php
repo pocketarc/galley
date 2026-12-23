@@ -108,6 +108,36 @@ final class PageCapacityTest extends TestCase
         self::assertSame([['A'], ['BC', 'DE'], ['F']], array_map(static fn (array $page) => array_column($page, 'text'), $pages));
     }
 
+    #[TestWith([10, 20, 16_380])]
+    #[TestWith([10, 20, 16_381])]
+    #[TestWith([20, 10, 32_761])]
+    #[TestWith([10, 10, 16_381])]
+    public function testAnOversizedBlockStopsCoverMeasurementBeforeThePageLimit(int $width, int $cover, int $length): void
+    {
+        $flow = $this->trackRows('<style>@page { size:'.$width.'px 40px; margin:0 } @page :first { width:'.$cover.'px }</style>'
+            .'A<br>B<div style="height:80px">X</div>'.str_repeat('Z', $length));
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The block, including its borders, does not fit in the printable area.');
+        try {
+            iterator_to_array(TextLayout::pages($flow));
+        } finally {
+            self::assertSame([1, 1, 1], array_map('strlen', array_keys(MeasuredRowText::$rows)));
+        }
+    }
+
+    #[TestWith(['@page :first { width:20px }'])]
+    #[TestWith(['@page :left { height:60px }'])]
+    public function testAnInvalidBlockWidthPrecedesThePageLimit(string $rules): void
+    {
+        $html = '<style>@page { size:10px 40px; margin:0 }'.$rules.'</style>'
+            .'A<br>B<div style="width:60px">X</div>'.str_repeat('Z', 25_000);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The block must fit within the available width');
+        Pdf::html($html);
+    }
+
     #[TestWith([10, 20_478])]
     #[TestWith([20, 20_481])]
     public function testTheOpeningSectionStopsAtThePageLimit(int $width, int $capacity): void

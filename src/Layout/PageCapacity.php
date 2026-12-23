@@ -13,7 +13,7 @@ final class PageCapacity
         private int $following,
     ) {}
 
-    public function add(Row $row): ?SectionFailure
+    public function add(Row $row): SectionFailure|string|null
     {
         // A row can't span the unused space on separate sheets.
         // Break restrictions can only increase the minimum sheet count.
@@ -33,6 +33,6 @@ final class PageCapacity
         }
         $this->free -= $row->bottom - $row->top;
 
-        return null;
+        return $this->next !== 0 && $this->following !== 0 ? $row->error : null;
     }
 }

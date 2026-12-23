@@ -20,6 +20,8 @@ final class SectionPlanTest extends TestCase
     private const int SECTIONS = 100;
     private const string WIDTH_ERROR = 'The block must fit within the available width and be wide enough for at least one character.';
     private const string WIDTH_CHANGE = 'The printable width cannot change at an automatic page break after the second sheet.';
+    private const string NARROW_COVER = '<style>@page { size:20px 40px; margin:0 } @page :first { width:10px }'
+        .'@page N { size:10px 20px } @page N:right { width:30px }</style>';
 
     #[TestWith(['A', 'right', '', self::WIDTH_CHANGE])]
     #[TestWith(['AB', 'left', '', self::WIDTH_CHANGE])]
@@ -36,6 +38,63 @@ final class SectionPlanTest extends TestCase
         $this->expectExceptionMessage($message);
         Pdf::html('<style>@page { size:10px 20px; margin:0 } @page N:'.$wider.' { width:30px }</style>'
             .$opening.'<div style="page:N;'.$style.'">XYZ</div>');
+    }
+
+    #[TestWith(['', self::WIDTH_CHANGE])]
+    #[TestWith(['width:30px', self::WIDTH_ERROR])]
+    #[TestWith(['height:20px', "The content exceeds the block's fixed height."])]
+    public function testEveryCoverBreakForcesTheNamedSectionOntoTheNarrowSide(string $style, string $message): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+        Pdf::html(self::NARROW_COVER.'ABCDEFG<div style="page:N;'.$style.'">XYZ</div>');
+    }
+
+    #[TestWith(['ABCDEF', [10, 20, 30]])]
+    #[TestWith(['ABCDEFGH', [10, 20, 20, 20, 30]])]
+    public function testAnAlternativeCoverBreakCanReachTheWiderSide(string $opening, array $widths): void
+    {
+        $pdf = Pdf::html(self::NARROW_COVER.$opening.'<div style="page:N;width:30px">XYZ</div>');
+
+        self::assertSame($widths, array_column($pdf->papers, 'widthPx'));
+    }
+
+    public function testAnEarlierCoverBreakCanFitTheOpeningButLeaveTheNamedSectionOnTheWrongSide(): void
+    {
+        $html = '<style>@page { size:20px 40px; margin:0 } @page :right { height:100px }'
+            .'@page :first { size:30px 60px } @page N { size:10px 20px } @page N:right { width:30px }</style>'
+            .str_repeat('A', 26).'<div style="height:80px">X</div>';
+        self::assertCount(5, Pdf::html($html)->papers);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(self::WIDTH_ERROR);
+        Pdf::html($html.'<div style="page:N;width:30px">XYZ</div>');
+    }
+
+    #[TestWith(['AB'])]
+    #[TestWith(['ABCDEFG'])]
+    public function testTheLastOpeningRowIsValidatedBeforeTheNamedSection(string $opening): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(self::WIDTH_ERROR);
+        Pdf::html(self::NARROW_COVER.$opening.'<div style="width:60px">X</div><div style="page:N;height:20px">XYZ</div>');
+    }
+
+    public function testAnOversizedOpeningBlockPrecedesTheNamedSectionError(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The block, including its borders, does not fit in the printable area.');
+        Pdf::html(self::NARROW_COVER.'ABCDEFG<div style="height:60px">X</div><div style="page:N;width:30px">XYZ</div>');
+    }
+
+    public function testAnOpeningBlockCannotSkipTheShortSideToReachTheNamedSection(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The block, including its borders, does not fit in the printable area.');
+        Pdf::html('<style>@page { size:30px 20px; margin:0 } @page :right { height:80px }'
+            .'@page :first { size:10px 120px } @page N { size:10px 20px } @page N:right { width:30px }</style>'
+            .'<div style="break-inside:avoid">'.str_repeat('A', 32).'</div>'
+            .'<div style="height:40px">X</div><div style="page:N;width:30px">XYZ</div>');
     }
 
     #[TestWith(['height:20px', "The content exceeds the block's fixed height."])]

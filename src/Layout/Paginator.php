@@ -34,10 +34,11 @@ final class Paginator
         $plan = null;
         while (($row = $rows->current()) !== null) {
             if ($row === PageBreak::Forced) {
+                $page = self::validated($page);
                 if (($failure = $sections?->failureForEnd($side)) !== null) {
                     throw self::sectionError($failure);
                 }
-                yield self::validated($page);
+                yield $page;
                 $sections?->advance($side);
                 $side = 1 - $side;
                 $page = [];
@@ -78,15 +79,30 @@ final class Paginator
                     }
                 }
             }
-            $constrained = $sections?->endSide() !== null;
-            $alternatives = $resume !== null || $height !== $next->printableHeightPx || $constrained;
+            $endSide = $sections?->endSide();
+            $alternatives = $resume !== null || $height !== $next->printableHeightPx || $endSide !== null;
             $candidates = BreakPlan::candidates(self::penalties($page, $row, $rewrap ? 0 : $earliestTop), $alternatives);
             if ($candidates === []) {
                 throw new InvalidArgumentException(self::NO_FIT);
             }
             if ($rewrap) {
                 $continuations = $resume($page, $candidates, $next, $sections, $row);
-                [$cut, $rest] = self::rewrap($page, $candidates, $continuations, $earliestTop);
+                try {
+                    [$cut, $rest] = self::rewrap($page, $candidates, $continuations, $earliestTop);
+                } catch (InvalidArgumentException $error) {
+                    $failure = $endSide === null ? null : $sections->failureForEnd(1 - $endSide);
+                    if ($error instanceof PageLimitExceeded || $failure === null || $failure === SectionFailure::Block) {
+                        throw $error;
+                    }
+                    // The error belongs to the next section only if the current section
+                    // could have ended on the opposite side.
+                    $opening = $resume($page, $candidates, $next, null, $row, openingOnly: true);
+                    [, $remaining] = self::rewrap($page, $candidates, $opening, $earliestTop);
+                    while ($remaining->valid()) {
+                        $remaining->next();
+                    }
+                    throw self::sectionError($failure);
+                }
                 yield array_slice($page, 0, $cut);
                 // On PHP 8.5, yield from can skip the current page if the generator has already started.
                 while ($rest->valid()) {
@@ -98,7 +114,7 @@ final class Paginator
             $cut = $candidates[0];
             if ($alternatives && ($coverProgress !== null || count($candidates) > 1)) {
                 $following = self::followingHeight($nextPaper, $row->pageName, $next);
-                if ($constrained || $height !== $next->printableHeightPx || $height !== $following) {
+                if ($endSide !== null || $height !== $next->printableHeightPx || $height !== $following) {
                     $plan ??= $planFrom($page[0]->top, $height, $next->printableHeightPx, $following);
                     $cut = $plan->choose($candidates, count($page), $next->printableHeightPx, $following);
                     if ($cut === null && $coverProgress !== null) {
