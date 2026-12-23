@@ -1,0 +1,108 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PocketArc\Galley\Tests;
+
+use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Css\Declarations;
+use PocketArc\Galley\Font;
+use PocketArc\Galley\Paper;
+use PocketArc\Galley\Pdf;
+
+final class ColorTest extends TestCase
+{
+    private const string WPT = __DIR__.'/../proof/wpt/css/css-color/';
+
+    public function testNamedColorsMatchTheUpstreamRgbValues(): void
+    {
+        $html = file_get_contents(self::WPT.'parsing/color-computed-named-color.html');
+        self::assertIsString($html);
+        preg_match_all('/\["([a-z]+)", "rgb\((\d+), (\d+), (\d+)\)"/', $html, $matches, PREG_SET_ORDER);
+        $colors = array_column($matches, null, 1);
+        self::assertCount(147, $colors);
+        foreach ($colors as [, $name, $red, $green, $blue]) {
+            $expected = sprintf('%02x%02x%02x', $red, $green, $blue);
+            [[, $background]] = Declarations::parse('background: '.$name);
+            [[, [, $border]]] = Declarations::parse('border: 1px solid '.strtoupper($name));
+            self::assertSame($expected, $background, $name);
+            self::assertSame($expected, $border, $name);
+        }
+    }
+
+    public function testColorAliasesAndOpaqueHexValuesProduceTheSamePdf(): void
+    {
+        $expected = Pdf::html('<body style="background:#aabbcc"><p style="border:2px solid #663399; '
+            .'background:#778899">Text</p></body>')->output();
+
+        foreach (['#aBc', '#abCF', '#AaBbCcFf'] as $color) {
+            $html = '<style>body { background: red; background-color: '.$color.' !important }'
+                .'p { margin-top: 0; margin-bottom: 0px; background: LightSlateGrey }</style>'
+                .'<body style="background: blue"><p style="border: 2px solid ReBeccAPurple">Text</p></body>';
+            self::assertSame($expected, Pdf::html($html)->output());
+        }
+
+        foreach (['#639', '#639f', '#663399FF'] as $color) {
+            $html = '<body style="background:#abc"><p style="border:2px solid'.$color.'; '
+                .'background-color:lightslategray">Text</p></body>';
+            self::assertSame($expected, Pdf::html($html)->output());
+        }
+    }
+
+    public function testUpstreamColorSquaresAndInstructionsFitOnOneSheet(): void
+    {
+        $purple = "0.400000 0.200000 0.600000 rg\n36.00 117.00 120.00 120.00 re f";
+        $red = "1.000000 0.000000 0.000000 rg\n36.00 117.00 120.00 120.00 re f";
+        $green = '0.000000 0.501961 0.000000';
+        $dark = '0.000000 0.466667 0.000000';
+        $halves = static fn (string $rgb): array => [
+            $rgb." rg\n36.00 165.00 144.00 72.00 re f",
+            $rgb." rg\n36.00 93.00 144.00 72.00 re f",
+        ];
+        $cases = [
+            'named-001' => [$red, $purple],
+            'rebeccapurple-ref' => [$purple],
+            'hex-001' => $halves($green),
+            'hex-002' => $halves($green),
+            'greensquare-ref' => [$green." rg\n36.00 93.00 144.00 144.00 re f"],
+            'hex-003' => $halves($dark),
+            'hex-004' => $halves($dark),
+            'hex-003-ref' => [$dark." rg\n36.00 93.00 144.00 144.00 re f"],
+        ];
+        $sheet = new Paper(480, 384, 48);
+        foreach ($cases as $file => $rectangles) {
+            $html = file_get_contents(self::WPT.$file.'.html');
+            self::assertIsString($html);
+            $pdf = Pdf::html($html, $sheet, Font::TimesRoman);
+            self::assertEquals([$sheet], $pdf->papers, $file);
+            $bytes = $pdf->output();
+            preg_match_all('/^[\d. ]+ rg\n[\d. ]+ re f$/m', $bytes, $drawn);
+            self::assertSame($rectangles, $drawn[0], $file);
+            preg_match_all('/<([a-f0-9]*)> Tj/i', $bytes, $lines);
+            $sentence = in_array($purple, $rectangles, true)
+                ? 'Test passes if you see a purple square and no red.'
+                : 'Test passes if you see a green square, and no red.';
+            self::assertSame($sentence, hex2bin(implode('', $lines[1])), $file);
+        }
+    }
+
+    #[DataProvider('invalidDeclarations')]
+    public function testUnsupportedValuesFailEvenInInactiveRules(string $declaration): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>@media screen { p { '.$declaration.' } }</style>Text');
+    }
+
+    public static function invalidDeclarations(): iterable
+    {
+        foreach (['#12', '#xyz', '#1230', '#123e', '#12345', '#123456f', '#123456fe', '#123456fff',
+            '123456', 'light blue', 'notacolor', 'transparent', 'currentColor', 'rgb(0, 0, 0)'] as $value) {
+            yield ['background-color: '.$value];
+            yield ['border: solid 2px '.$value];
+        }
+        yield ['margin-top: 1px'];
+        yield ['margin-bottom: 1em'];
+    }
+}
