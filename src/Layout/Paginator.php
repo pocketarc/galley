@@ -8,43 +8,162 @@ use Closure;
 use Generator;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\PageBreak;
+use PocketArc\Galley\PageLimitExceeded;
 use PocketArc\Galley\Paper;
 
 final class Paginator
 {
-    public static function groups(iterable $rows, ?Closure $onFirstOverflow = null): Generator
-    {
+    private const string NO_FIT = 'The block, including its borders, does not fit in the printable area.';
+    private const string WIDTH_CHANGE = 'The printable width cannot change at an automatic page break '
+        .'after the second sheet. Force a page break or change the page name.';
+
+    public static function groups(
+        Generator $rows,
+        Closure $nextPaper,
+        Closure $planFrom,
+        ?Closure $resume,
+        ?int $coverProgress,
+        ?SectionPlan $sections,
+    ): Generator {
+        if ($coverProgress !== null && $sections?->hasCoverMinimum && ($failure = $sections->failure()) !== null) {
+            throw self::sectionError($rows->current()->error ?? $failure);
+        }
         $page = [];
-        foreach ($rows as $row) {
+        $side = $resume === null ? 1 : 0;
+        $height = null;
+        $plan = null;
+        $overLimit = false;
+        while (($row = $rows->current()) !== null) {
             if ($row === PageBreak::Forced) {
-                yield self::validated($page);
+                $page = self::validated($page);
+                if (($failure = $sections?->failureForEnd($side)) !== null) {
+                    throw self::sectionError($failure);
+                }
+                yield $page;
+                $sections?->advance($side);
+                $side = 1 - $side;
                 $page = [];
-                $onFirstOverflow = null;
+                $height = null;
+                $plan = null;
+                $resume = null;
+                $coverProgress = null;
+                $rows->next();
                 continue;
             }
-            $height = $row->paper->printableHeightPx;
+            $height ??= $row->paper->printableHeightPx;
             $top = $page[0]->top ?? $row->top;
-            if ($row->requiredBottom() - $top > $height) {
-                $resume = $page !== [] && $onFirstOverflow !== null ? $onFirstOverflow() : null;
-                $onFirstOverflow = null;
-                if ($resume !== null) {
-                    // Wrapping on a narrower sheet can push the block's bottom border onto a later page.
-                    $candidates = self::breaks($page, $row, 0);
-                    do {
-                        $cut = array_pop($candidates);
-                        $rest = $resume($cut);
-                    } while ($candidates !== [] && !self::keepsTogether($rest, array_slice($page, $cut)));
-                    yield self::validated(array_slice($page, 0, $cut));
-                    yield from $rest;
-                    return;
-                }
-                $candidates = self::breaks($page, $row, $row->requiredBottom() - $height);
-                yield self::validated(array_splice($page, 0, array_pop($candidates)));
+            if ($row->requiredBottom() - $top <= $height) {
+                $page[] = $row;
+                $rows->next();
+                continue;
             }
-            $page[] = $row;
+            if ($page === []) {
+                throw new InvalidArgumentException(self::NO_FIT);
+            }
+
+            $next = $nextPaper($row->pageName, 1);
+            $rewrap = $row->paper->printableWidthPx !== $next->printableWidthPx;
+            if ($rewrap && $resume === null) {
+                throw new InvalidArgumentException(self::WIDTH_CHANGE);
+            }
+            // Wrapping on a narrower sheet can push the block's bottom border onto a later page.
+            $earliestTop = $row->requiredBottom() - $next->printableHeightPx;
+            // On a wider second sheet, a soft break before the first overflow row
+            // can leave the sheet with only text carried over from the cover.
+            if ($coverProgress > 0) {
+                $progress = 0;
+                foreach ($page as $part) {
+                    $earliestTop = max($earliestTop, $part->bottom);
+                    $progress += $part->progress();
+                    if ($progress > $coverProgress) {
+                        break;
+                    }
+                }
+            }
+            $endSide = $sections?->endSide();
+            $alternatives = $resume !== null || $height !== $next->printableHeightPx || $endSide !== null;
+            $candidates = BreakPlan::candidates(self::penalties($page, $row, $rewrap ? 0 : $earliestTop), $alternatives);
+            if ($candidates === []) {
+                throw new InvalidArgumentException(self::NO_FIT);
+            }
+            if ($rewrap) {
+                [$cut, $rest] = self::resumeAfterCover($resume, $page, $candidates, $next, $sections, $earliestTop);
+                yield array_slice($page, 0, $cut);
+                // On PHP 8.5, yield from can skip the current page if the generator has already started.
+                while ($rest->valid()) {
+                    yield $rest->current();
+                    $rest->next();
+                }
+                return;
+            }
+            $cut = $candidates[0];
+            if ($alternatives && ($coverProgress !== null || count($candidates) > 1)) {
+                $following = self::followingHeight($nextPaper, $row->pageName, $next);
+                if ($endSide !== null || $height !== $next->printableHeightPx || $height !== $following) {
+                    if ($plan === null) {
+                        [$plan, $overLimit] = $planFrom($page[0]->top, $height, $next->printableHeightPx, $following);
+                    }
+                    // The cover break can change which side a tall block lands on.
+                    $cut = $plan->choose($candidates, count($page), $next->printableHeightPx, $following, $overLimit);
+                    if ($cut === null && ($coverProgress !== null || $overLimit)) {
+                        throw new InvalidArgumentException(self::NO_FIT);
+                    }
+                    $cut ??= max($candidates);
+                }
+            }
+            // The caller can reject this trial if the first rewrapped page contains only cover text.
+            if (!$overLimit || $coverProgress !== null) {
+                yield self::validated(array_splice($page, 0, $cut));
+            }
+            if ($overLimit) {
+                throw new PageLimitExceeded();
+            }
+            $side = 1 - $side;
+            $plan?->advance($cut);
+            $resume = null;
+            $coverProgress = null;
+            $height = $next->printableHeightPx;
         }
 
         yield self::validated($page);
+    }
+
+    private static function resumeAfterCover(
+        Closure $resume,
+        array $page,
+        array $candidates,
+        Paper $next,
+        ?SectionPlan $sections,
+        int $earliestTop,
+    ): array {
+        $right = $sections?->failureForEnd(0);
+        $left = $sections?->failureForEnd(1);
+        if ($right === null || $left === null || $sections->hasCoverMinimum) {
+            try {
+                return $resume($page, $candidates, $next, $sections, $earliestTop);
+            } catch (InvalidArgumentException $error) {
+                if (($right === null && $left === null) || ($error instanceof PageLimitExceeded && $sections->endSide() !== null)) {
+                    throw $error;
+                }
+                $right ??= $error;
+                $left ??= $error;
+            }
+        }
+
+        // If both sections fail validation, the opening section's error takes precedence.
+        [, $remaining] = $resume($page, $candidates, $next, null, $earliestTop, openingOnly: true);
+        $failure = iterator_count($remaining) % 2 === 0 ? $right : $left;
+        throw $failure instanceof InvalidArgumentException ? $failure : self::sectionError($failure);
+    }
+
+    private static function sectionError(SectionFailure|string $failure): InvalidArgumentException
+    {
+        return match ($failure) {
+            SectionFailure::PageLimit => new PageLimitExceeded(),
+            SectionFailure::Width => new InvalidArgumentException(self::WIDTH_CHANGE),
+            SectionFailure::Block => new InvalidArgumentException(self::NO_FIT),
+            default => new InvalidArgumentException($failure),
+        };
     }
 
     private static function validated(array $page): array
@@ -59,55 +178,159 @@ final class Paginator
         return $page;
     }
 
-    private static function keepsTogether(Generator $rest, array $moved): bool
-    {
-        // An earlier break helps only if the moved content leaves room for new content at the next page's width.
-        try {
-            return self::progress($rest->current()) > self::progress($moved);
-        } catch (InvalidArgumentException) {
-            return false;
+    public static function chooseCoverBreak(
+        array $page,
+        array $candidates,
+        Closure $trials,
+        int $earliestTop,
+        int $firstProgressCut,
+    ): array {
+        $limit = array_find_key($page, static fn (Row $row) => $row->error !== null) ?? count($page);
+        $first = $firstProgressCut;
+        foreach ($candidates as $cut) {
+            if ($cut < $first && self::canFallBack($page, $cut, $limit, $earliestTop)) {
+                $first = $cut;
+            }
         }
+        $bound = $firstProgressCut;
+        while ($bound > $first) {
+            // An earlier break can put a named section on its required side or move a block that's too wide off the cover.
+            $fallbacks = [];
+            $nextBound = $first;
+            foreach ($candidates as $cut) {
+                if (!self::canFallBack($page, $cut, $limit, $earliestTop)) {
+                    continue;
+                }
+                if ($cut < $bound) {
+                    $nextBound = $cut;
+                    break;
+                }
+                $fallbacks[$cut] = true;
+            }
+            $choice = self::rewrap($page, $candidates, $trials($bound), $earliestTop, $limit, $fallbacks);
+            if ($choice !== null) {
+                return $choice;
+            }
+            if ($bound !== $firstProgressCut) {
+                break;
+            }
+            $bound = $nextBound;
+        }
+
+        // With an earlier break, no content beyond the original cover fits
+        // on sheet 2. None of those breaks qualify as fallbacks.
+        return self::rewrap($page, $candidates, $trials($first), $earliestTop, $limit);
+    }
+
+    private static function canFallBack(array $page, int $cut, int $limit, int $earliestTop): bool
+    {
+        return $cut <= $limit && isset($page[$cut])
+            && ($limit < count($page) || $page[$cut]->top >= $earliestTop);
+    }
+
+    private static function rewrap(
+        array $page,
+        array $candidates,
+        Generator $continuations,
+        int $earliestTop,
+        int $limit,
+        ?array $allowedFallbacks = null,
+    ): ?array {
+        $minimum = 1;
+        // Even the last fallback can carry a deferred width error.
+        for (; $continuations->valid(); $continuations->send($fallback[0] ?? $minimum)) {
+            $cut = $continuations->key();
+            [$resume, $errors] = $continuations->current();
+            if (isset($fallback, $errors[$fallback[0]])) {
+                $deferredError ??= $errors[$fallback[0]];
+                unset($fallback);
+            }
+            if ($cut > $limit || $cut < $minimum) {
+                continue;
+            }
+            if (isset($errors[$cut])) {
+                $deferredError ??= $errors[$cut];
+                continue;
+            }
+            try {
+                // An earlier break helps only if the moved content leaves room for new
+                // content after wrapping at the next page's width.
+                $moved = self::progress(array_slice($page, $cut));
+                $rest = $resume(0);
+                if (self::progress($rest->current()) <= $moved) {
+                    $allowed = $allowedFallbacks === null
+                        ? self::canFallBack($page, $cut, $limit, $earliestTop)
+                        : isset($allowedFallbacks[$cut]);
+                    if ($allowed) {
+                        $fallback ??= [$cut, $rest];
+                    } elseif ($allowedFallbacks === null && !isset($fallback)) {
+                        // Requiring more progress at each break can add two sheets.
+                        $retry = $resume($moved);
+                        if (self::progress($retry->current()) > $moved) {
+                            $fallback = [$cut, $retry];
+                        }
+                    }
+                    // An earlier break would move even more cover text onto the second sheet.
+                    $minimum = $cut + 1;
+                    continue;
+                }
+            } catch (PageLimitExceeded $error) {
+                $pageLimit ??= $error;
+                continue;
+            } catch (InvalidArgumentException $error) {
+                $firstError ??= $error;
+                continue;
+            }
+            return [$cut, $rest];
+        }
+
+        $failure = $continuations->getReturn();
+        $canRetry = $failure === null || $failure === SectionFailure::PageLimit;
+        if (isset($fallback) || ($allowedFallbacks !== null && $canRetry)) {
+            return $fallback ?? null;
+        }
+        if (isset($pageLimit) || $failure === SectionFailure::PageLimit) {
+            throw $pageLimit ?? new PageLimitExceeded();
+        }
+        self::validated(array_slice($page, 0, max($candidates)));
+        if (isset($deferredError) || is_string($failure)) {
+            throw self::sectionError($deferredError ?? $failure);
+        }
+        throw $firstError ?? new InvalidArgumentException(self::NO_FIT);
     }
 
     private static function progress(array $rows): int
     {
         $length = 0;
         foreach ($rows as $row) {
-            // Empty lines and sized empty blocks count as progress even when the byte offset stays the same.
-            $line = $row->line;
-            $length += $line === null ? 1 : max(1, strlen($line->text) + ($line->spaceAfter ? 1 : 0));
+            $length += $row->progress();
         }
 
         return $length;
     }
 
-    private static function breaks(array $page, Row $next, int $earliestTop): array
+    public static function followingHeight(Closure $nextPaper, string $name, Paper $next, int $index = 2): int
     {
-        $candidates = [];
-        $lowestPenalty = PHP_INT_MAX;
+        try {
+            $following = $nextPaper($name, $index);
+        } catch (InvalidArgumentException) {
+            return 0;
+        }
+
+        return $following->printableWidthPx === $next->printableWidthPx ? $following->printableHeightPx : 0;
+    }
+
+    private static function penalties(array $page, Row $next, int $earliestTop): Generator
+    {
         for ($index = count($page); $index > 0; --$index) {
             $candidate = $page[$index] ?? $next;
             if ($candidate->top < $earliestTop) {
                 break;
             }
-            if (!$candidate->canBreakBefore) {
-                continue;
-            }
-            $penalty = $candidate->breakPenalty();
-            if ($penalty < $lowestPenalty) {
-                $candidates[] = $index;
-                $lowestPenalty = $penalty;
-                if ($penalty === 0) {
-                    break;
-                }
+            if ($candidate->canBreakBefore) {
+                yield $index => $candidate->breakPenalty();
             }
         }
-
-        if ($candidates === []) {
-            throw new InvalidArgumentException('The block, including its borders, does not fit in the printable area.');
-        }
-
-        return $candidates;
     }
 
     public static function place(array $rows, Paper $paper, LineBreaker $breaker): array

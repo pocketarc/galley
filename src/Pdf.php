@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley;
 
+use InvalidArgumentException;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\TextLayout;
 use RuntimeException;
@@ -15,8 +16,26 @@ final readonly class Pdf
     public static function html(string $html, Paper $paper = new Paper(), Font $font = Font::Courier): self
     {
         $flow = Flow::read($html, $paper);
-        $pages = TextLayout::sheets($flow, $font);
-        [$bytes, $papers] = PdfWriter::write($pages, $flow, $font);
+        try {
+            return self::render($flow, $font);
+        } catch (PageLimitExceeded $limit) {
+            // The number of extra sheets from automatic breaks is known only after layout.
+            $relaxed = $flow->withoutAvoidance();
+            if ($relaxed === null) {
+                throw $limit;
+            }
+            try {
+                return self::render($relaxed, $font);
+            } catch (InvalidArgumentException) {
+                // A layout retry can move the start of a named section to the opposite side of the sheet.
+                throw $limit;
+            }
+        }
+    }
+
+    private static function render(Flow $flow, Font $font): self
+    {
+        [$bytes, $papers] = PdfWriter::write(TextLayout::sheets($flow, $font), $flow, $font);
 
         return new self($bytes, $flow->paper, $papers);
     }
