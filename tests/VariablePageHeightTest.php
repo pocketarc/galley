@@ -220,7 +220,54 @@ final class VariablePageHeightTest extends TestCase
         $html = '<style>html { font-size:5px } @page { size:'.$next.'px 7px; margin:0 }'.$third
             .'@page :first { width:'.$width.'px; height:'.$height.'px }</style>'.$body.'X';
 
-        $this->assertCoverMeasurements($html, $line, $lines, ($twoBreaks ? 4 : 2) * $lines);
+        $this->assertCoverMeasurements($html, [array_fill(0, $lines, $line), ['X']], ($twoBreaks ? 4 : 2) * $lines);
+    }
+
+    #[TestWith([400, 7, ''])]
+    #[TestWith([800, 7, ''])]
+    #[TestWith([800, 5607, '@page :right { height:14px }'])]
+    public function testAnAvoidedParagraphFillsTheCoverWithoutRewrappingEveryCharacter(
+        int $lines,
+        int $height,
+        string $third,
+    ): void {
+        $line = str_repeat('Z', $lines);
+        $html = '<style>html { font-size:5px } @page { size:4px '.$height.'px; margin:0 }'.$third
+            .'@page :first { width:'.(3 * $lines).'px; height:'.(7 * ($lines + 1)).'px }</style>'
+            .'A<div style="break-inside:avoid;break-after:avoid">'.str_repeat($line, $lines).'</div>X';
+
+        $this->assertCoverMeasurements($html, [['A', ...array_fill(0, $lines, $line)], ['X']], 5 * ($lines + 1));
+    }
+
+    #[TestWith(['avoid', 400, 1])]
+    #[TestWith(['auto', 410, 2])]
+    public function testCoverLinesCanMoveWithoutMeasuringTheWholeParagraphAgain(
+        string $inside,
+        int $secondLines,
+        int $moved,
+    ): void {
+        $line = str_repeat('Z', 400);
+        $height = 7 * $secondLines;
+        $named = $height + 14;
+        $html = '<style>html { font-size:5px } @page { size:4px '.$height.'px; margin:0 }'
+            .'@page :first { width:1200px; height:2807px } @page N:left { height:'.$named.'px }</style>'
+            .'A<div style="break-inside:'.$inside.';break-after:avoid">'.str_repeat($line, 400).'</div>'
+            .'X<div style="page:N;height:'.$named.'px">Y</div>';
+
+        $this->assertCoverMeasurements($html, [
+            ['A', ...array_fill(0, 400 - $moved, $line)],
+            array_fill(0, $secondLines, 'Z'),
+            [...array_fill(0, 400 * $moved - $secondLines, 'Z'), 'X'],
+            ['Y'],
+        ], 20 * 400);
+    }
+
+    public function testAnEarlierCoverBreakCanPutANamedSectionOnTheRequiredSide(): void
+    {
+        $this->assertPdfPages('html { font-size:5px } @page { size:4px 14px; margin:0 }'
+            .'@page :first { width:30px } @page N:left { height:42px }',
+            'A<div style="break-inside:avoid;break-after:avoid">ZZZZZZZZZZ</div>X<div style="page:N;height:42px">Y</div>',
+            ['A', 'ZZ', 'ZZ', 'ZZ', 'ZZ', 'ZZ', 'X', 'Y']);
     }
 
     #[TestWith([1204])]
@@ -233,10 +280,10 @@ final class VariablePageHeightTest extends TestCase
             .'<div style="width:50%;margin-right:'.$margin.'px"><div style="padding-left:1200px;break-after:avoid">'
             .str_repeat($line, 400).'</div></div>X';
 
-        $this->assertCoverMeasurements($html, $line, 400, 800);
+        $this->assertCoverMeasurements($html, [array_fill(0, 400, $line), ['X']], 800);
     }
 
-    private function assertCoverMeasurements(string $html, string $line, int $lines, int $limit): void
+    private function assertCoverMeasurements(string $html, array $expected, int $limit): void
     {
         $flow = Flow::read($html, new Paper());
         $document = (new ReflectionProperty($flow, 'document'))->getValue($flow);
@@ -245,9 +292,9 @@ final class VariablePageHeightTest extends TestCase
 
         $pages = iterator_to_array(TextLayout::pages($flow));
 
-        self::assertSame([array_fill(0, $lines, $line), ['X']],
+        self::assertSame($expected,
             array_map(static fn (array $page) => array_column($page, 'text'), $pages));
-        self::assertGreaterThanOrEqual($lines, CoverEndText::$rows);
+        self::assertGreaterThanOrEqual(count($expected[0]), CoverEndText::$rows);
         self::assertLessThanOrEqual($limit, CoverEndText::$rows);
     }
 

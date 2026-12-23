@@ -87,9 +87,8 @@ final class Paginator
                 throw new InvalidArgumentException(self::NO_FIT);
             }
             if ($rewrap) {
-                $continuations = $resume($page, $candidates, $next, $sections, $row);
                 try {
-                    [$cut, $rest] = self::rewrap($page, $candidates, $continuations, $earliestTop);
+                    [$cut, $rest] = $resume($page, $candidates, $next, $sections, $earliestTop);
                 } catch (InvalidArgumentException $error) {
                     $right = $sections?->failureForEnd(0);
                     $left = $sections?->failureForEnd(1);
@@ -97,8 +96,7 @@ final class Paginator
                         throw $error;
                     }
                     // The next section can produce a different layout error on each side.
-                    $opening = $resume($page, $candidates, $next, null, $row, openingOnly: true);
-                    [, $remaining] = self::rewrap($page, $candidates, $opening, $earliestTop);
+                    [, $remaining] = $resume($page, $candidates, $next, null, $earliestTop, openingOnly: true);
                     $failure = iterator_count($remaining) % 2 === 0 ? $right : $left;
                     throw $failure === null ? $error : self::sectionError($failure);
                 }
@@ -164,9 +162,57 @@ final class Paginator
         return $page;
     }
 
-    private static function rewrap(array $page, array $candidates, Generator $continuations, int $earliestTop): array
-    {
+    public static function chooseCoverBreak(
+        array $page,
+        array $candidates,
+        Closure $trials,
+        int $earliestTop,
+        int $firstProgressCut,
+    ): array {
         $limit = array_find_key($page, static fn (Row $row) => $row->error !== null) ?? count($page);
+        $first = min($candidates);
+        $bound = $firstProgressCut;
+        while ($bound > $first) {
+            // An earlier break can put a named section on its required side or move a block that's too wide off the cover.
+            $fallbacks = [];
+            $nextBound = $first;
+            foreach ($candidates as $cut) {
+                if (!self::canFallBack($page, $cut, $limit, $earliestTop)) {
+                    continue;
+                }
+                if ($cut < $bound) {
+                    $nextBound = $cut;
+                    break;
+                }
+                $fallbacks[$cut] = true;
+            }
+            $choice = self::rewrap($page, $candidates, $trials($bound), $earliestTop, $limit, $fallbacks);
+            if ($choice !== null) {
+                return $choice;
+            }
+            if ($bound !== $firstProgressCut) {
+                break;
+            }
+            $bound = $nextBound;
+        }
+
+        return self::rewrap($page, $candidates, $trials(1), $earliestTop, $limit);
+    }
+
+    private static function canFallBack(array $page, int $cut, int $limit, int $earliestTop): bool
+    {
+        return $cut <= $limit && isset($page[$cut])
+            && ($limit < count($page) || $page[$cut]->top >= $earliestTop);
+    }
+
+    private static function rewrap(
+        array $page,
+        array $candidates,
+        Generator $continuations,
+        int $earliestTop,
+        int $limit,
+        ?array $allowedFallbacks = null,
+    ): ?array {
         $minimum = 1;
         // Even the last fallback can carry a deferred width error.
         for (; $continuations->valid(); $continuations->send($fallback[0] ?? $minimum)) {
@@ -189,9 +235,12 @@ final class Paginator
                 $moved = self::progress(array_slice($page, $cut));
                 $rest = $resume(0);
                 if (self::progress($rest->current()) <= $moved) {
-                    if ($limit < count($page) || $page[$cut]->top >= $earliestTop) {
+                    $allowed = $allowedFallbacks === null
+                        ? self::canFallBack($page, $cut, $limit, $earliestTop)
+                        : isset($allowedFallbacks[$cut]);
+                    if ($allowed) {
                         $fallback ??= [$cut, $rest];
-                    } elseif (!isset($fallback)) {
+                    } elseif ($allowedFallbacks === null && !isset($fallback)) {
                         // Requiring more progress at each break can add two sheets.
                         $retry = $resume($moved);
                         if (self::progress($retry->current()) > $moved) {
@@ -212,8 +261,8 @@ final class Paginator
             return [$cut, $rest];
         }
 
-        if (isset($fallback)) {
-            return $fallback;
+        if (isset($fallback) || $allowedFallbacks !== null) {
+            return $fallback ?? null;
         }
         $failure = $continuations->getReturn();
         if (isset($pageLimit) || $failure === SectionFailure::PageLimit) {

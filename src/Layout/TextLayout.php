@@ -254,7 +254,7 @@ final class TextLayout
             // Rewrapping the cover text can change each block's remaining minimum height.
             $sections = $this->planSections();
         }
-        $resume = $this->resumeAfter === 0 ? $this->continuations(...) : null;
+        $resume = $this->resumeAfter === 0 ? $this->rewrap(...) : null;
         $nextPaper = fn (string $name, int $offset): Paper => $this->paperFor($name, $this->sheetIndex + $offset);
         $probe = clone $this;
         $preview = $probe->rows();
@@ -271,24 +271,45 @@ final class TextLayout
         }
     }
 
+    private function rewrap(
+        array $page,
+        array $cuts,
+        Paper $next,
+        ?SectionPlan $sections,
+        int $earliestTop,
+        bool $openingOnly = false,
+    ): array {
+        $trial = count($cuts) > 1;
+        $resume = fn (int $cut) => fn (int $moved) => (new self($this->font, $this->flow, $cut, $openingOnly))
+            ->groups($sections, $trial ? $moved : null);
+        $following = Paginator::followingHeight($this->paperFor(...), $this->pageName, $next);
+        $trials = fn (int $bound) => $this->continuations(
+            $page, $cuts, $next, $sections, $earliestTop, $following, $resume, $bound,
+        );
+        $firstProgressCut = $trial && $following > 0 ? $this->earliestCoverBreak($page, $next, min($cuts)) : 1;
+
+        return Paginator::chooseCoverBreak($page, $cuts, $trials, $earliestTop, $firstProgressCut);
+    }
+
     private function continuations(
         array $page,
         array $cuts,
         Paper $next,
         ?SectionPlan $sections,
-        Row $overflow,
-        bool $openingOnly = false,
+        int $earliestTop,
+        int $following,
+        Closure $resume,
+        int $bound,
     ): Generator {
-        $trial = count($cuts) > 1;
-        $resume = fn (int $cut) => fn (int $moved) => (new self($this->font, $this->flow, $cut, $openingOnly))
-            ->groups($sections, $trial ? $moved : null);
         $preferred = $cuts[0];
-        $minimum = yield $preferred => [$resume($preferred), []];
-        $following = Paginator::followingHeight($this->paperFor(...), $this->pageName, $next);
+        $minimum = $preferred + 1;
+        if ($preferred >= $bound) {
+            $minimum = yield $preferred => [$resume($preferred), []];
+        }
         if ($following === 0) {
             $minimum = $this->earliestCoverBreak($page, $next, $minimum);
         }
-        $remaining = array_filter($cuts, static fn (int $cut) => $cut >= $minimum);
+        $remaining = array_filter($cuts, static fn (int $cut) => $cut >= $minimum && $cut >= $bound);
         if ($remaining === [] || $remaining === [$preferred]) {
             return null;
         }
@@ -297,7 +318,7 @@ final class TextLayout
         $probe = new self($this->font, $this->flow, $first);
         $height = $next->printableHeightPx;
         $capacity = new PageCapacity(PdfWriter::MAX_PAGES - 1, $height, $following, $height);
-        if (count($remaining) === 1) {
+        if ($minimum >= $bound && count($remaining) === 1) {
             yield $first => [$resume($first), []];
             // The paginator resumes here only if it rejects the last cover break.
             $failure = self::skipOpeningRows($probe->rows(), $capacity);
@@ -320,7 +341,6 @@ final class TextLayout
             $measure = SectionPlan::trials((clone $probe)->sections(0), (clone $probe)->sections(1));
         }
         $failureToReport = null;
-        $earliestTop = $overflow->requiredBottom() - $next->printableHeightPx;
         foreach ($remaining as $cut) {
             if ($cut === $preferred || $cut < $minimum) {
                 continue;
