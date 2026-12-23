@@ -70,6 +70,8 @@ final class PageBreakAliasTest extends PaginationTestCase
             self::assertEquals([new Paper(200, 200, 0), new Paper(300, 400, 0)], $pdf->papers);
             preg_match_all('/^stream\n(.*?)endstream$/ms', $pdf->output(), $streams);
             self::assertCount(2, $streams[1]);
+            preg_match_all('/<([0-9a-f]*)> Tj/i', $streams[1][0], $lines);
+            self::assertSame('There should be a 200x200 square on the next page.', hex2bin(implode('', $lines[1])));
             self::assertStringNotContainsString(' re f', $streams[1][0]);
             self::assertStringContainsString("0.000000 0.501961 0.000000 rg\n0.00 150.00 150.00 150.00 re f", $streams[1][1]);
             self::assertStringNotContainsString(' Tj', $streams[1][1]);
