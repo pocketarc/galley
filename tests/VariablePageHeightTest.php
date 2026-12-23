@@ -167,6 +167,60 @@ final class VariablePageHeightTest extends TestCase
             [$text, 'X']);
     }
 
+    #[TestWith([200])]
+    #[TestWith([1600])]
+    public function testTheParagraphFillsTheCoverWhenTheNamedSectionMustStartOnTheRight(int $n): void
+    {
+        $height = 3 * $n;
+        $left = $height / 8;
+        $right = 2 * $height;
+        $text = str_repeat('Z', 3 * $n);
+
+        $this->assertPdfPages('html {font-size:2px} @page {size:12px '.$left.'px;margin:0}'
+            .'@page :right {height:'.$right.'px} @page :first {width:4px;height:'.$height.'px} @page N:left {height:3px}',
+            '<div style="min-height:'.$height.'px;break-after:avoid">'.$text.'</div>'
+            .'<div style="height:'.$left.'px">X</div><div style="page:N;height:6px">Y</div>',
+            [$text, 'X', 'Y']);
+    }
+
+    #[TestWith([200, 0, 200, ['X']])]
+    #[TestWith([1600, 0, 1600, ['X']])]
+    #[TestWith([1600, 2, 1600, ['X']])]
+    #[TestWith([1600, 3, 1599, ['ZZZ', 'X']])]
+    public function testTheSecondSheetNeedsRoomForOneLineFromTheCover(
+        int $n,
+        int $space,
+        int $coverLines,
+        array $second,
+    ): void {
+        $height = 3 * $n;
+        $left = $height / 8;
+        $html = '<style>html {font-size:2px} @page {size:12px '.$left.'px;margin:0}'
+            .'@page :right {height:'.($height / 2).'px} @page :first {width:4px;height:'.$height.'px}'
+            .'@page N:left {height:3px}</style><div style="min-height:'.$height.'px;break-after:avoid">'
+            .str_repeat('Z', 3 * $n).'</div><div style="height:'.($left - $space).'px">X</div>'
+            .'<div style="page:N;height:6px">Y</div>';
+        $flow = Flow::read($html, new Paper());
+        $document = (new ReflectionProperty($flow, 'document'))->getValue($flow);
+        $document->registerNodeClass(Text::class, CountedLayoutText::class);
+        CountedLayoutText::$released = 0;
+
+        $pages = iterator_to_array(TextLayout::pages($flow));
+
+        self::assertSame([array_fill(0, $coverLines, 'ZZZ'), $second, ['Y']],
+            array_map(static fn (array $items) => array_column($items, 'text'), $pages));
+        self::assertGreaterThanOrEqual(3, CountedLayoutText::$released);
+        self::assertLessThanOrEqual(20 * 3, CountedLayoutText::$released);
+    }
+
+    public function testAnEarlierCoverBreakCanMoveTheLastLineWithItsRemainingMinimumHeight(): void
+    {
+        $this->assertPdfPages('@page {size:30px 60px;margin:0} @page :right {height:140px}'
+            .'@page :first {width:10px;height:180px} @page N:left {height:20px}',
+            '<div style="min-height:180px">ABCDEFGHIJKL</div><div style="height:60px">S</div>'
+            .'<div style="page:N;height:40px">X</div>', ['A', 'BCDEFGHIJ', 'KL', 'S', 'X']);
+    }
+
     public function testAMinimumHeightCanSpanSeveralSectionsAndBothSidesOfTheSheet(): void
     {
         $this->assertPdfPages('@page { size:96px 40px; margin:0 } @page B { height:160px }'

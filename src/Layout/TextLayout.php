@@ -216,8 +216,13 @@ final class TextLayout
         }
     }
 
-    private function continuations(array $page, array $cuts, Paper $next, ?SectionPlan $sections): Generator
-    {
+    private function continuations(
+        array $page,
+        array $cuts,
+        Paper $next,
+        ?SectionPlan $sections,
+        Row $overflow,
+    ): Generator {
         $trial = count($cuts) > 1;
         $first = min($cuts);
         $matches = [];
@@ -225,11 +230,18 @@ final class TextLayout
         $errors = [];
         $overLimit = false;
         $limitReached = false;
+        $keepCover = false;
         $following = Paginator::followingHeight($this->paperFor(...), $this->pageName, $next);
         foreach ($cuts as $index => $cut) {
             if ($index === 1) {
                 $probe = new self($this->font, $this->flow, $first);
                 $height = $next->printableHeightPx;
+                // A line too wide for the cover may require an earlier break even when
+                // no cover text fits on the second sheet after rewrapping.
+                $room = $height - ($overflow->minimumBottom - $overflow->top);
+                $keepCover = $room >= 0 && $room < $this->breaker->lineHeight && $overflow->canBreakBefore
+                    && $page[array_key_last($page)]->line !== null
+                    && !array_any($page, static fn (Row $part) => $part->error !== null);
                 $capacity = new PageCapacity(PdfWriter::MAX_PAGES - 1, $height, $following, $height);
                 $rows = (clone $probe)->coverRows($page, $height, $capacity, $sections);
                 $plan = new BreakPlan($rows, $this->breaker->lineHeight, 1, null);
@@ -237,6 +249,9 @@ final class TextLayout
                 if ($openings !== []) {
                     $measure = SectionPlan::trials((clone $probe)->sections(0), (clone $probe)->sections(1));
                 }
+            }
+            if ($keepCover && $cut < count($page) && !isset($errors[$cut])) {
+                continue;
             }
             if (isset($fitsOnSecond[$cut]) && !$sections?->hasCoverMinimum && $sections?->endSide() === 0) {
                 continue;
@@ -320,6 +335,9 @@ final class TextLayout
                 $this->measuringCover = $cut < count($page);
             }
             yield $row;
+            if ($capacity->unavailable && !$sections?->hasCoverMinimum) {
+                break;
+            }
             $rows->next();
             if ($row->error !== null) {
                 // Only the first width error matters for each break. Any earlier break would still put that row on a later sheet.
@@ -390,6 +408,9 @@ final class TextLayout
                     throw new PageLimitExceeded();
                 }
                 yield $row;
+                if ($capacity->unavailable) {
+                    return;
+                }
             }
             $rows->next();
         }

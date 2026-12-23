@@ -89,6 +89,27 @@ final class RowHeights
         return [max($start + 1, $this->rowAt($earliest - 1) + 1), $end];
     }
 
+    public function firstFittingStart(int $height): int
+    {
+        $first = $this->rowAt($this->top($this->count) - $height - 1) + 1;
+        if ($this->minimums === []) {
+            return $first;
+        }
+
+        // At a forced break, a row's minimum height can put its bottom edge below the section's last line.
+        $last = $this->count;
+        while ($first < $last) {
+            $middle = intdiv($first + $last, 2);
+            if ($this->minimumLimit($middle, $this->count, $this->top($middle) + $height) === $this->count) {
+                $last = $middle;
+            } else {
+                $first = $middle + 1;
+            }
+        }
+
+        return $first;
+    }
+
     private function minimumLimit(int $start, int $end, int $bottom): int
     {
         $change = self::upperBound($this->changes, $start - 1);

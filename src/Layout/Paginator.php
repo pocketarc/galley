@@ -89,7 +89,7 @@ final class Paginator
                 throw new InvalidArgumentException(self::NO_FIT);
             }
             if ($rewrap) {
-                $continuations = $resume($page, $candidates, $next, $sections);
+                $continuations = $resume($page, $candidates, $next, $sections, $row);
                 [$cut, $rest] = self::rewrap($page, $candidates, $continuations, $earliestTop);
                 yield array_slice($page, 0, $cut);
                 // On PHP 8.5, yield from can skip the current page if the generator has already started.

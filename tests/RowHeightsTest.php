@@ -49,6 +49,20 @@ final class RowHeightsTest extends TestCase
         }
     }
 
+    public function testTheFirstFittingStartAccountsForAMinimumBeyondTheLastLine(): void
+    {
+        $base = new RowHeights(6, 20, [3 => 10], [2 => 100]);
+        $trial = $base->withExtra([1 => -10, 4 => 10]);
+
+        self::assertSame(2, $base->firstFittingStart(110));
+        self::assertSame(1, $trial->firstFittingStart(110));
+        self::assertSame(2, $trial->firstFittingStart(100));
+        self::assertSame(3, $trial->firstFittingStart(99));
+        self::assertSame(4, $trial->firstFittingStart(50));
+        self::assertSame(6, $trial->firstFittingStart(19));
+        self::assertSame(0, $trial->firstFittingStart(130));
+    }
+
     public function testOverlappingMinimumHeightsApplyOnlyFromTheStartOfThePage(): void
     {
         $heights = new RowHeights(7, 20, [0 => 10, 3 => 12], [1 => 75, 2 => 32, 4 => 50]);

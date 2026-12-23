@@ -114,6 +114,29 @@ final class BreakPlanTest extends TestCase
         self::assertLessThan(64 * 1024, $allocated);
     }
 
+    #[TestWith([2048, 0, false])]
+    #[TestWith([4096, 0, false])]
+    #[TestWith([4096, 1, true])]
+    public function testOnlyTheEarliestBreakCanLeaveEnoughTextToEndOnTheShorterSide(
+        int $lines,
+        int $shortfall,
+        bool $expected,
+    ): void {
+        $short = intdiv(3 * $lines, 2);
+        $tall = 3 * ($lines - 1) + 6 + $short - $shortfall;
+        $rows = $this->rows([12], [$short], array_fill(0, $lines, 3));
+        $plan = new BreakPlan($rows, 3, 1, null);
+
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $fits = $plan->canStartAt(0, $short, $tall, [$lines => -6], 1);
+        $allocated = memory_get_peak_usage() - $before;
+
+        self::assertSame($expected, $fits);
+        self::assertLessThan(64 * 1024, $allocated);
+        self::assertTrue($plan->canStartAt(0, $short, $tall, [$lines => -6], 0));
+    }
+
     public function testAdjustmentsInTheSameGroupCanFitExactlyOnTheTallerSheet(): void
     {
         $plan = new BreakPlan($this->rows([2, 13], [3], [3]), 3, 0, null);

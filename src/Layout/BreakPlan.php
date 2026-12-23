@@ -249,6 +249,13 @@ final class BreakPlan
         while (true) {
             $next = 1 - $current;
             $fits = false;
+            // Once the remaining rows fit on the next sheet, later breaks can't change
+            // which side the section ends on. Only the exhaustive search can skip them.
+            // The first pass must stop at the first zero-penalty break.
+            if ($alternatives && $current === $endSide && $last < $this->count) {
+                $limit ??= $this->heights->firstFittingStart($heights[$next]) - 1;
+                $last = min($last, $limit);
+            }
             $cache = $this->cacheFor($last);
             $previousCut = &$cache->previousCuts[$end][$mode];
             // A shortcut from another trial can skip a newly possible page break at an adjusted row.
