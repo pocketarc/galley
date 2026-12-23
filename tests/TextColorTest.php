@@ -7,6 +7,8 @@ namespace PocketArc\Galley\Tests;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
 
 final class TextColorTest extends TestCase
@@ -73,6 +75,22 @@ final class TextColorTest extends TestCase
                 ['0.400000 0.400000 0.400000', 'Copy 2'],
             ],
         ], $this->coloredText($pdf));
+    }
+
+    public function testFirstPageColorDoesNotTriggerSectionPlanning(): void
+    {
+        $flow = static fn (string $rules) => Flow::read('<style>p { min-height: 20px; break-before: page }'
+            .$rules.'</style><p>A</p><p>B</p>', new Paper());
+        $color = '@page :first { color: red }';
+        $colored = $flow($color);
+        self::assertFalse($colored->needsSectionPlan());
+        self::assertSame($colored->paper, $colored->paperFor('', 1));
+
+        $header = $flow($color.'@page :first { counter-reset: page 7; @top-left { content: counter(page) } }');
+        self::assertFalse($header->needsSectionPlan());
+        self::assertSame('ff0000', $header->marginsFor('', 0)['boxes']['top-left']['color']);
+        self::assertTrue($flow('@page :first { color: red; width: 200px }')->needsSectionPlan());
+        self::assertTrue($flow($color.'@page :left { margin-top: 1px }')->needsSectionPlan());
     }
 
     public function testPageAndMarginBoxColorsCascadeIndependently(): void

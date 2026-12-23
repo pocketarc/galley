@@ -66,8 +66,8 @@ final class Stylesheet
 
     public function needsSectionPlan(): bool
     {
-        $sides = array_any($this->pageRules, static fn (array $rules) => isset($rules['left']) || isset($rules['right']));
-        $cover = array_any($this->pageRules, static fn (array $rules) => isset($rules['first']));
+        $sides = $this->hasPaperRule('left') || $this->hasPaperRule('right');
+        $cover = $this->hasPaperRule('first');
         if (!$sides && !$cover) {
             return false;
         }
@@ -107,6 +107,22 @@ final class Stylesheet
         return false;
     }
 
+    private function hasPaperRule(string $kind): bool
+    {
+        foreach ($this->pageRules as $rules) {
+            if (isset($rules[$kind]) && array_any(array_keys($rules[$kind]), self::affectsPaper(...))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function affectsPaper(string $property): bool
+    {
+        return in_array($property, ['size', 'width', 'height'], true) || str_starts_with($property, 'margin-');
+    }
+
     private static function side(int $index): string
     {
         return $index % 2 === 0 ? 'right' : 'left';
@@ -137,7 +153,7 @@ final class Stylesheet
         $firstOnly = false;
         $bySide = false;
         foreach ($style as $property => [[, $byName, $firstCount, $sideCount]]) {
-            if ($property[0] === '@' || $property === 'color' || str_starts_with($property, 'counter-')) {
+            if (!self::affectsPaper($property)) {
                 continue;
             }
             $named = $named || $byName;
