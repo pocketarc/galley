@@ -138,8 +138,16 @@ final class Paginator
     {
         $limit = array_find_key($page, static fn (Row $row) => $row->error !== null) ?? count($page);
         $minimum = 1;
-        foreach ($continuations as $cut => $resume) {
+        foreach ($continuations as $cut => [$resume, $errors]) {
+            if (isset($fallback, $errors[$fallback[0]])) {
+                $deferredError ??= $errors[$fallback[0]];
+                unset($fallback);
+            }
             if ($cut > $limit || $cut < $minimum) {
+                continue;
+            }
+            if (isset($errors[$cut])) {
+                $deferredError ??= $errors[$cut];
                 continue;
             }
             try {
@@ -177,6 +185,9 @@ final class Paginator
             throw $pageLimit ?? new PageLimitExceeded();
         }
         self::validated(array_slice($page, 0, max($candidates)));
+        if (isset($deferredError)) {
+            throw new InvalidArgumentException($deferredError);
+        }
         throw $firstError ?? new InvalidArgumentException(self::NO_FIT);
     }
 

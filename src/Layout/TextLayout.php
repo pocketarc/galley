@@ -222,6 +222,7 @@ final class TextLayout
         $first = min($cuts);
         $matches = [];
         $fitsOnSecond = [];
+        $errors = [];
         $overLimit = false;
         $limitReached = false;
         $following = Paginator::followingHeight($this->paperFor(...), $this->pageName, $next);
@@ -232,7 +233,7 @@ final class TextLayout
                 $capacity = new PageCapacity(PdfWriter::MAX_PAGES - 1, $height, $following, $height);
                 $rows = (clone $probe)->coverRows($page, $height, $capacity, $sections);
                 $plan = new BreakPlan($rows, $this->breaker->lineHeight, 1, null);
-                [$matches, $fitsOnSecond, $overLimit, $openings] = $rows->getReturn();
+                [$matches, $fitsOnSecond, $overLimit, $openings, $errors] = $rows->getReturn();
                 if ($openings !== []) {
                     $measure = SectionPlan::trials((clone $probe)->sections(0), (clone $probe)->sections(1));
                 }
@@ -262,8 +263,9 @@ final class TextLayout
                     continue;
                 }
             }
-            yield $cut => fn (int $moved) => (new self($this->font, $this->flow, $cut))
+            $resume = fn (int $moved) => (new self($this->font, $this->flow, $cut))
                 ->groups($sections, $trial ? $moved : null);
+            yield $cut => [$resume, $errors];
         }
 
         return $overLimit || $limitReached;
@@ -283,14 +285,15 @@ final class TextLayout
             || array_any($page, static fn (Row $row) => $row->minimumBottom > $start);
         $boundaries = [0 => $cut];
         $positions = [0 => $start];
-        foreach ($this->rows() as $index => $row) {
-            if ($row === PageBreak::Forced) {
-                break;
-            }
+        $errors = [];
+        $unchecked = $cut;
+        $rows = $this->rows();
+        while (($row = $rows->current()) instanceof Row) {
+            $index = $rows->key();
             // Text may still fit with different wrapping even if every matching
             // cover break falls before the remaining rows.
             if ($cut === count($page) && !$capacity->accepts($row)) {
-                return [$matches, [], true, []];
+                return [$matches, [], true, [], $errors];
             }
             // Equal row counts can hide different split points within a word.
             $rewrapped += $row->progress();
@@ -317,6 +320,13 @@ final class TextLayout
                 $this->measuringCover = $cut < count($page);
             }
             yield $row;
+            $rows->next();
+            if ($row->error !== null) {
+                // Only the first width error matters for each break. Any earlier break would still put that row on a later sheet.
+                while ($unchecked <= $previousCut) {
+                    $errors[$unchecked++] = $row->error;
+                }
+            }
         }
 
         $this->adjustCoverMinimums($page, $matches, $boundaries, $positions);
@@ -337,7 +347,7 @@ final class TextLayout
             }
         }
 
-        return [$matches, $fitsOnSecond, false, $openings];
+        return [$matches, $fitsOnSecond, false, $openings, $errors];
     }
 
     private function adjustCoverMinimums(array $page, array &$matches, array $boundaries, array $positions): void

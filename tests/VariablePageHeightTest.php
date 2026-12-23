@@ -33,6 +33,20 @@ final class VariablePageHeightTest extends TestCase
             .'@page :first { width:48px }', $body, $expected);
     }
 
+    public function testAWideBlockStaysOnTheCoverWhenAHalfWidthBlockMovesToTheNextPage(): void
+    {
+        $this->assertPdfPages('@page { size:48px 40px; margin:0 } @page :first { size:97px 100px }',
+            'A<br>B<div style="width:97px;break-after:avoid">C</div>'
+            .'<div style="width:50%">D<br>E<br>F</div>', ['ABC', 'DE', 'F']);
+    }
+
+    public function testAnEarlyFallbackCannotLeaveAWideBlockOnTheThirdPage(): void
+    {
+        $this->assertPdfPages('@page { size:48px 40px; margin:0 } @page :first { size:97px 120px }',
+            'A<div style="break-inside:avoid">B<br>C<div style="width:97px;break-after:avoid">D</div>'
+            .'<div style="width:50%">E<br>F<br>G</div></div>', ['ABCD', 'EF', 'G']);
+    }
+
     #[TestWith(['A<p style="break-after:avoid">H</p>B', ['AH', 'B']])]
     #[TestWith(['A<p style="width:96px;break-before:avoid;break-after:avoid">H</p>B', ['A', 'H', 'B']])]
     public function testHeadingBreaksWhenTheNextSheetCanOnlyFitOneLine(string $body, array $expected): void
@@ -284,6 +298,42 @@ final class VariablePageHeightTest extends TestCase
         ], array_map(static fn (array $items) => array_column($items, 'text'), $pages));
         self::assertGreaterThanOrEqual(2, CountedLayoutText::$released);
         self::assertLessThanOrEqual(20 * 2, CountedLayoutText::$released);
+    }
+
+    #[TestWith(['@page { size:48px 40px; margin:0 } @page :first { size:96px 60px }',
+        'A<br>B<br>C<div style="break-before:avoid;width:96px;height:40px">Y</div>'])]
+    #[TestWith(['@page { size:48px 60px; margin:0 } @page :right { height:40px } @page :first { width:96px }',
+        'A<br>B<br>C<br>D<br>E<div style="width:96px;height:60px">Y</div>'])]
+    public function testTheWidthErrorSurvivesWhenAnotherCoverBreakFailsOnHeight(string $rules, string $body): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The block must fit within the available width');
+
+        $this->pages($body, pageRules: $rules);
+    }
+
+    #[TestWith([200, '<div style="width:8px;break-after:avoid">Y</div>'])]
+    #[TestWith([800, '<div style="width:8px;break-after:avoid">Y</div>'])]
+    #[TestWith([800, '<div style="break-after:avoid">Y<div style="width:8px"></div></div>'])]
+    public function testCoverCutsNeedFewPassesWhenABlockIsTooWideForTheNextSheet(int $n, string $block): void
+    {
+        $height = 3 * $n;
+        $html = '<style>html { font-size:2px } @page { size:4px '.$height.'px; margin:0 }'
+            .'@page :first { width:8px }</style>'
+            .str_repeat('Z', ($n - 1) * 6).$block.'X';
+        $flow = Flow::read($html, new Paper());
+        $document = (new ReflectionProperty($flow, 'document'))->getValue($flow);
+        $document->registerNodeClass(Text::class, CountedLayoutText::class);
+        CountedLayoutText::$released = 0;
+
+        $pages = iterator_to_array(TextLayout::pages($flow));
+
+        self::assertSame([
+            [...array_fill(0, $n - 1, 'ZZZZZZ'), 'Y'],
+            ['X'],
+        ], array_map(static fn (array $items) => array_column($items, 'text'), $pages));
+        self::assertGreaterThanOrEqual(3, CountedLayoutText::$released);
+        self::assertLessThanOrEqual(20 * 3, CountedLayoutText::$released);
     }
 
     #[TestWith([100, 61, 30])]
