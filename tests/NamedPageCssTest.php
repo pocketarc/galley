@@ -26,7 +26,7 @@ final class NamedPageCssTest extends TestCase
             '#reset' => null, '#custom' => '--Part'] as $selector => $name) {
             $element = $document->querySelector($selector);
             self::assertSame($name, $styles->pageName($element));
-            self::assertSame(['page' => $name], $styles->properties($element, new Paper()));
+            self::assertSame(['page' => $name, 'color' => '000000'], $styles->properties($element, new Paper()));
         }
         self::assertNull($styles->pageName($document->querySelector('head')));
     }
@@ -246,7 +246,8 @@ final class NamedPageCssTest extends TestCase
         $element = $document->querySelector('p');
         self::assertSame('Wide', $styles->pageName($element));
         $paper = $styles->paperFor('Wide', 0);
-        self::assertSame(['page' => 'Wide', 'height' => 2, 'width' => 20, 'border' => [4, 'ff0000']],
+        self::assertSame(['page' => 'Wide', 'height' => 2, 'width' => 20, 'border' => [4, 'ff0000'],
+            'color' => '000000'],
             $styles->properties($element, $paper));
         self::assertSame([1, 'ff0000'], $styles->properties($element, new Paper(100, 100, 0))['border']);
     }

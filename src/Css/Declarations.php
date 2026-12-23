@@ -36,7 +36,12 @@ final class Declarations
             if ($name !== 'page' && !str_starts_with($name, 'counter-')) {
                 $value = strtolower($value);
             }
-            $properties = $page ? self::page($name, $value) : self::element($name, $value);
+            if ($name === 'color') {
+                $color = Color::parse($value);
+                $properties = $color === null ? [] : [$name => $color];
+            } else {
+                $properties = $page ? self::page($name, $value) : self::element($name, $value);
+            }
             if ($properties === []) {
                 throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}.");
             }
@@ -138,6 +143,9 @@ final class Declarations
         foreach (self::split($css) as [$name, $value, $important]) {
             if ($name === 'content') {
                 $value = MarginContent::parse($value, $strings);
+            } elseif ($name === 'color') {
+                $value = Color::parse($value)
+                    ?? throw new InvalidArgumentException('Galley does not support this declaration in a page margin box.');
             } else {
                 $value = strtolower($value);
                 $allowed = match ($name) {
@@ -197,6 +205,9 @@ final class Declarations
         }
         if ($name === 'border') {
             $parts = preg_split('/\s+|(?=#)/', $value, flags: PREG_SPLIT_NO_EMPTY);
+            if (count($parts) === 2) {
+                $parts[] = Color::CURRENT;
+            }
             if (count($parts) !== 3 || !in_array('solid', $parts, true)) {
                 return [];
             }

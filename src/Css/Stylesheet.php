@@ -13,6 +13,7 @@ use SplObjectStorage;
 final class Stylesheet
 {
     public readonly int $fontSizePx;
+    public readonly string $rootColor;
     public private(set) bool $needsPageNumbers = false;
     private array $pageRules = [];
     private array $papers = [];
@@ -32,6 +33,7 @@ final class Stylesheet
         $root = $document->documentElement;
         $style = $root === null ? [] : ($this->styles[$root] ?? []);
         $this->fontSizePx = $style['font-size'][1] ?? Length::INITIAL_FONT_SIZE;
+        $this->rootColor = Color::resolve($style['color'][1] ?? null, Color::BLACK);
     }
 
     public function paperFor(string $name, int $index): Paper
@@ -135,7 +137,7 @@ final class Stylesheet
         $firstOnly = false;
         $bySide = false;
         foreach ($style as $property => [[, $byName, $firstCount, $sideCount]]) {
-            if ($property[0] === '@' || str_starts_with($property, 'counter-')) {
+            if ($property[0] === '@' || $property === 'color' || str_starts_with($property, 'counter-')) {
                 continue;
             }
             $named = $named || $byName;
@@ -151,6 +153,7 @@ final class Stylesheet
     public function marginsFor(string $name, int $index): array
     {
         [, , $rules] = $this->pageStyle($name, $index);
+        $pageColor = Color::resolve($rules['color'][1] ?? null, $this->rootColor);
         $boxes = [];
         foreach ($rules as $property => [, $value]) {
             if ($property[0] === '@') {
@@ -165,6 +168,7 @@ final class Stylesheet
             }
             $boxes[$box]['text-align'] ??= explode('-', $box)[1];
             $boxes[$box]['vertical-align'] ??= 'middle';
+            $boxes[$box]['color'] = Color::resolve($style['color'] ?? null, $pageColor);
         }
 
         return [
@@ -227,7 +231,7 @@ final class Stylesheet
         return false;
     }
 
-    public function properties(Element $element, Paper $paper): array
+    public function properties(Element $element, Paper $paper, string $parentColor = Color::BLACK): array
     {
         $properties = [];
         foreach ($this->styles[$element] ?? [] as $name => [, $value]) {
@@ -237,6 +241,13 @@ final class Stylesheet
                 $value[0] = $value[0]->resolve($this->fontSizePx, paper: $paper);
             }
             $properties[$name] = $value;
+        }
+        $properties['color'] = Color::resolve($properties['color'] ?? null, $parentColor);
+        if (($properties['background-color'] ?? null) === Color::CURRENT) {
+            $properties['background-color'] = $properties['color'];
+        }
+        if (($properties['border'][1] ?? null) === Color::CURRENT) {
+            $properties['border'][1] = $properties['color'];
         }
 
         return $properties;
@@ -435,7 +446,7 @@ final class Stylesheet
         $tag = $element->localName;
         foreach ($declarations as [$property]) {
             $supported = match ($property) {
-                'page' => in_array($tag, ['html', 'body', 'p', 'div'], true),
+                'page', 'color' => in_array($tag, ['html', 'body', 'p', 'div'], true),
                 'print-color-adjust', 'font-size' => $tag === 'html',
                 'border' => $tag === 'p' || $tag === 'div',
                 default => in_array($tag, ['body', 'p', 'div'], true),

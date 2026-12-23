@@ -43,7 +43,7 @@ final readonly class Flow implements IteratorAggregate
             $name = self::firstPageName($body, $styles, $name) ?? $name;
         }
         $first = $styles->paperFor($name, 0);
-        $background = $body === null ? null : ($styles->properties($body, $first)['background-color'] ?? null);
+        $background = $body === null ? null : ($styles->properties($body, $first, $styles->rootColor)['background-color'] ?? null);
 
         return new self($document, $styles, $first, $name, $styles->fontSizePx,
             $root?->getAttribute('lang'), $document->title, $background);
@@ -104,10 +104,10 @@ final readonly class Flow implements IteratorAggregate
 
     public function getIterator(): Generator
     {
-        yield from $this->children($this->document);
+        yield from $this->children($this->document, '', $this->styles->rootColor);
     }
 
-    private function children(HTMLDocument|Element $parent, string $name = ''): Generator
+    private function children(HTMLDocument|Element $parent, string $name, string $color): Generator
     {
         foreach ($parent->childNodes as $node) {
             if ($node instanceof Text) {
@@ -125,7 +125,7 @@ final readonly class Flow implements IteratorAggregate
 
             $tag = $node->localName;
             if (in_array($tag, ['body', 'p', 'div'], true)) {
-                $style = $this->styles->properties($node, $this->paper);
+                $style = $this->styles->properties($node, $this->paper, $color);
                 if ($this->ignoreAvoidance) {
                     $style = array_filter($style, static fn ($value) => $value !== PageBreak::Avoid);
                 }
@@ -133,11 +133,11 @@ final readonly class Flow implements IteratorAggregate
                 if ($tag === 'body') {
                     unset($style['background-color']);
                 }
-                yield new Block($style, $this->children($node, $pageName), $pageName);
+                yield new Block($style, $this->children($node, $pageName, $style['color']), $pageName);
             } elseif ($tag === 'br') {
                 yield BreakType::Line;
             } elseif (in_array($tag, ['html', 'head', 'span'], true)) {
-                yield from $this->children($node, $this->styles->pageName($node) ?? $name);
+                yield from $this->children($node, $this->styles->pageName($node) ?? $name, $color);
             } elseif ($tag === 'link' && in_array($node->getAttribute('rel'), ['match', 'mismatch', 'author', 'help'], true)) {
                 continue;
             } elseif (!in_array($tag, ['title', 'meta', 'style'], true)) {
