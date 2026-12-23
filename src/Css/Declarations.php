@@ -8,12 +8,6 @@ use InvalidArgumentException;
 
 final class Declarations
 {
-    private const array COLORS = [
-        'black' => '000000', 'white' => 'ffffff', 'red' => 'ff0000',
-        'green' => '008000', 'blue' => '0000ff', 'yellow' => 'ffff00',
-        'cyan' => '00ffff', 'pink' => 'ffc0cb',
-    ];
-
     private const array PAPER_SIZES = [
         'letter' => ['8.5in', '11in'],
         'legal' => ['8.5in', '14in'],
@@ -197,7 +191,7 @@ final class Declarations
             return $size === null || $size === 0 ? [] : [$name => $size];
         }
         if ($name === 'background' || $name === 'background-color') {
-            $color = self::color($value);
+            $color = Color::parse($value);
 
             return $color === null ? [] : ['background-color' => $color];
         }
@@ -209,10 +203,15 @@ final class Declarations
             $width = $color = null;
             foreach ($parts as $part) {
                 $width ??= Length::parse($part, viewport: true);
-                $color ??= self::color($part);
+                $color ??= Color::parse($part);
             }
 
             return $width === null || $color === null ? [] : ['border' => [$width, $color]];
+        }
+        if ($name === 'margin-top' || $name === 'margin-bottom') {
+            $margin = Length::parse($value, viewport: true);
+
+            return $margin?->isZero() ? [$name => $margin] : [];
         }
         if ($name === 'margin' || $name === 'padding') {
             $sides = preg_split('/\s+/', $value);
@@ -230,10 +229,5 @@ final class Declarations
         $length = Length::parse($value, percentage: $name === 'width', viewport: true);
 
         return in_array($name, $dimensions, true) && $length !== null ? [$name => $length] : [];
-    }
-
-    private static function color(string $value): ?string
-    {
-        return preg_match('/\A#([0-9a-f]{6})\z/', $value, $hex) ? $hex[1] : self::COLORS[$value] ?? null;
     }
 }
