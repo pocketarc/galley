@@ -196,6 +196,43 @@ final class VariablePageHeightTest extends TestCase
         self::assertLessThanOrEqual(40, CountedLayoutText::$released);
     }
 
+    #[TestWith([200, false])]
+    #[TestWith([400, false])]
+    #[TestWith([400, true])]
+    public function testGalleyRemeasuresOnlyTextThatCanLeaveTheCover(int $lines, bool $twoBreaks): void
+    {
+        $width = 3 * $lines;
+        $height = 7 * $lines;
+        $line = str_repeat('Z', $lines);
+        $body = $twoBreaks
+            ? str_repeat($line, $lines - 2).'<div style="break-inside:avoid;break-after:avoid">'.$line.$line.'</div>'
+            : '<div style="break-after:avoid">'.str_repeat($line, $lines).'</div>';
+        $html = '<style>html { font-size:5px } @page { size:4px 7px; margin:0 }'
+            .'@page :first { size:'.$width.'px '.$height.'px }</style>'.$body.'X';
+        $flow = Flow::read($html, new Paper());
+        $document = (new ReflectionProperty($flow, 'document'))->getValue($flow);
+        $document->registerNodeClass(Text::class, CoverEndText::class);
+        CoverEndText::$rows = 0;
+
+        $pages = iterator_to_array(TextLayout::pages($flow));
+
+        self::assertSame([array_fill(0, $lines, $line), ['X']],
+            array_map(static fn (array $page) => array_column($page, 'text'), $pages));
+        self::assertGreaterThanOrEqual($lines, CoverEndText::$rows);
+        self::assertLessThanOrEqual(($twoBreaks ? 4 : 2) * $lines, CoverEndText::$rows);
+    }
+
+    public function testGalleyReportsTheFixedHeightErrorWhenTheLastCoverBreakFails(): void
+    {
+        $html = '<style>html { font-size:4px } @page { size:6px 10px; margin:0 }'
+            .'@page :first { size:5px 20px } @page :right { height:20px }</style>'
+            .'ABCDEFGH<div style="width:5px;height:10px;break-before:avoid">ABCDE</div>';
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("The content exceeds the block's fixed height.");
+        Pdf::html($html);
+    }
+
     public function testRewrappedLineCountsPreserveTheWidthErrorBeforeAnUnavailableThirdSheet(): void
     {
         $html = '<style>html { font-size:4px } @page { size:12px 55px; margin:0 }'
@@ -1025,5 +1062,24 @@ final class CountedLayoutText extends Text
     public function __destruct()
     {
         ++self::$released;
+    }
+}
+
+final class CoverEndText extends Text
+{
+    public static int $rows = 0;
+
+    public function __destruct()
+    {
+        if ($this->data !== 'X') {
+            return;
+        }
+        foreach (debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT | DEBUG_BACKTRACE_IGNORE_ARGS) as $frame) {
+            $layout = $frame['object'] ?? null;
+            if ($layout instanceof TextLayout) {
+                self::$rows += (new ReflectionProperty($layout, 'rowCount'))->getValue($layout);
+                return;
+            }
+        }
     }
 }

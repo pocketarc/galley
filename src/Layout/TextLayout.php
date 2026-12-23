@@ -101,8 +101,8 @@ final class TextLayout
                 return;
             }
             $height = $second->printableHeightPx;
-            self::skipOpeningRows($rows, new PageCapacity(PdfWriter::MAX_PAGES - 1, $height, $following, $height));
-            if ($rows->current() instanceof Row) {
+            $capacity = new PageCapacity(PdfWriter::MAX_PAGES - 1, $height, $following, $height);
+            if (self::skipOpeningRows($rows, $capacity) !== null) {
                 yield [];
                 return;
             }
@@ -176,11 +176,16 @@ final class TextLayout
         };
     }
 
-    private static function skipOpeningRows(Generator $rows, PageCapacity $capacity): void
+    private static function skipOpeningRows(Generator $rows, PageCapacity $capacity): SectionFailure|string|null
     {
-        while (($row = $rows->current()) instanceof Row && $capacity->add($row) === null) {
+        while (($row = $rows->current()) instanceof Row) {
+            if (($failure = $capacity->add($row)) !== null) {
+                return $failure;
+            }
             $rows->next();
         }
+
+        return null;
     }
 
     private static function sectionResult(
@@ -275,38 +280,52 @@ final class TextLayout
         bool $openingOnly = false,
     ): Generator {
         $trial = count($cuts) > 1;
-        $first = min($cuts);
-        $matches = [];
-        $fitsOnSecond = [];
-        $errors = [];
-        $limitReached = false;
+        $resume = fn (int $cut) => fn (int $moved) => (new self($this->font, $this->flow, $cut, $openingOnly))
+            ->groups($sections, $trial ? $moved : null);
+        $preferred = $cuts[0];
+        $minimum = yield $preferred => [$resume($preferred), []];
+        $remaining = array_filter($cuts, static fn (int $cut) => $cut >= $minimum);
+        if ($remaining === [] || $remaining === [$preferred]) {
+            return null;
+        }
+
+        $first = min($remaining);
+        $probe = new self($this->font, $this->flow, $first);
+        $height = $next->printableHeightPx;
+        $following = Paginator::followingHeight($this->paperFor(...), $this->pageName, $next);
+        $capacity = new PageCapacity(PdfWriter::MAX_PAGES - 1, $height, $following, $height);
+        if (count($remaining) === 1) {
+            yield $first => [$resume($first), []];
+            // The paginator resumes here only if it rejects the last cover break.
+            $failure = self::skipOpeningRows($probe->rows(), $capacity);
+            return is_string($failure) ? $failure : null;
+        }
+
+        $rows = (clone $probe)->coverRows($page, $height, $capacity, $sections);
+        $plan = new BreakPlan($rows, $this->breaker->lineHeight, 1, null);
+        [$matches, $fitsOnSecond, $openings, $errors, $starts] = $rows->getReturn();
         $minimumBreak = 0;
         $runStart = count($page);
+        if (isset($matches[count($page)]) && !array_any($page, static fn (Row $part) => $part->error !== null)) {
+            $minimumBreak = array_key_first($matches[count($page)]) + 1;
+            // A <br> starts a new line within the same PDF paragraph.
+            while ($runStart > $first && $page[$runStart - 1]->softWrapAfter) {
+                --$runStart;
+            }
+        }
+        if ($openings !== []) {
+            $measure = SectionPlan::trials((clone $probe)->sections(0), (clone $probe)->sections(1));
+        }
+        $failureToReport = null;
         $earliestTop = $overflow->requiredBottom() - $next->printableHeightPx;
-        $following = Paginator::followingHeight($this->paperFor(...), $this->pageName, $next);
-        foreach ($cuts as $index => $cut) {
-            if ($index === 1) {
-                $probe = new self($this->font, $this->flow, $first);
-                $height = $next->printableHeightPx;
-                $capacity = new PageCapacity(PdfWriter::MAX_PAGES - 1, $height, $following, $height);
-                $rows = (clone $probe)->coverRows($page, $height, $capacity, $sections);
-                $plan = new BreakPlan($rows, $this->breaker->lineHeight, 1, null);
-                [$matches, $fitsOnSecond, $openings, $errors, $starts] = $rows->getReturn();
-                if (isset($matches[count($page)]) && !array_any($page, static fn (Row $part) => $part->error !== null)) {
-                    $minimumBreak = array_key_first($matches[count($page)]) + 1;
-                    // A <br> starts a new line within the same PDF paragraph.
-                    while ($runStart > $first && $page[$runStart - 1]->softWrapAfter) {
-                        --$runStart;
-                    }
-                }
-                if ($openings !== []) {
-                    $measure = SectionPlan::trials((clone $probe)->sections(0), (clone $probe)->sections(1));
-                }
+        foreach ($remaining as $cut) {
+            if ($cut === $preferred || $cut < $minimum) {
+                continue;
             }
             if (isset($fitsOnSecond[$cut]) && !$sections?->hasCoverMinimum && $sections?->endSide() === 0) {
                 continue;
             }
-            if (isset($plan, $matches[$cut])) {
+            if (isset($matches[$cut])) {
                 $possible = false;
                 $required = isset($page[$cut]) && $page[$cut]->top < $earliestTop && !isset($errors[$cut])
                     ? $minimumBreak : 0;
@@ -327,7 +346,7 @@ final class TextLayout
                     if ($plan->canStartAt($row, $next->printableHeightPx, $following, $extra, $endSide, $required,
                         insideLine: $row === $split)) {
                         if ($failure === SectionFailure::PageLimit) {
-                            $limitReached = true;
+                            $failureToReport = $failure;
                             continue;
                         }
                         $possible = true;
@@ -338,12 +357,10 @@ final class TextLayout
                     continue;
                 }
             }
-            $resume = fn (int $moved) => (new self($this->font, $this->flow, $cut, $openingOnly))
-                ->groups($sections, $trial ? $moved : null);
-            yield $cut => [$resume, $errors];
+            $minimum = yield $cut => [$resume($cut), $errors];
         }
 
-        return $limitReached;
+        return $failureToReport;
     }
 
     private function coverRows(array $page, int $height, PageCapacity $capacity, ?SectionPlan $sections): Generator

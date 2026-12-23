@@ -168,7 +168,10 @@ final class Paginator
     {
         $limit = array_find_key($page, static fn (Row $row) => $row->error !== null) ?? count($page);
         $minimum = 1;
-        foreach ($continuations as $cut => [$resume, $errors]) {
+        // Even the last fallback can carry a deferred width error.
+        for (; $continuations->valid(); $continuations->send($fallback[0] ?? $minimum)) {
+            $cut = $continuations->key();
+            [$resume, $errors] = $continuations->current();
             if (isset($fallback, $errors[$fallback[0]])) {
                 $deferredError ??= $errors[$fallback[0]];
                 unset($fallback);
@@ -195,6 +198,7 @@ final class Paginator
                             $fallback = [$cut, $retry];
                         }
                     }
+                    // An earlier break would move even more cover text onto the second sheet.
                     $minimum = $cut + 1;
                     continue;
                 }
@@ -211,12 +215,13 @@ final class Paginator
         if (isset($fallback)) {
             return $fallback;
         }
-        if (isset($pageLimit) || $continuations->getReturn()) {
+        $failure = $continuations->getReturn();
+        if (isset($pageLimit) || $failure === SectionFailure::PageLimit) {
             throw $pageLimit ?? new PageLimitExceeded();
         }
         self::validated(array_slice($page, 0, max($candidates)));
-        if (isset($deferredError)) {
-            throw new InvalidArgumentException($deferredError);
+        if (isset($deferredError) || $failure !== null) {
+            throw self::sectionError($deferredError ?? $failure);
         }
         throw $firstError ?? new InvalidArgumentException(self::NO_FIT);
     }
