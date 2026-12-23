@@ -9,6 +9,7 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Css\PageBreak;
+use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\PageCapacity;
 use PocketArc\Galley\Layout\Row;
@@ -17,6 +18,7 @@ use PocketArc\Galley\Layout\TextLayout;
 use PocketArc\Galley\PageLimitExceeded;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
+use ReflectionClass;
 use ReflectionProperty;
 
 final class PageCapacityTest extends TestCase
@@ -80,6 +82,36 @@ final class PageCapacityTest extends TestCase
         } finally {
             self::assertSame(['A', 'BCDE', 'F'], array_keys(MeasuredRowText::$rows));
         }
+    }
+
+    public function testTheRejectedSideReachesTheNextSectionWithoutWrappingTheRestOfTheParagraph(): void
+    {
+        $text = str_repeat('Z', 500_000);
+        $flow = Flow::read('<style>@page { size:19000px 6000px; margin:0 } @page N:right { width:10px; height:20px }</style>'
+            .'A<div style="page:N">'.$text.'</div><div style="page:Last">B</div>', new Paper());
+        $type = new ReflectionClass(TextLayout::class);
+        $layout = $type->newInstanceWithoutConstructor();
+        $type->getConstructor()->invoke($layout, Font::Courier, $flow);
+        $sections = $type->getMethod('sections')->invoke($layout, 0);
+        $sections->next();
+        self::assertSame(SectionFailure::Width, $sections->current()([]));
+        $sections->next();
+        self::assertSame([[0], []], $sections->current()([]));
+        self::assertSame(4, $type->getProperty('rowCount')->getValue($layout));
+
+        $pages = iterator_to_array(TextLayout::pages($flow));
+        self::assertSame(['A', $text, 'B'], array_map(static fn (array $page) => implode('', array_column($page, 'text')), $pages));
+    }
+
+    public function testSkippingARejectedSideKeepsTheMinimumHeightAcrossTheNextForcedBreak(): void
+    {
+        $html = '<style>@page { size:50px 100px; margin:0 } @page N:left { width:10px; height:20px }'
+            .'@page Last:left { height:60px }</style>A<div style="page:Prep">P</div>'
+            .'<div style="page:N">BCDE<div style="min-height:80px">FGHI<div style="page:Last">JKLMN</div></div></div>';
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+
+        self::assertSame([['A'], ['P'], ['BCDE', 'FGHI'], ['JKLMN']],
+            array_map(static fn (array $page) => array_column($page, 'text'), $pages));
     }
 
     #[TestWith(['height'])]
@@ -165,6 +197,46 @@ final class PageCapacityTest extends TestCase
         $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
 
         self::assertSame([['A'], ['BC', 'DE'], ['F']], array_map(static fn (array $page) => array_column($page, 'text'), $pages));
+    }
+
+    #[TestWith(['', 'ABCD'])]
+    #[TestWith(['@page :first { height:80px }', 'ABCDE'])]
+    #[TestWith(['@page :first { width:20px }', 'ABCDEFGH'])]
+    #[TestWith(['@page :first { width:20px }', 'ABCD'])]
+    public function testNoCoverBreakCanMoveTwoConsecutiveTallBlocksPastTheShortSheet(string $rule, string $opening): void
+    {
+        $html = '<style>@page { size:10px 60px; margin:0 } @page :left { height:40px }'.$rule.'</style>'
+            .$opening.'<div style="height:60px">B</div><div style="height:60px">X</div>';
+        foreach (['', str_repeat('Z', 21_000)] as $suffix) {
+            try {
+                Pdf::html($html.$suffix);
+                self::fail();
+            } catch (InvalidArgumentException $error) {
+                self::assertSame('The block, including its borders, does not fit in the printable area.', $error->getMessage());
+            }
+        }
+    }
+
+    public function testRewrappingPartOfAWordCannotHideAnEarlierBlockFitError(): void
+    {
+        $html = '<style>@page { size:20px 20px; margin:0 } @page :right { height:80px } @page :first { width:10px }</style>'
+            .'AAAAAAAAA<div style="height:20px">B</div>CC<div style="height:60px">BB</div>';
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The block, including its borders, does not fit in the printable area.');
+        Pdf::html($html.str_repeat('Z', 52_000));
+    }
+
+    #[TestWith(['', 'ABCDEFGH', 5])]
+    #[TestWith(['@page :first { width:20px }', 'ABCDEFGH', 3])]
+    public function testAValidCoverBreakPreservesThePageLimit(string $rule, string $opening, int $pages): void
+    {
+        $html = '<style>@page { size:10px 60px; margin:0 } @page :left { height:40px }'.$rule.'</style>'
+            .$opening.'<div style="height:60px">X</div>';
+        self::assertCount($pages, Pdf::html($html)->papers);
+
+        $this->expectException(PageLimitExceeded::class);
+        Pdf::html($html.str_repeat('Z', 21_000));
     }
 
     #[TestWith([10, 20, 16_380])]

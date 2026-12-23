@@ -12,7 +12,6 @@ use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Block;
 use PocketArc\Galley\Html\BreakType;
 use PocketArc\Galley\Html\Flow;
-use PocketArc\Galley\PageLimitExceeded;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\PdfWriter;
 
@@ -34,6 +33,7 @@ final class TextLayout
     private array $afterBreak = [];
     private array $forcedSheets = [];
     private bool $measuringSections = false;
+    private bool $skippingSection = false;
     private ?string $sectionError = null;
     private array $openedMinimums = [];
     private array $closedMinimums = [];
@@ -112,9 +112,12 @@ final class TextLayout
             $this->openedMinimums = $this->closedMinimums = [];
             $this->sectionError = null;
             yield $this->measureSection($rows, $side);
+            // Both page-side iterators must reach the same forced break, even if one side has failed.
+            $this->skippingSection = true;
             while ($rows->current() instanceof Row) {
                 $rows->next();
             }
+            $this->skippingSection = false;
         }
     }
 
@@ -248,11 +251,12 @@ final class TextLayout
         $nextPaper = fn (string $name, int $offset): Paper => $this->paperFor($name, $this->sheetIndex + $offset);
         $probe = clone $this;
         $preview = $probe->rows();
-        $planFrom = function (int $top, int $height, int $next, int $following) use ($probe, $preview, $sections): BreakPlan {
+        $planFrom = function (int $top, int $height, int $next, int $following) use ($probe, $preview, $sections): array {
             $capacity = new PageCapacity(PdfWriter::MAX_PAGES - $this->sheetIndex, $height, $next, $following);
+            $rows = $this->remainingRows($probe, $preview, $top, $capacity);
+            $plan = new BreakPlan($rows, $this->breaker->lineHeight, $this->sheetIndex % 2, $sections?->endSide());
 
-            return new BreakPlan($this->remainingRows($probe, $preview, $top, $capacity), $this->breaker->lineHeight,
-                $this->sheetIndex % 2, $sections?->endSide());
+            return [$plan, $rows->getReturn() === SectionFailure::PageLimit];
         };
         foreach (Paginator::groups($this->rows(), $nextPaper, $planFrom, $resume, $coverProgress, $sections) as $rows) {
             yield $rows;
@@ -273,7 +277,6 @@ final class TextLayout
         $matches = [];
         $fitsOnSecond = [];
         $errors = [];
-        $overLimit = false;
         $limitReached = false;
         $minimumBreak = 0;
         $runStart = count($page);
@@ -286,7 +289,7 @@ final class TextLayout
                 $capacity = new PageCapacity(PdfWriter::MAX_PAGES - 1, $height, $following, $height);
                 $rows = (clone $probe)->coverRows($page, $height, $capacity, $sections);
                 $plan = new BreakPlan($rows, $this->breaker->lineHeight, 1, null);
-                [$matches, $fitsOnSecond, $overLimit, $openings, $errors] = $rows->getReturn();
+                [$matches, $fitsOnSecond, $openings, $errors] = $rows->getReturn();
                 if (isset($matches[count($page)]) && !array_any($page, static fn (Row $part) => $part->error !== null)) {
                     $minimumBreak = array_key_first($matches[count($page)]) + 1;
                     // A <br> starts a new line within the same PDF paragraph.
@@ -302,9 +305,6 @@ final class TextLayout
                 continue;
             }
             if (isset($plan, $matches[$cut])) {
-                if ($overLimit) {
-                    continue;
-                }
                 $possible = false;
                 $required = isset($page[$cut]) && $page[$cut]->top < $earliestTop && !isset($errors[$cut])
                     ? $minimumBreak : 0;
@@ -316,12 +316,15 @@ final class TextLayout
                     [$failure, $endSide] = isset($measure, $openings[$cut][$row])
                         ? $measure($openings[$cut][$row])
                         : [$sections?->failure(), $sections?->endSide()];
-                    if ($failure !== null) {
-                        $limitReached = $limitReached || $failure === SectionFailure::PageLimit;
+                    if ($failure !== null && $failure !== SectionFailure::PageLimit) {
                         continue;
                     }
                     if ($plan->canStartAt($row, $next->printableHeightPx, $following, $extra, $endSide, $required,
                         insideLine: $row === $split)) {
+                        if ($failure === SectionFailure::PageLimit) {
+                            $limitReached = true;
+                            continue;
+                        }
                         $possible = true;
                         break;
                     }
@@ -335,7 +338,7 @@ final class TextLayout
             yield $cut => [$resume, $errors];
         }
 
-        return $overLimit || $limitReached;
+        return $limitReached;
     }
 
     private function coverRows(array $page, int $height, PageCapacity $capacity, ?SectionPlan $sections): Generator
@@ -362,7 +365,7 @@ final class TextLayout
             // cover break falls before the remaining rows.
             $failure = $cut === count($page) ? $capacity->add($row) : null;
             if ($failure === SectionFailure::PageLimit) {
-                return [$matches, [], true, [], $errors];
+                break;
             }
             // Equal row counts can hide different split points within a word.
             $rewrapped += $row->progress();
@@ -414,7 +417,7 @@ final class TextLayout
                 }
             }
             if (is_string($failure)) {
-                return [[], [], false, [], $errors];
+                return [[], [], [], $errors];
             }
         }
 
@@ -441,7 +444,7 @@ final class TextLayout
             }
         }
 
-        return [$matches, $fitsOnSecond, false, $openings, $errors];
+        return [$matches, $fitsOnSecond, $openings, $errors];
     }
 
     private function adjustCoverMinimums(array $page, array &$matches, array $boundaries, array $positions): void
@@ -482,7 +485,7 @@ final class TextLayout
             } elseif ($row->top >= $top) {
                 $failure = $capacity->add($row);
                 if ($failure === SectionFailure::PageLimit) {
-                    throw new PageLimitExceeded();
+                    return $failure;
                 }
                 yield $row;
                 if ($failure !== null) {
@@ -734,6 +737,17 @@ final class TextLayout
             return;
         }
         yield from $this->selectPage($name, $this->pendingBefore->combine($this->pendingAfter));
+        if ($this->skippingSection) {
+            // One row keeps the enclosing blocks open across the forced break.
+            yield $this->line('', 0, false, null);
+            return;
+        }
+
+        yield from $this->wrapLines($text, $parent, $keepEmpty, $name);
+    }
+
+    private function wrapLines(string $text, ?BlockBox $parent, bool $keepEmpty, string $name): Generator
+    {
         $paper = $this->paper;
         $error = $parent?->measure($paper, $this->breaker);
         $left = $parent->contentLeft ?? $paper->marginLeftPx;
@@ -746,6 +760,9 @@ final class TextLayout
                 $row = $this->line($line, $left, $spaceAfter, $error);
                 $row->softWrapAfter = $offset < strlen($text);
                 yield $row;
+                if ($this->skippingSection) {
+                    return;
+                }
                 if ($this->rowCount === $this->resumeAfter && $row->softWrapAfter) {
                     yield from $this->lines(substr($text, $offset), $parent, $keepEmpty, $name);
                     return;

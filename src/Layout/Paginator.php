@@ -32,6 +32,7 @@ final class Paginator
         $side = $resume === null ? 1 : 0;
         $height = null;
         $plan = null;
+        $overLimit = false;
         while (($row = $rows->current()) !== null) {
             if ($row === PageBreak::Forced) {
                 $page = self::validated($page);
@@ -113,15 +114,24 @@ final class Paginator
             if ($alternatives && ($coverProgress !== null || count($candidates) > 1)) {
                 $following = self::followingHeight($nextPaper, $row->pageName, $next);
                 if ($endSide !== null || $height !== $next->printableHeightPx || $height !== $following) {
-                    $plan ??= $planFrom($page[0]->top, $height, $next->printableHeightPx, $following);
-                    $cut = $plan->choose($candidates, count($page), $next->printableHeightPx, $following);
-                    if ($cut === null && $coverProgress !== null) {
+                    if ($plan === null) {
+                        [$plan, $overLimit] = $planFrom($page[0]->top, $height, $next->printableHeightPx, $following);
+                    }
+                    // The cover break can change which side a tall block lands on.
+                    $cut = $plan->choose($candidates, count($page), $next->printableHeightPx, $following, $overLimit);
+                    if ($cut === null && ($coverProgress !== null || $overLimit)) {
                         throw new InvalidArgumentException(self::NO_FIT);
                     }
                     $cut ??= max($candidates);
                 }
             }
-            yield self::validated(array_splice($page, 0, $cut));
+            // The caller can reject this trial if the first rewrapped page contains only cover text.
+            if (!$overLimit || $coverProgress !== null) {
+                yield self::validated(array_splice($page, 0, $cut));
+            }
+            if ($overLimit) {
+                throw new PageLimitExceeded();
+            }
             $side = 1 - $side;
             $plan?->advance($cut);
             $resume = null;

@@ -54,9 +54,6 @@ final class BreakPlan
     public function canFitPrefix(int $height, int $followingHeight, array $extra): bool
     {
         $extra = array_filter($extra, fn (int $row) => $row < $this->count, ARRAY_FILTER_USE_KEY);
-        if ($extra === [] && $this->tallest <= min($height, $followingHeight)) {
-            return true;
-        }
 
         return $this->canStartAt(0, $height, $followingHeight, $extra, null);
     }
@@ -89,17 +86,23 @@ final class BreakPlan
         return $sides;
     }
 
-    public function choose(array $candidates, int $boundary, int $height, int $followingHeight): ?int
-    {
+    public function choose(
+        array $candidates,
+        int $boundary,
+        int $height,
+        int $followingHeight,
+        bool $partial = false,
+    ): ?int {
+        $endSide = $partial ? null : $this->endSide;
         // A fixed-height block may require leaving space unused several sheets earlier.
         foreach ([false, true] as $alternatives) {
             foreach ($candidates as $cut) {
-                if (!$this->allows($cut, $height, $followingHeight, $alternatives)) {
+                $start = $this->offset + $cut;
+                if (!$this->fits($start, 1 - $this->side, $height, $followingHeight, $alternatives, $endSide)) {
                     continue;
                 }
                 $fallback ??= $cut;
                 // A second break could leave the moved lines alone on the next page.
-                $start = $this->offset + $cut;
                 [$first, $last] = $this->heights->breakRange($start, $height, $followingHeight);
                 $preferred = $this->penalties->preferred($first, $last);
                 if ($preferred !== null && $preferred > $this->offset + $boundary) {
@@ -112,16 +115,6 @@ final class BreakPlan
         }
 
         return null;
-    }
-
-    private function allows(int $cut, int $height, int $followingHeight, bool $alternatives): bool
-    {
-        // If every indivisible group fits on the shorter sheet, any overflowing group fits intact on the next page.
-        if ($this->endSide === null && $this->tallest <= min($height, $followingHeight)) {
-            return true;
-        }
-
-        return $this->fits($this->offset + $cut, 1 - $this->side, $height, $followingHeight, $alternatives, $this->endSide);
     }
 
     public function canStartAt(
@@ -229,6 +222,10 @@ final class BreakPlan
     ): bool {
         $taller = max($height, $followingHeight);
         $shorter = min($height, $followingHeight);
+        // If every indivisible group fits on the shorter sheet, any overflowing group fits intact on the next page.
+        if ($endSide === null && $this->tallest <= $shorter) {
+            return true;
+        }
         $group = $this->tallestStart;
         if ($group >= $start && $this->tallest > $taller) {
             return false;
