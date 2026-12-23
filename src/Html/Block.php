@@ -7,6 +7,7 @@ namespace PocketArc\Galley\Html;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Css\PageBreak;
+use PocketArc\Galley\Css\TextAlign;
 
 final readonly class Block
 {
@@ -17,6 +18,7 @@ final readonly class Block
     public int $borderWidth;
     public ?string $borderColor;
     public string $color;
+    public TextAlign $textAlign;
     public ?string $background;
     public int|Length|null $width;
     public ?int $height;
@@ -34,6 +36,7 @@ final readonly class Block
         $this->borderWidth = $style['border'][0] ?? 0;
         $this->borderColor = $style['border'][1] ?? null;
         $this->color = $style['color'] ?? Color::BLACK;
+        $this->textAlign = $style['text-align'] ?? TextAlign::Left;
         $this->background = $style['background-color'] ?? null;
         $this->width = $style['width'] ?? null;
         $this->height = $style['height'] ?? null;

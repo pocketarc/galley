@@ -6,6 +6,12 @@ Galley wraps printable ASCII text on US Letter pages by default. You can use pla
 
 Set the paper size and margins with `@page` in a `<style>` element. Galley supports CSS for text wrapping, spacing and page breaks. Apply them in `<style>` or in a block's `style` attribute.
 
+Set `text-align` to `left`, `center` or `right` on `html`, `body`, `div` or `p`. Nested blocks inherit the alignment.
+
+For example, `<p style="text-align: right">Total 42</p>` places the total at the paragraph's right edge. With `text-align: center`, Galley centers each line, including the last.
+
+Galley lays out text from left to right, so `start` means `left` and `end` means `right`.
+
 You can set the background color of `body`, `p` and `div`. On `p` and `div`, you can also set the color of solid borders.
 
 Use any of the 148 [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors) or a three- or six-digit hex value. Four- and eight-digit hex values also work if the alpha channel is fully opaque. For example, `rebeccapurple`, `#639`, `#639f`, `#663399` and `#663399ff` all give the same purple.
@@ -99,7 +105,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof runs 42 unmodified visual tests from the Web Platform Tests (WPT) suite. Proof uses its default print settings for the 37 [CSS Page tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page).
+Proof runs 59 visual comparisons. In 43 of them, both the input and the reference come unchanged from the Web Platform Tests (WPT) suite. Proof uses its default print settings for the 37 [CSS Page tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page).
 
 - 15 cover named pages.
 - 5 cover pagination.
@@ -110,11 +116,15 @@ Proof runs 42 unmodified visual tests from the Web Platform Tests (WPT) suite. P
 
 The five [CSS Color tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) check `rebeccapurple` and the four hex formats against six-digit hex references. For these tests only, Proof uses 5-by-4-inch sheets so that the instructions and the colored square fit on one page.
 
-The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`. The visual results cover only the 42 unmodified WPT tests and their original references. Proof also compares six more WPT inputs with local references and runs eight local fixtures.
+The [CSS Text test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align/text-align-006.html) checks that `text-align: start` places "Filler Text" at the left edge of a blue box.
+
+The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`. Proof compares seven other WPT inputs and nine local inputs against local references.
 
 Proof compares five original [page counter inputs](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes) against local references. The upstream references use CSS Grid, which Galley does not support. The local references use fixed-height blocks and literal page numbers.
 
 Proof also compares the original [facing pages test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-left-right-001-print.html) with a local reference. The upstream reference uses clipping, vertical margins and `:nth-child()`. The local reference uses fixed-height blocks to position the yellow squares in opposite corners.
+
+The upstream reference for the [`text-align: end` test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align/text-align-007.html) uses `direction: rtl`. Galley doesn't support right-to-left text, so Proof uses a local reference. In that reference, 314 pixels of left padding place "Filler Text" at the box's right edge.
 
 Proof uses Times-Roman for the Web Platform Tests and Courier for local fixtures. In the print media query test, a sentence must fit on one line in a four-inch-wide block. In Courier, the last word wraps onto a second line.
 

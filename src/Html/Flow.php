@@ -12,6 +12,7 @@ use InvalidArgumentException;
 use IteratorAggregate;
 use PocketArc\Galley\Css\PageBreak;
 use PocketArc\Galley\Css\Stylesheet;
+use PocketArc\Galley\Css\TextAlign;
 use PocketArc\Galley\Paper;
 
 final readonly class Flow implements IteratorAggregate
@@ -104,11 +105,15 @@ final readonly class Flow implements IteratorAggregate
 
     public function getIterator(): Generator
     {
-        yield from $this->children($this->document, '', $this->styles->rootColor);
+        yield from $this->children($this->document, '', $this->styles->rootColor, $this->styles->rootTextAlign);
     }
 
-    private function children(HTMLDocument|Element $parent, string $name, string $color): Generator
-    {
+    private function children(
+        HTMLDocument|Element $parent,
+        string $name,
+        string $color,
+        TextAlign $textAlign,
+    ): Generator {
         foreach ($parent->childNodes as $node) {
             if ($node instanceof Text) {
                 if (preg_match('/[^\t\n\f\r\x20-\x7e]/', $node->data)) {
@@ -126,6 +131,7 @@ final readonly class Flow implements IteratorAggregate
             $tag = $node->localName;
             if (in_array($tag, ['body', 'p', 'div'], true)) {
                 $style = $this->styles->properties($node, $this->paper, $color);
+                $style['text-align'] ??= $textAlign;
                 if ($this->ignoreAvoidance) {
                     $style = array_filter($style, static fn ($value) => $value !== PageBreak::Avoid);
                 }
@@ -133,11 +139,12 @@ final readonly class Flow implements IteratorAggregate
                 if ($tag === 'body') {
                     unset($style['background-color']);
                 }
-                yield new Block($style, $this->children($node, $pageName, $style['color']), $pageName);
+                $children = $this->children($node, $pageName, $style['color'], $style['text-align']);
+                yield new Block($style, $children, $pageName);
             } elseif ($tag === 'br') {
                 yield BreakType::Line;
             } elseif (in_array($tag, ['html', 'head', 'span'], true)) {
-                yield from $this->children($node, $this->styles->pageName($node) ?? $name, $color);
+                yield from $this->children($node, $this->styles->pageName($node) ?? $name, $color, $textAlign);
             } elseif ($tag === 'link' && in_array($node->getAttribute('rel'), ['match', 'mismatch', 'author', 'help'], true)) {
                 continue;
             } elseif (!in_array($tag, ['title', 'meta', 'style'], true)) {

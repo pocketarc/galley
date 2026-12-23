@@ -52,12 +52,7 @@ final readonly class MarginLayout
                 if (($texts[$position] ?? '') !== '') {
                     $box = $boxes[$edge.'-'.$position];
                     $space = $width - $advances[$position] * $this->fontSizePx / 1000;
-                    $x = $left + match ($box['text-align']) {
-                        'left' => 0,
-                        'center' => $space / 2,
-                        'right' => $space,
-                        default => throw new InvalidArgumentException('Galley does not support this declaration in a page margin box.'),
-                    };
+                    $x = $left + $box['text-align']->offset($space);
                     $y = $top + $this->breaker->baseline + match ($box['vertical-align']) {
                         'top' => 0,
                         'middle' => $spare / 2,
