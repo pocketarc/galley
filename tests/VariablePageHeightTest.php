@@ -155,6 +155,18 @@ final class VariablePageHeightTest extends TestCase
             'ABCD<div style="min-height:40px">Y<div style="page:N;height:40px">Z</div></div>', ['A', 'BCD', 'Y', 'Z']);
     }
 
+    #[TestWith([200])]
+    #[TestWith([1600])]
+    public function testTheParagraphFillsTheCoverWhenItsMinimumHeightEndsOnTheLastLine(int $n): void
+    {
+        $height = 3 * $n;
+        $text = str_repeat('Z', 3 * $n);
+
+        $this->assertPdfPages('html {font-size:2px} @page {size:12px 4px;margin:0} @page :first {size:4px '.$height.'px}',
+            '<div style="min-height:'.$height.'px;break-after:avoid">'.$text.'</div>X',
+            [$text, 'X']);
+    }
+
     public function testAMinimumHeightCanSpanSeveralSectionsAndBothSidesOfTheSheet(): void
     {
         $this->assertPdfPages('@page { size:96px 40px; margin:0 } @page B { height:160px }'

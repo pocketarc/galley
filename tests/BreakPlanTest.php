@@ -93,6 +93,50 @@ final class BreakPlanTest extends TestCase
         self::assertTrue($plan->canStartAt(0, 13, 9, [3 => 1], 0));
     }
 
+    #[TestWith([2048, [15], 0])]
+    #[TestWith([6400, [15], 0])]
+    #[TestWith([6400, [13, 2], 0])]
+    #[TestWith([6400, [2, 13], 1])]
+    public function testAnOversizedAdjustmentDoesNotBuildASearchStackForEarlierLines(
+        int $lines,
+        array $group,
+        int $adjusted,
+    ): void {
+        $rows = $this->rows($group, [3], array_fill(0, $lines, 3));
+        $plan = new BreakPlan($rows, 3, 1, null);
+
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $fits = $plan->canStartAt(0, 4, 4, [$lines + $adjusted => -10], null);
+        $allocated = memory_get_peak_usage() - $before;
+
+        self::assertFalse($fits);
+        self::assertLessThan(64 * 1024, $allocated);
+    }
+
+    public function testAdjustmentsInTheSameGroupCanFitExactlyOnTheTallerSheet(): void
+    {
+        $plan = new BreakPlan($this->rows([2, 13], [3], [3]), 3, 0, null);
+
+        self::assertFalse($plan->canStartAt(0, 4, 6, [1 => 2, 2 => -10], 0));
+        self::assertTrue($plan->canStartAt(0, 4, 6, [1 => 1, 2 => -10], 0));
+        self::assertTrue($plan->canStartAt(1, 4, 6, [0 => 10, 2 => -12], 1));
+    }
+
+    public function testAnAdjustmentInTheMiddleOfASectionCanRuleOutBothEndingSides(): void
+    {
+        $lines = 6400;
+        $plan = new BreakPlan($this->rows([2, 2], [3], array_fill(0, $lines, 3)), 3, 1, null);
+
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $sides = $plan->endingSides(4, 4, [$lines + 1 => 1]);
+        $allocated = memory_get_peak_usage() - $before;
+
+        self::assertSame([], $sides);
+        self::assertLessThan(64 * 1024, $allocated);
+    }
+
     #[TestWith([100])]
     #[TestWith([800])]
     public function testOnlyExceptionalRowsNeedIndexedHeightsAcrossALongParagraph(int $linesPerPage): void

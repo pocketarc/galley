@@ -53,7 +53,10 @@ final class BreakPlan
 
     public function endingSides(int $height, int $followingHeight, array $extra): array
     {
-        $plan = $extra === [] ? $this : $this->withExtra($extra);
+        $plan = $extra === [] ? $this : $this->adjustedPlan(0, max($height, $followingHeight), $extra);
+        if ($plan === null) {
+            return [];
+        }
         foreach ($extra as $row => $space) {
             if ($row >= $this->precedingStart && $row < $this->tallestStart) {
                 $plan->precedingHeight += $space;
@@ -114,19 +117,34 @@ final class BreakPlan
     public function canStartAt(int $row, int $height, int $followingHeight, array $extra, ?int $endSide): bool
     {
         if ($extra !== []) {
-            return $this->withExtra($extra)->search($row, $this->side, $height, $followingHeight, true, $endSide);
+            $plan = $this->adjustedPlan($row, max($height, $followingHeight), $extra);
+
+            return $plan !== null && $plan->search($row, $this->side, $height, $followingHeight, true, $endSide);
         }
 
         return $this->fits($row, $this->side, $height, $followingHeight, true, $endSide);
     }
 
-    private function withExtra(array $extra): self
+    private function adjustedPlan(int $start, int $maxHeight, array $extra): ?self
     {
+        $heights = $this->heights->withExtra($extra);
+        $changedRows = array_keys($extra);
+        foreach ($changedRows as $row) {
+            if ($row < $start) {
+                continue;
+            }
+            $groupStart = max($start, $this->penalties->before($row + 1));
+            [, $last] = $heights->breakRange($groupStart, $maxHeight, 0);
+            if ($this->penalties->preferred($row + 1, $last) === null) {
+                return null;
+            }
+        }
+
         $plan = clone $this;
-        $plan->heights = $this->heights->withExtra($extra);
+        $plan->heights = $heights;
         $plan->fits = $plan->previousCuts = [];
         $plan->original = $this;
-        $plan->lastChange = max(array_keys($extra));
+        $plan->lastChange = max($changedRows);
 
         return $plan;
     }
