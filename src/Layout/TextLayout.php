@@ -327,41 +327,43 @@ final class TextLayout
 
         $rows = (clone $probe)->coverRows($page, $height, $capacity, $sections);
         $plan = new BreakPlan($rows, $this->breaker->lineHeight, 1, null);
-        [$matches, $fitsOnSecond, $openings, $errors, $starts, $failureAfterCover] = $rows->getReturn();
+        $cover = $rows->getReturn();
         $minimumBreak = 0;
         $runStart = count($page);
-        if (isset($matches[count($page)]) && !array_any($page, static fn (Row $part) => $part->error !== null)) {
-            $minimumBreak = array_key_first($matches[count($page)]) + 1;
+        if (isset($cover->matches[$runStart]) && !array_any($page, static fn (Row $part) => $part->error !== null)) {
+            $minimumBreak = array_key_first($cover->matches[$runStart]) + 1;
             // A <br> starts a new line within the same PDF paragraph.
             while ($runStart > $first && $page[$runStart - 1]->softWrapAfter) {
                 --$runStart;
             }
         }
-        if ($openings !== []) {
+        if ($cover->openings !== []) {
             $measure = SectionPlan::trials((clone $probe)->sections(0), (clone $probe)->sections(1));
         }
-        $failureToReport = $bound > 1 ? $failureAfterCover : null;
+        $failureToReport = $bound > 1 ? $cover->failureAfterCover : null;
         foreach ($remaining as $cut) {
             if ($cut === $preferred || $cut < $minimum) {
                 continue;
             }
-            if (isset($fitsOnSecond[$cut]) && !$sections?->hasCoverMinimum && $sections?->endSide() === 0) {
+            if (isset($cover->fitsOnSecond[$cut]) && !$sections?->hasCoverMinimum && $sections?->endSide() === 0) {
                 continue;
             }
-            if (isset($matches[$cut])) {
+            $matches = $cover->matches[$cut] ?? null;
+            if ($matches !== null) {
                 $possible = false;
-                $required = isset($page[$cut]) && $page[$cut]->top < $earliestTop && !isset($errors[$cut])
+                $hasError = isset($cover->errors[$cut]);
+                $required = isset($page[$cut]) && $page[$cut]->top < $earliestTop && !$hasError
                     ? $minimumBreak : 0;
-                $split = $page[$cut - 1]->softWrapAfter ? array_key_first($matches[$cut]) : null;
-                if ($required > 0 && $cut > $runStart && count($matches[$cut]) > 1) {
+                $split = $page[$cut - 1]->softWrapAfter ? array_key_first($matches) : null;
+                if ($required > 0 && $cut > $runStart && count($matches) > 1) {
                     --$required;
                 }
-                foreach ($matches[$cut] as $row => $extra) {
-                    if (isset($starts[$cut]) && $row !== $starts[$cut] && !isset($errors[$cut])) {
+                foreach ($matches as $row => $extra) {
+                    if (isset($cover->starts[$cut]) && $row !== $cover->starts[$cut] && !$hasError) {
                         continue;
                     }
-                    [$failure, $endSide] = isset($measure, $openings[$cut][$row])
-                        ? $measure($openings[$cut][$row])
+                    [$failure, $endSide] = isset($measure, $cover->openings[$cut][$row])
+                        ? $measure($cover->openings[$cut][$row])
                         : [$sections?->failure(), $sections?->endSide()];
                     if ($failure !== null && $failure !== SectionFailure::PageLimit) {
                         continue;
@@ -380,7 +382,7 @@ final class TextLayout
                     continue;
                 }
             }
-            $minimum = yield $cut => [$resume($cut), $errors];
+            $minimum = yield $cut => [$resume($cut), $cover->errors];
         }
 
         return $failureToReport;
@@ -419,6 +421,7 @@ final class TextLayout
         return $minimum;
     }
 
+    /** @return Generator<int, Row, mixed, CoverMeasurements> */
     private function coverRows(array $page, int $height, PageCapacity $capacity, ?SectionPlan $sections): Generator
     {
         $cut = $this->resumeAfter;
@@ -503,7 +506,7 @@ final class TextLayout
                 }
             }
             if (is_string($failure)) {
-                return [[], [], [], $errors, [], $failure];
+                return new CoverMeasurements(errors: $errors, failureAfterCover: $failure);
             }
         }
 
@@ -530,7 +533,14 @@ final class TextLayout
             }
         }
 
-        return [$matches, $fitsOnSecond, $openings, $errors, $starts, $failureAfterCover ?? $errors[count($page)] ?? null];
+        return new CoverMeasurements(
+            errors: $errors,
+            failureAfterCover: $failureAfterCover ?? $errors[count($page)] ?? null,
+            matches: $matches,
+            fitsOnSecond: $fitsOnSecond,
+            openings: $openings,
+            starts: $starts,
+        );
     }
 
     private function matchSplits(array &$starts, array $splits, Row $last, int $index, int $rewrapped): void
