@@ -12,6 +12,16 @@ final class Length
     public const int MAX_PIXELS = Paper::MAX_DIMENSION_PX;
     public const int INITIAL_FONT_SIZE = 16;
 
+    private const array PIXELS_PER_UNIT = [
+        'px' => [1, 1],
+        'in' => [96, 1],
+        'cm' => [4800, 127],
+        'mm' => [480, 127],
+        'q' => [120, 127],
+        'pt' => [4, 3],
+        'pc' => [16, 1],
+    ];
+
     private ?int $cachedBasis = null;
     private int $cachedPixels;
     private ?string $key = null;
@@ -27,17 +37,24 @@ final class Length
         if ($value === '0') {
             return new self(0, '', 'px');
         }
-        if (!preg_match('/\A(\d+|\d*\.\d+)(px|in|em|rem|vw|vh|%)\z/', $value, $parts)) {
+        if (!preg_match('/\A(\d+|\d*\.\d+)([a-z]+|%)\z/i', $value, $parts)) {
             return null;
         }
 
-        [, $number, $unit] = $parts;
-        if (($unit === '%' && !$percentage) || (($unit === 'vw' || $unit === 'vh') && !$viewport)) {
+        $unit = strtolower($parts[2]);
+        $absolute = isset(self::PIXELS_PER_UNIT[$unit]);
+        $allowed = match ($unit) {
+            'em', 'rem' => true,
+            '%' => $percentage,
+            'vw', 'vh' => $viewport,
+            default => $absolute,
+        };
+        if (!$allowed) {
             return null;
         }
-        $parts = explode('.', $number, 2);
-        $length = new self(intval($parts[0]), rtrim($parts[1] ?? '', '0'), $unit);
-        if ($unit === 'px' || $unit === 'in') {
+        $number = explode('.', $parts[1], 2);
+        $length = new self(intval($number[0]), rtrim($number[1] ?? '', '0'), $unit);
+        if ($absolute) {
             $length->resolve();
         }
 
@@ -61,21 +78,18 @@ final class Length
 
     public function resolve(int $fontSizePx = self::INITIAL_FONT_SIZE, ?int $percentOf = null, ?Paper $paper = null): int
     {
-        $basis = match ($this->unit) {
-            'px' => 1,
-            'in' => 96,
-            'em', 'rem' => $fontSizePx,
-            '%' => $percentOf,
-            'vw' => $paper?->printableWidthPx,
-            'vh' => $paper?->printableHeightPx,
-            default => null,
+        [$basis, $divisor] = match ($this->unit) {
+            'em', 'rem' => [$fontSizePx, 1],
+            '%' => [$percentOf, 100],
+            'vw' => [$paper?->printableWidthPx, 100],
+            'vh' => [$paper?->printableHeightPx, 100],
+            default => self::PIXELS_PER_UNIT[$this->unit],
         };
         // The same page margin percentage can resolve against the sheet's width or height.
         if ($basis !== null && $basis === $this->cachedBasis) {
             return $this->cachedPixels;
         }
 
-        $divisor = in_array($this->unit, ['%', 'vw', 'vh'], true) ? 100 : 1;
         $error = 'Each CSS length must resolve to a whole number of pixels between 0 and 19200.';
         if ($basis === null || $basis <= 0 || $basis > intdiv(PHP_INT_MAX, 10)
             || $this->whole > intdiv(self::MAX_PIXELS * $divisor, $basis)) {
