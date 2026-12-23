@@ -172,8 +172,18 @@ final class Declarations
         if ($name === 'page' && self::isPageName($value)) {
             return [$name => strtolower($value) === 'auto' ? null : $value];
         }
+        if (str_starts_with($name, 'page-break-')) {
+            if (!in_array($value, ['auto', 'avoid', 'always'], true)) {
+                return [];
+            }
+            $name = substr($name, 5);
+        }
         if (in_array($name, ['break-before', 'break-after', 'break-inside'], true)) {
-            $break = $value === 'avoid-page' ? PageBreak::Avoid : PageBreak::tryFrom($value);
+            $break = match ($value) {
+                'always', 'all' => PageBreak::Forced,
+                'avoid-page' => PageBreak::Avoid,
+                default => PageBreak::tryFrom($value),
+            };
 
             return $break === null || ($name === 'break-inside' && $break === PageBreak::Forced)
                 ? [] : [$name => $break];

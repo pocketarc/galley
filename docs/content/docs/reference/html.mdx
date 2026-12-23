@@ -38,6 +38,7 @@ sources:
   - tests/NamedPageCssTest.php
   - tests/NamedPageTest.php
   - tests/NamedPaperSizeTest.php
+  - tests/PageBreakAliasTest.php
   - tests/PageGeometryTest.php
   - tests/PageNumberingTest.php
   - tests/PdfTest.php
@@ -239,7 +240,7 @@ The margins are 20 pixels at the top, 20 on the right, 30 at the bottom and 40 o
 
 Printable height can change at every page break, including automatic breaks between `:left` and `:right` sheets within a named section.
 
-Printable width can change at an automatic break from sheet one to sheet two. Later automatic breaks require equal printable widths, even when the sheets differ in size. A [page name change](/reference/html/#named-pages), `break-before: page` or `break-after: page` forces a break and allows a new width on any sheet.
+Printable width can change at an automatic break from sheet one to sheet two. Later automatic breaks require equal printable widths, even when the sheets differ in size. A [page name change](/reference/html/#named-pages) or a [forced break before or after a block](/reference/html/#block-layout) allows a new width on any sheet.
 
 ```html
 <style>
@@ -355,8 +356,10 @@ These declarations apply to `body`, `div` and `p`. Blocks have no default paddin
 | `margin`, `padding` | Zero, optionally followed by a length | Set both horizontal sides. The vertical value must be zero, as in `padding: 0 12px`. |
 | `height` | `auto` or a length | `auto` grows with the contents. A fixed height reserves space on one page. |
 | `min-height` | One length | Reserves at least this much space, even for an empty block. It can raise a smaller fixed height. |
-| `break-before`, `break-after` | `auto`, `page`, `avoid` or `avoid-page` | Allow, force or discourage a break at the start or end of the block. |
+| `break-before`, `break-after` | `auto`, `avoid`, `avoid-page`, `page`, `always` or `all` | Allow, discourage or force a break at the start or end of the block. |
 | `break-inside` | `auto`, `avoid` or `avoid-page` | Allow or discourage breaks between lines or child blocks. |
+| `page-break-before`, `page-break-after` | `auto`, `avoid` or `always` | Legacy aliases for `break-before` and `break-after`. |
+| `page-break-inside` | `auto` or `avoid` | Legacy alias for `break-inside`. |
 
 Galley calculates a percentage width from the parent's content width on the current sheet. For `body`, the basis is the sheet's printable width. When a [nested block spans pages](/explanation/pagination/#when-the-next-sheet-is-wider), Galley recalculates the parent and child widths on each sheet. Each result must be a whole number of pixels. For example, `50%` is valid inside a 100-pixel parent and fails if the parent becomes 101 pixels wide on page two.
 
@@ -364,7 +367,11 @@ The content, margins, borders and padding must fit within the parent's content w
 
 A fixed or minimum height plus the top and bottom borders cannot exceed the printable page height. Galley rejects content that exceeds a fixed height or forces a page break between rows of a fixed-height block.
 
-All three break properties default to `auto`. The values `avoid` and `avoid-page` have the same effect.
+All three break properties default to `auto`. Each legacy alias and its modern name count as one property in the [cascade](/reference/html/#css-rules). At equal importance and specificity, the last declaration wins under either name.
+
+On `break-before` and `break-after`, `page`, `always` and `all` each force a page break. On `page-break-before` and `page-break-after`, only `always` forces a break. Neither `break-inside` nor `page-break-inside` can force a break. Galley rejects `left` and `right` as break values and supports no column or region breaks.
+
+The values `avoid` and `avoid-page` have the same effect.
 
 - `break-after: avoid` on one block or `break-before: avoid` on the next asks Galley to keep the last line of the first block with the first line of the second.
 - `break-inside: avoid` applies to all the lines and child blocks inside the element. A group [too tall for the next sheet](/explanation/pagination/#why-a-line-that-fits-can-move) can still split.
