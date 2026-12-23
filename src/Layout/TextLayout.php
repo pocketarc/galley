@@ -369,17 +369,29 @@ final class TextLayout
     private function earliestCoverBreak(array $page, Paper $next, int $minimum): int
     {
         $lines = intdiv($next->printableHeightPx, $this->breaker->lineHeight);
-        // A line break can consume one space without using any width.
-        $perLine = $this->breaker->maxCharactersPerLine($next->printableWidthPx) + 1;
-        $available = $lines * $perLine;
-        // Deferred width checks need the original cover rows, so only overflow
-        // counts toward the rewrapping limit.
+        $sheetColumns = $this->breaker->maxCharactersPerLine($next->printableWidthPx);
+        $perLine = $sheetColumns + 1;
+        $overflow = 0;
         for ($index = count($page) - 1; $index >= $minimum; --$index) {
-            if ($page[$index]->line === null) {
+            $row = $page[$index];
+            if ($row->line === null) {
                 continue;
             }
-            $available -= max(0, $page[$index]->progress() - $perLine);
-            if ($available < 0) {
+            $columns = $sheetColumns;
+            if ($row->constraint !== null) {
+                $row->constraint->measure($next->printableWidthPx, $this->breaker);
+                $columns = $this->breaker->maxCharactersPerLine($row->constraint->content) ?: $sheetColumns;
+            }
+            // Galley consumes the space at a line break without counting its width.
+            $capacity = $columns + 1;
+            if ($capacity !== $perLine) {
+                $lines -= intdiv($overflow, $perLine);
+                $overflow = 0;
+                $perLine = $capacity;
+            }
+            // Counting each cover row's first line here can hide deferred layout errors.
+            $overflow += max(0, $row->progress() - $perLine);
+            if ($overflow > $lines * $perLine) {
                 return $index + 1;
             }
         }
@@ -825,12 +837,13 @@ final class TextLayout
         $error = $parent?->measure($paper, $this->breaker);
         $left = $parent->contentLeft ?? $paper->marginLeftPx;
         $width = $parent->contentWidth ?? $paper->printableWidthPx;
+        $constraint = $this->sheetIndex === 0 ? $parent?->constraint : null;
         // A byte offset into the collapsed text stays valid when the page width changes mid-paragraph.
         $offset = 0;
         try {
             foreach ($this->breaker->wrap($text, $width, $keepEmpty) as [$line, $spaceAfter]) {
                 $offset += strlen($line) + ($spaceAfter ? 1 : 0);
-                $row = $this->line($line, $left, $spaceAfter, $error);
+                $row = $this->line($line, $left, $spaceAfter, $error, $constraint);
                 $row->softWrapAfter = $offset < strlen($text);
                 if ($this->wrappedText !== null && !$row->softWrapAfter && $line !== $text) {
                     // Rows from several paragraphs can be buffered at once.
@@ -846,17 +859,22 @@ final class TextLayout
                 }
             }
         } catch (InvalidArgumentException $failure) {
-            yield $this->line(substr($text, $offset), $left, $keepEmpty, $error ?? $failure->getMessage());
+            yield $this->line(substr($text, $offset), $left, $keepEmpty, $error ?? $failure->getMessage(), $constraint);
         }
     }
 
-    private function line(string $text, int $left, bool $spaceAfter, ?string $error): Row
-    {
+    private function line(
+        string $text,
+        int $left,
+        bool $spaceAfter,
+        ?string $error,
+        ?BlockWidth $constraint = null,
+    ): Row {
         $top = $this->cursor;
         $this->cursor += $this->breaker->lineHeight;
         $line = new TextLine($text, $left, $top + $this->breaker->baseline, $this->flow->fontSizePx, $this->paragraph, $spaceAfter);
 
         return $this->advance(new Row($top, $this->cursor, $this->paper, $this->pageName,
-            $this->takeBreak(), $this->boxes, $line, $error));
+            $this->takeBreak(), $this->boxes, $line, $error, $constraint));
     }
 }

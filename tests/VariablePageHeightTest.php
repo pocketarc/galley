@@ -201,20 +201,43 @@ final class VariablePageHeightTest extends TestCase
     #[TestWith([400, true])]
     #[TestWith([400, false, '@page :right { width:8px }'])]
     #[TestWith([800, false, '@page :right { width:8px }'])]
+    #[TestWith([400, false, '@page :right { width:8px }', 1200])]
+    #[TestWith([800, false, '@page :right { width:8px }', 2400])]
     #[TestWith([400, true, '@page :right { height:6px }'])]
     public function testGalleyRemeasuresOnlyTextThatCanLeaveTheCover(
         int $lines,
         bool $twoBreaks,
         string $third = '',
+        int $padding = 0,
     ): void {
-        $width = 3 * $lines;
+        $width = 3 * $lines + $padding;
+        $next = 4 + $padding;
         $height = 7 * $lines;
         $line = str_repeat('Z', $lines);
         $body = $twoBreaks
             ? str_repeat($line, $lines - 2).'<div style="break-inside:avoid;break-after:avoid">'.$line.$line.'</div>'
-            : '<div style="break-after:avoid">'.str_repeat($line, $lines).'</div>';
-        $html = '<style>html { font-size:5px } @page { size:4px 7px; margin:0 }'.$third
+            : '<div style="padding-left:'.$padding.'px;break-after:avoid">'.str_repeat($line, $lines).'</div>';
+        $html = '<style>html { font-size:5px } @page { size:'.$next.'px 7px; margin:0 }'.$third
             .'@page :first { width:'.$width.'px; height:'.$height.'px }</style>'.$body.'X';
+
+        $this->assertCoverMeasurements($html, $line, $lines, ($twoBreaks ? 4 : 2) * $lines);
+    }
+
+    #[TestWith([1204])]
+    #[TestWith([1208])]
+    public function testCoverMeasurementsUseTheNestedWidthEvenWhenTheParentOnlyFitsOnTheCover(int $margin): void
+    {
+        $line = str_repeat('Z', 400);
+        $html = '<style>html { font-size:5px } @page { size:2408px 7px; margin:0 }'
+            .'@page :right { width:8px } @page :first { width:4800px; height:2800px }</style>'
+            .'<div style="width:50%;margin-right:'.$margin.'px"><div style="padding-left:1200px;break-after:avoid">'
+            .str_repeat($line, 400).'</div></div>X';
+
+        $this->assertCoverMeasurements($html, $line, 400, 800);
+    }
+
+    private function assertCoverMeasurements(string $html, string $line, int $lines, int $limit): void
+    {
         $flow = Flow::read($html, new Paper());
         $document = (new ReflectionProperty($flow, 'document'))->getValue($flow);
         $document->registerNodeClass(Text::class, CoverEndText::class);
@@ -225,7 +248,7 @@ final class VariablePageHeightTest extends TestCase
         self::assertSame([array_fill(0, $lines, $line), ['X']],
             array_map(static fn (array $page) => array_column($page, 'text'), $pages));
         self::assertGreaterThanOrEqual($lines, CoverEndText::$rows);
-        self::assertLessThanOrEqual(($twoBreaks ? 4 : 2) * $lines, CoverEndText::$rows);
+        self::assertLessThanOrEqual($limit, CoverEndText::$rows);
     }
 
     public function testTheNarrowestGlyphsFitOnTheSecondSheetWithADiscardedSpace(): void
