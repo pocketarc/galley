@@ -239,6 +239,34 @@ final class VariablePageHeightTest extends TestCase
         $this->assertCoverMeasurements($html, [['A', ...array_fill(0, $lines, $line)], ['X']], 5 * ($lines + 1));
     }
 
+    #[TestWith([400, 7, 'height:8px', 'does not fit in the printable area'])]
+    #[TestWith([800, 7, 'height:8px', 'does not fit in the printable area'])]
+    #[TestWith([400, 21, 'height:22px', 'does not fit in the printable area', 'Y'])]
+    #[TestWith([400, 7, 'width:8px', 'must fit within the available width'])]
+    #[TestWith([800, 7, 'width:8px', 'must fit within the available width'])]
+    #[TestWith([400, 140, 'width:8px', 'must fit within the available width'])]
+    public function testAnInvalidBlockDoesNotCauseTheEntireCoverToRewrap(
+        int $lines,
+        int $height,
+        string $size,
+        string $error,
+        string $prefix = '',
+    ): void {
+        $html = '<style>html { font-size:5px } @page { size:4px '.$height.'px; margin:0 }'
+            .'@page :first { width:'.(3 * $lines).'px; height:'.(7 * ($lines + 1)).'px }</style>'
+            .'A<div style="break-inside:avoid;break-after:avoid">'.str_repeat('Z', $lines * $lines).'</div>'
+            .$prefix.'<div style="'.$size.'">X</div>';
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($error);
+        try {
+            $this->measureCover($html);
+        } finally {
+            self::assertGreaterThanOrEqual($lines, CoverEndText::$rows);
+            self::assertLessThanOrEqual(8 * ($lines + 1), CoverEndText::$rows);
+        }
+    }
+
     #[TestWith(['avoid', 400, 1])]
     #[TestWith(['auto', 410, 2])]
     public function testCoverLinesCanMoveWithoutMeasuringTheWholeParagraphAgain(
@@ -285,17 +313,22 @@ final class VariablePageHeightTest extends TestCase
 
     private function assertCoverMeasurements(string $html, array $expected, int $limit): void
     {
-        $flow = Flow::read($html, new Paper());
-        $document = (new ReflectionProperty($flow, 'document'))->getValue($flow);
-        $document->registerNodeClass(Text::class, CoverEndText::class);
-        CoverEndText::$rows = 0;
-
-        $pages = iterator_to_array(TextLayout::pages($flow));
+        $pages = $this->measureCover($html);
 
         self::assertSame($expected,
             array_map(static fn (array $page) => array_column($page, 'text'), $pages));
         self::assertGreaterThanOrEqual(count($expected[0]), CoverEndText::$rows);
         self::assertLessThanOrEqual($limit, CoverEndText::$rows);
+    }
+
+    private function measureCover(string $html): array
+    {
+        $flow = Flow::read($html, new Paper());
+        $document = (new ReflectionProperty($flow, 'document'))->getValue($flow);
+        $document->registerNodeClass(Text::class, CoverEndText::class);
+        CoverEndText::$rows = 0;
+
+        return iterator_to_array(TextLayout::pages($flow));
     }
 
     public function testTheNarrowestGlyphsFitOnTheSecondSheetWithADiscardedSpace(): void
@@ -652,12 +685,25 @@ final class VariablePageHeightTest extends TestCase
         'A<br>B<br>C<div style="break-before:avoid;width:96px;height:40px">Y</div>'])]
     #[TestWith(['@page { size:48px 60px; margin:0 } @page :right { height:40px } @page :first { width:96px }',
         'A<br>B<br>C<br>D<br>E<div style="width:96px;height:60px">Y</div>'])]
+    #[TestWith(['@page { size:10px 20px; margin:0 } @page :first { size:96px 60px }',
+        'A<div>12345678901234567890</div><div style="width:20px">Y</div><div style="height:40px">X</div>'])]
     public function testTheWidthErrorSurvivesWhenAnotherCoverBreakFailsOnHeight(string $rules, string $body): void
     {
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('The block must fit within the available width');
 
         $this->pages($body, pageRules: $rules);
+    }
+
+    public function testATallBlockCannotHideAWideGlyphAfterTheCover(): void
+    {
+        $html = '<style>html { font-size:5px } @page { size:4px 14px; margin:0 }'
+            .'@page :first { size:24px 63px }</style>A<div>'.str_repeat('iW ', 30).'<br>B</div>'
+            .'<div style="height:28px">X</div>';
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The next glyph is wider than the block.');
+        Pdf::html($html, font: Font::TimesRoman);
     }
 
     #[TestWith([200, '<div style="width:8px;break-after:avoid">Y</div>'])]

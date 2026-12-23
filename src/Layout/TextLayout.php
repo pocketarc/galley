@@ -310,7 +310,7 @@ final class TextLayout
             $minimum = $this->earliestCoverBreak($page, $next, $minimum);
         }
         $remaining = array_filter($cuts, static fn (int $cut) => $cut >= $minimum && $cut >= $bound);
-        if ($remaining === [] || $remaining === [$preferred]) {
+        if ($remaining === [] || ($minimum >= $bound && $remaining === [$preferred])) {
             return null;
         }
 
@@ -327,7 +327,7 @@ final class TextLayout
 
         $rows = (clone $probe)->coverRows($page, $height, $capacity, $sections);
         $plan = new BreakPlan($rows, $this->breaker->lineHeight, 1, null);
-        [$matches, $fitsOnSecond, $openings, $errors, $starts] = $rows->getReturn();
+        [$matches, $fitsOnSecond, $openings, $errors, $starts, $failureAfterCover] = $rows->getReturn();
         $minimumBreak = 0;
         $runStart = count($page);
         if (isset($matches[count($page)]) && !array_any($page, static fn (Row $part) => $part->error !== null)) {
@@ -340,7 +340,7 @@ final class TextLayout
         if ($openings !== []) {
             $measure = SectionPlan::trials((clone $probe)->sections(0), (clone $probe)->sections(1));
         }
-        $failureToReport = null;
+        $failureToReport = $bound > 1 ? $failureAfterCover : null;
         foreach ($remaining as $cut) {
             if ($cut === $preferred || $cut < $minimum) {
                 continue;
@@ -490,6 +490,7 @@ final class TextLayout
             // Moving the cover break can reduce the extra space needed to meet the minimum height.
             if ($failure === SectionFailure::Block
                 && !array_any($this->coverMinimums, static fn (array $minimum) => $minimum[1] === $index && $minimum[2] > 0)) {
+                $failureAfterCover = $failure;
                 break;
             }
             if (!is_string($failure)) {
@@ -502,7 +503,7 @@ final class TextLayout
                 }
             }
             if (is_string($failure)) {
-                return [[], [], [], $errors, []];
+                return [[], [], [], $errors, [], $failure];
             }
         }
 
@@ -529,7 +530,7 @@ final class TextLayout
             }
         }
 
-        return [$matches, $fitsOnSecond, $openings, $errors, $starts];
+        return [$matches, $fitsOnSecond, $openings, $errors, $starts, $failureAfterCover ?? $errors[count($page)] ?? null];
     }
 
     private function matchSplits(array &$starts, array $splits, Row $last, int $index, int $rewrapped): void

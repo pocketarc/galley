@@ -175,7 +175,7 @@ final class Paginator
         while ($bound > $first) {
             // An earlier break can put a named section on its required side or move a block that's too wide off the cover.
             $fallbacks = [];
-            $nextBound = $first;
+            $nextBound = null;
             foreach ($candidates as $cut) {
                 if (!self::canFallBack($page, $cut, $limit, $earliestTop)) {
                     continue;
@@ -185,6 +185,9 @@ final class Paginator
                     break;
                 }
                 $fallbacks[$cut] = true;
+            }
+            if ($nextBound === null) {
+                return self::rewrap($page, $candidates, $trials($bound), $earliestTop, $limit);
             }
             $choice = self::rewrap($page, $candidates, $trials($bound), $earliestTop, $limit, $fallbacks);
             if ($choice !== null) {
@@ -261,15 +264,16 @@ final class Paginator
             return [$cut, $rest];
         }
 
-        if (isset($fallback) || $allowedFallbacks !== null) {
+        $failure = $continuations->getReturn();
+        $canRetry = $failure === null || $failure === SectionFailure::PageLimit;
+        if (isset($fallback) || ($allowedFallbacks !== null && $canRetry)) {
             return $fallback ?? null;
         }
-        $failure = $continuations->getReturn();
         if (isset($pageLimit) || $failure === SectionFailure::PageLimit) {
             throw $pageLimit ?? new PageLimitExceeded();
         }
         self::validated(array_slice($page, 0, max($candidates)));
-        if (isset($deferredError) || $failure !== null) {
+        if (isset($deferredError) || is_string($failure)) {
             throw self::sectionError($deferredError ?? $failure);
         }
         throw $firstError ?? new InvalidArgumentException(self::NO_FIT);
