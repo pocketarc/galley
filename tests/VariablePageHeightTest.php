@@ -199,16 +199,22 @@ final class VariablePageHeightTest extends TestCase
     #[TestWith([200, false])]
     #[TestWith([400, false])]
     #[TestWith([400, true])]
-    public function testGalleyRemeasuresOnlyTextThatCanLeaveTheCover(int $lines, bool $twoBreaks): void
-    {
+    #[TestWith([400, false, '@page :right { width:8px }'])]
+    #[TestWith([800, false, '@page :right { width:8px }'])]
+    #[TestWith([400, true, '@page :right { height:6px }'])]
+    public function testGalleyRemeasuresOnlyTextThatCanLeaveTheCover(
+        int $lines,
+        bool $twoBreaks,
+        string $third = '',
+    ): void {
         $width = 3 * $lines;
         $height = 7 * $lines;
         $line = str_repeat('Z', $lines);
         $body = $twoBreaks
             ? str_repeat($line, $lines - 2).'<div style="break-inside:avoid;break-after:avoid">'.$line.$line.'</div>'
             : '<div style="break-after:avoid">'.str_repeat($line, $lines).'</div>';
-        $html = '<style>html { font-size:5px } @page { size:4px 7px; margin:0 }'
-            .'@page :first { size:'.$width.'px '.$height.'px }</style>'.$body.'X';
+        $html = '<style>html { font-size:5px } @page { size:4px 7px; margin:0 }'.$third
+            .'@page :first { width:'.$width.'px; height:'.$height.'px }</style>'.$body.'X';
         $flow = Flow::read($html, new Paper());
         $document = (new ReflectionProperty($flow, 'document'))->getValue($flow);
         $document->registerNodeClass(Text::class, CoverEndText::class);
@@ -220,6 +226,36 @@ final class VariablePageHeightTest extends TestCase
             array_map(static fn (array $page) => array_column($page, 'text'), $pages));
         self::assertGreaterThanOrEqual($lines, CoverEndText::$rows);
         self::assertLessThanOrEqual(($twoBreaks ? 4 : 2) * $lines, CoverEndText::$rows);
+    }
+
+    public function testTheNarrowestGlyphsFitOnTheSecondSheetWithADiscardedSpace(): void
+    {
+        $line = "''''";
+        $html = '<style>html { font-size:5px } @page { size:4px 22px; margin:0 }'
+            .'@page :right { width:8px } @page :first { width:5px; height:35px }</style>'
+            .'A<div style="break-inside:avoid">B<div style="break-inside:avoid;break-after:avoid">'
+            .$line.' '.$line.' '.$line.'</div><div style="height:1px"></div></div>';
+
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper()), Font::TimesRoman));
+
+        self::assertSame([['A', 'B'], [$line, $line, $line]],
+            array_map(static fn (array $page) => array_column($page, 'text'), $pages));
+        self::assertSame([true, true, false], array_column($pages[1], 'spaceAfter'));
+    }
+
+    #[TestWith([10, 7])]
+    #[TestWith([17, 9])]
+    #[TestWith([100, 71])]
+    public function testGalleyReportsTheBlockWidthErrorBeforeTheErrorInALaterNamedSection(int $width, int $words): void
+    {
+        $html = '<style>html { font-size:4px } @page { size:8px 15px; margin:0 }'
+            .'@page :right { width:'.$width.'px } @page :first { height:20px }</style>'
+            .'<div style="min-height:5px"><div style="width:'.$width.'px">'.str_repeat('ab ', $words).'</div>'
+            .'<div style="page:A;height:20px">X</div></div>';
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The block must fit within the available width');
+        Pdf::html($html);
     }
 
     public function testGalleyReportsTheFixedHeightErrorWhenTheLastCoverBreakFails(): void

@@ -26,7 +26,7 @@ final class Paginator
         ?SectionPlan $sections,
     ): Generator {
         if ($coverProgress !== null && $sections?->hasCoverMinimum && ($failure = $sections->failure()) !== null) {
-            throw self::sectionError($failure);
+            throw self::sectionError($rows->current()->error ?? $failure);
         }
         $page = [];
         $side = $resume === null ? 1 : 0;

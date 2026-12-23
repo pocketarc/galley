@@ -284,6 +284,10 @@ final class TextLayout
             ->groups($sections, $trial ? $moved : null);
         $preferred = $cuts[0];
         $minimum = yield $preferred => [$resume($preferred), []];
+        $following = Paginator::followingHeight($this->paperFor(...), $this->pageName, $next);
+        if ($following === 0) {
+            $minimum = $this->earliestCoverBreak($page, $next, $minimum);
+        }
         $remaining = array_filter($cuts, static fn (int $cut) => $cut >= $minimum);
         if ($remaining === [] || $remaining === [$preferred]) {
             return null;
@@ -292,7 +296,6 @@ final class TextLayout
         $first = min($remaining);
         $probe = new self($this->font, $this->flow, $first);
         $height = $next->printableHeightPx;
-        $following = Paginator::followingHeight($this->paperFor(...), $this->pageName, $next);
         $capacity = new PageCapacity(PdfWriter::MAX_PAGES - 1, $height, $following, $height);
         if (count($remaining) === 1) {
             yield $first => [$resume($first), []];
@@ -361,6 +364,27 @@ final class TextLayout
         }
 
         return $failureToReport;
+    }
+
+    private function earliestCoverBreak(array $page, Paper $next, int $minimum): int
+    {
+        $lines = intdiv($next->printableHeightPx, $this->breaker->lineHeight);
+        // A line break can consume one space without using any width.
+        $perLine = $this->breaker->maxCharactersPerLine($next->printableWidthPx) + 1;
+        $available = $lines * $perLine;
+        // Deferred width checks need the original cover rows, so only overflow
+        // counts toward the rewrapping limit.
+        for ($index = count($page) - 1; $index >= $minimum; --$index) {
+            if ($page[$index]->line === null) {
+                continue;
+            }
+            $available -= max(0, $page[$index]->progress() - $perLine);
+            if ($available < 0) {
+                return $index + 1;
+            }
+        }
+
+        return $minimum;
     }
 
     private function coverRows(array $page, int $height, PageCapacity $capacity, ?SectionPlan $sections): Generator

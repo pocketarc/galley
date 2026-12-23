@@ -50,9 +50,14 @@ final readonly class LineBreaker
 
     public function fitsCharacter(int $width): bool
     {
+        return $this->maxCharactersPerLine($width) > 0;
+    }
+
+    public function maxCharactersPerLine(int $width): int
+    {
         $minimum = $this->font === Font::Courier ? self::COURIER_ADVANCE : min(self::TIMES_ROMAN_WINANSI_ADVANCES);
 
-        return $width * 1000 >= $this->sizePx * $minimum;
+        return intdiv(max(0, $width) * 1000, $this->sizePx * $minimum);
     }
 
     public function wrap(string $text, int $width, bool $keepEmpty): Generator
