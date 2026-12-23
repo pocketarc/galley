@@ -81,7 +81,7 @@ final class TextLayout
         $this->measuringSections = true;
         $rows = $this->rows();
         if ($this->resumeAfter === 0) {
-            self::skipOpeningRows($rows, $this->paper->printableHeightPx);
+            self::skipOpeningRows($rows, new PageCapacity(1, $this->paper->printableHeightPx, 0, 0));
         }
         if (($row = $rows->current()) instanceof Row) {
             try {
@@ -91,12 +91,13 @@ final class TextLayout
                 return;
             }
             $following = Paginator::followingHeight($this->paperFor(...), $row->pageName, $second);
-            if ($following === 0 && $this->resumeAfter === 0 && $rows->key() > 0
+            if ($this->resumeAfter === 0 && $rows->key() > 0
                 && $row->paper->printableWidthPx !== $second->printableWidthPx) {
                 yield from (new self($this->font, $this->flow, $rows->key()))->sections($side);
                 return;
             }
-            self::skipOpeningRows($rows, $following === 0 ? $second->printableHeightPx : PHP_INT_MAX);
+            $height = $second->printableHeightPx;
+            self::skipOpeningRows($rows, new PageCapacity(PdfWriter::MAX_PAGES - 1, $height, $following, $height));
             if ($rows->current() instanceof Row) {
                 yield [];
                 return;
@@ -120,6 +121,9 @@ final class TextLayout
             $result = $section->getReturn();
             if (!is_array($result)) {
                 yield static fn (array $remaining) => $result;
+                while ($rows->current() instanceof Row) {
+                    $rows->next();
+                }
                 continue;
             }
             [$closed, $opened, $bottom] = $result;
@@ -154,13 +158,9 @@ final class TextLayout
         }
     }
 
-    private static function skipOpeningRows(Generator $rows, int $height): void
+    private static function skipOpeningRows(Generator $rows, PageCapacity $capacity): void
     {
-        while (($row = $rows->current()) instanceof Row) {
-            $top ??= $row->top;
-            if ($row->requiredBottom() - $top > $height) {
-                return;
-            }
+        while (($row = $rows->current()) instanceof Row && $capacity->add($row) === null) {
             $rows->next();
         }
     }
@@ -188,33 +188,32 @@ final class TextLayout
     private function sectionRows(Generator $rows, PageCapacity $capacity): Generator
     {
         $first = $rows->current();
-        $failure = $first->requiredBottom() - $first->top > $first->paper->printableHeightPx
-            ? SectionFailure::Block
-            : null;
+        if ($first->requiredBottom() - $first->top > $first->paper->printableHeightPx) {
+            return $this->sectionError ?? $first->error ?? SectionFailure::Block;
+        }
         while (($row = $rows->current()) instanceof Row) {
-            if ($this->sectionError === null && $failure === null) {
-                if (!$capacity->accepts($row)) {
-                    $failure = SectionFailure::PageLimit;
-                } elseif ($capacity->unavailable) {
-                    try {
-                        $this->paperFor($row->pageName, $this->sheetIndex + 1);
-                        $failure = SectionFailure::Width;
-                    } catch (InvalidArgumentException $error) {
-                        $failure = $error->getMessage();
-                    }
-                } else {
-                    yield $row;
+            if (($error = $this->sectionError ?? $row->error) !== null) {
+                return $error;
+            }
+            $failure = $capacity->add($row);
+            if ($failure === SectionFailure::Width) {
+                try {
+                    $this->paperFor($row->pageName, $this->sheetIndex + 1);
+                } catch (InvalidArgumentException $error) {
+                    return $error->getMessage();
                 }
             }
+            if ($failure !== null) {
+                return $failure;
+            }
+            yield $row;
             $rows->next();
-            $this->sectionError ??= $row->error;
+            if ($row->error !== null) {
+                return $row->error;
+            }
         }
 
-        if ($failure === SectionFailure::PageLimit) {
-            return $failure;
-        }
-
-        return $this->sectionError ?? $failure
+        return $this->sectionError
             ?? [$this->closedMinimums, array_reverse($this->openedMinimums), $this->previousRow->bottom];
     }
 
@@ -337,7 +336,8 @@ final class TextLayout
             $index = $rows->key();
             // Text may still fit with different wrapping even if every matching
             // cover break falls before the remaining rows.
-            if ($cut === count($page) && !$capacity->accepts($row)) {
+            $failure = $cut === count($page) ? $capacity->add($row) : null;
+            if ($failure === SectionFailure::PageLimit) {
                 return [$matches, [], true, [], $errors];
             }
             // Equal row counts can hide different split points within a word.
@@ -370,7 +370,7 @@ final class TextLayout
                 $this->measuringCover = $cut < count($page);
             }
             yield $row;
-            if ($capacity->unavailable && !$sections?->hasCoverMinimum) {
+            if ($failure === SectionFailure::Width && !$sections?->hasCoverMinimum) {
                 break;
             }
             $rows->next();
@@ -444,11 +444,12 @@ final class TextLayout
                 }
                 $probe->sheetIndex = $index;
             } elseif ($row->top >= $top) {
-                if (!$capacity->accepts($row)) {
+                $failure = $capacity->add($row);
+                if ($failure === SectionFailure::PageLimit) {
                     throw new PageLimitExceeded();
                 }
                 yield $row;
-                if ($capacity->unavailable) {
+                if ($failure !== null) {
                     return;
                 }
             }

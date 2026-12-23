@@ -19,6 +19,24 @@ final class SectionPlanTest extends TestCase
 {
     private const int SECTIONS = 100;
     private const string WIDTH_ERROR = 'The block must fit within the available width and be wide enough for at least one character.';
+    private const string WIDTH_CHANGE = 'The printable width cannot change at an automatic page break after the second sheet.';
+
+    #[TestWith(['A', 'right', '', self::WIDTH_CHANGE])]
+    #[TestWith(['AB', 'left', '', self::WIDTH_CHANGE])]
+    #[TestWith(['A', 'right', 'width:30px', self::WIDTH_ERROR])]
+    #[TestWith(['A', 'right', 'height:20px', "The content exceeds the block's fixed height."])]
+    #[TestWith(['A<div style="page:Q">Q</div>', 'left', 'width:30px', self::WIDTH_ERROR])]
+    public function testAForcedBreakReportsTheErrorOnTheRequiredSide(
+        string $opening,
+        string $wider,
+        string $style,
+        string $message,
+    ): void {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+        Pdf::html('<style>@page { size:10px 20px; margin:0 } @page N:'.$wider.' { width:30px }</style>'
+            .$opening.'<div style="page:N;'.$style.'">XYZ</div>');
+    }
 
     #[TestWith(['height:20px', "The content exceeds the block's fixed height."])]
     #[TestWith(['width:20px', self::WIDTH_ERROR])]

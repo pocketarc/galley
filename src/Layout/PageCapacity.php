@@ -6,8 +6,6 @@ namespace PocketArc\Galley\Layout;
 
 final class PageCapacity
 {
-    public private(set) bool $unavailable = false;
-
     public function __construct(
         private int $sheets,
         private int $free,
@@ -15,27 +13,26 @@ final class PageCapacity
         private int $following,
     ) {}
 
-    public function accepts(Row $row): bool
+    public function add(Row $row): ?SectionFailure
     {
         // A row can't span the unused space on separate sheets.
         // Break restrictions can only increase the minimum sheet count.
-        $height = $row->bottom - $row->top;
-        if ($this->next !== 0 && $height > max($this->free, $this->next, $this->following)) {
-            return true;
+        $required = $row->requiredBottom() - $row->top;
+        if ($this->next !== 0 && $required > max($this->free, $this->next, $this->following)) {
+            return SectionFailure::Block;
         }
-        while ($height > $this->free) {
+        while ($required > $this->free) {
             if ($this->next === 0) {
-                $this->unavailable = true;
-                return true;
+                return SectionFailure::Width;
             }
             if (--$this->sheets <= 0) {
-                return false;
+                return SectionFailure::PageLimit;
             }
             $this->free = $this->next;
             [$this->next, $this->following] = [$this->following, $this->next];
         }
-        $this->free -= $height;
+        $this->free -= $row->bottom - $row->top;
 
-        return true;
+        return null;
     }
 }

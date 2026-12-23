@@ -26,12 +26,7 @@ final class Paginator
         ?SectionPlan $sections,
     ): Generator {
         if ($coverProgress !== null && $sections?->hasCoverMinimum && ($failure = $sections->failure()) !== null) {
-            throw match ($failure) {
-                SectionFailure::PageLimit => new PageLimitExceeded(),
-                SectionFailure::Width => new InvalidArgumentException(self::WIDTH_CHANGE),
-                SectionFailure::Block => new InvalidArgumentException(self::NO_FIT),
-                default => new InvalidArgumentException($failure),
-            };
+            throw self::sectionError($failure);
         }
         $page = [];
         $side = $resume === null ? 1 : 0;
@@ -39,8 +34,8 @@ final class Paginator
         $plan = null;
         while (($row = $rows->current()) !== null) {
             if ($row === PageBreak::Forced) {
-                if ($sections?->endSide() !== null && $sections->endSide() !== $side) {
-                    throw new InvalidArgumentException(self::NO_FIT);
+                if (($failure = $sections?->failureForEnd($side)) !== null) {
+                    throw self::sectionError($failure);
                 }
                 yield self::validated($page);
                 $sections?->advance($side);
@@ -121,6 +116,16 @@ final class Paginator
         }
 
         yield self::validated($page);
+    }
+
+    private static function sectionError(SectionFailure|string $failure): InvalidArgumentException
+    {
+        return match ($failure) {
+            SectionFailure::PageLimit => new PageLimitExceeded(),
+            SectionFailure::Width => new InvalidArgumentException(self::WIDTH_CHANGE),
+            SectionFailure::Block => new InvalidArgumentException(self::NO_FIT),
+            default => new InvalidArgumentException($failure),
+        };
     }
 
     private static function validated(array $page): array

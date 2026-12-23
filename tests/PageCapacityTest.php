@@ -12,8 +12,11 @@ use PocketArc\Galley\Css\PageBreak;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\PageCapacity;
 use PocketArc\Galley\Layout\Row;
+use PocketArc\Galley\Layout\SectionFailure;
 use PocketArc\Galley\Layout\TextLayout;
+use PocketArc\Galley\PageLimitExceeded;
 use PocketArc\Galley\Paper;
+use PocketArc\Galley\Pdf;
 use ReflectionProperty;
 
 final class PageCapacityTest extends TestCase
@@ -25,8 +28,8 @@ final class PageCapacityTest extends TestCase
         $capacity = new PageCapacity(2, 20, $next, $following);
         $paper = new Paper(10, 20, 0);
         foreach ([0, 20, 40, 60] as $top) {
-            self::assertTrue($capacity->accepts(new Row($top, $top + 20, $paper, '', PageBreak::Auto, [])));
-            self::assertSame($top >= 20 + $next, $capacity->unavailable);
+            $failure = $capacity->add(new Row($top, $top + 20, $paper, '', PageBreak::Auto, []));
+            self::assertSame($top >= 20 + $next ? SectionFailure::Width : null, $failure);
         }
     }
 
@@ -34,9 +37,19 @@ final class PageCapacityTest extends TestCase
     {
         $capacity = new PageCapacity(1, 20, 20, 0);
         $paper = new Paper(10, 20, 0);
-        self::assertTrue($capacity->accepts(new Row(0, 20, $paper, '', PageBreak::Auto, [])));
-        self::assertFalse($capacity->accepts(new Row(20, 40, $paper, '', PageBreak::Auto, [])));
-        self::assertFalse($capacity->unavailable);
+        self::assertNull($capacity->add(new Row(0, 20, $paper, '', PageBreak::Auto, [])));
+        self::assertSame(SectionFailure::PageLimit, $capacity->add(new Row(20, 40, $paper, '', PageBreak::Auto, [])));
+    }
+
+    public function testAMinimumReservesRoomForTheLinesThatFollow(): void
+    {
+        $capacity = new PageCapacity(2, 20, 40, 20);
+        $paper = new Paper(10, 20, 0);
+        $first = new Row(0, 20, $paper, '', PageBreak::Auto, []);
+        $first->minimumBottom = 40;
+        self::assertNull($capacity->add($first));
+        self::assertNull($capacity->add(new Row(20, 40, $paper, '', PageBreak::Auto, [])));
+        self::assertSame(SectionFailure::PageLimit, $capacity->add(new Row(40, 60, $paper, '', PageBreak::Auto, [])));
     }
 
     #[TestWith(['width:20px', 'The printable width cannot change at an automatic page break after the second sheet.'])]
@@ -51,6 +64,72 @@ final class PageCapacityTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage($message);
         $pages->next();
+    }
+
+    #[TestWith(['right'])]
+    #[TestWith(['left'])]
+    public function testMeasurementStopsWhenNeitherSideCanHoldANamedSection(string $wider): void
+    {
+        $flow = $this->trackRows('<style>@page { size:10px 40px; margin:0 } @page N:'.$wider.' { width:20px }</style>'
+            .'A<div style="page:N">BCDE<br>F<br>G<br>H</div><div style="page:Last">I</div>');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The printable width cannot change at an automatic page break after the second sheet.');
+        try {
+            iterator_to_array(TextLayout::pages($flow));
+        } finally {
+            self::assertSame(['A', 'BCDE', 'F'], array_keys(MeasuredRowText::$rows));
+        }
+    }
+
+    #[TestWith(['height'])]
+    #[TestWith(['min-height'])]
+    public function testAMidSectionBlockThatIsTooTallForBothSidesStopsMeasurement(string $property): void
+    {
+        $flow = $this->trackRows('<style>@page { size:10px 40px; margin:0 } @page N:right { height:60px }</style>'
+            .'A<div style="page:N">BCDE<div style="'.$property.':80px">F</div>G<br>H</div>');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The block, including its borders, does not fit in the printable area.');
+        try {
+            iterator_to_array(TextLayout::pages($flow));
+        } finally {
+            self::assertSame(['A', 'BCDE', 'F'], array_keys(MeasuredRowText::$rows));
+        }
+    }
+
+    public function testTheOtherSideStillReachesTheNextSectionWhenOneSideFails(): void
+    {
+        $html = '<style>@page { size:10px 40px; margin:0 } @page N:left { width:20px }'
+            .'@page Last:left { height:20px }</style>A<div style="page:N">BCDE</div>'
+            .'<div style="page:Last;height:40px">F</div>';
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+
+        self::assertSame([['A'], ['BC', 'DE'], ['F']], array_map(static fn (array $page) => array_column($page, 'text'), $pages));
+    }
+
+    #[TestWith([10, 20_478])]
+    #[TestWith([20, 20_481])]
+    public function testTheOpeningSectionStopsAtThePageLimit(int $width, int $capacity): void
+    {
+        $text = str_repeat('Z', $capacity + 1);
+        $flow = $this->trackRows('<style>@page { size:10px 40px; margin:0 } @page :right { height:60px }'
+            .'@page :first { width:'.$width.'px }</style>'.$text.'<br>Unread<div style="page:N">Y</div>');
+
+        $this->expectException(PageLimitExceeded::class);
+        try {
+            iterator_to_array(TextLayout::pages($flow));
+        } finally {
+            self::assertSame([strlen($text)], array_map('strlen', array_keys(MeasuredRowText::$rows)));
+        }
+    }
+
+    public function testAWiderSecondSheetCanBringTheOpeningSectionWithinThePageLimit(): void
+    {
+        $html = '<style>@page { size:20px 40px; margin:0 } @page :right { height:60px }'
+            .'@page :first { width:10px }</style>'.str_repeat('Z', 40_947).'<div style="page:N">Y</div>';
+
+        self::assertCount(8191, Pdf::html($html)->papers);
     }
 
     public function testSectionPlanningStopsAtTheFirstRowOnAnInvalidSecondSheet(): void
