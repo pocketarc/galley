@@ -14,6 +14,12 @@ final class Declarations
         'cyan' => '00ffff', 'pink' => 'ffc0cb',
     ];
 
+    private const array PAPER_SIZES = [
+        'letter' => ['8.5in', '11in'],
+        'legal' => ['8.5in', '14in'],
+        'ledger' => ['11in', '17in'],
+    ];
+
     private static function split(string $css): iterable
     {
         foreach (explode(';', $css) as $declaration) {
@@ -97,18 +103,39 @@ final class Declarations
             return array_combine($sides, $margins);
         }
         if ($name === 'size') {
-            if (in_array($value, ['auto', 'portrait', 'landscape'], true)) {
-                return ['size' => $value];
-            }
-            $dimensions = preg_split('/\s+/', $value);
-            $width = Length::parse($dimensions[0]);
-            $height = isset($dimensions[1]) ? Length::parse($dimensions[1]) : $width;
-            if (count($dimensions) <= 2 && $width !== null && !$width->isZero() && $height !== null && !$height->isZero()) {
-                return ['size' => [$width, $height]];
-            }
+            return self::pageSize($value);
         }
 
         return [];
+    }
+
+    private static function pageSize(string $value): array
+    {
+        if (in_array($value, ['auto', 'portrait', 'landscape'], true)) {
+            return ['size' => $value];
+        }
+        $dimensions = preg_split('/\s+/', $value, 3);
+        if (count($dimensions) > 2) {
+            return [];
+        }
+        if (isset($dimensions[1]) && isset(self::PAPER_SIZES[$dimensions[1]])) {
+            $dimensions = array_reverse($dimensions);
+        }
+        if (isset(self::PAPER_SIZES[$dimensions[0]])) {
+            $orientation = $dimensions[1] ?? 'portrait';
+            if (!in_array($orientation, ['portrait', 'landscape'], true)) {
+                return [];
+            }
+            $size = self::PAPER_SIZES[$dimensions[0]];
+            $dimensions = $orientation === 'landscape' ? array_reverse($size) : $size;
+        }
+        $width = Length::parse($dimensions[0]);
+        $height = isset($dimensions[1]) ? Length::parse($dimensions[1]) : $width;
+        if ($width === null || $width->isZero() || $height === null || $height->isZero()) {
+            return [];
+        }
+
+        return ['size' => [$width, $height]];
     }
 
     public static function marginBox(string $box, string $css, array $strings): array
