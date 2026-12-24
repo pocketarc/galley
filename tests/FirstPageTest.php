@@ -360,7 +360,7 @@ final class FirstPageTest extends TestCase
         yield ['<style>@page :first { size: 30px 19px }</style>'];
         yield ['<style>@page :first-of-type { margin: 0 }</style>'];
         yield ['<style>@page : first { margin: 0 }</style>'];
-        yield ['<style>div :first-of-type { width: 10px }</style>'];
+        yield ['<style>div :first-of-type > { width: 10px }</style>'];
         yield ['<p style="width:33.3%">X</p>'];
         yield ['<p style="width:100%; padding-left:1px">X</p>'];
         yield ['<p style="height:50%">X</p>'];

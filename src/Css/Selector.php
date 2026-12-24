@@ -12,65 +12,62 @@ use LogicException;
 final readonly class Selector
 {
     private function __construct(
-        private string $tag,
-        private string $qualifiers,
-        private array $positions,
+        private array $compounds,
+        private array $combinators,
+        private bool $needsTotals,
         public array $specificity,
     ) {}
 
     public static function parse(string $selector): self
     {
-        if (strtolower($selector) === ':root') {
-            return new self('', ':root', [], [0, 0, 1, 0]);
-        }
-        if ($selector === '') {
-            throw new InvalidArgumentException("Unsupported CSS selector: {$selector}.");
-        }
-
-        $tag = preg_match('/\A(?:html|body|p|div|span|br)/i', $selector, $type) ? strtolower($type[0]) : '';
-        $offset = strlen($tag);
-        $qualifiers = '';
-        $positions = [];
-        while ($offset < strlen($selector)) {
-            if (preg_match('/[.#][a-z_][a-z0-9_-]*/Ai', $selector, $token, 0, $offset)) {
-                $qualifiers .= $token[0];
-            } elseif (preg_match('/:(first|last|only)-(child|of-type)/Ai', $selector, $token, 0, $offset)) {
-                $which = strtolower($token[1]);
-                $axis = strtolower($token[2]);
-                if ($which !== 'last') {
-                    $positions[$axis][] = AnPlusB::first();
-                }
-                if ($which !== 'first') {
-                    $positions['last-'.$axis][] = AnPlusB::first();
-                }
-            } elseif (preg_match('/:nth-((?:last-)?(?:child|of-type))\(([^()]*)\)/Ai', $selector, $token, 0, $offset)) {
-                $positions[strtolower($token[1])][] = AnPlusB::parse($token[2])
-                    ?? throw new InvalidArgumentException("Unsupported CSS selector: {$selector}.");
-            } else {
+        $compounds = [];
+        $combinators = [];
+        $offset = $types = 0;
+        $needsTotals = false;
+        while (true) {
+            $compound = CompoundSelector::read($selector, $offset);
+            $compounds[] = $compound;
+            $needsTotals = $needsTotals || $compound->needsTotals();
+            if ($compound->tag !== '') {
+                ++$types;
+            }
+            if ($offset === strlen($selector)) {
+                break;
+            }
+            if (!preg_match('/\s*+([>+~])\s*+|\s++/A', $selector, $token, 0, $offset)
+                || trim($token[0], "\v") === '') {
                 throw new InvalidArgumentException("Unsupported CSS selector: {$selector}.");
             }
+            $combinators[] = $token[1] ?? ' ';
             $offset += strlen($token[0]);
         }
         $classes = substr_count($selector, '.') + substr_count($selector, ':');
-        $specificity = [0, substr_count($selector, '#'), $classes, $tag === '' ? 0 : 1];
+        $specificity = [0, substr_count($selector, '#'), $classes, $types];
 
-        return new self($tag, $qualifiers, $positions, $specificity);
+        return new self($compounds, $combinators, $needsTotals, $specificity);
     }
 
     public function elements(HTMLDocument $document): iterable
     {
-        if ($this->positions === []) {
-            return $document->querySelectorAll($this->tag.$this->qualifiers);
+        if ($this->combinators === [] && ($query = $this->compounds[0]->query()) !== null) {
+            return $document->querySelectorAll($query);
         }
 
-        return $this->descendants($document);
+        return $this->indexedMatches($document);
     }
 
-    private function descendants(HTMLDocument|Element $parent): iterable
+    private function indexedMatches(HTMLDocument $document): iterable
+    {
+        foreach ($this->descendants($document, [0 => true], []) as $element) {
+            yield $element;
+        }
+    }
+
+    private function descendants(HTMLDocument|Element $parent, array $inherited, array $direct): iterable
     {
         $total = 0;
         $totals = [];
-        if (isset($this->positions['last-child']) || isset($this->positions['last-of-type'])) {
+        if ($this->needsTotals) {
             for ($child = $parent->firstElementChild; $child !== null; $child = $child->nextElementSibling) {
                 ++$total;
                 $tag = $child->localName;
@@ -80,38 +77,35 @@ final readonly class Selector
 
         $index = 0;
         $indices = [];
+        $following = $adjacent = [];
         for ($child = $parent->firstElementChild; $child !== null; $child = $child->nextElementSibling) {
             ++$index;
             $tag = $child->localName;
             $indices[$tag] = ($indices[$tag] ?? 0) + 1;
-            if (($this->tag === '' || $this->tag === $tag)
-                && $this->matchesPosition($index, $indices[$tag], $total, $totals[$tag] ?? 0)
-                && ($this->qualifiers === '' || $child->matches($this->qualifiers))) {
-                yield $child;
+
+            // Only one ancestor or sibling needs to match the full selector prefix.
+            $candidates = $inherited + $direct + $following + $adjacent;
+            $below = $inherited;
+            $children = $adjacent = [];
+            foreach ($candidates as $step => $_) {
+                if (!$this->compounds[$step]->matches($child, $index, $indices[$tag], $total, $totals[$tag] ?? 0)) {
+                    continue;
+                }
+                if (!isset($this->combinators[$step])) {
+                    yield $child;
+                    continue;
+                }
+                match ($this->combinators[$step]) {
+                    ' ' => $below[$step + 1] = true,
+                    '>' => $children[$step + 1] = true,
+                    '+' => $adjacent[$step + 1] = true,
+                    '~' => $following[$step + 1] = true,
+                    default => throw new LogicException('Unknown CSS combinator.'),
+                };
             }
             if ($child->firstElementChild !== null) {
-                yield from $this->descendants($child);
+                yield from $this->descendants($child, $below, $children);
             }
         }
-    }
-
-    private function matchesPosition(int $index, int $typeIndex, int $total, int $typeTotal): bool
-    {
-        foreach ($this->positions as $axis => $formulas) {
-            $position = match ($axis) {
-                'child' => $index,
-                'of-type' => $typeIndex,
-                'last-child' => $total - $index + 1,
-                'last-of-type' => $typeTotal - $typeIndex + 1,
-                default => throw new LogicException("Unknown sibling position: {$axis}."),
-            };
-            foreach ($formulas as $formula) {
-                if (!$formula->matches($position)) {
-                    return false;
-                }
-            }
-        }
-
-        return true;
     }
 }
