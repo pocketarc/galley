@@ -464,8 +464,8 @@ final class TextLayout
                 } else {
                     $tops[$cut] = $row->top;
                     if ($row->line !== null && $row->error === null) {
-                        $border = $row->line->baselinePx - $this->breaker->baseline - $row->top;
-                        $extra = $border === 0 ? [] : [$index => -$border];
+                        $topInset = $row->line->baselinePx - $this->breaker->baseline - $row->top;
+                        $extra = $topInset === 0 ? [] : [$index => -$topInset];
                         if ($row->softWrapAfter) {
                             // A break inside a rewrapped line can save at most one line.
                             $matches[$cut] = [$index => $extra, $index + 1 => []];
@@ -734,15 +734,15 @@ final class TextLayout
 
     private function block(Block $block, ?BlockBox $parent): Generator
     {
-        $border = $block->borderWidth;
-        $incoming = $block->minimumHeight > 0 || $border > 0 ? $this->takeBreak() : $this->pendingBefore;
+        $reservesSpace = $block->minimumHeight > 0 || $block->topInset > 0 || $block->bottomInset > 0;
+        $incoming = $reservesSpace ? $this->takeBreak() : $this->pendingBefore;
         $this->pendingBefore = $incoming->combine($block->breakBefore);
         $afterBreak = $this->pendingBefore === PageBreak::Forced || $this->pendingAfter === PageBreak::Forced;
         $start = $this->cursor;
         $box = new BlockBox($block, $parent, $start);
         $children = $this->contents($block->children, $box, $block->pageName);
-        if ($border === 0 && $block->background === null && $block->height === null
-            && $block->minimumHeight === 0 && $block->breakInside === PageBreak::Auto) {
+        if (!$reservesSpace && $block->background === null && $block->height === null
+            && $block->breakInside === PageBreak::Auto) {
             yield from $children;
         } else {
             yield from $this->blockRows($block, $children, $box);
@@ -766,7 +766,7 @@ final class TextLayout
     {
         $first = $this->measuringCover ? max(0, $this->rowCount - $this->resumeAfter) : null;
         $start = $this->cursor;
-        $this->cursor += $block->borderWidth;
+        $this->cursor += $block->topInset;
         $minimumBottom = $this->cursor + $block->minimumHeight;
         $paint = $block->background !== null || $block->borderWidth > 0;
         if ($paint) {
@@ -828,7 +828,7 @@ final class TextLayout
             }
             $this->cursor = max($this->cursor, $minimumBottom);
         }
-        $this->cursor += $block->borderWidth;
+        $this->cursor += $block->bottomInset;
         if ($last === null && $this->cursor > $start) {
             yield from $this->selectPage($block->pageName, $this->pendingBefore);
             $error = $box->measure($this->paper, $this->breaker);

@@ -29,6 +29,8 @@ sources:
   - proof/fixtures/two-pages-ref.html
   - proof/fixtures/variable-height-print.html
   - proof/fixtures/variable-height-ref.html
+  - proof/fixtures/vertical-padding-print.html
+  - proof/fixtures/vertical-padding-ref.html
   - proof/fixtures/width-limits-print.html
   - proof/fixtures/width-limits-ref.html
   - proof/fixtures/wrap-print.html
@@ -195,6 +197,7 @@ sources:
   - tests/TextLayoutTest.php
   - tests/PdfTest.php
   - tests/PrintMediaTest.php
+  - tests/VerticalPaddingTest.php
 ---
 
 ## Two ways to put the tenth line on page two
@@ -277,7 +280,13 @@ On the first sheet, 200 printable pixels give the navy block 160 pixels. The yel
 
 The second sheet has 300 printable pixels. The navy block grows to 240 pixels, so the paragraph's left margin grows to 48 pixels and its left padding to 12. The text `paid in full` starts 100 pixels from the sheet edge. Reusing the first sheet's left padding would move it four pixels to the left.
 
-The reference gives each sheet its own paragraph with widths, margins and padding in pixels. Proof compares the colored areas and the text on both sheets. Separately, `BlockSpacingTest.php` checks that the PDF keeps one paragraph tag across the break. It also reads 43 declarations from four [WPT parsing files](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-box/parsing). Galley accepts six and rejects 17 invalid declarations and 20 valid declarations outside its supported CSS.
+The reference gives each sheet its own paragraph with widths, margins and padding in pixels. Proof compares the colored areas and the text on both sheets. Separately, `BlockSpacingTest.php` checks that the PDF keeps one paragraph tag across the break. It also reads 43 declarations from four [WPT parsing files](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-box/parsing). Galley accepts ten. It rejects 17 invalid declarations and 16 valid declarations that use unsupported CSS.
+
+## Why a navy bar follows the last line
+
+In `vertical-padding-print.html`, each sheet has 47 pixels of printable height. The seven pixels of top padding and two 20-pixel lines fill the first sheet exactly. On the second sheet, `Paid` takes 20 pixels. The yellow background continues for 11 more pixels of bottom padding. A 16-pixel navy bar fills the rest of the sheet.
+
+The reference uses fixed heights and an explicit break. A seven-pixel empty block moves `Order 17` down on the first sheet. The second starts with a 31-pixel yellow block containing `Paid`. If Galley skipped the bottom padding, the words would still match, but the bar would start 11 pixels too high. Repeating the top padding on page two would push the bar onto a third sheet.
 
 ## How the reference distinguishes a corner from a side margin
 
@@ -289,9 +298,9 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 79 comparisons. In 59 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 37 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 21 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs and one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair.
+Proof runs 80 comparisons. In 59 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 37 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 21 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs and one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair.
 
-Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references), one checks [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference) and one checks [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) in CSS Text. The remaining thirteen comparisons use [local fixtures](/how-to/visual-test/) and local references.
+Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references), one checks [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference) and one checks [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) in CSS Text. The remaining fourteen comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
 Of the 37 CSS Page pairs, 15 check named pages, five check pagination, nine check page sizing, three check orientation after the first page, four check margins relative to the root font size and one checks a print media query.
 
@@ -363,7 +372,7 @@ In `media-queries-001`, the background starts red. The query turns it green for 
 
 The images can still differ because the test limits the body to `4in` (384 pixels). The reference leaves all six printable inches available. The sentence `This page should have a green background.` has 41 characters including spaces. At 9.6 pixels per character, Courier fits only 40 on the narrower line. The last word, `background.`, wraps in the test and stays on the first line in the reference.
 
-Proof uses Times-Roman on both sides whenever the input comes from WPT. With those [character widths](/explanation/pagination/#counting-lines), the sentence fits on one line in both files and the images match. The thirteen local fixtures and their references use Courier.
+Proof uses Times-Roman on both sides whenever the input comes from WPT. With those [character widths](/explanation/pagination/#counting-lines), the sentence fits on one line in both files and the images match. The fourteen local fixtures and their references use Courier.
 
 ## Why the CSS Color tests need a taller sheet
 
@@ -432,4 +441,4 @@ Pagination case 003 would still pass if Galley ignored `avoid` entirely. A separ
 
 Even a mismatch can pass for the wrong reason. A typo in the text could make pagination case 004 differ from its reference without adding the second page. Separate PHP tests check the expected text on each page, the sheet dimensions and the background rectangle.
 
-Only the 59 unmodified pairs check the result against an upstream WPT reference. Galley renders both sides of all 79 comparisons. Proof makes no comparison with a browser.
+Only the 59 unmodified pairs check the result against an upstream WPT reference. Galley renders both sides of all 80 comparisons. Proof makes no comparison with a browser.
