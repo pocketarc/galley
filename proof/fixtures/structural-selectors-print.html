@@ -1,0 +1,16 @@
+<!doctype html>
+<link rel="match" href="structural-selectors-ref.html">
+<style>
+  @page { size: 180px 120px; margin: 10px; }
+  div:first-child { background: navy; color: white; }
+  p:nth-of-type(even) { background: #eef; }
+  p:nth-child(3n + 2) { padding-left: 12px; }
+  p:nth-last-of-type(3) { break-before: page; }
+  div:last-child { text-align: right; }
+</style>
+<div>Order 17</div>
+<p>Books</p>
+<p>Paper</p>
+<p>Pens</p>
+<p>Ink</p>
+<div>Total 42</div>
