@@ -43,6 +43,7 @@ sources:
   - src/Layout/Rectangle.php
   - src/Paper.php
   - src/Pdf.php
+  - src/PdfOutline.php
   - src/PdfWriter.php
   - tests/AbsoluteLengthTest.php
   - tests/AnPlusBTest.php
@@ -80,6 +81,7 @@ sources:
   - tests/PageNumberingTest.php
   - tests/PageOutlineTest.php
   - tests/PagePaddingTest.php
+  - tests/PdfOutlineTest.php
   - tests/PdfTest.php
   - tests/PrintMediaTest.php
   - tests/RgbColorTest.php
@@ -190,6 +192,23 @@ Headings use the document font, [root font size](/reference/html/#root-font-size
 ```
 
 The heading prints in navy with eight pixels of space above it. Galley tries to keep it with the following paragraph. Only `<title>` sets the [PDF document title](/reference/html/#document-metadata).
+
+### PDF bookmarks
+
+Each heading with visible text creates one bookmark. Selecting it takes the reader to the heading's first line of text at the current zoom. Hidden headings, empty headings and headings that contain only line breaks create no bookmarks.
+
+Galley nests each bookmark under the nearest preceding heading with a smaller level number. If there is none, the bookmark appears at the top level. All branches start expanded.
+
+```html
+<h1>Orders</h1>
+<h3>Returns</h3>
+<h2>Refunds</h2>
+<h1>Shipping</h1>
+```
+
+Here `Orders` and `Shipping` appear at the top level. Both `Returns` and `Refunds` sit directly under `Orders`. Skipping level 2 before `Returns` leaves its PDF structure tag at `H3`.
+
+The label keeps the original capitalization even with [`text-transform`](/reference/html/#letter-case). Line breaks between words become spaces. A word that wraps in the middle stays intact, even across pages. If the label exceeds 65,535 ASCII characters, Galley keeps the first 65,532 and adds `...`. The full heading still prints.
 
 ## CSS rules
 
