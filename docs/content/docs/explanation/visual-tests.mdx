@@ -20,6 +20,8 @@ sources:
   - proof/fixtures/combinators-ref.html
   - proof/fixtures/display-print.html
   - proof/fixtures/display-ref.html
+  - proof/fixtures/line-height-units-print.html
+  - proof/fixtures/line-height-units-ref.html
   - proof/fixtures/logical-selectors-print.html
   - proof/fixtures/logical-selectors-ref.html
   - proof/fixtures/margin-positions-print.html
@@ -182,6 +184,8 @@ sources:
   - proof/wpt/css/css-syntax/anb-parsing.html
   - proof/wpt/css/css-text/text-align/text-align-006.html
   - proof/wpt/css/css-text/text-align/text-align-006-ref.html
+  - proof/wpt/css/css-values/lh-rlh-on-root-001.html
+  - proof/wpt/css/css-values/lh-unit-003.html
   - proof/wpt/css/css-values/viewport-units-compute.html
   - proof/wpt/css/css-values/viewport-units-parsing.html
   - proof/wpt/css/selectors/is-specificity.html
@@ -262,6 +266,7 @@ sources:
   - tests/FunctionalColorParsingTest.php
   - tests/HiddenAttributeTest.php
   - tests/HslColorTest.php
+  - tests/LineHeightUnitTest.php
   - tests/LogicalSelectorTest.php
   - tests/LogicalSelectorWptTest.php
   - tests/MarginBoxTest.php
@@ -311,6 +316,14 @@ The reference puts each label in an ordinary paragraph below a 192-pixel block. 
 In `variable-height-print.html`, one yellow paragraph [flows across four sheets](/reference/html/#printable-dimensions-at-page-breaks). The margins leave room for three lines on the right and one on the left. If Galley reused the second sheet's printable height on the third, line 6 would spill onto the fourth sheet.
 
 `variable-height-ref.html` forces the breaks and puts each body line in a separate 20-pixel block. It prints `1/4` through `4/4` as ordinary text. The comparison checks the positions of the lines, yellow background and footers. `MirroredMarginsTest.php` also checks the PDF for one paragraph tag and four content references.
+
+## Why three lines fit exactly
+
+In `line-height-units-print.html`, a 17-pixel font gives a [line height](/reference/html/#line-height-units) of 21.25 pixels before rounding. Galley rounds each line up to 22 pixels. The sheet is `5lh` tall with a `1lh` margin at each edge, leaving 66 pixels for three lines. The fourth line, `Pens`, starts the second page.
+
+The reference fixes the sheet at 220 by 110 pixels, sets 22-pixel margins and forces a break before `Pens`. Both files use the same page counter, so a mistake in the labels could pass the comparison. `LineHeightUnitTest.php` checks the text and page number in each PDF content stream and the positions of the five lines in the layout.
+
+The PHP test also reads two Web Platform Tests as text. It takes four `font-size` values from the [root element test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values/lh-rlh-on-root-001.html) and checks them against Galley's initial 20-pixel line height. From the [font loading test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values/lh-unit-003.html) it takes the ten lines of text and the `10lh` width, moving the 20-pixel font size to the root. The block must measure 250 pixels square in each built-in font. These checks run outside Proof and skip the JavaScript and web font download.
 
 ## Why the box stays the same size on a taller sheet
 
@@ -444,9 +457,9 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 112 comparisons. In 83 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 37 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 40 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 113 comparisons. In 83 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 37 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 40 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
-Eight more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other three check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining 21 comparisons use [local fixtures](/how-to/visual-test/) and local references.
+Eight more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other three check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining 22 comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
 Of the 37 CSS Page pairs, 15 check named pages, five check pagination, nine check page sizing, three check orientation after the first page, four check margins relative to the root font size and one checks a print media query.
 
@@ -613,4 +626,4 @@ Pagination case 003 would still pass if Galley ignored `avoid` entirely. A separ
 
 Even a mismatch can pass for the wrong reason. A typo in the text could make pagination case 004 differ from its reference without adding the second page. Separate PHP tests check the expected text on each page, the sheet dimensions and the background rectangle.
 
-Only the 83 unmodified pairs check the result against an upstream WPT reference. Galley renders both sides of all 112 comparisons. Proof makes no comparison with a browser.
+Only the 83 unmodified pairs check the result against an upstream WPT reference. Galley renders both sides of all 113 comparisons. Proof makes no comparison with a browser.

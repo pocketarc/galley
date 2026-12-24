@@ -6,6 +6,7 @@ namespace PocketArc\Galley\Layout;
 
 use Generator;
 use InvalidArgumentException;
+use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Font;
 
 final readonly class LineBreaker
@@ -25,7 +26,7 @@ final readonly class LineBreaker
 
     public function __construct(private Font $font, private int $sizePx)
     {
-        $this->lineHeight = intdiv(5 * $sizePx + 3, 4);
+        $this->lineHeight = Length::normalLineHeight($sizePx);
         $this->baseline = intdiv(7 * $sizePx + 4, 8);
     }
 
