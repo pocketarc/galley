@@ -22,6 +22,10 @@ final class HwbColorTest extends TestCase
     #[TestWith(['hwb(150 20% 10%)', '33e68c'])]
     #[TestWith(['hwb(none 20 10 / 2)', 'e63333'])]
     #[TestWith(['hwb(120 -20% -20%)', 'e8ffe4'])]
+    #[TestWith(['hwb(120 80 -5)', 'd9ffd9'])]
+    #[TestWith(['hwb(120 -5 80)', '003300'])]
+    #[TestWith(['hwb(30 100 1)', 'fcfcfc'])]
+    #[TestWith(['hwb(30 1 100)', '030303'])]
     #[TestWith(['hwb(320deg 30% 40%)', '994d80'])]
     #[TestWith(['hwb(320.000000000000000001deg 30% 40%)', '994d7f'])]
     #[TestWith(['hwb(320 29.999999999999999999 40)', '994c7f'])]
@@ -41,6 +45,20 @@ final class HwbColorTest extends TestCase
     public function testHwbResolvesToSrgbBytes(string $value, string $expected): void
     {
         self::assertSame($expected, Color::parse($value));
+    }
+
+    public function testOppositeHwbComponentsClipEvenWhenTheirSumLosesPrecision(): void
+    {
+        $render = static fn (string $color) => Pdf::html('<p style="color:'.$color.'">Order 17</p>')->output();
+        $negative = '-'.str_repeat('9', 138).'00';
+        foreach ([$negative, '-1e140', '-1e308'] as $amount) {
+            $white = "hwb(0 1e140 $amount)";
+            $black = "hwb(240 $amount 1e140)";
+            self::assertSame('ffffff', Color::parse($white));
+            self::assertSame('000000', Color::parse($black));
+            self::assertSame($render('#fff'), $render($white));
+            self::assertSame($render('#000'), $render($black));
+        }
     }
 
     public function testSmallDifferencesBetweenWhiteAndBlackSurviveRounding(): void

@@ -258,6 +258,16 @@ final class Color
     private static function hwb(array $values): array
     {
         [$hue, $white, $black] = $values;
+        // The gray ratio and every hue mixture clip to the same endpoint here.
+        // Large inputs of opposite signs can cancel to zero in floating point
+        // even when their exact sum is nonzero.
+        if ($white >= 100 && $black <= 0) {
+            return [1, 1, 1];
+        }
+        if ($black >= 100 && $white <= 0) {
+            return [0, 0, 0];
+        }
+
         $halfTotal = $white / 2 + $black / 2;
         if ($halfTotal >= 50) {
             $gray = min(1, max(0, ($white / 2) / $halfTotal));
