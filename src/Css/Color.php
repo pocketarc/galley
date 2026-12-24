@@ -138,7 +138,7 @@ final class Color
 
             return self::rgb([$gray, $gray, $gray], false);
         }
-        $rgb = self::hsl(...$values);
+        $rgb = self::hsl($values, $channels);
 
         return SrgbGamut::map($rgb, static fn () => self::hslBytes($rgb, $channels));
     }
@@ -207,9 +207,14 @@ final class Color
         return HslDecimal::degrees($value);
     }
 
-    private static function hsl(float $hue, float $saturation, float $lightness): array
+    private static function hsl(array $values, array $channels): array
     {
-        $amplitude = $saturation * min($lightness, 100 - $lightness);
+        [$hue, $saturation, $lightness] = $values;
+        // CSS HSL saturation can exceed 100% by enough to make even a tiny
+        // difference from 100% lightness visible.
+        $amplitude = $saturation > 100
+            ? HslDecimal::amplitude($channels)
+            : $saturation * min($lightness, 100 - $lightness);
         $scale = HslDecimal::SCALE;
         $rgb = [];
         foreach (self::HUE_OFFSETS as $offset) {

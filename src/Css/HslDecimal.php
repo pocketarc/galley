@@ -27,12 +27,46 @@ final class HslDecimal
 
     public static function degrees(string $hue): float
     {
-        $degrees = 0.0;
-        foreach (self::angle($hue)->digits as $position => $value) {
-            $degrees += $value * 1000 ** $position;
+        return self::angle($hue)->toFloat();
+    }
+
+    public static function amplitude(array $channels): float
+    {
+        [, $amplitude] = self::lightnessAndAmplitude($channels);
+
+        return $amplitude->toFloat();
+    }
+
+    private static function lightnessAndAmplitude(array $channels): array
+    {
+        $saturation = self::parse($channels[1]);
+        // Converting lightness to a float before subtracting it from 100 can
+        // round the difference to zero.
+        $extraPlaces = 3 * max(0, 1 + (array_key_last($saturation->digits) ?? -1));
+        $lightness = self::parse($channels[2], extraPlaces: $extraPlaces);
+        $distance = $lightness->lessThan(50) ? $lightness : $lightness->minus(100)->times(-1);
+
+        return [$lightness, $saturation->times($distance)];
+    }
+
+    private function toFloat(): float
+    {
+        if ($this->digits === []) {
+            return 0;
+        }
+        // Before borrowing, adjacent base-1000 digits with opposite signs can
+        // cancel out in floating-point arithmetic even when the product is nonzero.
+        $sign = $this->lessThan(0) ? -1 : 1;
+        $borrow = 0;
+        $sum = 0.0;
+        $last = array_key_last($this->digits);
+        for ($i = array_key_first($this->digits); $i <= $last; ++$i) {
+            $digit = $sign * ($this->digits[$i] ?? 0) - $borrow;
+            $borrow = $digit < 0 ? 1 : 0;
+            $sum += ($digit + 1000 * $borrow) * 1000 ** $i;
         }
 
-        return $degrees;
+        return $sign * $sum;
     }
 
     public static function roundsUp(array $channels, int $offset, int $lower): bool
@@ -49,10 +83,8 @@ final class HslDecimal
             default => new self([-30]),
         };
 
-        $saturation = self::parse($channels[1]);
-        $lightness = self::parse($channels[2]);
-        $distance = $lightness->lessThan(50) ? $lightness : $lightness->minus(100)->times(-1);
-        $channel = $lightness->times(self::SCALE)->minus($saturation->times($distance)->times($factor));
+        [$lightness, $amplitude] = self::lightnessAndAmplitude($channels);
+        $channel = $lightness->times(self::SCALE)->minus($amplitude->times($factor));
 
         return !$channel->times(255)->lessThan((2 * $lower + 1) * 50 * self::SCALE);
     }
@@ -75,7 +107,7 @@ final class HslDecimal
         return $angle->lessThan(0) ? $angle->minus(-360) : $angle;
     }
 
-    private static function parse(string $value, ?int $period = null): self
+    private static function parse(string $value, ?int $period = null, int $extraPlaces = 0): self
     {
         if ($value === 'none') {
             return new self([0]);
@@ -100,7 +132,7 @@ final class HslDecimal
 
         // Keep a nonzero tail beyond 36 decimal places so that
         // 50.000...01 - 50 stays positive.
-        $limit = max(0, $point) + 36;
+        $limit = max(0, $point) + 36 + $extraPlaces;
         if (strlen($digits) > $limit) {
             $tail = strspn($digits, '0', $limit) + $limit < strlen($digits);
             $digits = substr($digits, 0, $limit).($tail ? '1' : '');

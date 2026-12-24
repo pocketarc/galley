@@ -558,7 +558,9 @@ Numbers and percentages can include a sign, a decimal fraction and an exponent, 
 
 Both examples give `#663399`. With spaces, `none` stands for zero in any of the three color channels. Galley treats negative saturation as zero. At zero saturation, lightness alone determines the shade of gray.
 
-Galley rounds each channel to the nearest byte. For example, `hsl(0 100% 25%)` gives `#800000`, while `hsl(0 100% 24.999999999999999999%)` gives `#7f0000`. Near a rounding boundary, Galley checks 36 decimal places and whether any later digit is nonzero. Radian angles and colors that require chroma reduction use floating-point precision.
+Galley rounds each channel to the nearest byte. For example, `hsl(0 100% 25%)` gives `#800000`, while `hsl(0 100% 24.999999999999999999%)` gives `#7f0000`. Near a rounding boundary, Galley checks at least 36 decimal places and whether any later digit is nonzero. Radian angles and chroma reduction use floating-point precision.
+
+Above 100% saturation, Galley keeps extra digits of lightness because a small difference can change the color. For example, `hsl(240 5e18 99.999999999999999)` gives the blue `#94a6ff`. At exactly `100%` lightness, the same hue and saturation give white.
 
 ### sRGB coordinates
 

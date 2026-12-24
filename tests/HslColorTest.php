@@ -69,6 +69,28 @@ final class HslColorTest extends TestCase
         self::assertSame($hex, Color::parse($hsl));
     }
 
+    #[TestWith(['hsl(240 5e18 99.999999999999999)', '.49999999999999999 .49999999999999999 1.49999999999999999', '94a6ff'])]
+    #[TestWith(['hsla(60deg, 1.5e19%, 100.000000000000001%, 1)', '-.49999999999999999 -.49999999999999999 2.50000000000000001', '97caff'])]
+    #[TestWith(['hsl(0 5e18% 99999999999999999e-15%)', '1.49999999999999999 .49999999999999999 .49999999999999999', 'ffd8d3'])]
+    #[TestWith(['hsl(240 5e18 100)', '1 1 1', 'ffffff'])]
+    public function testHighSaturationPreservesSmallLightnessDifferences(string $hsl, string $srgb, string $hex): void
+    {
+        $reference = 'color(srgb '.$srgb.')';
+        self::assertSame($hex, Color::parse($reference));
+        self::assertSame($hex, Color::parse($hsl));
+        $render = static fn (string $color) => Pdf::html('<p style="background:'.$color.'">Order 17</p>')->output();
+        self::assertSame($render($reference), $render($hsl));
+    }
+
+    public function testSaturationCanMagnifyDigitsBeyondTheRoundingPrecision(): void
+    {
+        foreach ([36, 37, 60, 300] as $places) {
+            $saturation = '5e'.($places + 3);
+            $lightness = '99.'.str_repeat('9', $places);
+            self::assertSame('94a6ff', Color::parse("hsl(240 $saturation $lightness)"), $lightness);
+        }
+    }
+
     #[TestWith(['.499999999999999999 1.00001 .2', '7fff33'])]
     #[TestWith(['-0.00001 49.999999999999999999% .5', '007f80'])]
     #[TestWith(['1.00001 none 499999999999999999e-18', 'ff007f'])]
