@@ -219,6 +219,17 @@ final class Declarations
 
             return $size === null || $size === 0 ? [] : [$name => $size];
         }
+        if ($name === 'line-height') {
+            if ($value === 'normal') {
+                return [$name => null];
+            }
+            if (preg_match('/\A(?:\d+|\d*\.\d+)\z/', $value)) {
+                $value .= 'em';
+            }
+            $height = Length::parse($value, percentage: true);
+
+            return $height === null || $height->isZero() ? [] : [$name => $height];
+        }
         if ($name === 'background' || $name === 'background-color') {
             $color = Color::parse($value);
 

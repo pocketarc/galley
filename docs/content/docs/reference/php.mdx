@@ -32,6 +32,7 @@ sources:
   - tests/PageNumberingTest.php
   - tests/PdfTest.php
   - tests/PrintMediaTest.php
+  - tests/RootLineHeightTest.php
   - tests/TextLayoutTest.php
   - tests/VariablePageHeightTest.php
 ---
@@ -84,7 +85,7 @@ The `$font` argument selects one font for both line wrapping and PDF output thro
 | `Font::Courier` (default) | `Courier` | 9.6 pixels per character |
 | `Font::TimesRoman` | `Times-Roman` | Varies by character |
 
-Both fonts support the same [printable ASCII text](/reference/html/#text). The [root font size](/reference/html/#root-font-size) controls character widths and line height. At the default 16 pixels, both fonts use 20-pixel lines. The named argument `font` lets you keep the default paper.
+Both fonts support the same [printable ASCII text](/reference/html/#text). The [root font size](/reference/html/#root-font-size) controls character widths and the default line height. At 16 pixels, both fonts use 20-pixel lines unless you set [`line-height`](/reference/html/#root-line-height). The named argument `font` lets you keep the default paper.
 
 ```php
 use PocketArc\Galley\Font;
@@ -146,7 +147,7 @@ Here `$paper->printableWidthPx` is 180. The right margin becomes 20 pixels, or 1
 | --- | --- | --- |
 | `new Paper(...)` or `Pdf::html(...)` | `InvalidArgumentException` | The sheet width or height, including margins, is below 4 CSS pixels or above 19,200. Galley checks these limits again after applying `@page`, even if the text would fit. |
 | `new Paper(...)` | `InvalidArgumentException` | The default margin or any individual margin is negative, or the printable width or height is zero or negative. |
-| `Pdf::html(...)` | `InvalidArgumentException` | A sheet used by the document has too little printable space for one line and the font's narrowest character. At 16 pixels, both fonts need 20 pixels of height. Courier needs at least 10 pixels of width and Times-Roman needs at least 3. |
+| `Pdf::html(...)` | `InvalidArgumentException` | A sheet used by the document has too little printable space for one line and the font's narrowest character. Both fonts need the full [line height](/reference/html/#root-line-height), 20 pixels by default. At a font size of 16 pixels, Courier needs at least 10 pixels of width and Times-Roman needs at least 3. |
 | `Pdf::html(...)` | `InvalidArgumentException` | An [automatic break](/reference/html/#printable-dimensions-at-page-breaks) onto the third or a later sheet changes `printableWidthPx`. Width can change between sheets one and two or at any forced break, including a change of page name. |
 | `Pdf::html(...)` | `InvalidArgumentException` | A block violates the [layout limits](/reference/html/#block-layout), a character is wider than the block, or content overflows a fixed height or forces a break inside it. |
 | `Pdf::html(...)` | `InvalidArgumentException` | A [margin box](/reference/html/#margin-boxes) uses an unsupported position, declaration, character, counter name or style. |

@@ -17,9 +17,9 @@ final readonly class MarginLayout
 
     private LineBreaker $breaker;
 
-    public function __construct(Font $font, private int $fontSizePx)
+    public function __construct(Font $font, private int $fontSizePx, ?int $lineHeightPx = null)
     {
-        $this->breaker = new LineBreaker($font, $fontSizePx);
+        $this->breaker = new LineBreaker($font, $fontSizePx, $lineHeightPx);
     }
 
     public function lines(Paper $paper, array $boxes, int $page, int $pages): Generator

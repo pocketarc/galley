@@ -34,6 +34,7 @@ final class Stylesheet
     ];
 
     public readonly int $fontSizePx;
+    public readonly int $lineHeightPx;
     public readonly string $rootColor;
     public readonly TextAlign $rootTextAlign;
     public private(set) bool $needsPageNumbers = false;
@@ -57,6 +58,13 @@ final class Stylesheet
         $root = $document->documentElement;
         $style = $root === null ? [] : ($this->styles[$root] ?? []);
         $this->fontSizePx = $style['font-size'][1] ?? Length::INITIAL_FONT_SIZE;
+        // Because the root has no parent, lh and rlh in its line-height use the initial line height.
+        $height = $style['line-height'][1] ?? null;
+        $this->lineHeightPx = $height?->resolve(
+            $this->fontSizePx,
+            percentOf: $this->fontSizePx,
+            lineHeightPx: Length::normalLineHeight(Length::INITIAL_FONT_SIZE),
+        ) ?? Length::normalLineHeight($this->fontSizePx);
         $this->rootColor = Color::resolve($style['color'][1] ?? null, Color::BLACK);
         $this->rootTextAlign = $style['text-align'][1] ?? TextAlign::Left;
     }
@@ -256,6 +264,11 @@ final class Stylesheet
         ];
     }
 
+    private function pixels(?Length $length, ?int $percentOf = null, ?Paper $paper = null): ?int
+    {
+        return $length?->resolve($this->fontSizePx, $percentOf, $paper, $this->lineHeightPx);
+    }
+
     private function resolvePaper(array $rules): Paper
     {
         $page = array_map(static fn (array $entry) => $entry[1], $rules);
@@ -264,15 +277,15 @@ final class Stylesheet
         $height = $defaults->heightPx;
         $size = $page['size'] ?? 'auto';
         if (is_array($size)) {
-            $width = $size[0]->resolve($this->fontSizePx);
-            $height = $size[1]->resolve($this->fontSizePx);
+            $width = $this->pixels($size[0]);
+            $height = $this->pixels($size[1]);
         } elseif (($size === 'portrait' && $width > $height) || ($size === 'landscape' && $height > $width)) {
             [$width, $height] = [$height, $width];
         }
-        $top = ($page['margin-top'] ?? null)?->resolve($this->fontSizePx, $height) ?? $defaults->marginTopPx;
-        $right = ($page['margin-right'] ?? null)?->resolve($this->fontSizePx, $width) ?? $defaults->marginRightPx;
-        $bottom = ($page['margin-bottom'] ?? null)?->resolve($this->fontSizePx, $height) ?? $defaults->marginBottomPx;
-        $left = ($page['margin-left'] ?? null)?->resolve($this->fontSizePx, $width) ?? $defaults->marginLeftPx;
+        $top = $this->pixels($page['margin-top'] ?? null, $height) ?? $defaults->marginTopPx;
+        $right = $this->pixels($page['margin-right'] ?? null, $width) ?? $defaults->marginRightPx;
+        $bottom = $this->pixels($page['margin-bottom'] ?? null, $height) ?? $defaults->marginBottomPx;
+        $left = $this->pixels($page['margin-left'] ?? null, $width) ?? $defaults->marginLeftPx;
         $width = $this->sheetLength($page['width'] ?? null, $width, $left, $right);
         $height = $this->sheetLength($page['height'] ?? null, $height, $top, $bottom);
 
@@ -285,7 +298,7 @@ final class Stylesheet
             return $size;
         }
 
-        return $start + $content->resolve($this->fontSizePx, $size) + $end;
+        return $start + $this->pixels($content, $size) + $end;
     }
 
     public function pageName(Element $element): ?string
@@ -309,12 +322,14 @@ final class Stylesheet
     {
         $properties = [];
         foreach ($this->styles[$element] ?? [] as $name => [, $value]) {
-            if ($value instanceof Length && $value->isZero()) {
+            if ($name === 'line-height') {
+                $value = $this->lineHeightPx;
+            } elseif ($value instanceof Length && $value->isZero()) {
                 $value = 0;
             } elseif ($value instanceof Length && !$value->isPercentage()) {
-                $value = $value->resolve($this->fontSizePx, paper: $paper);
+                $value = $this->pixels($value, paper: $paper);
             } elseif ($name === 'border') {
-                $value[0] = $value[0]->resolve($this->fontSizePx, paper: $paper);
+                $value[0] = $this->pixels($value[0], paper: $paper);
             }
             $properties[$name] = $value;
         }
@@ -455,7 +470,7 @@ final class Stylesheet
             $supported = match ($property) {
                 'display' => $display !== null && ($value === 'none' || $value === $display),
                 'page', 'color', 'text-align' => $display === 'block',
-                'print-color-adjust', 'font-size' => $tag === 'html',
+                'print-color-adjust', 'font-size', 'line-height' => $tag === 'html',
                 'border' => Markup::isContentBlock($tag),
                 default => $display === 'block' && $tag !== 'html',
             };

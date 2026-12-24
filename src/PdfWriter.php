@@ -123,7 +123,7 @@ final class PdfWriter
             $boxes = $rules['boxes'];
             $stream = $objects[$contentId];
             if ($boxes !== []) {
-                $margins ??= new MarginLayout($font, $flow->fontSizePx);
+                $margins ??= new MarginLayout($font, $flow->fontSizePx, $flow->lineHeightPx);
                 foreach ($margins->lines($paper, $boxes, $number, count($papers)) as $line) {
                     $stream .= "/Artifact << /Type /Pagination >> BDC\nBT\n".self::drawLine($line, $paper)."ET\nEMC\n";
                 }
