@@ -58,6 +58,7 @@ sources:
   - tests/CombinatorTest.php
   - tests/CssTest.php
   - tests/DisplayTest.php
+  - tests/DocumentSelectorTest.php
   - tests/FirstPageTest.php
   - tests/FunctionalColorParsingTest.php
   - tests/HeadingSelectorTest.php
@@ -253,9 +254,33 @@ The bookmarks panel initially shows `Orders` and `North`. Expanding `North` reve
 <div class="returns">Returns</div>
 ```
 
-Selectors can combine a type with classes, IDs and attribute selectors, as in `p.note#total[data-status]`. The type is optional. Galley accepts `html`, `body`, `span`, `br` and the names of all [content blocks](/reference/html/#content-blocks). Class and ID names start with an ASCII letter or underscore and can also contain digits and hyphens after the first character. `:root` selects the `html` element. It can start a chain such as `:root > body`, but Galley rejects combinations on the same element such as `html:root`.
+Selectors can combine a type with classes, IDs and attribute selectors, as in `p.note#total[data-status]`. The type is optional. Galley accepts `html`, `body`, `span`, `br` and the names of all [content blocks](/reference/html/#content-blocks). Class and ID names start with an ASCII letter or underscore and can also contain digits and hyphens after the first character.
 
 Galley chooses a value for each property separately. `!important` beats a normal declaration. At equal importance, inline styles beat selectors. Galley compares the number of IDs first, then the number of classes, attribute selectors and pseudo-classes, then the number of types. For example, `p:only-child` has the same specificity as `p.note`. [Logical pseudo-classes](/reference/html/#logical-pseudo-classes) have their own rules. Combinators and `*` add no specificity. The last declaration wins a tie, even if it appears in a later `<style>` element after the text it affects.
+
+### Document root and empty elements
+
+Both `:root` and `:scope` select `html`, even when the HTML parser supplies that element. Galley applies each stylesheet to the whole document. A `<style>` element inside a section doesn't make that section the scope.
+
+`html:root.compact` selects the root only when it has the class `compact`. The selector `p:root` is valid but never matches. Each occurrence of `:root`, `:scope` or `:empty` counts as one class for specificity.
+
+```html
+<html class="compact">
+<style>
+  html:root.compact { line-height: 18px }
+  :scope > body > p { padding-top: 6px }
+  p:empty { display: none }
+</style>
+<p>Books</p>
+<p> <!-- --> </p>
+<p><span hidden></span></p>
+<p>Ink</p>
+</html>
+```
+
+The second paragraph loses its padding. The third keeps 6 pixels of padding because it contains a `span`, even though the span is hidden.
+
+Galley follows [Selectors Level 4](https://www.w3.org/TR/selectors-4/#the-empty-pseudo). An element matches `:empty` when it has no children or contains only comments, spaces, tabs and line feeds. The HTML parser turns ordinary line endings into line feeds. A nonbreaking space, a `br` or any other child element prevents a match. Galley checks the parsed HTML before applying `display` or `white-space`.
 
 ### Heading selectors
 
