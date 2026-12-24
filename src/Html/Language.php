@@ -11,22 +11,31 @@ final readonly class Language
 {
     public function __construct(public string $tag)
     {
-        if ($tag === '') {
-            return;
-        }
         if (strlen($tag) > PdfWriter::MAX_STRING_BYTES) {
             throw new InvalidArgumentException('The language tag exceeds 65,535 bytes.');
         }
-        $subtags = explode('-', $tag);
-        $primary = array_shift($subtags);
-        $specialPrefix = $subtags !== [] && in_array(strtolower($primary), ['i', 'x'], true);
-        if (!$specialPrefix && !preg_match('/\A[a-z]{2,8}\z/i', $primary)) {
+        if (self::subtags($tag) === null) {
             throw new InvalidArgumentException('The language tag is invalid.');
         }
-        foreach ($subtags as $subtag) {
-            if (!preg_match('/\A[a-z0-9]{1,8}\z/i', $subtag)) {
-                throw new InvalidArgumentException('The language tag is invalid.');
+    }
+
+    public static function subtags(string $tag): ?array
+    {
+        if ($tag === '') {
+            return [];
+        }
+        $subtags = explode('-', strtolower($tag));
+        $primary = $subtags[0];
+        $specialPrefix = isset($subtags[1]) && in_array($primary, ['i', 'x'], true);
+        if (!$specialPrefix && !preg_match('/\A[a-z]{2,8}\z/', $primary)) {
+            return null;
+        }
+        for ($i = 1; $i < count($subtags); ++$i) {
+            if (!preg_match('/\A[a-z0-9]{1,8}\z/', $subtags[$i])) {
+                return null;
             }
         }
+
+        return $subtags;
     }
 }

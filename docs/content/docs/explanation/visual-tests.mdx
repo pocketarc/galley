@@ -36,6 +36,8 @@ sources:
   - proof/fixtures/justify-ref.html
   - proof/fixtures/justify-characters-print.html
   - proof/fixtures/justify-characters-ref.html
+  - proof/fixtures/language-selectors-print.html
+  - proof/fixtures/language-selectors-ref.html
   - proof/fixtures/line-height-units-print.html
   - proof/fixtures/line-height-units-ref.html
   - proof/fixtures/logical-box-print.html
@@ -292,6 +294,16 @@ sources:
   - proof/wpt/css/selectors/parsing/parse-where.html
   - proof/wpt/css/selectors/root-siblings.html
   - proof/wpt/css/selectors/scope-without-scoping.html
+  - proof/wpt/css/selectors/selectors-4/lang-000.html
+  - proof/wpt/css/selectors/selectors-4/lang-005.html
+  - proof/wpt/css/selectors/selectors-4/lang-007.html
+  - proof/wpt/css/selectors/selectors-4/lang-009.html
+  - proof/wpt/css/selectors/selectors-4/lang-011.html
+  - proof/wpt/css/selectors/selectors-4/lang-013.html
+  - proof/wpt/css/selectors/selectors-4/lang-015.html
+  - proof/wpt/css/selectors/selectors-4/lang-017.html
+  - proof/wpt/css/selectors/selectors-4/lang-019.html
+  - proof/wpt/css/selectors/selectors-4/lang-singleton-subtag-matching.html
   - proof/wpt/html/editing/the-hidden-attribute/hidden-1-ref.html
   - proof/wpt/html/editing/the-hidden-attribute/hidden-1a.html
   - proof/wpt/html/editing/the-hidden-attribute/hidden-1b.html
@@ -325,6 +337,7 @@ sources:
   - src/Css/CompoundSelector.php
   - src/Css/CounterStyle.php
   - src/Css/Declarations.php
+  - src/Css/LanguageSelector.php
   - src/Css/Length.php
   - src/Css/MarginContent.php
   - src/Css/MediaMatch.php
@@ -378,6 +391,7 @@ sources:
   - tests/HiddenAttributeTest.php
   - tests/HslColorTest.php
   - tests/JustificationTest.php
+  - tests/LanguageSelectorTest.php
   - tests/LineHeightUnitTest.php
   - tests/LogicalBoxTest.php
   - tests/LogicalSelectorTest.php
@@ -500,6 +514,14 @@ In `block-languages-print.html`, [`text-transform: capitalize`](/reference/html/
 The last paragraph on that sheet clears the [section language](/reference/html/#block-languages) with `lang=""`, so it reads `Ijzer`. The next paragraph inherits Dutch again and starts the second sheet with `IJzer`. The reference spells out the six lines and forces the break.
 
 A PDF could look right even if a screen reader received the wrong language. `BlockLanguageTest.php` checks the language on the PDF catalog and on each heading and paragraph tag. It also checks that a three-page paragraph has one tag with one language and three page references.
+
+## Why only Bonjour moves to the right
+
+The first paragraph in `language-selectors-print.html` inherits `fr-Latn-CA` from its section. It matches both [language selectors](/reference/html/#language-selectors) that set its appearance. The range `fr-CA` gives `Bonjour` its navy color, and `"*-CA"` adds 12 pixels of padding on the left. The next paragraph clears the language, so `Ink` prints in green at the margin.
+
+The Dutch section starts on the second sheet. Its first paragraph also prints in navy and reads `IJs`. The next paragraph declares English and prints in black. The reference sets the colors, indentation and page break directly and spells out the capitals.
+
+`LanguageSelectorTest.php` checks nine [WPT language selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) against the parsed HTML. This lets the test cover `lang` on spans, which `Pdf::html()` rejects. In `lang-013.html`, the unquoted number `0` invalidates the entire list. The [singleton subtag test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4/lang-singleton-subtag-matching.html) supplies ten more counts that check when matching must stop at a single-character subtag.
 
 ## Why the printed and copied letters differ
 
@@ -691,9 +713,9 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 137 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 138 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
-Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining 35 comparisons use [local fixtures](/how-to/visual-test/) and local references.
+Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining 36 comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
 Of the 40 CSS Page pairs, 15 check named pages, five check pagination, nine check page sizing, three check orientation after the first page and four check margins relative to the root font size. The remaining four check a print media query, [page padding](/explanation/visual-tests/#why-the-pink-strips-have-four-different-widths), [page outlines](/explanation/visual-tests/#why-the-green-line-reaches-the-sheet-edge) and [a page border with `display: none`](/explanation/visual-tests/#why-the-page-stays-visible).
 
