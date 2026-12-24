@@ -71,7 +71,7 @@ final readonly class Flow implements IteratorAggregate
             if ($node->localName === 'br') {
                 return $name;
             }
-            if (in_array($node->localName, ['div', 'p', 'span'], true)) {
+            if ($node->localName === 'span' || Markup::isContentBlock($node->localName)) {
                 $first = self::firstPageName($node, $styles, $styles->pageName($node) ?? $name);
                 if ($first !== null) {
                     return $first;
@@ -138,7 +138,7 @@ final readonly class Flow implements IteratorAggregate
             }
 
             $tag = $node->localName;
-            if (in_array($tag, ['body', 'p', 'div'], true)) {
+            if ($tag === 'body' || Markup::isContentBlock($tag)) {
                 $style = $this->styles->properties($node, $this->paper, $color);
                 $style['text-align'] ??= $textAlign;
                 if ($this->ignoreAvoidance) {

@@ -64,6 +64,7 @@ sources:
   - tests/PdfTest.php
   - tests/PrintMediaTest.php
   - tests/RgbColorTest.php
+  - tests/SectionBlockTest.php
   - tests/StructuralSelectorTest.php
   - tests/TextAlignTest.php
   - tests/TextColorTest.php
@@ -99,9 +100,17 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 | `<style>` | `media` | Supplies CSS rules for the document when the [media queries](/reference/html/#media-queries) match. |
 | `<meta>` | `charset`, `name`, `content` | Prints nothing. The input encoding remains UTF-8. |
 | `<link>` | `rel`, `href` | Accepts `author`, `help`, `match` or `mismatch` as `rel`. Proof uses the last two. The renderer follows no links. |
-| `<p>`, `<div>` | `style` | Start and end a block. An empty block can reserve space without adding a line. |
+| [Content blocks](/reference/html/#content-blocks) | `style` | Start and end a block. An empty block can reserve space without adding a line. |
 | `<span>` | `style` | Continues the surrounding text in the same color without inserting a space. Accepts only [`display`](/reference/html/#display). |
 | `<br>` | `style` | Ends the current line. Accepts only [`display`](/reference/html/#display). |
+
+### Content blocks
+
+Galley supports `<p>`, `<div>`, `<main>`, `<article>`, `<section>`, `<aside>`, `<nav>`, `<header>`, `<footer>`, `<hgroup>` and `<search>` as content blocks. They all accept the same [layout properties](/reference/html/#block-layout) as `<div>`. Galley tags their text as paragraphs in the PDF. It adds no section or landmark tags.
+
+CSS selectors use the HTML element names. For example, `article + article { break-before: page }` starts a new page between adjacent articles. The selector `section:nth-of-type(2)` matches the second `<section>` under each parent, even if an `<aside>` comes between the two sections.
+
+Each `<header>` and `<footer>` prints once in document order. Use [margin boxes](/reference/html/#margin-boxes) to repeat a label on every page. A `<nav>` or `<search>` can contain plain text. Galley rejects links (`<a>`), forms (`<form>`) and headings (`<h1>` through `<h6>`), even inside these blocks.
 
 ## CSS rules
 
@@ -118,7 +127,7 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 <div class="returns">Returns</div>
 ```
 
-Selectors can combine a type (`html`, `body`, `p`, `div`, `span` or `br`) with classes, IDs and attribute selectors, as in `p.note#total[data-status]`. The type is optional. Class and ID names start with an ASCII letter or underscore and can also contain digits and hyphens after the first character. `:root` selects the `html` element. It can start a chain such as `:root > body`, but Galley rejects combinations on the same element such as `html:root`.
+Selectors can combine a type with classes, IDs and attribute selectors, as in `p.note#total[data-status]`. The type is optional. Galley accepts `html`, `body`, `span`, `br` and the names of all [content blocks](/reference/html/#content-blocks). Class and ID names start with an ASCII letter or underscore and can also contain digits and hyphens after the first character. `:root` selects the `html` element. It can start a chain such as `:root > body`, but Galley rejects combinations on the same element such as `html:root`.
 
 Galley chooses a value for each property separately. `!important` beats a normal declaration. At equal importance, inline styles beat selectors. Galley counts IDs across the entire selector, then classes, attribute selectors and pseudo-classes, then types. Each pseudo-class counts once, so `p:only-child` has the same specificity as `p.note`. Combinators and `*` add no specificity. The last declaration wins a tie, even if it appears in a later `<style>` element after the text it affects.
 
@@ -230,7 +239,7 @@ Galley rejects `hidden="until-found"` in any combination of uppercase and lowerc
 
 | Elements | Default without `hidden` | Other accepted values |
 | --- | --- | --- |
-| `html`, `body`, `div`, `p` | `block` | `none`, `flow`, `block flow`, `flow block` |
+| `html`, `body` and [content blocks](/reference/html/#content-blocks) | `block` | `none`, `flow`, `block flow`, `flow block` |
 | `span`, `br` | `inline` | `none`, `inline flow`, `flow inline` |
 
 The values containing `flow` have the same effect as the normal display in their row. Any winning `display` declaration overrides the HTML default. Even `p { display: block }` makes a paragraph with `hidden` visible if all its ancestors are visible.
@@ -252,7 +261,7 @@ Galley still checks the markup and CSS inside hidden elements. A `<style>` eleme
 
 ## Named pages
 
-The `page` property applies to `html`, `body`, `div` and `p`. It takes one name or the keyword `auto` (the default). With `auto`, the element uses the nearest ancestor's explicit page name. If no ancestor supplies a name, the page is unnamed.
+The `page` property applies to `html`, `body` and [content blocks](/reference/html/#content-blocks). It takes one name or the keyword `auto` (the default). With `auto`, the element uses the nearest ancestor's explicit page name. If no ancestor supplies a name, the page is unnamed.
 
 Names are case-sensitive, unescaped ASCII identifiers. A name starts with a letter or underscore, optionally preceded by a hyphen, or with two hyphens. The remaining characters can be letters, digits, underscores or hyphens. Examples include `Report_2-A`, `-notes`, `--part` and `none`. The keyword `auto` is case-insensitive.
 
@@ -480,7 +489,7 @@ If a label would overflow on any sheet, `Pdf::html()` throws `InvalidArgumentExc
 
 ## Block layout
 
-These declarations apply to `body`, `div` and `p`. Block [lengths](/reference/html/#lengths) accept `vw` and `vh`.
+These declarations apply to `body` and [content blocks](/reference/html/#content-blocks). Block [lengths](/reference/html/#lengths) accept `vw` and `vh`.
 
 | Property | Values | Effect |
 | --- | --- | --- |
@@ -577,7 +586,7 @@ The values `avoid` and `avoid-page` have the same effect.
 
 ## Text alignment
 
-`text-align` applies to `html`, `body`, `p` and `div`. It defaults to `left` on `html`. After the [cascade](/reference/html/#css-rules), a block inherits its parent's alignment if no `text-align` declaration applies to the block.
+`text-align` applies to `html`, `body` and [content blocks](/reference/html/#content-blocks). It defaults to `left` on `html`. After the [cascade](/reference/html/#css-rules), a block inherits its parent's alignment if no `text-align` declaration applies to the block.
 
 Galley aligns each line, including the last, within the block's content area on the current sheet. Alignment leaves line breaks and page breaks unchanged.
 
@@ -605,11 +614,11 @@ Text defaults to black. After the [cascade](/reference/html/#css-rules), an elem
 
 | Property | Where it applies | Values and effect |
 | --- | --- | --- |
-| `color` | `html`, `body`, `p`, `div` | One color. Sets the element's text color. |
+| `color` | `html`, `body` and [content blocks](/reference/html/#content-blocks) | One color. Sets the element's text color. |
 | `color` | `@page` and individual [margin boxes](/reference/html/#margin-boxes) | One color. Sets the text color of margin labels. |
 | `background`, `background-color` | `body` | One color. Fills the printable area of every page, even a page without text. The background stops at the page margins. |
-| `background`, `background-color` | `p`, `div` | One color. Fills the content and padding. The underlying background shows through the margins and any block without a background. |
-| `border` | `p`, `div` | One length, `solid` and an optional color, in any order. The color defaults to `currentColor`. |
+| `background`, `background-color` | [Content blocks](/reference/html/#content-blocks) | One color. Fills the content and padding. The underlying background shows through the margins and any block without a background. |
+| `border` | [Content blocks](/reference/html/#content-blocks) | One length, `solid` and an optional color, in any order. The color defaults to `currentColor`. |
 | `print-color-adjust` | `html` | `exact`. Galley already prints the specified colors by default. |
 
 For backgrounds and borders, `currentColor` uses the final text color of the same element, even if the winning `color` declaration comes later. For example, `p { border: 2px solid; color: navy }` gives the paragraph navy text and a two-pixel navy border on every side.
