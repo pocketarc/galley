@@ -255,23 +255,22 @@ final class Stylesheet
     public function reservesSpace(Element $element): bool
     {
         $style = $this->styles[$element] ?? [];
-        $height = $style['height'][1] ?? null;
-        $minimum = $style['min-height'][1] ?? null;
-        $border = $style['border'][1][0] ?? null;
-        foreach ([$height, $minimum, $border] as $length) {
-            if ($length !== null && !$length->isZero()) {
+        foreach (['height', 'min-height', 'padding-top', 'padding-bottom'] as $name) {
+            if (isset($style[$name][1]) && !$style[$name][1]->isZero()) {
                 return true;
             }
         }
 
-        return false;
+        return isset($style['border']) && !$style['border'][1][0]->isZero();
     }
 
     public function properties(Element $element, Paper $paper, string $parentColor = Color::BLACK): array
     {
         $properties = [];
         foreach ($this->styles[$element] ?? [] as $name => [, $value]) {
-            if ($value instanceof Length && !$value->isPercentage()) {
+            if ($value instanceof Length && $value->isZero()) {
+                $value = 0;
+            } elseif ($value instanceof Length && !$value->isPercentage()) {
                 $value = $value->resolve($this->fontSizePx, paper: $paper);
             } elseif ($name === 'border') {
                 $value[0] = $value[0]->resolve($this->fontSizePx, paper: $paper);
