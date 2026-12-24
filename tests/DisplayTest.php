@@ -68,7 +68,19 @@ final class DisplayTest extends TestCase
             .'<div style="display:none"> Z </div><p style="display:none">!</p>fee'
             .' <span style="display:none">more</span> please';
         $paper = new Paper(58, 40, 0);
-        self::assertSame(Pdf::html('One coffee please', $paper)->output(), Pdf::html($html, $paper)->output());
+        $pdf = Pdf::html($html, $paper);
+        self::assertCount(2, $pdf->papers);
+        $bytes = $pdf->output();
+        self::assertSame(2, preg_match_all('/^stream\n(.*?)endstream$/ms', $bytes, $streams));
+        foreach ([['One ', 'coffee '], ['please']] as $index => $expected) {
+            preg_match_all('/<([a-f0-9]*)> Tj/', $streams[1][$index], $lines);
+            self::assertSame($expected, array_map('hex2bin', $lines[1]));
+        }
+
+        self::assertSame(1, substr_count($bytes, '/S /P '));
+        self::assertSame(2, preg_match_all('~/Type /MCR /Pg (\d+) 0 R /MCID 0~', $bytes, $references));
+        self::assertNotSame($references[1][0], $references[1][1]);
+        self::assertSame(Pdf::html('One coffee please', $paper)->output(), $bytes);
     }
 
     public function testInlineStylesMediaAndImportanceCanRestoreNormalDisplay(): void
