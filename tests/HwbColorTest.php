@@ -1,0 +1,83 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PocketArc\Galley\Tests;
+
+use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Css\Color;
+use PocketArc\Galley\Pdf;
+
+final class HwbColorTest extends TestCase
+{
+    #[TestWith(['hwb(270 20% 40%)', '663399'])]
+    #[TestWith(['HWB(-90DEG 20 40%/1)', '663399'])]
+    #[TestWith(['hwb(700grad 20% 40 / 100%)', '663399'])]
+    #[TestWith(["hwb(\f-.25turn\t2E1 4e1%\r\n/ +10e-1)", '663399'])]
+    #[TestWith(['hwb(4.71238898038469rad 20 40 / 200%)', '663399'])]
+    #[TestWith(['hwb(1e16rad none 0)', '00ff25'])]
+    #[TestWith(['hwb(-1e16rad 0 none)', '0025ff'])]
+    #[TestWith(['hwb(150 20% 10%)', '33e68c'])]
+    #[TestWith(['hwb(none 20 10 / 2)', 'e63333'])]
+    #[TestWith(['hwb(120 -20% -20%)', 'e8ffe4'])]
+    #[TestWith(['hwb(320deg 30% 40%)', '994d80'])]
+    #[TestWith(['hwb(320.000000000000000001deg 30% 40%)', '994d7f'])]
+    #[TestWith(['hwb(320 29.999999999999999999 40)', '994c7f'])]
+    #[TestWith(['hwb(0 49.999999999999999999 50%)', '807f7f'])]
+    #[TestWith(['hwb(0 50 50.000000000000000001%)', '7f7f7f'])]
+    #[TestWith(['hwb(0 50.000000000000000001% 50)', '808080'])]
+    #[TestWith(['hwb(240 40 80)', '555555'])]
+    #[TestWith(['hwb(45 8e307 1.6e308)', '555555'])]
+    #[TestWith(['hwb(180 1e308 1e308)', '808080'])]
+    #[TestWith(['hwb(180 9.999999999999999999e307 1e308)', '7f7f7f'])]
+    public function testHwbResolvesToSrgbBytes(string $value, string $expected): void
+    {
+        self::assertSame($expected, Color::parse($value));
+    }
+
+    public function testSmallDifferencesBetweenWhiteAndBlackSurviveRounding(): void
+    {
+        foreach ([36, 60, 300, 1000] as $places) {
+            $zeros = str_repeat('0', $places);
+            $white = '50.'.$zeros.'1';
+            $black = '50.'.$zeros.'2';
+            self::assertSame('7f7f7f', Color::parse("hwb(0 $white $black)"));
+            self::assertSame('808080', Color::parse("hwb(0 $black $white)"));
+            self::assertSame('cc7f33', Color::parse("hwb(30 20.{$zeros}1 20.{$zeros}2)"));
+        }
+    }
+
+    public function testHwbMatchesHexOnThePageAndInTheBody(): void
+    {
+        $html = '<style>@page {color:hwb(270 20% 40%); @top-center {content:"A"}'
+            .' background:hwb(0 100 0); border:1px solid currentColor; outline:2px solid hwb(120 0 50)}'
+            .'body {color:hwb(0 50 50.000000000000000001%); background:hwb(120 70 60)}'
+            .'p {border:hwb(320deg/**/30% 40%)solid 2px}</style><p style="background:hwb(120 20% 30%)">X</p>';
+        $hex = '<style>@page {color:#639; @top-center {content:"A"}'
+            .' background:#fff; border:1px solid #639; outline:2px solid #008000}'
+            .'body {color:#7f7f7f; background:#898989}'
+            .'p {border:2px solid #994d80}</style><p style="background:#33b333">X</p>';
+        self::assertSame(Pdf::html($hex)->output(), Pdf::html($html)->output());
+    }
+
+    #[TestWith(['hwba(120 30% 50% / 1)'])]
+    #[TestWith(['hwb(120, 30%, 50%, 1)'])]
+    #[TestWith(['hwb(120 30% 50% / none)'])]
+    #[TestWith(['hwb(120 30% 50% / 99.999999999999999999%)'])]
+    #[TestWith(['hwb(120 30% 50% / .999999999999999999)'])]
+    #[TestWith(['hwb(120 30 50 / 1 / 1)'])]
+    #[TestWith(['hwb(120% 30 50)'])]
+    #[TestWith(['hwb(120 30deg 50)'])]
+    #[TestWith(['hwb(120 30 50turn)'])]
+    #[TestWith(['hwb(120 30 50 1)'])]
+    #[TestWith(['hwb(120 30)'])]
+    #[TestWith(['hwb(1e999 100% 100%)'])]
+    #[TestWith(['hwb(from red h w b)'])]
+    public function testUnsupportedHwbFailsEvenInInactiveStyles(string $value): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style media="screen">p {color:'.$value.'}</style>X');
+    }
+}

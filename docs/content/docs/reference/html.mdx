@@ -15,7 +15,7 @@ sources:
   - src/Css/Tokenizer.php
   - src/Css/Declarations.php
   - src/Css/Color.php
-  - src/Css/HslDecimal.php
+  - src/Css/ColorDecimal.php
   - src/Css/SrgbGamut.php
   - src/Css/CounterStyle.php
   - src/Css/MarginContent.php
@@ -56,6 +56,7 @@ sources:
   - tests/FunctionalColorParsingTest.php
   - tests/HiddenAttributeTest.php
   - tests/HslColorTest.php
+  - tests/HwbColorTest.php
   - tests/LineHeightUnitTest.php
   - tests/LogicalBoxTest.php
   - tests/LogicalSelectorTest.php
@@ -767,7 +768,7 @@ Galley rejects `text-align` on `<span>` or directly on `@page`. It also rejects 
 
 ## Color
 
-Text, backgrounds, solid borders and [page outlines](/reference/html/#page-outlines) accept all 148 opaque [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), hexadecimal values, [RGB functions](/reference/html/#rgb-functions), [HSL functions](/reference/html/#hsl-functions), [`color(srgb …)`](/reference/html/#srgb-coordinates) and the keyword `currentColor`. Color names, function names, hexadecimal digits and keywords are case-insensitive.
+Text, backgrounds, solid borders and [page outlines](/reference/html/#page-outlines) accept all 148 opaque [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), hexadecimal values, [RGB functions](/reference/html/#rgb-functions), [HSL functions](/reference/html/#hsl-functions), [`hwb()`](/reference/html/#hwb-colors), [`color(srgb …)`](/reference/html/#srgb-coordinates) and the keyword `currentColor`. Color names, function names, hexadecimal digits and keywords are case-insensitive.
 
 All color functions require full opacity. Omit alpha or supply a number of at least `1` or a percentage of at least `100%`. Galley rejects lower values and `none` as alpha. The alpha unit is independent of the three color channels.
 
@@ -829,11 +830,19 @@ Galley rounds each channel to the nearest byte. For example, `hsl(0 100% 25%)` g
 
 Above 100% saturation, Galley keeps extra digits of lightness because a small difference can change the color. For example, `hsl(240 5e18 99.999999999999999)` gives the blue `#94a6ff`. At exactly `100%` lightness, the same hue and saturation give white.
 
+### HWB colors
+
+`hwb()` takes three space-separated values in order. Hue accepts the same angles as [`hsl()`](/reference/html/#hsl-functions). Whiteness and blackness each accept a percentage or a number on the same scale, so `20` means `20%`. In any of these three positions, `none` means zero. Optional alpha follows a slash and must give full opacity. Galley rejects commas and the function name `hwba()`.
+
+In `hwb(270 20% 40%)`, the mixture contains 20% white, 40% black and 40% of the hue at 270 degrees. The result is `#663399`. The same color can be written as `hwb(-90deg 20 40% / 1)`.
+
+When whiteness and blackness total at least 100%, the hue has no effect. Each sRGB channel equals the whiteness divided by the total. For example, `hwb(240 40 80)` gives 40 ÷ 120, or one third, in each channel. The result is `#555555`.
+
 ### sRGB coordinates
 
 `color(srgb …)` takes three space-separated channels in red, green, blue order. Each accepts a number, a percentage or `none` (zero). The number `1` corresponds to `100%`. An optional alpha follows a slash. For example, `color(srgb 0.4 20% 0.6 / 1)` gives `#663399`.
 
-HSL saturation above 100%, lightness outside 0%–100% and sRGB channels outside 0–1 can produce colors outside the range that sRGB can represent. Galley maps the resulting color into that range before rounding the channels to bytes. For example, `hsl(120 140% 50%)` and `color(srgb -0.2 1.2 -0.2)` both give `#e8ffe4`.
+HSL saturation above 100%, lightness outside 0%–100%, negative amounts of white or black in HWB and sRGB channels outside 0–1 can produce colors outside the range that sRGB can represent. Galley maps the resulting color into that range before rounding the channels to bytes. For example, `hsl(120 140% 50%)`, `hwb(120 -20% -20%)` and `color(srgb -0.2 1.2 -0.2)` all give `#e8ffe4`.
 
 When Galley can bring a color into range by clipping a single channel, the other two keep their original precision. For example, `color(srgb .499999999999999999 1.00001 .2)` and `color(srgb .499999999999999999 1 .2)` both give `#7fff33`.
 
@@ -855,7 +864,7 @@ Examples of unsupported input include `<img>`, `<table>`, `<p hidden="until-foun
 
 Galley checks the syntax of every query, selector and declaration, including those in inactive groups such as `@media screen`. An unsupported declaration is an error even if its selector matches nothing or another declaration overrides it. Galley also checks property support on every matching element, so `html { border: 1px solid red }` fails even inside an inactive group.
 
-Galley rejects transparent and partially transparent colors, including `transparent`, `#639E`, `#663399FE` and `rgb(0 0 0 / 50%)`. It also rejects `calc()` in color channels, `hwb()` and any color space other than `srgb` in `color()`. The same limits apply in `@page` and its margin boxes. A rule such as `.word { color: red }` fails if it matches a `<span>`.
+Galley rejects transparent and partially transparent colors, including `transparent`, `#639E`, `#663399FE` and `rgb(0 0 0 / 50%)`. It also rejects `calc()` in color channels and any color space other than `srgb` in `color()`. The same limits apply in `@page` and its margin boxes. A rule such as `.word { color: red }` fails if it matches a `<span>`.
 
 Galley rejects the page names `initial`, `inherit`, `unset`, `revert`, `revert-layer` and `default` regardless of case. Quoted names, names starting with a digit and lists such as `page: Report, Notes` are invalid. The `page` property is invalid inside an `@page` rule.
 

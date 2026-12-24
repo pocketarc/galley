@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
-final class HslDecimal
+final class ColorDecimal
 {
     public const int SCALE = 30 * 100;
+    private const int PLACES = 36;
 
     private array $digits = [];
 
@@ -43,7 +44,7 @@ final class HslDecimal
         // Converting lightness to a float before subtracting it from 100 can
         // round the difference to zero.
         $extraPlaces = 3 * max(0, 1 + (array_key_last($saturation->digits) ?? -1));
-        $lightness = self::parse($channels[2], extraPlaces: $extraPlaces);
+        $lightness = self::parse($channels[2], places: self::PLACES + $extraPlaces);
         $distance = $lightness->lessThan(50) ? $lightness : $lightness->minus(100)->times(-1);
 
         return [$lightness, $saturation->times($distance)];
@@ -69,24 +70,45 @@ final class HslDecimal
         return $sign * $sum;
     }
 
-    public static function roundsUp(array $channels, int $offset, int $lower): bool
+    public static function hslRoundsUp(array $channels, int $offset, int $lower): bool
     {
-        $angle = self::angle($channels[0])->minus(-$offset);
+        $factor = self::hueFactor($channels[0], $offset);
+        [$lightness, $amplitude] = self::lightnessAndAmplitude($channels);
+        $channel = $lightness->times(self::SCALE)->minus($amplitude->times($factor));
+
+        return !$channel->times(255)->lessThan((2 * $lower + 1) * 50 * self::SCALE);
+    }
+
+    public static function hwbRoundsUp(array $channels, int $offset, int $lower): bool
+    {
+        $white = self::parse($channels[1], places: null);
+        $black = self::parse($channels[2], places: null);
+        $total = $white->minus($black->times(-1));
+        if (!$total->lessThan(100)) {
+            return !$white->times(510)->minus($total->times(2 * $lower + 1))->lessThan(0);
+        }
+
+        // Dividing the hue weight by 60 can force rounding before the byte comparison.
+        $weight = (new self([30]))->minus(self::hueFactor($channels[0], $offset));
+        $channel = $white->times(60)->minus($total->minus(100)->times($weight));
+
+        return !$channel->times(255)->lessThan((2 * $lower + 1) * 50 * 60);
+    }
+
+    private static function hueFactor(string $hue, int $offset): self
+    {
+        $angle = self::angle($hue)->minus(-$offset);
         if (!$angle->lessThan(360)) {
             $angle = $angle->minus(360);
         }
-        $factor = match (true) {
+
+        return match (true) {
             $angle->lessThan(60) => new self([-30]),
             $angle->lessThan(120) => $angle->minus(90),
             $angle->lessThan(240) => new self([30]),
             $angle->lessThan(300) => $angle->minus(270)->times(-1),
             default => new self([-30]),
         };
-
-        [$lightness, $amplitude] = self::lightnessAndAmplitude($channels);
-        $channel = $lightness->times(self::SCALE)->minus($amplitude->times($factor));
-
-        return !$channel->times(255)->lessThan((2 * $lower + 1) * 50 * self::SCALE);
     }
 
     private static function angle(string $value): self
@@ -107,7 +129,7 @@ final class HslDecimal
         return $angle->lessThan(0) ? $angle->minus(-360) : $angle;
     }
 
-    private static function parse(string $value, ?int $period = null, int $extraPlaces = 0): self
+    private static function parse(string $value, ?int $period = null, ?int $places = self::PLACES): self
     {
         if ($value === 'none') {
             return new self([0]);
@@ -132,7 +154,7 @@ final class HslDecimal
 
         // Keep a nonzero tail beyond 36 decimal places so that
         // 50.000...01 - 50 stays positive.
-        $limit = max(0, $point) + 36 + $extraPlaces;
+        $limit = $places === null ? strlen($digits) : max(0, $point) + $places;
         if (strlen($digits) > $limit) {
             $tail = strspn($digits, '0', $limit) + $limit < strlen($digits);
             $digits = substr($digits, 0, $limit).($tail ? '1' : '');

@@ -75,8 +75,8 @@ final class Color
         if ($value === self::CURRENT) {
             return self::CURRENT;
         }
-        if (preg_match('/\A(rgb|hsl)a?\(([^()]*+)\)\z/', $value, $function)) {
-            return self::functional($function[1], $function[2]);
+        if (preg_match('/\A(rgba?|hsla?|hwb)\(([^()]*+)\)\z/', $value, $function)) {
+            return self::functional(substr($function[1], 0, 3), $function[2]);
         }
         if (preg_match('/\Acolor\([ \t\r\n\f]*srgb[ \t\r\n\f]++([^()]*+)\)\z/', $value, $function)) {
             return self::functional('srgb', $function[1]);
@@ -102,7 +102,7 @@ final class Color
         $trim = static fn (string $part): string => trim($part, " \t\r\n\f");
         $legacy = str_contains($arguments, ',');
         if ($legacy) {
-            if ($model === 'srgb') {
+            if ($model === 'srgb' || $model === 'hwb') {
                 return null;
             }
             $channels = array_map($trim, explode(',', $arguments, 5));
@@ -121,7 +121,7 @@ final class Color
 
         $values = [];
         foreach ($channels as $index => $channel) {
-            $kind = $model === 'hsl' && $index === 0 ? 'hue' : $model;
+            $kind = $model !== 'srgb' && $index === 0 ? 'hue' : $model;
             $value = self::coordinate($channel, $kind, $legacy);
             if ($value === null) {
                 return null;
@@ -131,6 +131,9 @@ final class Color
         if ($model === 'srgb') {
             return SrgbGamut::map($values, static fn () => self::rgb($channels, false, normalized: true));
         }
+        if ($model === 'hwb') {
+            return self::hueColor(self::hwb($values), $channels, ColorDecimal::hwbRoundsUp(...));
+        }
         // CSS Color 4 §7.1 sets a minimum saturation of zero and allows values above 100%, which can affect every RGB channel.
         if ($values[1] <= 0 && !preg_match('/^\+?[0.]*[1-9]/', $channels[1])) {
             $lightness = $channels[2];
@@ -138,12 +141,16 @@ final class Color
 
             return self::rgb([$gray, $gray, $gray], false);
         }
-        $rgb = self::hsl($values, $channels);
 
-        return SrgbGamut::map($rgb, static fn () => self::hslBytes($rgb, $channels));
+        return self::hueColor(self::hsl($values, $channels), $channels, ColorDecimal::hslRoundsUp(...));
     }
 
-    private static function hslBytes(array $rgb, array $channels): string
+    private static function hueColor(array $rgb, array $channels, callable $roundsUp): ?string
+    {
+        return SrgbGamut::map($rgb, static fn () => self::hueBytes($rgb, $channels, $roundsUp));
+    }
+
+    private static function hueBytes(array $rgb, array $channels, callable $roundsUp): string
     {
         $hex = '';
         foreach (self::HUE_OFFSETS as $index => $offset) {
@@ -152,7 +159,7 @@ final class Color
             // Near a rounding boundary, even a small error in wrapping the hue
             // can change the nearest byte value.
             if (abs($byte - $lower - 0.5) < 1e-9) {
-                $byte = HslDecimal::roundsUp($channels, $offset, $lower) ? $lower + 1 : $lower;
+                $byte = $roundsUp($channels, $offset, $lower) ? $lower + 1 : $lower;
             }
             $hex .= sprintf('%02x', round($byte));
         }
@@ -204,7 +211,14 @@ final class Color
             return $number < 0 ? $number + 360 : $number;
         }
 
-        return HslDecimal::degrees($value);
+        return ColorDecimal::degrees($value);
+    }
+
+    private static function hueFactor(float $hue, int $offset): float
+    {
+        $k = fmod($offset + $hue, 360);
+
+        return max(-30, min($k - 90, 270 - $k, 30));
     }
 
     private static function hsl(array $values, array $channels): array
@@ -213,14 +227,32 @@ final class Color
         // CSS HSL saturation can exceed 100% by enough to make even a tiny
         // difference from 100% lightness visible.
         $amplitude = $saturation > 100
-            ? HslDecimal::amplitude($channels)
+            ? ColorDecimal::amplitude($channels)
             : $saturation * min($lightness, 100 - $lightness);
-        $scale = HslDecimal::SCALE;
+        $scale = ColorDecimal::SCALE;
         $rgb = [];
         foreach (self::HUE_OFFSETS as $offset) {
-            $k = fmod($offset + $hue, 360);
-            $factor = max(-30, min($k - 90, 270 - $k, 30));
+            $factor = self::hueFactor($hue, $offset);
             $rgb[] = ($lightness * $scale - $amplitude * $factor) / ($scale * 100);
+        }
+
+        return $rgb;
+    }
+
+    private static function hwb(array $values): array
+    {
+        [$hue, $white, $black] = $values;
+        $halfTotal = $white / 2 + $black / 2;
+        if ($halfTotal >= 50) {
+            $gray = min(1, max(0, ($white / 2) / $halfTotal));
+
+            return [$gray, $gray, $gray];
+        }
+
+        $rgb = [];
+        foreach (self::HUE_OFFSETS as $offset) {
+            $weight = (30 - self::hueFactor($hue, $offset)) / 60;
+            $rgb[] = ((1 - $weight) * $white + $weight * (100 - $black)) / 100;
         }
 
         return $rgb;

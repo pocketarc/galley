@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Tests;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Css\Color;
 
@@ -11,12 +12,14 @@ final class FunctionalColorParsingTest extends TestCase
 {
     private const string WPT = __DIR__.'/../proof/wpt/css/css-color/parsing/';
 
-    public function testUpstreamHslValues(): void
+    #[TestWith(['hsl', 60, 22, 23])]
+    #[TestWith(['hwb', 39, 15, 6])]
+    public function testUpstreamHueFunctions(string $name, int $validCount, int $supportedCount, int $invalidCount): void
     {
-        $valid = file_get_contents(self::WPT.'color-valid-hsl.html');
+        $valid = file_get_contents(self::WPT.'color-valid-'.$name.'.html');
         self::assertIsString($valid);
         preg_match_all('/^\s*\["([^"]+)", "([^"]+)"\]/m', $valid, $cases, PREG_SET_ORDER);
-        self::assertCount(60, $cases);
+        self::assertCount($validCount, $cases);
         $accepted = 0;
         foreach ($cases as [, $input, $expected]) {
             if (str_contains($input, 'calc(') || str_contains($input, ' / ')) {
@@ -30,18 +33,23 @@ final class FunctionalColorParsingTest extends TestCase
                     'hsl(none none none)', 'hsl(120 none none)', 'hsl(120 80% none)', 'hsl(120 30% none)' => '000000',
                     'hsl(120 none 50%)' => '808080',
                     'hsl(none 100% 50%)' => 'ff0000',
+                    'hwb(none none none)' => 'ff0000',
+                    'hwb(120 none none)' => '00ff00',
+                    'hwb(120 80% none)' => 'ccffcc',
+                    'hwb(120 none 50%)' => '008000',
+                    'hwb(120 30% none)' => '4dff4d',
                     default => self::fail($expected),
                 };
             }
             self::assertSame($hex, Color::parse($input), $input);
             ++$accepted;
         }
-        self::assertSame(22, $accepted);
+        self::assertSame($supportedCount, $accepted);
 
-        $invalid = file_get_contents(self::WPT.'color-invalid-hsl.html');
+        $invalid = file_get_contents(self::WPT.'color-invalid-'.$name.'.html');
         self::assertIsString($invalid);
         preg_match_all('/^\s*\["([^"]+)"/m', $invalid, $cases);
-        self::assertCount(23, $cases[1]);
+        self::assertCount($invalidCount, $cases[1]);
         foreach ($cases[1] as $input) {
             self::assertNull(Color::parse($input), $input);
         }
