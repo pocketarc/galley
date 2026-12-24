@@ -56,6 +56,7 @@ sources:
   - tests/HiddenAttributeTest.php
   - tests/HslColorTest.php
   - tests/LineHeightUnitTest.php
+  - tests/LogicalBoxTest.php
   - tests/LogicalSelectorTest.php
   - tests/LogicalSelectorWptTest.php
   - tests/MarginBoxCssTest.php
@@ -101,7 +102,7 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 
 | Element | Additional attributes | Effect |
 | --- | --- | --- |
-| `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), [`display`](/reference/html/#display), [`font-size`](/reference/html/#root-font-size), [`line-height`](/reference/html/#root-line-height), `page`, `print-color-adjust` and [`text-align`](/reference/html/#text-alignment). |
+| `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`display`](/reference/html/#display), [`font-size`](/reference/html/#root-font-size), [`line-height`](/reference/html/#root-line-height), `page`, `print-color-adjust` and [`text-align`](/reference/html/#text-alignment). |
 | `<head>` | None | Groups document metadata. |
 | `<body>` | `style` | Contains the page content. Its background covers the printable area of every page. |
 | `<title>` | None | Sets the PDF title without printing it on the page. |
@@ -109,8 +110,8 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 | `<meta>` | `charset`, `name`, `content` | Prints nothing. The input encoding remains UTF-8. |
 | `<link>` | `rel`, `href` | Accepts `author`, `help`, `match` or `mismatch` as `rel`. Proof uses the last two. The renderer follows no links. |
 | [Content blocks](/reference/html/#content-blocks) | `style` | Start and end a block. An empty block can reserve space without adding a line. |
-| `<span>` | `style` | Continues the surrounding text in the same color without inserting a space. Accepts only [`display`](/reference/html/#display). |
-| `<br>` | `style` | Ends the current line. Accepts only [`display`](/reference/html/#display). |
+| `<span>` | `style` | Continues the surrounding text in the same color without inserting a space. Accepts [`display`](/reference/html/#display), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction). |
+| `<br>` | `style` | Ends the current line. Accepts [`display`](/reference/html/#display), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction). |
 
 ### Content blocks
 
@@ -557,6 +558,10 @@ The boxes in each side margin share the printable height between the corners. Ea
 
 If a label would overflow on any sheet, `Pdf::html()` throws `InvalidArgumentException`. For example, a side margin that fits page number `9` may be too narrow for `10`. Labels never wrap or move body text onto another sheet.
 
+## Writing mode and direction
+
+Galley lays out each line from left to right and stacks lines from top to bottom. The only supported values are `direction: ltr` and `writing-mode: horizontal-tb`. Both are defaults. You can declare them on `html`, `body`, [content blocks](/reference/html/#content-blocks), `span` and `br`.
+
 ## Block layout
 
 These declarations apply to `body` and [content blocks](/reference/html/#content-blocks). Block [lengths](/reference/html/#lengths) accept all 24 [viewport units](/reference/html/#viewport-units).
@@ -579,9 +584,28 @@ These declarations apply to `body` and [content blocks](/reference/html/#content
 | `page-break-before`, `page-break-after` | `auto`, `avoid` or `always` | Legacy aliases for `break-before` and `break-after`. |
 | `page-break-inside` | `auto` or `avoid` | Legacy alias for `break-inside`. |
 
+### Logical sizes, margins and padding
+
+In Galley's [writing mode](/reference/html/#writing-mode-and-direction), the inline axis runs from left to right and the block axis runs from top to bottom. Each logical property accepts the same values as its physical equivalent in the table above.
+
+| Logical property | Physical equivalent |
+| --- | --- |
+| `inline-size`, `min-inline-size`, `max-inline-size` | `width`, `min-width`, `max-width` |
+| `block-size`, `min-block-size` | `height`, `min-height` |
+| `margin-inline-start`, `margin-inline-end` | `margin-left`, `margin-right` |
+| `padding-inline-start`, `padding-inline-end` | `padding-left`, `padding-right` |
+| `margin-block-start`, `margin-block-end` | `margin-top`, `margin-bottom` |
+| `padding-block-start`, `padding-block-end` | `padding-top`, `padding-bottom` |
+
+The shorthands `margin-inline`, `margin-block`, `padding-inline` and `padding-block` take one or two values. One sets both ends of the axis. Two set the start and end, in that order. For example, `margin-inline: auto` centers a block with spare width. `padding-block: 4px 6px` adds 4 pixels above the content and 6 below.
+
+The logical and physical names for each dimension or side share a [cascade](/reference/html/#css-rules). With `padding-inline: 8px 16px; padding-left: 12px`, the left padding becomes 12 pixels and the right stays at 16.
+
+Galley rejects `max-block-size`, nonzero top and bottom margins and nonzero percentages for top and bottom padding. Logical sizes, margins and padding apply only to `body` and content blocks. Use physical properties in [`@page`](/reference/html/#page-size-and-margins).
+
 ### Block margins and padding
 
-Each side defaults to zero and [cascades](/reference/html/#css-rules) independently. Children inherit neither margins nor padding. The shorthands use the same order as [page margins](/reference/html/#page-size-and-margins). One value sets all sides. Two set top and bottom, then left and right. Three set top, both sides and bottom. Four set top, right, bottom and left.
+Each side defaults to zero and [cascades](/reference/html/#css-rules) independently. Children inherit neither margins nor padding. The `margin` and `padding` shorthands use the same order as [page margins](/reference/html/#page-size-and-margins). One value sets all sides. Two set top and bottom, then left and right. Three set top, both sides and bottom. Four set top, right, bottom and left.
 
 For example, `padding: 0 10% 0 5%` puts 10% on the right and 5% on the left. Both percentages use the parent's content width on the current sheet, even if the block itself is narrower. For `body`, use the sheet's printable width. Each percentage must give a whole number of pixels. Galley rejects negative spacing and `auto` padding.
 
@@ -670,7 +694,7 @@ The property accepts one case-insensitive keyword. Galley supports only left-to-
 
 Galley measures the line by adding the font's character advances for the visible text. Spaces between words count toward the width. A trailing space that Galley keeps for PDF text extraction does not.
 
-Galley rejects `text-align` on `<span>` or directly on `@page`. It also rejects `text-align: justify`, `direction` and `text-align-last`.
+Galley rejects `text-align` on `<span>` or directly on `@page`. It also rejects `text-align: justify`, `direction: rtl` and `text-align-last`.
 
 ## Color
 
