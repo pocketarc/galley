@@ -20,12 +20,20 @@ final readonly class Selector
 
     public static function parse(string $selector): self
     {
+        $strings = [];
+        $source = Tokenizer::prepare($selector, $strings);
+
+        return self::fromTokens($source, $strings);
+    }
+
+    public static function fromTokens(string $selector, array $strings): self
+    {
         $compounds = [];
         $combinators = [];
         $offset = $types = 0;
         $needsTotals = false;
         while (true) {
-            $compound = CompoundSelector::read($selector, $offset);
+            $compound = CompoundSelector::read($selector, $offset, $strings);
             $compounds[] = $compound;
             $needsTotals = $needsTotals || $compound->needsTotals();
             if ($compound->tag !== '') {
@@ -36,15 +44,24 @@ final readonly class Selector
             }
             if (!preg_match('/\s*+([>+~])\s*+|\s++/A', $selector, $token, 0, $offset)
                 || trim($token[0], "\v") === '') {
-                throw new InvalidArgumentException("Unsupported CSS selector: {$selector}.");
+                throw self::unsupported($selector, $strings);
             }
             $combinators[] = $token[1] ?? ' ';
             $offset += strlen($token[0]);
         }
-        $classes = substr_count($selector, '.') + substr_count($selector, ':');
+        $classes = substr_count($selector, '.') + substr_count($selector, ':') + substr_count($selector, '[');
         $specificity = [0, substr_count($selector, '#'), $classes, $types];
 
         return new self($compounds, $combinators, $needsTotals, $specificity);
+    }
+
+    public static function unsupported(string $selector, array $strings): InvalidArgumentException
+    {
+        $source = preg_replace_callback('/\x1f(\d+)\x1f/',
+            static fn (array $match) => json_encode($strings[$match[1]], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
+            str_replace("\v", '/**/', $selector));
+
+        return new InvalidArgumentException("Unsupported CSS selector: {$source}.");
     }
 
     public function elements(HTMLDocument $document): iterable

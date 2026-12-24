@@ -18,12 +18,13 @@ use PocketArc\Galley\Pdf;
 final class CombinatorTest extends TestCase
 {
     #[TestWith(['child', [['before', 'after', 'last', 'tail'], ['c']]])]
-    #[TestWith(['descendant', [['a', 'b', 'c', 'd'], ['b', 'c'], null]])]
+    #[TestWith(['descendant', [['a', 'b', 'c', 'd'], ['b', 'c'], ['help']]])]
     #[TestWith(['sibling', [['d', 'after', 'tail'], ['after'], ['d', 'after', 'last', 'tail']]])]
     #[TestWith(['universal', [
-        ['root', 'head', 'body', 'before', 'group', 'a', 'middle', 'b', 'deep', 'c', 'd', 'after', 'last', 'other', 'tail'],
-        ['a', 'b', 'c'],
-        ['a', 'b', 'c'],
+        ['root', 'head', 'body', 'before', 'group', 'a', 'help', 'middle', 'b', 'deep', 'c', 'd',
+            'after', 'last', 'other', 'tail'],
+        ['a', 'help', 'b', 'c'],
+        ['a', 'help', 'b', 'c'],
     ]])]
     public function testUpstreamSelectorsWithSupportedElementNames(string $file, array $expected): void
     {
@@ -33,19 +34,13 @@ final class CombinatorTest extends TestCase
         self::assertCount(count($expected), $matches[1]);
 
         $document = HTMLDocument::createFromString('<!doctype html><html id=root><head id=head></head><body id=body>'
-            .'<p id=before></p><div id=group class=opener><p id=a></p>'
+            .'<p id=before></p><div id=group class=opener><p id=a><link id=help rel=help href="guide.html"></p>'
             .'<div id=middle><p id=b></p><div id=deep><p id=c></p></div></div><p id=d></p></div>'
             .'<p id=after></p><p id=last></p><div id=other></div><p id=tail></p></body></html>');
 
         $tags = ['ol' => 'div', 'li' => 'div', 'math' => 'div', 'h1' => 'div', 'em' => 'p', 'h2' => 'p', 'pre' => 'p'];
         foreach ($matches[1] as $index => $input) {
             $selector = strtr($input, $tags);
-            if ($expected[$index] === null) {
-                self::assertSame('div p *[href]', $selector);
-                $this->expectException(InvalidArgumentException::class);
-                Selector::parse($selector);
-                return;
-            }
             $elements = iterator_to_array(Selector::parse($selector)->elements($document));
             self::assertSame($expected[$index], array_column($elements, 'id'), $input);
         }
