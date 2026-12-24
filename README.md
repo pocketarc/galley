@@ -4,6 +4,8 @@
 
 Galley wraps printable ASCII text on US Letter pages by default. You can use plain text or mark it up with `<p>`, `<div>`, `<span>` and `<br>`. Galley uses Courier by default. For proportionally spaced text, pass `font: Font::TimesRoman` to `Pdf::html()`.
 
+Use `<main>`, `<article>`, `<section>`, `<aside>`, `<nav>`, `<header>`, `<footer>`, `<hgroup>` and `<search>` to organize your document. Galley renders each as a block by default, like `<div>`. To insert a page break between adjacent articles, use `article + article { break-before: page }`. Each `<header>` or `<footer>` appears once in the document. To repeat a label on every page, use a page margin box.
+
 Set the paper size and margins with `@page` in a `<style>` element. Galley supports CSS for text wrapping, spacing and page breaks. Apply them in `<style>` or in a block's `style` attribute.
 
 Use `p:nth-of-type(even) { background: #eef }` to shade every second paragraph under each parent. If a parent contains a `div` followed by two paragraphs, Galley shades the second paragraph. With `p:nth-child(even)`, Galley counts the `div` too and shades the first paragraph instead. Neither count resets at a page break.
@@ -14,21 +16,21 @@ The selector `.heading + p` matches a paragraph that immediately follows `.headi
 
 Use `p[data-status="paid"] { color: green }` to print paid orders in green. To match `Paid` and `PAID` too, add `i` after the value, as in `p[data-status="paid" i]`.
 
-Set `text-align` to `left`, `center` or `right` on `html`, `body`, `div` or `p`. Nested blocks inherit the alignment.
+Set `text-align` to `left`, `center` or `right` on `html`, `body` or any block inside `body`. Nested blocks inherit the alignment.
 
 For example, `<p style="text-align: right">Total 42</p>` places the total at the paragraph's right edge. With `text-align: center`, Galley centers each line, including the last.
 
 Galley lays out text from left to right, so `start` means `left` and `end` means `right`.
 
-You can set the background color of `body`, `p` and `div`. On `p` and `div`, you can also set the color of solid borders.
+You can give `body` and any block inside it a background color. You can also add solid borders to blocks inside `body`.
 
 Use `padding` to set the space inside a block. In `<p style="padding: 7px 12px 11px">Order 17</p>`, Galley leaves 7 pixels above the text, 12 pixels on each side and 11 pixels below it. When a paragraph spans pages, Galley applies top padding only above the first line and bottom padding only below the last. Vertical padding takes up space even if the block is empty.
 
-With `box-sizing: border-box`, the width, height and minimum height you set on `body`, `div` or `p` include padding. On `div` and `p`, they also include borders.
+With `box-sizing: border-box`, a block's width, height and minimum height include its padding and borders.
 
 For example, `<p style="box-sizing: border-box; width: 100%; padding: 0 10px; border: 2px solid">Total 42</p>` is exactly as wide as its parent's content area. On each side, 10 pixels of padding and a 2-pixel border leave 12 fewer pixels for text. With the default `content-box`, `width: 100%` applies to the paragraph's content alone. The padding and borders would require 24 extra pixels, so Galley rejects the paragraph for overflow. Margins are always outside the border box.
 
-Use `min-width` and `max-width` to limit the width of `body`, `div` and `p` elements. For example, `<p style="width: 50%; min-width: 144px; max-width: 168px">Order 1042</p>` is 144 pixels wide in a 180-pixel-wide parent and 168 pixels wide in a 360-pixel-wide parent. If the minimum exceeds the maximum, Galley uses the minimum.
+Use `min-width` and `max-width` to limit the width of any block, including `body`. For example, `<p style="width: 50%; min-width: 144px; max-width: 168px">Order 1042</p>` is 144 pixels wide in a 180-pixel-wide parent and 168 pixels wide in a 360-pixel-wide parent. If the minimum exceeds the maximum, Galley uses the minimum.
 
 To center a block, set `margin: 0 auto`. Galley divides the remaining space equally between the left and right margins. In a 200-pixel parent, `<p style="max-width: 240px; margin: 0 auto">Order 17</p>` fills the available width. In a 300-pixel parent, the paragraph is 240 pixels wide with 30 pixels on each side. To align a block with its parent's right edge, set `margin-left: auto` and leave the right margin at zero. On each sheet, Galley uses the parent's content width to calculate percentage values for left and right margins and padding.
 
@@ -139,7 +141,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof runs 108 visual comparisons. Of these, 83 use unmodified inputs and references from Web Platform Tests (WPT). They include 37 [CSS Page tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page), 40 CSS Color tests, one CSS Text test and five HTML tests. Proof uses its default print settings for the CSS Page tests.
+Proof runs 109 visual comparisons. Of these, 83 use unmodified inputs and references from Web Platform Tests (WPT). They include 37 [CSS Page tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page), 40 CSS Color tests, one CSS Text test and five HTML tests. Proof uses its default print settings for the CSS Page tests.
 
 - 15 cover named pages.
 - 5 cover pagination.
@@ -154,7 +156,7 @@ The [CSS Text test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf
 
 The five [HTML tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) check which paragraphs Galley hides by default and when CSS can override `hidden`.
 
-The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`. Proof compares seven other WPT inputs with local references. Proof uses local inputs and references for the remaining 18 comparisons.
+The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`. Proof compares seven other WPT inputs with local references. Proof uses local inputs and references for the remaining 19 comparisons.
 
 PHPUnit checks the positions of all 16 letters in the WPT [margin box alignment test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/alignment-001-print.html). Before rendering, PHPUnit removes two unsupported font declarations from an in-memory copy of the HTML. Galley renders the letters in its default font, Courier.
 
