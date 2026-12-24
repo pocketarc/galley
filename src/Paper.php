@@ -16,6 +16,10 @@ final readonly class Paper
     public int $marginRightPx;
     public int $marginBottomPx;
     public int $marginLeftPx;
+    public int $widthInsideMarginsPx;
+    public int $heightInsideMarginsPx;
+    public int $printableLeftPx;
+    public int $printableTopPx;
     public int $printableWidthPx;
     public int $printableHeightPx;
 
@@ -27,6 +31,10 @@ final readonly class Paper
         ?int $marginRightPx = null,
         ?int $marginBottomPx = null,
         ?int $marginLeftPx = null,
+        public int $paddingTopPx = 0,
+        public int $paddingRightPx = 0,
+        public int $paddingBottomPx = 0,
+        public int $paddingLeftPx = 0,
     ) {
         if (min($widthPx, $heightPx) < self::MIN_DIMENSION_PX || max($widthPx, $heightPx) > self::MAX_DIMENSION_PX) {
             throw new InvalidArgumentException('The sheet width and height, including margins, must each be between 4 and 19,200 pixels.');
@@ -43,7 +51,17 @@ final readonly class Paper
         }
 
         $this->marginPx = min($margins) === max($margins) ? $this->marginTopPx : null;
-        $this->printableWidthPx = $widthPx - $this->marginLeftPx - $this->marginRightPx;
-        $this->printableHeightPx = $heightPx - $this->marginTopPx - $this->marginBottomPx;
+        $this->widthInsideMarginsPx = $widthPx - $this->marginLeftPx - $this->marginRightPx;
+        $this->heightInsideMarginsPx = $heightPx - $this->marginTopPx - $this->marginBottomPx;
+        if (min($paddingTopPx, $paddingRightPx, $paddingBottomPx, $paddingLeftPx) < 0
+            || $this->widthInsideMarginsPx <= $paddingLeftPx + $paddingRightPx
+            || $this->heightInsideMarginsPx <= $paddingTopPx + $paddingBottomPx) {
+            throw new InvalidArgumentException('Use zero or positive values for page padding and leave room for content.');
+        }
+
+        $this->printableLeftPx = $this->marginLeftPx + $paddingLeftPx;
+        $this->printableTopPx = $this->marginTopPx + $paddingTopPx;
+        $this->printableWidthPx = $this->widthInsideMarginsPx - $paddingLeftPx - $paddingRightPx;
+        $this->printableHeightPx = $this->heightInsideMarginsPx - $paddingTopPx - $paddingBottomPx;
     }
 }

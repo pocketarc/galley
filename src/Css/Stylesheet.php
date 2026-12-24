@@ -198,7 +198,8 @@ final class Stylesheet
 
     private static function affectsPaper(string $property): bool
     {
-        return in_array($property, ['size', 'width', 'height'], true) || str_starts_with($property, 'margin-');
+        return in_array($property, ['size', 'width', 'height'], true)
+            || str_starts_with($property, 'margin-') || str_starts_with($property, 'padding-');
     }
 
     private static function side(int $index): string
@@ -306,10 +307,16 @@ final class Stylesheet
         $right = $this->pixels($page['margin-right'] ?? null, $width) ?? $defaults->marginRightPx;
         $bottom = $this->pixels($page['margin-bottom'] ?? null, $height) ?? $defaults->marginBottomPx;
         $left = $this->pixels($page['margin-left'] ?? null, $width) ?? $defaults->marginLeftPx;
-        $width = $this->sheetLength($page['width'] ?? null, $width, $left, $right);
-        $height = $this->sheetLength($page['height'] ?? null, $height, $top, $bottom);
+        $paddingTop = $this->pixels($page['padding-top'] ?? null, $height) ?? $defaults->paddingTopPx;
+        $paddingRight = $this->pixels($page['padding-right'] ?? null, $width) ?? $defaults->paddingRightPx;
+        $paddingBottom = $this->pixels($page['padding-bottom'] ?? null, $height) ?? $defaults->paddingBottomPx;
+        $paddingLeft = $this->pixels($page['padding-left'] ?? null, $width) ?? $defaults->paddingLeftPx;
+        $width = $this->sheetLength($page['width'] ?? null, $width, $left + $paddingLeft, $right + $paddingRight);
+        $height = $this->sheetLength($page['height'] ?? null, $height, $top + $paddingTop, $bottom + $paddingBottom);
 
-        return new Paper($width, $height, 0, $top, $right, $bottom, $left);
+        return new Paper($width, $height, 0, $top, $right, $bottom, $left,
+            paddingTopPx: $paddingTop, paddingRightPx: $paddingRight,
+            paddingBottomPx: $paddingBottom, paddingLeftPx: $paddingLeft);
     }
 
     private function sheetLength(?Length $content, int $size, int $start, int $end): int

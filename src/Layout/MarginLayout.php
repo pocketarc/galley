@@ -32,6 +32,8 @@ final readonly class MarginLayout
             'left' => [0, $paper->marginLeftPx],
             'right' => [$paper->widthPx - $paper->marginRightPx, $paper->marginRightPx],
         ];
+        $rowWidth = $paper->widthInsideMarginsPx;
+        $columnHeight = $paper->heightInsideMarginsPx;
         $texts = $advances = $heights = [];
         foreach ($boxes as $name => $box) {
             $text = $box['content']->text($page, $pages);
@@ -39,7 +41,7 @@ final readonly class MarginLayout
             $heights[$name] = $text === '' ? 0 : $this->breaker->lineHeight;
             [$edge, $position] = explode('-', $name);
             $column = str_ends_with($name, '-corner') ? $position : $edge;
-            $width = $columns[$column][1] ?? $paper->printableWidthPx;
+            $width = $columns[$column][1] ?? $rowWidth;
             $limit = intdiv($width * 1000, $this->fontSizePx);
             $advances[$name] = $this->breaker->advanceIfFits($text, $limit)
                 ?? throw new InvalidArgumentException(self::WIDTH_ERROR);
@@ -53,8 +55,8 @@ final readonly class MarginLayout
                 $vertical[$name] = $row;
             }
             $widths = self::sizes($advances[$edge.'-left'] ?? 0, $advances[$edge.'-center'] ?? null,
-                $advances[$edge.'-right'] ?? 0, $paper->printableWidthPx,
-                intdiv($paper->printableWidthPx * 1000, $this->fontSizePx), self::WIDTH_ERROR);
+                $advances[$edge.'-right'] ?? 0, $rowWidth,
+                intdiv($rowWidth * 1000, $this->fontSizePx), self::WIDTH_ERROR);
             $left = $paper->marginLeftPx;
             foreach (['left', 'center', 'right'] as $index => $position) {
                 $name = $edge.'-'.$position;
@@ -65,7 +67,7 @@ final readonly class MarginLayout
         }
         foreach ($columns as $side => $column) {
             $sizes = self::sizes($heights[$side.'-top'] ?? 0, $heights[$side.'-middle'] ?? null,
-                $heights[$side.'-bottom'] ?? 0, $paper->printableHeightPx, $paper->printableHeightPx, self::HEIGHT_ERROR);
+                $heights[$side.'-bottom'] ?? 0, $columnHeight, $columnHeight, self::HEIGHT_ERROR);
             $top = $paper->marginTopPx;
             foreach (['top', 'middle', 'bottom'] as $index => $position) {
                 $name = $side.'-'.$position;

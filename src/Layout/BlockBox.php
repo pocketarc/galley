@@ -31,19 +31,19 @@ final class BlockBox
     public function measure(Paper $paper, LineBreaker $breaker): ?string
     {
         $error = $this->constraint->measure($paper->printableWidthPx, $breaker);
-        $this->contentLeft = $paper->marginLeftPx + $this->constraint->contentOffset;
+        $this->contentLeft = $paper->printableLeftPx + $this->constraint->contentOffset;
         $this->contentWidth = $this->constraint->content;
-        $this->left = $paper->marginLeftPx + $this->constraint->borderOffset;
+        $this->left = $paper->printableLeftPx + $this->constraint->borderOffset;
         $this->width = $this->constraint->outerWidth;
 
         return $error;
     }
 
-    public function rectangles(int $pageTop, int $pageBottom, int $margin): Generator
+    public function rectangles(int $pageTop, int $pageBottom, int $printableTop): Generator
     {
         $border = $this->block->borderWidth;
         $color = $this->block->borderColor;
-        $offset = $margin - $pageTop;
+        $offset = $printableTop - $pageTop;
         $top = max($this->top + $border, $pageTop);
         $bottom = $this->bottom === null ? $pageBottom : min($this->bottom - $border, $pageBottom);
         $height = $bottom - $top;
