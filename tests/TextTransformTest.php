@@ -1,0 +1,200 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PocketArc\Galley\Tests;
+
+use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Font;
+use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Layout\TextLayout;
+use PocketArc\Galley\Paper;
+use PocketArc\Galley\Pdf;
+
+final class TextTransformTest extends TestCase
+{
+    public function testUpstreamParsingExamples(): void
+    {
+        $supported = [
+            'none' => 'aB cD',
+            'uppercase' => 'AB CD',
+            'lowercase' => 'ab cd',
+            'capitalize' => 'AB CD',
+        ];
+        foreach (['valid', 'invalid'] as $kind) {
+            $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-text/parsing/text-transform-'.$kind.'.html');
+            self::assertIsString($html);
+            preg_match_all('/test_'.$kind.'_value\("text-transform", "([^"]+)"/', $html, $matches);
+            self::assertCount(19, $matches[1]);
+            $accepted = [];
+            foreach ($matches[1] as $value) {
+                $css = 'text-transform:'.$value;
+                if ($kind === 'valid' && isset($supported[$value])) {
+                    $input = '<html style="text-transform:lowercase"><p style="'.$css.'">aB cD</p>';
+                    self::assertSame([$supported[$value]], $this->text($input));
+                    $accepted[] = $value;
+                    continue;
+                }
+                try {
+                    Pdf::html('<style media="screen">p {'.$css.'}</style><p>ab</p>');
+                    self::fail($css);
+                } catch (InvalidArgumentException $error) {
+                    self::assertStringContainsString($css, $error->getMessage());
+                }
+            }
+            self::assertEqualsCanonicalizing($kind === 'valid' ? array_keys($supported) : [], $accepted);
+        }
+    }
+
+    public function testUpstreamCapitalizationIncludesBoundariesInsideSpans(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-text/text-transform/text-transform-capitalize-036.html');
+        self::assertIsString($html);
+        preg_match_all('~<div id="div\d+".*?</div>|a<span id="span1".*?</span>c~s', $html, $inputs);
+        preg_match_all('/assert_equals\(div\.innerText(?:\.trim\(\))?, "([^"]+)"/', $html, $outputs);
+        self::assertCount(6, $inputs[0]);
+        self::assertCount(6, $outputs[1]);
+        foreach ($inputs[0] as $i => $input) {
+            $expected = $outputs[1][$i];
+            if (str_starts_with($input, 'a<span')) {
+                $expected = 'a'.$expected.'c';
+            }
+            self::assertSame([$expected], $this->text($input), $input);
+        }
+    }
+
+    public function testThePdfMapsOnlyChangedLettersBackToTheirSourceCase(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/text-transform-print.html');
+        self::assertIsString($html);
+        foreach (Font::cases() as $font) {
+            $pdf = Pdf::html($html, font: $font);
+            self::assertCount(1, $pdf->papers);
+            $bytes = $pdf->output();
+            self::assertStringStartsWith("%PDF-1.4\n", $bytes);
+            self::assertSame(3, substr_count($bytes, '/S /P '));
+            self::assertSame(2, substr_count($bytes, '/BaseFont /'.$font->value.' '));
+            self::assertSame(1, preg_match('~/F2 (\d+) 0 R~', $bytes, $fontId));
+            self::assertSame(1, preg_match('~\n'.$fontId[1].' 0 obj\n<< [^\n]+ /ToUnicode (\d+) 0 R >>~', $bytes, $map));
+            self::assertStringContainsString("\n".$map[1]." 0 obj\n<< /Length ", $bytes);
+            self::assertStringContainsString("2 beginbfrange\n<41> <5A> <0061>\n<61> <7A> <0041>\nendbfrange", $bytes);
+            self::assertSame(['ORDER idBookshop Saletotal', 'order idbookshop saleTOTAL'], $this->pdfText($bytes));
+        }
+    }
+
+    public function testTheCascadeAndHiddenSpansDoNotIntroduceWordBoundaries(): void
+    {
+        $html = '<style>html {text-transform:uppercase} body {text-transform:Capitalize}'
+            .'#name {text-transform:none !important} .code {text-transform:lowercase}</style>'
+            .'<div>your <span id="name" style="text-transform:uppercase">e</span>mail'
+            .'<p>pa<span hidden> </span>id-in-<span>full</span> <span class="code">SKU27</span></p>'
+            .'<span>new</span> order<br>thank you</div>';
+        self::assertSame(['Your email', 'Paid-In-Full sku27', 'New Order', 'Thank You'], $this->text($html));
+    }
+
+    public function testTimesRomanWrapsTheDisplayedLettersAndKeepsTheOriginalTextAcrossSheets(): void
+    {
+        $style = '<style>@page {size:156px 100px;margin:0 12px} @page :first {size:102px 25px}'
+            .'html {font-size:20px; text-transform:uppercase; white-space:pre-line}</style>';
+        $input = $style."<p>ii  ii Order\t17 paid in full\nThank you</p>";
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($input, new Paper(), Font::TimesRoman)));
+        self::assertCount(2, $pages);
+        self::assertSame(['II II'], array_column($pages[0], 'text'));
+        self::assertSame(['ORDER 17', 'PAID IN FULL', 'THANK YOU'], array_column($pages[1], 'text'));
+        $bytes = Pdf::html($input, font: Font::TimesRoman)->output();
+        self::assertSame(1, substr_count($bytes, '/S /P '));
+        self::assertSame(['II II ORDER 17 PAID IN FULL THANK YOU', 'ii ii Order 17 paid in full Thank you'], $this->pdfText($bytes));
+        $lower = str_replace('uppercase', 'lowercase', $input);
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($lower, new Paper(), Font::TimesRoman)));
+        self::assertSame(['ii ii order'], array_column($pages[0], 'text'));
+        self::assertSame(['17 paid in full', 'thank you'], array_column($pages[1], 'text'));
+    }
+
+    public function testSoftWrapsNeverCapitalizeTheMiddleOfAWord(): void
+    {
+        $html = '<style>html {font-size:20px; text-transform:capitalize} @page {size:36px 25px; margin:0}</style>'
+            .'<p>bo<span>oks</span>hop<br>sale</p>';
+        self::assertSame(['Boo', 'ksh', 'op', 'Sal', 'e'], $this->text($html));
+        self::assertSame(['Bookshop Sale', 'bookshop sale'], $this->pdfText(Pdf::html($html)->output()));
+    }
+
+    #[TestWith(['inter-word', 'Tw'])]
+    #[TestWith(['inter-character', 'Tc'])]
+    public function testSpacingAndFontChangesLeaveTheExtractionSpaceIntact(string $method, string $operator): void
+    {
+        $html = '<p style="text-transform:uppercase; text-align:justify-all; text-justify:'.$method.'">'
+            .'a bC<br>De f<br><span style="text-transform:lowercase">GH i</span></p>';
+        $bytes = Pdf::html($html)->output();
+        self::assertSame(6, substr_count($bytes, ' '.$operator));
+        self::assertSame(['A BC DE F gh i', 'a bC De f GH i'], $this->pdfText($bytes));
+    }
+
+    public function testThePdfStringLimitStillAppliesInsideAChangedRun(): void
+    {
+        $text = str_repeat('I', 65536);
+        $html = '<html style="font-size:1px"><p style="text-transform:lowercase">'.$text.'<br>X</p></html>';
+        $bytes = Pdf::html($html, new Paper(19200, 100, 0), Font::TimesRoman)->output();
+        preg_match_all('/<([0-9a-f]+)> Tj/', $bytes, $matches);
+        self::assertSame([65535, 1, 1, 1], array_map('strlen', array_map('hex2bin', $matches[1])));
+        self::assertSame([strtolower($text).' x', $text.' X'], $this->pdfText($bytes));
+    }
+
+    public function testAnUnchangedLineUsesTheOriginalFontAndMetadata(): void
+    {
+        $input = '<html lang="en"><title>Bookshop</title><style>@page {@top-left {content:"Order"}}</style>'
+            .'<body><span hidden>hidden</span>PAID</body></html>';
+        $styled = str_replace('lang="en"', 'lang="en" style="text-transform:uppercase"', $input);
+        self::assertSame(Pdf::html($input)->output(), Pdf::html($styled)->output());
+        self::assertStringNotContainsString('/ToUnicode', Pdf::html($styled)->output());
+    }
+
+    public function testCapitalizationLooksAcrossApostrophesAndDutchLetterPairs(): void
+    {
+        $html = '<html lang="nl-NL"><p style="text-transform:capitalize">i<span>js</span> ijzer'
+            ."<br>john'<span>s</span> order<br>wij<span>zer</span></p></html>";
+        self::assertSame(['IJs IJzer', "John's Order", 'Wijzer'], $this->text($html));
+        $english = str_replace('nl-NL', 'en', $html);
+        self::assertSame(['Ijs Ijzer', "John's Order", 'Wijzer'], $this->text($english));
+    }
+
+    #[TestWith(['<html lang="tr"><p style="text-transform:uppercase">izmir</p></html>'])]
+    #[TestWith(['<html lang="AZ-latn"><p style="text-transform:lowercase">I</p></html>'])]
+    #[TestWith(['<html lang="tr-TR"><p style="text-transform:capitalize">istanbul</p></html>'])]
+    #[TestWith(['<style media="screen">p {text-transform:upper/**/case}</style><p>text</p>'])]
+    #[TestWith(['<style>@page {text-transform:capitalize}</style>'])]
+    #[TestWith(['<style>@page {@top-left {text-transform:uppercase}}</style>'])]
+    public function testUnsupportedTransformsAreRejected(string $html): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html($html);
+    }
+
+    private function text(string $html): array
+    {
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+
+        return array_column(array_merge(...$pages), 'text');
+    }
+
+    private function pdfText(string $bytes): array
+    {
+        preg_match_all('~/F([12]) [\d.]+ Tf|<([0-9a-f]*)> Tj~', $bytes, $matches, PREG_SET_ORDER);
+        $mapped = false;
+        $display = $original = '';
+        foreach ($matches as $match) {
+            if (!isset($match[2])) {
+                $mapped = $match[1] === '2';
+                continue;
+            }
+            $text = hex2bin($match[2]);
+            self::assertIsString($text);
+            $display .= $text;
+            $original .= $mapped ? strtr($text, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz',
+                'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ') : $text;
+        }
+
+        return [$display, $original];
+    }
+}

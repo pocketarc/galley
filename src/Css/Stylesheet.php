@@ -393,6 +393,11 @@ final class Stylesheet
         return $this->styles[$element]['page'][1] ?? null;
     }
 
+    public function textTransform(Element $element): ?TextTransform
+    {
+        return $this->styles[$element]['text-transform'][1] ?? null;
+    }
+
     public function preservesBreaks(Element $element, bool $inherited): bool
     {
         if ($element->localName === 'body') {
@@ -580,7 +585,7 @@ final class Stylesheet
         foreach ($declarations as [$property, $value]) {
             $supported = match ($property) {
                 'display' => $display !== null && ($value === 'none' || $value === $display),
-                'writing-mode', 'direction', 'white-space-collapse' => $display !== null,
+                'writing-mode', 'direction', 'white-space-collapse', 'text-transform' => $display !== null,
                 'page', 'color', 'text-align-all', 'text-align-last', 'text-justify' => $display === 'block',
                 'print-color-adjust', 'font-size', 'line-height' => $tag === 'html',
                 default => $display === 'block' && $tag !== 'html',

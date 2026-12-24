@@ -226,6 +226,11 @@ final class Declarations
             return $break === null || ($name === 'break-inside' && $break === PageBreak::Forced)
                 ? [] : [$name => $break];
         }
+        if ($name === 'text-transform') {
+            $transform = TextTransform::tryFrom($value);
+
+            return $transform === null ? [] : [$name => $transform];
+        }
         if ($name === 'white-space') {
             return match (preg_replace('/\s+/', ' ', $value)) {
                 'normal', 'collapse', 'wrap', 'collapse wrap', 'wrap collapse' => ['white-space-collapse' => false],

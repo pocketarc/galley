@@ -24,11 +24,13 @@ sources:
   - src/Css/PageBreak.php
   - src/Css/TextAlign.php
   - src/Css/TextAlignment.php
+  - src/Css/TextTransform.php
   - src/Font.php
   - src/GlyphWidths.php
   - src/Html/Block.php
   - src/Html/Markup.php
   - src/Html/Flow.php
+  - src/Html/TextRun.php
   - src/Layout/LineBreaker.php
   - src/Layout/MarginLayout.php
   - src/Layout/TextLine.php
@@ -86,6 +88,7 @@ sources:
   - tests/TextColorTest.php
   - tests/TextJustifyTest.php
   - tests/TextLayoutTest.php
+  - tests/TextTransformTest.php
   - tests/VariablePageHeightTest.php
   - tests/VerticalPaddingTest.php
   - tests/ViewportUnitTest.php
@@ -126,6 +129,23 @@ HTML parsing converts a literal carriage return or a carriage return followed by
 
 The `white-space` shorthand also accepts `collapse` or `preserve-breaks`, alone or combined with `wrap` in either order. On its own, `wrap` means `normal`. Galley rejects `pre`, `pre-wrap`, `nowrap` and `break-spaces`. Neither property is available in `@page` or its margin boxes.
 
+### Letter case
+
+`text-transform` takes one case-insensitive keyword. It applies to `html`, `body`, [content blocks](/reference/html/#content-blocks) and `span`. Children inherit the value. A `br` also accepts the property but has no letters to transform.
+
+| Value | Displayed text for `red ID` |
+| --- | --- |
+| `none` (initial) | `red ID` |
+| `uppercase` | `RED ID` |
+| `lowercase` | `red id` |
+| `capitalize` | `Red ID` |
+
+`capitalize` changes the initial letter of each word and preserves the case of the remaining letters. Letters, digits and underscores belong to the same word. An apostrophe inside a word keeps it together. A hyphen starts a new word. For example, `john's red-book_id` prints as `John's Red-Book_id`. A span boundary or a line break caused by wrapping leaves a word intact.
+
+With Dutch `lang="nl"` on `html`, `capitalize` changes an initial `ij` to `IJ`. For Turkish (`tr`) and Azerbaijani (`az`), Galley rejects a case change that would require a dotted capital I or a dotless small i. Both characters fall outside [printable ASCII](/reference/html/#text).
+
+Galley measures the displayed letters when it wraps and aligns a line. The PDF records the original case for readers that use its Unicode mapping to copy or search the text. For example, `<p style="text-transform: uppercase">Order <span style="text-transform: none">id</span></p>` prints as `ORDER id` and copies as `Order id`. The title and page margin labels keep their own case.
+
 ## Elements and attributes
 
 Every supported element also accepts `id`, `class`, `title`, `data-*` and [`hidden`](/reference/html/#display). The `title` attribute does not set the PDF title. Galley accepts `<!doctype html>` and ordinary HTML comments.
@@ -134,7 +154,7 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 
 | Element | Additional attributes | Effect |
 | --- | --- | --- |
-| `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`display`](/reference/html/#display), [`font-size`](/reference/html/#root-font-size), [`line-height`](/reference/html/#root-line-height), `page`, `print-color-adjust`, the [white space properties](/reference/html/#white-space) and the [text alignment properties](/reference/html/#text-alignment). |
+| `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`display`](/reference/html/#display), [`font-size`](/reference/html/#root-font-size), [`line-height`](/reference/html/#root-line-height), `page`, `print-color-adjust`, [`text-transform`](/reference/html/#letter-case), the [white space properties](/reference/html/#white-space) and the [text alignment properties](/reference/html/#text-alignment). |
 | `<head>` | None | Groups document metadata. |
 | `<body>` | `style` | Contains the page content. Its background covers the area inside the page margins, including any page padding. |
 | `<title>` | None | Sets the PDF title without printing it on the page. |
@@ -142,8 +162,8 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 | `<meta>` | `charset`, `name`, `content` | Prints nothing. The input encoding remains UTF-8. |
 | `<link>` | `rel`, `href` | Accepts `author`, `help`, `match` or `mismatch` as `rel`. Proof uses the last two. The renderer follows no links. |
 | [Content blocks](/reference/html/#content-blocks) | `style` | Start and end a block. An empty block can reserve space without adding a line. |
-| `<span>` | `style` | Continues the surrounding text in the same color without inserting a space. Accepts [`display`](/reference/html/#display), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction) and the [white space properties](/reference/html/#white-space). |
-| `<br>` | `style` | Ends the current line. Accepts [`display`](/reference/html/#display), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction) and the [white space properties](/reference/html/#white-space). |
+| `<span>` | `style` | Continues the surrounding text in the same color without inserting a space. Accepts [`display`](/reference/html/#display), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`text-transform`](/reference/html/#letter-case) and the [white space properties](/reference/html/#white-space). |
+| `<br>` | `style` | Ends the current line. Accepts [`display`](/reference/html/#display), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`text-transform`](/reference/html/#letter-case) and the [white space properties](/reference/html/#white-space). |
 
 ### Content blocks
 

@@ -13,6 +13,7 @@ use PocketArc\Galley\Css\TextAlignment;
 use PocketArc\Galley\Html\Block;
 use PocketArc\Galley\Html\BreakType;
 use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Html\TextRun;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\PdfWriter;
 use WeakMap;
@@ -702,14 +703,25 @@ final class TextLayout
     {
         $start = $this->rowCount;
         $text = '';
+        $original = null;
         foreach ($flow as $part) {
             if (is_string($part)) {
                 $text .= $part;
+                if ($original !== null) {
+                    $original .= $part;
+                }
+                continue;
+            }
+            if ($part instanceof TextRun) {
+                $original ??= $text;
+                $text .= $part->display($original, $this->flow->language);
+                $original .= $part->text;
                 continue;
             }
 
-            yield from $this->lines($text, $parent, $part === BreakType::Line, $name);
+            yield from $this->lines($text, $parent, $part === BreakType::Line, $name, $original);
             $text = '';
+            $original = null;
 
             if ($part instanceof Block) {
                 ++$this->paragraph;
@@ -723,7 +735,7 @@ final class TextLayout
             }
         }
 
-        yield from $this->lines($text, $parent, false, $name);
+        yield from $this->lines($text, $parent, false, $name, $original);
         if ($this->rowCount > $start && $this->afterBreak !== []) {
             $this->previousRow->error ??= $this->measureEmpty($this->afterBreak, $this->previousRow->paper);
             $this->afterBreak = [];
@@ -844,8 +856,13 @@ final class TextLayout
         }
     }
 
-    private function lines(string $text, ?BlockBox $parent, bool $keepEmpty, string $name): Generator
-    {
+    private function lines(
+        string $text,
+        ?BlockBox $parent,
+        bool $keepEmpty,
+        string $name,
+        ?string $original,
+    ): Generator {
         $text = trim(preg_replace('/\s+/', ' ', $text));
         if ($text === '' && !$keepEmpty) {
             return;
@@ -857,11 +874,19 @@ final class TextLayout
             return;
         }
 
-        yield from $this->wrapLines($text, $parent, $keepEmpty, $name);
+        if ($original !== null) {
+            $original = trim(preg_replace('/\s+/', ' ', $original));
+        }
+        yield from $this->wrapLines($text, $parent, $keepEmpty, $name, $original);
     }
 
-    private function wrapLines(string $text, ?BlockBox $parent, bool $keepEmpty, string $name): Generator
-    {
+    private function wrapLines(
+        string $text,
+        ?BlockBox $parent,
+        bool $keepEmpty,
+        string $name,
+        ?string $original,
+    ): Generator {
         $paper = $this->paper;
         $error = $parent?->measure($paper, $this->breaker);
         $left = $parent->contentLeft ?? $paper->printableLeftPx;
@@ -869,15 +894,17 @@ final class TextLayout
         $color = $parent->color ?? Color::BLACK;
         $alignment = $parent->alignment ?? new TextAlignment();
         $constraint = $this->sheetIndex === 0 ? $parent?->constraint : null;
-        // A byte offset into the collapsed text stays valid when the page width changes mid-paragraph.
+        // Line breaks in the displayed text map back to the original
+        // by byte offset because ASCII case changes preserve byte length.
         $offset = 0;
         try {
             foreach ($this->breaker->wrap($text, $width, $keepEmpty) as [$line, $spaceAfter, $lineWidth]) {
+                $source = $original === null ? null : substr($original, $offset, strlen($line));
                 $offset += strlen($line) + ($spaceAfter ? 1 : 0);
                 $wraps = $offset < strlen($text);
                 [$shift, $wordSpacing, $letterSpacing] = $alignment->offsets($line, $width - $lineWidth, $wraps);
                 $row = $this->line($line, $left + $shift, $spaceAfter, $error, $constraint,
-                    $color, $wordSpacing, $letterSpacing);
+                    $color, $wordSpacing, $letterSpacing, $source === $line ? null : $source);
                 $row->softWrapAfter = $wraps;
                 if ($this->wrappedText !== null && !$row->softWrapAfter && $line !== $text) {
                     // Rows from several paragraphs can be buffered at once.
@@ -888,7 +915,8 @@ final class TextLayout
                     return;
                 }
                 if ($this->rowCount === $this->resumeAfter && $row->softWrapAfter) {
-                    yield from $this->lines(substr($text, $offset), $parent, $keepEmpty, $name);
+                    yield from $this->lines(substr($text, $offset), $parent, $keepEmpty, $name,
+                        $original === null ? null : substr($original, $offset));
                     return;
                 }
             }
@@ -907,11 +935,12 @@ final class TextLayout
         string $color = Color::BLACK,
         float $wordSpacing = 0,
         float $letterSpacing = 0,
+        ?string $original = null,
     ): Row {
         $top = $this->cursor;
         $this->cursor += $this->breaker->lineHeight;
         $line = new TextLine($text, $left, $top + $this->breaker->baseline, $this->flow->fontSizePx,
-            $this->paragraph, $spaceAfter, $color, $wordSpacing, $letterSpacing);
+            $this->paragraph, $spaceAfter, $color, $wordSpacing, $letterSpacing, $original);
 
         return $this->advance(new Row($top, $this->cursor, $this->paper, $this->pageName,
             $this->takeBreak(), $this->boxes, $line, $error, $constraint));
