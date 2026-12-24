@@ -26,7 +26,7 @@ final class PdfWriter
         $font = $flow->font;
         $lang = self::documentLanguage($flow->language);
         $title = $flow->title;
-        $background = $flow->background;
+        $bodyBackground = $flow->background;
         // Pages inherit the first sheet's MediaBox from the page tree.
         $mediaBox = self::mediaBox($flow->paper);
         $papers = [];
@@ -71,8 +71,15 @@ final class PdfWriter
             $objects[$contentId] = '';
 
             $parents = [];
-            $stream = $background === null ? '' : self::drawRectangle(new Rectangle($background,
-                $paper->marginLeftPx, $paper->marginTopPx, $paper->printableWidthPx, $paper->printableHeightPx), $paper);
+            $stream = '';
+            $pageBackground = $flow->pageBackgroundFor($pageName, $pageIndex);
+            if ($pageBackground !== null) {
+                $stream .= self::drawRectangle(new Rectangle($pageBackground, 0, 0, $paper->widthPx, $paper->heightPx), $paper);
+            }
+            if ($bodyBackground !== null) {
+                $stream .= self::drawRectangle(new Rectangle($bodyBackground,
+                    $paper->marginLeftPx, $paper->marginTopPx, $paper->printableWidthPx, $paper->printableHeightPx), $paper);
+            }
             $paragraphs = [];
             foreach ($page as $item) {
                 if ($item instanceof Rectangle) {
