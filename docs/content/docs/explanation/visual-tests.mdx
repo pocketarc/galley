@@ -531,7 +531,7 @@ In `media-queries-001`, the background starts red. The query turns it green for 
 
 The images can still differ because the test limits the body to `4in` (384 pixels). The reference leaves all six printable inches available. The sentence `This page should have a green background.` has 41 characters including spaces. At 9.6 pixels per character, Courier fits only 40 on the narrower line. The last word, `background.`, wraps in the test and stays on the first line in the reference.
 
-Proof uses Times-Roman on both sides whenever the input comes from WPT. With those [character widths](/explanation/pagination/#counting-lines), the sentence fits on one line in both files and the images match. The 21 local fixtures and their references use Courier.
+Proof uses Times-Roman on both sides whenever the input comes from WPT. With those [character widths](/explanation/pagination/#counting-lines), the sentence fits on one line in both files and the images match. Proof uses Courier for local fixtures and their references.
 
 ## Why the CSS Color tests need a taller sheet
 
@@ -626,4 +626,4 @@ Pagination case 003 would still pass if Galley ignored `avoid` entirely. A separ
 
 Even a mismatch can pass for the wrong reason. A typo in the text could make pagination case 004 differ from its reference without adding the second page. Separate PHP tests check the expected text on each page, the sheet dimensions and the background rectangle.
 
-Only the 83 unmodified pairs check the result against an upstream WPT reference. Galley renders both sides of all 113 comparisons. Proof makes no comparison with a browser.
+Only the [unmodified WPT pairs](/explanation/visual-tests/#what-the-upstream-cases-check) use an upstream reference. Galley renders both sides of every comparison. Proof makes no comparison with a browser.
