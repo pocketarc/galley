@@ -32,6 +32,7 @@ sources:
   - src/Pdf.php
   - src/PdfWriter.php
   - tests/AbsoluteLengthTest.php
+  - tests/BlockSpacingTest.php
   - tests/BlockWidthTest.php
   - tests/BoxSizingTest.php
   - tests/ColorTest.php
@@ -121,7 +122,7 @@ The available relative units depend on where the length appears.
 | Media query width or height | 16 pixels | None |
 | `@page` size | Root font size | None |
 | `@page` margins, width and height | Root font size | `%` of the [sheet dimension](/reference/html/#page-size-and-margins) |
-| Block dimensions, spacing and borders | Root font size | `100vw` and `100vh` use the first sheet's printable width and height throughout the document. [Block widths and their limits](/reference/html/#width-limits) also accept `%`. |
+| Block dimensions, spacing and borders | Root font size | `100vw` and `100vh` use the first sheet's printable width and height throughout the document. [Widths and their limits](/reference/html/#width-limits) and [horizontal margins and padding](/reference/html/#block-margins-and-padding) accept `%` of the parent's content width on the current sheet. |
 
 ## Root font size
 
@@ -372,7 +373,7 @@ If a label would overflow on any sheet, `Pdf::html()` throws `InvalidArgumentExc
 
 ## Block layout
 
-These declarations apply to `body`, `div` and `p`. Blocks have no default padding or margins. Block [lengths](/reference/html/#lengths) accept `vw` and `vh`. Only `width`, `min-width` and `max-width` accept percentages.
+These declarations apply to `body`, `div` and `p`. Block [lengths](/reference/html/#lengths) accept `vw` and `vh`.
 
 | Property | Values | Effect |
 | --- | --- | --- |
@@ -380,15 +381,31 @@ These declarations apply to `body`, `div` and `p`. Blocks have no default paddin
 | `width` | `auto` (default), a length or a percentage | Sets the width before limits apply. With `auto`, the content takes the width left after margins, borders and padding. |
 | `min-width` | `auto` (default), a length or a percentage | Sets a lower limit. `auto` removes the explicit minimum. |
 | `max-width` | `none` (default), a length or a percentage | Sets an upper limit. `none` removes the maximum. |
-| `margin-left`, `margin-right`, `padding-left`, `padding-right` | One length | Reserve space on that side of the content. |
-| `margin-top`, `margin-bottom` | Zero only, such as `0` or `0px` | Add no space above or below the block. [Margins in `@page`](/reference/html/#page-size-and-margins) can still be nonzero. |
-| `margin`, `padding` | Zero, optionally followed by a length | Set both horizontal sides. The vertical value must be zero, as in `padding: 0 12px`. |
+| `margin-left`, `margin-right` | `auto`, a length or a percentage | Leave space outside the border. Automatic margins take up any remaining width. |
+| `padding-left`, `padding-right` | A length or a percentage | Leave space between the content and the border. |
+| `margin-top`, `margin-bottom` | Zero or `auto` | Both give zero space. [Margins in `@page`](/reference/html/#page-size-and-margins) can still be nonzero. |
+| `padding-top`, `padding-bottom` | Zero only | Accept `0`, `0%` or a zero length such as `0px`. |
+| `margin`, `padding` | One to four values | Set all four sides. Each value must be valid for every side it sets. |
 | `height` | `auto` or a length | `auto` grows with the contents. A fixed height reserves space on one page. |
 | `min-height` | One length | Reserves at least this much space, even for an empty block. It can raise a smaller fixed height. |
 | `break-before`, `break-after` | `auto`, `avoid`, `avoid-page`, `page`, `always` or `all` | Allow, discourage or force a break at the start or end of the block. |
 | `break-inside` | `auto`, `avoid` or `avoid-page` | Allow or discourage breaks between lines or child blocks. |
 | `page-break-before`, `page-break-after` | `auto`, `avoid` or `always` | Legacy aliases for `break-before` and `break-after`. |
 | `page-break-inside` | `auto` or `avoid` | Legacy alias for `break-inside`. |
+
+### Block margins and padding
+
+Each side defaults to zero and [cascades](/reference/html/#css-rules) independently. Children inherit neither margins nor padding. The shorthands use the same order as [page margins](/reference/html/#page-size-and-margins). One value sets all sides. Two set top and bottom, then left and right. Three set top, both sides and bottom. Four set top, right, bottom and left.
+
+For example, `padding: 0 10% 0 5%` puts 10% on the right and 5% on the left. Both percentages use the parent's content width on the current sheet, even if the block itself is narrower. For `body`, use the sheet's printable width. Each percentage must give a whole number of pixels. Galley rejects negative spacing and `auto` padding.
+
+Galley treats automatic margins as zero when calculating the block's width. After applying the [width limits](/reference/html/#width-limits), it gives any remaining space to the automatic margins. A single automatic margin takes it all. For example, `margin-left: auto` with a zero right margin puts the block against the right edge. Two automatic margins split the space equally, even when that leaves half a pixel on each side.
+
+```html
+<p style="max-width: 240px; margin: 0 auto">Order 17</p>
+```
+
+In a 200-pixel parent the paragraph fills the width. In a 300-pixel parent it stops at 240 pixels, leaving 30 pixels on each side. The block moves as a unit. [Text alignment](/reference/html/#text-alignment) controls where each line sits inside it.
 
 ### Width limits
 

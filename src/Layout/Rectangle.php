@@ -8,7 +8,7 @@ final readonly class Rectangle
 {
     public function __construct(
         public string $color,
-        public int $leftPx,
+        public int|float $leftPx,
         public int $topPx,
         public int $widthPx,
         public int $heightPx,

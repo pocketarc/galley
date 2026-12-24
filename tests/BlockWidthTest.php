@@ -135,11 +135,16 @@ final class BlockWidthTest extends TestCase
     #[TestWith(['width'])]
     #[TestWith(['min-width'])]
     #[TestWith(['max-width'])]
+    #[TestWith(['margin-left'])]
+    #[TestWith(['margin-right'])]
+    #[TestWith(['padding-left'])]
+    #[TestWith(['padding-right'])]
     public function testEmptyBlocksShareThePercentageFromOneRule(string $property): void
     {
         $html = '<style>p { '.$property.':40.'.str_repeat('5', 20000).'% }</style>A<div style="break-before:page">';
+        $side = $property === 'margin-left' ? 'margin-right' : 'margin-left';
         for ($margin = 1; $margin <= 1000; ++$margin) {
-            $html .= '<p style="margin-left:'.$margin.'px"></p>';
+            $html .= '<p style="'.$side.':'.$margin.'px"></p>';
         }
         $flow = Flow::read($html.'B</div>', new Paper(2000, 200, 0));
 
