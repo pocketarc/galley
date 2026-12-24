@@ -91,6 +91,22 @@ final class Stylesheet
         return $background === Color::CURRENT ? $this->pageColor($rules) : $background;
     }
 
+    public function pageOutlineFor(string $name, int $index): ?array
+    {
+        [, , $rules] = $this->pageStyle($name, $index);
+        if (($rules['outline-style'][1] ?? null) !== 'solid') {
+            return null;
+        }
+        $width = $this->pixels($rules['outline-width'][1] ?? null) ?? Declarations::MEDIUM_LINE_WIDTH_PX;
+        if ($width === 0) {
+            return null;
+        }
+        $color = Color::resolve($rules['outline-color'][1] ?? null, $this->pageColor($rules));
+        [$offset, $sign] = $rules['outline-offset'][1] ?? [null, 1];
+
+        return [$color, $width, $sign * ($this->pixels($offset) ?? 0)];
+    }
+
     public function hidesSubtree(Element $element): bool
     {
         if (!$this->mayHideElements) {
@@ -377,7 +393,7 @@ final class Stylesheet
         }
         if ($solid) {
             foreach (Declarations::BORDER_WIDTHS as $name) {
-                $properties[$name] ??= Declarations::MEDIUM_BORDER_PX;
+                $properties[$name] ??= Declarations::MEDIUM_LINE_WIDTH_PX;
             }
             $properties['border-color'] = Color::resolve($properties['border-color'] ?? null, $properties['color']);
         }

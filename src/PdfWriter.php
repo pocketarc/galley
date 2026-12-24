@@ -106,6 +106,10 @@ final class PdfWriter
                 }
                 $stream .= "ET\nEMC\n";
             }
+            $outline = $flow->pageOutlineFor($pageName, $pageIndex);
+            if ($outline !== null) {
+                $stream .= self::drawOutline($paper, ...$outline);
+            }
             $parentTree[] = $pageIndex.' ['.implode(' ', $parents).']';
             if (!$needsPageNumbers) {
                 $objects[$contentId] = self::contentStream($stream);
@@ -255,6 +259,46 @@ final class PdfWriter
             hexdec(substr($color, 2, 2)) / 255,
             hexdec(substr($color, 4, 2)) / 255,
         );
+    }
+
+    private static function drawOutline(Paper $paper, string $color, int $width, int $offset): string
+    {
+        if ($offset >= max($paper->marginLeftPx, $paper->marginRightPx, $paper->marginTopPx, $paper->marginBottomPx)) {
+            return '';
+        }
+
+        // A large negative offset can close the gap on just one axis.
+        $x = min(-$offset, $paper->widthInsideMarginsPx / 2);
+        $y = min(-$offset, $paper->heightInsideMarginsPx / 2);
+        $left = max(0, $paper->marginLeftPx + $x);
+        $bottom = max(0, $paper->marginBottomPx + $y);
+        $right = min($paper->widthPx, $paper->widthPx - $paper->marginRightPx - $x);
+        $top = min($paper->heightPx, $paper->heightPx - $paper->marginTopPx - $y);
+        $outerLeft = max(0, $left - $width);
+        $outerBottom = max(0, $bottom - $width);
+        $outerRight = min($paper->widthPx, $right + $width);
+        $outerTop = min($paper->heightPx, $top + $width);
+
+        // Poppler antialiases the inner edge of a single path with a hole
+        // even when the edge aligns with the pixel grid.
+        $rectangles = $left === $right || $bottom === $top
+            ? [[$outerLeft, $outerBottom, $outerRight, $outerTop]]
+            : [
+                [$outerLeft, $top, $outerRight, $outerTop],
+                [$outerLeft, $outerBottom, $outerRight, $bottom],
+                [$outerLeft, $bottom, $left, $top],
+                [$right, $bottom, $outerRight, $top],
+            ];
+        $stream = "/Artifact BMC\nq\n".self::fillColor($color);
+        foreach ($rectangles as [$x1, $y1, $x2, $y2]) {
+            if ($x1 < $x2 && $y1 < $y2) {
+                $stream .= sprintf("%.3F %.3F %.3F %.3F re f\n",
+                    $x1 * self::POINTS_PER_PX, $y1 * self::POINTS_PER_PX,
+                    ($x2 - $x1) * self::POINTS_PER_PX, ($y2 - $y1) * self::POINTS_PER_PX);
+            }
+        }
+
+        return $stream."Q\nEMC\n";
     }
 
     private static function drawRectangle(Rectangle $rectangle, Paper $paper): string

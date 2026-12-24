@@ -127,6 +127,8 @@ Set the document's default text size with `font-size` on `:root`. Galley uses th
 
 Use `@page { margin: 24px; padding: 8px 12px }` to leave space between the page margins and the text. The text starts 36 pixels from the left edge of the sheet. A header in `@top-left` still starts 24 pixels from that edge. Galley uses the same sheet dimensions to calculate percentages for page padding and margins.
 
+To draw an outline on each page, use `@page { margin: 24px; outline: 2px solid navy; outline-offset: 6px }`. The outer edge of the outline is 16 pixels from the edge of the sheet. There are 6 pixels between the inner edge of the outline and the area inside the page margins. You can change the outline without moving the text or changing the page breaks.
+
 Use `width: 10ch` to fit ten digits on one line. One `ch` is the width of the digit `0` in the selected font. At a font size of 16 pixels, `10ch` is 96 pixels in Courier and 80 pixels in Times-Roman. In Times-Roman, `W` is wider than `0`. Ten `W` characters can span two lines in a `10ch` column.
 
 One `rch` is the width of `0` in the root element's font. In Galley, `1rch` equals `1ch` because Galley uses one font and one font size throughout the document.
@@ -181,11 +183,11 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof runs 119 visual comparisons. Of these, 85 use unmodified inputs and references from Web Platform Tests (WPT).
+Proof runs 120 visual comparisons. For 86 of them, Proof uses unmodified inputs and references from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
-| [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) | 38 |
+| [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) | 39 |
 | CSS Color | 40 |
 | CSS Text | 1 |
 | CSS Logical Properties | 1 |
@@ -200,6 +202,7 @@ Proof uses its default print settings for the CSS Page tests.
 - 4 check how the root font size affects page margins.
 - 1 covers print media queries.
 - 1 comparison checks [page padding](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-007-print.html). The test uses percentage padding to position a yellow rectangle. The reference uses four different border widths to place it in the same spot.
+- In 1 test for [page outlines](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-010-print.html), the page has a green outline at the edge of the sheet. In the reference, a block has a green border and enough padding to put the text in the same position.
 
 The 40 [CSS Color tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) cover `rebeccapurple`, all four hex formats, RGB, and HSL. Proof uses six-digit hex values for the reference colors in most tests. In three tests, Proof compares HSL colors outside the sRGB gamut with `color(srgb …)` references. All 40 tests use 5-by-4-inch sheets so the instructions and the colored square fit on one page.
 
