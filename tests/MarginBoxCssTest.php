@@ -601,8 +601,8 @@ final class MarginBoxCssTest extends TestCase
         yield '@page { content: "Text" }';
         yield '@page { text-align: center }';
         yield '@page { vertical-align: middle }';
-        yield '@page { display: none; @top-left { content: "Text" } }';
-        yield '@page { @top-left { content: "Text" } display: none }';
+        yield '@page { display: grid; @top-left { content: "Text" } }';
+        yield '@page { @top-left { content: "Text" } display: grid }';
         yield '@page { @top-left { content: "Text" } margin: invalid }';
         yield '@page { margin: 5px @top-left { content: "Text" } }';
         yield '@page { @top-left; }';
