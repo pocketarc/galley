@@ -393,6 +393,15 @@ final class Stylesheet
         return $this->styles[$element]['page'][1] ?? null;
     }
 
+    public function preservesBreaks(Element $element, bool $inherited): bool
+    {
+        if ($element->localName === 'body') {
+            $inherited = $this->styles[$this->document->documentElement]['white-space-collapse'][1] ?? false;
+        }
+
+        return $this->styles[$element]['white-space-collapse'][1] ?? $inherited;
+    }
+
     public function reservesSpace(Element $element): bool
     {
         $style = $this->styles[$element] ?? [];
@@ -571,7 +580,7 @@ final class Stylesheet
         foreach ($declarations as [$property, $value]) {
             $supported = match ($property) {
                 'display' => $display !== null && ($value === 'none' || $value === $display),
-                'writing-mode', 'direction' => $display !== null,
+                'writing-mode', 'direction', 'white-space-collapse' => $display !== null,
                 'page', 'color', 'text-align-all', 'text-align-last', 'text-justify' => $display === 'block',
                 'print-color-adjust', 'font-size', 'line-height' => $tag === 'html',
                 default => $display === 'block' && $tag !== 'html',
