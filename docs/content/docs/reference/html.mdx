@@ -59,6 +59,7 @@ sources:
   - tests/CssTest.php
   - tests/DisplayTest.php
   - tests/DocumentSelectorTest.php
+  - tests/FilteredSiblingTest.php
   - tests/FirstPageTest.php
   - tests/FunctionalColorParsingTest.php
   - tests/HeadingSelectorTest.php
@@ -319,7 +320,7 @@ The surrounding selector still counts. For example, `p:where(#orders > p)` has t
 
 The paragraph has 12 pixels of left padding. The ID in `:is()` counts even though the paragraph matches only `.paid`. With a comma outside the function, as in `p.paid, p#refund`, only the selectors that match the paragraph count. The two `p.paid` rules would tie and the later one would set 4 pixels of padding.
 
-Galley accepts up to 64 nested logical pseudo-classes. Every argument must be a complete, supported selector. Galley rejects empty entries and unsupported selectors even inside `:is()` and `:where()`, where [CSS allows browsers to skip invalid entries](https://www.w3.org/TR/selectors-4/#matches).
+Galley accepts up to 64 levels of nesting across logical pseudo-classes and [sibling filters](/reference/html/#filtered-sibling-positions). Every argument must be a complete, supported selector. Galley rejects empty entries and unsupported selectors even inside `:is()` and `:where()`, where [CSS allows browsers to skip invalid entries](https://www.w3.org/TR/selectors-4/#matches).
 
 ### Attribute selectors
 
@@ -380,7 +381,31 @@ For example, given `<div>Order</div><p>Books</p><p>Ink</p>`, `p:nth-child(2)` ma
 
 The four `:nth-` functions accept an integer, `odd`, `even` or a formula `An+B`. The formula gives a position for each value of `n` starting at 0. Only positive positions match. For example, `3n + 2` matches positions 2, 5, 8 and so on. `-n + 3` matches positions 1 through 3. A single `0` matches nothing.
 
-The step `A` and offset `B` must each be integers from `-2147483648` through `2147483647`. You can write `1n` as `n` and `-1n` as `-n`. You can omit a zero offset. Spaces around the offset sign are optional. Keep the coefficient next to `n`. Galley rejects `2 n` and filters such as `:nth-child(2 of .note)`. Pseudo-class names, `n`, `odd` and `even` are case-insensitive.
+The step `A` and offset `B` must each be integers from `-2147483648` through `2147483647`. You can write `1n` as `n` and `-1n` as `-n`. You can omit a zero offset. Spaces around the offset sign are optional. Keep the coefficient next to `n`. Galley rejects `2 n`. Pseudo-class names, `n`, `odd`, `even` and `of` are case-insensitive.
+
+#### Filtered sibling positions
+
+Use `of` in [`:nth-child()` or `:nth-last-child()`](https://www.w3.org/TR/selectors-4/#the-nth-child-pseudo) to count only siblings that match a selector list. Each element counts once, even if it matches more than one entry. A sibling that matches none of the entries has no position in this count.
+
+```html
+<style>
+  :nth-child(even of p.item:not([hidden])) { background: #eef }
+  :nth-last-child(1 of p.item:not([hidden])) { color: navy }
+</style>
+<h2>Orders</h2>
+<p class="item">Books</p>
+<p class="item" hidden>Draft</p>
+<p class="item">Paper</p>
+<p>Total</p>
+```
+
+Only `Books` and `Paper` count. `Paper` is second from the start and first from the end, so it gets both the pale background and the navy text. Moving the filter outside the parentheses changes the count. With `p.item:not([hidden]):nth-child(even)`, Galley counts the heading and the hidden draft too, so both `Books` and `Paper` get the background.
+
+The filter checks the HTML. A paragraph hidden only by `display: none` still matches `p.item:not([hidden])`. A paragraph with the `hidden` attribute stays out of that count even if a style makes it visible.
+
+For specificity, add one pseudo-class to the most specific selector in the list. For example, `:nth-child(2 of .item, #refund)` counts as one ID and one class even if the document has no `refund` ID. Use `:nth-child(2 of :where(.item, #refund))` to count only the pseudo-class.
+
+The list can contain [combinators](/reference/html/#combinators) and other filtered positions. Galley rejects an empty list, an unsupported entry or an `of` clause in `:nth-of-type()` or `:nth-last-of-type()`.
 
 ## Lengths
 
