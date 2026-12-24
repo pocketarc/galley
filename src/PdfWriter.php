@@ -25,7 +25,8 @@ final class PdfWriter
     public static function write(iterable $pages, Flow $flow): array
     {
         $font = $flow->font;
-        $lang = self::documentLanguage($flow->language);
+        $defaultLanguage = $flow->language ?? '';
+        $lang = $defaultLanguage === '' ? '' : " /Lang ({$defaultLanguage})";
         $title = $flow->title;
         $bodyBackground = $flow->background;
         // Pages inherit the first sheet's MediaBox from the page tree.
@@ -103,7 +104,11 @@ final class PdfWriter
                 if (!isset($paragraphIds[$paragraph])) {
                     $id = count($objects) + 1;
                     $paragraphIds[$paragraph] = $id;
-                    $parts[$id] = ['role' => $role, 'fragments' => []];
+                    // Galley omits HTML sections from the PDF structure tree, so paragraphs and headings
+                    // can't inherit a section's language.
+                    $tag = $lines[0]->language?->tag;
+                    $language = $tag !== null && strcasecmp($tag, $defaultLanguage) !== 0 ? " /Lang ({$tag})" : '';
+                    $parts[$id] = ['role' => $role, 'language' => $language, 'fragments' => []];
                     $objects[] = '';
                 }
                 $id = $paragraphIds[$paragraph];
@@ -236,9 +241,10 @@ final class PdfWriter
     private static function paragraphs(array &$objects, array $parts, int $parentId): string
     {
         $references = [];
-        foreach ($parts as $id => ['role' => $role, 'fragments' => $fragments]) {
+        foreach ($parts as $id => ['role' => $role, 'language' => $language, 'fragments' => $fragments]) {
             $references[] = "{$id} 0 R";
-            $objects[$id] = "<< /Type /StructElem /S /{$role} /P {$parentId} 0 R /K [".implode(' ', $fragments).'] >>';
+            $objects[$id] = "<< /Type /StructElem /S /{$role} /P {$parentId} 0 R{$language} /K ["
+                .implode(' ', $fragments).'] >>';
         }
 
         return implode(' ', $references);
@@ -275,29 +281,6 @@ final class PdfWriter
         }
 
         return bin2hex($title);
-    }
-
-    private static function documentLanguage(?string $language): string
-    {
-        if ($language === null || $language === '') {
-            return '';
-        }
-        if (strlen($language) > self::MAX_STRING_BYTES) {
-            throw new InvalidArgumentException('The document language tag exceeds 65,535 bytes.');
-        }
-        $subtags = explode('-', $language);
-        $primary = array_shift($subtags);
-        $specialPrefix = $subtags !== [] && in_array(strtolower($primary), ['i', 'x'], true);
-        if (!$specialPrefix && !preg_match('/\A[a-z]{2,8}\z/i', $primary)) {
-            throw new InvalidArgumentException('Invalid document language.');
-        }
-        foreach ($subtags as $subtag) {
-            if (!preg_match('/\A[a-z0-9]{1,8}\z/i', $subtag)) {
-                throw new InvalidArgumentException('Invalid document language.');
-            }
-        }
-
-        return " /Lang ({$language})";
     }
 
     private static function fillColor(string $color): string
