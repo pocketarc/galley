@@ -22,6 +22,8 @@ sources:
   - proof/fixtures/combinators-ref.html
   - proof/fixtures/display-print.html
   - proof/fixtures/display-ref.html
+  - proof/fixtures/document-selectors-print.html
+  - proof/fixtures/document-selectors-ref.html
   - proof/fixtures/heading-selectors-print.html
   - proof/fixtures/heading-selectors-ref.html
   - proof/fixtures/headings-print.html
@@ -273,6 +275,8 @@ sources:
   - proof/wpt/css/selectors/parsing/parse-sibling.html
   - proof/wpt/css/selectors/parsing/parse-universal.html
   - proof/wpt/css/selectors/parsing/parse-where.html
+  - proof/wpt/css/selectors/root-siblings.html
+  - proof/wpt/css/selectors/scope-without-scoping.html
   - proof/wpt/html/editing/the-hidden-attribute/hidden-1-ref.html
   - proof/wpt/html/editing/the-hidden-attribute/hidden-1a.html
   - proof/wpt/html/editing/the-hidden-attribute/hidden-1b.html
@@ -347,6 +351,7 @@ sources:
   - tests/CombinatorTest.php
   - tests/CssTest.php
   - tests/DisplayTest.php
+  - tests/DocumentSelectorTest.php
   - tests/FirstPageTest.php
   - tests/FunctionalColorParsingTest.php
   - tests/HeadingSelectorTest.php
@@ -604,6 +609,16 @@ That leaves one character's width, or 12 pixels, on the left of each line. The r
 
 The reference would also match if Galley tagged the two lines as separate paragraphs. `HeadingTest.php` checks that the PDF has one `H2` tag with a reference to each page and that both pages point back to that same tag.
 
+## Why the gap before Ink stays
+
+The four lines in `document-selectors-print.html` take 80 pixels. The printable area is 88 pixels high. Each of the three notes has 8 pixels of top padding, so the list fits on one sheet only if at least two notes lose their padding.
+
+The first note has no children. The second contains indentation and a comment. Both match [`p.note:empty`](/reference/html/#document-root-and-empty-elements), which hides them. They still count as siblings, so the rule `.note:empty + p` turns `Books` and `Paper` green.
+
+The third note contains a hidden span. It keeps its padding, and `Ink` inherits navy from `html:root.orders`. The reference puts the 8 pixels of padding on `Ink` itself. If Galley hid all three notes, the list would still fit on one sheet, but the last line would move up and change color.
+
+`DocumentSelectorTest.php` also checks which elements match in two WPT documents. The [scope selector](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/scope-without-scoping.html) reaches the `div` through `body`. The [sibling selector](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/root-siblings.html) can't reach it because the root has no preceding element sibling.
+
 ## Why South starts on page two
 
 In `heading-selectors-print.html`, all five lines fit on one sheet. The rule [`:heading(2).next`](/reference/html/#heading-selectors) starts a new sheet at `South`. Its bookmark has level 4, but the HTML element is an `<h2>`. Matching by bookmark level would leave the whole report on page one.
@@ -630,9 +645,9 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 133 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 134 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
-Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining 31 comparisons use [local fixtures](/how-to/visual-test/) and local references.
+Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining 32 comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
 Of the 40 CSS Page pairs, 15 check named pages, five check pagination, nine check page sizing, three check orientation after the first page and four check margins relative to the root font size. The remaining four check a print media query, [page padding](/explanation/visual-tests/#why-the-pink-strips-have-four-different-widths), [page outlines](/explanation/visual-tests/#why-the-green-line-reaches-the-sheet-edge) and [a page border with `display: none`](/explanation/visual-tests/#why-the-page-stays-visible).
 

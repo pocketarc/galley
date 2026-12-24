@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Css;
 
 use Dom\Element;
+use Dom\Text;
 
 final readonly class CompoundSelector
 {
@@ -16,12 +17,13 @@ final readonly class CompoundSelector
         private array $attributes = [],
         private array $conditions = [],
         private ?array $headingTags = null,
+        private bool $empty = false,
     ) {}
 
     public function query(): ?string
     {
         if ($this->positions !== [] || $this->attributes !== [] || $this->conditions !== []
-            || $this->headingTags !== null) {
+            || $this->headingTags !== null || $this->empty) {
             return null;
         }
 
@@ -35,6 +37,9 @@ final readonly class CompoundSelector
         }
         if ($this->headingTags !== null
             && ($element->namespaceURI !== 'http://www.w3.org/1999/xhtml' || !isset($this->headingTags[$element->localName]))) {
+            return false;
+        }
+        if ($this->empty && !self::isEmpty($element)) {
             return false;
         }
         foreach ($this->attributes as $attribute) {
@@ -55,6 +60,19 @@ final readonly class CompoundSelector
         foreach ($this->conditions as [$negated, $options]) {
             $matched = array_any($options, static fn (self $option) => $option->matches($element, $positions, $prefixes));
             if ($matched === $negated) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static function isEmpty(Element $element): bool
+    {
+        // Under Selectors Level 4, :empty ignores document white space.
+        // In an HTML DOM, that means only spaces, tabs and line feeds.
+        foreach ($element->childNodes as $child) {
+            if ($child instanceof Element || ($child instanceof Text && trim($child->data, " \t\n") !== '')) {
                 return false;
             }
         }
