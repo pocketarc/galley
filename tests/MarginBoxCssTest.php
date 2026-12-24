@@ -26,11 +26,15 @@ final class MarginBoxCssTest extends TestCase
         }
     }
 
-    public function testAllSixPositionsHaveTheirOwnDefaultAlignment(): void
+    public function testEachPositionHasItsOwnDefaultAlignment(): void
     {
         $styles = $this->styles('@PAGE {'
             .'@TOP-LEFT { CONTENT: "A" } @top-center { content: "B" } @top-right { content: "C" }'
             .'@bottom-left { content: "D" } @bottom-center { content: "E" } @Bottom-Right { content: "F" }'
+            .'@Top-Left-Corner { content: "G" } @top-right-corner { content: "H" }'
+            .'@bottom-left-corner { content: "I" } @BOTTOM-RIGHT-CORNER { content: "J" }'
+            .'@Left-Top { content: "K" } @left-middle { content: "L" } @left-bottom { content: "M" }'
+            .'@right-top { content: "N" } @right-middle { content: "O" } @RIGHT-BOTTOM { content: "P" }'
             .'}');
 
         $this->assertBoxes([
@@ -40,6 +44,16 @@ final class MarginBoxCssTest extends TestCase
             'bottom-left' => ['D', 'left', 'middle'],
             'bottom-center' => ['E', 'center', 'middle'],
             'bottom-right' => ['F', 'right', 'middle'],
+            'top-left-corner' => ['G', 'right', 'middle'],
+            'top-right-corner' => ['H', 'left', 'middle'],
+            'bottom-left-corner' => ['I', 'right', 'middle'],
+            'bottom-right-corner' => ['J', 'left', 'middle'],
+            'left-top' => ['K', 'center', 'top'],
+            'left-middle' => ['L', 'center', 'middle'],
+            'left-bottom' => ['M', 'center', 'bottom'],
+            'right-top' => ['N', 'center', 'top'],
+            'right-middle' => ['O', 'center', 'middle'],
+            'right-bottom' => ['P', 'center', 'bottom'],
         ], $styles);
         self::assertTrue($styles->needsPageNumbers);
     }
@@ -571,7 +585,7 @@ final class MarginBoxCssTest extends TestCase
         }
 
         foreach ([
-            '@top-left-corner', '@bottom-right-corner', '@left-middle', '@right-top',
+            '@top-center-corner', '@bottom-middle', '@left-center', '@right-top-corner',
             '@unknown', '@top-left extra', '@top-left:first', '@top-le/**/ft',
         ] as $selector) {
             yield '@page { '.$selector.' { content: "Text" } }';

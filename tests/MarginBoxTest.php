@@ -13,7 +13,7 @@ use PocketArc\Galley\Pdf;
 
 final class MarginBoxTest extends TestCase
 {
-    public function testAllSixBoxesUseThePrintableWidthAndTheirOwnMarginHeight(): void
+    public function testHeadersAndFootersUseThePrintableWidthAndTheirOwnMarginHeight(): void
     {
         $pdf = Pdf::html(<<<'HTML'
             <style>
@@ -39,6 +39,88 @@ final class MarginBoxTest extends TestCase
         self::assertSame(1, substr_count($pdf->output(), '/S /P '));
         self::assertSame(1, substr_count($pdf->output(), '/Type /MCR '));
         self::assertSame(1, substr_count($pdf->output(), '/P << /MCID '));
+    }
+
+    public function testUpstreamAlignmentLettersFollowTheReferenceRowsAndPaintClockwise(): void
+    {
+        $path = dirname(__DIR__).'/proof/wpt/css/css-page/margin-boxes/alignment-001-print';
+        $html = file_get_contents($path.'.html');
+        $reference = file_get_contents($path.'-ref.html');
+        self::assertIsString($html);
+        self::assertIsString($reference);
+        $html = str_replace(['font-family:monospace;', 'font-size: 0.7em;'], '', $html, $removed);
+        self::assertSame(2, $removed);
+        $pdf = Pdf::html($html);
+        self::assertEquals([new Paper(550, 400, 50)], $pdf->papers);
+        $bytes = $pdf->output();
+        self::assertSame(16, substr_count($bytes, '/Type /Pagination'));
+        self::assertSame(1, substr_count($bytes, '/S /P '));
+        preg_match_all('~/Type /Pagination >> BDC\nBT\n0\.000000 0\.000000 1\.000000 rg\n'
+            .'/F1 12\.00 Tf 1 0 0 1 ([\d.]+ [\d.]+) Tm <([0-9a-f]+)> Tj~', $bytes, $matches);
+        $letters = array_map(hex2bin(...), $matches[2]);
+        self::assertSame(range('A', 'P'), $letters);
+        $positions = array_combine($letters, $matches[1]);
+
+        preg_match_all('~<div>([A-P])</div>~', $reference, $cells);
+        self::assertCount(16, $cells[1]);
+        self::assertSame([
+            '30.30 278.25', '37.50 278.25', '202.65 278.25', '367.80 278.25', '375.00 278.25',
+            '15.15 252.00', '390.15 252.00',
+            '15.15 147.00', '390.15 147.00',
+            '15.15 42.00', '390.15 42.00',
+            '30.30 15.75', '37.50 15.75', '202.65 15.75', '367.80 15.75', '375.00 15.75',
+        ], array_map(static fn (string $letter) => $positions[$letter], $cells[1]));
+    }
+
+    public function testOverridesAlignTextWithinEachBoxOnAsymmetricSheets(): void
+    {
+        $pdf = Pdf::html(<<<'HTML'
+            <style>
+              @page {
+                size: 220px 160px;
+                margin: 30px 40px 30px 20px;
+                @right-bottom { content: "D"; text-align: end; vertical-align: top }
+                @left-top { content: "B"; text-align: right; vertical-align: bottom }
+                @bottom-right-corner { content: "E"; text-align: right; vertical-align: top }
+                @top-left-corner { content: "A"; text-align: start; vertical-align: bottom }
+                @right-top { content: "C"; text-align: left; vertical-align: bottom }
+                @left-middle { content: "" }
+              }
+              @page :left { @left-middle { content: none } }
+            </style>
+            X<p style="break-before:page">Y</p>
+            HTML);
+        $shared = [['0.00 102.00', 'A'], ['135.00 64.50', 'C'], ['157.80 49.50', 'D'], ['157.80 12.00', 'E']];
+        $this->assertMargins($pdf, [
+            [...$shared, ['7.80 64.50', 'B']],
+            [...$shared, ['7.80 27.00', 'B']],
+        ]);
+        preg_match_all('~/Type /Pagination >> BDC\nBT\n[^\n]* Tm <([a-f0-9]+)> Tj~', $pdf->output(), $matches);
+        self::assertSame('ACDEBACDEB', hex2bin(implode('', $matches[1])));
+    }
+
+    public function testCornersAndSidesUseEachSheetsMarginsAndFinalCounters(): void
+    {
+        $pdf = Pdf::html(<<<'HTML'
+            <style>
+              @page {
+                size: 180px 120px;
+                margin: 20px 30px;
+                @right-middle { content: counter(page) }
+                @top-left-corner { content: counter(pages) }
+              }
+              @page Notes:left {
+                margin: 30px 40px 20px 50px;
+                counter-reset: page 11;
+                @right-middle { text-align: end }
+              }
+            </style>
+            X<div style="page:Notes">Y</div>
+            HTML);
+        $this->assertMargins($pdf, [
+            [['15.30 79.50', '2'], ['120.15 42.00', '1']],
+            [['30.30 75.75', '2'], ['120.60 38.25', '12']],
+        ]);
     }
 
     public function testAlignmentWithinProportionalBoxesKeepsTheMiddleBoxCentered(): void
@@ -274,6 +356,15 @@ final class MarginBoxTest extends TestCase
         yield ['@page { @bottom-left { content:"12345" } @bottom-center { content:"A" } }'];
         yield ['@page { @bottom-left { content:"123456" } @bottom-center { content:"" } }'];
         yield ['@page { @top-left { content:"123456789" counter(page) } }', str_repeat('X', 181)];
+        yield ['@page { @top-left-corner { content:"X" } }'];
+        yield ['@page { margin:19px 10px; @bottom-right-corner { content:"X" } }'];
+        yield ['@page { margin-right:9px; @right-top { content:"X" } }'];
+        yield ['@page { margin-left:10px; @left-top { content:"X" } @left-middle { content:"Y" } }'];
+        yield ['@page { margin:21px 10px; @right-top { content:"X" } @right-bottom { content:"Y" } }'];
+        yield ['@page { margin:21px 10px; @left-bottom { content:"X" } @left-middle { content:"" } }'];
+        yield ['@page { margin-right:10px; @right-middle { content:counter(page) } }'
+            .'@page :first { counter-set:page 9 }', 'X<p style="break-before:page">Y</p>'];
+        yield ['@page { margin-left:10px; @bottom-left-corner { content:counter(pages) } }', str_repeat('X', 145)];
         yield ['@page Narrow { size:48px 80px; @top-center { content:"123456" } }', 'A<p style="page:Narrow">B</p>'];
     }
 
