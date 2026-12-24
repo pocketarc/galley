@@ -29,8 +29,8 @@ final class Markup
 
     public static function isContentBlock(string $tag): bool
     {
-        return in_array($tag, [
-            'p', 'div', 'main', 'article', 'section', 'aside', 'nav', 'header', 'footer', 'hgroup', 'search',
+        return TextRole::tryFrom($tag) !== null || in_array($tag, [
+            'div', 'main', 'article', 'section', 'aside', 'nav', 'header', 'footer', 'hgroup', 'search',
         ], true);
     }
 

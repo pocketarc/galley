@@ -41,6 +41,7 @@ final readonly class Block
         public iterable $children,
         public string $pageName,
         public TextAlignment $alignment,
+        public TextRole $role,
     ) {
         $this->marginLeft = array_key_exists('margin-left', $style) ? $style['margin-left'] : 0;
         $this->marginRight = array_key_exists('margin-right', $style) ? $style['margin-right'] : 0;

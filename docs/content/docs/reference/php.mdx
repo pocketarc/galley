@@ -27,6 +27,7 @@ sources:
   - tests/CharacterWidthTest.php
   - tests/CssTest.php
   - tests/FirstPageTest.php
+  - tests/HeadingTest.php
   - tests/MarginBoxCssTest.php
   - tests/MarginBoxTest.php
   - tests/MirroredMarginsTest.php
@@ -182,6 +183,6 @@ Here `$paper->printableWidthPx` is 180. The right margin becomes 20 pixels, or 1
 | `Pdf::html(...)` | `InvalidArgumentException` | A [formatted margin label](/reference/html/#alignment-and-overflow) exceeds the width or height of its box on any sheet. |
 | `Pdf::html(...)` | `InvalidArgumentException` | Galley rejects markup, an attribute, a media query, a style, a language tag or a character in the page text. [CSS validation](/reference/html/#rejected-input) includes inactive groups. |
 | `Pdf::html(...)` | `InvalidArgumentException` | The [encoded PDF title or language tag](/reference/html/#document-metadata) exceeds 65,535 bytes. |
-| `Pdf::html(...)` | `InvalidArgumentException` | The document exceeds 8,191 pages or a single page contains more than 8,191 [paragraph tags](/reference/html/#text). |
+| `Pdf::html(...)` | `InvalidArgumentException` | The document exceeds 8,191 pages or a single page contains more than 8,191 [paragraph and heading tags](/reference/html/#text). |
 | `Pdf::html(...)` | `RuntimeException` | The title contains a character outside printable ASCII and `mb_convert_encoding` is unavailable. |
 | `$pdf->save(...)` | `RuntimeException` | The write returns `false` or a byte count smaller than the PDF. PHP may also emit a warning. |

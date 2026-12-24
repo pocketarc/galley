@@ -21,7 +21,7 @@ final class AttributeSelectorTest extends TestCase
         $html = file_get_contents(__DIR__.'/../proof/wpt/css/selectors/parsing/parse-attribute.html');
         self::assertIsString($html);
         preg_match_all('/test_valid_selector\((["\'])(.*?)\1/', $html, $matches);
-        $document = HTMLDocument::createFromString('<!doctype html><div id=a att=val title=hello></div>'
+        $document = HTMLDocument::createFromString('<!doctype html><h1 id=a att=val title=hello></h1>'
             .'<p id=b att="one val" hreflang=FR title="say hello!"></p>'
             .'<p id=c att=val-ue hreflang=en-GB href="guide.html"></p>'
             .'<span id=d att=invalid class=example></span><span id=e att class="example other"></span>'
@@ -47,7 +47,7 @@ final class AttributeSelectorTest extends TestCase
         ];
         self::assertSame(array_keys($expected), $matches[2]);
         foreach ($matches[2] as $input) {
-            $selector = strtr($input, ['h1[' => 'div[', 'a[' => 'p[', 'object[' => 'div[']);
+            $selector = strtr($input, ['a[' => 'p[', 'object[' => 'div[']);
             self::assertSame($expected[$input], self::ids($document, $selector), $input);
         }
     }
