@@ -344,13 +344,22 @@ final class PdfWriter
             $line->leftPx * self::POINTS_PER_PX,
             ($paper->heightPx - $line->baselinePx) * self::POINTS_PER_PX,
         );
-        $text = $line->text.($line->spaceAfter ? ' ' : '');
+        $spaced = $line->wordSpacingPx > 0;
+        if ($spaced) {
+            $stream .= sprintf('%.6F Tw ', $line->wordSpacingPx * self::POINTS_PER_PX);
+        }
+        $text = $line->text.($line->spaceAfter && !$spaced ? ' ' : '');
         $offset = 0;
         do {
             $chunk = substr($text, $offset, self::MAX_STRING_BYTES);
             $stream .= '<'.bin2hex($chunk)."> Tj\n";
             $offset += self::MAX_STRING_BYTES;
         } while ($offset < strlen($text));
+        // PDF word spacing persists across lines, so reset it before
+        // the trailing space Galley keeps for text extraction.
+        if ($spaced) {
+            $stream .= "0 Tw\n".($line->spaceAfter ? "<20> Tj\n" : '');
+        }
 
         return $line->color === Color::BLACK ? $stream : self::fillColor($line->color).$stream."0 g\n";
     }

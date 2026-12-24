@@ -25,6 +25,7 @@ final readonly class Block
     public bool $paints;
     public string $color;
     public TextAlign $textAlign;
+    public TextAlign $textAlignLast;
     public ?string $background;
     public bool $borderBox;
     public int|Length|null $width;
@@ -51,7 +52,8 @@ final readonly class Block
         $this->bottomInset = $this->borderBottom + ($style['padding-bottom'] ?? 0);
         $this->borderColor = $style['border-color'] ?? null;
         $this->color = $style['color'] ?? Color::BLACK;
-        $this->textAlign = $style['text-align'] ?? TextAlign::Left;
+        $this->textAlign = $style['text-align-all'] ?? TextAlign::Left;
+        $this->textAlignLast = $this->textAlign->lastLine($style['text-align-last'] ?? TextAlign::Auto);
         $this->background = $style['background-color'] ?? null;
         $this->paints = $this->background !== null
             || $this->borderTop + $this->borderRight + $this->borderBottom + $this->borderLeft > 0;

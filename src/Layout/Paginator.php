@@ -361,7 +361,7 @@ final class Paginator
                 // Different margins or padding on facing pages can shift text without changing line breaks.
                 $left = $line->leftPx + $paper->printableLeftPx - $row->paper->printableLeftPx;
                 $page[] = new TextLine($line->text, $left, $printableTop + $line->baselinePx - $top,
-                    $line->fontSizePx, $line->paragraph, $line->spaceAfter, $line->color);
+                    $line->fontSizePx, $line->paragraph, $line->spaceAfter, $line->color, $line->wordSpacingPx);
             }
         }
 
