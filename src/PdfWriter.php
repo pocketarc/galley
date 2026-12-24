@@ -7,6 +7,7 @@ namespace PocketArc\Galley;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Layout\LineBreaker;
 use PocketArc\Galley\Layout\MarginLayout;
 use PocketArc\Galley\Layout\Rectangle;
 use PocketArc\Galley\Layout\TextLine;
@@ -17,7 +18,7 @@ final class PdfWriter
     private const float POINTS_PER_PX = 72 / 96;
 
     // Acrobat limits strings to 65,535 decoded bytes (PDF Reference 1.4, Table C.1).
-    private const int MAX_STRING_BYTES = 65535;
+    public const int MAX_STRING_BYTES = 65535;
     private const int MAX_ARRAY_ITEMS = 8191;
     public const int MAX_PAGES = self::MAX_ARRAY_ITEMS;
 
@@ -46,8 +47,9 @@ final class PdfWriter
             $infoId = count($objects);
             $preferences = ' /ViewerPreferences << /DisplayDocTitle true >>';
         }
-        $objects[1] = "<< /Type /Catalog /Pages 2 0 R{$lang}{$preferences} /MarkInfo << /Marked true >> /StructTreeRoot 4 0 R >>";
 
+        $bookmarks = new PdfOutline();
+        $baseline = null;
         $kids = [];
         $parentTree = [];
         $paragraphIds = [];
@@ -97,6 +99,7 @@ final class PdfWriter
             }
             foreach ($paragraphs as $paragraph => $lines) {
                 $role = $lines[0]->role->name;
+                $level = $lines[0]->role->bookmarkLevel();
                 if (!isset($paragraphIds[$paragraph])) {
                     $id = count($objects) + 1;
                     $paragraphIds[$paragraph] = $id;
@@ -109,6 +112,11 @@ final class PdfWriter
                 $parts[$id]['fragments'][] = "<< /Type /MCR /Pg {$pageId} 0 R /MCID {$mcid} >>";
                 $stream .= "/{$role} << /MCID {$mcid} >> BDC\nBT\n";
                 foreach ($lines as $line) {
+                    if ($level !== null && $line->text !== '') {
+                        $baseline ??= (new LineBreaker($font, $flow->fontSizePx, $flow->lineHeightPx))->baseline;
+                        $top = ($paper->heightPx - $line->baselinePx + $baseline) * self::POINTS_PER_PX;
+                        $bookmarks->add($id, $level, $pageId, $top, $line);
+                    }
                     $caseMapping = $caseMapping || $line->original !== null;
                     $stream .= self::drawLine($line, $paper);
                 }
@@ -167,6 +175,9 @@ final class PdfWriter
             ." /MediaBox {$mediaBox} /Resources << /Font << {$fonts} >> >> >>";
         $objects[5] = '<< /Type /StructElem /S /Document /P 4 0 R /K ['.self::documentKids($objects, $parts).'] >>';
         $objects[6] = self::parentTree($objects, $parentTree);
+        $outlineEntry = $bookmarks->write($objects);
+        $objects[1] = "<< /Type /Catalog /Pages 2 0 R{$lang}{$preferences}{$outlineEntry}"
+            .' /MarkInfo << /Marked true >> /StructTreeRoot 4 0 R >>';
 
         return [self::serialize($objects, $infoId), $papers];
     }
