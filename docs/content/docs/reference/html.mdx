@@ -32,6 +32,7 @@ sources:
   - src/Pdf.php
   - src/PdfWriter.php
   - tests/AbsoluteLengthTest.php
+  - tests/BlockWidthTest.php
   - tests/BoxSizingTest.php
   - tests/ColorTest.php
   - tests/CssTest.php
@@ -120,7 +121,7 @@ The available relative units depend on where the length appears.
 | Media query width or height | 16 pixels | None |
 | `@page` size | Root font size | None |
 | `@page` margins, width and height | Root font size | `%` of the [sheet dimension](/reference/html/#page-size-and-margins) |
-| Block dimensions, spacing and borders | Root font size | `100vw` and `100vh` use the first sheet's printable width and height throughout the document. Only [block width](/reference/html/#block-layout) also accepts `%`. |
+| Block dimensions, spacing and borders | Root font size | `100vw` and `100vh` use the first sheet's printable width and height throughout the document. [Block widths and their limits](/reference/html/#width-limits) also accept `%`. |
 
 ## Root font size
 
@@ -371,12 +372,14 @@ If a label would overflow on any sheet, `Pdf::html()` throws `InvalidArgumentExc
 
 ## Block layout
 
-These declarations apply to `body`, `div` and `p`. Blocks have no default padding or margins. Block [lengths](/reference/html/#lengths) accept `vw` and `vh`. Only `width` accepts a percentage.
+These declarations apply to `body`, `div` and `p`. Blocks have no default padding or margins. Block [lengths](/reference/html/#lengths) accept `vw` and `vh`. Only `width`, `min-width` and `max-width` accept percentages.
 
 | Property | Values | Effect |
 | --- | --- | --- |
-| `box-sizing` | `content-box` (default) or `border-box` | Determines what `width`, `height` and `min-height` include. |
-| `width` | `auto`, a length or a percentage | Sets the block's width. With `auto`, the content takes the width left after margins, borders and padding. |
+| `box-sizing` | `content-box` (default) or `border-box` | Determines what the specified dimensions and their limits include. |
+| `width` | `auto` (default), a length or a percentage | Sets the width before limits apply. With `auto`, the content takes the width left after margins, borders and padding. |
+| `min-width` | `auto` (default), a length or a percentage | Sets a lower limit. `auto` removes the explicit minimum. |
+| `max-width` | `none` (default), a length or a percentage | Sets an upper limit. `none` removes the maximum. |
 | `margin-left`, `margin-right`, `padding-left`, `padding-right` | One length | Reserve space on that side of the content. |
 | `margin-top`, `margin-bottom` | Zero only, such as `0` or `0px` | Add no space above or below the block. [Margins in `@page`](/reference/html/#page-size-and-margins) can still be nonzero. |
 | `margin`, `padding` | Zero, optionally followed by a length | Set both horizontal sides. The vertical value must be zero, as in `padding: 0 12px`. |
@@ -387,16 +390,32 @@ These declarations apply to `body`, `div` and `p`. Blocks have no default paddin
 | `page-break-before`, `page-break-after` | `auto`, `avoid` or `always` | Legacy aliases for `break-before` and `break-after`. |
 | `page-break-inside` | `auto` or `avoid` | Legacy alias for `break-inside`. |
 
+### Width limits
+
+`width`, `min-width` and `max-width` [cascade](/reference/html/#css-rules) independently. Children inherit none of them. Galley applies the maximum first, then the minimum, even when `width` is `auto`. If the minimum exceeds the maximum, the minimum wins.
+
+For all three properties, Galley calculates percentages from the parent's content width on the current sheet. For `body`, the basis is the sheet's printable width. When a [nested block spans pages](/explanation/pagination/#when-the-next-sheet-is-wider), Galley recalculates the parent and child widths on each sheet. Each percentage must resolve to a whole number of pixels, even if another limit determines the final width.
+
+```html
+<p style="width: 50%; min-width: 144px; max-width: 168px">Order 1042</p>
+```
+
+| Parent's content width | Half the width | Paragraph width |
+| --- | --- | --- |
+| 180 pixels | 90 pixels | 144 pixels |
+| 300 pixels | 150 pixels | 150 pixels |
+| 360 pixels | 180 pixels | 168 pixels |
+
+Galley checks the final width against the available space. In a 140-pixel parent, the 144-pixel minimum makes this paragraph too wide and `Pdf::html()` throws `InvalidArgumentException`.
+
 ### Box sizing
 
-Each block defaults to `content-box`, even inside a parent with `box-sizing: border-box`. Both keywords are case-insensitive. Margins always sit outside the box. The choice leaves `width: auto` and `height: auto` unchanged.
+Each block defaults to `content-box`, even inside a parent with `box-sizing: border-box`. Both keywords are case-insensitive. Margins always sit outside the box. Galley calculates automatic dimensions the same way for both keywords, then applies any limits using the chosen box.
 
-| Value | Specified width | Specified height and minimum height |
+| Value | Specified width and width limits | Specified height and minimum height |
 | --- | --- | --- |
 | `content-box` | Content only | Content only |
 | `border-box` | Content, left and right padding, and side borders | Content and the top and bottom borders |
-
-Galley calculates a percentage width from the parent's content width on the current sheet. For `body`, the basis is the sheet's printable width. When a [nested block spans pages](/explanation/pagination/#when-the-next-sheet-is-wider), Galley recalculates the parent and child widths on each sheet. Each result must be a whole number of pixels. For example, `50%` is valid inside a 100-pixel parent and fails if the parent becomes 101 pixels wide on page two.
 
 For example, this paragraph fills a 120-pixel parent. Each side takes 10 pixels of padding and a 2-pixel border, leaving 96 pixels for text. With `content-box`, the same paragraph would need 144 pixels and Galley would reject it.
 

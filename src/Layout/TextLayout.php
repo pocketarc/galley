@@ -670,12 +670,12 @@ final class TextLayout
 
     private function measureEmpty(array $constraints, Paper $paper): ?string
     {
-        foreach ($constraints as $group) {
-            foreach ($group as $constraint) {
-                $error = $constraint->measure($paper->printableWidthPx, $this->breaker);
-                if ($error !== null) {
-                    return $error;
-                }
+        foreach ($constraints as $constraint) {
+            $error = $constraint instanceof BlockWidth
+                ? $constraint->measure($paper->printableWidthPx, $this->breaker)
+                : $this->measureEmpty($constraint, $paper);
+            if ($error !== null) {
+                return $error;
             }
         }
 
@@ -747,8 +747,7 @@ final class TextLayout
         } else {
             yield from $this->blockRows($block, $children, $box);
         }
-        if ($start === $this->cursor && ($block->width !== null || $block->marginLeft || $block->marginRight
-            || $block->paddingLeft || $block->paddingRight)) {
+        if ($start === $this->cursor && $box->constraint->needsMeasurement()) {
             if ($this->rowCount === 0) {
                 $error = $box->measure($this->paper, $this->breaker);
                 if ($error !== null) {

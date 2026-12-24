@@ -22,6 +22,8 @@ final readonly class Block
     public ?string $background;
     public bool $borderBox;
     public int|Length|null $width;
+    public int|Length|null $minimumWidth;
+    public int|Length|null $maximumWidth;
     public ?int $height;
     public int $minimumHeight;
     public int $reservedHeight;
@@ -42,6 +44,8 @@ final readonly class Block
         $this->background = $style['background-color'] ?? null;
         $this->borderBox = ($style['box-sizing'] ?? 'content-box') === 'border-box';
         $this->width = $style['width'] ?? null;
+        $this->minimumWidth = $style['min-width'] ?? null;
+        $this->maximumWidth = $style['max-width'] ?? null;
         $includedHeight = $this->borderBox ? 2 * $this->borderWidth : 0;
         $minimum = max($style['height'] ?? 0, $style['min-height'] ?? 0);
         $this->height = isset($style['height']) ? max(0, $style['height'] - $includedHeight) : null;
