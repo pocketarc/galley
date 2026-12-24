@@ -12,7 +12,7 @@ use InvalidArgumentException;
 use IteratorAggregate;
 use PocketArc\Galley\Css\PageBreak;
 use PocketArc\Galley\Css\Stylesheet;
-use PocketArc\Galley\Css\TextAlign;
+use PocketArc\Galley\Css\TextAlignment;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Paper;
 
@@ -137,17 +137,11 @@ final readonly class Flow implements IteratorAggregate
 
     public function getIterator(): Generator
     {
-        yield from $this->children($this->document, '', $this->styles->rootColor,
-            $this->styles->rootTextAlign, $this->styles->rootTextAlignLast);
+        yield from $this->children($this->document, '', $this->styles->rootColor, $this->styles->rootAlignment);
     }
 
-    private function children(
-        HTMLDocument|Element $parent,
-        string $name,
-        string $color,
-        TextAlign $textAlign,
-        TextAlign $textAlignLast,
-    ): Generator {
+    private function children(HTMLDocument|Element $parent, string $name, string $color, TextAlignment $alignment): Generator
+    {
         foreach ($parent->childNodes as $node) {
             if ($node instanceof Text) {
                 if (preg_match('/[^\t\n\f\r\x20-\x7e]/', $node->data)) {
@@ -165,8 +159,7 @@ final readonly class Flow implements IteratorAggregate
             $tag = $node->localName;
             if ($tag === 'body' || Markup::isContentBlock($tag)) {
                 $style = $this->styles->properties($node, $this->paper, $color);
-                $style['text-align-all'] ??= $textAlign;
-                $style['text-align-last'] ??= $textAlignLast;
+                $childAlignment = $alignment->forChild($style);
                 if ($this->ignoreAvoidance) {
                     $style = array_filter($style, static fn ($value) => $value !== PageBreak::Avoid);
                 }
@@ -174,12 +167,12 @@ final readonly class Flow implements IteratorAggregate
                 if ($tag === 'body') {
                     unset($style['background-color']);
                 }
-                $children = $this->children($node, $pageName, $style['color'], $style['text-align-all'], $style['text-align-last']);
-                yield new Block($style, $children, $pageName);
+                $children = $this->children($node, $pageName, $style['color'], $childAlignment);
+                yield new Block($style, $children, $pageName, $childAlignment);
             } elseif ($tag === 'br') {
                 yield BreakType::Line;
             } elseif (in_array($tag, ['html', 'head', 'span'], true)) {
-                yield from $this->children($node, $this->styles->pageName($node) ?? $name, $color, $textAlign, $textAlignLast);
+                yield from $this->children($node, $this->styles->pageName($node) ?? $name, $color, $alignment);
             } elseif (!in_array($tag, ['title', 'meta', 'style', 'link'], true)) {
                 throw new InvalidArgumentException("Unsupported HTML element: <{$tag}>.");
             }

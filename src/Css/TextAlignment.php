@@ -1,0 +1,51 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PocketArc\Galley\Css;
+
+final readonly class TextAlignment
+{
+    public function __construct(
+        private TextAlign $all = TextAlign::Left,
+        private TextAlign $last = TextAlign::Auto,
+        private string $method = 'auto',
+    ) {}
+
+    public function forChild(array $style): self
+    {
+        $all = $style['text-align-all'] ?? $this->all;
+        $last = $style['text-align-last'] ?? $this->last;
+        $method = $style['text-justify'] ?? $this->method;
+
+        return $all === $this->all && $last === $this->last && $method === $this->method
+            ? $this : new self($all, $last, $method);
+    }
+
+    public function offsets(string $line, int|float $free, bool $wraps): array
+    {
+        $last = $this->all->lastLine($this->last);
+        $align = $wraps ? $this->all : $last;
+        if ($align !== TextAlign::Justify) {
+            return [$align->offset($free), 0, 0];
+        }
+
+        if ($this->method === 'inter-character') {
+            $gaps = strlen($line) - 1;
+            if ($gaps > 0) {
+                return [0, 0, $free / $gaps];
+            }
+        } elseif ($this->method !== 'none') {
+            $spaces = substr_count($line, ' ');
+            if ($spaces > 0) {
+                return [0, $free / $spaces, 0];
+            }
+        }
+
+        // CSS Text 3 §6.4.3 specifies last-line alignment when a justified
+        // line cannot stretch, and 'center' if that alignment is 'justify'.
+        $fallback = $last === TextAlign::Justify ? TextAlign::Center : $last;
+
+        return [$fallback->offset($free), 0, 0];
+    }
+}

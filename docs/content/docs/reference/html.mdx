@@ -23,6 +23,7 @@ sources:
   - src/Css/MediaMatch.php
   - src/Css/PageBreak.php
   - src/Css/TextAlign.php
+  - src/Css/TextAlignment.php
   - src/Font.php
   - src/GlyphWidths.php
   - src/Html/Block.php
@@ -83,6 +84,7 @@ sources:
   - tests/StructuralSelectorTest.php
   - tests/TextAlignTest.php
   - tests/TextColorTest.php
+  - tests/TextJustifyTest.php
   - tests/TextLayoutTest.php
   - tests/VariablePageHeightTest.php
   - tests/VerticalPaddingTest.php
@@ -751,7 +753,7 @@ The values `avoid` and `avoid-page` have the same effect.
 
 ## Text alignment
 
-`text-align`, `text-align-all` and `text-align-last` apply to `html`, `body` and [content blocks](/reference/html/#content-blocks). Galley aligns each line within the block's content area on the current sheet. Alignment leaves line breaks and page breaks unchanged.
+`text-align`, `text-align-all`, `text-align-last` and `text-justify` apply to `html`, `body` and [content blocks](/reference/html/#content-blocks). Galley aligns each line within the block's content area on the current sheet. Alignment leaves line breaks and page breaks unchanged.
 
 The `text-align` shorthand sets two properties. Each takes one case-insensitive keyword and inherits independently after the [cascade](/reference/html/#css-rules).
 
@@ -767,16 +769,28 @@ A paragraph that fits on one line uses `text-align-last`. If the paragraph conti
 | `left`, `start` | The line starts at the left edge. |
 | `center` | The line has equal space on both sides. |
 | `right`, `end` | The line ends at the right edge. |
-| `justify` | Galley divides the extra width equally among the spaces between words. A line with no such spaces stays at the left edge. |
+| `justify` | Galley distributes the extra width according to `text-justify`. |
 | `match-parent` | Use the parent's value for the property. On `html`, use `start`. |
 
-Only `text-align-last` accepts `auto`. It uses the block's `text-align-all` value, except that `justify` gives a left-aligned last line.
+Of these two properties, only `text-align-last` accepts `auto`. It uses the block's `text-align-all` value, except that `justify` gives a left-aligned last line.
 
 The shorthand `text-align: justify-all` sets both properties to `justify`. With `text-align: match-parent`, both properties take the parent's values. The other shorthand values set `text-align-all` and reset `text-align-last` to `auto`. For example, `text-align: justify; text-align-last: center` centers the final line. Reversing the declarations leaves it left-aligned.
 
 Galley measures the visible text using the font's character advances, including spaces between words. A trailing space kept for PDF text extraction takes no part in alignment or justification.
 
-[Margin boxes](/reference/html/#margin-boxes) accept only `text-align` with `left`, `start`, `center`, `right` or `end`. Galley rejects text alignment on `<span>` and directly on `@page`. It also rejects `text-justify` and `direction: rtl`.
+[Margin boxes](/reference/html/#margin-boxes) accept only `text-align` with `left`, `start`, `center`, `right` or `end`. Galley rejects text alignment on `<span>` and directly on `@page`. It also rejects `direction: rtl`.
+
+### Justification method
+
+`text-justify` affects only lines aligned with `justify`. It takes one case-insensitive keyword. Child blocks inherit the method even when they set their own `text-align`.
+
+| Value | Where Galley adds space |
+| --- | --- |
+| `auto` (initial), `inter-word` | Equally at each space between words |
+| `inter-character`, `distribute` (legacy alias) | Equally between adjacent characters, including spaces and punctuation |
+| `none` | Nowhere |
+
+When a line has no gaps to expand or `text-justify` is `none`, Galley uses `text-align-last` even on wrapped lines. If that value is `justify`, Galley centers the line. For example, with `text-align: justify-all` and `text-justify: inter-character`, Galley spreads `ABC` across the block and centers a lone `X`.
 
 ## Color
 

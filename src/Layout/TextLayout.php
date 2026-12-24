@@ -9,7 +9,7 @@ use Generator;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Css\PageBreak;
-use PocketArc\Galley\Css\TextAlign;
+use PocketArc\Galley\Css\TextAlignment;
 use PocketArc\Galley\Html\Block;
 use PocketArc\Galley\Html\BreakType;
 use PocketArc\Galley\Html\Flow;
@@ -867,8 +867,7 @@ final class TextLayout
         $left = $parent->contentLeft ?? $paper->printableLeftPx;
         $width = $parent->contentWidth ?? $paper->printableWidthPx;
         $color = $parent->color ?? Color::BLACK;
-        $align = $parent->textAlign ?? TextAlign::Left;
-        $lastAlign = $parent->textAlignLast ?? TextAlign::Left;
+        $alignment = $parent->alignment ?? new TextAlignment();
         $constraint = $this->sheetIndex === 0 ? $parent?->constraint : null;
         // A byte offset into the collapsed text stays valid when the page width changes mid-paragraph.
         $offset = 0;
@@ -876,11 +875,9 @@ final class TextLayout
             foreach ($this->breaker->wrap($text, $width, $keepEmpty) as [$line, $spaceAfter, $lineWidth]) {
                 $offset += strlen($line) + ($spaceAfter ? 1 : 0);
                 $wraps = $offset < strlen($text);
-                $alignment = $wraps ? $align : $lastAlign;
-                $free = $width - $lineWidth;
-                $spaces = $alignment === TextAlign::Justify ? substr_count($line, ' ') : 0;
-                $x = $left + $alignment->offset($free);
-                $row = $this->line($line, $x, $spaceAfter, $error, $constraint, $color, $spaces > 0 ? $free / $spaces : 0);
+                [$shift, $wordSpacing, $letterSpacing] = $alignment->offsets($line, $width - $lineWidth, $wraps);
+                $row = $this->line($line, $left + $shift, $spaceAfter, $error, $constraint,
+                    $color, $wordSpacing, $letterSpacing);
                 $row->softWrapAfter = $wraps;
                 if ($this->wrappedText !== null && !$row->softWrapAfter && $line !== $text) {
                     // Rows from several paragraphs can be buffered at once.
@@ -909,11 +906,12 @@ final class TextLayout
         ?BlockWidth $constraint = null,
         string $color = Color::BLACK,
         float $wordSpacing = 0,
+        float $letterSpacing = 0,
     ): Row {
         $top = $this->cursor;
         $this->cursor += $this->breaker->lineHeight;
         $line = new TextLine($text, $left, $top + $this->breaker->baseline, $this->flow->fontSizePx,
-            $this->paragraph, $spaceAfter, $color, $wordSpacing);
+            $this->paragraph, $spaceAfter, $color, $wordSpacing, $letterSpacing);
 
         return $this->advance(new Row($top, $this->cursor, $this->paper, $this->pageName,
             $this->takeBreak(), $this->boxes, $line, $error, $constraint));
