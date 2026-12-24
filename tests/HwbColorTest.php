@@ -90,6 +90,23 @@ final class HwbColorTest extends TestCase
         self::assertSame('ff7f00', Color::parse("hwb(30 .{$zeros}1 .{$zeros}2)"));
     }
 
+    public function testExponentsCanCancelThousandsOfZerosInAnyChannel(): void
+    {
+        $zeros = str_repeat('0', 20000);
+        foreach ([".{$zeros}3e20002", "3{$zeros}E-19999"] as $thirty) {
+            self::assertSame('ff8000', Color::parse("hwb($thirty 0 0)"));
+            self::assertSame('ff0080', Color::parse("hwb(-{$thirty}deg 0 0)"));
+            self::assertSame('a500ff', Color::parse("hwb({$thirty}rad 0 0)"));
+            self::assertSame('ff4d4d', Color::parse("hwb(0 $thirty 0)"));
+            self::assertSame('b30000', Color::parse("hwb(0 0 $thirty%)"));
+            self::assertSame('4d4d4d', Color::parse("hwb(0 $thirty% 70)"));
+        }
+        self::assertSame('33ff00', Color::parse("hwb(3{$zeros}e-20001turn 0 0)"));
+        self::assertSame('00ff00', Color::parse("hwb(.{$zeros}3e20308 0 0)"));
+        self::assertNull(Color::parse("hwb(.{$zeros}3e20309 0 0)"));
+        self::assertSame('ff0000', Color::parse("hwb(0e999999 0 0)"));
+    }
+
     public function testNegativeExponentsAtTheIndexLimit(): void
     {
         $limit = intdiv(PHP_INT_MAX, 2);

@@ -842,7 +842,7 @@ Near a rounding boundary, Galley compares the decimal values of all three channe
 
 Hue, whiteness and blackness each accept up to 1,024 significant digits. Galley counts from the first nonzero digit through the last, ignoring the decimal point and the exponent. For example, `+002.0500e1` counts as three digits and means `20.5`. This limit bounds the work needed to multiply the hue and mixture values near a rounding boundary. Galley rejects a value over the limit, even when the hue has no effect on the result.
 
-Galley rejects a hue, whiteness or blackness value that PHP converts to positive or negative infinity. A negative exponent in any of these three channels must have a magnitude of at most `intdiv(PHP_INT_MAX, 2)` so Galley can track the decimal positions of the digits.
+Galley applies the exponent to the decimal point before checking the floating-point range. For example, `hwb(.003e4 0 0)` gives the same orange as `hwb(30 0 0)`. Galley rejects a hue, whiteness or blackness value that overflows to positive or negative infinity. A negative exponent in any of these three channels must have a magnitude of at most `intdiv(PHP_INT_MAX, 2)` so Galley can track the decimal positions of the digits.
 
 ### sRGB coordinates
 

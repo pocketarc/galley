@@ -29,6 +29,25 @@ final class ColorDecimal
         $this->digits = array_filter($this->digits);
     }
 
+    public static function number(string $value): float
+    {
+        if (!str_contains($value, 'e')) {
+            return floatval($value);
+        }
+
+        // floatval() can cap a long exponent before accounting for zeros
+        // in the mantissa. If the combined decimal shift falls outside these
+        // bounds, every nonzero value rounds to zero or overflows.
+        [$digits, $point, $exponent] = self::parts($value);
+        if ($digits === '') {
+            return 0;
+        }
+        $point = intval(max(-324, min(310, $point + floatval($exponent))));
+        $number = floatval('0.'.$digits.'e'.$point);
+
+        return str_starts_with($value, '-') ? -$number : $number;
+    }
+
     public static function degrees(string $hue): float
     {
         return self::angle($hue)->toFloat();
@@ -123,7 +142,7 @@ final class ColorDecimal
         } elseif (str_ends_with($value, 'rad')) {
             // Leave range reduction to sin() and cos(). With a rounded value of 2π,
             // the error grows with each full turn.
-            $radians = floatval($value);
+            $radians = self::number(substr($value, 0, -3));
             $angle = self::parse(sprintf('%.17h', rad2deg(atan2(sin($radians), cos($radians)))));
         } else {
             $angle = self::parse(str_ends_with($value, 'deg') ? substr($value, 0, -3) : $value, 360, $places);
@@ -132,20 +151,26 @@ final class ColorDecimal
         return $angle->lessThan(0) ? $angle->minus(-360) : $angle;
     }
 
+    private static function parts(string $value): array
+    {
+        $number = rtrim(ltrim($value, '+-'), '%');
+        [$mantissa, $exponent] = array_pad(explode('e', $number), 2, '0');
+        [$whole, $fraction] = array_pad(explode('.', $mantissa), 2, '');
+        $digits = ltrim($whole.$fraction, '0');
+        $point = strlen($digits) - strlen($fraction);
+
+        return [rtrim($digits, '0'), $point, $exponent];
+    }
+
     private static function parse(string $value, ?int $period = null, ?int $places = self::PLACES): self
     {
         if ($value === 'none') {
             return new self([0]);
         }
-        $number = rtrim(ltrim($value, '+-'), '%');
-        [$mantissa, $exponent] = array_pad(explode('e', $number), 2, '0');
-        [$whole, $fraction] = array_pad(explode('.', $mantissa), 2, '');
-        $digits = ltrim($whole.$fraction, '0');
+        [$digits, $point, $exponent] = self::parts($value);
         if ($digits === '') {
             return new self([0]);
         }
-        $point = strlen($digits) - strlen($fraction);
-        $digits = rtrim($digits, '0');
         $point = $places === null
             ? $point + intval($exponent)
             : intval(max(-324, min(309, $point + floatval($exponent))));

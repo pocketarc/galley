@@ -205,8 +205,11 @@ final class Color
         if (!preg_match('/\A([+-]?(?:\d++(?:\.\d++)?|\.\d++)(?:e[+-]?\d++)?)(deg|grad|rad|turn|%)?\z/', $value, $parts)) {
             return null;
         }
-        $number = floatval($parts[1]);
-        if (!is_finite($number) || ($model === 'hwb' && !self::hwbNumberFits($parts[1]))) {
+        if ($model === 'hwb' && !self::hwbNumberFits($parts[1])) {
+            return null;
+        }
+        $number = ColorDecimal::number($parts[1]);
+        if (!is_finite($number)) {
             return null;
         }
         $unit = $parts[2] ?? '';

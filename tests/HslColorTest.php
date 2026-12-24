@@ -99,6 +99,15 @@ final class HslColorTest extends TestCase
         self::assertSame($hex, Color::parse('color(srgb '.$channels.')'));
     }
 
+    public function testExponentsCanCancelThousandsOfZerosBeforeGamutMapping(): void
+    {
+        $zeros = str_repeat('0', 20000);
+        self::assertSame('ff8000', Color::parse("hsl(.{$zeros}3e20002 100 50)"));
+        self::assertSame('008000', Color::parse("hsl(120 .{$zeros}1e20003 25)"));
+        self::assertSame('ff7ebc', Color::parse("color(srgb .{$zeros}12e20001 .25 .75)"));
+        self::assertSame('ff7ebc', Color::parse("color(srgb 12{$zeros}e-20001 .25 .75)"));
+    }
+
     public function testAnExtremeNegativeExponentKeepsTheHueNearZero(): void
     {
         $exponent = str_repeat('9', 1000);
