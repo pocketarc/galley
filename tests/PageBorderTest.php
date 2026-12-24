@@ -224,6 +224,33 @@ final class PageBorderTest extends TestCase
         self::assertFalse($flow('@page {border:solid} @page :left {border-width:1px 3px 5px}')->needsSectionPlan());
     }
 
+    #[TestWith(['@page :first {border:solid} @page :first {border:none}'])]
+    #[TestWith(['@page :first {border:solid; border:none}'])]
+    #[TestWith(['@page {border-style:none !important} @page :first {border:solid}'])]
+    #[TestWith(['@page :first {border:solid 0}'])]
+    #[TestWith(['@page :first {border-width:4px} @page Other {border:solid}'])]
+    #[TestWith(['@page {border:solid} @page :first {border-width:1px 3px 5px}'])]
+    public function testUnchangedPrintableDimensionsSkipCoverPlanning(string $css): void
+    {
+        $html = '<style>'.$css.'p {min-height:20px; break-before:page}</style><p>A</p><p>B</p>';
+        $flow = Flow::read($html, new Paper());
+        self::assertFalse($flow->needsSectionPlan());
+        $pdf = Pdf::html($html);
+        self::assertCount(2, $pdf->papers);
+        self::assertSame(['A', 'B'], array_map(self::text(...), self::streams($pdf)));
+    }
+
+    public function testOnlyTheFirstPageNameDeterminesWhetherTheCoverChangesLayout(): void
+    {
+        $style = '<style>@page :first {border-style:none} @page Report {border-left-width:8px; border-style:solid}'
+            .'p {min-height:20px; break-before:page}</style>';
+        $paper = new Paper(200, 100, 8, borderLeftPx: 4);
+        $plain = '<p>A</p>';
+        $report = '<p style="page:Report">B</p>';
+        self::assertFalse(Flow::read($style.$report.$plain, $paper)->needsSectionPlan());
+        self::assertTrue(Flow::read($style.$plain.$report, $paper)->needsSectionPlan());
+    }
+
     #[TestWith(['border-width:100px; border-color:blue'])]
     #[TestWith(['border:solid; border:none'])]
     #[TestWith(['border:0 solid navy'])]

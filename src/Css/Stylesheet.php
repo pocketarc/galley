@@ -45,7 +45,7 @@ final class Stylesheet
     private array $papers = [];
     private SplObjectStorage $styles;
     private bool $mayHideElements;
-    private bool $mayHavePageBorder;
+    private readonly bool $mayHavePageBorder;
 
     public function __construct(
         private readonly HTMLDocument $document,
@@ -53,12 +53,13 @@ final class Stylesheet
         public readonly Font $font = Font::Courier,
     ) {
         $this->mayHideElements = $document->querySelector('[hidden]') !== null;
-        $this->mayHavePageBorder = $defaults->hasBorder();
         $this->styles = new SplObjectStorage();
         foreach ($document->querySelectorAll('style') as $style) {
             $media = Tokenizer::prepare($style->getAttribute('media') ?? '');
             $this->read($document, $style->textContent, MediaMatch::evaluate($media, $defaults, $font));
         }
+        $this->mayHavePageBorder = $defaults->hasBorder() || array_any($this->pageRules, static fn (array $rules) =>
+            array_any($rules, static fn (array $style) => ($style['border-style'][1] ?? null) === 'solid'));
         foreach ($document->querySelectorAll('[style]') as $element) {
             $css = Tokenizer::prepare($element->getAttribute('style') ?? '');
             $this->apply($element, Declarations::parse($css, font: $font), [1, 0, 0, 0]);
@@ -168,7 +169,7 @@ final class Stylesheet
         return false;
     }
 
-    public function needsSectionPlan(): bool
+    public function needsSectionPlan(string $firstPageName = ''): bool
     {
         $sides = $this->hasPaperRule('left') || $this->hasPaperRule('right');
         $cover = $this->hasPaperRule('first');
@@ -187,27 +188,26 @@ final class Stylesheet
         if (!$forced && count($names) === 1) {
             return false;
         }
-        // A minimum height can span a forced break even when both sides of a sheet have identical dimensions.
-        if ($minimum && $cover) {
+        // Cover size can affect how much of an element's minimum height
+        // remains after a forced break.
+        if ($minimum && $cover && $this->differsFromRightPage($firstPageName, 0)) {
             return true;
         }
-        if (!$sides) {
-            return false;
-        }
-        foreach ($names as $name => $_) {
-            try {
-                $left = $this->paperFor($name, 1);
-                $right = $this->paperFor($name, 2);
-            } catch (InvalidArgumentException) {
-                return true;
-            }
-            if ($left->printableHeightPx !== $right->printableHeightPx
-                || $left->printableWidthPx !== $right->printableWidthPx) {
-                return true;
-            }
+
+        return $sides && array_any(array_keys($names), fn (string $name) => $this->differsFromRightPage($name, 1));
+    }
+
+    private function differsFromRightPage(string $name, int $index): bool
+    {
+        try {
+            $paper = $this->paperFor($name, $index);
+            $right = $this->paperFor($name, 2);
+        } catch (InvalidArgumentException) {
+            return true;
         }
 
-        return false;
+        return $paper->printableHeightPx !== $right->printableHeightPx
+            || $paper->printableWidthPx !== $right->printableWidthPx;
     }
 
     private function hasPaperRule(string $kind): bool
@@ -551,8 +551,6 @@ final class Stylesheet
             $this->needsPageNumbers = $this->needsPageNumbers || $needsNumbers;
             $this->pageRules[$name][$kind] ??= [];
             self::cascade($this->pageRules[$name][$kind], $declarations, [$name !== '', $first, $left + $right]);
-            $this->mayHavePageBorder = $this->mayHavePageBorder
-                || ($this->pageRules[$name][$kind]['border-style'][1] ?? null) === 'solid';
         }
     }
 

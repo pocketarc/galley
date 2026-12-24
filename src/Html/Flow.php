@@ -112,7 +112,7 @@ final readonly class Flow implements IteratorAggregate
 
     public function needsSectionPlan(): bool
     {
-        return $this->styles->needsSectionPlan();
+        return $this->styles->needsSectionPlan($this->firstPageName);
     }
 
     public function withoutAvoidance(): ?self
