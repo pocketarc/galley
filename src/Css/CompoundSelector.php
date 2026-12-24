@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Css;
 
 use Dom\Element;
-use InvalidArgumentException;
 use LogicException;
 
 final readonly class CompoundSelector
@@ -14,9 +13,10 @@ final readonly class CompoundSelector
         public string $tag,
         private string $qualifiers,
         private array $positions,
+        private array $attributes = [],
     ) {}
 
-    public static function read(string $selector, int &$offset): self
+    public static function read(string $selector, int &$offset, array $strings): self
     {
         if (preg_match('/:root/Ai', $selector, $token, 0, $offset)) {
             $offset += strlen($token[0]);
@@ -32,7 +32,12 @@ final readonly class CompoundSelector
         }
         $qualifiers = '';
         $positions = [];
+        $attributes = [];
         while ($offset < strlen($selector)) {
+            if ($selector[$offset] === '[') {
+                $attributes[] = AttributeSelector::read($selector, $offset, $strings);
+                continue;
+            }
             if (preg_match('/[.#][a-z_][a-z0-9_-]*/Ai', $selector, $token, 0, $offset)) {
                 $qualifiers .= $token[0];
             } elseif (preg_match('/:(first|last|only)-(child|of-type)/Ai', $selector, $token, 0, $offset)) {
@@ -46,22 +51,22 @@ final readonly class CompoundSelector
                 }
             } elseif (preg_match('/:nth-((?:last-)?(?:child|of-type))\(([^()]*)\)/Ai', $selector, $token, 0, $offset)) {
                 $positions[strtolower($token[1])][] = AnPlusB::parse($token[2])
-                    ?? throw new InvalidArgumentException("Unsupported CSS selector: {$selector}.");
+                    ?? throw Selector::unsupported($selector, $strings);
             } else {
                 break;
             }
             $offset += strlen($token[0]);
         }
         if ($offset === $start) {
-            throw new InvalidArgumentException("Unsupported CSS selector: {$selector}.");
+            throw Selector::unsupported($selector, $strings);
         }
 
-        return new self($tag, $qualifiers, $positions);
+        return new self($tag, $qualifiers, $positions, $attributes);
     }
 
     public function query(): ?string
     {
-        if ($this->positions !== []) {
+        if ($this->positions !== [] || $this->attributes !== []) {
             return null;
         }
 
@@ -77,6 +82,11 @@ final readonly class CompoundSelector
     {
         if ($this->tag !== '' && $this->tag !== $element->localName) {
             return false;
+        }
+        foreach ($this->attributes as $attribute) {
+            if (!$attribute->matches($element)) {
+                return false;
+            }
         }
         foreach ($this->positions as $axis => $formulas) {
             $position = match ($axis) {

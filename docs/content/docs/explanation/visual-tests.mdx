@@ -10,6 +10,8 @@ sources:
   - proof/Rasterizer.php
   - proof/fixtures/absolute-lengths-print.html
   - proof/fixtures/absolute-lengths-ref.html
+  - proof/fixtures/attribute-selectors-print.html
+  - proof/fixtures/attribute-selectors-ref.html
   - proof/fixtures/block-spacing-print.html
   - proof/fixtures/block-spacing-ref.html
   - proof/fixtures/box-sizing-print.html
@@ -175,6 +177,7 @@ sources:
   - proof/wpt/css/css-text/text-align/text-align-006.html
   - proof/wpt/css/css-text/text-align/text-align-006-ref.html
   - proof/wpt/css/selectors/parsing/parse-anplusb.html
+  - proof/wpt/css/selectors/parsing/parse-attribute.html
   - proof/wpt/css/selectors/parsing/parse-child.html
   - proof/wpt/css/selectors/parsing/parse-descendant.html
   - proof/wpt/css/selectors/parsing/parse-sibling.html
@@ -193,6 +196,7 @@ sources:
   - proof/wpt/with-local-references/text-align/text-align-007.html
   - proof/wpt/with-local-references/text-align/text-align-007-ref.html
   - src/Css/AnPlusB.php
+  - src/Css/AttributeSelector.php
   - src/Css/Color.php
   - src/Css/CompoundSelector.php
   - src/Css/CounterStyle.php
@@ -205,6 +209,7 @@ sources:
   - src/Css/SrgbGamut.php
   - src/Css/Stylesheet.php
   - src/Css/TextAlign.php
+  - src/Css/Tokenizer.php
   - src/Font.php
   - src/Html/Block.php
   - src/Html/Flow.php
@@ -220,6 +225,7 @@ sources:
   - src/PdfWriter.php
   - tests/AbsoluteLengthTest.php
   - tests/AnPlusBTest.php
+  - tests/AttributeSelectorTest.php
   - tests/BlockSpacingTest.php
   - tests/BlockWidthTest.php
   - tests/BoxSizingTest.php
@@ -352,7 +358,15 @@ In `combinators-print.html`, `Books` immediately follows the heading and `Total 
 
 The `Ink` paragraph sits inside another `div`. It keeps black text and starts 12 pixels to the left of the order's direct child paragraphs. The rule `.order span.note` hides its draft label even at that depth. The same class on the words `in full` outside the order leaves them visible.
 
-The reference uses explicit paragraph styles and forces a break before the total. `CombinatorTest.php` also checks each line's text, color and left edge. It reads 11 examples from four [WPT selector files](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/parsing), substituting supported element names where needed. Galley accepts ten of those selectors and rejects the one with an attribute selector.
+The reference uses explicit paragraph styles and forces a break before the total. `CombinatorTest.php` also checks each line's text, color and left edge. It checks which elements match all 11 examples from four [WPT selector files](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/parsing), substituting supported element names where needed. In `div p *[href]`, only the link inside the paragraph matches.
+
+## Why only one order has an indented line
+
+Both orders in `attribute-selectors-print.html` have an item code containing the letters `ink`. The [attribute selector](/reference/html/#attribute-selectors) `[data-items~=ink]` looks for a whole word. It indents `Books and ink` by 12 pixels because the attribute reads `books ink`. The second order uses `inkpads`, so its item stays at the left margin.
+
+All four lines would fit on one sheet. The second order starts on a new sheet because its number begins with `B-`. The reference forces that break directly and sets the paragraph styles by hand. If the renderer used a substring match for `~=`, the second sheet would show the extra indentation.
+
+`AttributeSelectorTest.php` checks the text, color and left edge of each line on both sheets. Separately, it reads all 16 selectors from [`parse-attribute.html`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/parsing/parse-attribute.html) and compares the matching element IDs with explicit lists. The test substitutes supported element names where needed and runs against a DOM tree so it can also check attributes outside Galley's HTML subset.
 
 ## Why the third child prints on the second line
 
@@ -372,9 +386,9 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 102 comparisons. In 78 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 37 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 40 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs and one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair.
+Proof runs 103 comparisons. In 78 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 37 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 40 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs and one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair.
 
-Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references), one checks [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference) and one checks [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) in CSS Text. The remaining 17 comparisons use [local fixtures](/how-to/visual-test/) and local references.
+Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references), one checks [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference) and one checks [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) in CSS Text. The remaining 18 comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
 Of the 37 CSS Page pairs, 15 check named pages, five check pagination, nine check page sizing, three check orientation after the first page, four check margins relative to the root font size and one checks a print media query.
 
@@ -446,7 +460,7 @@ In `media-queries-001`, the background starts red. The query turns it green for 
 
 The images can still differ because the test limits the body to `4in` (384 pixels). The reference leaves all six printable inches available. The sentence `This page should have a green background.` has 41 characters including spaces. At 9.6 pixels per character, Courier fits only 40 on the narrower line. The last word, `background.`, wraps in the test and stays on the first line in the reference.
 
-Proof uses Times-Roman on both sides whenever the input comes from WPT. With those [character widths](/explanation/pagination/#counting-lines), the sentence fits on one line in both files and the images match. The 17 local fixtures and their references use Courier.
+Proof uses Times-Roman on both sides whenever the input comes from WPT. With those [character widths](/explanation/pagination/#counting-lines), the sentence fits on one line in both files and the images match. The 18 local fixtures and their references use Courier.
 
 ## Why the CSS Color tests need a taller sheet
 
@@ -525,4 +539,4 @@ Pagination case 003 would still pass if Galley ignored `avoid` entirely. A separ
 
 Even a mismatch can pass for the wrong reason. A typo in the text could make pagination case 004 differ from its reference without adding the second page. Separate PHP tests check the expected text on each page, the sheet dimensions and the background rectangle.
 
-Only the 78 unmodified pairs check the result against an upstream WPT reference. Galley renders both sides of all 102 comparisons. Proof makes no comparison with a browser.
+Only the 78 unmodified pairs check the result against an upstream WPT reference. Galley renders both sides of all 103 comparisons. Proof makes no comparison with a browser.
