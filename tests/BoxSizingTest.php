@@ -6,6 +6,7 @@ namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Css\Declarations;
 use PocketArc\Galley\Html\Flow;
@@ -87,6 +88,28 @@ final class BoxSizingTest extends TestCase
             .'<p style="box-sizing:border-box; height:1px"></p>C';
         $reference = '<div style="height:40px">A<br>B</div><p style="height:0"></p>C';
         self::assertSame(Pdf::html($style.$reference)->output(), Pdf::html($style.$actual)->output());
+    }
+
+    #[TestWith([81])]
+    #[TestWith([100])]
+    #[TestWith([101])]
+    public function testBorderBoxMinimumMustFitEvenWhenTheParagraphCanSplit(int $minimum): void
+    {
+        $html = '<p style="box-sizing:border-box; min-height:'.$minimum.'px; border:50px solid">A<br>B</p>';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('does not fit in the printable area');
+        Pdf::html($html, new Paper(200, 80, 0));
+    }
+
+    #[TestWith(['', [['X', 'A'], ['B']]])]
+    #[TestWith(['min-height:0', [['X', 'A'], ['B']]])]
+    #[TestWith(['min-height:80px', [['X', 'A'], ['B']]])]
+    #[TestWith(['min-height:100px', [['X'], ['A'], ['B']]])]
+    public function testBorderBoxMinimumReservesSpaceOnTheFirstFragment(string $minimum, array $expected): void
+    {
+        $html = 'X<p style="box-sizing:border-box; border:50px solid; '.$minimum.'">A<br>B</p>';
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper(200, 100, 0))));
+        self::assertSame($expected, array_map(static fn (array $page) => array_column($page, 'text'), $pages));
     }
 
     public function testPercentageWidthRewrapsAfterSubtractingTheSamePaddingAndBordersOnEachSheet(): void
