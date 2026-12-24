@@ -410,9 +410,9 @@ final class CssTest extends TestCase
         yield ['<style>p { width: 40px }</style><td>Text</td>'];
         yield ['<style>p { width: 40px }'];
         yield ['<style>p, { width: 40px }</style>Text'];
-        yield ['<style>div > p { width: 40px }</style>Text'];
-        yield ['<style>p/**/ .note { width: 48px }</style>Text'];
-        yield ['<style>p /**/.note { width: 48px }</style>Text'];
+        yield ['<style>div >> p { width: 40px }</style>Text'];
+        yield ['<style>div/**/p { width: 48px }</style>Text'];
+        yield ['<style>.note/**/p { width: 48px }</style>Text'];
         yield ['<style>d/**/iv { width: 48px }</style>Text'];
         yield ['<style>.no/**/te { width: 48px }</style>Text'];
         yield ['<style>#/**/item { width: 48px }</style>Text'];
