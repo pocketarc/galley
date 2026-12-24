@@ -739,7 +739,7 @@ final class TextLayout
         $start = $this->cursor;
         $box = new BlockBox($block, $parent, $start);
         $children = $this->contents($block->children, $box, $block->pageName);
-        if (!$reservesSpace && $block->background === null && $block->height === null
+        if (!$reservesSpace && !$block->paints && $block->height === null
             && $block->breakInside === PageBreak::Auto) {
             yield from $children;
         } else {
@@ -766,8 +766,7 @@ final class TextLayout
         $start = $this->cursor;
         $this->cursor += $block->topInset;
         $minimumBottom = $this->cursor + $block->minimumHeight;
-        $paint = $block->background !== null || $block->borderWidth > 0;
-        if ($paint) {
+        if ($block->paints) {
             $this->boxes[] = $box;
         }
 
@@ -835,7 +834,7 @@ final class TextLayout
             $this->pendingBefore = PageBreak::Auto;
             $this->advance($last);
         }
-        if ($paint) {
+        if ($block->paints) {
             $box->bottom = $this->cursor;
             array_pop($this->boxes);
         }

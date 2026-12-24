@@ -342,21 +342,32 @@ final class Stylesheet
             }
         }
 
-        return isset($style['border']) && !$style['border'][1][0]->isZero();
+        if (($style['border-style'][1] ?? null) === 'solid') {
+            foreach (['border-top-width', 'border-bottom-width'] as $name) {
+                if (!isset($style[$name]) || !$style[$name][1]->isZero()) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     public function properties(Element $element, Paper $paper, string $parentColor = Color::BLACK): array
     {
         $properties = [];
-        foreach ($this->styles[$element] ?? [] as $name => [, $value]) {
+        $style = $this->styles[$element] ?? [];
+        $solid = ($style['border-style'][1] ?? null) === 'solid';
+        foreach ($style as $name => [, $value]) {
+            if (!$solid && str_starts_with($name, 'border-')) {
+                continue;
+            }
             if ($name === 'line-height') {
                 $value = $this->lineHeightPx;
             } elseif ($value instanceof Length && $value->isZero()) {
                 $value = 0;
             } elseif ($value instanceof Length && !$value->isPercentage()) {
                 $value = $this->pixels($value, paper: $paper);
-            } elseif ($name === 'border') {
-                $value[0] = $this->pixels($value[0], paper: $paper);
             }
             $properties[$name] = $value;
         }
@@ -364,8 +375,11 @@ final class Stylesheet
         if (($properties['background-color'] ?? null) === Color::CURRENT) {
             $properties['background-color'] = $properties['color'];
         }
-        if (($properties['border'][1] ?? null) === Color::CURRENT) {
-            $properties['border'][1] = $properties['color'];
+        if ($solid) {
+            foreach (Declarations::BORDER_WIDTHS as $name) {
+                $properties[$name] ??= Declarations::MEDIUM_BORDER_PX;
+            }
+            $properties['border-color'] = Color::resolve($properties['border-color'] ?? null, $properties['color']);
         }
 
         return $properties;
@@ -500,7 +514,8 @@ final class Stylesheet
                 'writing-mode', 'direction' => $display !== null,
                 'page', 'color', 'text-align' => $display === 'block',
                 'print-color-adjust', 'font-size', 'line-height' => $tag === 'html',
-                'border' => Markup::isContentBlock($tag),
+                'border-style', 'border-color', 'border-top-width', 'border-right-width',
+                'border-bottom-width', 'border-left-width' => Markup::isContentBlock($tag),
                 default => $display === 'block' && $tag !== 'html',
             };
             if (!$supported) {

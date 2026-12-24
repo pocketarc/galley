@@ -30,6 +30,7 @@ sources:
   - src/Paper.php
   - src/Pdf.php
   - src/PdfWriter.php
+  - tests/BorderWidthTest.php
   - tests/CharacterWidthTest.php
   - tests/CssTest.php
   - tests/FirstPageTest.php
@@ -158,7 +159,9 @@ Saving two sheets takes priority over `avoid` here. Galley doesn't guarantee the
 
 An empty `<div>` normally takes no space. Give it `min-height: 10px` and it needs ten pixels even though it has no text. After the order number and three titles have filled the sheet's four rows, that block needs a second sheet. A PDF reader may show a page with no text, but removing it would lose part of the layout.
 
-An empty cover with just `page: Cover` would leave `Books` on the first sheet, named `Report`. Add `padding-bottom: 10px` and the cover needs a row of its own, so it selects `Cover:first` again. Top padding, a positive height, a positive minimum height or a border can also give the cover a row. If the whole document has no rows, Galley still produces one sheet using the page name that applies to `body`.
+An empty cover with just `page: Cover` would leave `Books` on the first sheet, named `Report`. Add `padding-bottom: 10px` and the cover needs a row of its own, so it selects `Cover:first` again. Top padding, a positive height or a positive minimum height can also give the cover a row.
+
+The same distinction matters for [borders](/reference/html/#block-borders). With `border: solid; border-width: 0 5px`, the empty cover has two side borders. They reduce the width available for text, but the block still has zero height. Set `border-bottom-width: 5px` and the horizontal line needs five pixels of its own, enough to put the cover on a separate sheet. If the whole document has no rows, Galley still produces one sheet using the page name that applies to `body`.
 
 If the empty block needs more space than remains, its full height, including padding and borders, must fit on the next sheet. Galley raises an error if it exceeds that sheet's printable height, even if a later sheet is taller.
 

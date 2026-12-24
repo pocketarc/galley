@@ -9,6 +9,11 @@ use PocketArc\Galley\Font;
 
 final class Declarations
 {
+    public const array BORDER_WIDTHS = [
+        'border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width',
+    ];
+    public const int MEDIUM_BORDER_PX = 3;
+
     private const array PAPER_SIZES = [
         'letter' => ['8.5in', '11in'],
         'legal' => ['8.5in', '14in'],
@@ -94,21 +99,7 @@ final class Declarations
             return $length === null ? [] : [$name => $length];
         }
         if ($name === 'margin' || $name === 'padding') {
-            $values = preg_split('/\s+/', $value, 5);
-            if (count($values) > 4) {
-                return [];
-            }
-            $lengths = [];
-            foreach ($values as $side) {
-                $length = Length::parse($side, percentage: true);
-                if ($length === null) {
-                    return [];
-                }
-                $lengths[] = $length;
-            }
-            $sides = [$name.'-top', $name.'-right', $name.'-bottom', $name.'-left'];
-
-            return array_combine($sides, self::expandSides($lengths));
+            return self::sideLengths($name, $value);
         }
         if ($name === 'size') {
             return self::pageSize($value);
@@ -246,22 +237,8 @@ final class Declarations
 
             return $height === null || $height->isZero() ? [] : [$name => $height];
         }
-        if ($name === 'border') {
-            // A space-separated RGB color counts as one value in the border shorthand.
-            $parts = preg_split('/\([^()]*+\)(*SKIP)(*F)|\s+|(?=#)|(?<=\))/', $value, 4, PREG_SPLIT_NO_EMPTY);
-            if (count($parts) === 2) {
-                $parts[] = Color::CURRENT;
-            }
-            if (count($parts) !== 3 || !in_array('solid', $parts, true)) {
-                return [];
-            }
-            $width = $color = null;
-            foreach ($parts as $part) {
-                $width ??= Length::parse($part, viewport: true);
-                $color ??= Color::parse($part);
-            }
-
-            return $width === null || $color === null ? [] : ['border' => [$width, $color]];
+        if ($name === 'border' || str_starts_with($name, 'border-')) {
+            return self::border($name, $value);
         }
         if (preg_match('/\A(margin|padding)(?:-(.+))?\z/', $name, $parts)) {
             return self::spacing($parts[1], $parts[2] ?? null, $value);
@@ -274,6 +251,75 @@ final class Declarations
         $length = Length::parse($value, percentage: $width, viewport: true);
 
         return ($width || $name === 'height' || $name === 'min-height') && $length !== null ? [$name => $length] : [];
+    }
+
+    private static function sideLengths(string $name, string $value): array
+    {
+        $values = preg_split('/\s+/', $value, 5);
+        if (count($values) > 4) {
+            return [];
+        }
+        $border = $name === 'border-width';
+        $lengths = [];
+        foreach ($values as $side) {
+            $length = $border ? self::borderWidth($side) : Length::parse($side, percentage: true);
+            if ($length === null) {
+                return [];
+            }
+            $lengths[] = $length;
+        }
+        $sides = $border ? self::BORDER_WIDTHS : [$name.'-top', $name.'-right', $name.'-bottom', $name.'-left'];
+
+        return array_combine($sides, self::expandSides($lengths));
+    }
+
+    private static function borderWidth(string $value): ?Length
+    {
+        return Length::parse(match ($value) {
+            'thin' => '1px',
+            'medium' => self::MEDIUM_BORDER_PX.'px',
+            'thick' => '5px',
+            default => $value,
+        }, viewport: true);
+    }
+
+    private static function border(string $name, string $value): array
+    {
+        if ($name === 'border-width') {
+            return self::sideLengths($name, $value);
+        }
+        if ($name !== 'border') {
+            $parsed = match ($name) {
+                'border-style' => in_array($value, ['solid', 'none'], true) ? $value : null,
+                'border-color' => Color::parse($value),
+                default => in_array($name, self::BORDER_WIDTHS, true) ? self::borderWidth($value) : null,
+            };
+
+            return $parsed === null ? [] : [$name => $parsed];
+        }
+
+        // A space-separated RGB color counts as one value in the border shorthand.
+        $parts = preg_split('/\([^()]*+\)(*SKIP)(*F)|\s+|(?=#)|(?<=\))/', $value, 4, PREG_SPLIT_NO_EMPTY);
+        if (!$parts || count($parts) > 3) {
+            return [];
+        }
+        $width = $style = $color = null;
+        foreach ($parts as $part) {
+            if ($style === null && in_array($part, ['solid', 'none'], true)) {
+                $style = $part;
+            } elseif ($width === null && ($length = self::borderWidth($part)) !== null) {
+                $width = $length;
+            } elseif ($color === null && ($parsed = Color::parse($part)) !== null) {
+                $color = $parsed;
+            } else {
+                return [];
+            }
+        }
+
+        return array_fill_keys(self::BORDER_WIDTHS, $width ?? self::borderWidth('medium')) + [
+            'border-style' => $style ?? 'none',
+            'border-color' => $color ?? Color::CURRENT,
+        ];
     }
 
     private static function spacing(string $property, ?string $side, string $value): array

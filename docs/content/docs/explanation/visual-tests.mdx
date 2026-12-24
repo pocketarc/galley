@@ -57,6 +57,9 @@ sources:
   - proof/fixtures/width-limits-ref.html
   - proof/fixtures/wrap-print.html
   - proof/fixtures/wrap-ref.html
+  - proof/wpt/css/css-borders/parsing/border-width-invalid.html
+  - proof/wpt/css/css-borders/parsing/border-width-shorthand.html
+  - proof/wpt/css/css-borders/parsing/border-width-valid.html
   - proof/wpt/css/css-box/parsing/margin-invalid.html
   - proof/wpt/css/css-box/parsing/margin-valid.html
   - proof/wpt/css/css-box/parsing/padding-invalid.html
@@ -139,6 +142,8 @@ sources:
   - proof/wpt/css/css-page/margin-boxes/alignment-001-print-ref.html
   - proof/wpt/css/css-page/media-queries-001-print.html
   - proof/wpt/css/css-page/media-queries-001-print-ref.html
+  - proof/wpt/css/css-page/page-box-007-print.html
+  - proof/wpt/css/css-page/page-box-007-print-ref.html
   - proof/wpt/css/css-page/page-context-inherits-from-root-001-print-ref.html
   - proof/wpt/css/css-page/page-context-inherits-from-root-002-print-ref.html
   - proof/wpt/css/css-page/page-context-inherits-from-root-em-rem-print.html
@@ -239,8 +244,6 @@ sources:
   - proof/wpt/with-local-references/page-backgrounds/page-box-006-print-ref.html
   - proof/wpt/with-local-references/page-margins/page-left-right-001-print.html
   - proof/wpt/with-local-references/page-margins/page-left-right-001-print-ref.html
-  - proof/wpt/with-local-references/page-padding/page-box-007-print.html
-  - proof/wpt/with-local-references/page-padding/page-box-007-print-ref.html
   - proof/wpt/with-local-references/text-align/text-align-007.html
   - proof/wpt/with-local-references/text-align/text-align-007-ref.html
   - proof/wpt/with-local-references/viewport-units/viewport-units-001-print.html
@@ -281,6 +284,7 @@ sources:
   - tests/AttributeSelectorTest.php
   - tests/BlockSpacingTest.php
   - tests/BlockWidthTest.php
+  - tests/BorderWidthTest.php
   - tests/BoxSizingTest.php
   - tests/CharacterWidthTest.php
   - tests/ColorTest.php
@@ -510,11 +514,11 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 119 comparisons. In 84 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 37 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 40 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 119 comparisons. In 85 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 38 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 40 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
-Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [page padding](/explanation/visual-tests/#why-the-pink-strips-have-four-different-widths), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining 25 comparisons use [local fixtures](/how-to/visual-test/) and local references.
+Nine more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other four check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining 25 comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
-Of the 37 CSS Page pairs, 15 check named pages, five check pagination, nine check page sizing, three check orientation after the first page, four check margins relative to the root font size and one checks a print media query.
+Of the 38 CSS Page pairs, 15 check named pages, five check pagination, nine check page sizing, three check orientation after the first page and four check margins relative to the root font size. The last two check a print media query and [page padding](/explanation/visual-tests/#why-the-pink-strips-have-four-different-widths).
 
 ### Named pages
 
@@ -665,7 +669,11 @@ In [`page-box-007`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf
 
 The sheet has a red background and zero margins. The pink body background should cover all the red, including the [page padding](/reference/html/#page-size-and-margins). If Galley treated padding as margins, the yellow rectangle would still be in the right place, but the strips around it would be red.
 
-The [upstream reference](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-007-print-ref.html) uses four different border widths on one block. Galley supports a single width per block, so the local reference puts a 40-pixel spacer above the yellow block and gives it a 160-pixel left margin. The block measures 160 by 640 pixels including its own four pixels of padding on each side.
+The [upstream reference](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-007-print-ref.html) has zero page padding. One block fills the sheet. Its pink [border](/reference/html/#block-borders) measures `40px 80px 120px 160px` in clockwise order from the top. Subtracting the side borders leaves 160 pixels of yellow. Subtracting the top and bottom borders leaves 640 pixels of height.
+
+Both files give the yellow area four pixels of padding on each side. The text should start 164 pixels from the left edge of the sheet. `PagePaddingTest.php` checks the position of the first line, the complete sentence and the colored rectangles in each PDF.
+
+Separately, `BorderWidthTest.php` reads 13 cases from the [WPT border parsing files](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-borders/parsing). Six check valid widths and three check invalid ones. Four more give the expected width of each side after Galley expands a `border-width` shorthand.
 
 ## Why the end alignment reference uses padding
 
