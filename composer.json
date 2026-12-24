@@ -8,7 +8,7 @@
         "ext-dom": "*"
     },
     "suggest": {
-        "ext-mbstring": "Required to encode PDF titles that contain non-ASCII characters."
+        "ext-mbstring": "Required to encode PDF metadata that contains characters outside the printable ASCII range."
     },
     "require-dev": {
         "phpstan/phpstan": "^2.1",

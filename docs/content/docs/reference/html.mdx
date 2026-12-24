@@ -81,6 +81,7 @@ sources:
   - tests/LogicalSelectorWptTest.php
   - tests/MarginBoxCssTest.php
   - tests/MarginBoxTest.php
+  - tests/MetadataTest.php
   - tests/MirroredMarginsTest.php
   - tests/NamedPageCssTest.php
   - tests/NamedPageTest.php
@@ -177,7 +178,7 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 | `<body>` | [`lang`](/reference/html/#block-languages), `style` | Contains the page content. Its background covers the area inside the page margins, including any page padding. |
 | `<title>` | None | Sets the PDF title without printing it on the page. |
 | `<style>` | `media` | Supplies CSS rules for the document when the [media queries](/reference/html/#media-queries) match. |
-| `<meta>` | `charset`, `name`, `content` | Prints nothing. The input encoding remains UTF-8. |
+| `<meta>` | `charset`, `name`, `content` | Sets [document properties](/reference/html/#document-metadata) in the head and prints nothing. The input encoding remains UTF-8. |
 | `<link>` | `rel`, `href` | Accepts `author`, `help`, `match` or `mismatch` as `rel`. Proof uses the last two. The renderer follows no links. |
 | [Content blocks](/reference/html/#content-blocks) | [`lang`](/reference/html/#block-languages), `style` | Start and end a block. An empty block can reserve space without adding a line. |
 | `<span>` | `style` | Continues the surrounding text in the same color without inserting a space. Accepts [`display`](/reference/html/#display), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`text-transform`](/reference/html/#letter-case) and the [white space properties](/reference/html/#white-space). |
@@ -1193,15 +1194,28 @@ When Galley can bring a color into range by clipping a single channel, the other
 
 The first `<title>` supplies the document title. Galley omits the title and the viewer preference to display it if that title is missing or blank.
 
-The encoded PDF title and each language tag can occupy up to 65,535 bytes apiece.
+Galley reads the following [standard HTML metadata names](https://html.spec.whatwg.org/multipage/semantics.html#standard-metadata-names) from `<meta>` elements directly inside the parsed `<head>`. The `name` attribute ignores ASCII case. The value comes from `content`.
 
-A title containing only printable ASCII uses one byte per character. If any character falls outside that range, Galley requires `mbstring` to encode the entire title as UTF-16BE. The byte order mark counts as two bytes. Each code unit adds two bytes, so a surrogate pair adds four.
+| HTML name | PDF property | Multiple entries |
+| --- | --- | --- |
+| `author` | Author | Joins the names in document order with a comma and space. |
+| `description` | Subject | Uses the first nonempty description. |
+| `keywords` | Keywords | Splits each list on commas and keeps the first occurrence of each keyword. Case matters. |
+| `generator` | Creator | Joins the names of the programs that generated the HTML in document order with a comma and space. |
 
-The same rules apply to the document language and [block languages](/reference/html/#block-languages). Galley accepts a primary tag of two to eight ASCII letters, or `i` or `x` followed by a subtag. Each subtag consists of a hyphen and one to eight ASCII letters or digits. For example, `en-GB` is accepted and `en_GB` is rejected. Galley checks only the format and length. See [Set the PDF title and language](/how-to/metadata/).
+Galley decodes character references, collapses runs of ASCII whitespace to a space and trims the result. It skips missing and empty values. For example, `content="Books, paper, Books"` gives `Books, paper`. A value of `"0"` counts as text.
+
+These properties appear in the PDF's document information dictionary. They add no page text, headings or bookmarks. Hiding the document leaves its metadata in the PDF. A `<meta>` element in the body has no effect on document properties.
+
+Each property can occupy up to 65,535 encoded bytes, including any separators between values. Each language tag has a separate limit of 65,535 bytes.
+
+A property containing only printable ASCII uses one byte per character. If any character falls outside that range, Galley requires `mbstring` to encode the entire property as UTF-16BE. The byte order mark counts as two bytes. Each code unit adds two bytes, so a surrogate pair adds four.
+
+For the document language and [block languages](/reference/html/#block-languages), Galley accepts a primary tag of two to eight ASCII letters, or `i` or `x` followed by a subtag. Each subtag consists of a hyphen and one to eight ASCII letters or digits. For example, `en-GB` is accepted and `en_GB` is rejected. Galley checks only the format and length. See [Set the PDF title and language](/how-to/metadata/).
 
 ## Rejected input
 
-`Pdf::html()` throws `InvalidArgumentException` for unsupported elements, duplicate or unsupported attributes, unsupported styles, invalid dimensions, invalid language tags and unsupported page text. It also throws this exception if the document exceeds the [page or tag limits](/reference/html/#text) or either [metadata limit](/reference/html/#document-metadata).
+`Pdf::html()` throws `InvalidArgumentException` for unsupported elements, duplicate or unsupported attributes, unsupported styles, invalid dimensions, invalid language tags and unsupported page text. It also throws this exception if the document exceeds the [page or tag limits](/reference/html/#text) or a [metadata limit](/reference/html/#document-metadata).
 
 Examples of unsupported input include `<img>`, `<table>`, `<p hidden="until-found">`, `<p align="right">`, `<p style="display: inline">` and `<style>p { display: grid }</style>`. Galley checks the original markup before parsing so that even a stray `<td>` cannot disappear silently.
 

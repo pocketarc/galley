@@ -105,6 +105,44 @@ final readonly class Flow implements IteratorAggregate
         return $styles->reservesSpace($parent) ? $name : null;
     }
 
+    public function metadata(): array
+    {
+        $authors = $generators = $keywords = [];
+        $description = null;
+        foreach ($this->document->querySelectorAll('head > meta[name][content]') as $element) {
+            $name = strtolower($element->getAttribute('name') ?? '');
+            if (!in_array($name, ['author', 'description', 'keywords', 'generator'], true)) {
+                continue;
+            }
+            $value = trim(preg_replace('/[ \t\n\r\f]+/', ' ', $element->getAttribute('content') ?? ''), ' ');
+            if ($value === '') {
+                continue;
+            }
+            if ($name === 'author') {
+                $authors[] = $value;
+            } elseif ($name === 'generator') {
+                $generators[] = $value;
+            } elseif ($name === 'description') {
+                $description ??= $value;
+            } else {
+                foreach (explode(',', $value) as $keyword) {
+                    $word = trim($keyword, ' ');
+                    if ($word !== '') {
+                        $keywords[$word] = $word;
+                    }
+                }
+            }
+        }
+
+        return [
+            'title' => $this->title,
+            'author' => implode(', ', $authors),
+            'description' => $description ?? '',
+            'keywords' => implode(', ', $keywords),
+            'generator' => implode(', ', $generators),
+        ];
+    }
+
     public function paperFor(string $name, int $index): Paper
     {
         return $this->styles->paperFor($name, $index);

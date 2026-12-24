@@ -1,0 +1,148 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PocketArc\Galley\Tests;
+
+use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Font;
+use PocketArc\Galley\Pdf;
+
+final class MetadataTest extends TestCase
+{
+    public function testStandardNamesAndRepeatedValuesUseOneInformationDictionary(): void
+    {
+        $html = <<<'HTML'
+            <!doctype html>
+            <html lang="en"><head>
+              <title>Orders</title>
+              <meta name="AuThOr" content="  Ada   Reed  ">
+              <meta name="generator" content="Dispatch 2.0">
+              <meta name="DESCRIPTION" content="  ">
+              <meta name="description" content="Books &amp;&#10; paper">
+              <meta name="keywords" content="Books, paper, , Books, 0">
+              <meta name="description" content="Returns">
+              <meta name="KEYWORDS" content="paper, Packing&#9; slip, books, 0,">
+              <META NAME=author CONTENT="Sam Park">
+              <meta name=generator content="Print 1.0">
+            </head><body>Packing slip</body></html>
+            HTML;
+        $pdf = Pdf::html($html)->output();
+        self::assertSame([
+            'Title' => 'Orders',
+            'Author' => 'Ada Reed, Sam Park',
+            'Subject' => 'Books & paper',
+            'Keywords' => 'Books, paper, 0, Packing slip, books',
+            'Creator' => 'Dispatch 2.0, Print 1.0',
+        ], $this->properties($pdf));
+        self::assertStringContainsString('/DisplayDocTitle true', $pdf);
+        self::assertStringNotContainsString('/Producer', $pdf);
+    }
+
+    public function testMissingAndUnrelatedValuesLeaveTheOutputUnchanged(): void
+    {
+        $html = '<meta name=author><meta name=keywords content=", ,"><meta name=generator content="">'
+            .'<meta name=description content="&#9;&#10;&#12;&#13; "><meta name=" author" content="Ada Reed">'
+            .'<meta charset=utf-8><meta name=title content=Orders><meta name=reftest-pages content=1>'
+            .'<meta name=subject content="Books"><link rel=author href="A">'
+            .'<body><meta name=author content="Sam Park"><p>Orders</p></body>';
+        self::assertSame(Pdf::html('<p>Orders</p>')->output(), Pdf::html($html)->output());
+    }
+
+    public function testZeroIsAValueAndOnlyATitleEnablesTheViewerPreference(): void
+    {
+        $pdf = Pdf::html('<title> </title><meta name=author content=0><meta name=description content=0>'
+            .'<meta name=keywords content=0><meta name=generator content=0>')->output();
+        self::assertSame(['Author' => '0', 'Subject' => '0', 'Keywords' => '0', 'Creator' => '0'], $this->properties($pdf));
+        self::assertStringNotContainsString('/ViewerPreferences', $pdf);
+        self::assertStringNotContainsString('/Title ', $pdf);
+    }
+
+    public function testHiddenDocumentKeepsItsMetadataWithoutPrintingIt(): void
+    {
+        $pdf = Pdf::html('<html hidden><head hidden><meta hidden name=author content="North (Shop)"></head>'
+            .'<body><h1>Orders</h1></body></html>')->output();
+        self::assertSame(['Author' => 'North (Shop)'], $this->properties($pdf));
+        self::assertStringNotContainsString(' Tj', $pdf);
+        self::assertStringNotContainsString('/Outlines', $pdf);
+    }
+
+    public function testEachPropertyUsesItsOwnEncoding(): void
+    {
+        $pdf = Pdf::html('<meta name=author content="Ada"><meta name=author content="Sam">'
+            .'<meta name=description content="Caf&eacute; &#x1f331;"><meta name=keywords content="注文">'
+            .'<meta name=generator content="Print 1.0">X')->output();
+        self::assertSame([
+            'Author' => 'Ada, Sam',
+            'Subject' => "\xfe\xff\x00C\x00a\x00f\x00\xe9\x00\x20\xd8\x3c\xdf\x31",
+            'Keywords' => "\xfe\xff\x6c\xe8\x65\x87",
+            'Creator' => 'Print 1.0',
+        ], $this->properties($pdf));
+    }
+
+    public function testMetadataDoesNotChangePrintedPagesOrBookmarkTitles(): void
+    {
+        $meta = '<meta name="author" content="Ada Reed"><meta name="description" content="Orders">'
+            .'<meta name="keywords" content="Books, paper"><meta name="generator" content="Print 1.0">';
+        $body = '<style>@page { @bottom-center {content:counter(page, lower-roman)} }</style>'
+            .'<h1>Packing slip</h1><h2 style="break-before:page">Returns</h2>';
+        foreach (Font::cases() as $font) {
+            $plain = Pdf::html($body, font: $font);
+            $tagged = Pdf::html($meta.$body, font: $font);
+            self::assertCount(2, $tagged->papers);
+            self::assertEquals($plain->papers, $tagged->papers);
+            preg_match_all('~^stream\n(.*?)endstream$~ms', $plain->output(), $expected);
+            preg_match_all('~^stream\n(.*?)endstream$~ms', $tagged->output(), $actual);
+            self::assertCount(2, $expected[1]);
+            self::assertSame($expected[1], $actual[1]);
+            preg_match_all('~/Title <([a-f0-9]+)> /Parent~', $tagged->output(), $bookmarks);
+            self::assertSame(['Packing slip', 'Returns'], array_map('hex2bin', $bookmarks[1]));
+            self::assertStringContainsString('/PageLabels << /Nums [0 << /S /r >>] >>', $tagged->output());
+        }
+    }
+
+    #[TestWith(['author', 'Author'])]
+    #[TestWith(['description', 'Subject'])]
+    #[TestWith(['keywords', 'Keywords'])]
+    #[TestWith(['generator', 'Creator'])]
+    public function testEachFieldHasItsOwnByteLimit(string $name, string $field): void
+    {
+        $value = str_repeat('A', 65535);
+        $prefix = '<title>Orders</title><meta name="'.$name.'" content="';
+        $properties = $this->properties(Pdf::html($prefix.$value.'">')->output());
+        self::assertSame($value, $properties[$field]);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($field);
+        Pdf::html($prefix.$value.'B">');
+    }
+
+    public function testTheLimitIncludesSeparatorsAndTheUnicodeByteOrderMark(): void
+    {
+        $name = str_repeat('A', 32762);
+        $prefix = '<meta name=author content="🌱"><meta name=author content="';
+        $properties = $this->properties(Pdf::html($prefix.$name.'">')->output());
+        self::assertSame(65534, strlen($properties['Author']));
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Author');
+        Pdf::html($prefix.$name.'B">');
+    }
+
+    public function testDuplicateKeywordsCountOnceTowardTheLimit(): void
+    {
+        $word = str_repeat('A', 65535);
+        $html = '<meta name=keywords content="'.$word.', '.$word.'">';
+        self::assertSame(['Keywords' => $word], $this->properties(Pdf::html($html)->output()));
+    }
+
+    private function properties(string $pdf): array
+    {
+        self::assertSame(1, preg_match_all('~trailer\n<< [^\n]*/Info (\d+) 0 R~', $pdf, $info));
+        self::assertSame(1, preg_match('~\n'.$info[1][0].' 0 obj\n<< ([^\n]+) >>\nendobj~', $pdf, $object));
+        preg_match_all('~/(\w+) <([0-9a-f]+)>~', $object[1], $entries);
+        self::assertCount(count(array_unique($entries[1])), $entries[1]);
+
+        return array_combine($entries[1], array_map('hex2bin', $entries[2]));
+    }
+}
