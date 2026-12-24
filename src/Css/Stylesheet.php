@@ -44,10 +44,6 @@ final class Stylesheet
     public function __construct(private readonly HTMLDocument $document, private readonly Paper $defaults)
     {
         $this->mayHideElements = $document->querySelector('[hidden]') !== null;
-        if ($this->mayHideElements && $document->querySelector('[hidden="until-found" i]') !== null) {
-            throw new InvalidArgumentException('Unsupported HTML attribute value: hidden="until-found".');
-        }
-
         $this->styles = new SplObjectStorage();
         foreach ($document->querySelectorAll('style') as $style) {
             $media = Tokenizer::prepare($style->getAttribute('media') ?? '');

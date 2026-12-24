@@ -95,11 +95,25 @@ final class HiddenAttributeTest extends TestCase
     #[TestWith(['<p hidden=until-found>Note</p>'])]
     #[TestWith(['<div hidden><span hidden="UNTIL-FOUND">Note</span></div>'])]
     #[TestWith(['<p hidden="until&#45;found" style="display:block">Note</p>'])]
+    #[TestWith(['<p>Text</p><head hidden="until-found">'])]
+    #[TestWith(["<p>Text</p><head HIDDEN = 'UnTiL&#x2D;FoUnD'>"])]
+    #[TestWith(['<p>Text</p><head hidden=until&#45found>'])]
+    #[TestWith(['<p hidden="unt&#x69l-fo&#117nd">Note</p>'])]
     public function testUnsupportedHiddenUntilFoundIsRejected(string $html): void
     {
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('Unsupported HTML attribute value: hidden="until-found".');
         Pdf::html($html);
+    }
+
+    #[TestWith(['until&amp;#45;found'])]
+    #[TestWith(['until&#x2Dfound'])]
+    #[TestWith(['until-found&#32;'])]
+    #[TestWith(["'until-found'"])]
+    public function testOtherHiddenValuesStillUseTheHiddenDefault(string $value): void
+    {
+        $html = '<p hidden="'.$value.'">Internal</p><p>Text</p>';
+        self::assertSame(Pdf::html('<p>Text</p>')->output(), Pdf::html($html)->output());
     }
 
     #[TestWith(['<p hidden style="display:grid">Note</p>'])]
