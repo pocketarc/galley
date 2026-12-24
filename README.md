@@ -8,6 +8,8 @@ Use `<main>`, `<article>`, `<section>`, `<aside>`, `<nav>`, `<header>`, `<footer
 
 Set the paper size with an `@page` rule in a `<style>` element. You can set the page margins and padding in the same rule. To control text wrapping, spacing and page breaks, put the CSS in the `<style>` element or in a block's `style` attribute.
 
+Use `white-space: pre-line` to print a mailing address with the line breaks from your HTML. Galley collapses each run of spaces and tabs to a single space and wraps long lines to fit. To treat line breaks inside a nested `<span>` as spaces, set `white-space: normal` on that span.
+
 Use `p:nth-of-type(even) { background: #eef }` to shade every second paragraph under each parent. If a parent contains a `div` followed by two paragraphs, Galley shades the second paragraph. With `p:nth-child(even)`, Galley counts the `div` too and shades the first paragraph instead. Neither count resets at a page break.
 
 Use `.order p` to style every paragraph inside an element with the `order` class. Use `.order > p` to style only its direct child paragraphs.
@@ -189,7 +191,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof runs 129 visual comparisons. For 92 of them, Proof uses unmodified inputs and references from Web Platform Tests (WPT).
+Proof runs 130 visual comparisons. In 92 of them, it uses unmodified inputs and references from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
@@ -217,11 +219,13 @@ The [CSS Text test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf
 
 PHPUnit checks 45 [CSS Text parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing) for `text-align`, `text-align-all`, `text-align-last` and `text-justify`. Proof compares the positions of the letters in `A B C` and `ABC` with those of three page labels. In `A B C`, the extra space is between words. In `ABC`, it is between characters. The labels are at the left edge, center and right edge of the top margin.
 
+PHPUnit checks how Galley parses 27 WPT examples of `white-space` and `white-space-collapse`. Galley supports four of the 15 valid examples and rejects all 12 invalid ones. PHPUnit also checks how Galley lays out the [two spans in the WPT pre-line test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/white-space/pre-line-051.html). After the newline at the end of the first span, Galley starts the second span on a new line and discards its leading space.
+
 In the [CSS Logical Properties test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical/cascading-001.html), one rule sets `inline-size` and the other sets `width`. Proof checks that Galley uses the value from the rule with the ID selector, which has higher specificity than the class selector.
 
 The five [HTML tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) check which paragraphs Galley hides by default and when CSS can override `hidden`.
 
-For another 10 comparisons, Proof uses WPT inputs with local references. For the remaining 27, Proof uses local inputs and references. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
+Proof pairs WPT inputs with local references in another 10 comparisons and uses local inputs and references in the remaining 28. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
 
 PHPUnit checks the positions of all 16 letters in the WPT [margin box alignment test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/alignment-001-print.html). Before rendering, PHPUnit removes two unsupported font declarations from an in-memory copy of the HTML. Galley renders the letters in its default font, Courier.
 

@@ -226,6 +226,20 @@ final class Declarations
             return $break === null || ($name === 'break-inside' && $break === PageBreak::Forced)
                 ? [] : [$name => $break];
         }
+        if ($name === 'white-space') {
+            return match (preg_replace('/\s+/', ' ', $value)) {
+                'normal', 'collapse', 'wrap', 'collapse wrap', 'wrap collapse' => ['white-space-collapse' => false],
+                'pre-line', 'preserve-breaks', 'preserve-breaks wrap', 'wrap preserve-breaks' => ['white-space-collapse' => true],
+                default => [],
+            };
+        }
+        if ($name === 'white-space-collapse') {
+            return match ($value) {
+                'collapse' => [$name => false],
+                'preserve-breaks' => [$name => true],
+                default => [],
+            };
+        }
         if ($name === 'text-align' || $name === 'text-align-all' || $name === 'text-align-last') {
             return self::alignment($name, $value);
         }

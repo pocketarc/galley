@@ -89,19 +89,42 @@ sources:
   - tests/VariablePageHeightTest.php
   - tests/VerticalPaddingTest.php
   - tests/ViewportUnitTest.php
+  - tests/WhiteSpaceTest.php
 ---
 
 ## Text
 
 Galley parses the input as UTF-8. Printable page text is limited to ASCII from space through `~` (U+0020 to U+007E). In body text the limit applies **after** HTML character references expand. `&amp;` prints `&`, but `&eacute;` and `&nbsp;` produce characters outside the range.
 
-Spaces, tabs, line feeds, carriage returns and form feeds collapse to a single space within a line of text. Leading and trailing whitespace around a block or explicit line break disappears. Use `<br>` for a line break. Two consecutive `<br>` elements between words leave a blank line.
+By default, Galley collapses spaces, tabs, line feeds, carriage returns and form feeds between words to one space. Use `<br>` for an explicit line break or [`white-space: pre-line`](/reference/html/#white-space) to keep the line breaks in the source.
 
 A line of page text can exceed 65,535 bytes. Galley splits longer lines across multiple PDF strings without adding a line break.
 
-Galley groups consecutive lines between block boundaries under one PDF paragraph tag. Wrapping, `<span>` and `<br>` keep the same tag. For example, `<div>A<br>B</div><p>C</p>` produces two tags. Empty blocks produce none.
+Galley groups consecutive lines between block boundaries under one PDF paragraph tag. Wrapping, preserved line breaks, `<span>` and `<br>` keep the same tag. For example, `<div>A<br>B</div><p>C</p>` produces two tags. Empty blocks produce none.
 
 A document can have up to 8,191 pages. Each page can contain up to 8,191 paragraph tags, so the document can have more than 8,191 tags in total. A paragraph that spans pages counts once on each page where it appears. [Margin boxes](/reference/html/#margin-boxes) add no paragraph tags.
+
+### White space
+
+`white-space` and `white-space-collapse` apply to `html`, `body`, [content blocks](/reference/html/#content-blocks), `span` and `br`. The values are case-insensitive. Both properties set the same inherited choice about line breaks, so the [cascade](/reference/html/#css-rules) decides which declaration wins.
+
+| `white-space` | Equivalent `white-space-collapse` | Line feeds in the text |
+| --- | --- | --- |
+| `normal` (initial) | `collapse` | Collapse to a space between words |
+| `pre-line` | `preserve-breaks` | End the line like a `<br>` |
+
+Both modes collapse runs of spaces and tabs to one space, drop spaces at the start and end of each line and wrap long lines to fit. A visible `<br>` always ends the line.
+
+```html
+<p style="white-space: pre-line">Ada   Reed
+    17 Birch Road</p>
+```
+
+With enough room for each line, the paragraph prints `Ada Reed` above `17 Birch Road`. Two consecutive line feeds between words leave a blank line. A final line feed ends the current line without starting another row.
+
+HTML parsing converts a literal carriage return or a carriage return followed by a line feed to one line feed. The character references `&#10;` and `&NewLine;` also produce a line feed. Galley treats `&#13;` and form feeds as spaces in both modes.
+
+The `white-space` shorthand also accepts `collapse` or `preserve-breaks`, alone or combined with `wrap` in either order. On its own, `wrap` means `normal`. Galley rejects `pre`, `pre-wrap`, `nowrap` and `break-spaces`. Neither property is available in `@page` or its margin boxes.
 
 ## Elements and attributes
 
@@ -111,7 +134,7 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 
 | Element | Additional attributes | Effect |
 | --- | --- | --- |
-| `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`display`](/reference/html/#display), [`font-size`](/reference/html/#root-font-size), [`line-height`](/reference/html/#root-line-height), `page`, `print-color-adjust` and the [text alignment properties](/reference/html/#text-alignment). |
+| `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`display`](/reference/html/#display), [`font-size`](/reference/html/#root-font-size), [`line-height`](/reference/html/#root-line-height), `page`, `print-color-adjust`, the [white space properties](/reference/html/#white-space) and the [text alignment properties](/reference/html/#text-alignment). |
 | `<head>` | None | Groups document metadata. |
 | `<body>` | `style` | Contains the page content. Its background covers the area inside the page margins, including any page padding. |
 | `<title>` | None | Sets the PDF title without printing it on the page. |
@@ -119,8 +142,8 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 | `<meta>` | `charset`, `name`, `content` | Prints nothing. The input encoding remains UTF-8. |
 | `<link>` | `rel`, `href` | Accepts `author`, `help`, `match` or `mismatch` as `rel`. Proof uses the last two. The renderer follows no links. |
 | [Content blocks](/reference/html/#content-blocks) | `style` | Start and end a block. An empty block can reserve space without adding a line. |
-| `<span>` | `style` | Continues the surrounding text in the same color without inserting a space. Accepts [`display`](/reference/html/#display), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction). |
-| `<br>` | `style` | Ends the current line. Accepts [`display`](/reference/html/#display), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction). |
+| `<span>` | `style` | Continues the surrounding text in the same color without inserting a space. Accepts [`display`](/reference/html/#display), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction) and the [white space properties](/reference/html/#white-space). |
+| `<br>` | `style` | Ends the current line. Accepts [`display`](/reference/html/#display), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction) and the [white space properties](/reference/html/#white-space). |
 
 ### Content blocks
 
@@ -760,9 +783,9 @@ The `text-align` shorthand sets two properties. Each takes one case-insensitive 
 | Property | Initial value | Lines affected |
 | --- | --- | --- |
 | `text-align-all` | `start` | All lines unless `text-align-last` overrides the alignment |
-| `text-align-last` | `auto` | The last line of a block and each line immediately before a `<br>` |
+| `text-align-last` | `auto` | The last line of a block and each line immediately before a `<br>` or a [preserved line break](/reference/html/#white-space) |
 
-A paragraph that fits on one line uses `text-align-last`. If the paragraph continues on the next sheet, the last line on the current sheet follows the usual rules for a wrapped line unless it ends with a `<br>`.
+A paragraph that fits on one line uses `text-align-last`. If the paragraph continues on the next sheet, the last line on the current sheet follows the usual rules for a wrapped line unless it ends with a `<br>` or a preserved line break.
 
 | Value | Position |
 | --- | --- |
