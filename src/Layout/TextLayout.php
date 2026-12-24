@@ -51,7 +51,7 @@ final class TextLayout
         private readonly int $resumeAfter = 0,
         private readonly bool $openingOnly = false,
     ) {
-        $this->breaker = new LineBreaker($font, $flow->fontSizePx);
+        $this->breaker = new LineBreaker($font, $flow->fontSizePx, $flow->lineHeightPx);
         $this->pageName = $flow->firstPageName;
         $this->paper = $this->paperFor($this->pageName, 0);
         $this->sheetIndex = $resumeAfter > 0 ? 1 : 0;

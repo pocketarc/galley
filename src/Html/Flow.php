@@ -17,17 +17,22 @@ use PocketArc\Galley\Paper;
 
 final readonly class Flow implements IteratorAggregate
 {
+    public int $fontSizePx;
+    public int $lineHeightPx;
+
     private function __construct(
         private HTMLDocument $document,
         private Stylesheet $styles,
         public Paper $paper,
         public string $firstPageName,
-        public int $fontSizePx,
         public ?string $language,
         public string $title,
         public ?string $background,
         private bool $ignoreAvoidance = false,
-    ) {}
+    ) {
+        $this->fontSizePx = $styles->fontSizePx;
+        $this->lineHeightPx = $styles->lineHeightPx;
+    }
 
     public static function read(string $html, Paper $paper): self
     {
@@ -55,7 +60,7 @@ final readonly class Flow implements IteratorAggregate
         $first = $styles->paperFor($name, 0);
         $background = $body === null ? null : ($styles->properties($body, $first, $styles->rootColor)['background-color'] ?? null);
 
-        return new self($document, $styles, $first, $name, $styles->fontSizePx,
+        return new self($document, $styles, $first, $name,
             $root?->getAttribute('lang'), $document->title, $background);
     }
 
@@ -99,7 +104,7 @@ final readonly class Flow implements IteratorAggregate
         }
 
         return new self($this->document, $this->styles, $this->paper, $this->firstPageName,
-            $this->fontSizePx, $this->language, $this->title, $this->background, ignoreAvoidance: true);
+            $this->language, $this->title, $this->background, ignoreAvoidance: true);
     }
 
     public function marginsFor(string $name, int $index): array

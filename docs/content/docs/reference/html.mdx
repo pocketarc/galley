@@ -68,6 +68,7 @@ sources:
   - tests/PdfTest.php
   - tests/PrintMediaTest.php
   - tests/RgbColorTest.php
+  - tests/RootLineHeightTest.php
   - tests/SectionBlockTest.php
   - tests/StructuralSelectorTest.php
   - tests/TextAlignTest.php
@@ -98,7 +99,7 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 
 | Element | Additional attributes | Effect |
 | --- | --- | --- |
-| `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), [`display`](/reference/html/#display), `font-size`, `page`, `print-color-adjust` and [`text-align`](/reference/html/#text-alignment). |
+| `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), [`display`](/reference/html/#display), [`font-size`](/reference/html/#root-font-size), [`line-height`](/reference/html/#root-line-height), `page`, `print-color-adjust` and [`text-align`](/reference/html/#text-alignment). |
 | `<head>` | None | Groups document metadata. |
 | `<body>` | `style` | Contains the page content. Its background covers the printable area of every page. |
 | `<title>` | None | Sets the PDF title without printing it on the page. |
@@ -232,6 +233,7 @@ The available relative units depend on where the length appears.
 | Context | `1em` and `1rem` | `1lh` and `1rlh` | Other relative units |
 | --- | --- | --- | --- |
 | Root `font-size` | 16 pixels | 20 pixels | `%` of 16 pixels |
+| Root `line-height` | Root font size | 20 pixels | `%` of the root font size |
 | Media query width or height | 16 pixels | 20 pixels | None |
 | `@page` size | Root font size | Root line height | None |
 | `@page` margins, width and height | Root font size | Root line height | `%` of the [sheet dimension](/reference/html/#page-size-and-margins) |
@@ -239,9 +241,9 @@ The available relative units depend on where the length appears.
 
 ### Line height units
 
-`1lh` equals the element's line height. `1rlh` equals the root element's line height. Galley uses one [font size](/reference/html/#root-font-size) throughout the document and does not accept the `line-height` property, so both units give the same length.
+`1lh` equals the element's line height. `1rlh` equals the root element's line height. Both units give the same length because Galley uses one [line height](/reference/html/#root-line-height) throughout the document.
 
-Galley multiplies the font size by 1.25 and rounds up to a whole pixel before applying the multiplier in the length. At `17px`, one line is 22 pixels high. A block with `min-height: 3lh` reserves 66 pixels and `padding-top: .5rlh` adds 11 pixels. At `20px`, one line is 25 pixels high, so Galley rejects `.5rlh` because it gives 12.5 pixels.
+With `line-height: normal` and a font size of `17px`, one line is 22 pixels high. A block with `min-height: 3lh` reserves 66 pixels and `padding-top: .5rlh` adds 11 pixels. At `20px`, the normal line height is 25 pixels, so Galley rejects `.5rlh` because it gives 12.5 pixels.
 
 ### Viewport units
 
@@ -262,7 +264,17 @@ In a parent 120 pixels wide on that first sheet, `width: 50%` gives 60 pixels an
 
 `font-size` applies only to `html`. It takes a positive length and defaults to `16px`. The rules `:root { font-size: 125% }` and `html { font-size: 1.25rem }` each set the text size to 20 pixels throughout the document. The inline style `<html style="font-size: 1.25em">` has the same effect.
 
-Page and block declarations use the winning root font size even if they appear earlier. For example, `:root { font-size: 1lh }` uses the initial line height of 20 pixels to set the font size. In `@page { margin: 1lh 2em }`, the top and bottom margins are then 25 pixels and the side margins are 40 pixels. In a media query, `1lh` still means 20 pixels and `2em` still means 32 pixels.
+Page and block declarations use the winning root font size even if they appear earlier. For example, `:root { font-size: 1lh }` uses the initial line height of 20 pixels to set the font size. With normal line spacing, `@page { margin: 1lh 2em }` gives 25-pixel top and bottom margins and 40-pixel side margins. In a media query, `1lh` still means 20 pixels and `2em` still means 32 pixels.
+
+## Root line height
+
+`line-height` applies only to `html`, which also matches `:root`. It sets the height of each line of body text and each [page label](/reference/html/#alignment-and-overflow). It leaves character widths unchanged.
+
+The default, `normal`, is 1.25 times the root font size, rounded up to a whole pixel. You can also give a positive number, percentage or length. Numbers and percentages multiply the root font size. At the default font size of 16 pixels, `1.5`, `150%`, `1.5em` and `24px` all give a 24-pixel line.
+
+An explicit value must resolve to a whole number of pixels from 1 through 19,200. For example, at `17px`, `line-height: 1.5` gives 25.5 pixels and Galley rejects it. A line height smaller than the font size can make the text overlap or extend beyond the sheet.
+
+In the root element's own `font-size` and `line-height`, `lh` and `rlh` use the initial 20-pixel line height. For example, `:root { font-size: 24px; line-height: 1.5lh }` sets a 30-pixel line height. With that rule, `@page { margin: 1rlh }` gives 30-pixel margins and `min-height: 3lh` reserves 90 pixels.
 
 ## Media queries
 
@@ -522,7 +534,7 @@ Galley checks the sum against [PHP's integer range](/reference/php/#exceptions) 
 
 ## Alignment and overflow
 
-Galley formats the counters on each sheet before measuring the labels in the document [font](/reference/php/#font) at the [root font size](/reference/html/#root-font-size). Each visible label needs one line. The line height is 1.25 times the font size rounded up to a whole pixel, or 20 pixels at the default size.
+Galley formats the counters on each sheet before measuring the labels in the document [font](/reference/php/#font) at the [root font size](/reference/html/#root-font-size). Each visible label needs one full [line height](/reference/html/#root-line-height), or 20 pixels with the default settings.
 
 Each corner box has the width of its side margin and the height of its top or bottom margin. For example, with `margin: 24px 36px`, each corner measures 36 by 24 pixels.
 
