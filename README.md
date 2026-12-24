@@ -8,6 +8,8 @@ Use `<main>`, `<article>`, `<section>`, `<aside>`, `<nav>`, `<header>`, `<footer
 
 Use `<h1>` through `<h6>` for headings. Galley records each heading's level in the PDF. If your PDF reader supports heading navigation, you can jump between sections. By default, Galley uses the same font, size and spacing for headings and paragraphs. To make level 2 headings navy and add space above them, use `h2 { color: navy; padding-top: 8px }`.
 
+`:heading` matches all HTML headings. `:heading(1, 2)` matches only headings at levels 1 and 2. To indent each paragraph that immediately follows a level 2 heading, use `:heading(2) + p { padding-left: 12px }`. Changing a heading's bookmark level doesn't affect which selectors it matches.
+
 Galley adds a PDF bookmark for each HTML heading with visible text. For example, `<h1>Orders</h1><h2>Returns</h2>` puts Returns under Orders in the bookmarks panel. Select a bookmark to jump to the heading's first line, even if the heading spans multiple pages. If you use CSS to change how a heading is capitalized in print, the bookmark label keeps the original capitalization.
 
 Use CSS to control PDF bookmarks for headings and paragraphs without changing the printed page or PDF structure tags. With `h2 { bookmark-state: closed }`, bookmarks for level 2 headings start collapsed when you open the PDF. Expand a bookmark in the bookmarks panel to see its children. Set `bookmark-level: none` to omit a bookmark. Use `p.total { bookmark-level: 2; bookmark-label: "Total" }` to add a level 2 bookmark labeled "Total" for each paragraph with the `total` class.
@@ -199,7 +201,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified inputs and references from Web Platform Tests (WPT) for 92 of its 132 visual comparisons.
+Proof uses unmodified inputs and references from Web Platform Tests (WPT) for 92 of its 133 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |
@@ -235,7 +237,9 @@ In the [CSS Logical Properties test](https://github.com/web-platform-tests/wpt/b
 
 The five [HTML tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) check which paragraphs Galley hides by default and when CSS can override `hidden`.
 
-For another 10 comparisons, Proof pairs WPT inputs with local references. For the remaining 30, both the inputs and references are local. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
+The PHPUnit tests check how Galley parses heading selectors in all 28 [WPT examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/parsing/parse-heading.html). They use two more WPT files to check which elements each selector matches.
+
+Another 10 comparisons use WPT inputs and local references. The remaining 31 use local inputs and references. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
 
 PHPUnit checks the positions of all 16 letters in the WPT [margin box alignment test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/alignment-001-print.html). Before rendering, PHPUnit removes two unsupported font declarations from an in-memory copy of the HTML. Galley renders the letters in its default font, Courier.
 
