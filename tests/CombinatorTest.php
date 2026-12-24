@@ -17,16 +17,25 @@ use PocketArc\Galley\Pdf;
 
 final class CombinatorTest extends TestCase
 {
-    #[TestWith(['child', ['body > p', 'div div > div p']])]
-    #[TestWith(['descendant', ['div p', 'div * p', null]])]
-    #[TestWith(['sibling', ['div + p', 'div.opener + p', 'div ~ p']])]
-    #[TestWith(['universal', ['*', 'div :first-child', 'div :first-child']])]
+    #[TestWith(['child', [['before', 'after', 'last', 'tail'], ['c']]])]
+    #[TestWith(['descendant', [['a', 'b', 'c', 'd'], ['b', 'c'], null]])]
+    #[TestWith(['sibling', [['d', 'after', 'tail'], ['after'], ['d', 'after', 'last', 'tail']]])]
+    #[TestWith(['universal', [
+        ['root', 'head', 'body', 'before', 'group', 'a', 'middle', 'b', 'deep', 'c', 'd', 'after', 'last', 'other', 'tail'],
+        ['a', 'b', 'c'],
+        ['a', 'b', 'c'],
+    ]])]
     public function testUpstreamSelectorsWithSupportedElementNames(string $file, array $expected): void
     {
         $html = file_get_contents(__DIR__.'/../proof/wpt/css/selectors/parsing/parse-'.$file.'.html');
         self::assertIsString($html);
         preg_match_all("/test_valid_selector\\('([^']+)'/", $html, $matches);
         self::assertCount(count($expected), $matches[1]);
+
+        $document = HTMLDocument::createFromString('<!doctype html><html id=root><head id=head></head><body id=body>'
+            .'<p id=before></p><div id=group class=opener><p id=a></p>'
+            .'<div id=middle><p id=b></p><div id=deep><p id=c></p></div></div><p id=d></p></div>'
+            .'<p id=after></p><p id=last></p><div id=other></div><p id=tail></p></body></html>');
 
         $tags = ['ol' => 'div', 'li' => 'div', 'math' => 'div', 'h1' => 'div', 'em' => 'p', 'h2' => 'p', 'pre' => 'p'];
         foreach ($matches[1] as $index => $input) {
@@ -37,8 +46,20 @@ final class CombinatorTest extends TestCase
                 Selector::parse($selector);
                 return;
             }
-            self::assertEquals(Selector::parse($expected[$index]), Selector::parse($selector), $input);
+            $elements = iterator_to_array(Selector::parse($selector)->elements($document));
+            self::assertSame($expected[$index], array_column($elements, 'id'), $input);
         }
+    }
+
+    #[TestWith(['div p'])]
+    #[TestWith(['p:nth-child(n)'])]
+    public function testCollectingNestedMatchesPreservesEveryElementInOrder(string $selector): void
+    {
+        $document = HTMLDocument::createFromString('<!doctype html><div><p id=a>A</p>'
+            .'<div><p id=b>B</p></div><p id=c>C</p></div>');
+        $elements = iterator_to_array(Selector::parse($selector)->elements($document));
+        self::assertSame([0, 1, 2], array_keys($elements));
+        self::assertSame(['a', 'b', 'c'], array_column($elements, 'id'));
     }
 
     #[TestWith([':root > body > .order > p', ['a', 'd', 'e']])]

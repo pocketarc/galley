@@ -53,7 +53,14 @@ final readonly class Selector
             return $document->querySelectorAll($query);
         }
 
-        return $this->descendants($document, [0 => true], []);
+        return $this->indexedMatches($document);
+    }
+
+    private function indexedMatches(HTMLDocument $document): iterable
+    {
+        foreach ($this->descendants($document, [0 => true], []) as $element) {
+            yield $element;
+        }
     }
 
     private function descendants(HTMLDocument|Element $parent, array $inherited, array $direct): iterable
