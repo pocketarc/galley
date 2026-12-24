@@ -207,7 +207,8 @@ final class Declarations
             return $color === null ? [] : ['background-color' => $color];
         }
         if ($name === 'border') {
-            $parts = preg_split('/\s+|(?=#)/', $value, flags: PREG_SPLIT_NO_EMPTY);
+            // A space-separated RGB color counts as one value in the border shorthand.
+            $parts = preg_split('/\([^()]*+\)(*SKIP)(*F)|\s+|(?=#)|(?<=\))/', $value, 4, PREG_SPLIT_NO_EMPTY);
             if (count($parts) === 2) {
                 $parts[] = Color::CURRENT;
             }

@@ -46,6 +46,7 @@ sources:
   - tests/PageNumberingTest.php
   - tests/PdfTest.php
   - tests/PrintMediaTest.php
+  - tests/RgbColorTest.php
   - tests/TextAlignTest.php
   - tests/TextColorTest.php
   - tests/TextLayoutTest.php
@@ -408,9 +409,9 @@ Galley rejects `text-align` on `<span>` or directly on `@page`. It also rejects 
 
 ## Color
 
-Text, backgrounds and solid borders accept all 148 opaque [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), hexadecimal values with 3, 4, 6 or 8 digits after `#` and the keyword `currentColor`. Names, hexadecimal digits and the keyword are case-insensitive.
+Text, backgrounds and solid borders accept all 148 opaque [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), hexadecimal values, [`rgb()` and `rgba()`](/reference/html/#rgb-functions) and the keyword `currentColor`. Color names, function names, hexadecimal digits and keywords are case-insensitive.
 
-The alpha channel must be fully opaque (`F` in `#RGBA` or `FF` in `#RRGGBBAA`). Galley expands `#RGB` and `#RGBA` by repeating each digit. For example, `RebeccaPurple`, `#639`, `#639F`, `#663399` and `#663399ff` all give the same purple.
+Hexadecimal values take 3, 4, 6 or 8 digits after `#`. The alpha channel must be fully opaque (`F` in `#RGBA` or `FF` in `#RRGGBBAA`). Galley expands `#RGB` and `#RGBA` by repeating each digit. For example, `RebeccaPurple`, `#639`, `#639F`, `#663399` and `#663399ff` all give the same purple.
 
 Text defaults to black. After the [cascade](/reference/html/#css-rules), an element inherits its parent's text color if no `color` declaration applies or if `color: currentColor` wins. On `html`, both cases give black. Changing the text color leaves sheet dimensions, margins, line wrapping and page breaks unchanged.
 
@@ -428,6 +429,19 @@ For backgrounds and borders, `currentColor` uses the final text color of the sam
 `background` and `background-color` count as one property in the cascade.
 
 When a block spans pages, its background and side borders continue on each page. The top border appears only at the start of the block and the bottom border only at the end. Each line must fit on a page with any borders that accompany it.
+
+### RGB functions
+
+`rgb()` and `rgba()` accept the same arguments. The first three channels give red, green and blue, in that order. Both functions accept an optional alpha channel.
+
+| Separator | Color channels | Alpha | Example |
+| --- | --- | --- | --- |
+| Spaces | Any mix of numbers, percentages and `none`. Each `none` contributes zero. | After a slash | `rgb(0 50% none / 1)` |
+| Commas | Three numbers or three percentages | After the third comma | `rgba(0, 128, 0, 100%)` |
+
+Numbers and percentages can include a sign, a decimal fraction and an exponent, as in `+1.28e2`. Galley limits each color channel to the range 0–255 or 0%–100%, then rounds to the nearest integer on the 0–255 scale. Halfway values round up. In the first example, `50%` gives 127.5, which rounds to 128. Both examples give `#008000`.
+
+Omitting alpha gives full opacity. An explicit alpha must be a number of at least `1` or a percentage of at least `100%`. Higher values give full opacity. Galley rejects lower values and `none` as alpha. The alpha unit is independent of the three color channels.
 
 ## Document metadata
 
@@ -447,7 +461,7 @@ Examples of unsupported input include `<img>`, `<table>`, `<p hidden>`, `<p alig
 
 Galley checks the syntax of every query, selector and declaration, including those in inactive groups such as `@media screen`. An unsupported declaration is an error even if its selector matches nothing or another declaration overrides it. Galley also checks property support on every matching element, so `body { border: 1px solid red }` fails even inside an inactive group.
 
-Galley rejects color functions such as `rgb()` and transparency in any form, including `transparent`, `#639E` and `#663399FE`. The same limits apply in `@page` and its margin boxes. A rule such as `.word { color: red }` fails if it matches a `<span>`.
+Galley rejects transparent and partially transparent colors, including `transparent`, `#639E`, `#663399FE` and `rgb(0 0 0 / 50%)`. It also rejects `calc()` in color channels and color functions other than `rgb()` and `rgba()`, such as `hsl()`. The same limits apply in `@page` and its margin boxes. A rule such as `.word { color: red }` fails if it matches a `<span>`.
 
 Galley rejects the page names `initial`, `inherit`, `unset`, `revert`, `revert-layer` and `default` regardless of case. Quoted names, names starting with a digit and lists such as `page: Report, Notes` are invalid. The `page` property is invalid inside an `@page` rule.
 
