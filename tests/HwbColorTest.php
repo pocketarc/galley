@@ -67,6 +67,29 @@ final class HwbColorTest extends TestCase
         }
     }
 
+    public function testDenseDecimalsAtThePrecisionLimit(): void
+    {
+        $digits = str_repeat('0', 14).str_repeat('7', 1008);
+        self::assertSame('cc8033', Color::parse("hwb(30.$digits 20.$digits 20)"));
+        self::assertSame('7fcc33', Color::parse("hwb(90.{$digits}deg 20 20.$digits%)"));
+        self::assertSame('cc8033', Color::parse("hwb(0030.{$digits}00deg 2.0{$digits}e1% 20)"));
+
+        self::assertNull(Color::parse("hwb(30.{$digits}1 20.$digits 20)"));
+        self::assertNull(Color::parse("hwb(30.$digits 20.{$digits}1% 20)"));
+        self::assertNull(Color::parse("hwb(none 0 2.0{$digits}1e1)"));
+        self::assertNull(Color::parse("hwb(30.{$digits}1 100 100)"));
+
+        $dense = str_repeat('0', 14).str_repeat('7', 6000);
+        self::assertNull(Color::parse("hwb(30.$dense 20.$dense 20)"));
+    }
+
+    public function testPaddingWithZerosDoesNotChangeHwbPrecision(): void
+    {
+        $zeros = str_repeat('0', 6000);
+        self::assertSame('cc8033', Color::parse("hwb(30.{$zeros} 20.{$zeros} 20)"));
+        self::assertSame('ff7f00', Color::parse("hwb(30 .{$zeros}1 .{$zeros}2)"));
+    }
+
     public function testNegativeExponentsAtTheIndexLimit(): void
     {
         $limit = intdiv(PHP_INT_MAX, 2);

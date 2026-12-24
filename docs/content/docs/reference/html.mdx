@@ -840,6 +840,8 @@ When whiteness and blackness total at least 100%, the hue has no effect. Each sR
 
 Near a rounding boundary, Galley compares the decimal values of all three channels. For example, `hwb(30 0 0)` gives `#ff8000`. In `hwb(30 1e-500 1e-400)`, the extra black outweighs the extra white. The green channel falls just below 50%, so the result is `#ff7f00`. Radian angles use floating-point precision.
 
+Hue, whiteness and blackness each accept up to 1,024 significant digits. Galley counts from the first nonzero digit through the last, ignoring the decimal point and the exponent. For example, `+002.0500e1` counts as three digits and means `20.5`. This limit bounds the work needed to multiply the hue and mixture values near a rounding boundary. Galley rejects a value over the limit, even when the hue has no effect on the result.
+
 Galley rejects a hue, whiteness or blackness value that PHP converts to positive or negative infinity. A negative exponent in any of these three channels must have a magnitude of at most `intdiv(PHP_INT_MAX, 2)` so Galley can track the decimal positions of the digits.
 
 ### sRGB coordinates

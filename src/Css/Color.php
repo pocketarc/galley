@@ -8,6 +8,10 @@ final class Color
 {
     private const array HUE_OFFSETS = [0, 240, 120];
 
+    // Near a rounding boundary, Galley may need to multiply each group of hue
+    // digits by every group of digits in whiteness and blackness.
+    private const int MAX_HWB_DIGITS = 1024;
+
     public const string BLACK = '000000';
     public const string CURRENT = 'currentcolor';
 
@@ -121,14 +125,7 @@ final class Color
 
         $values = [];
         foreach ($channels as $index => $channel) {
-            // Each digit index in the product must fit in an integer even
-            // after counting both components' fractional digits.
-            if ($model === 'hwb' && preg_match('/e-(\d+)/', $channel, $exponent)
-                && $exponent[1] > intdiv(PHP_INT_MAX, 2)) {
-                return null;
-            }
-            $kind = $model !== 'srgb' && $index === 0 ? 'hue' : $model;
-            $value = self::coordinate($channel, $kind, $legacy);
+            $value = self::coordinate($channel, $model, $index, $legacy);
             if ($value === null) {
                 return null;
             }
@@ -190,7 +187,17 @@ final class Color
         return $hex;
     }
 
-    private static function coordinate(string $value, string $kind, bool $legacy): ?float
+    private static function hwbNumberFits(string $number): bool
+    {
+        [$mantissa, $exponent] = array_pad(explode('e', $number, 2), 2, '0');
+        $digits = trim(str_replace('.', '', ltrim($mantissa, '+-')), '0');
+
+        // Each digit index in the product must fit in an integer even
+        // after counting both components' fractional digits.
+        return strlen($digits) <= self::MAX_HWB_DIGITS && $exponent >= -intdiv(PHP_INT_MAX, 2);
+    }
+
+    private static function coordinate(string $value, string $model, int $index, bool $legacy): ?float
     {
         if (!$legacy && $value === 'none') {
             return 0;
@@ -199,16 +206,16 @@ final class Color
             return null;
         }
         $number = floatval($parts[1]);
-        if (!is_finite($number)) {
+        if (!is_finite($number) || ($model === 'hwb' && !self::hwbNumberFits($parts[1]))) {
             return null;
         }
         $unit = $parts[2] ?? '';
-        if ($kind !== 'hue') {
+        if ($model === 'srgb' || $index !== 0) {
             if ($unit !== '%' && ($legacy || $unit !== '')) {
                 return null;
             }
 
-            return $kind === 'srgb' && $unit === '%' ? $number / 100 : $number;
+            return $model === 'srgb' && $unit === '%' ? $number / 100 : $number;
         }
         if ($unit === '%') {
             return null;

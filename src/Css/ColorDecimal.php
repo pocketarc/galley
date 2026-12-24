@@ -145,6 +145,7 @@ final class ColorDecimal
             return new self([0]);
         }
         $point = strlen($digits) - strlen($fraction);
+        $digits = rtrim($digits, '0');
         $point = $places === null
             ? $point + intval($exponent)
             : intval(max(-324, min(309, $point + floatval($exponent))));
