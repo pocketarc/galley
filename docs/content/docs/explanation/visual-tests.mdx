@@ -68,6 +68,8 @@ sources:
   - proof/fixtures/text-color-ref.html
   - proof/fixtures/text-indent-print.html
   - proof/fixtures/text-indent-ref.html
+  - proof/fixtures/text-spacing-print.html
+  - proof/fixtures/text-spacing-ref.html
   - proof/fixtures/text-transform-print.html
   - proof/fixtures/text-transform-ref.html
   - proof/fixtures/two-pages-ref.html
@@ -244,6 +246,8 @@ sources:
   - proof/wpt/css/css-sizing/parsing/min-width-invalid.html
   - proof/wpt/css/css-sizing/parsing/min-width-valid.html
   - proof/wpt/css/css-syntax/anb-parsing.html
+  - proof/wpt/css/css-text/parsing/letter-spacing-invalid.html
+  - proof/wpt/css/css-text/parsing/letter-spacing-valid.html
   - proof/wpt/css/css-text/parsing/text-align-all-invalid.html
   - proof/wpt/css/css-text/parsing/text-align-all-valid.html
   - proof/wpt/css/css-text/parsing/text-align-invalid.html
@@ -260,6 +264,8 @@ sources:
   - proof/wpt/css/css-text/parsing/white-space-collapse-valid.html
   - proof/wpt/css/css-text/parsing/white-space-invalid.html
   - proof/wpt/css/css-text/parsing/white-space-valid.html
+  - proof/wpt/css/css-text/parsing/word-spacing-invalid.html
+  - proof/wpt/css/css-text/parsing/word-spacing-valid.html
   - proof/wpt/css/css-text/text-align/text-align-006.html
   - proof/wpt/css/css-text/text-align/text-align-006-ref.html
   - proof/wpt/css/css-text/text-indent/text-indent-each-line-after-block-level-box.html
@@ -435,6 +441,7 @@ sources:
   - tests/TextIndentTest.php
   - tests/TextJustifyTest.php
   - tests/TextLayoutTest.php
+  - tests/TextSpacingTest.php
   - tests/TextTransformTest.php
   - tests/PdfTest.php
   - tests/PrintMediaTest.php
@@ -537,6 +544,14 @@ On the second line, `X` has no neighbor. With `text-align: justify-all`, Galley 
 Separately, `JustificationTest.php` reads 38 examples from the [CSS Text parsing tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing). It checks the positions and word spacing of two lines for each of the 23 valid declarations. It also checks that Galley rejects all 15 invalid declarations even in a stylesheet for screens.
 
 `TextJustifyTest.php` reads seven more examples from the same directory. It checks where Galley places the letters in `A B` for each of the four valid methods and verifies that Galley rejects the three invalid values.
+
+## Why the three letters fill the line
+
+The heading in `text-spacing-print.html` prints `A B C` in 20-pixel Courier. The five characters take 60 pixels. [Letter spacing](/reference/html/#letter-and-word-spacing) adds 5 pixels to each of four gaps. Word spacing adds 20 pixels to each of the two spaces. That fills the 120-pixel line, with `B` exactly in the center. The reference places each letter in a separate page margin box.
+
+The next line tests negative spacing. The three characters in `A B` take 36 pixels before Galley removes 4 pixels from each gap. The reference justifies `AB` across 28 pixels and sets a 46-pixel left margin. The last line uses only word spacing to push `17` to the right edge of the sheet's printable area. Two bottom margin boxes put `Order` and `17` at opposite ends of the reference line.
+
+`TextSpacingTest.php` also checks 25 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing). For each property it measures the start of a right-aligned line with `normal`, zero, a positive length and a negative length. The other ten valid examples use percentages or `calc()`, which Galley rejects along with all seven invalid examples.
 
 ## Why the same word prints with different capitals
 
@@ -752,7 +767,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 140 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 141 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining 37 comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

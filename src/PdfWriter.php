@@ -401,20 +401,21 @@ final class PdfWriter
         $text = $line->text;
         $original = $line->original;
         $space = $line->spaceAfter ? ' ' : '';
+        // PDF word and character spacing persist across line breaks and would affect
+        // the extra space used for text extraction.
         $suffix = '';
-        if ($line->letterSpacingPx > 0) {
-            // Tc advances the cursor after each glyph. Leaving it set for the
-            // last glyph would add a gap before the space used for text extraction.
+        if ($line->wordSpacingPx !== 0.0) {
+            $stream .= sprintf('%.6F Tw ', $line->wordSpacingPx * self::POINTS_PER_PX);
+            $suffix = "0 Tw\n";
+        }
+        if ($line->letterSpacingPx !== 0.0) {
             $stream .= sprintf('%.6F Tc ', $line->letterSpacingPx * self::POINTS_PER_PX);
-            $suffix = "0 Tc\n".self::showText(substr($text, -1).$space,
+            $suffix .= "0 Tc\n".self::showText(substr($text, -1).$space,
                 $original === null ? null : substr($original, -1).$space, $line->fontSizePx);
             $text = substr($text, 0, -1);
             $original = $original === null ? null : substr($original, 0, -1);
-        } elseif ($line->wordSpacingPx > 0) {
-            // PDF word spacing persists across lines, so reset it before
-            // the trailing space Galley keeps for text extraction.
-            $stream .= sprintf('%.6F Tw ', $line->wordSpacingPx * self::POINTS_PER_PX);
-            $suffix = "0 Tw\n".($line->spaceAfter ? "<20> Tj\n" : '');
+        } elseif ($suffix !== '') {
+            $suffix .= $line->spaceAfter ? "<20> Tj\n" : '';
         } else {
             $text .= $space;
             if ($original !== null) {

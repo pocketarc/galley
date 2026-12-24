@@ -92,13 +92,18 @@ final class Declarations
         return [$top, $right, $bottom, $left];
     }
 
+    private static function signedLength(string $name, string $value, bool $viewport): array
+    {
+        $signed = str_starts_with($value, '-') || str_starts_with($value, '+');
+        $length = Length::parse($signed ? substr($value, 1) : $value, viewport: $viewport);
+
+        return $length === null ? [] : [$name => [$length, str_starts_with($value, '-') ? -1 : 1]];
+    }
+
     private static function page(string $name, string $value): array
     {
         if ($name === 'outline-offset') {
-            $signed = str_starts_with($value, '-') || str_starts_with($value, '+');
-            $length = Length::parse($signed ? substr($value, 1) : $value);
-
-            return $length === null ? [] : [$name => [$length, str_starts_with($value, '-') ? -1 : 1]];
+            return self::signedLength($name, $value, viewport: false);
         }
         if ($name === 'outline' || str_starts_with($name, 'outline-')) {
             return self::borderOrOutline($name, $value, viewport: false);
@@ -275,6 +280,9 @@ final class Declarations
                 'preserve-breaks' => [$name => true],
                 default => [],
             };
+        }
+        if ($name === 'letter-spacing' || $name === 'word-spacing') {
+            return $value === 'normal' ? [$name => []] : self::signedLength($name, $value, viewport: true);
         }
         if ($name === 'text-indent') {
             $indent = TextIndent::parse($value);

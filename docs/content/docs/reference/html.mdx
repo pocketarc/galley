@@ -108,6 +108,7 @@ sources:
   - tests/TextIndentTest.php
   - tests/TextJustifyTest.php
   - tests/TextLayoutTest.php
+  - tests/TextSpacingTest.php
   - tests/TextTransformTest.php
   - tests/VariablePageHeightTest.php
   - tests/VerticalPaddingTest.php
@@ -190,7 +191,7 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 
 | Element | Additional attributes | Effect |
 | --- | --- | --- |
-| `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`display`](/reference/html/#display), [`font-size`](/reference/html/#root-font-size), [`line-height`](/reference/html/#root-line-height), `page`, `print-color-adjust`, [`text-transform`](/reference/html/#letter-case), the [white space properties](/reference/html/#white-space) and the [text alignment properties](/reference/html/#text-alignment). |
+| `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`display`](/reference/html/#display), [`font-size`](/reference/html/#root-font-size), [`line-height`](/reference/html/#root-line-height), `page`, `print-color-adjust`, [`text-transform`](/reference/html/#letter-case), [letter and word spacing](/reference/html/#letter-and-word-spacing), [text indentation](/reference/html/#text-indentation), the [white space properties](/reference/html/#white-space) and the [text alignment properties](/reference/html/#text-alignment). |
 | `<head>` | None | Groups document metadata. |
 | `<body>` | [`lang`](/reference/html/#block-languages), `style` | Contains the page content. Its background covers the area inside the page margins, including any page padding. |
 | `<title>` | None | Sets the PDF title without printing it on the page. |
@@ -519,7 +520,7 @@ The list can contain [combinators](/reference/html/#combinators) and other filte
 
 ## Lengths
 
-Lengths take an integer or decimal followed immediately by a unit. Only zero can omit the unit. Each length must resolve to a whole number of CSS pixels from 0 through 19,200 (`200in`). [`outline-offset`](/reference/html/#page-outlines) and [`text-indent`](/reference/html/#text-indentation) accept a leading `+` or `-` and can go as low as `-19200px`.
+Lengths take an integer or decimal followed immediately by a unit. Only zero can omit the unit. Lengths must resolve to whole CSS pixels. The usual range is 0 through 19,200 (`200in`). [`outline-offset`](/reference/html/#page-outlines) and [`text-indent`](/reference/html/#text-indentation) accept a leading `+` or `-` and can go as low as `-19200px`. [Letter and word spacing](/reference/html/#letter-and-word-spacing) also accept signs. The lower limits depend on the font.
 
 Galley accepts all seven absolute units wherever a length is allowed. Unit names are case-insensitive. At 96 CSS pixels per inch, `1in`, `2.54cm`, `25.4mm`, `101.6Q`, `72pt` and `6pc` all equal `96px`.
 
@@ -536,6 +537,7 @@ The available relative units depend on where the length appears. Galley measures
 | `@page` margins, padding, width and height | Root font size | Root line height | `%` of the [sheet dimension](/reference/html/#page-size-and-margins) |
 | Block dimensions, spacing and borders | Root font size | Root line height | [Viewport units](/reference/html/#viewport-units) use the first sheet's printable area. [Widths and their limits](/reference/html/#width-limits) and [horizontal margins and padding](/reference/html/#block-margins-and-padding) accept `%` of the parent's content width on the current sheet. |
 | [Text indentation](/reference/html/#text-indentation) | Root font size | Root line height | Viewport units use the first sheet's printable area. Percentages use the block's own content width on the current sheet. |
+| [Letter and word spacing](/reference/html/#letter-and-word-spacing) | Root font size | Root line height | Viewport units use the first sheet's printable area. |
 
 ### Character width units
 
@@ -1078,6 +1080,31 @@ In Courier, `Order 17` starts at the left edge. The next two lines, `paid in` an
 Percentages use the block's own content width on the current sheet. For a 120-pixel border box with 10 pixels of padding on each side and no border, `text-indent: 50%` gives 50 pixels. Each child resolves an inherited percentage against its own content width.
 
 Galley subtracts the indent before wrapping and [aligning](/reference/html/#text-alignment) the line. With `text-align: end`, the right edge stays fixed. A negative indent can move text into the block's left margin or padding. For example, `margin-left: 24px; text-indent: -24px` puts the first line at the parent's left edge and indents the rest by 24 pixels. Galley rejects an indent if the next character can't fit or the aligned text would start outside the printable area.
+
+## Letter and word spacing
+
+Use `letter-spacing` and `word-spacing` on `html`, `body` or a [content block](/reference/html/#content-blocks). Each accepts `normal` (the default) or one signed [length](/reference/html/#lengths). Child blocks inherit each value independently. Use `normal` to reset either adjustment to zero.
+
+| Property | Where Galley adds the length |
+| --- | --- |
+| `letter-spacing` | Between adjacent characters on the same line, including the gaps on either side of a space |
+| `word-spacing` | Once per space between words after [white space collapses](/reference/html/#white-space) |
+
+```html
+<style>
+  html { font-size: 20px }
+  p { width: 44px; letter-spacing: 2px; word-spacing: 4px }
+</style>
+<p>A B C</p>
+```
+
+In Courier, the three characters in `A B` take 36 pixels. The two gaps add 4 pixels and the space gains another 4. The result fills exactly 44 pixels. The `C` wraps onto the next line. Galley adds no spacing at either edge of a line. [Justification](/reference/html/#text-alignment) distributes any space left after these adjustments.
+
+A `span` boundary or an unused [`<wbr>`](/reference/html/#optional-line-breaks) leaves the spacing between adjacent letters unchanged. Galley rejects these properties on inline elements, in `@page` and in margin boxes. It also rejects percentages and `calc()`.
+
+Negative values tighten the text. Adding `letter-spacing` to the narrowest character in the font must leave a positive width. Adding both adjustments to the width of a space must leave zero or more pixels. At a font size of 20 pixels, `letter-spacing: -4px` works in Courier. In Times-Roman the narrowest character measures 3.6 pixels, so the smallest accepted value is `-3px`.
+
+In 20-pixel Courier, `word-spacing: -12px` with normal letter spacing closes the gap between words. The PDF still contains the space character. Some PDF readers infer word boundaries from the distance between letters, so copying tightly spaced text can join words.
 
 ## Text alignment
 

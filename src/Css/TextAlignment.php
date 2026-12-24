@@ -11,6 +11,8 @@ final readonly class TextAlignment
         private TextAlign $last = TextAlign::Auto,
         private string $method = 'auto',
         public ?TextIndent $indent = null,
+        public array $wordSpacing = [],
+        public array $letterSpacing = [],
     ) {}
 
     public function forChild(array $style): self
@@ -19,9 +21,12 @@ final readonly class TextAlignment
         $last = $style['text-align-last'] ?? $this->last;
         $method = $style['text-justify'] ?? $this->method;
         $indent = $style['text-indent'] ?? $this->indent;
+        $word = $style['word-spacing'] ?? $this->wordSpacing;
+        $letter = $style['letter-spacing'] ?? $this->letterSpacing;
 
         return $all === $this->all && $last === $this->last && $method === $this->method && $indent === $this->indent
-            ? $this : new self($all, $last, $method, $indent);
+            && $word === $this->wordSpacing && $letter === $this->letterSpacing
+            ? $this : new self($all, $last, $method, $indent, $word, $letter);
     }
 
     public function offsets(string $line, int|float $free, bool $wraps): array

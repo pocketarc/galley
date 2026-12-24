@@ -86,6 +86,8 @@ final class Stylesheet
             isset($style['text-align-last']) ? ($style['text-align-last'][1] ?? TextAlign::Left) : TextAlign::Auto,
             $style['text-justify'][1] ?? 'auto',
             $style['text-indent'][1] ?? null,
+            $style['word-spacing'][1] ?? [],
+            $style['letter-spacing'][1] ?? [],
         );
     }
 
@@ -591,7 +593,8 @@ final class Stylesheet
                 'display' => $display !== null && ($value === 'none' || $value === $display),
                 'writing-mode', 'direction', 'white-space-collapse', 'text-transform' => $display !== null,
                 'bookmark-level', 'bookmark-label', 'bookmark-state' => TextRole::tryFrom($tag) !== null,
-                'page', 'color', 'text-align-all', 'text-align-last', 'text-justify', 'text-indent' => $display === 'block',
+                'page', 'color', 'text-align-all', 'text-align-last', 'text-justify', 'text-indent',
+                'letter-spacing', 'word-spacing' => $display === 'block',
                 'print-color-adjust', 'font-size', 'line-height' => $tag === 'html',
                 default => $display === 'block' && $tag !== 'html',
             };
