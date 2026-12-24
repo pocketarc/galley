@@ -93,7 +93,7 @@ final class Markup
                 throw new InvalidArgumentException("Duplicate HTML attribute: {$name}.");
             }
             if (!in_array($name, self::ATTRIBUTES[$tag], true)
-                && !in_array($name, ['id', 'class', 'title'], true) && !str_starts_with($name, 'data-')) {
+                && !in_array($name, ['id', 'class', 'title', 'hidden'], true) && !str_starts_with($name, 'data-')) {
                 throw new InvalidArgumentException("Unsupported HTML attribute: {$name} on <{$tag}>.");
             }
             $seen[$name] = true;

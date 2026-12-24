@@ -50,6 +50,7 @@ sources:
   - tests/DisplayTest.php
   - tests/FirstPageTest.php
   - tests/FunctionalColorParsingTest.php
+  - tests/HiddenAttributeTest.php
   - tests/HslColorTest.php
   - tests/MarginBoxCssTest.php
   - tests/MarginBoxTest.php
@@ -85,7 +86,7 @@ A document can have up to 8,191 pages. Each page can contain up to 8,191 paragra
 
 ## Elements and attributes
 
-Every supported element also accepts `id`, `class`, `title` and `data-*`. The `title` attribute does not set the PDF title. Galley accepts `<!doctype html>` and ordinary HTML comments.
+Every supported element also accepts `id`, `class`, `title`, `data-*` and [`hidden`](/reference/html/#display). The `title` attribute does not set the PDF title. Galley accepts `<!doctype html>` and ordinary HTML comments.
 
 An [attribute selector](/reference/html/#attribute-selectors) can match a supported attribute only if its name is an unescaped ASCII identifier. For example, Galley accepts `data-order.id` and `data-order:id` in HTML but rejects both names in selectors, even if you escape the punctuation. Use `data-order-id` to match the attribute with `[data-order-id]`.
 
@@ -166,7 +167,7 @@ To hide the direct child elements of `body`, use `body > * { display: none }` if
 
 ### Sibling positions
 
-Positions start at 1 under each parent in the parsed HTML. Text and comments take no position. Empty elements and elements hidden by [`display: none`](/reference/html/#display) still count. A page break preserves the count.
+Positions start at 1 under each parent in the parsed HTML. Text and comments take no position. Empty elements and elements hidden by [`hidden` or `display: none`](/reference/html/#display) still count. A page break preserves the count.
 
 | Position | Count all child elements | Count only elements of the same type |
 | --- | --- | --- |
@@ -223,28 +224,31 @@ Galley tests the full [Paper](/reference/php/#paper) passed to `Pdf::html()`, in
 
 `display: none` hides an element and all its descendants. They take up no space, force no breaks and add no paragraph tags to the PDF. A hidden block's `page` value cannot select the first sheet or change the dimensions used for `vw` and `vh`.
 
-| Elements | Default | Other accepted values |
+The HTML `hidden` attribute sets the default display to `none`. The forms `hidden`, `hidden=""` and `hidden="hidden"` all hide the element. Unrecognized values such as `hidden="false"` also hide it. Remove the attribute to restore the usual default.
+
+Galley rejects `hidden="until-found"` in any combination of uppercase and lowercase letters. That [HTML state](https://html.spec.whatwg.org/multipage/interaction.html#the-hidden-attribute) keeps a box in the layout even when its contents are hidden.
+
+| Elements | Default without `hidden` | Other accepted values |
 | --- | --- | --- |
 | `html`, `body`, `div`, `p` | `block` | `none`, `flow`, `block flow`, `flow block` |
 | `span`, `br` | `inline` | `none`, `inline flow`, `flow inline` |
 
-The values containing `flow` have the same effect as the default in their row. A rule can restore an element's default display only if all its ancestors are visible.
+The values containing `flow` have the same effect as the normal display in their row. Any winning `display` declaration overrides the HTML default. Even `p { display: block }` makes a paragraph with `hidden` visible if all its ancestors are visible.
 
 ```html
 <style>
-  .receipt { display: none }
   @media print {
     .note { display: none }
     .receipt { display: block }
   }
 </style>
 <p>Order <span class="note">number </span>17</p>
-<p class="receipt">Total 42</p>
+<p class="receipt" hidden>Total 42</p>
 ```
 
-The PDF shows `Order 17` and `Total 42` on separate lines. The space before `17` comes from the space after `Order`. Hiding a span or a line break inserts no space.
+The print rule restores the receipt, so the PDF shows `Order 17` and `Total 42` on separate lines. The space before `17` comes from the space after `Order`. Hiding a span or a line break inserts no space.
 
-Galley still checks the markup and CSS inside hidden elements. A nested `<style>` can affect visible content. The [printable ASCII limit](/reference/html/#text) applies only to text that reaches layout. Hiding `html` or `body` leaves one sheet with no body content. The PDF keeps its title, language and any applicable page margin labels.
+Galley still checks the markup and CSS inside hidden elements. A `<style>` element supplies its rules even when it or an ancestor has `hidden`. The [printable ASCII limit](/reference/html/#text) applies only to text that reaches layout. Hiding `html` or `body` leaves one sheet with no body content. The PDF keeps its title, language and any applicable page margin labels.
 
 ## Named pages
 
@@ -662,7 +666,7 @@ Missing or empty `lang` omits the PDF language. Galley accepts a primary tag of 
 
 `Pdf::html()` throws `InvalidArgumentException` for unsupported elements, duplicate or unsupported attributes, unsupported styles, invalid dimensions, invalid document languages and unsupported page text. It also throws this exception if the document exceeds the [page or paragraph limits](/reference/html/#text) or either [metadata limit](/reference/html/#document-metadata).
 
-Examples of unsupported input include `<img>`, `<table>`, `<p hidden>`, `<p align="right">`, `<p style="display: inline">` and `<style>p { display: grid }</style>`. Galley checks the original markup before parsing so that even a stray `<td>` cannot disappear silently.
+Examples of unsupported input include `<img>`, `<table>`, `<p hidden="until-found">`, `<p align="right">`, `<p style="display: inline">` and `<style>p { display: grid }</style>`. Galley checks the original markup before parsing so that even a stray `<td>` cannot disappear silently.
 
 Galley checks the syntax of every query, selector and declaration, including those in inactive groups such as `@media screen`. An unsupported declaration is an error even if its selector matches nothing or another declaration overrides it. Galley also checks property support on every matching element, so `body { border: 1px solid red }` fails even inside an inactive group.
 

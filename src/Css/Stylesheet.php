@@ -39,10 +39,15 @@ final class Stylesheet
     private array $pageRules = [];
     private array $papers = [];
     private SplObjectStorage $styles;
-    private bool $mayHideElements = false;
+    private bool $mayHideElements;
 
     public function __construct(private readonly HTMLDocument $document, private readonly Paper $defaults)
     {
+        $this->mayHideElements = $document->querySelector('[hidden]') !== null;
+        if ($this->mayHideElements && $document->querySelector('[hidden="until-found" i]') !== null) {
+            throw new InvalidArgumentException('Unsupported HTML attribute value: hidden="until-found".');
+        }
+
         $this->styles = new SplObjectStorage();
         foreach ($document->querySelectorAll('style') as $style) {
             $media = Tokenizer::prepare($style->getAttribute('media') ?? '');
@@ -76,7 +81,14 @@ final class Stylesheet
 
     public function hidesSubtree(Element $element): bool
     {
-        return $this->mayHideElements && ($this->styles[$element]['display'][1] ?? null) === 'none';
+        if (!$this->mayHideElements) {
+            return false;
+        }
+
+        // Authors must be able to override [hidden] with a type selector alone.
+        $display = $this->styles[$element]['display'][1] ?? null;
+
+        return $display === 'none' || ($display === null && $element->hasAttribute('hidden'));
     }
 
     private function layoutStyles(): iterable
