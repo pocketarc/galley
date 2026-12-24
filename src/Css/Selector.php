@@ -8,6 +8,7 @@ use Dom\Element;
 use Dom\HTMLDocument;
 use InvalidArgumentException;
 use LogicException;
+use PocketArc\Galley\Html\Language;
 use SplObjectStorage;
 
 final readonly class Selector
@@ -19,6 +20,7 @@ final readonly class Selector
         public array $specificity,
         private array $filters = [],
         private array $relations = [],
+        private array $languages = [],
     ) {}
 
     public static function parse(string $selector): self
@@ -86,9 +88,23 @@ final readonly class Selector
             }
             $anchors[$prefix] = $set;
         }
-        foreach ($this->descendants($document, [0 => true], [], $members, $anchors) as $element) {
+        $unknown = $this->languagePrefixes('');
+        foreach ($this->descendants($document, [0 => true], [], $members, $anchors, $unknown) as $element) {
             yield $element;
         }
+    }
+
+    private function languagePrefixes(string $tag): array
+    {
+        $subtags = Language::subtags($tag);
+        $matches = [];
+        foreach ($this->languages as $prefix => $selector) {
+            if ($subtags !== null && $selector->matches($subtags)) {
+                $matches[$prefix] = true;
+            }
+        }
+
+        return $matches;
     }
 
     private function descendants(
@@ -97,6 +113,7 @@ final readonly class Selector
         array $direct,
         array $members,
         array $anchors,
+        array $parentLanguage,
     ): iterable {
         $total = 0;
         $totals = [];
@@ -121,8 +138,14 @@ final readonly class Selector
             $tag = $child->localName;
             $indices[$tag] = ($indices[$tag] ?? 0) + 1;
 
+            // The same ranges match until a descendant changes or clears the inherited language.
+            $language = $parentLanguage;
+            if ($this->languages !== [] && ($lang = $child->getAttribute('lang')) !== null) {
+                $language = $this->languagePrefixes($lang);
+            }
+
             // Only one ancestor or sibling needs to match the full selector prefix.
-            $candidates = $inherited + $direct + $following + $adjacent;
+            $candidates = $inherited + $direct + $following + $adjacent + $language;
             foreach ($anchors as $prefix => $set) {
                 if (isset($set[$child])) {
                     $candidates[$prefix] = true;
@@ -160,7 +183,7 @@ final readonly class Selector
                 }
             }
             if ($child->firstElementChild !== null) {
-                yield from $this->descendants($child, $below, $children, $members, $anchors);
+                yield from $this->descendants($child, $below, $children, $members, $anchors, $language);
             }
         }
     }

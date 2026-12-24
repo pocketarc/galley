@@ -9,6 +9,7 @@ sources:
   - src/Css/AnPlusB.php
   - src/Css/AttributeSelector.php
   - src/Css/CompoundSelector.php
+  - src/Css/LanguageSelector.php
   - src/Css/RelativeSelector.php
   - src/Css/Selector.php
   - src/Css/SelectorParser.php
@@ -73,6 +74,7 @@ sources:
   - tests/JustificationTest.php
   - tests/LineHeightUnitTest.php
   - tests/LogicalBoxTest.php
+  - tests/LanguageSelectorTest.php
   - tests/LogicalSelectorTest.php
   - tests/LogicalSelectorWptTest.php
   - tests/MarginBoxCssTest.php
@@ -397,6 +399,37 @@ Attribute names and unquoted values use unescaped ASCII identifiers. Start with 
 `[title=""]` matches an empty title. A missing attribute never matches. An empty search value never matches with `~=`, `^=`, `$=` or `*=`. A search value containing ASCII whitespace never matches with `~=`.
 
 Galley's HTML attributes have no namespace, so `[title]`, `[|title]` and `[*|title]` match the same elements. Galley rejects named namespace prefixes.
+
+### Language selectors
+
+Use `p:lang(fr)` to select paragraphs whose [language](/reference/html/#block-languages) is French. The paragraph can inherit its language. The attribute selector `p[lang|=fr]` checks only the paragraph's own `lang` attribute.
+
+```html
+<html lang="en">
+<style>
+  p:lang(fr-CA, nl) { color: navy }
+  p:lang("") { color: green }
+</style>
+<section lang="fr-Latn-CA">
+  <p>Bonjour</p>
+  <p lang="">Ink</p>
+</section>
+<p>Books</p>
+</html>
+```
+
+`Bonjour` prints in navy. The range `fr-CA` can skip the script subtag `Latn`. The second paragraph clears its language, so `Ink` prints in green. The last paragraph inherits English and prints in black.
+
+| Selector | Matching languages |
+| --- | --- |
+| `p:lang(fr, nl)` | French or Dutch, including regional varieties |
+| `p:lang("*-CA")` | Any language with a matching `CA` subtag, such as `en-CA` or `fr-Latn-CA` |
+| `p:lang("*")` | Any nonempty language tag, including `und` |
+| `p:lang("")` | No language declaration or a language cleared with `lang=""` |
+
+Each `:lang()` adds one pseudo-class to specificity, regardless of the number of ranges. Use a comma-separated list of ASCII identifiers or quoted strings. Quote wildcards or escape them as in `p:lang(\*-CA)`. A bare `*`, a missing argument or an unquoted number invalidates the list. Qualify the selector with an element such as `p` when the document language could also match `head`, which accepts no styles.
+
+Galley compares the supplied subtags in order, ignoring ASCII case. Under [RFC 4647 extended filtering](https://www.rfc-editor.org/rfc/rfc4647#section-3.3.2), a range can't skip a single-character subtag. For example, `fr-CA` skips `Latn` in `fr-Latn-CA` but stops at `x` in `fr-x-CA`. Use `fr-x-CA` to match the latter. Galley doesn't look up aliases in the language subtag registry or convert extended language tags to their preferred forms.
 
 ### Combinators
 
