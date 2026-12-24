@@ -401,10 +401,11 @@ final class TextLayout
             if ($row->line === null) {
                 continue;
             }
-            $columns = $sheetColumns;
+            $breaker = $row->breaker ?? $this->breaker;
+            $columns = $breaker->maxCharactersPerLine($next->printableWidthPx);
             if ($row->constraint !== null) {
                 $row->constraint->measure($next->printableWidthPx, $this->breaker);
-                $columns = $this->breaker->maxCharactersPerLine($row->constraint->content) ?: $sheetColumns;
+                $columns = $breaker->maxCharactersPerLine($row->constraint->content) ?: $columns;
             }
             // Galley consumes the space at a line break without counting its width.
             $capacity = $columns + 1;
@@ -554,7 +555,8 @@ final class TextLayout
         [$text, $width, $breaks] = $this->wrappedText[$last];
         // Each explicit line break adds a space to the PDF text but no width to the run.
         $start = $rewrapped - strlen($text) - ($last->line->spaceAfter ? 1 : 0);
-        foreach ($this->breaker->suffixStarts($text, $width, $breaks) as $offset) {
+        $breaker = $last->breaker ?? $this->breaker;
+        foreach ($breaker->suffixStarts($text, $width, $breaks) as $offset) {
             while ($splits !== [] && end($splits) >= $start + $offset) {
                 $starts[array_key_last($splits)] = $index;
                 array_pop($splits);
@@ -916,6 +918,17 @@ final class TextLayout
         yield from $this->wrapLines($text, $parent, $keepEmpty, $name, $original, $firstInBlock, $continuation, $breaks);
     }
 
+    private function spacing(array $value): int
+    {
+        if ($value === []) {
+            return 0;
+        }
+        [$length, $sign] = $value;
+
+        return $sign * $length->resolve($this->flow->fontSizePx, paper: $this->flow->paper,
+            lineHeightPx: $this->flow->lineHeightPx, font: $this->flow->font);
+    }
+
     private function wrapLines(
         string $text,
         ?BlockBox $parent,
@@ -943,7 +956,11 @@ final class TextLayout
                     $this->flow->lineHeightPx, $this->flow->font);
                 [$firstIndent, $restIndent] = $alignment->indent->offsets($pixels, $firstInBlock, $continuation);
             }
-            $lines = $this->breaker->wrap($text, $width - $restIndent, $keepEmpty, $width - $firstIndent, $breaks);
+            $word = $this->spacing($alignment->wordSpacing);
+            $letter = $this->spacing($alignment->letterSpacing);
+            $breaker = $word === 0 && $letter === 0 ? $this->breaker
+                : new LineBreaker($this->flow->font, $this->flow->fontSizePx, $this->flow->lineHeightPx, $word, $letter);
+            $lines = $breaker->wrap($text, $width - $restIndent, $keepEmpty, $width - $firstIndent, $breaks);
             foreach ($lines as [$line, $spaceAfter, $lineWidth]) {
                 $indent = $offset === 0 ? $firstIndent : $restIndent;
                 $source = $original === null ? null : substr($original, $offset, strlen($line));
@@ -951,11 +968,18 @@ final class TextLayout
                 $wraps = $offset < strlen($text);
                 $free = $width - $indent - $lineWidth;
                 [$shift, $wordSpacing, $letterSpacing] = $alignment->offsets($line, $free, $wraps);
+                if ($word !== 0 && str_contains($line, ' ')) {
+                    $wordSpacing += $word;
+                }
+                if (strlen($line) > 1) {
+                    $letterSpacing += $letter;
+                }
                 $position = $left + $indent + $shift;
                 $lineError = $position < $paper->printableLeftPx
                     ? 'With this value of text-indent, the text extends beyond the printable area.' : null;
                 $row = $this->line($line, $position, $spaceAfter, $error ?? $lineError, $parent,
                     $constraint, $wordSpacing, $letterSpacing, $source === $line ? null : $source);
+                $row->breaker = $breaker;
                 $row->softWrapAfter = $wraps;
                 $row->differentFirstWidth = $indent !== $restIndent;
                 if ($this->wrappedText !== null && !$row->softWrapAfter && $line !== $text) {
