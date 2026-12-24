@@ -18,6 +18,7 @@ final class Markup
         'body' => ['lang', 'style'],
         'span' => ['style'],
         'br' => ['style'],
+        'wbr' => ['style'],
     ];
 
     private const string ATTRIBUTE = <<<'REGEX'
@@ -38,7 +39,7 @@ final class Markup
     {
         return match ($tag) {
             'html', 'body' => 'block',
-            'span', 'br' => 'inline',
+            'span', 'br', 'wbr' => 'inline',
             default => self::isContentBlock($tag) ? 'block' : null,
         };
     }
@@ -83,7 +84,7 @@ final class Markup
                 $offset = self::attributes($html, $offset, $tag, $allowed);
             }
 
-            $void = in_array($tag, ['br', 'link', 'meta'], true);
+            $void = in_array($tag, ['br', 'wbr', 'link', 'meta'], true);
             if (!preg_match('~[ \t\n\f\r]*(/?)>~A', $html, $end, 0, $offset)
                 || ($closing && $void) || (!$void && $end[1] === '/')) {
                 throw new InvalidArgumentException('Invalid HTML markup.');

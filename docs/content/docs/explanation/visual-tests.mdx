@@ -79,6 +79,8 @@ sources:
   - proof/fixtures/viewport-sides-ref.html
   - proof/fixtures/width-limits-print.html
   - proof/fixtures/width-limits-ref.html
+  - proof/fixtures/word-breaks-print.html
+  - proof/fixtures/word-breaks-ref.html
   - proof/fixtures/wrap-print.html
   - proof/fixtures/wrap-ref.html
   - proof/wpt/css/css-borders/parsing/border-width-invalid.html
@@ -317,6 +319,8 @@ sources:
   - proof/wpt/html/editing/the-hidden-attribute/hidden-1e.html
   - proof/wpt/html/editing/the-hidden-attribute/hidden-1f.html
   - proof/wpt/html/editing/the-hidden-attribute/hidden-1g.html
+  - proof/wpt/html/semantics/text-level-semantics/the-wbr-element/wbr-element-ref.html
+  - proof/wpt/html/semantics/text-level-semantics/the-wbr-element/wbr-element.html
   - proof/wpt/html/rendering/non-replaced-elements/flow-content-0/search-styles.html
   - proof/wpt/html/rendering/non-replaced-elements/sections-and-headings/headings-styles.html
   - proof/wpt/with-local-references/margin-boxes/content-004-print.html
@@ -437,6 +441,7 @@ sources:
   - tests/VerticalPaddingTest.php
   - tests/ViewportUnitTest.php
   - tests/WhiteSpaceTest.php
+  - tests/WordBreakTest.php
 ---
 
 ## Two ways to put the tenth line on page two
@@ -558,6 +563,14 @@ The reference spells out `ORDER id`, `Bookshop Sale` and `total`. Proof can dete
 Galley uses a second PDF font resource for letters that changed case. Both resources draw the same glyphs. The second has a `ToUnicode` map that turns each displayed letter back into the original letter for extraction. `TextTransformTest.php` checks the map and the font in use for each part of the line. It repeats the checks with Courier and Times-Roman.
 
 PHPUnit also checks 38 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing) and compares the displayed text with the six expected strings in [`text-transform-capitalize-036.html`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-transform/text-transform-capitalize-036.html). In the last example, a span surrounds just the middle letter of `abc`. Capitalizing the span leaves the `b` lowercase because the word started outside it.
+
+## Why a word wraps on the cover
+
+In `word-breaks-print.html`, the cover has room for six Courier characters. The heading starts with `book<wbr>shop`. Galley wraps after `Book` and prints `shop Sale` on the wider second sheet. The lowercase `s` in `shop` shows that the [optional line break](/reference/html/#optional-line-breaks) stayed inside the word when Galley applied `text-transform: capitalize`.
+
+On the second sheet, `BOX-<wbr>123456` fills all ten columns. A space at the marker would force the digits onto another line. The last paragraph has only six columns again, so `North` and `East` print on separate lines. The reference sets the left margins of those lines to 12 and 24 pixels to check the right alignment.
+
+`WordBreakTest.php` also uses the [WPT paragraph and reference](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/semantics/text-level-semantics/the-wbr-element). The upstream test fits 20 Ahem glyphs on a line. PHPUnit uses 20 Courier columns and checks all 23 line lengths. The first five letters differ between the two files, so the test checks the complete text against the input and the positions of the breaks against the reference.
 
 ## Why the second sheet starts with a blank line
 
@@ -739,7 +752,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 139 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 140 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining 37 comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
