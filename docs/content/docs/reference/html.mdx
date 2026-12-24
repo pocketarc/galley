@@ -408,7 +408,15 @@ For example, this paragraph fills a 120-pixel parent. Each side takes 10 pixels 
 
 The content, margins, borders and padding must fit within the parent's content width. Even an empty block needs enough content width for the font's narrowest character. At the default size, the minimum is 10 pixels for Courier and 3 pixels for Times-Roman. Each character in the text must also fit on a line by itself. A `W` in 16-pixel Times-Roman needs at least 16 pixels.
 
-The reserved height, including both borders, must fit on a sheet. With `border-box`, a height smaller than the combined borders leaves zero content height. The borders keep their full thickness. Galley rejects content that exceeds a fixed height or forces a page break between rows of a fixed-height block.
+A fixed-height block must fit on one sheet with both borders. With `border-box`, a fixed height smaller than the combined borders leaves zero content height. The borders keep their full thickness. Galley rejects content that exceeds the fixed height or forces a page break between rows of the block.
+
+With `height: auto`, a positive `min-height` must fit on the sheet where the block starts. For `content-box`, Galley reserves the minimum plus the top and bottom borders. For `border-box`, it reserves the specified minimum even when the borders together are thicker. The [top and bottom borders can fall on different sheets](/explanation/pagination/#where-the-background-and-borders-end).
+
+For example, with 200 by 80 pixels of printable space per sheet, this paragraph puts the top border and `A` on page one, then `B` and the bottom border on page two. Raising `min-height` to `81px` makes `Pdf::html()` throw `InvalidArgumentException`.
+
+```html
+<p style="box-sizing: border-box; border: 50px solid; min-height: 80px">A<br>B</p>
+```
 
 ### Block breaks
 
