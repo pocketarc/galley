@@ -38,6 +38,7 @@ sources:
   - tests/MirroredMarginsTest.php
   - tests/NamedPageCssTest.php
   - tests/NamedPageTest.php
+  - tests/PageBackgroundTest.php
   - tests/PageGeometryTest.php
   - tests/PageNumberingTest.php
   - tests/TextLayoutTest.php
@@ -167,6 +168,8 @@ On page two, the background and sides resume at the top margin. There is no hori
 Now add [`padding: 7px 0 11px`](/reference/html/#block-margins-and-padding) to the paragraph. The seven pixels above `The Tempest` leave 11 pixels unused on page one. Page two still starts with `King Lear` at the top margin. The 11 pixels of bottom padding go between `Macbeth` and the bottom border. The two sheets show parts of one paragraph, so the padding appears only at its outer edges.
 
 Galley decides which lines belong on a page before it draws that part of the block. If a line moves to the next sheet, its background goes with it. A [body background](/reference/html/#color) fills the printable area on every sheet, including any space the paragraph leaves unused.
+
+The page background extends under both the body and the margins. With `@page :first { background: navy }` and `body { background: white }`, the first sheet has a navy frame around the white printable area. The frame takes up no extra space, so the same two titles still fit above the break.
 
 ## Keeping the paragraph together in the PDF
 

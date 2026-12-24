@@ -37,7 +37,8 @@ final class Declarations
             if ($name !== 'page' && !str_starts_with($name, 'counter-')) {
                 $value = strtolower($value);
             }
-            if ($name === 'color') {
+            if ($name === 'color' || $name === 'background' || $name === 'background-color') {
+                $name = $name === 'background' ? 'background-color' : $name;
                 $color = Color::parse($value);
                 $properties = $color === null ? [] : [$name => $color];
             } else {
@@ -244,11 +245,6 @@ final class Declarations
             $height = Length::parse($value, percentage: true);
 
             return $height === null || $height->isZero() ? [] : [$name => $height];
-        }
-        if ($name === 'background' || $name === 'background-color') {
-            $color = Color::parse($value);
-
-            return $color === null ? [] : ['background-color' => $color];
         }
         if ($name === 'border') {
             // A space-separated RGB color counts as one value in the border shorthand.

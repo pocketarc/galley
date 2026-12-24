@@ -40,6 +40,8 @@ final class Stylesheet
     public readonly TextAlign $rootTextAlign;
     public private(set) bool $needsPageNumbers = false;
     private array $pageRules = [];
+    // Sheets with the same size and margins can have different backgrounds and margin labels.
+    private array $pageStyles = [];
     private array $papers = [];
     private SplObjectStorage $styles;
     private bool $mayHideElements;
@@ -76,17 +78,17 @@ final class Stylesheet
 
     public function paperFor(string $name, int $index): Paper
     {
-        if (!isset($this->pageRules[$name])) {
-            $name = '';
-        }
-        $position = $index === 0 ? 'first' : self::side($index);
-        if (isset($this->papers[$name][$position])) {
-            return $this->papers[$name][$position];
-        }
         [$key, $variant, $rules] = $this->pageStyle($name, $index);
-        $paper = $this->papers[$key][$variant] ??= $this->resolvePaper($rules);
 
-        return $this->papers[$name][$position] = $paper;
+        return $this->papers[$key][$variant] ??= $this->resolvePaper($rules);
+    }
+
+    public function pageBackgroundFor(string $name, int $index): ?string
+    {
+        [, , $rules] = $this->pageStyle($name, $index);
+        $background = $rules['background-color'][1] ?? null;
+
+        return $background === Color::CURRENT ? $this->pageColor($rules) : $background;
     }
 
     public function hidesSubtree(Element $element): bool
@@ -206,7 +208,15 @@ final class Stylesheet
 
     private function pageStyle(string $name, int $index): array
     {
+        if (!isset($this->pageRules[$name])) {
+            $name = '';
+        }
         $side = self::side($index);
+        $position = $index === 0 ? 'first' : $side;
+        if (isset($this->pageStyles[$name][$position])) {
+            return $this->pageStyles[$name][$position];
+        }
+
         $matches = [];
         foreach ($name === '' ? [''] : ['', $name] as $key) {
             $matches[] = $this->pageRules[$key]['all'] ?? [];
@@ -239,13 +249,18 @@ final class Stylesheet
 
         $variant = $firstOnly ? 'first' : ($bySide ? $side : 'all');
 
-        return [$named ? $name : '', $variant, $style];
+        return $this->pageStyles[$name][$position] = [$named ? $name : '', $variant, $style];
+    }
+
+    private function pageColor(array $rules): string
+    {
+        return Color::resolve($rules['color'][1] ?? null, $this->rootColor);
     }
 
     public function marginsFor(string $name, int $index): array
     {
         [, , $rules] = $this->pageStyle($name, $index);
-        $pageColor = Color::resolve($rules['color'][1] ?? null, $this->rootColor);
+        $pageColor = $this->pageColor($rules);
         $boxes = [];
         foreach (self::MARGIN_BOXES as $box => [$horizontal, $vertical]) {
             $prefix = '@'.$box.'.';
