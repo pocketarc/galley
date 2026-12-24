@@ -46,6 +46,8 @@ sources:
   - proof/fixtures/logical-selectors-ref.html
   - proof/fixtures/margin-positions-print.html
   - proof/fixtures/margin-positions-ref.html
+  - proof/fixtures/media-ranges-print.html
+  - proof/fixtures/media-ranges-ref.html
   - proof/fixtures/page-count-print.html
   - proof/fixtures/page-numbering-print.html
   - proof/fixtures/page-numbering-ref.html
@@ -319,6 +321,13 @@ sources:
   - proof/wpt/css/selectors/selectors-4/lang-017.html
   - proof/wpt/css/selectors/selectors-4/lang-019.html
   - proof/wpt/css/selectors/selectors-4/lang-singleton-subtag-matching.html
+  - proof/wpt/css/mediaqueries/aspect-ratio-001.html
+  - proof/wpt/css/mediaqueries/aspect-ratio-002.html
+  - proof/wpt/css/mediaqueries/aspect-ratio-003.html
+  - proof/wpt/css/mediaqueries/aspect-ratio-004.html
+  - proof/wpt/css/mediaqueries/aspect-ratio-005.html
+  - proof/wpt/css/mediaqueries/aspect-ratio-006.html
+  - proof/wpt/css/mediaqueries/test_media_queries.html
   - proof/wpt/html/editing/the-hidden-attribute/hidden-1-ref.html
   - proof/wpt/html/editing/the-hidden-attribute/hidden-1a.html
   - proof/wpt/html/editing/the-hidden-attribute/hidden-1b.html
@@ -349,6 +358,7 @@ sources:
   - proof/wpt/with-local-references/viewport-units/viewport-units-001-print.html
   - proof/wpt/with-local-references/viewport-units/viewport-units-001-print-ref.html
   - src/Css/AnPlusB.php
+  - src/Css/AspectRatio.php
   - src/Css/AttributeSelector.php
   - src/Css/Color.php
   - src/Css/CompoundSelector.php
@@ -417,6 +427,7 @@ sources:
   - tests/LogicalSelectorTest.php
   - tests/LogicalSelectorWptTest.php
   - tests/MarginBoxTest.php
+  - tests/MediaRangeTest.php
   - tests/MirroredMarginsTest.php
   - tests/NamedPageCssTest.php
   - tests/NamedPageProofTest.php
@@ -767,7 +778,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 141 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 142 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining 37 comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -842,6 +853,16 @@ In the [WPT cascade test](https://github.com/web-platform-tests/wpt/blob/d581171
 The reference uses only physical dimensions. Both files still depend on Galley giving the ID higher specificity. To catch a mistake they could share, `LogicalBoxTest.php` checks all four rectangles independently. The first 10-by-100-pixel box fits below the instructions. The second moves to page two, followed by both 100-by-10-pixel boxes.
 
 PHPUnit also checks five widths from [the inline size test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical/logicalprops-inline-size.html), skipping its table cells. Four [parsing tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical/parsing) supply 47 margin and padding declarations. Galley accepts nine and rejects 24 invalid declarations and 14 that use unsupported CSS.
+
+## Which sheet a media query measures
+
+Proof starts `media-ranges-print.html` with a sheet 480 pixels wide and 288 pixels high. Its aspect ratio is exactly `5/3`. A query on the width and height turns the text navy and sets 12-pixel top and bottom margins and 24-pixel side margins. A second query, `(2 > aspect-ratio >= 5/3)`, aligns “Paid” with the right margin.
+
+An unconditional `@page` rule changes the sheet to 240 by 120 pixels. The size inside the first query would make it a 600-pixel square, but [a query that depends on the paper](/reference/html/#page-rules-in-media-queries) cannot change the sheet size, even with `!important`. If Galley evaluated the queries again on the smaller sheet, its aspect ratio of 2 would trigger a rule that hides both lines.
+
+The reference sets the final size, margins and color directly. The printable width is 192 pixels. At 20 pixels in Courier, “Paid” takes up 48 pixels, so a left margin of 144 pixels puts its last letter at the right edge.
+
+PHPUnit takes 88 width and height comparisons and 23 aspect ratio comparisons from [the WPT media query tests](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/mediaqueries/test_media_queries.html). It substitutes the dimensions used by the browser tests and checks each query in both `@media` and `<style media>`. Six more [aspect ratio tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/mediaqueries) use the original styles with `screen` changed to `print` on an 800-by-600-pixel sheet.
 
 ## Why the font matters to a media query test
 

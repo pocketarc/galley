@@ -7,6 +7,7 @@ sources:
   - proof/Reftest.php
   - proof/fixtures/variable-height-print.html
   - src/Css/AnPlusB.php
+  - src/Css/AspectRatio.php
   - src/Css/AttributeSelector.php
   - src/Css/CompoundSelector.php
   - src/Css/LanguageSelector.php
@@ -82,6 +83,7 @@ sources:
   - tests/LogicalSelectorWptTest.php
   - tests/MarginBoxCssTest.php
   - tests/MarginBoxTest.php
+  - tests/MediaRangeTest.php
   - tests/MetadataTest.php
   - tests/MirroredMarginsTest.php
   - tests/NamedPageCssTest.php
@@ -520,7 +522,7 @@ The list can contain [combinators](/reference/html/#combinators) and other filte
 
 ## Lengths
 
-Lengths take an integer or decimal followed immediately by a unit. Only zero can omit the unit. Lengths must resolve to whole CSS pixels. The usual range is 0 through 19,200 (`200in`). [`outline-offset`](/reference/html/#page-outlines) and [`text-indent`](/reference/html/#text-indentation) accept a leading `+` or `-` and can go as low as `-19200px`. [Letter and word spacing](/reference/html/#letter-and-word-spacing) also accept signs. The lower limits depend on the font.
+Lengths take an integer or decimal followed immediately by a unit. Only zero can omit the unit. Lengths must resolve to whole CSS pixels. The usual range is 0 through 19,200 (`200in`). [`outline-offset`](/reference/html/#page-outlines), [`text-indent`](/reference/html/#text-indentation) and [media query](/reference/html/#media-queries) lengths accept a leading `+` or `-` and can go as low as `-19200px`. [Letter and word spacing](/reference/html/#letter-and-word-spacing) also accept signs. The lower limits depend on the font.
 
 Galley accepts all seven absolute units wherever a length is allowed. Unit names are case-insensitive. At 96 CSS pixels per inch, `1in`, `2.54cm`, `25.4mm`, `101.6Q`, `72pt` and `6pc` all equal `96px`.
 
@@ -592,8 +594,23 @@ In the root element's own `font-size` and `line-height`, `lh` and `rlh` use the 
 
 - A query can contain a media type, parenthesized features or both. The type comes first. Join terms with `and` followed by whitespace, as in `print and (min-width: 5in)`. All terms must match.
 - The types `print` and `all` match. The type `screen` does not. A type can take one prefix. `not` negates the entire query and `only` leaves the result unchanged.
-- `(width: 5in)` and `(height: 288px)` test for equality with a [length](/reference/html/#lengths). Both features accept the inclusive prefixes `min-` and `max-`.
+- `(width: 5in)` and `(height: 288px)` compare the sheet dimensions with a [length](/reference/html/#lengths). Font units use the initial font size and line height. Percentages and viewport units are invalid.
+- `(aspect-ratio: 5/3)` compares the sheet's width divided by its height with the given ratio. Use nonnegative integers or decimals without exponents. A single number such as `1.5` means `1.5/1`. A zero denominator counts as infinity, even in `0/0`.
 - `(orientation: portrait)` matches when the height equals or exceeds the width. `(orientation: landscape)` matches when the width exceeds the height.
+- `(width)`, `(height)`, `(aspect-ratio)` and `(orientation)` always match because both paper dimensions are positive.
+
+For width, height and aspect ratio, a colon tests for equality. Add `min-` or `max-` to include the limit and all values above or below it, respectively. For example, `(min-aspect-ratio: 5/3)` and `(aspect-ratio >= 5/3)` are equivalent.
+
+[Range syntax](https://www.w3.org/TR/mediaqueries-4/#mq-range-context) accepts `=`, `<`, `<=`, `>` and `>=` with the feature on either side. Keep both characters of an operator together. Between two limits, put the feature in the middle and point both inequalities the same way. This rule includes a 400-pixel sheet and excludes a 700-pixel sheet.
+
+```html
+<style>
+  @media print and (400px <= width < 700px) and (aspect-ratio >= 5/3) {
+    p { color: navy }
+  }
+</style>
+<p>Order 17</p>
+```
 
 Galley tests the full [Paper](/reference/php/#paper) passed to `Pdf::html()`, including margins, before applying any `@page` rules. Changing the page size or margins never triggers a second evaluation.
 
@@ -755,7 +772,7 @@ Both sides have 96 pixels of printable width. In the default 16-pixel Courier, t
 
 ### Page rules in media queries
 
-For `size` to apply, each enclosing [media query list](/reference/html/#media-queries) must match without a width, height or orientation test. For example, `@media print, (width: 5in)` allows `size` because `print` matches on its own.
+For `size` to apply, each enclosing [media query list](/reference/html/#media-queries) must match without a width, height, aspect ratio or orientation test. For example, `@media print, (width: 5in)` allows `size` because `print` matches on its own.
 
 If the match depends on a feature, Galley ignores only `size`, even with `!important`. All other declarations still participate in the [page cascade](/reference/html/#page-selectors), including margins, `width` and `height` on `:left` and `:right`.
 
