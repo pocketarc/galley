@@ -941,7 +941,7 @@ final class TextLayout
         $this->cursor += $this->breaker->lineHeight;
         $line = new TextLine($text, $left, $top + $this->breaker->baseline, $this->flow->fontSizePx,
             $this->paragraph, $spaceAfter, $parent->color ?? Color::BLACK, $wordSpacing, $letterSpacing, $original,
-            $parent->role ?? TextRole::P);
+            $parent->role ?? TextRole::P, $parent?->bookmark);
 
         return $this->advance(new Row($top, $this->cursor, $this->paper, $this->pageName,
             $this->takeBreak(), $this->boxes, $line, $error, $constraint));

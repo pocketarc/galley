@@ -28,6 +28,7 @@ sources:
   - src/Font.php
   - src/GlyphWidths.php
   - src/Html/Block.php
+  - src/Html/Bookmark.php
   - src/Html/Markup.php
   - src/Html/Flow.php
   - src/Html/TextRole.php
@@ -195,9 +196,9 @@ The heading prints in navy with eight pixels of space above it. Galley tries to 
 
 ### PDF bookmarks
 
-Each heading with visible text creates one bookmark. Selecting it takes the reader to the heading's first line of text at the current zoom. Hidden headings, empty headings and headings that contain only line breaks create no bookmarks.
+By default, each heading with visible text creates one bookmark. Selecting a bookmark takes the reader to the first line of text at the current zoom. Hidden elements, empty elements and blocks that contain only line breaks create no bookmarks.
 
-Galley nests each bookmark under the nearest preceding heading with a smaller level number. If there is none, the bookmark appears at the top level. All branches start expanded.
+Galley nests each bookmark under the nearest preceding bookmark with a smaller level number. If there is none, the bookmark appears at the top level. All branches start expanded by default.
 
 ```html
 <h1>Orders</h1>
@@ -208,7 +209,33 @@ Galley nests each bookmark under the nearest preceding heading with a smaller le
 
 Here `Orders` and `Shipping` appear at the top level. Both `Returns` and `Refunds` sit directly under `Orders`. Skipping level 2 before `Returns` leaves its PDF structure tag at `H3`.
 
-The label keeps the original capitalization even with [`text-transform`](/reference/html/#letter-case). Line breaks between words become spaces. A word that wraps in the middle stays intact, even across pages. If the label exceeds 65,535 ASCII characters, Galley keeps the first 65,532 and adds `...`. The full heading still prints.
+The default label keeps the original capitalization even with [`text-transform`](/reference/html/#letter-case). Line breaks between words become spaces. A word that wraps in the middle stays intact, even across pages. If a label exceeds 65,535 ASCII characters, Galley keeps the first 65,532 and adds `...`. The full text still prints.
+
+#### Bookmark properties
+
+The following properties apply to `<h1>` through `<h6>` and `<p>`. They follow the [CSS cascade](/reference/html/#css-rules). Children don't inherit them. The printed text, its layout and the PDF structure tags stay the same.
+
+| Property | Values | Default |
+| --- | --- | --- |
+| `bookmark-level` | `none` omits the entry. An integer from 1 through 2,147,483,647 sets its level. | The heading level, or `none` for a paragraph |
+| `bookmark-label` | One quoted ASCII string, `content()` or `content(text)`. Both functions use the element's text. | `content(text)` |
+| `bookmark-state` | `open` shows child entries. `closed` hides them until the reader expands the bookmark. | `open` |
+
+A label or state alone won't create an entry. In a quoted label, Galley replaces tabs, carriage returns, line feeds and form feeds from CSS escapes with spaces. An empty string produces a blank label.
+
+```html
+<style>
+  h2 { bookmark-state: closed }
+  p.total { bookmark-level: 3; bookmark-label: "Total" }
+  h3.note { bookmark-level: none }
+</style>
+<h1>Orders</h1>
+<h2>North</h2>
+<p class="total">Total for the month: 42</p>
+<h3 class="note">Delivery notes</h3>
+```
+
+The bookmarks panel initially shows `Orders` and `North`. Expanding `North` reveals `Total`. The page still shows all four lines, including `Delivery notes` with its `H3` tag.
 
 ## CSS rules
 
