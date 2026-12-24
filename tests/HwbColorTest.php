@@ -47,6 +47,21 @@ final class HwbColorTest extends TestCase
         self::assertSame($expected, Color::parse($value));
     }
 
+    #[TestWith(['hwb(0 -1e120 0)', '000000'])]
+    #[TestWith(['hwb(0 0 -1e120)', 'ffffff'])]
+    #[TestWith(['hwb(0 -1e140 0)', '000000'])]
+    #[TestWith(['hwb(0 0 -1e140)', 'ffffff'])]
+    #[TestWith(['hwb(180 -1e308% 0)', '000000'])]
+    #[TestWith(['hwb(240 0 -1e308%)', 'ffffff'])]
+    #[TestWith(['hwb(0 -1e308 -1e308)', '000000'])]
+    #[TestWith(['hwb(120 -1e308 -1e308)', 'ffffff'])]
+    public function testLargeNegativeAmountsMapToBlackOrWhite(string $color, string $hex): void
+    {
+        self::assertSame($hex, Color::parse($color));
+        $render = static fn (string $value) => Pdf::html('<p style="color:'.$value.'">Order 17</p>')->output();
+        self::assertSame($render('#'.$hex), $render($color));
+    }
+
     public function testOppositeHwbComponentsClipEvenWhenTheirSumLosesPrecision(): void
     {
         $render = static fn (string $color) => Pdf::html('<p style="color:'.$color.'">Order 17</p>')->output();

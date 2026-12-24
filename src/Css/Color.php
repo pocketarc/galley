@@ -243,13 +243,12 @@ final class Color
         // CSS HSL saturation can exceed 100% by enough to make even a tiny
         // difference from 100% lightness visible.
         $amplitude = $saturation > 100
-            ? ColorDecimal::amplitude($channels)
-            : $saturation * min($lightness, 100 - $lightness);
-        $scale = ColorDecimal::SCALE;
+            ? ColorDecimal::normalizedAmplitude($channels)
+            : ($saturation / 100) * (min($lightness, 100 - $lightness) / 100);
         $rgb = [];
         foreach (self::HUE_OFFSETS as $offset) {
-            $factor = self::hueFactor($hue, $offset);
-            $rgb[] = ($lightness * $scale - $amplitude * $factor) / ($scale * 100);
+            $factor = self::hueFactor($hue, $offset) / 30;
+            $rgb[] = $lightness / 100 - $amplitude * $factor;
         }
 
         return $rgb;

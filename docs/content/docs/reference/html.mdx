@@ -850,6 +850,8 @@ Galley applies the exponent to the decimal point before checking the floating-po
 
 HSL saturation above 100%, lightness outside 0%–100%, negative amounts of white or black in HWB and sRGB channels outside 0–1 can produce colors outside the range that sRGB can represent. Galley maps the resulting color into that range before rounding the channels to bytes. For example, `hsl(120 140% 50%)`, `hwb(120 -20% -20%)` and `color(srgb -0.2 1.2 -0.2)` all give `#e8ffe4`.
 
+The sRGB coordinates must fit in finite PHP floats before Galley maps the color into range. For example, `hwb(0 -1e140 0)` gives black and `hwb(0 0 -1e140)` gives white. Galley rejects `color(srgb 1e999 0 0)` because the red coordinate overflows. It also rejects `hsl(0 1e300 1e300)` because converting those values to sRGB overflows even though each input fits in a float.
+
 When Galley can bring a color into range by clipping a single channel, the other two keep their original precision. For example, `color(srgb .499999999999999999 1.00001 .2)` and `color(srgb .499999999999999999 1 .2)` both give `#7fff33`.
 
 ## Document metadata

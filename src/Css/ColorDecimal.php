@@ -6,7 +6,7 @@ namespace PocketArc\Galley\Css;
 
 final class ColorDecimal
 {
-    public const int SCALE = 30 * 100;
+    private const int SCALE = 30 * 100;
     private const int PLACES = 36;
 
     private array $digits = [];
@@ -53,11 +53,11 @@ final class ColorDecimal
         return self::angle($hue)->toFloat();
     }
 
-    public static function amplitude(array $channels): float
+    public static function normalizedAmplitude(array $channels): float
     {
         [, $amplitude] = self::lightnessAndAmplitude($channels);
 
-        return $amplitude->toFloat();
+        return $amplitude->times(self::parse('0.0001'))->toFloat();
     }
 
     private static function lightnessAndAmplitude(array $channels): array
