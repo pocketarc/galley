@@ -366,8 +366,7 @@ final class Stylesheet
 
             $declarations = Declarations::parse($block[1]);
             $selectors = substr($source, $start, strlen($rule[1]));
-            foreach (explode(',', $selectors) as $entry) {
-                $selector = Selector::fromTokens(trim($entry), $strings);
+            foreach (Selector::listFromTokens($selectors, $strings) as $selector) {
                 foreach ($selector->elements($document) as $element) {
                     $this->apply($element, $declarations, $selector->specificity, $media);
                 }

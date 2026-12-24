@@ -11,9 +11,9 @@ use LogicException;
 
 final readonly class Selector
 {
-    private function __construct(
-        private array $compounds,
-        private array $combinators,
+    public function __construct(
+        private CompoundSelector $subject,
+        private array $prefixes,
         private bool $needsTotals,
         public array $specificity,
     ) {}
@@ -28,31 +28,23 @@ final readonly class Selector
 
     public static function fromTokens(string $selector, array $strings): self
     {
-        $compounds = [];
-        $combinators = [];
-        $offset = $types = 0;
-        $needsTotals = false;
-        while (true) {
-            $compound = CompoundSelector::read($selector, $offset, $strings);
-            $compounds[] = $compound;
-            $needsTotals = $needsTotals || $compound->needsTotals();
-            if ($compound->tag !== '') {
-                ++$types;
-            }
-            if ($offset === strlen($selector)) {
-                break;
-            }
-            if (!preg_match('/\s*+([>+~])\s*+|\s++/A', $selector, $token, 0, $offset)
-                || trim($token[0], "\v") === '') {
-                throw self::unsupported($selector, $strings);
-            }
-            $combinators[] = $token[1] ?? ' ';
-            $offset += strlen($token[0]);
-        }
-        $classes = substr_count($selector, '.') + substr_count($selector, ':') + substr_count($selector, '[');
-        $specificity = [0, substr_count($selector, '#'), $classes, $types];
+        return (new SelectorParser($selector, $strings))->parse();
+    }
 
-        return new self($compounds, $combinators, $needsTotals, $specificity);
+    public static function listFromTokens(string $source, array $strings): iterable
+    {
+        $start = $depth = 0;
+        for ($i = 0; $i < strlen($source); ++$i) {
+            if ($source[$i] === '(') {
+                ++$depth;
+            } elseif ($source[$i] === ')') {
+                --$depth;
+            } elseif ($source[$i] === ',' && $depth === 0) {
+                yield self::fromTokens(trim(substr($source, $start, $i - $start)), $strings);
+                $start = $i + 1;
+            }
+        }
+        yield self::fromTokens(trim(substr($source, $start)), $strings);
     }
 
     public static function unsupported(string $selector, array $strings): InvalidArgumentException
@@ -66,7 +58,7 @@ final readonly class Selector
 
     public function elements(HTMLDocument $document): iterable
     {
-        if ($this->combinators === [] && ($query = $this->compounds[0]->query()) !== null) {
+        if ($this->prefixes === [] && ($query = $this->subject->query()) !== null) {
             return $document->querySelectorAll($query);
         }
 
@@ -102,23 +94,30 @@ final readonly class Selector
 
             // Only one ancestor or sibling needs to match the full selector prefix.
             $candidates = $inherited + $direct + $following + $adjacent;
+            $positions = [
+                'child' => $index,
+                'of-type' => $indices[$tag],
+                'last-child' => $total - $index + 1,
+                'last-of-type' => ($totals[$tag] ?? 0) - $indices[$tag] + 1,
+            ];
+            if ($this->subject->matches($child, $positions, $candidates)) {
+                yield $child;
+            }
             $below = $inherited;
             $children = $adjacent = [];
-            foreach ($candidates as $step => $_) {
-                if (!$this->compounds[$step]->matches($child, $index, $indices[$tag], $total, $totals[$tag] ?? 0)) {
-                    continue;
+            foreach ($candidates as $prefix => $_) {
+                foreach ($this->prefixes[$prefix] ?? [] as $next => [$compound, $combinator]) {
+                    if (!$compound->matches($child, $positions, $candidates)) {
+                        continue;
+                    }
+                    match ($combinator) {
+                        ' ' => $below[$next] = true,
+                        '>' => $children[$next] = true,
+                        '+' => $adjacent[$next] = true,
+                        '~' => $following[$next] = true,
+                        default => throw new LogicException('Unknown CSS combinator.'),
+                    };
                 }
-                if (!isset($this->combinators[$step])) {
-                    yield $child;
-                    continue;
-                }
-                match ($this->combinators[$step]) {
-                    ' ' => $below[$step + 1] = true,
-                    '>' => $children[$step + 1] = true,
-                    '+' => $adjacent[$step + 1] = true,
-                    '~' => $following[$step + 1] = true,
-                    default => throw new LogicException('Unknown CSS combinator.'),
-                };
             }
             if ($child->firstElementChild !== null) {
                 yield from $this->descendants($child, $below, $children);
