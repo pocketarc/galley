@@ -1,6 +1,6 @@
 ---
 title: Set the PDF title and language
-description: Give the PDF a document title and a default language without adding a heading to the page.
+description: Set the title, author, subject, keywords, creator and language of a PDF without printing them on the page.
 docType: how-to
 audience: PHP developers preparing a PDF for readers
 sources:
@@ -12,6 +12,7 @@ sources:
   - src/PdfWriter.php
   - tests/BlockLanguageTest.php
   - tests/HeadingTest.php
+  - tests/MetadataTest.php
   - tests/PdfOutlineTest.php
   - tests/PdfTest.php
   - composer.json
@@ -37,7 +38,21 @@ Look for `Order 1042 & returns` in the document properties. Galley asks the view
 
 Open the viewer's [bookmarks panel](/reference/html/#pdf-bookmarks). It should contain a single entry, `Packing slip`. To set the document title without printing a heading or adding a bookmark, omit the `<h1>` from the example.
 
-If Galley rejects the language, use a hyphen rather than an underscore, as in `en-GB`. If the title contains non-ASCII characters, enable PHP's `mbstring` extension. This changes what you can put in the title, not the [characters you can print](/reference/html/#text).
+If Galley rejects the language, use a hyphen as in `en-GB`. Enable PHP's `mbstring` extension if a document property contains characters outside printable ASCII. The [page text](/reference/html/#text) still has to fit the printable ASCII range.
+
+## Add an author and search terms
+
+Add the following tags just before `</head>` in the HTML above. Use `generator` only if you want to name the program that created the HTML.
+
+```html
+<meta name="author" content="Ada Reed">
+<meta name="author" content="Sam Park">
+<meta name="description" content="Order 1042 &amp; returns">
+<meta name="keywords" content="packing slip, returns, order 1042">
+<meta name="generator" content="Dispatch 2.0">
+```
+
+Save the PDF again and check its document properties. Look for `Ada Reed, Sam Park` under Author, `Order 1042 & returns` under Subject and `Dispatch 2.0` under Creator. Keywords should contain all three search terms. The [metadata reference](/reference/html/#document-metadata) lists how Galley handles repeated and empty values.
 
 ## Change the language for one section
 

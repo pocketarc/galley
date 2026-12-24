@@ -181,7 +181,7 @@ Galley uses one PDF tag per heading or paragraph, even when the text spans sever
 
 Set `lang` on `body` or a block to change the language for that part of the document. For example, use `<section lang="nl"><h2 style="text-transform: capitalize">ijs</h2></section>` for a Dutch heading in an English document. Galley prints `IJs` and sets the language of the heading tag to Dutch in the PDF. Use `lang=""` to indicate that a block's language is unknown. Page text must still contain only printable ASCII characters.
 
-Galley uses the text of the HTML `<title>` element as the PDF document title and sets a viewer preference to show it in place of the file name. Install the PHP `mbstring` extension if your titles contain non-ASCII characters.
+Galley uses the text in `<title>` as the PDF title and asks PDF viewers to display it in place of the file name. To set the author, add `<meta name="author" content="Ada Reed">` to `<head>`. Galley uses `description` for Subject, `keywords` for Keywords and `generator` for Creator. These details appear in your PDF viewer's document properties and take up no space on the page. Install PHP's `mbstring` extension if your metadata contains characters outside the printable ASCII range.
 
 Galley rejects unsupported elements, attributes and styles before rendering. It doesn't load external resources.
 
