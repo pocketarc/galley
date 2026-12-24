@@ -30,6 +30,7 @@ sources:
   - tests/MarginBoxCssTest.php
   - tests/MarginBoxTest.php
   - tests/MirroredMarginsTest.php
+  - tests/PageBorderTest.php
   - tests/PageGeometryTest.php
   - tests/PageNumberingTest.php
   - tests/PagePaddingTest.php
@@ -105,7 +106,7 @@ $pdf = Pdf::html('<p>The Merchant of Venice</p>', font: Font::TimesRoman);
 
 ### Constructor parameters
 
-All dimensions are in CSS pixels. The sheet width and height, including margins and padding, must each be at least 4 pixels (`Paper::MIN_DIMENSION_PX`) and at most 19,200 pixels (`Paper::MAX_DIMENSION_PX`). Each margin that you omit or pass as `null` takes the value of `$marginPx`. Each side's padding defaults to zero.
+All dimensions are in CSS pixels. The sheet width and height, including margins, borders and padding, must each be at least 4 pixels (`Paper::MIN_DIMENSION_PX`) and at most 19,200 pixels (`Paper::MAX_DIMENSION_PX`). Each margin that you omit or pass as `null` takes the value of `$marginPx`. Each side's padding and border width default to zero.
 
 | Parameter in call order | Default | Meaning |
 | --- | --- | --- |
@@ -116,10 +117,14 @@ All dimensions are in CSS pixels. The sheet width and height, including margins 
 | `?int $marginRightPx` | `null` | Right margin |
 | `?int $marginBottomPx` | `null` | Bottom margin |
 | `?int $marginLeftPx` | `null` | Left margin |
-| `int $paddingTopPx` | `0` | Padding below the top margin |
-| `int $paddingRightPx` | `0` | Padding inside the right margin |
-| `int $paddingBottomPx` | `0` | Padding above the bottom margin |
-| `int $paddingLeftPx` | `0` | Padding inside the left margin |
+| `int $paddingTopPx` | `0` | Padding below the top border |
+| `int $paddingRightPx` | `0` | Padding inside the right border |
+| `int $paddingBottomPx` | `0` | Padding above the bottom border |
+| `int $paddingLeftPx` | `0` | Padding inside the left border |
+| `int $borderTopPx` | `0` | Width of the top page border |
+| `int $borderRightPx` | `0` | Width of the right page border |
+| `int $borderBottomPx` | `0` | Width of the bottom page border |
+| `int $borderLeftPx` | `0` | Width of the left page border |
 
 ### Read-only properties
 
@@ -129,20 +134,27 @@ All dimensions are in CSS pixels. The sheet width and height, including margins 
 | `marginTopPx`, `marginRightPx`, `marginBottomPx`, `marginLeftPx` | Actual margin on each side |
 | `marginPx` | Common value if all four margins are equal, otherwise `null` |
 | `paddingTopPx`, `paddingRightPx`, `paddingBottomPx`, `paddingLeftPx` | Actual page padding on each side |
-| `widthInsideMarginsPx`, `heightInsideMarginsPx` | Dimensions between the margins, including page padding |
-| `printableLeftPx`, `printableTopPx` | Distances from the left and top edges of the sheet to the printable area, including margins and padding |
-| `printableWidthPx` | Width between the margins minus the left and right padding |
-| `printableHeightPx` | Height between the margins minus the top and bottom padding |
+| `borderTopPx`, `borderRightPx`, `borderBottomPx`, `borderLeftPx` | Actual page border widths. A side with no visible border has width zero. |
+| `widthInsideMarginsPx`, `heightInsideMarginsPx` | Dimensions between the margins, including page borders and padding |
+| `printableLeftPx`, `printableTopPx` | Distances from the left and top edges of the sheet to the printable area, including margins, borders and padding |
+| `printableWidthPx` | Width between the margins minus the left and right borders and padding |
+| `printableHeightPx` | Height between the margins minus the top and bottom borders and padding |
 
 All properties are public. Only `marginPx` can be `null`. All other values are integers.
+
+`$paper->hasBorder()` returns `true` if at least one page border has a positive width. A border on an HTML element has no effect on this method.
 
 The default printable area measures 720 by 960 pixels. With 16-pixel Courier and no block styles, it fits 75 characters per line and 48 lines per page. See [how Galley counts lines](/explanation/pagination/#counting-lines).
 
 ### CSS overrides
 
-[Media queries](/reference/html/#media-queries) use the original sheet dimensions, including margins and padding. An [`@page` rule](/reference/html/#page-size-and-margins) can override the sheet size, margins and padding. Setting a printable width or height resizes the sheet to accommodate that dimension and the margins and padding on both sides.
+[Media queries](/reference/html/#media-queries) use the original sheet dimensions. An [`@page` rule](/reference/html/#page-size-and-margins) can override the sheet size, margins, borders and padding. Setting a printable width or height resizes the sheet to accommodate that dimension and the margins, borders and padding on both sides.
 
 For example, `new Paper(200, 100, 8, paddingLeftPx: 12)` leaves 184 pixels between the side margins. The printable area starts 20 pixels from the left edge and measures 172 pixels across. With `@page { padding-left: 0 }`, the printable width increases to 184 pixels.
+
+If you supply any positive border width, Galley uses a solid [page border](/reference/html/#page-borders) in the page's text color. Each edge keeps its supplied width until CSS overrides it. For example, `new Paper(200, 100, 8, borderLeftPx: 4)` draws only the left border and leaves 180 pixels across for text. With `@page { border-right-width: 2px }`, the left border stays 4 pixels wide and the printable width drops to 178 pixels.
+
+With all four widths at zero, the default style is `none` and `border-style: solid` gives each side a 3-pixel width unless CSS specifies another width. In either case, the `border` shorthand resets all four widths. Use `@page { border: none }` to remove a border supplied in PHP.
 
 ```php
 use PocketArc\Galley\Paper;
@@ -160,7 +172,7 @@ Here `$paper->printableWidthPx` is 180. The right margin becomes 20 pixels, or 1
 | Operation | Exception | Condition |
 | --- | --- | --- |
 | `new Paper(...)` or `Pdf::html(...)` | `InvalidArgumentException` | The sheet width or height, including margins, is below 4 CSS pixels or above 19,200. Galley checks these limits again after applying `@page`, even if the text would fit. |
-| `new Paper(...)` or `Pdf::html(...)` | `InvalidArgumentException` | A margin or padding value is negative, or the margins and padding leave no printable width or height. |
+| `new Paper(...)` or `Pdf::html(...)` | `InvalidArgumentException` | A margin, border width or padding value is negative, or the margins, borders and padding leave no printable width or height. |
 | `Pdf::html(...)` | `InvalidArgumentException` | A sheet used by the document has too little printable space for one line and the font's narrowest character. Both fonts need the full [line height](/reference/html/#root-line-height), 20 pixels by default. At a font size of 16 pixels, Courier needs at least 10 pixels of width and Times-Roman needs at least 3. |
 | `Pdf::html(...)` | `InvalidArgumentException` | An [automatic break](/reference/html/#printable-dimensions-at-page-breaks) onto the third or a later sheet changes `printableWidthPx`. Width can change between sheets one and two or at any forced break, including a change of page name. |
 | `Pdf::html(...)` | `InvalidArgumentException` | A block violates the [layout limits](/reference/html/#block-layout), a character is wider than the block, or content overflows a fixed height or forces a break inside it. |

@@ -250,10 +250,10 @@ final class BorderWidthTest extends TestCase
     #[TestWith(['p {border-style: solid none}'])]
     #[TestWith(['p {border-color: red blue}'])]
     #[TestWith(['p {border-left-color: blue}'])]
-    #[TestWith(['body {border-width:0}'])]
+    #[TestWith(['body {border-width:0%}'])]
     #[TestWith(['html {border-color:navy}'])]
     #[TestWith(['span {border-right-width:0}'])]
-    #[TestWith(['@page {border-style:solid}'])]
+    #[TestWith(['@page {border-style:dashed}'])]
     #[TestWith(['@page {@top-left {border-width:1px}}'])]
     public function testUnsupportedPropertiesAndValuesFailEvenInInactiveRules(string $css): void
     {

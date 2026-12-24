@@ -35,6 +35,10 @@ final readonly class Paper
         public int $paddingRightPx = 0,
         public int $paddingBottomPx = 0,
         public int $paddingLeftPx = 0,
+        public int $borderTopPx = 0,
+        public int $borderRightPx = 0,
+        public int $borderBottomPx = 0,
+        public int $borderLeftPx = 0,
     ) {
         if (min($widthPx, $heightPx) < self::MIN_DIMENSION_PX || max($widthPx, $heightPx) > self::MAX_DIMENSION_PX) {
             throw new InvalidArgumentException('The sheet width and height, including margins, must each be between 4 and 19,200 pixels.');
@@ -53,15 +57,26 @@ final readonly class Paper
         $this->marginPx = min($margins) === max($margins) ? $this->marginTopPx : null;
         $this->widthInsideMarginsPx = $widthPx - $this->marginLeftPx - $this->marginRightPx;
         $this->heightInsideMarginsPx = $heightPx - $this->marginTopPx - $this->marginBottomPx;
-        if (min($paddingTopPx, $paddingRightPx, $paddingBottomPx, $paddingLeftPx) < 0
-            || $this->widthInsideMarginsPx <= $paddingLeftPx + $paddingRightPx
-            || $this->heightInsideMarginsPx <= $paddingTopPx + $paddingBottomPx) {
+        $width = $this->widthInsideMarginsPx - $paddingLeftPx - $paddingRightPx;
+        $height = $this->heightInsideMarginsPx - $paddingTopPx - $paddingBottomPx;
+        if (min($paddingTopPx, $paddingRightPx, $paddingBottomPx, $paddingLeftPx) < 0 || $width <= 0 || $height <= 0) {
             throw new InvalidArgumentException('Use zero or positive values for page padding and leave room for content.');
         }
+        if (min($borderTopPx, $borderRightPx, $borderBottomPx, $borderLeftPx) < 0
+            || $width <= $borderLeftPx + $borderRightPx || $height <= $borderTopPx + $borderBottomPx) {
+            throw new InvalidArgumentException(
+                'Set each page border width to zero or a positive value. Leave room for content inside the padding.',
+            );
+        }
 
-        $this->printableLeftPx = $this->marginLeftPx + $paddingLeftPx;
-        $this->printableTopPx = $this->marginTopPx + $paddingTopPx;
-        $this->printableWidthPx = $this->widthInsideMarginsPx - $paddingLeftPx - $paddingRightPx;
-        $this->printableHeightPx = $this->heightInsideMarginsPx - $paddingTopPx - $paddingBottomPx;
+        $this->printableLeftPx = $this->marginLeftPx + $borderLeftPx + $paddingLeftPx;
+        $this->printableTopPx = $this->marginTopPx + $borderTopPx + $paddingTopPx;
+        $this->printableWidthPx = $width - $borderLeftPx - $borderRightPx;
+        $this->printableHeightPx = $height - $borderTopPx - $borderBottomPx;
+    }
+
+    public function hasBorder(): bool
+    {
+        return $this->borderTopPx + $this->borderRightPx + $this->borderBottomPx + $this->borderLeftPx > 0;
     }
 }

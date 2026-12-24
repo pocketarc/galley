@@ -146,6 +146,8 @@ sources:
   - proof/wpt/css/css-page/page-box-007-print-ref.html
   - proof/wpt/css/css-page/page-box-010-print.html
   - proof/wpt/css/css-page/page-box-010-print-ref.html
+  - proof/wpt/css/css-page/page-box-011-print.html
+  - proof/wpt/css/css-page/page-box-011-print-ref.html
   - proof/wpt/css/css-page/page-context-inherits-from-root-001-print-ref.html
   - proof/wpt/css/css-page/page-context-inherits-from-root-002-print-ref.html
   - proof/wpt/css/css-page/page-context-inherits-from-root-em-rem-print.html
@@ -246,6 +248,8 @@ sources:
   - proof/wpt/with-local-references/margin-boxes/content-008-print-ref.html
   - proof/wpt/with-local-references/margin-boxes/content-009-print.html
   - proof/wpt/with-local-references/margin-boxes/content-009-print-ref.html
+  - proof/wpt/with-local-references/page-backgrounds/page-background-004-print.html
+  - proof/wpt/with-local-references/page-backgrounds/page-background-004-print-ref.html
   - proof/wpt/with-local-references/page-backgrounds/page-box-006-print.html
   - proof/wpt/with-local-references/page-backgrounds/page-box-006-print-ref.html
   - proof/wpt/with-local-references/page-margins/page-left-right-001-print.html
@@ -312,6 +316,7 @@ sources:
   - tests/NamedPageTest.php
   - tests/NamedPaperSizeTest.php
   - tests/PageBackgroundTest.php
+  - tests/PageBorderTest.php
   - tests/PageBreakAliasTest.php
   - tests/PageGeometryTest.php
   - tests/PageNumberingTest.php
@@ -521,11 +526,11 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 120 comparisons. In 86 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 39 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 40 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 122 comparisons. In 87 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 40 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
-Nine more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other four check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining 25 comparisons use [local fixtures](/how-to/visual-test/) and local references.
+Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining 25 comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
-Of the 39 CSS Page pairs, 15 check named pages, five check pagination, nine check page sizing, three check orientation after the first page and four check margins relative to the root font size. The remaining three check a print media query, [page padding](/explanation/visual-tests/#why-the-pink-strips-have-four-different-widths) and [page outlines](/explanation/visual-tests/#why-the-green-line-reaches-the-sheet-edge).
+Of the 40 CSS Page pairs, 15 check named pages, five check pagination, nine check page sizing, three check orientation after the first page and four check margins relative to the root font size. The remaining four check a print media query, [page padding](/explanation/visual-tests/#why-the-pink-strips-have-four-different-widths), [page outlines](/explanation/visual-tests/#why-the-green-line-reaches-the-sheet-edge) and [a page border with `display: none`](/explanation/visual-tests/#why-the-page-stays-visible).
 
 ### Named pages
 
@@ -670,6 +675,12 @@ The [upstream reference](https://github.com/web-platform-tests/wpt/blob/d581171f
 
 On the first sheet, a missing white fill would look exactly like a white page. `PageBackgroundTest.php` checks the PDF drawing commands to verify that Galley fills each whole sheet before drawing the yellow square. It also checks the position and wording of each sentence.
 
+## Why the yellow extends past the border
+
+In [`page-background-004`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-background-004-print.html), each of three named pages has a black border 50 pixels from the edge. The pages use different values for [`background-clip`](/reference/html/#color). All three sheets should be yellow right out to the edge. Clipping to any of the three boxes would leave a white margin.
+
+The [upstream reference](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-background-004-print-ref.html) uses vertical margins on blocks. Galley accepts only zero or automatic vertical margins, so the local reference uses a wrapper with 50 pixels of padding. Inside it, a paragraph has a 10-pixel border and another 50 pixels of padding. The sentence starts 110 pixels from the left edge on every sheet.
+
 ## Why the pink strips have four different widths
 
 In [`page-box-007`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-007-print.html), a yellow block fills the printable area of a 400 by 800 pixel sheet. The rule `@page { padding: 5% 20% 15% 40% }` leaves 40 pixels above the block, 80 to the right, 120 below and 160 to the left. Using the sheet width for all four percentages would cut both vertical gaps in half.
@@ -689,6 +700,14 @@ In [`page-box-010`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf
 The [reference](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-010-print-ref.html) sets the page margins to zero. A block fills the sheet with a 10-pixel green border and 40 pixels of padding. The two measurements add up to the same 50 pixels. If Galley reserved space for the outline, the text would move in the test alone.
 
 `PageOutlineTest.php` checks the four green strips and the position and wording of the sentence in each PDF. It also reads 20 width and offset cases from the [WPT parsing files](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-ui/parsing). Galley accepts nine values and rejects eight invalid ones. The other three use `calc()` or `inset`, which Galley doesn't support.
+
+## Why the page stays visible
+
+In [`page-box-011`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-011-print.html), the `@page` rule sets `display: none`. That declaration hides an HTML element, but a page box has no display type. The sentence should still print on a yellow sheet with a 10-pixel black [page border](/reference/html/#page-borders) and 10 pixels of padding.
+
+The [reference](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-011-print-ref.html) puts the border, padding and yellow background on `body`. With `height: 100vh` and `box-sizing: border-box`, the body reaches the bottom of the sheet. Its border should line up with the page border in the test.
+
+Both files leave 440 pixels across for text on a 480-pixel sheet. `PageBorderTest.php` checks the sentence, both line positions and all four black strips in each PDF. A missing line or border in both files could otherwise pass the pixel comparison.
 
 ## Why the end alignment reference uses padding
 
