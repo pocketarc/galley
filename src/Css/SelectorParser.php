@@ -1,0 +1,167 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PocketArc\Galley\Css;
+
+use PocketArc\Galley\Html\Markup;
+
+final class SelectorParser
+{
+    // Deeply nested functions can exhaust small PHP stacks during parsing or matching.
+    private const int MAX_NESTING = 64;
+
+    private int $offset = 0;
+    private int $nextPrefix = 0;
+    private array $prefixes = [];
+    private bool $needsTotals = false;
+
+    public function __construct(private readonly string $source, private readonly array $strings) {}
+
+    public function parse(): Selector
+    {
+        $specificity = [0, 0, 0, 0];
+        $subject = $this->chain($specificity, 0);
+        if ($this->offset !== strlen($this->source)) {
+            throw Selector::unsupported($this->source, $this->strings);
+        }
+
+        return new Selector($subject, $this->prefixes, $this->needsTotals, $specificity);
+    }
+
+    private function chain(array &$specificity, int $depth): CompoundSelector
+    {
+        // Prefix 0 is a valid starting point for every branch at every element.
+        // Nested branches share one tree walk. Reusing a combinator ID
+        // can mix partial matches from different branches.
+        $prefix = 0;
+        while (true) {
+            $compound = $this->compound($prefix, $specificity, $depth);
+            $start = $this->offset;
+            $this->skipWhitespace();
+            $next = $this->source[$this->offset] ?? '';
+            if ($next === '' || $next === ',' || $next === ')') {
+                return $compound;
+            }
+            if ($next === '>' || $next === '+' || $next === '~') {
+                $combinator = $next;
+                ++$this->offset;
+                $this->skipWhitespace();
+            } elseif (strspn($this->source, "\v", $start) < $this->offset - $start) {
+                $combinator = ' ';
+            } else {
+                throw Selector::unsupported($this->source, $this->strings);
+            }
+            $this->prefixes[$prefix][++$this->nextPrefix] = [$compound, $combinator];
+            $prefix = $this->nextPrefix;
+        }
+    }
+
+    private function skipWhitespace(): void
+    {
+        $this->offset += strspn($this->source, " \t\n\r\f\v", $this->offset);
+    }
+
+    private function compound(int $prefix, array &$specificity, int $depth): CompoundSelector
+    {
+        $selector = $this->source;
+        if (preg_match('/:root/Ai', $selector, $token, 0, $this->offset)) {
+            $this->offset += strlen($token[0]);
+            ++$specificity[2];
+
+            return new CompoundSelector($prefix, '', ':root');
+        }
+
+        $start = $this->offset;
+        $tag = '';
+        if (preg_match('/[a-z][a-z0-9_-]*|\*/Ai', $selector, $type, 0, $this->offset)) {
+            if ($type[0] !== '*') {
+                $tag = strtolower($type[0]);
+                if (Markup::defaultDisplay($tag) === null) {
+                    throw Selector::unsupported($selector, $this->strings);
+                }
+                ++$specificity[3];
+            }
+            $this->offset += strlen($type[0]);
+        }
+
+        $qualifiers = '';
+        $positions = [];
+        $attributes = [];
+        $conditions = [];
+        while ($this->offset < strlen($selector)) {
+            if ($selector[$this->offset] === '[') {
+                $attributes[] = AttributeSelector::read($selector, $this->offset, $this->strings);
+                ++$specificity[2];
+                continue;
+            }
+            if (preg_match('/:(is|where|not)\(/Ai', $selector, $token, 0, $this->offset)) {
+                $this->offset += strlen($token[0]);
+                $name = strtolower($token[1]);
+                $conditions[] = [$name === 'not', $this->arguments($name, $specificity, $depth + 1)];
+                continue;
+            }
+            if (preg_match('/[.#][a-z_][a-z0-9_-]*/Ai', $selector, $token, 0, $this->offset)) {
+                $qualifiers .= $token[0];
+                ++$specificity[$token[0][0] === '#' ? 1 : 2];
+            } elseif (preg_match('/:(first|last|only)-(child|of-type)/Ai', $selector, $token, 0, $this->offset)) {
+                $which = strtolower($token[1]);
+                $axis = strtolower($token[2]);
+                if ($which !== 'last') {
+                    $positions[$axis][] = AnPlusB::first();
+                }
+                if ($which !== 'first') {
+                    $positions['last-'.$axis][] = AnPlusB::first();
+                }
+                ++$specificity[2];
+            } elseif (preg_match('/:nth-((?:last-)?(?:child|of-type))\(([^()]*)\)/Ai', $selector, $token, 0, $this->offset)) {
+                $positions[strtolower($token[1])][] = AnPlusB::parse($token[2])
+                    ?? throw Selector::unsupported($selector, $this->strings);
+                ++$specificity[2];
+            } else {
+                break;
+            }
+            $this->offset += strlen($token[0]);
+        }
+        if ($this->offset === $start) {
+            throw Selector::unsupported($selector, $this->strings);
+        }
+        if (isset($positions['last-child']) || isset($positions['last-of-type'])) {
+            $this->needsTotals = true;
+        }
+
+        return new CompoundSelector($prefix, $tag, $qualifiers, $positions, $attributes, $conditions);
+    }
+
+    private function arguments(string $name, array &$specificity, int $depth): array
+    {
+        if ($depth > self::MAX_NESTING) {
+            throw Selector::unsupported($this->source, $this->strings);
+        }
+        // Skipping an unsupported entry in `:not()` can include elements meant to be excluded.
+        $options = [];
+        $maximum = [0, 0, 0, 0];
+        while (true) {
+            $this->skipWhitespace();
+            $rank = [0, 0, 0, 0];
+            $options[] = $this->chain($rank, $depth);
+            $maximum = max($maximum, $rank);
+            $delimiter = $this->source[$this->offset] ?? '';
+            if ($delimiter === ')') {
+                ++$this->offset;
+                break;
+            }
+            if ($delimiter !== ',') {
+                throw Selector::unsupported($this->source, $this->strings);
+            }
+            ++$this->offset;
+        }
+        if ($name !== 'where') {
+            foreach ($maximum as $index => $value) {
+                $specificity[$index] += $value;
+            }
+        }
+
+        return $options;
+    }
+}

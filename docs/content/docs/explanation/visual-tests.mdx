@@ -20,6 +20,8 @@ sources:
   - proof/fixtures/combinators-ref.html
   - proof/fixtures/display-print.html
   - proof/fixtures/display-ref.html
+  - proof/fixtures/logical-selectors-print.html
+  - proof/fixtures/logical-selectors-ref.html
   - proof/fixtures/margin-positions-print.html
   - proof/fixtures/margin-positions-ref.html
   - proof/fixtures/page-count-print.html
@@ -178,12 +180,17 @@ sources:
   - proof/wpt/css/css-syntax/anb-parsing.html
   - proof/wpt/css/css-text/text-align/text-align-006.html
   - proof/wpt/css/css-text/text-align/text-align-006-ref.html
+  - proof/wpt/css/selectors/is-specificity.html
+  - proof/wpt/css/selectors/not-specificity.html
   - proof/wpt/css/selectors/parsing/parse-anplusb.html
   - proof/wpt/css/selectors/parsing/parse-attribute.html
   - proof/wpt/css/selectors/parsing/parse-child.html
   - proof/wpt/css/selectors/parsing/parse-descendant.html
+  - proof/wpt/css/selectors/parsing/parse-is.html
+  - proof/wpt/css/selectors/parsing/parse-not.html
   - proof/wpt/css/selectors/parsing/parse-sibling.html
   - proof/wpt/css/selectors/parsing/parse-universal.html
+  - proof/wpt/css/selectors/parsing/parse-where.html
   - proof/wpt/html/editing/the-hidden-attribute/hidden-1-ref.html
   - proof/wpt/html/editing/the-hidden-attribute/hidden-1a.html
   - proof/wpt/html/editing/the-hidden-attribute/hidden-1b.html
@@ -216,6 +223,7 @@ sources:
   - src/Css/MediaMatch.php
   - src/Css/PageBreak.php
   - src/Css/Selector.php
+  - src/Css/SelectorParser.php
   - src/Css/SrgbGamut.php
   - src/Css/Stylesheet.php
   - src/Css/TextAlign.php
@@ -248,6 +256,8 @@ sources:
   - tests/FunctionalColorParsingTest.php
   - tests/HiddenAttributeTest.php
   - tests/HslColorTest.php
+  - tests/LogicalSelectorTest.php
+  - tests/LogicalSelectorWptTest.php
   - tests/MarginBoxTest.php
   - tests/MirroredMarginsTest.php
   - tests/NamedPageCssTest.php
@@ -381,6 +391,18 @@ All four lines would fit on one sheet. The second order starts on a new sheet be
 
 `AttributeSelectorTest.php` checks the text, color and left edge of each line on both sheets. Separately, it reads all 16 selectors from [`parse-attribute.html`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/parsing/parse-attribute.html) and compares the matching element IDs with explicit lists. The test substitutes supported element names where needed and runs against a DOM tree so it can also check attributes outside Galley's HTML subset.
 
+## Why the draft keeps its indentation
+
+In `logical-selectors-print.html`, the first two orders both have the class `paid`. The rule `p:is(.paid, .shipped):not(.draft)` turns `Books paid` green. The second order also has the class `draft`, so `Ink draft` stays navy. The red text rule matches both orders, but its entire selector sits inside [`:where()`](/reference/html/#logical-pseudo-classes). Even the plain `p` selector has higher specificity.
+
+Both lines start 12 pixels inside the left margin. The indentation rule uses `p:is(.paid, #refund)`. No order has the ID `refund`, but that ID still gives the rule higher specificity than the later `p.paid` rule. If Galley counted only the matching class, both lines would move eight pixels to the left.
+
+All four lines fit on one sheet. The selector `p:is(.draft + .shipped, #refund)` starts a new sheet at `Paper sent` because the shipped order immediately follows the draft. The reference puts the break and the expected styles directly on the paragraphs. `LogicalSelectorTest.php` checks each sheet's text, colors and line positions, then removes the break and checks that the report fits on one sheet.
+
+Separately, `LogicalSelectorWptTest.php` reads 38 selectors from the [WPT parsing tests for `:is()`, `:where()` and `:not()`](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/parsing). It substitutes supported tag names in some selectors, checks matching element IDs for 19 cases and expects Galley to reject the other 19.
+
+Two more WPT files test which declaration wins. For [`:is()`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/is-specificity.html), the PHP test removes a `font-size` declaration that Galley only supports on the root and checks the target's width and height. For [`:not()`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/not-specificity.html), it substitutes `article` for `li` and uses green and red text in place of custom properties to check eight pairs of competing rules. These checks use in-memory copies and run outside Proof.
+
 ## Why the stock report takes two pages
 
 All six lines in `section-blocks-print.html` fit on one sheet. The two regions print on separate sheets because the rule `article + article { break-before: page }` starts a new page at the second article. Without that rule, `SectionBlockTest.php` checks that all six lines print together in order.
@@ -409,9 +431,9 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 109 comparisons. In 83 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 37 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 40 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 110 comparisons. In 83 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 37 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 40 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
-Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references), one checks [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference) and one checks [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) in CSS Text. The remaining 19 comparisons use [local fixtures](/how-to/visual-test/) and local references.
+Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references), one checks [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference) and one checks [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) in CSS Text. The remaining 20 comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
 Of the 37 CSS Page pairs, 15 check named pages, five check pagination, nine check page sizing, three check orientation after the first page, four check margins relative to the root font size and one checks a print media query.
 
@@ -483,7 +505,7 @@ In `media-queries-001`, the background starts red. The query turns it green for 
 
 The images can still differ because the test limits the body to `4in` (384 pixels). The reference leaves all six printable inches available. The sentence `This page should have a green background.` has 41 characters including spaces. At 9.6 pixels per character, Courier fits only 40 on the narrower line. The last word, `background.`, wraps in the test and stays on the first line in the reference.
 
-Proof uses Times-Roman on both sides whenever the input comes from WPT. With those [character widths](/explanation/pagination/#counting-lines), the sentence fits on one line in both files and the images match. The 19 local fixtures and their references use Courier.
+Proof uses Times-Roman on both sides whenever the input comes from WPT. With those [character widths](/explanation/pagination/#counting-lines), the sentence fits on one line in both files and the images match. The 20 local fixtures and their references use Courier.
 
 ## Why the CSS Color tests need a taller sheet
 
@@ -570,4 +592,4 @@ Pagination case 003 would still pass if Galley ignored `avoid` entirely. A separ
 
 Even a mismatch can pass for the wrong reason. A typo in the text could make pagination case 004 differ from its reference without adding the second page. Separate PHP tests check the expected text on each page, the sheet dimensions and the background rectangle.
 
-Only the 83 unmodified pairs check the result against an upstream WPT reference. Galley renders both sides of all 109 comparisons. Proof makes no comparison with a browser.
+Only the 83 unmodified pairs check the result against an upstream WPT reference. Galley renders both sides of all 110 comparisons. Proof makes no comparison with a browser.
