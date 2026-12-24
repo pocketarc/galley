@@ -91,7 +91,7 @@ final class LogicalSelectorTest extends TestCase
     #[TestWith([':is(p, :hover)'])]
     #[TestWith([':where(p, ::before)'])]
     #[TestWith([':where(p, unknown)'])]
-    #[TestWith(['p:is(:not(:has(.x)))'])]
+    #[TestWith(['p:is(:not(:has(.x:has(.y))))'])]
     #[TestWith(['p:is (.x)'])]
     #[TestWith(['p:is/**/(.x)'])]
     #[TestWith(['p:is(.x)div'])]
