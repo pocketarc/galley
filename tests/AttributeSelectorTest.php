@@ -129,6 +129,20 @@ final class AttributeSelectorTest extends TestCase
         self::assertSame(Pdf::html('<p style="color:navy">X</p><p>Y</p>')->output(), Pdf::html($html)->output());
     }
 
+    #[TestWith(['data-order.id', '[data-order.id]'])]
+    #[TestWith(['data-order.id', '[data-order\.id]'])]
+    #[TestWith(['data-order:id', '[data-order:id]'])]
+    #[TestWith(['data-order:id', '[data-order\:id]'])]
+    public function testPunctuationAllowedInHtmlDataAttributesCanFailInSelectors(string $name, string $selector): void
+    {
+        $html = '<p '.$name.'="17">Order 17</p>';
+        self::assertSame(Pdf::html('<p>Order 17</p>')->output(), Pdf::html($html)->output());
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unsupported CSS selector: '.$selector.'.');
+        Pdf::html('<style>'.$selector.' {color:green}</style>'.$html);
+    }
+
     public function testAttributeSelectorsStillRespectTheMarkupAndPropertyLimits(): void
     {
         $this->expectException(InvalidArgumentException::class);

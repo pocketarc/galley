@@ -85,7 +85,9 @@ A document can have up to 8,191 pages. Each page can contain up to 8,191 paragra
 
 ## Elements and attributes
 
-Every supported element also accepts `id`, `class`, `title` and `data-*`. You can match these and the attributes in the table with [attribute selectors](/reference/html/#attribute-selectors). The `title` attribute does not set the PDF title. Galley accepts `<!doctype html>` and ordinary HTML comments.
+Every supported element also accepts `id`, `class`, `title` and `data-*`. The `title` attribute does not set the PDF title. Galley accepts `<!doctype html>` and ordinary HTML comments.
+
+An [attribute selector](/reference/html/#attribute-selectors) can match a supported attribute only if its name is an unescaped ASCII identifier. For example, Galley accepts `data-order.id` and `data-order:id` in HTML but rejects both names in selectors, even if you escape the punctuation. Use `data-order-id` to match the attribute with `[data-order-id]`.
 
 | Element | Additional attributes | Effect |
 | --- | --- | --- |
