@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
-final class HslDecimal
+final class ColorDecimal
 {
-    public const int SCALE = 30 * 100;
+    private const int SCALE = 30 * 100;
+    private const int PLACES = 36;
 
     private array $digits = [];
 
@@ -14,15 +15,37 @@ final class HslDecimal
     {
         // Defer carries so intermediate base-1000 digits can be negative
         // during subtraction and multiplication.
-        $carry = 0;
-        $last = max(array_keys($digits));
-        for ($i = min(array_keys($digits)); $i <= $last || $carry !== 0; ++$i) {
-            $value = ($digits[$i] ?? 0) + $carry;
-            $carry = intdiv($value, 1000);
-            if ($value % 1000 !== 0) {
+        // A negative exponent can put digits millions of places apart.
+        // Only a carry can put a nonzero digit in the gap.
+        ksort($digits);
+        foreach ($digits as $i => $value) {
+            do {
+                $value += $this->digits[$i] ?? 0;
                 $this->digits[$i] = $value % 1000;
-            }
+                $value = intdiv($value, 1000);
+                ++$i;
+            } while ($value !== 0);
         }
+        $this->digits = array_filter($this->digits);
+    }
+
+    public static function number(string $value): float
+    {
+        if (!str_contains($value, 'e')) {
+            return floatval($value);
+        }
+
+        // floatval() can cap a long exponent before accounting for zeros
+        // in the mantissa. If the combined decimal shift falls outside these
+        // bounds, every nonzero value rounds to zero or overflows.
+        [$digits, $point, $exponent] = self::parts($value);
+        if ($digits === '') {
+            return 0;
+        }
+        $point = intval(max(-324, min(310, $point + floatval($exponent))));
+        $number = floatval('0.'.$digits.'e'.$point);
+
+        return str_starts_with($value, '-') ? -$number : $number;
     }
 
     public static function degrees(string $hue): float
@@ -30,11 +53,11 @@ final class HslDecimal
         return self::angle($hue)->toFloat();
     }
 
-    public static function amplitude(array $channels): float
+    public static function normalizedAmplitude(array $channels): float
     {
         [, $amplitude] = self::lightnessAndAmplitude($channels);
 
-        return $amplitude->toFloat();
+        return $amplitude->times(self::parse('0.0001'))->toFloat();
     }
 
     private static function lightnessAndAmplitude(array $channels): array
@@ -43,7 +66,7 @@ final class HslDecimal
         // Converting lightness to a float before subtracting it from 100 can
         // round the difference to zero.
         $extraPlaces = 3 * max(0, 1 + (array_key_last($saturation->digits) ?? -1));
-        $lightness = self::parse($channels[2], extraPlaces: $extraPlaces);
+        $lightness = self::parse($channels[2], places: self::PLACES + $extraPlaces);
         $distance = $lightness->lessThan(50) ? $lightness : $lightness->minus(100)->times(-1);
 
         return [$lightness, $saturation->times($distance)];
@@ -69,58 +92,88 @@ final class HslDecimal
         return $sign * $sum;
     }
 
-    public static function roundsUp(array $channels, int $offset, int $lower): bool
+    public static function hslRoundsUp(array $channels, int $offset, int $lower): bool
     {
-        $angle = self::angle($channels[0])->minus(-$offset);
-        if (!$angle->lessThan(360)) {
-            $angle = $angle->minus(360);
-        }
-        $factor = match (true) {
-            $angle->lessThan(60) => new self([-30]),
-            $angle->lessThan(120) => $angle->minus(90),
-            $angle->lessThan(240) => new self([30]),
-            $angle->lessThan(300) => $angle->minus(270)->times(-1),
-            default => new self([-30]),
-        };
-
+        $factor = self::hueFactor($channels[0], $offset);
         [$lightness, $amplitude] = self::lightnessAndAmplitude($channels);
         $channel = $lightness->times(self::SCALE)->minus($amplitude->times($factor));
 
         return !$channel->times(255)->lessThan((2 * $lower + 1) * 50 * self::SCALE);
     }
 
-    private static function angle(string $value): self
+    public static function hwbRoundsUp(array $channels, int $offset, int $lower): bool
+    {
+        $white = self::parse($channels[1], places: null);
+        $black = self::parse($channels[2], places: null);
+        $total = $white->minus($black->times(-1));
+        if (!$total->lessThan(100)) {
+            return !$white->times(510)->minus($total->times(2 * $lower + 1))->lessThan(0);
+        }
+
+        // Dividing the hue weight by 60 can force rounding before the byte comparison.
+        $weight = (new self([30]))->minus(self::hueFactor($channels[0], $offset, places: null));
+        $channel = $white->times(60)->minus($total->minus(100)->times($weight));
+
+        return !$channel->times(255)->lessThan((2 * $lower + 1) * 50 * 60);
+    }
+
+    private static function hueFactor(string $hue, int $offset, ?int $places = self::PLACES): self
+    {
+        $angle = self::angle($hue, $places)->minus(-$offset);
+        if (!$angle->lessThan(360)) {
+            $angle = $angle->minus(360);
+        }
+
+        return match (true) {
+            $angle->lessThan(60) => new self([-30]),
+            $angle->lessThan(120) => $angle->minus(90),
+            $angle->lessThan(240) => new self([30]),
+            $angle->lessThan(300) => $angle->minus(270)->times(-1),
+            default => new self([-30]),
+        };
+    }
+
+    private static function angle(string $value, ?int $places = self::PLACES): self
     {
         if (str_ends_with($value, 'turn')) {
-            $angle = self::parse(substr($value, 0, -4), 1)->times(360);
+            $angle = self::parse(substr($value, 0, -4), 1, $places)->times(360);
         } elseif (str_ends_with($value, 'grad')) {
-            $angle = self::parse(substr($value, 0, -4), 400)->times(new self([-1 => 900]));
+            $angle = self::parse(substr($value, 0, -4), 400, $places)->times(new self([-1 => 900]));
         } elseif (str_ends_with($value, 'rad')) {
             // Leave range reduction to sin() and cos(). With a rounded value of 2π,
             // the error grows with each full turn.
-            $radians = floatval($value);
+            $radians = self::number(substr($value, 0, -3));
             $angle = self::parse(sprintf('%.17h', rad2deg(atan2(sin($radians), cos($radians)))));
         } else {
-            $angle = self::parse(str_ends_with($value, 'deg') ? substr($value, 0, -3) : $value, 360);
+            $angle = self::parse(str_ends_with($value, 'deg') ? substr($value, 0, -3) : $value, 360, $places);
         }
 
         return $angle->lessThan(0) ? $angle->minus(-360) : $angle;
     }
 
-    private static function parse(string $value, ?int $period = null, int $extraPlaces = 0): self
+    private static function parts(string $value): array
     {
-        if ($value === 'none') {
-            return new self([0]);
-        }
         $number = rtrim(ltrim($value, '+-'), '%');
         [$mantissa, $exponent] = array_pad(explode('e', $number), 2, '0');
         [$whole, $fraction] = array_pad(explode('.', $mantissa), 2, '');
         $digits = ltrim($whole.$fraction, '0');
+        $point = strlen($digits) - strlen($fraction);
+
+        return [rtrim($digits, '0'), $point, $exponent];
+    }
+
+    private static function parse(string $value, ?int $period = null, ?int $places = self::PLACES): self
+    {
+        if ($value === 'none') {
+            return new self([0]);
+        }
+        [$digits, $point, $exponent] = self::parts($value);
         if ($digits === '') {
             return new self([0]);
         }
-        $point = strlen($digits) - strlen($fraction) + floatval($exponent);
-        $point = intval(max(-324, min(309, $point)));
+        $point = $places === null
+            ? $point + intval($exponent)
+            : intval(max(-324, min(309, $point + floatval($exponent))));
         if ($period !== null && $point > 0) {
             $whole = 0;
             for ($i = 0; $i < $point; ++$i) {
@@ -132,7 +185,7 @@ final class HslDecimal
 
         // Keep a nonzero tail beyond 36 decimal places so that
         // 50.000...01 - 50 stays positive.
-        $limit = max(0, $point) + 36 + $extraPlaces;
+        $limit = $places === null ? strlen($digits) : max(0, $point) + $places;
         if (strlen($digits) > $limit) {
             $tail = strspn($digits, '0', $limit) + $limit < strlen($digits);
             $digits = substr($digits, 0, $limit).($tail ? '1' : '');

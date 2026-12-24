@@ -64,6 +64,7 @@ sources:
   - proof/wpt/css/css-box/parsing/margin-valid.html
   - proof/wpt/css/css-box/parsing/padding-invalid.html
   - proof/wpt/css/css-box/parsing/padding-valid.html
+  - proof/wpt/css/css-color/blacksquare-ref.html
   - proof/wpt/css/css-color/greensquare-ref.html
   - proof/wpt/css/css-color/hex-001.html
   - proof/wpt/css/css-color/hex-002.html
@@ -92,13 +93,23 @@ sources:
   - proof/wpt/css/css-color/hsla-006.html
   - proof/wpt/css/css-color/hsla-007.html
   - proof/wpt/css/css-color/hsla-008.html
+  - proof/wpt/css/css-color/hwb-001.html
+  - proof/wpt/css/css-color/hwb-002.html
+  - proof/wpt/css/css-color/hwb-003-ref.html
+  - proof/wpt/css/css-color/hwb-003.html
+  - proof/wpt/css/css-color/hwb-004-ref.html
+  - proof/wpt/css/css-color/hwb-004.html
+  - proof/wpt/css/css-color/hwb-005-ref.html
+  - proof/wpt/css/css-color/hwb-005.html
   - proof/wpt/css/css-color/named-001.html
   - proof/wpt/css/css-color/parsing/color-computed-named-color.html
   - proof/wpt/css/css-color/parsing/color-invalid-color-function.html
   - proof/wpt/css/css-color/parsing/color-invalid-hsl.html
+  - proof/wpt/css/css-color/parsing/color-invalid-hwb.html
   - proof/wpt/css/css-color/parsing/color-invalid-rgb.html
   - proof/wpt/css/css-color/parsing/color-valid-color-function.html
   - proof/wpt/css/css-color/parsing/color-valid-hsl.html
+  - proof/wpt/css/css-color/parsing/color-valid-hwb.html
   - proof/wpt/css/css-color/parsing/color-valid-rgb.html
   - proof/wpt/css/css-color/rebeccapurple-ref.html
   - proof/wpt/css/css-color/rgb-001.html
@@ -526,7 +537,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 122 comparisons. In 87 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 40 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 127 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining 25 comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -616,7 +627,7 @@ The four hex tests and 16 RGB tests each stack two paragraphs 192 pixels wide an
 
 Proof's default sheet leaves exactly 192 pixels of printable height. The instructions above the square take another 20 pixels. On that sheet, the first half fits below the instructions and the second moves to page two. The reference square moves to page two intact. The images would differ even if Galley got the colors right.
 
-Only the 40 CSS Color pairs start with a 5-by-4-inch sheet (480 by 384 pixels). Proof keeps the 48-pixel margins and Times-Roman font it uses for CSS Page. The taller sheet leaves 288 pixels of printable height, enough for the instructions and the whole square.
+Only the 45 CSS Color pairs start with a 5-by-4-inch sheet (480 by 384 pixels). Proof keeps the 48-pixel margins and Times-Roman font it uses for CSS Page. The taller sheet leaves 288 pixels of printable height, enough for the instructions and the whole square.
 
 In `hex-001`, both halves and the reference use `#008000`. The test can still fail if the earlier red background wins or a gap separates the halves. In `hex-002`, the lower half adds a fully opaque alpha channel (`#008000FF`). In `hex-003` and `hex-004`, the short forms `#070` and `#070F` must match the darker green `#007700`.
 
@@ -632,6 +643,10 @@ Cases 009, 010 and 011 use colors outside the sRGB range. In `hsl-011`, the two 
 
 If Galley instead limited each resulting RGB channel to the range 0–1, both documents would show the same bright green. Proof would pass. To catch that error, `ColorTest.php` checks the PDF drawing instructions for the expected pale green, `#e8ffe4`, in all three strips and the reference square.
 
+Five [HWB tests](/reference/html/#hwb-colors) compare the mixture with a color written in hex or RGB. In `hwb-001` and `hwb-002`, the squares should be green and black. In `hwb-004`, the lower half uses `hwb(120 20% 30%)`. That leaves 50% for the green hue. Adding the 20% white gives 70% green and 20% each of red and blue, just like the upper half.
+
+In `hwb-003`, equal amounts of white and black give equal RGB channels at 50%. The same gray would pass this test even if Galley used 50% gray for every mixture above 100%. In `hwb-005`, the amounts are 70% white and 60% black. Each channel must be 70 ÷ 130, about 53.85%. The reference uses `rgb(53.8462% 53.8462% 53.8462%)`, and `ColorTest.php` independently checks for byte value 137 in all three channels.
+
 ### What the color parsing tests catch
 
 Only `rebeccapurple` has a visual test of its own among the 148 [color names](/reference/html/#color). For the other 147, `ColorTest.php` reads the expected RGB values from `parsing/color-computed-named-color.html`. It checks each lowercase name for text and backgrounds and each uppercase name for solid borders.
@@ -639,6 +654,8 @@ Only `rebeccapurple` has a visual test of its own among the 148 [color names](/r
 The green squares all use valid colors. They would still match if Galley accepted a mixture of numbers and percentages in the [comma-separated form](/reference/html/#rgb-functions). `RgbColorTest.php` checks that Galley rejects all 30 examples in `parsing/color-invalid-rgb.html`, including `rgb(10%, 50%, 0)`. It also compares 12 literal colors in `parsing/color-valid-rgb.html` with their expected RGB values.
 
 `FunctionalColorParsingTest.php` checks 23 invalid HSL values and 26 invalid `color()` examples. It also checks which valid CSS values Galley can render. Of the 60 HSL examples and 34 sRGB examples it reads, Galley accepts 22 and 14 respectively. The others use features such as partial transparency or `calc()`. These PHP tests read the WPT files as text and run separately from Proof without executing JavaScript.
+
+The same test checks all six invalid HWB examples and 39 valid ones. Galley accepts 15 of the valid examples. One of them, `hwb(320deg 30% 40%)`, has a blue channel of exactly 50%. The expected blue byte is 128. Rounding the hue contribution too early can give 127.
 
 ## Why page counters use local references
 

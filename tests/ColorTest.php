@@ -103,6 +103,28 @@ final class ColorTest extends TestCase
         }
     }
 
+    public function testHwbSquaresHaveTheExpectedPdfColorsAndPositions(): void
+    {
+        $green = ["0.000000 0.501961 0.000000 rg\n36.00 93.00 144.00 144.00 re f"];
+        $black = ["0.000000 0.000000 0.000000 rg\n36.00 93.00 144.00 144.00 re f"];
+        $this->assertSquare('hwb-001', $green, 'Test passes if you see a green square, and no red.');
+        $this->assertSquare('hwb-002', $black, 'Test passes if you see a black square, and no red.');
+        $this->assertSquare('blacksquare-ref', $black, 'Test passes if you see a black square, and no red.');
+
+        $sentence = 'Test passes if you see a single square, and not two rectangles of different colors.';
+        foreach ([
+            'hwb-003' => '0.501961 0.501961 0.501961',
+            'hwb-004' => '0.200000 0.701961 0.200000',
+            'hwb-005' => '0.537255 0.537255 0.537255',
+        ] as $name => $rgb) {
+            $this->assertSquare($name, [
+                $rgb." rg\n36.00 150.00 144.00 72.00 re f",
+                $rgb." rg\n36.00 78.00 144.00 72.00 re f",
+            ], $sentence);
+            $this->assertSquare($name.'-ref', [$rgb." rg\n36.00 78.00 144.00 144.00 re f"], $sentence);
+        }
+    }
+
     private function assertSquare(string $file, array $rectangles, string $sentence): void
     {
         $sheet = new Paper(480, 384, 48);
