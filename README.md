@@ -147,6 +147,8 @@ Use `counter(page, lower-roman)` for lowercase Roman numerals (i, ii, iii) or `c
 
 To start numbering at 10, use `@page :first { counter-set: page 10 }`. The second page is numbered 11. Restarting page numbering leaves `counter(pages)` unchanged. It always counts every page in the document.
 
+Galley uses the page numbers printed in the margins as PDF page labels. Suppose the front matter is numbered `i` and `ii`, and page numbering restarts at `1` in Chapter 1. In a PDF viewer that supports page labels, you can enter `1` to go straight to Chapter 1. For a footer like `Page 7 of 12`, Galley uses only the current page number (`7`) as the label.
+
 Use pixels (`px`), inches (`in`), centimeters (`cm`), millimeters (`mm`), quarter-millimeters (`Q`), points (`pt`), or picas (`pc`) for absolute lengths. Each length must equal a whole number of pixels. For example, `12pt` and `1pc` both equal `16px`. Galley accepts `12.7mm` (48 pixels) but rejects `10mm` (approximately 37.8 pixels).
 
 Set the document's default text size with `font-size` on `:root`. Galley uses that size for both `1em` and `1rem` in block dimensions. Use `@page { margin: 10px 20px 30px 40px }` to set the top, right, bottom and left margins in that order. Galley calculates left and right margin percentages from the sheet width and top and bottom margin percentages from the sheet height.

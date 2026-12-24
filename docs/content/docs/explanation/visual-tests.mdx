@@ -377,6 +377,7 @@ sources:
   - src/Layout/TextLine.php
   - src/Paper.php
   - src/Pdf.php
+  - src/PdfPageLabels.php
   - src/PdfWriter.php
   - tests/AbsoluteLengthTest.php
   - tests/AnPlusBTest.php
@@ -418,6 +419,7 @@ sources:
   - tests/PageNumberingTest.php
   - tests/PageOutlineTest.php
   - tests/PagePaddingTest.php
+  - tests/PdfPageLabelsTest.php
   - tests/ReftestTest.php
   - tests/RelationalSelectorTest.php
   - tests/RgbColorTest.php
@@ -456,6 +458,8 @@ A match requires the same number of selected pages and identical pixels in every
 The local `page-numbering-print.html` fixture prints five footers. The two sheets named `Front` show `i / 5` and `ii / 5`. Only the third sheet has the name `Start`, so its [counter reset](/reference/html/#counter-declarations) takes effect once. The footers on the third and fourth sheets read `01 / 5` and `02 / 5`. The appendix sets the running number to 27 and prints `AA / 5`.
 
 The reference puts each label in an ordinary paragraph below a 192-pixel block. With a 48-pixel top margin and no bottom margin, that paragraph starts exactly where the fixture's bottom margin begins. The reference spells out every label, so a repeated reset on the fourth sheet or a change to the total would show up in the comparison.
+
+Proof can catch a wrong footer even if the PDF viewer shows the right number. It can't catch the reverse. `PdfPageLabelsTest.php` checks the same five footers against the PDF's [page labels](/reference/html/#pdf-page-labels). Three ranges cover the five sheets. The first uses lowercase Roman numerals, the second starts again at 1 with a leading zero, and the last gives the appendix the label `AA`. The test also checks that the next letter label would be `AB`, since PDF's built-in sequence would give `BB`.
 
 ## How the reference checks alternating heights
 

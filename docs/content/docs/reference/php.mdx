@@ -23,6 +23,7 @@ sources:
   - src/Layout/TextLine.php
   - src/Layout/Paginator.php
   - src/Layout/TextLayout.php
+  - src/PdfPageLabels.php
   - src/PdfWriter.php
   - tests/CharacterWidthTest.php
   - tests/CssTest.php
@@ -35,6 +36,7 @@ sources:
   - tests/PageGeometryTest.php
   - tests/PageNumberingTest.php
   - tests/PagePaddingTest.php
+  - tests/PdfPageLabelsTest.php
   - tests/PdfTest.php
   - tests/PrintMediaTest.php
   - tests/RootLineHeightTest.php
@@ -79,7 +81,7 @@ With the default US Letter paper, `$pdf->papers[0]` measures 816 by 1056 pixels 
 
 Each margin label can format the running number and total independently. The [counter styles](/reference/html/#counter-styles) include decimal, zero-padded decimal, Roman numerals and alphabetic labels. Roman numerals fall back to decimal outside 1 through 3999. Alphabetic labels do the same for zero and negative numbers. Zero padding applies only to 0 through 9.
 
-Galley marks the labels as pagination artifacts in the PDF. They add no paragraph tags.
+Galley marks the printed margin text as a pagination artifact in the PDF. It adds no paragraph tags. The running numbers also supply [page labels for PDF viewers](/reference/html/#pdf-page-labels). If the labels are `i`, `ii`, `1` and `2`, the sheet labeled `1` still has index `2` in `$pdf->papers`.
 
 ## Font
 
