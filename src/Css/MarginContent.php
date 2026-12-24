@@ -45,6 +45,15 @@ final readonly class MarginContent
         return new self($parts);
     }
 
+    public function pageStyles(): iterable
+    {
+        foreach ($this->parts as $part) {
+            if (is_array($part) && $part[0] === 'page') {
+                yield $part[1];
+            }
+        }
+    }
+
     public function text(int $page, int $pages): string
     {
         $text = '';

@@ -142,6 +142,7 @@ final class PdfWriter
         }
 
         $margins = null;
+        $labels = new PdfPageLabels();
         $index = 0;
         $number = 0;
         foreach ($pageNames as $contentId => $name) {
@@ -154,6 +155,7 @@ final class PdfWriter
             }
             $number = $rules['set'] ?? ($number + $step);
             $boxes = $rules['boxes'];
+            $labels->add($index, $number, $boxes);
             $stream = $objects[$contentId];
             if ($boxes !== []) {
                 $margins ??= new MarginLayout($font, $flow->fontSizePx, $flow->lineHeightPx);
@@ -179,9 +181,11 @@ final class PdfWriter
         $objects[2] = '<< /Type /Pages /Count '.count($kids).' /Kids ['.implode(' ', $kids).']'
             ." /MediaBox {$mediaBox} /Resources << /Font << {$fonts} >> >> >>";
         $objects[5] = '<< /Type /StructElem /S /Document /P 4 0 R /K ['.self::documentKids($objects, $parts).'] >>';
-        $objects[6] = self::parentTree($objects, $parentTree);
+        $objects[6] = self::numberTree($objects, $parentTree);
+        $ranges = $labels->ranges();
+        $labelEntry = $ranges === [] ? '' : ' /PageLabels '.self::numberTree($objects, $ranges);
         $outlineEntry = $bookmarks->write($objects);
-        $objects[1] = "<< /Type /Catalog /Pages 2 0 R{$lang}{$preferences}{$outlineEntry}"
+        $objects[1] = "<< /Type /Catalog /Pages 2 0 R{$lang}{$preferences}{$outlineEntry}{$labelEntry}"
             .' /MarkInfo << /Marked true >> /StructTreeRoot 4 0 R >>';
 
         return [self::serialize($objects, $infoId), $papers];
@@ -250,7 +254,7 @@ final class PdfWriter
         return implode(' ', $references);
     }
 
-    private static function parentTree(array &$objects, array $pairs): string
+    private static function numberTree(array &$objects, array $pairs): string
     {
         // The 8,191-element limit allows 4,095 key-value pairs per Nums array.
         $capacity = intdiv(self::MAX_ARRAY_ITEMS, 2);

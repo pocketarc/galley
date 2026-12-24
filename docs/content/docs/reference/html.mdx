@@ -49,6 +49,7 @@ sources:
   - src/Paper.php
   - src/Pdf.php
   - src/PdfOutline.php
+  - src/PdfPageLabels.php
   - src/PdfWriter.php
   - tests/AbsoluteLengthTest.php
   - tests/AnPlusBTest.php
@@ -92,6 +93,7 @@ sources:
   - tests/PageOutlineTest.php
   - tests/PagePaddingTest.php
   - tests/PdfOutlineTest.php
+  - tests/PdfPageLabelsTest.php
   - tests/PdfTest.php
   - tests/PrintMediaTest.php
   - tests/RelationalSelectorTest.php
@@ -860,6 +862,21 @@ The result carries over to the next sheet, even across a page name change. A nam
 | `@page :first { counter-set: page 10 }` | The first sheet of three | 10, 11, 12 |
 
 Galley checks the sum against [PHP's integer range](/reference/php/#exceptions) before applying `counter-set`. An overflow raises `InvalidArgumentException`.
+
+### PDF page labels
+
+Galley uses `counter(page)` in the sheet's margin boxes to set the page label for PDF viewers. A viewer that supports labels can show `ii` for the second sheet of a preface and `1` for the chapter on the third sheet. The sheet order, [bookmarks](/reference/html/#pdf-bookmarks) and [`$pdf->papers` indexes](/reference/php/#pdf) stay the same.
+
+| Printed margin content | Viewer label |
+| --- | --- |
+| `"Page " counter(page) " of " counter(pages)` on page 7 of 12 | `7` |
+| `counter(page, decimal-leading-zero)` on page 7 | `07` |
+| `counter(page, upper-alpha)` on page 28 | `AB` |
+| Both `counter(page, lower-roman)` and `counter(page, upper-alpha)` on page 7 | `7` |
+
+Only the running number contributes to the label. If a sheet uses more than one style for that number, Galley uses decimal. Aliases such as `upper-alpha` and `upper-latin` count as one style.
+
+In a document with printed page numbers, a sheet without `counter(page)` gets an empty label. A cover with `content: none` and a sheet showing only `counter(pages)` both follow this rule. When no sheet prints the running number, or every sheet already uses its ordinary decimal position, Galley omits the PDF's `/PageLabels` entry. Some viewers always show sheet positions.
 
 ## Alignment and overflow
 
