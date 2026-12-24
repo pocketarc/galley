@@ -97,7 +97,9 @@ To start numbering at 10, use `@page :first { counter-set: page 10 }`. The secon
 
 Use pixels (`px`), inches (`in`), centimeters (`cm`), millimeters (`mm`), quarter-millimeters (`Q`), points (`pt`), or picas (`pc`) for absolute lengths. Each length must equal a whole number of pixels. For example, `12pt` and `1pc` both equal `16px`. Galley accepts `12.7mm` (48 pixels) but rejects `10mm` (approximately 37.8 pixels).
 
-Set `font-size` on `:root` to control the document’s default text size and the value of `em` and `rem`. Use `@page { margin: 10px 20px 30px 40px }` to set the top, right, bottom and left margins in that order. Left and right margin percentages use the sheet width. Top and bottom margin percentages use the sheet height. For blocks, `100vw` equals the printable width of the first sheet and `100vh` equals its printable height. Both values stay the same throughout the document.
+Set the document's default text size with `font-size` on `:root`. Galley uses that size for both `1em` and `1rem` in block dimensions. Use `@page { margin: 10px 20px 30px 40px }` to set the top, right, bottom and left margins in that order. Galley calculates left and right margin percentages from the sheet width and top and bottom margin percentages from the sheet height.
+
+For block dimensions, `100vw` and `100vi` equal the first sheet's printable width. `100vh` and `100vb` equal its printable height. Use `50vmin` for half the shorter side of the printable area and `50vmax` for half the longer side. These lengths stay the same even if a later sheet has a different size. In print, the small, large and dynamic variants of each viewport unit equal the base unit. For example, `svh`, `lvh` and `dvh` all equal `vh`.
 
 Use `@media print` or `<style media="print">` for print styles. Before applying `@page` rules, Galley evaluates width, height and orientation queries against the full paper size passed to `Pdf::html()`, including margins.
 
@@ -143,7 +145,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof runs 110 visual comparisons. Of these, 83 use unmodified inputs and references from Web Platform Tests (WPT). They include 37 [CSS Page tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page), 40 CSS Color tests, one CSS Text test and five HTML tests. Proof uses its default print settings for the CSS Page tests.
+Proof runs 112 visual comparisons. Of these, 83 use unmodified inputs and references from Web Platform Tests (WPT). They include 37 [CSS Page tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page), 40 CSS Color tests, one CSS Text test and five HTML tests. Proof uses its default print settings for the CSS Page tests.
 
 - 15 cover named pages.
 - 5 cover pagination.
@@ -158,7 +160,7 @@ The [CSS Text test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf
 
 The five [HTML tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) check which paragraphs Galley hides by default and when CSS can override `hidden`.
 
-The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`. Proof compares seven other WPT inputs with local references. Proof uses local inputs and references for the remaining 20 comparisons.
+The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`. For 8 more comparisons, Proof pairs WPT inputs with local references. The remaining 21 comparisons use local inputs and local references.
 
 PHPUnit checks the positions of all 16 letters in the WPT [margin box alignment test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/alignment-001-print.html). Before rendering, PHPUnit removes two unsupported font declarations from an in-memory copy of the HTML. Galley renders the letters in its default font, Courier.
 
@@ -169,6 +171,8 @@ Proof compares five original [page counter inputs](https://github.com/web-platfo
 Proof also compares the original [facing pages test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-left-right-001-print.html) with a local reference. The upstream reference uses clipping and vertical margins that Galley doesn't support. The local reference uses fixed-height blocks to position the yellow squares in opposite corners.
 
 The upstream reference for the [`text-align: end` test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align/text-align-007.html) uses `direction: rtl`. Galley doesn't support right-to-left text, so Proof uses a local reference. In that reference, 314 pixels of left padding place "Filler Text" at the box's right edge.
+
+In the [viewport units test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values/viewport-units-001-print.html), a box with a one-pixel border fills the printable area of one page. The upstream reference sets the root element's height as a percentage. Because Galley does not support percentage heights, Proof uses a local reference with fixed pixel dimensions.
 
 Proof uses Times-Roman for the Web Platform Tests and Courier for local fixtures. In the print media query test, a sentence must fit on one line in a four-inch-wide block. In Courier, the last word wraps onto a second line.
 

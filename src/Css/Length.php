@@ -43,13 +43,13 @@ final class Length
 
         $unit = strtolower($parts[2]);
         $absolute = isset(self::PIXELS_PER_UNIT[$unit]);
-        $allowed = match ($unit) {
-            'em', 'rem' => true,
-            '%' => $percentage,
-            'vw', 'vh' => $viewport,
-            default => $absolute,
+        $unit = match (true) {
+            $absolute, $unit === 'em', $unit === 'rem' => $unit,
+            $percentage && $unit === '%' => '%',
+            $viewport => self::viewportUnit($unit),
+            default => null,
         };
-        if (!$allowed) {
+        if ($unit === null) {
             return null;
         }
         $number = explode('.', $parts[1], 2);
@@ -59,6 +59,18 @@ final class Length
         }
 
         return $length;
+    }
+
+    private static function viewportUnit(string $unit): ?string
+    {
+        // Galley uses a fixed print viewport and horizontal writing mode.
+        return match ($unit) {
+            'vw', 'svw', 'lvw', 'dvw', 'vi', 'svi', 'lvi', 'dvi' => 'vw',
+            'vh', 'svh', 'lvh', 'dvh', 'vb', 'svb', 'lvb', 'dvb' => 'vh',
+            'vmin', 'svmin', 'lvmin', 'dvmin' => 'vmin',
+            'vmax', 'svmax', 'lvmax', 'dvmax' => 'vmax',
+            default => null,
+        };
     }
 
     public function isZero(): bool
@@ -83,6 +95,8 @@ final class Length
             '%' => [$percentOf, 100],
             'vw' => [$paper?->printableWidthPx, 100],
             'vh' => [$paper?->printableHeightPx, 100],
+            'vmin' => [$paper === null ? null : min($paper->printableWidthPx, $paper->printableHeightPx), 100],
+            'vmax' => [$paper === null ? null : max($paper->printableWidthPx, $paper->printableHeightPx), 100],
             default => self::PIXELS_PER_UNIT[$this->unit],
         };
         // The same page margin percentage can resolve against the sheet's width or height.
