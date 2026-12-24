@@ -57,6 +57,7 @@ sources:
   - tests/HiddenAttributeTest.php
   - tests/HslColorTest.php
   - tests/HwbColorTest.php
+  - tests/JustificationTest.php
   - tests/LineHeightUnitTest.php
   - tests/LogicalBoxTest.php
   - tests/LogicalSelectorTest.php
@@ -108,7 +109,7 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 
 | Element | Additional attributes | Effect |
 | --- | --- | --- |
-| `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`display`](/reference/html/#display), [`font-size`](/reference/html/#root-font-size), [`line-height`](/reference/html/#root-line-height), `page`, `print-color-adjust` and [`text-align`](/reference/html/#text-alignment). |
+| `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`display`](/reference/html/#display), [`font-size`](/reference/html/#root-font-size), [`line-height`](/reference/html/#root-line-height), `page`, `print-color-adjust` and the [text alignment properties](/reference/html/#text-alignment). |
 | `<head>` | None | Groups document metadata. |
 | `<body>` | `style` | Contains the page content. Its background covers the area inside the page margins, including any page padding. |
 | `<title>` | None | Sets the PDF title without printing it on the page. |
@@ -750,21 +751,32 @@ The values `avoid` and `avoid-page` have the same effect.
 
 ## Text alignment
 
-`text-align` applies to `html`, `body` and [content blocks](/reference/html/#content-blocks). It defaults to `left` on `html`. After the [cascade](/reference/html/#css-rules), a block inherits its parent's alignment if no `text-align` declaration applies to the block.
+`text-align`, `text-align-all` and `text-align-last` apply to `html`, `body` and [content blocks](/reference/html/#content-blocks). Galley aligns each line within the block's content area on the current sheet. Alignment leaves line breaks and page breaks unchanged.
 
-Galley aligns each line, including the last, within the block's content area on the current sheet. Alignment leaves line breaks and page breaks unchanged.
+The `text-align` shorthand sets two properties. Each takes one case-insensitive keyword and inherits independently after the [cascade](/reference/html/#css-rules).
 
-The property accepts one case-insensitive keyword. Galley supports only left-to-right text. The same values apply inside individual [margin boxes](/reference/html/#margin-boxes).
+| Property | Initial value | Lines affected |
+| --- | --- | --- |
+| `text-align-all` | `start` | All lines unless `text-align-last` overrides the alignment |
+| `text-align-last` | `auto` | The last line of a block and each line immediately before a `<br>` |
+
+A paragraph that fits on one line uses `text-align-last`. If the paragraph continues on the next sheet, the last line on the current sheet follows the usual rules for a wrapped line unless it ends with a `<br>`.
 
 | Value | Position |
 | --- | --- |
 | `left`, `start` | The line starts at the left edge. |
 | `center` | The line has equal space on both sides. |
 | `right`, `end` | The line ends at the right edge. |
+| `justify` | Galley divides the extra width equally among the spaces between words. A line with no such spaces stays at the left edge. |
+| `match-parent` | Use the parent's value for the property. On `html`, use `start`. |
 
-Galley measures the line by adding the font's character advances for the visible text. Spaces between words count toward the width. A trailing space that Galley keeps for PDF text extraction does not.
+Only `text-align-last` accepts `auto`. It uses the block's `text-align-all` value, except that `justify` gives a left-aligned last line.
 
-Galley rejects `text-align` on `<span>` or directly on `@page`. It also rejects `text-align: justify`, `direction: rtl` and `text-align-last`.
+The shorthand `text-align: justify-all` sets both properties to `justify`. With `text-align: match-parent`, both properties take the parent's values. The other shorthand values set `text-align-all` and reset `text-align-last` to `auto`. For example, `text-align: justify; text-align-last: center` centers the final line. Reversing the declarations leaves it left-aligned.
+
+Galley measures the visible text using the font's character advances, including spaces between words. A trailing space kept for PDF text extraction takes no part in alignment or justification.
+
+[Margin boxes](/reference/html/#margin-boxes) accept only `text-align` with `left`, `start`, `center`, `right` or `end`. Galley rejects text alignment on `<span>` and directly on `@page`. It also rejects `text-justify` and `direction: rtl`.
 
 ## Color
 

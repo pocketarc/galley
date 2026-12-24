@@ -137,7 +137,8 @@ final readonly class Flow implements IteratorAggregate
 
     public function getIterator(): Generator
     {
-        yield from $this->children($this->document, '', $this->styles->rootColor, $this->styles->rootTextAlign);
+        yield from $this->children($this->document, '', $this->styles->rootColor,
+            $this->styles->rootTextAlign, $this->styles->rootTextAlignLast);
     }
 
     private function children(
@@ -145,6 +146,7 @@ final readonly class Flow implements IteratorAggregate
         string $name,
         string $color,
         TextAlign $textAlign,
+        TextAlign $textAlignLast,
     ): Generator {
         foreach ($parent->childNodes as $node) {
             if ($node instanceof Text) {
@@ -163,7 +165,8 @@ final readonly class Flow implements IteratorAggregate
             $tag = $node->localName;
             if ($tag === 'body' || Markup::isContentBlock($tag)) {
                 $style = $this->styles->properties($node, $this->paper, $color);
-                $style['text-align'] ??= $textAlign;
+                $style['text-align-all'] ??= $textAlign;
+                $style['text-align-last'] ??= $textAlignLast;
                 if ($this->ignoreAvoidance) {
                     $style = array_filter($style, static fn ($value) => $value !== PageBreak::Avoid);
                 }
@@ -171,12 +174,12 @@ final readonly class Flow implements IteratorAggregate
                 if ($tag === 'body') {
                     unset($style['background-color']);
                 }
-                $children = $this->children($node, $pageName, $style['color'], $style['text-align']);
+                $children = $this->children($node, $pageName, $style['color'], $style['text-align-all'], $style['text-align-last']);
                 yield new Block($style, $children, $pageName);
             } elseif ($tag === 'br') {
                 yield BreakType::Line;
             } elseif (in_array($tag, ['html', 'head', 'span'], true)) {
-                yield from $this->children($node, $this->styles->pageName($node) ?? $name, $color, $textAlign);
+                yield from $this->children($node, $this->styles->pageName($node) ?? $name, $color, $textAlign, $textAlignLast);
             } elseif (!in_array($tag, ['title', 'meta', 'style', 'link'], true)) {
                 throw new InvalidArgumentException("Unsupported HTML element: <{$tag}>.");
             }
