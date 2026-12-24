@@ -6,6 +6,8 @@ Galley wraps printable ASCII text on US Letter pages by default. You can use pla
 
 Set the paper size and margins with `@page` in a `<style>` element. Galley supports CSS for text wrapping, spacing and page breaks. Apply them in `<style>` or in a block's `style` attribute.
 
+Use `p:nth-of-type(even) { background: #eef }` to shade every second paragraph under each parent. If a parent contains a `div` followed by two paragraphs, Galley shades the second paragraph. With `p:nth-child(even)`, Galley counts the `div` too and shades the first paragraph instead. Neither count resets at a page break.
+
 Set `text-align` to `left`, `center` or `right` on `html`, `body`, `div` or `p`. Nested blocks inherit the alignment.
 
 For example, `<p style="text-align: right">Total 42</p>` places the total at the paragraph's right edge. With `text-align: center`, Galley centers each line, including the last.
@@ -121,7 +123,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof runs 80 visual comparisons. For 59 of them, it uses unmodified inputs and references from the Web Platform Tests (WPT) suite. These include 37 [CSS Page tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page), 21 CSS Color tests and one CSS Text test. Proof uses its default print settings for the CSS Page tests.
+Proof runs 81 visual comparisons. For 59 of them, it uses unmodified inputs and references from the Web Platform Tests (WPT) suite. These include 37 [CSS Page tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page), 21 CSS Color tests and one CSS Text test. Proof uses its default print settings for the CSS Page tests.
 
 - 15 cover named pages.
 - 5 cover pagination.
@@ -134,13 +136,13 @@ In the 21 [CSS Color tests](https://github.com/web-platform-tests/wpt/tree/d5811
 
 The [CSS Text test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align/text-align-006.html) checks that `text-align: start` places "Filler Text" at the left edge of a blue box.
 
-The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`. Proof compares seven other WPT inputs with local references. For the remaining fourteen comparisons, Proof uses local inputs and references.
+The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`. Proof compares seven other WPT inputs with local references. For the remaining fifteen comparisons, Proof uses local inputs and references.
 
-PHPUnit checks the positions of all 16 letters in the WPT [margin box alignment test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/alignment-001-print.html). Before rendering, PHPUnit removes two unsupported font declarations from an in-memory copy of the HTML. Galley renders the letters in its default font, Courier. This check is separate from Proof's 80 visual comparisons.
+PHPUnit checks the positions of all 16 letters in the WPT [margin box alignment test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/alignment-001-print.html). Before rendering, PHPUnit removes two unsupported font declarations from an in-memory copy of the HTML. Galley renders the letters in its default font, Courier. This check is separate from Proof's 81 visual comparisons.
 
 Proof compares five original [page counter inputs](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes) against local references. The upstream references use CSS Grid, which Galley does not support. The local references use fixed-height blocks and literal page numbers.
 
-Proof also compares the original [facing pages test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-left-right-001-print.html) with a local reference. The upstream reference uses clipping, vertical margins and `:nth-child()`. The local reference uses fixed-height blocks to position the yellow squares in opposite corners.
+Proof also compares the original [facing pages test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-left-right-001-print.html) with a local reference. The upstream reference uses clipping and vertical margins that Galley doesn't support. The local reference uses fixed-height blocks to position the yellow squares in opposite corners.
 
 The upstream reference for the [`text-align: end` test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align/text-align-007.html) uses `direction: rtl`. Galley doesn't support right-to-left text, so Proof uses a local reference. In that reference, 314 pixels of left padding place "Filler Text" at the box's right edge.
 
