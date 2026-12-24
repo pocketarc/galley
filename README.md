@@ -99,6 +99,8 @@ Use `@media print` or `<style media="print">` for print styles. Before applying 
 
 Use `@media print { .screen-only { display: none } }` to hide a block, span or line break in the PDF. The hidden element and its contents take up no space. Galley still counts hidden siblings when matching selectors such as `p:nth-child(even)`.
 
+Use `<p hidden>Draft</p>` to hide a paragraph by default. Galley also hides elements with unrecognized `hidden` values, including `hidden="false"`. To print a hidden receipt, use `<p class="receipt" hidden>Total 42</p>` and add `@media print { .receipt { display: block } }` to your stylesheet. Galley rejects `hidden="until-found"`.
+
 A `display` rule can restore only an element's normal display type. Use `display: block` for blocks and `display: inline` for spans and line breaks. The element stays hidden if any ancestor is hidden.
 
 Galley uses one PDF tag per paragraph, even when the paragraph spans several pages. To set the PDF's document language, use the `lang` attribute on the root element, for example `<html lang="en-GB">`.
@@ -137,7 +139,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof runs 103 visual comparisons. Of these, 78 use unmodified inputs and references from the Web Platform Tests (WPT) suite. These include 37 [CSS Page tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page), 40 CSS Color tests and one CSS Text test. Proof uses its default print settings for the CSS Page tests.
+Proof runs 108 visual comparisons. Of these, 83 use unmodified inputs and references from Web Platform Tests (WPT). They include 37 [CSS Page tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page), 40 CSS Color tests, one CSS Text test and five HTML tests. Proof uses its default print settings for the CSS Page tests.
 
 - 15 cover named pages.
 - 5 cover pagination.
@@ -149,6 +151,8 @@ Proof runs 103 visual comparisons. Of these, 78 use unmodified inputs and refere
 The 40 [CSS Color tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) cover `rebeccapurple`, all four hex formats, RGB, and HSL. Proof uses six-digit hex values for the reference colors in most tests. In three tests, Proof compares HSL colors outside the sRGB gamut with `color(srgb …)` references. All 40 tests use 5-by-4-inch sheets so the instructions and the colored square fit on one page.
 
 The [CSS Text test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align/text-align-006.html) checks that `text-align: start` places "Filler Text" at the left edge of a blue box.
+
+The five [HTML tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) check which paragraphs Galley hides by default and when CSS can override `hidden`.
 
 The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`. Proof compares seven other WPT inputs with local references. Proof uses local inputs and references for the remaining 18 comparisons.
 

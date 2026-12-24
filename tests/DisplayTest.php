@@ -153,7 +153,7 @@ final class DisplayTest extends TestCase
     #[TestWith(['<style>@page { @top-center { display:none } }</style>'])]
     #[TestWith(['<style>.skip {display:none}</style><meta class=skip>'])]
     #[TestWith(['<div style="display:none"><img></div>'])]
-    #[TestWith(['<div style="display:none"><p hidden>A</p></div>'])]
+    #[TestWith(['<div style="display:none"><p inert>A</p></div>'])]
     #[TestWith(['<div style="display:none"><link rel="stylesheet" href="a.css"></div>'])]
     #[TestWith(['<div style="display:none"><span style="color:green">A</span></div>'])]
     #[TestWith(['<div style="display:none"><p style="display:contents">A</p></div>'])]

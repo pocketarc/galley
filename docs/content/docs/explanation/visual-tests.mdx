@@ -182,6 +182,12 @@ sources:
   - proof/wpt/css/selectors/parsing/parse-descendant.html
   - proof/wpt/css/selectors/parsing/parse-sibling.html
   - proof/wpt/css/selectors/parsing/parse-universal.html
+  - proof/wpt/html/editing/the-hidden-attribute/hidden-1-ref.html
+  - proof/wpt/html/editing/the-hidden-attribute/hidden-1a.html
+  - proof/wpt/html/editing/the-hidden-attribute/hidden-1b.html
+  - proof/wpt/html/editing/the-hidden-attribute/hidden-1e.html
+  - proof/wpt/html/editing/the-hidden-attribute/hidden-1f.html
+  - proof/wpt/html/editing/the-hidden-attribute/hidden-1g.html
   - proof/wpt/with-local-references/margin-boxes/content-004-print.html
   - proof/wpt/with-local-references/margin-boxes/content-004-print-ref.html
   - proof/wpt/with-local-references/margin-boxes/content-005-print.html
@@ -213,6 +219,7 @@ sources:
   - src/Font.php
   - src/Html/Block.php
   - src/Html/Flow.php
+  - src/Html/Markup.php
   - src/Layout/BlockBox.php
   - src/Layout/BlockWidth.php
   - src/Layout/LineBreaker.php
@@ -235,6 +242,7 @@ sources:
   - tests/DisplayTest.php
   - tests/FirstPageTest.php
   - tests/FunctionalColorParsingTest.php
+  - tests/HiddenAttributeTest.php
   - tests/HslColorTest.php
   - tests/MarginBoxTest.php
   - tests/MirroredMarginsTest.php
@@ -386,7 +394,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 103 comparisons. In 78 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 37 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 40 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs and one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair.
+Proof runs 108 comparisons. In 83 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 37 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 40 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references), one checks [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference) and one checks [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) in CSS Text. The remaining 18 comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -529,6 +537,14 @@ The box spans all 384 printable pixels. Its two one-pixel side borders leave 382
 
 If Galley ignored `text-align`, case 006 could still pass. In 007 the words would stay on the left in the test while the padding would push them to the right in the reference. `TextAlignTest.php` independently checks the text and the positions of the label and both side borders in all four PDFs.
 
+## Why a hidden paragraph can still print
+
+Five HTML tests share a reference with one paragraph, `This line should be visible.` In `hidden-1a.html`, a second paragraph has the [`hidden` attribute](/reference/html/#display). In `hidden-1g.html`, four more paragraphs use the values `hidden`, `blue`, `true` and `false`. All four stay hidden. Treating `false` as an instruction to show the paragraph would add a line to the test.
+
+The other three inputs put `hidden` on the only paragraph. In `hidden-1e.html`, the rule `p { display: block }` makes it visible. If Galley dropped the paragraph before applying CSS, the page would be blank. Case `1f` adds `!important` to the same declaration. In `1b`, `[hidden] { display: block }` wins over `p { display: none }` because the attribute selector has higher specificity.
+
+`HiddenAttributeTest.php` checks each input and the shared reference independently. Each PDF must have one page, one paragraph tag and just the expected sentence.
+
 ## What can slip through
 
 Suppose Galley shifts every line down by two pixels in both files. The images can still match. A layout test that asserts the first baseline is 14 pixels below the top margin catches that error. A PDF structure test can also catch a missing paragraph tag that changes no pixels at all.
@@ -539,4 +555,4 @@ Pagination case 003 would still pass if Galley ignored `avoid` entirely. A separ
 
 Even a mismatch can pass for the wrong reason. A typo in the text could make pagination case 004 differ from its reference without adding the second page. Separate PHP tests check the expected text on each page, the sheet dimensions and the background rectangle.
 
-Only the 78 unmodified pairs check the result against an upstream WPT reference. Galley renders both sides of all 103 comparisons. Proof makes no comparison with a browser.
+Only the 83 unmodified pairs check the result against an upstream WPT reference. Galley renders both sides of all 108 comparisons. Proof makes no comparison with a browser.
