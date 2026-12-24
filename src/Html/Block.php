@@ -20,9 +20,11 @@ final readonly class Block
     public string $color;
     public TextAlign $textAlign;
     public ?string $background;
+    public bool $borderBox;
     public int|Length|null $width;
     public ?int $height;
     public int $minimumHeight;
+    public int $reservedHeight;
     public PageBreak $breakBefore;
     public PageBreak $breakAfter;
     public PageBreak $breakInside;
@@ -38,9 +40,15 @@ final readonly class Block
         $this->color = $style['color'] ?? Color::BLACK;
         $this->textAlign = $style['text-align'] ?? TextAlign::Left;
         $this->background = $style['background-color'] ?? null;
+        $this->borderBox = ($style['box-sizing'] ?? 'content-box') === 'border-box';
         $this->width = $style['width'] ?? null;
-        $this->height = $style['height'] ?? null;
-        $this->minimumHeight = max($this->height ?? 0, $style['min-height'] ?? 0);
+        $includedHeight = $this->borderBox ? 2 * $this->borderWidth : 0;
+        $minimum = max($style['height'] ?? 0, $style['min-height'] ?? 0);
+        $this->height = isset($style['height']) ? max(0, $style['height'] - $includedHeight) : null;
+        $this->minimumHeight = max(0, $minimum - $includedHeight);
+        $this->reservedHeight = $minimum > 0 && !$this->borderBox
+            ? $minimum + 2 * $this->borderWidth
+            : $minimum;
         $this->breakBefore = $style['break-before'] ?? PageBreak::Auto;
         $this->breakAfter = $style['break-after'] ?? PageBreak::Auto;
         $this->breakInside = $style['break-inside'] ?? PageBreak::Auto;
