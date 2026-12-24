@@ -1,0 +1,125 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PocketArc\Galley\Css;
+
+final class SrgbGamut
+{
+    private const float JND = 0.02;
+    private const float EPSILON = 0.0001;
+
+    public static function map(array $rgb): ?array
+    {
+        if (self::contains($rgb)) {
+            return $rgb;
+        }
+        $linear = array_map(self::linear(...), $rgb);
+        if (!array_all($linear, static fn (float $value): bool => is_finite($value))) {
+            return null;
+        }
+
+        [$lightness, $a, $b] = $lab = self::toOklab($linear);
+        if ($lightness >= 1) {
+            return [1, 1, 1];
+        }
+        if ($lightness <= 0) {
+            return [0, 0, 0];
+        }
+        $clipped = self::clip($linear);
+        if (self::difference($lab, self::toOklab($clipped)) < self::JND) {
+            return array_map(self::encoded(...), $clipped);
+        }
+
+        // Chroma reduction must preserve lightness and hue (CSS Color 4 §14.2.2).
+        $chroma = hypot($a, $b);
+        $low = 0;
+        $high = $chroma;
+        $lowInGamut = true;
+        while ($high - $low > self::EPSILON) {
+            $middle = ($low + $high) / 2;
+            $scale = $middle / $chroma;
+            $candidate = [$lightness, $a * $scale, $b * $scale];
+            $linear = self::fromOklab($candidate);
+            if ($lowInGamut && self::contains($linear)) {
+                $low = $middle;
+                continue;
+            }
+            $clipped = self::clip($linear);
+            $difference = self::difference($candidate, self::toOklab($clipped));
+            if ($difference >= self::JND) {
+                $high = $middle;
+            } elseif (self::JND - $difference < self::EPSILON) {
+                break;
+            } else {
+                $lowInGamut = false;
+                $low = $middle;
+            }
+        }
+
+        return array_map(self::encoded(...), $clipped);
+    }
+
+    private static function contains(array $rgb): bool
+    {
+        return array_all($rgb, static fn (float $value): bool => $value >= 0 && $value <= 1);
+    }
+
+    private static function clip(array $rgb): array
+    {
+        return array_map(static fn (float $channel): float => min(1, max(0, $channel)), $rgb);
+    }
+
+    private static function difference(array $first, array $second): float
+    {
+        return sqrt(($first[0] - $second[0]) ** 2 + ($first[1] - $second[1]) ** 2 + ($first[2] - $second[2]) ** 2);
+    }
+
+    private static function linear(float $channel): float
+    {
+        if (abs($channel) <= 0.04045) {
+            return $channel / 12.92;
+        }
+
+        return ($channel < 0 ? -1 : 1) * ((abs($channel) + 0.055) / 1.055) ** 2.4;
+    }
+
+    private static function encoded(float $channel): float
+    {
+        return $channel <= 0.0031308 ? $channel * 12.92 : 1.055 * $channel ** (1 / 2.4) - 0.055;
+    }
+
+    private static function cubeRoot(float $number): float
+    {
+        return ($number < 0 ? -1 : 1) * abs($number) ** (1 / 3);
+    }
+
+    // Oklab conversion matrices from https://bottosson.github.io/posts/oklab/
+    private static function toOklab(array $linear): array
+    {
+        [$red, $green, $blue] = $linear;
+        $l = self::cubeRoot(0.4122214708 * $red + 0.5363325363 * $green + 0.0514459929 * $blue);
+        $m = self::cubeRoot(0.2119034982 * $red + 0.6806995451 * $green + 0.1073969566 * $blue);
+        $s = self::cubeRoot(0.0883024619 * $red + 0.2817188376 * $green + 0.6299787005 * $blue);
+
+        return [
+            0.2104542553 * $l + 0.7936177850 * $m - 0.0040720468 * $s,
+            1.9779984951 * $l - 2.4285922050 * $m + 0.4505937099 * $s,
+            0.0259040371 * $l + 0.7827717662 * $m - 0.8086757660 * $s,
+        ];
+    }
+
+    private static function fromOklab(array $lab): array
+    {
+        [$lightness, $a, $b] = $lab;
+        $l = ($lightness + 0.3963377774 * $a + 0.2158037573 * $b) ** 3;
+        $m = ($lightness - 0.1055613458 * $a - 0.0638541728 * $b) ** 3;
+        $s = ($lightness - 0.0894841775 * $a - 1.2914855480 * $b) ** 3;
+
+        return [
+            4.0767416621 * $l - 3.3077115913 * $m + 0.2309699292 * $s,
+            -1.2684380046 * $l + 2.6097574011 * $m - 0.3413193965 * $s,
+            -0.0041960863 * $l - 0.7034186147 * $m + 1.7076147010 * $s,
+        ];
+    }
+}
