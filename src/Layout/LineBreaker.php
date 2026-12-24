@@ -56,12 +56,14 @@ final readonly class LineBreaker
         return intdiv(max(0, $width) * 1000, $this->sizePx * $minimum);
     }
 
-    public function wrap(string $text, int $width, bool $keepEmpty): Generator
+    public function wrap(string $text, int $width, bool $keepEmpty, ?int $firstWidth = null): Generator
     {
         $limit = intdiv($width * 1000, $this->sizePx);
+        $first = $firstWidth === null ? $limit : intdiv($firstWidth * 1000, $this->sizePx);
         $lines = match ($this->font) {
-            Font::Courier => self::courierLines($text, intdiv($limit, GlyphWidths::COURIER)),
-            Font::TimesRoman => self::proportionalLines($text, $limit),
+            Font::Courier => self::courierLines($text,
+                intdiv($first, GlyphWidths::COURIER), intdiv($limit, GlyphWidths::COURIER)),
+            Font::TimesRoman => self::proportionalLines($text, $first, $limit),
         };
         $offset = 0;
         foreach ($lines as [$line, $advance]) {
@@ -117,13 +119,14 @@ final readonly class LineBreaker
         }
     }
 
-    private static function courierLines(string $text, int $columns): Generator
+    private static function courierLines(string $text, int $first, int $rest): Generator
     {
-        if ($columns < 1) {
-            throw new InvalidArgumentException('The next glyph is wider than the block.');
-        }
         $start = 0;
         while (true) {
+            $columns = $start === 0 ? $first : $rest;
+            if ($columns < 1) {
+                throw new InvalidArgumentException('The next glyph is wider than the block.');
+            }
             $chunk = substr($text, $start, $columns + 1);
             $end = strpos(wordwrap($chunk, $columns, "\n", true), "\n");
             if ($end === false) {
@@ -138,10 +141,11 @@ final readonly class LineBreaker
         }
     }
 
-    private static function proportionalLines(string $text, int $limit): Generator
+    private static function proportionalLines(string $text, int $first, int $rest): Generator
     {
         $start = 0;
         do {
+            $limit = $start === 0 ? $first : $rest;
             $used = 0;
             $space = null;
             $beforeSpace = 0;

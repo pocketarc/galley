@@ -26,6 +26,7 @@ sources:
   - src/Css/PageBreak.php
   - src/Css/TextAlign.php
   - src/Css/TextAlignment.php
+  - src/Css/TextIndent.php
   - src/Css/TextTransform.php
   - src/Font.php
   - src/GlyphWidths.php
@@ -100,6 +101,7 @@ sources:
   - tests/StructuralSelectorTest.php
   - tests/TextAlignTest.php
   - tests/TextColorTest.php
+  - tests/TextIndentTest.php
   - tests/TextJustifyTest.php
   - tests/TextLayoutTest.php
   - tests/TextTransformTest.php
@@ -496,7 +498,7 @@ The list can contain [combinators](/reference/html/#combinators) and other filte
 
 ## Lengths
 
-Lengths take an integer or decimal followed immediately by a unit. Only zero can omit the unit. Each length must resolve to a whole number of CSS pixels from 0 through 19,200 (`200in`). Only [`outline-offset`](/reference/html/#page-outlines) accepts a leading `+` or `-` and can go as low as `-19200px`.
+Lengths take an integer or decimal followed immediately by a unit. Only zero can omit the unit. Each length must resolve to a whole number of CSS pixels from 0 through 19,200 (`200in`). [`outline-offset`](/reference/html/#page-outlines) and [`text-indent`](/reference/html/#text-indentation) accept a leading `+` or `-` and can go as low as `-19200px`.
 
 Galley accepts all seven absolute units wherever a length is allowed. Unit names are case-insensitive. At 96 CSS pixels per inch, `1in`, `2.54cm`, `25.4mm`, `101.6Q`, `72pt` and `6pc` all equal `96px`.
 
@@ -512,6 +514,7 @@ The available relative units depend on where the length appears. Galley measures
 | `@page` size, border widths, outline width and outline offset | Root font size | Root line height | None |
 | `@page` margins, padding, width and height | Root font size | Root line height | `%` of the [sheet dimension](/reference/html/#page-size-and-margins) |
 | Block dimensions, spacing and borders | Root font size | Root line height | [Viewport units](/reference/html/#viewport-units) use the first sheet's printable area. [Widths and their limits](/reference/html/#width-limits) and [horizontal margins and padding](/reference/html/#block-margins-and-padding) accept `%` of the parent's content width on the current sheet. |
+| [Text indentation](/reference/html/#text-indentation) | Root font size | Root line height | Viewport units use the first sheet's printable area. Percentages use the block's own content width on the current sheet. |
 
 ### Character width units
 
@@ -1013,9 +1016,36 @@ The values `avoid` and `avoid-page` have the same effect.
 - `break-inside: avoid` applies to all the lines and child blocks inside the element. A group [too tall for the next sheet](/explanation/pagination/#why-a-line-that-fits-can-move) can still split.
 - At the same boundary, a [forced page break](/how-to/page-breaks/) takes precedence over either form of avoidance. A page name change, `break-after: page` and `break-before: page` together produce a single break. A forced break before the first row or after the last adds no page.
 
+## Text indentation
+
+Use `text-indent` on `html`, `body` or a [content block](/reference/html/#content-blocks). The default is `0`. Child blocks inherit the value. Supply one [length](/reference/html/#lengths) or percentage and, optionally, `hanging`, `each-line` or both. The terms can come in any order.
+
+| Value | Lines that move 24 pixels to the right with left alignment |
+| --- | --- |
+| `24px` | The first line of the block |
+| `24px each-line` | The first line and each line after a forced line break |
+| `24px hanging` | Every line after the first |
+| `24px hanging each-line` | Only lines that wrap |
+
+A `<br>`, a [preserved newline](/reference/html/#white-space) or a child block interrupts the surrounding text. With `each-line`, the next line starts the pattern again. A paragraph that wraps onto another sheet continues the pattern.
+
+```html
+<style>
+  html { font-size: 20px }
+  p { width: 10ch; text-indent: 2ch hanging each-line }
+</style>
+<p>Order 17 paid in full<br>Thank you</p>
+```
+
+In Courier, `Order 17` starts at the left edge. The next two lines, `paid in` and `full`, start two characters farther in. The line after the break, `Thank you`, starts at the left edge again.
+
+Percentages use the block's own content width on the current sheet. For a 120-pixel border box with 10 pixels of padding on each side and no border, `text-indent: 50%` gives 50 pixels. Each child resolves an inherited percentage against its own content width.
+
+Galley subtracts the indent before wrapping and [aligning](/reference/html/#text-alignment) the line. With `text-align: end`, the right edge stays fixed. A negative indent can move text into the block's left margin or padding. For example, `margin-left: 24px; text-indent: -24px` puts the first line at the parent's left edge and indents the rest by 24 pixels. Galley rejects an indent if the next character can't fit or the aligned text would start outside the printable area.
+
 ## Text alignment
 
-`text-align`, `text-align-all`, `text-align-last` and `text-justify` apply to `html`, `body` and [content blocks](/reference/html/#content-blocks). Galley aligns each line within the block's content area on the current sheet. Alignment leaves line breaks and page breaks unchanged.
+`text-align`, `text-align-all`, `text-align-last` and `text-justify` apply to `html`, `body` and [content blocks](/reference/html/#content-blocks). Galley aligns each line in the space left after [indentation](/reference/html/#text-indentation) on the current sheet. Alignment leaves line breaks and page breaks unchanged.
 
 The `text-align` shorthand sets two properties. Each takes one case-insensitive keyword and inherits independently after the [cascade](/reference/html/#css-rules).
 
