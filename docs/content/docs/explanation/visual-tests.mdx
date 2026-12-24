@@ -49,6 +49,8 @@ sources:
   - proof/fixtures/pagination-ref.html
   - proof/fixtures/pre-line-print.html
   - proof/fixtures/pre-line-ref.html
+  - proof/fixtures/relational-selectors-print.html
+  - proof/fixtures/relational-selectors-ref.html
   - proof/fixtures/root-line-height-print.html
   - proof/fixtures/root-line-height-ref.html
   - proof/fixtures/second-page-print.html
@@ -263,6 +265,9 @@ sources:
   - proof/wpt/css/css-values/rch-invalidation.html
   - proof/wpt/css/css-values/viewport-units-compute.html
   - proof/wpt/css/css-values/viewport-units-parsing.html
+  - proof/wpt/css/selectors/has-basic.html
+  - proof/wpt/css/selectors/has-relative-argument.html
+  - proof/wpt/css/selectors/has-specificity.html
   - proof/wpt/css/selectors/heading.html
   - proof/wpt/css/selectors/heading-prefixed.html
   - proof/wpt/css/selectors/is-specificity.html
@@ -276,6 +281,7 @@ sources:
   - proof/wpt/css/selectors/parsing/parse-attribute.html
   - proof/wpt/css/selectors/parsing/parse-child.html
   - proof/wpt/css/selectors/parsing/parse-descendant.html
+  - proof/wpt/css/selectors/parsing/parse-has.html
   - proof/wpt/css/selectors/parsing/parse-heading.html
   - proof/wpt/css/selectors/parsing/parse-is.html
   - proof/wpt/css/selectors/parsing/parse-not.html
@@ -321,6 +327,7 @@ sources:
   - src/Css/MarginContent.php
   - src/Css/MediaMatch.php
   - src/Css/PageBreak.php
+  - src/Css/RelativeSelector.php
   - src/Css/Selector.php
   - src/Css/SelectorParser.php
   - src/Css/SrgbGamut.php
@@ -385,6 +392,7 @@ sources:
   - tests/PageOutlineTest.php
   - tests/PagePaddingTest.php
   - tests/ReftestTest.php
+  - tests/RelationalSelectorTest.php
   - tests/RgbColorTest.php
   - tests/RootLineHeightTest.php
   - tests/SectionBlockTest.php
@@ -599,6 +607,16 @@ Separately, `LogicalSelectorWptTest.php` reads 38 selectors from the [WPT parsin
 
 Two more WPT files test which declaration wins. For [`:is()`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/is-specificity.html), the PHP test removes a `font-size` declaration that Galley only supports on the root and checks the target's width and height. For [`:not()`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/not-specificity.html), it substitutes `article` for `li` and uses green and red text in place of custom properties to check eight pairs of competing rules. These checks use in-memory copies and run outside Proof.
 
+## Why a refund changes two headings
+
+In `relational-selectors-print.html`, the refund paragraph belongs to the second section. It matches three conditions in the stylesheet. The section has a refund as a direct child, so it starts on a new sheet. The heading `Returns` immediately precedes the refund, so it prints in navy. The heading `Orders` prints in green because its section matches [`section:has(+ section > p.refund)`](/reference/html/#relational-selectors).
+
+A hidden draft in the first section gives `Books` 12 pixels of left padding. If Galley removed hidden elements before matching selectors, the two sheets would still have the expected text and colors, but `Books` would move to the margin. The reference sets that line's margin directly. `RelationalSelectorTest.php` checks the text, color and position of every line and verifies that the report fits on one sheet without the break.
+
+`LogicalSelectorWptTest.php` checks 15 lists of matching elements in [the basic WPT cases](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/has-basic.html) and 35 more in [the relative selector cases](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/has-relative-argument.html). It also reads [29 parsing examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/parsing/parse-has.html), using `p` in place of `a` in one selector. It expects Galley to reject the six invalid examples and three valid ones that use `:hover` or namespace syntax.
+
+For [eight pairs of competing rules](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/has-specificity.html), the test replaces `li` with `article` after the paragraph in an in-memory copy. Green and red text stand in for the custom properties so the test can check the winning declaration.
+
 ## Why the stock report takes two pages
 
 All six lines in `section-blocks-print.html` fit on one sheet. The two regions print on separate sheets because the rule `article + article { break-before: page }` starts a new page at the second article. Without that rule, `SectionBlockTest.php` checks that all six lines print together in order.
@@ -661,9 +679,9 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 135 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 136 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
-Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining 33 comparisons use [local fixtures](/how-to/visual-test/) and local references.
+Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining 34 comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
 Of the 40 CSS Page pairs, 15 check named pages, five check pagination, nine check page sizing, three check orientation after the first page and four check margins relative to the root font size. The remaining four check a print media query, [page padding](/explanation/visual-tests/#why-the-pink-strips-have-four-different-widths), [page outlines](/explanation/visual-tests/#why-the-green-line-reaches-the-sheet-edge) and [a page border with `display: none`](/explanation/visual-tests/#why-the-page-stays-visible).
 

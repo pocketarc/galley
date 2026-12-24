@@ -1,0 +1,19 @@
+<!doctype html>
+<link rel="match" href="relational-selectors-ref.html">
+<style>
+  @page { size: 160px 120px; margin: 10px; }
+  section:has(> p.refund) { break-before: page; }
+  section:has(+ section > p.refund) > h2 { color: green; }
+  section:has(> [hidden]) > p { padding-left: 12px; }
+  h2:has(+ p.refund) { color: navy; }
+</style>
+<section>
+  <h2>Orders</h2>
+  <p>Books</p>
+  <p hidden>Draft</p>
+</section>
+<section>
+  <h2>Returns</h2>
+  <p class="refund">Paper</p>
+  <p>Ink</p>
+</section>

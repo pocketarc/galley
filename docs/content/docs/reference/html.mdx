@@ -9,6 +9,7 @@ sources:
   - src/Css/AnPlusB.php
   - src/Css/AttributeSelector.php
   - src/Css/CompoundSelector.php
+  - src/Css/RelativeSelector.php
   - src/Css/Selector.php
   - src/Css/SelectorParser.php
   - src/Css/Stylesheet.php
@@ -88,6 +89,7 @@ sources:
   - tests/PdfOutlineTest.php
   - tests/PdfTest.php
   - tests/PrintMediaTest.php
+  - tests/RelationalSelectorTest.php
   - tests/RgbColorTest.php
   - tests/RootLineHeightTest.php
   - tests/SectionBlockTest.php
@@ -320,7 +322,35 @@ The surrounding selector still counts. For example, `p:where(#orders > p)` has t
 
 The paragraph has 12 pixels of left padding. The ID in `:is()` counts even though the paragraph matches only `.paid`. With a comma outside the function, as in `p.paid, p#refund`, only the selectors that match the paragraph count. The two `p.paid` rules would tie and the later one would set 4 pixels of padding.
 
-Galley accepts up to 64 levels of nesting across logical pseudo-classes and [sibling filters](/reference/html/#filtered-sibling-positions). Every argument must be a complete, supported selector. Galley rejects empty entries and unsupported selectors even inside `:is()` and `:where()`, where [CSS allows browsers to skip invalid entries](https://www.w3.org/TR/selectors-4/#matches).
+Galley accepts up to 64 levels of nesting across logical pseudo-classes, [`:has()`](/reference/html/#relational-selectors) and [sibling filters](/reference/html/#filtered-sibling-positions). Every argument must be a complete, supported selector. Galley rejects empty entries and unsupported selectors even inside `:is()` and `:where()`, where [CSS allows browsers to skip invalid entries](https://www.w3.org/TR/selectors-4/#matches).
+
+### Relational selectors
+
+[`:has()`](https://www.w3.org/TR/selectors-4/#relational) selects an element when at least one selector in its list matches relative to that element. The first [combinator](/reference/html/#combinators) tells Galley where to look.
+
+| Selector | What Galley selects |
+| --- | --- |
+| `section:has(p.refund)` | A section with a refund paragraph at any depth inside it |
+| `section:has(> p.refund)` | A section with a refund paragraph as a direct child |
+| `h2:has(+ p.refund)` | A heading whose next sibling element is a refund paragraph |
+| `h2:has(~ p.refund)` | A heading with a refund paragraph anywhere after it under the same parent |
+
+```html
+<style>
+  section:has(> p.refund) { break-before: page }
+  h2:has(+ p.refund) { color: navy }
+</style>
+<section><h2>Orders</h2><p>Books</p></section>
+<section><h2>Returns</h2><p class="refund">Paper</p></section>
+```
+
+The second section starts on a new sheet. The heading `Returns` prints in navy. The paragraph `Paper` keeps the default text color.
+
+Use `section:has(h2, p.refund)` to require either a level 2 heading or a refund paragraph. Use `section:has(h2):has(p.refund)` to require both. The most specific entry in each list counts toward specificity, even if another entry matches. The function itself adds nothing.
+
+Hidden elements count. For example, `section:not(:has(p))` matches a section only if it contains no paragraphs at all. Even one hidden paragraph prevents a match. The selector `section:has(:not(p))` asks a different question. It matches sections containing at least one element other than a paragraph.
+
+Galley rejects a `:has()` inside another `:has()`, even through a logical pseudo-class or sibling filter. Use a chain such as `section:has(> div > p.refund)` to look two levels down.
 
 ### Attribute selectors
 

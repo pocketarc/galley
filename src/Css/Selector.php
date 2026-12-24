@@ -18,6 +18,7 @@ final readonly class Selector
         private bool $needsTotals,
         public array $specificity,
         private array $filters = [],
+        private array $relations = [],
     ) {}
 
     public static function parse(string $selector): self
@@ -77,13 +78,26 @@ final readonly class Selector
             }
             $members[$axis] = [$set, $reverse];
         }
-        foreach ($this->descendants($document, [0 => true], [], $members) as $element) {
+        $anchors = [];
+        foreach ($this->relations as $prefix => $options) {
+            $set = new SplObjectStorage();
+            foreach ($options as $relative) {
+                $set->addAll($relative->anchors($document));
+            }
+            $anchors[$prefix] = $set;
+        }
+        foreach ($this->descendants($document, [0 => true], [], $members, $anchors) as $element) {
             yield $element;
         }
     }
 
-    private function descendants(HTMLDocument|Element $parent, array $inherited, array $direct, array $members): iterable
-    {
+    private function descendants(
+        HTMLDocument|Element $parent,
+        array $inherited,
+        array $direct,
+        array $members,
+        array $anchors,
+    ): iterable {
         $total = 0;
         $totals = [];
         if ($this->needsTotals) {
@@ -109,6 +123,11 @@ final readonly class Selector
 
             // Only one ancestor or sibling needs to match the full selector prefix.
             $candidates = $inherited + $direct + $following + $adjacent;
+            foreach ($anchors as $prefix => $set) {
+                if (isset($set[$child])) {
+                    $candidates[$prefix] = true;
+                }
+            }
             $positions = [
                 'child' => $index,
                 'of-type' => $indices[$tag],
@@ -141,7 +160,7 @@ final readonly class Selector
                 }
             }
             if ($child->firstElementChild !== null) {
-                yield from $this->descendants($child, $below, $children, $members);
+                yield from $this->descendants($child, $below, $children, $members, $anchors);
             }
         }
     }
