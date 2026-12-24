@@ -308,6 +308,12 @@ final class Stylesheet
             $end = $start + strlen($comment);
             $after = $css[$end] ?? '';
 
+            // CSS Syntax §6.2 allows a comment but forbids whitespace between the
+            // + delimiter and the n identifier. A minus sign or number must share
+            // a token with n.
+            if ($before === '+' && ($after === 'n' || $after === 'N')) {
+                return '';
+            }
             if (($before === '.' && preg_match('/\d/', $after))
                 || ($after === '.' && preg_match('/\d/', $css[$end + 1] ?? ''))) {
                 return ' ';
