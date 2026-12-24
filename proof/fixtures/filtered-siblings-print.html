@@ -1,0 +1,15 @@
+<!doctype html>
+<link rel="match" href="filtered-siblings-ref.html">
+<style>
+  @page { size: 160px 120px; margin: 10px; }
+  :nth-child(even of p.item:not([hidden]), .extra) { background: #eef; }
+  :nth-child(3 of .item:not([hidden])) { break-before: page; }
+  :nth-last-child(1 of .item:not([hidden])) { color: navy; }
+</style>
+<h1>Orders</h1>
+<p class="item">Books</p>
+<p class="item" hidden>Draft</p>
+<p class="item extra">Paper</p>
+<p class="item">Ink</p>
+<p class="item">Pens</p>
+<p class="item" hidden>Draft</p>

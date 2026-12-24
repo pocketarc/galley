@@ -22,6 +22,8 @@ Use `text-transform: uppercase` to print a heading in capitals. To keep part of 
 
 Use `p:nth-of-type(even) { background: #eef }` to shade every second paragraph under each parent. If a parent contains a `div` followed by two paragraphs, Galley shades the second paragraph. With `p:nth-child(even)`, Galley counts the `div` too and shades the first paragraph instead. Neither count resets at a page break.
 
+Galley counts only siblings that match the selector list after `of`. To shade every second item paragraph that lacks the `hidden` attribute, use `:nth-child(even of p.item:not([hidden])) { background: #eef }`. Use `:nth-last-child(1 of p.item)` to select the last item paragraph, even if a total follows it.
+
 Use `.order p` to style every paragraph inside an element with the `order` class. Use `.order > p` to style only its direct child paragraphs.
 
 The selector `.heading + p` matches a paragraph that immediately follows `.heading` under the same parent. The selector `.heading ~ p` matches every later paragraph under that parent. Hidden elements still count as siblings.
@@ -203,7 +205,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-For 92 of its 134 visual comparisons, Proof uses unmodified inputs and references from Web Platform Tests (WPT).
+Proof uses unmodified inputs and references from Web Platform Tests (WPT) for 92 of its 135 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |
@@ -241,7 +243,7 @@ The five [HTML tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9a
 
 The PHPUnit tests check how Galley parses heading selectors in all 28 [WPT examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/parsing/parse-heading.html). They use two more WPT files to check which elements each selector matches.
 
-Proof pairs WPT inputs with local references for another 10 comparisons. For the remaining 32, both the inputs and the references are local. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
+For another 10 comparisons, Proof pairs WPT inputs with local references. For the remaining 33, both the inputs and the references are local. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
 
 PHPUnit checks the positions of all 16 letters in the WPT [margin box alignment test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/alignment-001-print.html). Before rendering, PHPUnit removes two unsupported font declarations from an in-memory copy of the HTML. Galley renders the letters in its default font, Courier.
 

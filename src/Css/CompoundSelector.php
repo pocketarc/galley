@@ -48,6 +48,10 @@ final readonly class CompoundSelector
             }
         }
         foreach ($this->positions as $axis => $formulas) {
+            // The formula n accepts zero, so zero can't stand for a missing position.
+            if (!isset($positions[$axis])) {
+                return false;
+            }
             foreach ($formulas as $formula) {
                 if (!$formula->matches($positions[$axis])) {
                     return false;
