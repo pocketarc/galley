@@ -53,6 +53,16 @@ final class Declarations
         return $declarations;
     }
 
+    private static function expandSides(array $values): array
+    {
+        $top = $values[0];
+        $right = $values[1] ?? $top;
+        $bottom = $values[2] ?? $top;
+        $left = $values[3] ?? $right;
+
+        return [$top, $right, $bottom, $left];
+    }
+
     private static function page(string $name, string $value): array
     {
         if (in_array($name, ['counter-reset', 'counter-increment', 'counter-set'], true)) {
@@ -83,7 +93,7 @@ final class Declarations
             return $margin === null ? [] : [$name => $margin];
         }
         if ($name === 'margin') {
-            $values = preg_split('/\s+/', $value);
+            $values = preg_split('/\s+/', $value, 5);
             if (count($values) > 4) {
                 return [];
             }
@@ -95,11 +105,8 @@ final class Declarations
                 }
                 $margins[] = $length;
             }
-            $margins[1] ??= $margins[0];
-            $margins[2] ??= $margins[0];
-            $margins[3] ??= $margins[1];
 
-            return array_combine($sides, $margins);
+            return array_combine($sides, self::expandSides($margins));
         }
         if ($name === 'size') {
             return self::pageSize($value);
@@ -246,10 +253,7 @@ final class Declarations
             if (count($values) > 4) {
                 return [];
             }
-            $values[1] ??= $values[0];
-            $values[2] ??= $values[0];
-            $values[3] ??= $values[1];
-            $sides = array_combine(['top', 'right', 'bottom', 'left'], $values);
+            $sides = array_combine(['top', 'right', 'bottom', 'left'], self::expandSides($values));
         } else {
             $sides = [$side => $value];
         }
