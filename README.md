@@ -18,6 +18,8 @@ Set the paper size with an `@page` rule in a `<style>` element. You can set the 
 
 Use `white-space: pre-line` to print a mailing address with the line breaks from your HTML. Galley collapses each run of spaces and tabs to a single space and wraps long lines to fit. To treat line breaks inside a nested `<span>` as spaces, set `white-space: normal` on that span.
 
+Use `<wbr>` to mark where Galley can wrap a long code without adding a space or hyphen. If `BOX-<wbr>123456` fits on one line, Galley prints `BOX-123456`. In a column six characters wide, Galley prints `BOX-` on the first line and `123456` on the second.
+
 Use `text-transform: uppercase` to print a heading in capitals. To keep part of the heading in its original case, set `text-transform: none` on a span. For example, Galley prints `<p style="text-transform: uppercase">Order <span style="text-transform: none">id</span></p>` as `ORDER id`. You can still copy and search for `Order id` in the PDF.
 
 Use `p:nth-of-type(even) { background: #eef }` to shade every second paragraph under each parent. If a parent contains a `div` followed by two paragraphs, Galley shades the second paragraph. With `p:nth-child(even)`, Galley counts the `div` too and shades the first paragraph instead. Neither count resets at a page break.
@@ -215,7 +217,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified inputs and references from Web Platform Tests (WPT) for 92 of its 139 visual comparisons.
+For 92 of its 140 visual comparisons, Proof uses unmodified inputs and references from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

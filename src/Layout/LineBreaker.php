@@ -56,15 +56,18 @@ final readonly class LineBreaker
         return intdiv(max(0, $width) * 1000, $this->sizePx * $minimum);
     }
 
-    public function wrap(string $text, int $width, bool $keepEmpty, ?int $firstWidth = null): Generator
-    {
+    public function wrap(
+        string $text,
+        int $width,
+        bool $keepEmpty,
+        ?int $firstWidth = null,
+        array $breaks = [],
+    ): Generator {
         $limit = intdiv($width * 1000, $this->sizePx);
         $first = $firstWidth === null ? $limit : intdiv($firstWidth * 1000, $this->sizePx);
-        $lines = match ($this->font) {
-            Font::Courier => self::courierLines($text,
-                intdiv($first, GlyphWidths::COURIER), intdiv($limit, GlyphWidths::COURIER)),
-            Font::TimesRoman => self::proportionalLines($text, $first, $limit),
-        };
+        $lines = $this->font === Font::Courier && $breaks === []
+            ? self::courierLines($text, intdiv($first, GlyphWidths::COURIER), intdiv($limit, GlyphWidths::COURIER))
+            : $this->measuredLines($text, $first, $limit, $breaks);
         $offset = 0;
         foreach ($lines as [$line, $advance]) {
             $offset += strlen($line);
@@ -77,7 +80,7 @@ final readonly class LineBreaker
         }
     }
 
-    public function suffixStarts(string $text, int $width): Generator
+    public function suffixStarts(string $text, int $width, array $breaks = []): Generator
     {
         // With greedy wrapping, starting later never increases the line count.
         $limit = intdiv($width * 1000, $this->sizePx);
@@ -85,16 +88,16 @@ final readonly class LineBreaker
         while ($end > 0) {
             $start = $end;
             $free = $limit;
-            $partial = $end < strlen($text);
+            $partial = $end < strlen($text) && !isset($breaks[$end]);
             if ($text[$start - 1] === ' ') {
                 --$start;
                 $partial = false;
             }
             while ($start > 0) {
                 $glyph = $text[$start - 1];
-                if ($glyph === ' ' && $partial) {
+                if ($partial && ($glyph === ' ' || isset($breaks[$start]))) {
                     // Greedy wrapping can split only the first word on a line.
-                    for ($i = $end; $i < strlen($text) && $text[$i] !== ' '; ++$i) {
+                    for ($i = $end; $i < strlen($text) && $text[$i] !== ' ' && !isset($breaks[$i]); ++$i) {
                         $free -= GlyphWidths::advance($this->font, $text[$i]);
                         if ($free < 0) {
                             break 2;
@@ -141,27 +144,27 @@ final readonly class LineBreaker
         }
     }
 
-    private static function proportionalLines(string $text, int $first, int $rest): Generator
+    private function measuredLines(string $text, int $first, int $rest, array $breaks): Generator
     {
         $start = 0;
         do {
             $limit = $start === 0 ? $first : $rest;
             $used = 0;
-            $space = null;
-            $beforeSpace = 0;
+            $break = null;
+            $beforeBreak = 0;
             for ($end = $start; $end < strlen($text); ++$end) {
-                if ($text[$end] === ' ') {
-                    $space = $end;
-                    $beforeSpace = $used;
+                if ($end > $start && ($text[$end] === ' ' || isset($breaks[$end]))) {
+                    $break = $end;
+                    $beforeBreak = $used;
                 }
-                $advance = GlyphWidths::TIMES_ROMAN_WINANSI[ord($text[$end])];
+                $advance = GlyphWidths::advance($this->font, $text[$end]);
                 if ($used + $advance > $limit) {
                     if ($end === $start) {
                         throw new InvalidArgumentException('The next glyph is wider than the block.');
                     }
-                    if ($space !== null) {
-                        $end = $space;
-                        $used = $beforeSpace;
+                    if ($break !== null) {
+                        $end = $break;
+                        $used = $beforeBreak;
                     }
                     break;
                 }

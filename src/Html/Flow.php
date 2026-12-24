@@ -245,6 +245,8 @@ final readonly class Flow implements IteratorAggregate
                     $this->languages[$node] ?? null);
             } elseif ($tag === 'br') {
                 yield BreakType::Line;
+            } elseif ($tag === 'wbr') {
+                yield BreakType::Opportunity;
             } elseif (in_array($tag, ['html', 'head', 'span'], true)) {
                 yield from $this->children($node, $this->styles->pageName($node) ?? $name, $color, $alignment,
                     $tag === 'span' && $this->styles->preservesBreaks($node, $preserveBreaks),

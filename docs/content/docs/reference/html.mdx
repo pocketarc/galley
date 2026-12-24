@@ -32,6 +32,7 @@ sources:
   - src/GlyphWidths.php
   - src/Html/Block.php
   - src/Html/Bookmark.php
+  - src/Html/BreakType.php
   - src/Html/Language.php
   - src/Html/Markup.php
   - src/Html/Flow.php
@@ -112,6 +113,7 @@ sources:
   - tests/VerticalPaddingTest.php
   - tests/ViewportUnitTest.php
   - tests/WhiteSpaceTest.php
+  - tests/WordBreakTest.php
 ---
 
 ## Text
@@ -122,13 +124,28 @@ By default, Galley collapses spaces, tabs, line feeds, carriage returns and form
 
 A line of page text can exceed 65,535 bytes. Galley splits longer lines across multiple PDF strings without adding a line break.
 
-Galley groups consecutive lines between block boundaries under one PDF tag. [Headings](/reference/html/#headings) keep their level. Other text gets a paragraph tag (`P`). Wrapping, preserved line breaks, `<span>` and `<br>` keep the same tag, even across pages. For example, `<h2>Order<br>1042</h2><p>Paid</p>` produces one `H2` and one `P`. Empty blocks produce no tags.
+Galley groups consecutive lines between block boundaries under one PDF tag. [Headings](/reference/html/#headings) keep their level. Other text gets a paragraph tag (`P`). Wrapping, preserved line breaks, `<span>`, `<br>` and `<wbr>` keep the same tag, even across pages. For example, `<h2>Order<br>1042</h2><p>Paid</p>` produces one `H2` and one `P`. Empty blocks produce no tags.
 
 A document can have up to 8,191 pages. Each page can contain up to 8,191 paragraph and heading tags combined. A tag counts once on each page where its text appears. [Margin boxes](/reference/html/#margin-boxes) don't count toward this limit.
 
+### Optional line breaks
+
+[`<wbr>`](https://html.spec.whatwg.org/multipage/text-level-semantics.html#the-wbr-element) marks a place where Galley can wrap a word. It takes no space, adds no hyphen and has no end tag.
+
+```html
+<html style="font-size: 20px">
+  <p style="width: 6ch">BOX-<wbr>123456</p>
+  <p style="width: 10ch">BOX-<wbr>123456</p>
+</html>
+```
+
+In Courier the first paragraph prints `BOX-` above `123456`. The second prints `BOX-123456` on one line. When the text overflows, Galley wraps at the last space or `<wbr>` that fits. If neither fits, Galley splits the word between characters.
+
+A wrap at `<wbr>` keeps the word intact in the PDF text and in [bookmark labels](/reference/html/#headings). It counts as a wrapped line for [indentation](/reference/html/#text-indentation) and [alignment](/reference/html/#text-alignment). A hidden `<wbr>` has no effect on wrapping.
+
 ### White space
 
-`white-space` and `white-space-collapse` apply to `html`, `body`, [content blocks](/reference/html/#content-blocks), `span` and `br`. The values are case-insensitive. Both properties set the same inherited choice about line breaks, so the [cascade](/reference/html/#css-rules) decides which declaration wins.
+`white-space` and `white-space-collapse` apply to `html`, `body`, [content blocks](/reference/html/#content-blocks), `span`, `br` and `wbr`. The values are case-insensitive. Both properties set the same inherited choice about line breaks, so the [cascade](/reference/html/#css-rules) decides which declaration wins.
 
 | `white-space` | Equivalent `white-space-collapse` | Line feeds in the text |
 | --- | --- | --- |
@@ -150,7 +167,7 @@ The `white-space` shorthand also accepts `collapse` or `preserve-breaks`, alone 
 
 ### Letter case
 
-`text-transform` takes one case-insensitive keyword. It applies to `html`, `body`, [content blocks](/reference/html/#content-blocks) and `span`. Children inherit the value. A `br` also accepts the property but has no letters to transform.
+`text-transform` takes one case-insensitive keyword. It applies to `html`, `body`, [content blocks](/reference/html/#content-blocks) and `span`. Children inherit the value. Both `br` and `wbr` accept the property but have no letters to transform.
 
 | Value | Displayed text for `red ID` |
 | --- | --- |
@@ -183,10 +200,11 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 | [Content blocks](/reference/html/#content-blocks) | [`lang`](/reference/html/#block-languages), `style` | Start and end a block. An empty block can reserve space without adding a line. |
 | `<span>` | `style` | Continues the surrounding text in the same color without inserting a space. Accepts [`display`](/reference/html/#display), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`text-transform`](/reference/html/#letter-case) and the [white space properties](/reference/html/#white-space). |
 | `<br>` | `style` | Ends the current line. Accepts [`display`](/reference/html/#display), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`text-transform`](/reference/html/#letter-case) and the [white space properties](/reference/html/#white-space). |
+| `<wbr>` | `style` | Marks an [optional line break](/reference/html/#optional-line-breaks). Accepts the same properties as `<br>`. |
 
 ### Block languages
 
-`lang` on `html` sets the document default. A `body` or [content block](/reference/html/#content-blocks) with its own `lang` sets the language for that block and its descendants. The nearest declaration wins. Use `lang=""` for an unknown language. Galley rejects `lang` on `span` and `br`.
+`lang` on `html` sets the document default. A `body` or [content block](/reference/html/#content-blocks) with its own `lang` sets the language for that block and its descendants. The nearest declaration wins. Use `lang=""` for an unknown language. Galley rejects `lang` on `span`, `br` and `wbr`.
 
 ```html
 <html lang="en">
@@ -288,7 +306,7 @@ The bookmarks panel initially shows `Orders` and `North`. Expanding `North` reve
 <div class="returns">Returns</div>
 ```
 
-Selectors can combine a type with classes, IDs and attribute selectors, as in `p.note#total[data-status]`. The type is optional. Galley accepts `html`, `body`, `span`, `br` and the names of all [content blocks](/reference/html/#content-blocks). Class and ID names start with an ASCII letter or underscore and can also contain digits and hyphens after the first character.
+Selectors can combine a type with classes, IDs and attribute selectors, as in `p.note#total[data-status]`. The type is optional. Galley accepts `html`, `body`, `span`, `br`, `wbr` and the names of all [content blocks](/reference/html/#content-blocks). Class and ID names start with an ASCII letter or underscore and can also contain digits and hyphens after the first character.
 
 Galley chooses a value for each property separately. `!important` beats a normal declaration. At equal importance, inline styles beat selectors. Galley compares the number of IDs first, then the number of classes, attribute selectors and pseudo-classes, then the number of types. For example, `p:only-child` has the same specificity as `p.note`. [Logical pseudo-classes](/reference/html/#logical-pseudo-classes) have their own rules. Combinators and `*` add no specificity. The last declaration wins a tie, even if it appears in a later `<style>` element after the text it affects.
 
@@ -588,7 +606,7 @@ Galley rejects `hidden="until-found"` in any combination of uppercase and lowerc
 | Elements | Default without `hidden` | Other accepted values |
 | --- | --- | --- |
 | `html`, `body` and [content blocks](/reference/html/#content-blocks) | `block` | `none`, `flow`, `block flow`, `flow block` |
-| `span`, `br` | `inline` | `none`, `inline flow`, `flow inline` |
+| `span`, `br`, `wbr` | `inline` | `none`, `inline flow`, `flow inline` |
 
 The values containing `flow` have the same effect as the normal display in their row. Any winning `display` declaration overrides the HTML default. Even `p { display: block }` makes a paragraph with `hidden` visible if all its ancestors are visible.
 
@@ -896,7 +914,7 @@ If a label would overflow on any sheet, `Pdf::html()` throws `InvalidArgumentExc
 
 ## Writing mode and direction
 
-Galley lays out each line from left to right and stacks lines from top to bottom. The only supported values are `direction: ltr` and `writing-mode: horizontal-tb`. Both are defaults. You can declare them on `html`, `body`, [content blocks](/reference/html/#content-blocks), `span` and `br`.
+Galley lays out each line from left to right and stacks lines from top to bottom. The only supported values are `direction: ltr` and `writing-mode: horizontal-tb`. Both are defaults. You can declare them on `html`, `body`, [content blocks](/reference/html/#content-blocks), `span`, `br` and `wbr`.
 
 ## Block layout
 
