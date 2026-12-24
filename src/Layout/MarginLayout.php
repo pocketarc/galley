@@ -13,6 +13,7 @@ use PocketArc\Galley\Paper;
 final readonly class MarginLayout
 {
     private const string WIDTH_ERROR = 'The text in the page margin must fit on one line without overlapping adjacent boxes.';
+    private const string HEIGHT_ERROR = 'The margin label must fit within the height of its box without overlapping adjacent boxes.';
 
     private LineBreaker $breaker;
 
@@ -23,68 +24,97 @@ final readonly class MarginLayout
 
     public function lines(Paper $paper, array $boxes, int $page, int $pages): Generator
     {
-        $maxAdvance = intdiv($paper->printableWidthPx * 1000, $this->fontSizePx);
-        foreach (['top', 'bottom'] as $edge) {
-            $height = $edge === 'top' ? $paper->marginTopPx : $paper->marginBottomPx;
-            $top = $edge === 'top' ? 0 : $paper->heightPx - $height;
-            $texts = [];
-            $advances = [];
-            foreach (['left', 'center', 'right'] as $position) {
-                $box = $boxes[$edge.'-'.$position] ?? null;
-                if ($box !== null) {
-                    $text = $box['content']->text($page, $pages);
-                    $texts[$position] = $text;
-                    $advances[$position] = $this->breaker->advanceIfFits($text, $maxAdvance)
-                        ?? throw new InvalidArgumentException(self::WIDTH_ERROR);
-                }
+        $rows = [
+            'top' => [0, $paper->marginTopPx],
+            'bottom' => [$paper->heightPx - $paper->marginBottomPx, $paper->marginBottomPx],
+        ];
+        $columns = [
+            'left' => [0, $paper->marginLeftPx],
+            'right' => [$paper->widthPx - $paper->marginRightPx, $paper->marginRightPx],
+        ];
+        $texts = $advances = $heights = [];
+        foreach ($boxes as $name => $box) {
+            $text = $box['content']->text($page, $pages);
+            $texts[$name] = $text;
+            $heights[$name] = $text === '' ? 0 : $this->breaker->lineHeight;
+            [$edge, $position] = explode('-', $name);
+            $column = str_ends_with($name, '-corner') ? $position : $edge;
+            $width = $columns[$column][1] ?? $paper->printableWidthPx;
+            $limit = intdiv($width * 1000, $this->fontSizePx);
+            $advances[$name] = $this->breaker->advanceIfFits($text, $limit)
+                ?? throw new InvalidArgumentException(self::WIDTH_ERROR);
+        }
+
+        $horizontal = $vertical = [];
+        foreach ($rows as $edge => $row) {
+            foreach ($columns as $side => $column) {
+                $name = $edge.'-'.$side.'-corner';
+                $horizontal[$name] = $column;
+                $vertical[$name] = $row;
             }
-            if (array_sum($advances) === 0) {
+            $widths = self::sizes($advances[$edge.'-left'] ?? 0, $advances[$edge.'-center'] ?? null,
+                $advances[$edge.'-right'] ?? 0, $paper->printableWidthPx,
+                intdiv($paper->printableWidthPx * 1000, $this->fontSizePx), self::WIDTH_ERROR);
+            $left = $paper->marginLeftPx;
+            foreach (['left', 'center', 'right'] as $index => $position) {
+                $name = $edge.'-'.$position;
+                $horizontal[$name] = [$left, $widths[$index]];
+                $vertical[$name] = $row;
+                $left += $widths[$index];
+            }
+        }
+        foreach ($columns as $side => $column) {
+            $sizes = self::sizes($heights[$side.'-top'] ?? 0, $heights[$side.'-middle'] ?? null,
+                $heights[$side.'-bottom'] ?? 0, $paper->printableHeightPx, $paper->printableHeightPx, self::HEIGHT_ERROR);
+            $top = $paper->marginTopPx;
+            foreach (['top', 'middle', 'bottom'] as $index => $position) {
+                $name = $side.'-'.$position;
+                $horizontal[$name] = $column;
+                $vertical[$name] = [$top, $sizes[$index]];
+                $top += $sizes[$index];
+            }
+        }
+
+        foreach ($boxes as $name => $box) {
+            if ($texts[$name] === '') {
                 continue;
             }
+            [$left, $width] = $horizontal[$name];
+            [$top, $height] = $vertical[$name];
             $spare = $height - $this->breaker->lineHeight;
             if ($spare < 0) {
-                throw new InvalidArgumentException('The page margin must be tall enough for one line of text.');
+                throw new InvalidArgumentException(self::HEIGHT_ERROR);
             }
-
-            $widths = self::widths($advances, $paper->printableWidthPx, $maxAdvance);
-            $left = $paper->marginLeftPx;
-            foreach ($widths as $position => $width) {
-                if (($texts[$position] ?? '') !== '') {
-                    $box = $boxes[$edge.'-'.$position];
-                    $space = $width - $advances[$position] * $this->fontSizePx / 1000;
-                    $x = $left + $box['text-align']->offset($space);
-                    $y = $top + $this->breaker->baseline + match ($box['vertical-align']) {
-                        'top' => 0,
-                        'middle' => $spare / 2,
-                        'bottom' => $spare,
-                        default => throw new InvalidArgumentException('Galley does not support this declaration in a page margin box.'),
-                    };
-                    yield new TextLine($texts[$position], $x, $y, $this->fontSizePx,
-                        color: $box['color'] ?? Color::BLACK);
-                }
-                $left += $width;
-            }
+            $space = $width - $advances[$name] * $this->fontSizePx / 1000;
+            $x = $left + $box['text-align']->offset($space);
+            $y = $top + $this->breaker->baseline + match ($box['vertical-align']) {
+                'top' => 0,
+                'middle' => $spare / 2,
+                'bottom' => $spare,
+                default => throw new InvalidArgumentException('Galley does not support this declaration in a page margin box.'),
+            };
+            yield new TextLine($texts[$name], $x, $y, $this->fontSizePx, color: $box['color'] ?? Color::BLACK);
         }
     }
 
-    private static function widths(array $advances, int $available, int $maxAdvance): array
+    private static function sizes(int $first, ?int $middle, int $last, int $available, int $limit, string $error): array
     {
-        $left = $advances['left'] ?? 0;
-        $right = $advances['right'] ?? 0;
-        // Unequal side widths must not shift the center box (CSS Paged Media 3, section 5.3.2.2).
-        $total = isset($advances['center']) ? 2 * max($left, $right) + $advances['center'] : $left + $right;
-        if ($total > $maxAdvance) {
-            throw new InvalidArgumentException(self::WIDTH_ERROR);
+        // An empty label still requires a centered middle box.
+        $total = $middle === null ? $first + $last : 2 * max($first, $last) + $middle;
+        if ($total > $limit) {
+            throw new InvalidArgumentException($error);
         }
-
-        if (isset($advances['center'])) {
-            $center = $available * ($advances['center'] / $total);
+        if ($total === 0) {
+            return [0, 0, 0];
+        }
+        if ($middle !== null) {
+            $center = $available * ($middle / $total);
             $side = ($available - $center) / 2;
 
-            return ['left' => $side, 'center' => $center, 'right' => $side];
+            return [$side, $center, $side];
         }
-        $width = $available * ($left / $total);
+        $start = $available * ($first / $total);
 
-        return ['left' => $width, 'right' => $available - $width];
+        return [$start, 0, $available - $start];
     }
 }

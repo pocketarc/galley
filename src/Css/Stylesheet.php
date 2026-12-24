@@ -12,6 +12,26 @@ use SplObjectStorage;
 
 final class Stylesheet
 {
+    // CSS Paged Media 3 §3.1 defines painting order independently of declaration order.
+    private const array MARGIN_BOXES = [
+        'top-left-corner' => [TextAlign::Right, 'middle'],
+        'top-left' => [TextAlign::Left, 'middle'],
+        'top-center' => [TextAlign::Center, 'middle'],
+        'top-right' => [TextAlign::Right, 'middle'],
+        'top-right-corner' => [TextAlign::Left, 'middle'],
+        'right-top' => [TextAlign::Center, 'top'],
+        'right-middle' => [TextAlign::Center, 'middle'],
+        'right-bottom' => [TextAlign::Center, 'bottom'],
+        'bottom-right-corner' => [TextAlign::Left, 'middle'],
+        'bottom-right' => [TextAlign::Right, 'middle'],
+        'bottom-center' => [TextAlign::Center, 'middle'],
+        'bottom-left' => [TextAlign::Left, 'middle'],
+        'bottom-left-corner' => [TextAlign::Right, 'middle'],
+        'left-bottom' => [TextAlign::Center, 'bottom'],
+        'left-middle' => [TextAlign::Center, 'middle'],
+        'left-top' => [TextAlign::Center, 'top'],
+    ];
+
     public readonly int $fontSizePx;
     public readonly string $rootColor;
     public readonly TextAlign $rootTextAlign;
@@ -173,20 +193,18 @@ final class Stylesheet
         [, , $rules] = $this->pageStyle($name, $index);
         $pageColor = Color::resolve($rules['color'][1] ?? null, $this->rootColor);
         $boxes = [];
-        foreach ($rules as $property => [, $value]) {
-            if ($property[0] === '@') {
-                [$box, $key] = explode('.', substr($property, 1));
-                $boxes[$box][$key] = $value;
-            }
-        }
-        foreach ($boxes as $box => $style) {
-            if (!isset($style['content'])) {
-                unset($boxes[$box]);
+        foreach (self::MARGIN_BOXES as $box => [$horizontal, $vertical]) {
+            $prefix = '@'.$box.'.';
+            $content = $rules[$prefix.'content'][1] ?? null;
+            if ($content === null) {
                 continue;
             }
-            $boxes[$box]['text-align'] ??= TextAlign::from(explode('-', $box)[1]);
-            $boxes[$box]['vertical-align'] ??= 'middle';
-            $boxes[$box]['color'] = Color::resolve($style['color'] ?? null, $pageColor);
+            $boxes[$box] = [
+                'content' => $content,
+                'text-align' => $rules[$prefix.'text-align'][1] ?? $horizontal,
+                'vertical-align' => $rules[$prefix.'vertical-align'][1] ?? $vertical,
+                'color' => Color::resolve($rules[$prefix.'color'][1] ?? null, $pageColor),
+            ];
         }
 
         return [
@@ -391,13 +409,14 @@ final class Stylesheet
             $start = strrpos($block[1], ';');
             $start = $start === false ? 0 : $start + 1;
             $box = trim(substr($block[1], $start));
-            if (!preg_match('/\A@(top|bottom)-(left|center|right)\z/i', $box)
+            $name = strtolower(substr($box, 1));
+            if (!str_starts_with($box, '@') || !isset(self::MARGIN_BOXES[$name])
                 || !preg_match('/([^{}]*)\}\s*/A', $css, $inner, 0, $offset)) {
                 throw new InvalidArgumentException('The CSS @page rule is invalid.');
             }
             $offset += strlen($inner[0]);
             array_push($declarations, ...Declarations::parse(substr($block[1], 0, $start), page: true));
-            array_push($declarations, ...Declarations::marginBox(strtolower(substr($box, 1)), $inner[1], $strings));
+            array_push($declarations, ...Declarations::marginBox($name, $inner[1], $strings));
         }
 
         throw new InvalidArgumentException('The CSS @page rule is invalid.');
