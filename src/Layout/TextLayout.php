@@ -865,7 +865,7 @@ final class TextLayout
     {
         $paper = $this->paper;
         $error = $parent?->measure($paper, $this->breaker);
-        $left = $parent->contentLeft ?? $paper->marginLeftPx;
+        $left = $parent->contentLeft ?? $paper->printableLeftPx;
         $width = $parent->contentWidth ?? $paper->printableWidthPx;
         $color = $parent->color ?? Color::BLACK;
         $align = $parent->textAlign ?? TextAlign::Left;

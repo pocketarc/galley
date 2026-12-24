@@ -69,6 +69,7 @@ sources:
   - tests/PageBreakAliasTest.php
   - tests/PageGeometryTest.php
   - tests/PageNumberingTest.php
+  - tests/PagePaddingTest.php
   - tests/PdfTest.php
   - tests/PrintMediaTest.php
   - tests/RgbColorTest.php
@@ -105,7 +106,7 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 | --- | --- | --- |
 | `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`display`](/reference/html/#display), [`font-size`](/reference/html/#root-font-size), [`line-height`](/reference/html/#root-line-height), `page`, `print-color-adjust` and [`text-align`](/reference/html/#text-alignment). |
 | `<head>` | None | Groups document metadata. |
-| `<body>` | `style` | Contains the page content. Its background covers the printable area of every page. |
+| `<body>` | `style` | Contains the page content. Its background covers the area inside the page margins, including any page padding. |
 | `<title>` | None | Sets the PDF title without printing it on the page. |
 | `<style>` | `media` | Supplies CSS rules for the document when the [media queries](/reference/html/#media-queries) match. |
 | `<meta>` | `charset`, `name`, `content` | Prints nothing. The input encoding remains UTF-8. |
@@ -240,7 +241,7 @@ The available relative units depend on where the length appears. Galley measures
 | Root `line-height` | Root font size | 20 pixels | `%` of the root font size |
 | Media query width or height | 16 pixels | 20 pixels | None |
 | `@page` size | Root font size | Root line height | None |
-| `@page` margins, width and height | Root font size | Root line height | `%` of the [sheet dimension](/reference/html/#page-size-and-margins) |
+| `@page` margins, padding, width and height | Root font size | Root line height | `%` of the [sheet dimension](/reference/html/#page-size-and-margins) |
 | Block dimensions, spacing and borders | Root font size | Root line height | [Viewport units](/reference/html/#viewport-units) use the first sheet's printable area. [Widths and their limits](/reference/html/#width-limits) and [horizontal margins and padding](/reference/html/#block-margins-and-padding) accept `%` of the parent's content width on the current sheet. |
 
 ### Character width units
@@ -259,7 +260,7 @@ With `line-height: normal` and a font size of `17px`, one line is 22 pixels high
 
 ### Viewport units
 
-One viewport unit equals 1% of a dimension of the first sheet's printable area, after Galley applies the page size and margins. The same dimensions apply throughout the document, even if a later sheet has a different size or orientation.
+One viewport unit equals 1% of a dimension of the first sheet's printable area, after Galley applies the page size, margins and padding. The same dimensions apply throughout the document, even if a later sheet has a different size or orientation.
 
 | Dimension | Units | Example for a 200 by 100 pixel printable area |
 | --- | --- | --- |
@@ -374,7 +375,7 @@ Galley chooses a value for each page property separately, including each margin 
 
 ## Page size and margins
 
-The sheet includes the margins. The printable area lies inside them. Each sheet starts with the supplied paper and uses the declarations from its [matching page rules](/reference/html/#page-selectors).
+The sheet includes the margins and padding. The margins hold [page labels](/reference/html/#margin-boxes). Page padding separates those margins from the printable area where Galley lays out the document. Each sheet starts with the supplied [paper](/reference/php/#paper) and uses the declarations from its [matching page rules](/reference/html/#page-selectors).
 
 | Property | Values | Effect |
 | --- | --- | --- |
@@ -386,6 +387,8 @@ The sheet includes the margins. The printable area lies inside them. Each sheet 
 | `size` | One or two positive lengths | One length gives a square. Two give width then height. |
 | `margin` | One to four lengths | Sets all four page margins. |
 | `margin-top`, `margin-right`, `margin-bottom`, `margin-left` | One length | Sets the margin on that edge. |
+| `padding` | One to four lengths | Sets the padding inside all four page margins. Each side defaults to zero on a new `Paper`. |
+| `padding-top`, `padding-right`, `padding-bottom`, `padding-left` | One length | Sets the page padding on that edge. |
 | `width`, `height` | `auto` or a positive length | Sets the printable dimension. `auto` keeps the starting sheet dimension. |
 
 The three paper sizes default to portrait. Each accepts `portrait` or `landscape` before or after the size name. Both `size: legal landscape` and `size: landscape legal` give a starting width of 14 inches and a height of 8.5 inches.
@@ -394,20 +397,22 @@ Size keywords are case-insensitive. In `@page letter { size: legal }`, `letter` 
 
 Galley rejects other paper sizes by name, including `A4`. Explicit [lengths](/reference/html/#lengths) must resolve to whole CSS pixels.
 
-The `margin` shorthand expands to four values.
+The `margin` and `padding` shorthands expand to four values in the same order.
 
-| `margin` | Top | Right | Bottom | Left |
+| `margin` or `padding` | Top | Right | Bottom | Left |
 | --- | --- | --- | --- | --- |
 | `10px` | 10px | 10px | 10px | 10px |
 | `10px 20px` | 10px | 20px | 10px | 20px |
 | `10px 20px 30px` | 10px | 20px | 30px | 20px |
 | `10px 20px 30px 40px` | 10px | 20px | 30px | 40px |
 
-An earlier `margin-left: 7px !important` survives a later `margin: 0`. Unspecified margins stay on their original edges even when the orientation changes.
+Each side cascades separately. An earlier `margin-left: 7px !important` survives a later `margin: 0`. Unspecified margins and padding keep the values on the corresponding edges of the supplied paper, even when the orientation changes.
 
-The paper size and orientation cascade together as one `size` value. If `size: letter` wins over `size: legal landscape`, the sheet starts in Letter portrait. Margins, `width` and `height` cascade separately. Percentages for `width` and the left and right margins use the starting width. Percentages for `height` and the top and bottom margins use the starting height.
+The paper size and orientation cascade together as one `size` value. If `size: letter` wins over `size: legal landscape`, the sheet starts in Letter portrait. Galley calculates percentages once per sheet. Percentages for `width` and the left and right margins and padding use the starting width. Percentages for `height` and the top and bottom margins and padding use the starting height.
 
-By default, the printable area takes the space left between the margins. An explicit `width` or `height` sets that printable dimension directly. Galley adds the two corresponding margins to get the final sheet dimension. It calculates percentages once per sheet using the starting dimensions.
+By default, the printable area takes the space left after subtracting margins and padding. An explicit `width` or `height` sets that printable dimension directly. Galley adds the margins and padding on both sides to get the final sheet dimension.
+
+For example, `@page { size: 400px 200px; margin: 10px; padding: 10% 5% }` gives 20 pixels of padding on each side. The printable area measures 340 by 140 pixels. Adding `width: 50%` sets the printable width to 200 pixels and the sheet width to 260 pixels. The padding stays at 20 pixels.
 
 Changing `size` leaves any explicit `width` or `height` in effect. Setting either property to `auto` restores that starting dimension. For example, these rules give every sheet a printable width of 100 pixels. The first sheet keeps the supplied paper's portrait height. Later sheets have a printable height of 60 pixels.
 
@@ -416,7 +421,7 @@ Changing `size` leaves any explicit `width` or `height` in effect. Setting eithe
 @page :first { size: portrait; height: auto }
 ```
 
-The final sheet width and height, including margins, must each be at least 4 CSS pixels and at most 19,200. Galley checks these limits even if the text would fit on a smaller sheet.
+The final sheet width and height, including margins and padding, must each be at least 4 CSS pixels and at most 19,200. Galley checks these limits even if the text would fit on a smaller sheet.
 
 The printable area can be smaller than 4 pixels in either dimension if it fits one line and the font's narrowest character. For example, with a 1-pixel root font, `@page { width: 2px; height: 2px; margin: 1px }` gives a sheet measuring 4 by 4 pixels. The printable area measures 2 by 2 pixels.
 
@@ -550,12 +555,12 @@ Galley formats the counters on each sheet before measuring the labels in the doc
 
 Each corner box has the width of its side margin and the height of its top or bottom margin. For example, with `margin: 24px 36px`, each corner measures 36 by 24 pixels.
 
-The top and bottom rows each span the printable width between the corners. Each row has the height of its margin.
+The top and bottom rows each span the full width between the corners. Each row has the height of its margin. On a fixed sheet, adding page padding moves the body text inward and leaves the margin boxes in place.
 
 - Without a center box, the left and right boxes share the row in proportion to their text widths. Their combined text must fit.
 - With a center box, both sides get equal space. The required width is the center text width plus twice the wider side's text width. Galley divides the row in those proportions so the center box stays centered. Even `content: ""` in the center limits each side to half the row. With `content: none`, the two sides can use unequal widths.
 
-The boxes in each side margin share the printable height between the corners. Each label must fit the width of that margin. Without a middle box, a lone label gets the full height and two visible labels split it equally. A visible middle label alone gets the full height. If either end also has a visible label, Galley divides the height into thirds to keep the middle box centered. An empty middle box limits each end to half the height.
+The boxes in each side margin share the full height between the corners. Each label must fit the width of that margin. Without a middle box, a lone label gets the full height and two visible labels split it equally. A visible middle label alone gets the full height. If either end also has a visible label, Galley divides the height into thirds to keep the middle box centered. An empty middle box limits each end to half the height.
 
 If a label would overflow on any sheet, `Pdf::html()` throws `InvalidArgumentException`. For example, a side margin that fits page number `9` may be too narrow for `10`. Labels never wrap or move body text onto another sheet.
 
@@ -712,7 +717,7 @@ Text defaults to black. After the [cascade](/reference/html/#css-rules), an elem
 | `color` | `html`, `body` and [content blocks](/reference/html/#content-blocks) | One color. Sets the element's text color. |
 | `color` | `@page` and individual [margin boxes](/reference/html/#margin-boxes) | One color. Sets the text color of margin labels. |
 | `background`, `background-color` | `@page` | One color. Fills the entire sheet, including the margins, behind the document and margin labels. |
-| `background`, `background-color` | `body` | One color. Fills the printable area of every page, even a page without text. The background stops at the page margins. |
+| `background`, `background-color` | `body` | One color. Covers the printable area and page padding, even on a page without text. The background stops at the page margins. |
 | `background`, `background-color` | [Content blocks](/reference/html/#content-blocks) | One color. Fills the content and padding. The underlying background shows through the margins and any block without a background. |
 | `border` | [Content blocks](/reference/html/#content-blocks) | One length, `solid` and an optional color, in any order. The color defaults to `currentColor`. |
 | `print-color-adjust` | `html` | `exact`. Galley already prints the specified colors by default. |
