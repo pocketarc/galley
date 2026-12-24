@@ -14,6 +14,8 @@ sources:
   - proof/fixtures/block-spacing-ref.html
   - proof/fixtures/box-sizing-print.html
   - proof/fixtures/box-sizing-ref.html
+  - proof/fixtures/display-print.html
+  - proof/fixtures/display-ref.html
   - proof/fixtures/margin-positions-print.html
   - proof/fixtures/margin-positions-ref.html
   - proof/fixtures/page-count-print.html
@@ -94,6 +96,8 @@ sources:
   - proof/wpt/css/css-color/rgba-006.html
   - proof/wpt/css/css-color/rgba-007.html
   - proof/wpt/css/css-color/rgba-008.html
+  - proof/wpt/css/css-display/parsing/display-invalid.html
+  - proof/wpt/css/css-display/parsing/display-valid.html
   - proof/wpt/css/css-page/basic-pagination-001-print.html
   - proof/wpt/css/css-page/basic-pagination-001-print-ref.html
   - proof/wpt/css/css-page/basic-pagination-002-print.html
@@ -214,6 +218,7 @@ sources:
   - tests/BoxSizingTest.php
   - tests/ColorTest.php
   - tests/CssTest.php
+  - tests/DisplayTest.php
   - tests/FirstPageTest.php
   - tests/FunctionalColorParsingTest.php
   - tests/HslColorTest.php
@@ -333,6 +338,14 @@ The test counts three paragraphs back from the end with `p:nth-last-of-type(3)` 
 
 Separately, `AnPlusBTest.php` reads two WPT files as text. It checks 67 formulas from `anb-parsing.html` for rejection or matches among the first ten positions. For each of the four `:nth-` functions, `parse-anplusb.html` supplies 12 valid inputs with equivalent formulas and 16 invalid inputs. PHPUnit checks how Galley parses them without running JavaScript.
 
+## Why the third child prints on the second line
+
+In `display-print.html`, the order number comes first, a stock note comes second and `2 books` comes third. A [print rule](/reference/html/#display) hides the note, including its forced page break. The note still counts as a sibling, so `p:nth-child(3)` shades `2 books` even though it prints on the second line.
+
+The sheet has room for exactly three lines. Hiding a `<br>` keeps `2 books` together and leaves the last line for `Total 42`. The reference omits the note and line break and sets the background directly on the second paragraph. If Galley counted only visible children, the shading would move to the total.
+
+`DisplayTest.php` also checks the three paragraph tags and the text in the PDF. It reads 163 [CSS Display cases from WPT](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-display/parsing) separately. The parser accepts eight values and rejects 55 invalid values and 100 valid ones outside Galley's supported set.
+
 ## How the reference distinguishes a corner from a side margin
 
 In `margin-positions-print.html`, the letter `A` sits in `@top-left-corner` and `B` sits just below it in `@left-top`. Both [boxes](/reference/html/#margin-boxes) are 36 pixels wide. Each letter takes 12 pixels in 20-pixel Courier. The corner aligns `A` to the right, 24 pixels from the sheet edge. The side box centers `B`, leaving 12 pixels on either side.
@@ -343,9 +356,9 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 100 comparisons. In 78 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 37 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 40 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs and one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair.
+Proof runs 101 comparisons. In 78 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 37 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 40 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs and one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair.
 
-Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references), one checks [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference) and one checks [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) in CSS Text. The remaining fifteen comparisons use [local fixtures](/how-to/visual-test/) and local references.
+Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references), one checks [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference) and one checks [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) in CSS Text. The remaining 16 comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
 Of the 37 CSS Page pairs, 15 check named pages, five check pagination, nine check page sizing, three check orientation after the first page, four check margins relative to the root font size and one checks a print media query.
 
@@ -417,7 +430,7 @@ In `media-queries-001`, the background starts red. The query turns it green for 
 
 The images can still differ because the test limits the body to `4in` (384 pixels). The reference leaves all six printable inches available. The sentence `This page should have a green background.` has 41 characters including spaces. At 9.6 pixels per character, Courier fits only 40 on the narrower line. The last word, `background.`, wraps in the test and stays on the first line in the reference.
 
-Proof uses Times-Roman on both sides whenever the input comes from WPT. With those [character widths](/explanation/pagination/#counting-lines), the sentence fits on one line in both files and the images match. The fifteen local fixtures and their references use Courier.
+Proof uses Times-Roman on both sides whenever the input comes from WPT. With those [character widths](/explanation/pagination/#counting-lines), the sentence fits on one line in both files and the images match. The 16 local fixtures and their references use Courier.
 
 ## Why the CSS Color tests need a taller sheet
 
@@ -496,4 +509,4 @@ Pagination case 003 would still pass if Galley ignored `avoid` entirely. A separ
 
 Even a mismatch can pass for the wrong reason. A typo in the text could make pagination case 004 differ from its reference without adding the second page. Separate PHP tests check the expected text on each page, the sheet dimensions and the background rectangle.
 
-Only the 78 unmodified pairs check the result against an upstream WPT reference. Galley renders both sides of all 100 comparisons. Proof makes no comparison with a browser.
+Only the 78 unmodified pairs check the result against an upstream WPT reference. Galley renders both sides of all 101 comparisons. Proof makes no comparison with a browser.

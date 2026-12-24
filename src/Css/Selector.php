@@ -27,7 +27,7 @@ final readonly class Selector
             throw new InvalidArgumentException("Unsupported CSS selector: {$selector}.");
         }
 
-        $tag = preg_match('/\A(?:html|body|p|div)/i', $selector, $type) ? strtolower($type[0]) : '';
+        $tag = preg_match('/\A(?:html|body|p|div|span|br)/i', $selector, $type) ? strtolower($type[0]) : '';
         $offset = strlen($tag);
         $qualifiers = '';
         $positions = [];
