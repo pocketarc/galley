@@ -1,0 +1,227 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PocketArc\Galley\Tests;
+
+use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Font;
+use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Layout\TextLayout;
+use PocketArc\Galley\Paper;
+use PocketArc\Galley\Pdf;
+
+final class TextIndentTest extends TestCase
+{
+    private const string WPT = __DIR__.'/../proof/wpt/css/css-text/';
+
+    public function testUpstreamParsingExamplesPositionBothLines(): void
+    {
+        $positions = [
+            '10px' => [60, 50], '20%' => [70, 50], '-30px' => [20, 50], '-40%' => [10, 50],
+            '10px hanging' => [50, 60], '20% each-line' => [70, 70], 'each-line 10px' => [60, 60],
+            'hanging 20% each-line' => [50, 50],
+        ];
+        foreach (['valid' => 14, 'invalid' => 7] as $kind => $count) {
+            $html = file_get_contents(self::WPT.'parsing/text-indent-'.$kind.'.html');
+            self::assertIsString($html);
+            preg_match_all('/test_'.$kind.'_value\("text-indent", "([^"]+)"/', $html, $cases);
+            self::assertCount($count, $cases[1]);
+            foreach ($cases[1] as $value) {
+                $css = 'text-indent:'.$value;
+                if ($kind === 'valid' && !str_contains($value, 'calc(')) {
+                    $input = '<p style="margin-left:50px;width:100px;'.$css.'">X<br>X</p>';
+                    self::assertSame($positions[$value], array_column($this->lines($input), 'leftPx'), $value);
+                    unset($positions[$value]);
+                    continue;
+                }
+                try {
+                    Pdf::html('<style media="screen">p {'.$css.'}</style><p>X</p>');
+                    self::fail($css);
+                } catch (InvalidArgumentException $error) {
+                    self::assertStringContainsString($css, $error->getMessage());
+                }
+            }
+        }
+        self::assertSame([], $positions);
+    }
+
+    public function testUpstreamEachLineAndHangingExamplesWithEightCourierColumns(): void
+    {
+        $html = file_get_contents(self::WPT.'text-indent/text-indent-each-line-hanging.html');
+        self::assertIsString($html);
+        preg_match_all('/\.(\w+) \{ text-indent: (4em[^;]*);/', $html, $rules);
+        self::assertCount(4, $rules[1]);
+        $styles = array_combine($rules[1], $rules[2]);
+        preg_match_all('~<div class="(\w+)">(.*?)</div>~s', $html, $cases, PREG_SET_ORDER);
+        self::assertCount(8, $cases);
+        foreach ($cases as [, $class, $markup]) {
+            $indent = str_replace('4em', '4ch', $styles[$class]);
+            $input = '<html style="font-size:20px"><div style="width:8ch;text-indent:'.$indent.'">'.$markup.'</div>';
+            $lines = $this->lines($input);
+            preg_match_all('~<span class="indent">xxxx</span>|xxxx~', $markup, $words);
+            self::assertSame(['xxxx', 'xxxx', 'xxxx'], array_column($lines, 'text'), $markup);
+            $expected = array_map(static fn (string $word) => $word === 'xxxx' ? 0 : 48, $words[0]);
+            self::assertSame($expected, array_column($lines, 'leftPx'), $markup);
+        }
+    }
+
+    public function testUpstreamFirstFormattedLineAfterBlocksAndLineBreaks(): void
+    {
+        $html = file_get_contents(self::WPT.'text-indent/text-indent-length-002.html');
+        self::assertIsString($html);
+        preg_match_all('~<article>.*?</article>~s', $html, $articles);
+        self::assertCount(5, $articles[0]);
+        $starts = [[10, 0], [10, 0], [10, 10, 10], [10, 0, 10, 0, 10], [10, 10, 0, 10, 0]];
+        foreach ($articles[0] as $index => $article) {
+            $input = '<style>article {text-indent:10px}</style>'.str_replace('white-space:pre', 'white-space:pre-line', $article);
+            self::assertSame($starts[$index], array_column($this->lines($input), 'leftPx'), $article);
+        }
+
+        $html = file_get_contents(self::WPT.'text-indent/text-indent-each-line-after-block-level-box.html');
+        self::assertIsString($html);
+        preg_match_all('~<div class="container">.*</div>~', $html, $containers);
+        self::assertCount(2, $containers[0]);
+        foreach ($containers[0] as $markup) {
+            $input = '<style>html {font-size:10px} .container {width:80px;text-indent:4em each-line}</style>'.$markup;
+            self::assertSame([40, 40], array_column($this->lines($input), 'leftPx'), $markup);
+        }
+    }
+
+    public function testRewrappingOnAWiderSheetPreservesTheIndentationPattern(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/text-indent-print.html');
+        self::assertIsString($html);
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertCount(2, $pages);
+        self::assertSame(['Order'], array_column($pages[0], 'text'));
+        self::assertSame(['17 paid in full', 'Books and paper', 'Ink', 'Paid'], array_column($pages[1], 'text'));
+        self::assertSame([48, 12, 12, 48, 12], array_column(array_merge(...$pages), 'leftPx'));
+        $bytes = Pdf::html($html)->output();
+        self::assertSame(2, substr_count($bytes, '/S /P '));
+        self::assertSame(2, substr_count($bytes, '1 0 0 1 36.00 '));
+    }
+
+    public function testNarrowerSheetRecomputesHangingPercentageWithoutRestartingAWord(): void
+    {
+        $html = '<style>@page {size:72px 100px;margin:0} @page :first {size:120px 25px}'
+            .'html {font-size:20px; text-indent:50% hanging each-line; text-transform:capitalize}</style>'
+            .'<p>abcdefghijklmno<br>Order</p>';
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertCount(2, $pages);
+        self::assertSame(['Abcdefghij'], array_column($pages[0], 'text'));
+        self::assertSame(['klm', 'no', 'Order'], array_column($pages[1], 'text'));
+        self::assertSame([0, 36, 36, 0], array_column(array_merge(...$pages), 'leftPx'));
+        self::assertSame(1, substr_count(Pdf::html($html)->output(), '/S /P '));
+    }
+
+    #[TestWith([Font::Courier, ['Wi', 'ii Wi', 'ii Wi', 'ii'], [12, 0, 0, 0], [0, 10, 10, 0], [29, 5, 5, 23]])]
+    #[TestWith([Font::TimesRoman, ['Wi ii', 'Wi ii Wi', 'ii'], [12, 0, 0], [17.44, 0, 0], [20.72, 0, 29.44]])]
+    public function testWrappingAndAlignmentUseTheSpaceAfterIndentation(
+        Font $font, array $text, array $left, array $spacing, array $centers,
+    ): void {
+        $html = '<html style="font-size:20px"><p style="width:70px;text-indent:12px;text-align:justify">Wi ii Wi ii Wi ii</p>';
+        $lines = $this->lines($html, $font);
+        self::assertSame($text, array_column($lines, 'text'));
+        self::assertEquals($left, array_column($lines, 'leftPx'));
+        self::assertEqualsWithDelta($spacing, array_column($lines, 'wordSpacingPx'), 0.000001);
+        $centered = $this->lines(str_replace('justify', 'center', $html), $font);
+        self::assertEqualsWithDelta($centers, array_column($centered, 'leftPx'), 0.000001);
+
+        $bytes = Pdf::html($html, font: $font)->output();
+        preg_match_all('/<([0-9a-f]+)> Tj/', $bytes, $matches);
+        self::assertSame('Wi ii Wi ii Wi ii', hex2bin(implode('', $matches[1])));
+    }
+
+    public function testNegativeIndentCanUseTheBlockMarginAndEndAlignmentKeepsTheRightEdge(): void
+    {
+        $input = '<html style="font-size:20px"><div style="width:72px;margin-left:24px;text-indent:-2ch">'
+            .'<p>abcdefghijklmno</p><p style="text-align:end">X</p></div>';
+        $lines = $this->lines($input);
+        self::assertSame(['abcdefgh', 'ijklmn', 'o', 'X'], array_column($lines, 'text'));
+        self::assertEquals([0, 24, 24, 84], array_column($lines, 'leftPx'));
+        $input = '<p style="text-align:end;width:120px;text-indent:-50%">X</p>';
+        self::assertSame(Pdf::html(str_replace('-50%', '20%', $input))->output(), Pdf::html($input)->output());
+    }
+
+    public function testAnInheritedPercentageUsesEachBlocksContentWidthAfterBoxSizing(): void
+    {
+        $input = '<style>html {text-indent:25%} body {width:200px; text-align:start}'
+            .'#order {text-indent:50% !important} .paid {text-indent:0}</style>'
+            .'<body>X<section style="width:120px;box-sizing:border-box;padding:0 10px">'
+            .'X<p id="order" style="width:80px;text-indent:10px">X</p><p class="paid">X</p></section></body>';
+        self::assertEquals([50, 35, 50, 10], array_column($this->lines($input), 'leftPx'));
+    }
+
+    public function testPreservedBreaksRestartEachLineAndHiddenContentDoesNotCount(): void
+    {
+        $input = '<html style="font-size:20px"><div style="white-space:pre-line;width:120px;text-indent:EACH-LINE/**/+2ch">'
+            ."<p hidden>Order</p>Order 17 paid in full\n\n<span>Paid</span><br hidden> X</div>";
+        $lines = $this->lines($input);
+        self::assertSame(['Order 17', 'paid in', 'full', '', 'Paid X'], array_column($lines, 'text'));
+        self::assertSame([24, 0, 0, 0, 24], array_column($lines, 'leftPx'));
+        $input = '<div style="text-indent:10px"><p hidden>X</p>X<br><br>X</div>';
+        self::assertSame([10, 0, 0], array_column($this->lines($input), 'leftPx'));
+    }
+
+    #[TestWith(['+1em', 20])]
+    #[TestWith(['1.5rem', 30])]
+    #[TestWith(['1lh', 30])]
+    #[TestWith(['2rlh', 60])]
+    #[TestWith(['2rch', 24])]
+    #[TestWith(['10vw', 20])]
+    #[TestWith(['10svb', 10])]
+    #[TestWith(['12pt', 16])]
+    #[TestWith(['-0', 0])]
+    public function testRelativeLengthsUseTheRootMetricsAndFirstSheet(string $value, int $expected): void
+    {
+        $html = '<style>@page {size:300px 200px;margin:0} @page :first {size:200px 100px}'
+            .'html {font-size:20px;line-height:30px;text-indent:'.$value.'}</style>'
+            .'<p>X</p><h2 style="break-before:page">X</h2>';
+        self::assertSame([$expected, $expected], array_column($this->lines($html), 'leftPx'));
+    }
+
+    public function testIndentationOnlyNeedsRoomForTheLinesThatUseIt(): void
+    {
+        $input = '<p style="width:60px;text-indent:100% hanging each-line">X<br>X</p>';
+        self::assertSame([0, 0], array_column($this->lines($input), 'leftPx'));
+        $input = '<p style="width:60px;text-indent:100%"><br>X</p>';
+        self::assertSame(['', 'X'], array_column($this->lines($input), 'text'));
+    }
+
+    #[TestWith(['<p style="text-indent:100%">X</p>'])]
+    #[TestWith(['<p style="text-indent:100% hanging">X<br>X</p>'])]
+    #[TestWith(['<p style="text-indent:-1px">X</p>'])]
+    #[TestWith(['<p style="text-indent:-50%;width:50px;margin-left:24px">X</p>'])]
+    #[TestWith(['<p style="text-indent:50%;width:51px">X</p>'])]
+    #[TestWith(['<p style="text-indent:10px hanging hanging">X</p>'])]
+    #[TestWith(['<p style="text-indent:each-line 1em each-line">X</p>'])]
+    #[TestWith(['<p style="text-indent:1px 1px">X</p>'])]
+    #[TestWith(['<p style="text-indent:- 2px">X</p>'])]
+    #[TestWith(['<p style="text-indent:--2px">X</p>'])]
+    #[TestWith(['<p style="text-indent:1/**/px">X</p>'])]
+    #[TestWith(['<span style="text-indent:2px">X</span>'])]
+    #[TestWith(['<br style="text-indent:2px">'])]
+    #[TestWith(['<style>@page {text-indent:2px}</style>'])]
+    #[TestWith(['<style>@page {@top-left {text-indent:2px}}</style>'])]
+    public function testUnsupportedValuesAndOverflowFail(string $html): void
+    {
+        foreach (Font::cases() as $font) {
+            try {
+                Pdf::html($html, font: $font);
+                self::fail($html);
+            } catch (InvalidArgumentException $error) {
+                self::assertNotSame('', $error->getMessage());
+            }
+        }
+    }
+
+    private function lines(string $html, Font $font = Font::Courier): array
+    {
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper(marginPx: 0), $font)));
+
+        return array_merge(...$pages);
+    }
+}

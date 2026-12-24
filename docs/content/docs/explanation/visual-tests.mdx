@@ -66,6 +66,8 @@ sources:
   - proof/fixtures/text-align-ref.html
   - proof/fixtures/text-color-print.html
   - proof/fixtures/text-color-ref.html
+  - proof/fixtures/text-indent-print.html
+  - proof/fixtures/text-indent-ref.html
   - proof/fixtures/text-transform-print.html
   - proof/fixtures/text-transform-ref.html
   - proof/fixtures/two-pages-ref.html
@@ -246,6 +248,8 @@ sources:
   - proof/wpt/css/css-text/parsing/text-align-last-invalid.html
   - proof/wpt/css/css-text/parsing/text-align-last-valid.html
   - proof/wpt/css/css-text/parsing/text-align-valid.html
+  - proof/wpt/css/css-text/parsing/text-indent-invalid.html
+  - proof/wpt/css/css-text/parsing/text-indent-valid.html
   - proof/wpt/css/css-text/parsing/text-justify-invalid.html
   - proof/wpt/css/css-text/parsing/text-justify-valid.html
   - proof/wpt/css/css-text/parsing/text-transform-invalid.html
@@ -256,6 +260,9 @@ sources:
   - proof/wpt/css/css-text/parsing/white-space-valid.html
   - proof/wpt/css/css-text/text-align/text-align-006.html
   - proof/wpt/css/css-text/text-align/text-align-006-ref.html
+  - proof/wpt/css/css-text/text-indent/text-indent-each-line-after-block-level-box.html
+  - proof/wpt/css/css-text/text-indent/text-indent-each-line-hanging.html
+  - proof/wpt/css/css-text/text-indent/text-indent-length-002.html
   - proof/wpt/css/css-text/text-transform/text-transform-capitalize-036.html
   - proof/wpt/css/css-text/white-space/pre-line-051.html
   - proof/wpt/css/css-ui/parsing/outline-offset-invalid.html
@@ -349,6 +356,7 @@ sources:
   - src/Css/Stylesheet.php
   - src/Css/TextAlign.php
   - src/Css/TextAlignment.php
+  - src/Css/TextIndent.php
   - src/Css/TextTransform.php
   - src/Css/Tokenizer.php
   - src/Font.php
@@ -364,6 +372,7 @@ sources:
   - src/Layout/LineBreaker.php
   - src/Layout/MarginLayout.php
   - src/Layout/Paginator.php
+  - src/Layout/Row.php
   - src/Layout/TextLayout.php
   - src/Layout/TextLine.php
   - src/Paper.php
@@ -417,6 +426,7 @@ sources:
   - tests/StructuralSelectorTest.php
   - tests/TextAlignTest.php
   - tests/TextColorTest.php
+  - tests/TextIndentTest.php
   - tests/TextJustifyTest.php
   - tests/TextLayoutTest.php
   - tests/TextTransformTest.php
@@ -490,6 +500,18 @@ In `text-align-print.html`, one paragraph inherits [`text-align: center`](/refer
 `text-align-ref.html` removes the page margins and uses three paragraphs with left margins of 24, 36 and 54 pixels. At 20 pixels, each Courier character takes 12 pixels. The nine characters in `Thank you` take 108 pixels, leaving 42 pixels on each side. Adding the test's 12-pixel page margin puts the first letter 54 pixels from the sheet edge.
 
 If Galley centered `Thank you` using the first sheet's width, it would start 36 pixels too far left. The reference would stay put because it uses no `text-align`. `TextAlignTest.php` checks the text and all three line positions in the layout. It also checks that the PDF still has one paragraph tag.
+
+## Why the second sheet starts at the margin
+
+The first sheet in `text-indent-print.html` holds one line of ten Courier characters. A [first-line indent](/reference/html/#text-indentation) takes three of those spaces. That leaves room for `Order`, but the space and two digits in `Order 17` would take the line past its right edge.
+
+The second sheet holds 15 characters per line. The rest of the paragraph, `17 paid in full`, fits exactly. The page break came from wrapping, so `each-line` leaves this line at the margin. Repeating the indent would push `full` onto another line.
+
+The next paragraph uses `20% hanging each-line`. Only `Ink` wraps. It moves right by 36 pixels, a fifth of the 180 pixels available on the second sheet. `Paid` follows a `<br>` and starts at the margin. The reference uses separate paragraphs, a page break and 36 pixels of left padding on `Order` and `Ink`.
+
+`TextIndentTest.php` also checks eight supported values, six unsupported `calc()` expressions and seven invalid values from the [WPT parsing tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing). In the [eight examples with line breaks](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-indent/text-indent-each-line-hanging.html), PHPUnit uses eight Courier columns and a four-column indent in place of the Ahem font. It checks that every word marked in blue in the original starts in the fifth column and every other word in the first.
+
+Two more WPT inputs check where indentation starts again. The [first-line examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-indent/text-indent-length-002.html) include a preserved newline, which the test keeps with `pre-line`. The [block examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-indent/text-indent-each-line-after-block-level-box.html) check the text after a child block, both directly inside a `div` and inside a `span`.
 
 ## Why the justification reference uses page labels
 
@@ -713,9 +735,9 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 138 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 139 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
-Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining 36 comparisons use [local fixtures](/how-to/visual-test/) and local references.
+Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining 37 comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
 Of the 40 CSS Page pairs, 15 check named pages, five check pagination, nine check page sizing, three check orientation after the first page and four check margins relative to the root font size. The remaining four check a print media query, [page padding](/explanation/visual-tests/#why-the-pink-strips-have-four-different-widths), [page outlines](/explanation/visual-tests/#why-the-green-line-reaches-the-sheet-edge) and [a page border with `display: none`](/explanation/visual-tests/#why-the-page-stays-visible).
 

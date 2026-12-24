@@ -461,7 +461,8 @@ final class TextLayout
                 ++$cut;
                 if ($onCover === $rewrapped) {
                     $matches[$cut] = [$index + 1 => []];
-                } else {
+                } elseif (!$row->differentFirstWidth) {
+                    // Breaking a wider or narrower line can change the line count by more than one.
                     $tops[$cut] = $row->top;
                     if ($row->line !== null && $row->error === null) {
                         $topInset = $row->line->baselinePx - $this->breaker->baseline - $row->top;
@@ -703,6 +704,7 @@ final class TextLayout
     private function contents(iterable $flow, ?BlockBox $parent, string $name): Generator
     {
         $start = $this->rowCount;
+        $firstInBlock = true;
         $text = '';
         $original = null;
         $language = $parent->language->tag ?? $this->flow->language;
@@ -721,7 +723,8 @@ final class TextLayout
                 continue;
             }
 
-            yield from $this->lines($text, $parent, $part === BreakType::Line, $name, $original);
+            yield from $this->lines($text, $parent, $part === BreakType::Line, $name, $original, $firstInBlock);
+            $firstInBlock = false;
             $text = '';
             $original = null;
 
@@ -737,7 +740,7 @@ final class TextLayout
             }
         }
 
-        yield from $this->lines($text, $parent, false, $name, $original);
+        yield from $this->lines($text, $parent, false, $name, $original, $firstInBlock);
         if ($this->rowCount > $start && $this->afterBreak !== []) {
             $this->previousRow->error ??= $this->measureEmpty($this->afterBreak, $this->previousRow->paper);
             $this->afterBreak = [];
@@ -864,6 +867,8 @@ final class TextLayout
         bool $keepEmpty,
         string $name,
         ?string $original,
+        bool $firstInBlock,
+        bool $continuation = false,
     ): Generator {
         $text = trim(preg_replace('/\s+/', ' ', $text));
         if ($text === '' && !$keepEmpty) {
@@ -879,7 +884,7 @@ final class TextLayout
         if ($original !== null) {
             $original = trim(preg_replace('/\s+/', ' ', $original));
         }
-        yield from $this->wrapLines($text, $parent, $keepEmpty, $name, $original);
+        yield from $this->wrapLines($text, $parent, $keepEmpty, $name, $original, $firstInBlock, $continuation);
     }
 
     private function wrapLines(
@@ -888,36 +893,53 @@ final class TextLayout
         bool $keepEmpty,
         string $name,
         ?string $original,
+        bool $firstInBlock,
+        bool $continuation,
     ): Generator {
         $paper = $this->paper;
         $error = $parent?->measure($paper, $this->breaker);
         $left = $parent->contentLeft ?? $paper->printableLeftPx;
         $width = $parent->contentWidth ?? $paper->printableWidthPx;
         $alignment = $parent->alignment ?? new TextAlignment();
-        $constraint = $this->sheetIndex === 0 ? $parent?->constraint : null;
+        // A negative indent can move text left of the block up to the printable edge.
+        $constraint = $this->sheetIndex === 0 && !$alignment->indent?->negative ? $parent?->constraint : null;
         // Line breaks in the displayed text map back to the original
         // by byte offset because ASCII case changes preserve byte length.
         $offset = 0;
         try {
-            foreach ($this->breaker->wrap($text, $width, $keepEmpty) as [$line, $spaceAfter, $lineWidth]) {
+            $firstIndent = $restIndent = 0;
+            if ($alignment->indent !== null && $text !== '') {
+                $pixels = $alignment->indent->length->resolve($this->flow->fontSizePx, $width, $this->flow->paper,
+                    $this->flow->lineHeightPx, $this->flow->font);
+                [$firstIndent, $restIndent] = $alignment->indent->offsets($pixels, $firstInBlock, $continuation);
+            }
+            $lines = $this->breaker->wrap($text, $width - $restIndent, $keepEmpty, $width - $firstIndent);
+            foreach ($lines as [$line, $spaceAfter, $lineWidth]) {
+                $indent = $offset === 0 ? $firstIndent : $restIndent;
                 $source = $original === null ? null : substr($original, $offset, strlen($line));
                 $offset += strlen($line) + ($spaceAfter ? 1 : 0);
                 $wraps = $offset < strlen($text);
-                [$shift, $wordSpacing, $letterSpacing] = $alignment->offsets($line, $width - $lineWidth, $wraps);
-                $row = $this->line($line, $left + $shift, $spaceAfter, $error, $parent,
+                $free = $width - $indent - $lineWidth;
+                [$shift, $wordSpacing, $letterSpacing] = $alignment->offsets($line, $free, $wraps);
+                $position = $left + $indent + $shift;
+                $lineError = $position < $paper->printableLeftPx
+                    ? 'With this value of text-indent, the text extends beyond the printable area.' : null;
+                $row = $this->line($line, $position, $spaceAfter, $error ?? $lineError, $parent,
                     $constraint, $wordSpacing, $letterSpacing, $source === $line ? null : $source);
                 $row->softWrapAfter = $wraps;
+                $row->differentFirstWidth = $indent !== $restIndent;
                 if ($this->wrappedText !== null && !$row->softWrapAfter && $line !== $text) {
                     // Rows from several paragraphs can be buffered at once.
-                    $this->wrappedText[$row] = [$text, $width];
+                    $this->wrappedText[$row] = [$text, $width - $restIndent];
                 }
                 yield $row;
                 if ($this->skippingSection) {
                     return;
                 }
                 if ($this->rowCount === $this->resumeAfter && $row->softWrapAfter) {
+                    // For each-line, a page break within a wrapped line doesn't count as a forced line break.
                     yield from $this->lines(substr($text, $offset), $parent, $keepEmpty, $name,
-                        $original === null ? null : substr($original, $offset));
+                        $original === null ? null : substr($original, $offset), firstInBlock: false, continuation: true);
                     return;
                 }
             }

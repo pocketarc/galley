@@ -276,6 +276,11 @@ final class Declarations
                 default => [],
             };
         }
+        if ($name === 'text-indent') {
+            $indent = TextIndent::parse($value);
+
+            return $indent === null ? [] : [$name => $indent];
+        }
         if ($name === 'text-align' || $name === 'text-align-all' || $name === 'text-align-last') {
             return self::alignment($name, $value);
         }
