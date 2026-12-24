@@ -475,6 +475,7 @@ final class Stylesheet
         foreach ($declarations as [$property, $value]) {
             $supported = match ($property) {
                 'display' => $display !== null && ($value === 'none' || $value === $display),
+                'writing-mode', 'direction' => $display !== null,
                 'page', 'color', 'text-align' => $display === 'block',
                 'print-color-adjust', 'font-size', 'line-height' => $tag === 'html',
                 'border' => Markup::isContentBlock($tag),

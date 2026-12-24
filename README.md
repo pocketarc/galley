@@ -36,6 +36,28 @@ For example, `<p style="box-sizing: border-box; width: 100%; padding: 0 10px; bo
 
 To center a block, set `margin: 0 auto`. Galley divides the remaining space equally between the left and right margins. In a 200-pixel parent, `<p style="max-width: 240px; margin: 0 auto">Order 17</p>` fills the available width. In a 300-pixel parent, the paragraph is 240 pixels wide with 30 pixels on each side. To align a block with its parent's right edge, set `margin-left: auto` and leave the right margin at zero. On each sheet, Galley uses the parent's content width to calculate percentage values for left and right margins and padding.
 
+Galley supports only horizontal, left-to-right layout. To declare this layout explicitly, set `writing-mode: horizontal-tb` and `direction: ltr`.
+
+You can use logical properties for sizes, margins and padding on `body` and its block descendants.
+
+| Logical size property | Physical equivalent |
+| --- | --- |
+| `inline-size` | `width` |
+| `min-inline-size` | `min-width` |
+| `max-inline-size` | `max-width` |
+| `block-size` | `height` |
+| `min-block-size` | `min-height` |
+
+To center a paragraph horizontally and add padding above and below the text, use the following HTML.
+
+```html
+<p style="inline-size: 10ch; margin-inline: auto; padding-block: 4px 6px">Order 1042</p>
+```
+
+Galley divides the remaining width equally between the left and right margins. The paragraph has 4 pixels of padding above the text and 6 below.
+
+Galley applies the same cascade rules to logical properties and their physical equivalents. For example, `padding-left: 8px; padding-inline-start: 12px` sets the left padding to 12 pixels because `padding-inline-start` comes last.
+
 Galley supports all 148 [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), hex values, `rgb()`, `rgba()`, `hsl()`, `hsla()` and `color(srgb …)`. Use three or six hex digits. Four or eight digits also work if the alpha channel is fully opaque.
 
 Both `rgb()` and `rgba()` accept spaces or commas between channels. With spaces, you can mix numbers and percentages, as in `rgb(0 50% 0 / 1)`. With commas, use three numbers or three percentages. In either syntax, omit the alpha channel or set it to `1` or `100%` for full opacity.
@@ -153,7 +175,17 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof runs 115 visual comparisons. For 83 of them, Proof uses unmodified inputs and references from Web Platform Tests (WPT). These include 37 [CSS Page tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page), 40 CSS Color tests, one CSS Text test and five HTML tests. Proof uses its default print settings for the CSS Page tests.
+Proof runs 117 visual comparisons. For 84 of them, Proof uses unmodified inputs and references from Web Platform Tests (WPT).
+
+| WPT group | Tests |
+| --- | ---: |
+| [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) | 37 |
+| CSS Color | 40 |
+| CSS Text | 1 |
+| CSS Logical Properties | 1 |
+| HTML | 5 |
+
+Proof uses its default print settings for the CSS Page tests.
 
 - 15 cover named pages.
 - 5 cover pagination.
@@ -166,9 +198,11 @@ The 40 [CSS Color tests](https://github.com/web-platform-tests/wpt/tree/d581171f
 
 The [CSS Text test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align/text-align-006.html) checks that `text-align: start` places "Filler Text" at the left edge of a blue box.
 
+In the [CSS Logical Properties test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical/cascading-001.html), one rule sets `inline-size` and the other sets `width`. Proof checks that Galley uses the value from the rule with the ID selector, which has higher specificity than the class selector.
+
 The five [HTML tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) check which paragraphs Galley hides by default and when CSS can override `hidden`.
 
-For another 8 comparisons, Proof pairs WPT inputs with local references. For the remaining 24, Proof uses local inputs and references. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
+For another 8 comparisons, Proof uses WPT inputs and local references. For the remaining 25, Proof uses local inputs and references. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
 
 PHPUnit checks the positions of all 16 letters in the WPT [margin box alignment test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/alignment-001-print.html). Before rendering, PHPUnit removes two unsupported font declarations from an in-memory copy of the HTML. Galley renders the letters in its default font, Courier.
 
