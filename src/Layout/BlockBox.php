@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Layout;
 
 use Generator;
-use PocketArc\Galley\Css\TextAlign;
+use PocketArc\Galley\Css\TextAlignment;
 use PocketArc\Galley\Html\Block;
 use PocketArc\Galley\Paper;
 
@@ -14,8 +14,7 @@ final class BlockBox
     public ?int $bottom = null;
     public readonly BlockWidth $constraint;
     public string $color { get => $this->block->color; }
-    public TextAlign $textAlign { get => $this->block->textAlign; }
-    public TextAlign $textAlignLast { get => $this->block->textAlignLast; }
+    public TextAlignment $alignment { get => $this->block->alignment; }
     public private(set) int|float $contentLeft;
     public private(set) int $contentWidth;
     private int|float $left;

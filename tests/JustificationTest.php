@@ -104,6 +104,7 @@ final class JustificationTest extends TestCase
         $paper = new Paper(50, 100, 0);
         [$lines] = iterator_to_array(TextLayout::pages(Flow::read($html, $paper, Font::TimesRoman)));
         self::assertSame(['Wi ii', 'W', '', 'Wi ii'], array_column($lines, 'text'));
+        self::assertEqualsWithDelta([0, 15.56, 25, 0], array_column($lines, 'leftPx'), 0.000001);
         self::assertEqualsWithDelta([9.44, 0, 0, 9.44], array_column($lines, 'wordSpacingPx'), 0.000001);
         $pdf = Pdf::html($html, $paper, Font::TimesRoman)->output();
         self::assertSame(2, substr_count($pdf, "7.080000 Tw <5769206969> Tj\n0 Tw\n"));
@@ -136,8 +137,11 @@ final class JustificationTest extends TestCase
         $text = 'A B<br>ABCDEFG';
         $paper = new Paper(36, 100, 0);
         $html = '<style>html {font-size:20px}</style>';
-        $plain = Pdf::html($html.$text, $paper)->output();
-        $justified = Pdf::html($html.'<body style="text-align:justify-all">'.$text, $paper)->output();
-        self::assertSame($plain, $justified);
+        $justified = $html.'<body style="text-align:justify-all">'.$text;
+        [$lines] = iterator_to_array(TextLayout::pages(Flow::read($justified, $paper)));
+        self::assertSame(['A B', 'ABC', 'DEF', 'G'], array_column($lines, 'text'));
+        self::assertEquals([0, 0, 0, 12], array_column($lines, 'leftPx'));
+        $centered = $html.'<body style="text-align:center">'.$text;
+        self::assertSame(Pdf::html($centered, $paper)->output(), Pdf::html($justified, $paper)->output());
     }
 }

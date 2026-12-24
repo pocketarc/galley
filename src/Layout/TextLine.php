@@ -17,5 +17,12 @@ final readonly class TextLine
         public bool $spaceAfter = false,
         public string $color = Color::BLACK,
         public float $wordSpacingPx = 0,
+        public float $letterSpacingPx = 0,
     ) {}
+
+    public function at(int|float $left, int|float $baseline): self
+    {
+        return new self($this->text, $left, $baseline, $this->fontSizePx, $this->paragraph,
+            $this->spaceAfter, $this->color, $this->wordSpacingPx, $this->letterSpacingPx);
+    }
 }
