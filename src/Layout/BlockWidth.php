@@ -13,14 +13,16 @@ final class BlockWidth
     public private(set) int $content;
     private readonly int|Length|null $width;
     private readonly int $insets;
+    private readonly int $includedWidth;
     private ?int $measuredAt = null;
     private ?string $error = null;
 
     public function __construct(Block $block, private readonly ?self $parent)
     {
         $this->width = $block->width;
-        $this->insets = $block->marginLeft + $block->marginRight + $block->paddingLeft
-            + $block->paddingRight + 2 * $block->borderWidth;
+        $edges = $block->paddingLeft + $block->paddingRight + 2 * $block->borderWidth;
+        $this->insets = $block->marginLeft + $block->marginRight + $edges;
+        $this->includedWidth = $block->borderBox && $this->width !== null ? $edges : 0;
     }
 
     public function defer(array &$pending): void
@@ -28,7 +30,7 @@ final class BlockWidth
         // For empty children, only width constraints depend on the next row's choice of sheet.
         $parent = $this->parent === null ? 0 : spl_object_id($this->parent);
         $width = $this->width instanceof Length ? $this->width->key() : $this->width ?? 'auto';
-        $pending[$width][$parent.':'.$this->insets] = $this;
+        $pending[$width][$parent.':'.$this->insets.':'.$this->includedWidth] = $this;
     }
 
     public function measure(int $printableWidth, LineBreaker $breaker): ?string
@@ -40,9 +42,10 @@ final class BlockWidth
         $width = $this->parent->content ?? $printableWidth;
         $available = $width - $this->insets;
         try {
-            $this->content = $this->width instanceof Length
+            $specified = $this->width instanceof Length
                 ? $this->width->resolve(percentOf: $width)
                 : $this->width ?? $available;
+            $this->content = max(0, $specified - $this->includedWidth);
         } catch (InvalidArgumentException $error) {
             $this->error ??= $error->getMessage();
             $this->content = 0;

@@ -32,6 +32,7 @@ sources:
   - src/Pdf.php
   - src/PdfWriter.php
   - tests/AbsoluteLengthTest.php
+  - tests/BoxSizingTest.php
   - tests/ColorTest.php
   - tests/CssTest.php
   - tests/FirstPageTest.php
@@ -374,7 +375,8 @@ These declarations apply to `body`, `div` and `p`. Blocks have no default paddin
 
 | Property | Values | Effect |
 | --- | --- | --- |
-| `width` | `auto`, a length or a percentage | Sets the content width. `auto` takes the width left after margins, borders and padding. |
+| `box-sizing` | `content-box` (default) or `border-box` | Determines what `width`, `height` and `min-height` include. |
+| `width` | `auto`, a length or a percentage | Sets the block's width. With `auto`, the content takes the width left after margins, borders and padding. |
 | `margin-left`, `margin-right`, `padding-left`, `padding-right` | One length | Reserve space on that side of the content. |
 | `margin-top`, `margin-bottom` | Zero only, such as `0` or `0px` | Add no space above or below the block. [Margins in `@page`](/reference/html/#page-size-and-margins) can still be nonzero. |
 | `margin`, `padding` | Zero, optionally followed by a length | Set both horizontal sides. The vertical value must be zero, as in `padding: 0 12px`. |
@@ -385,11 +387,30 @@ These declarations apply to `body`, `div` and `p`. Blocks have no default paddin
 | `page-break-before`, `page-break-after` | `auto`, `avoid` or `always` | Legacy aliases for `break-before` and `break-after`. |
 | `page-break-inside` | `auto` or `avoid` | Legacy alias for `break-inside`. |
 
+### Box sizing
+
+Each block defaults to `content-box`, even inside a parent with `box-sizing: border-box`. Both keywords are case-insensitive. Margins always sit outside the box. The choice leaves `width: auto` and `height: auto` unchanged.
+
+| Value | Specified width | Specified height and minimum height |
+| --- | --- | --- |
+| `content-box` | Content only | Content only |
+| `border-box` | Content, left and right padding, and side borders | Content and the top and bottom borders |
+
 Galley calculates a percentage width from the parent's content width on the current sheet. For `body`, the basis is the sheet's printable width. When a [nested block spans pages](/explanation/pagination/#when-the-next-sheet-is-wider), Galley recalculates the parent and child widths on each sheet. Each result must be a whole number of pixels. For example, `50%` is valid inside a 100-pixel parent and fails if the parent becomes 101 pixels wide on page two.
 
-The content, margins, borders and padding must fit within the parent's content width. Even an empty block must be wide enough for the font's narrowest character. At the default size, the minimum is 10 pixels for Courier and 3 pixels for Times-Roman. Each character in the text must also fit on a line by itself. A `W` in 16-pixel Times-Roman needs at least 16 pixels.
+For example, this paragraph fills a 120-pixel parent. Each side takes 10 pixels of padding and a 2-pixel border, leaving 96 pixels for text. With `content-box`, the same paragraph would need 144 pixels and Galley would reject it.
 
-A fixed or minimum height plus the top and bottom borders cannot exceed the printable page height. Galley rejects content that exceeds a fixed height or forces a page break between rows of a fixed-height block.
+```html
+<div style="width: 120px">
+  <p style="box-sizing: border-box; width: 100%; padding: 0 10px; border: 2px solid">Total 42</p>
+</div>
+```
+
+The content, margins, borders and padding must fit within the parent's content width. Even an empty block needs enough content width for the font's narrowest character. At the default size, the minimum is 10 pixels for Courier and 3 pixels for Times-Roman. Each character in the text must also fit on a line by itself. A `W` in 16-pixel Times-Roman needs at least 16 pixels.
+
+The reserved height, including both borders, must fit on a sheet. With `border-box`, a height smaller than the combined borders leaves zero content height. The borders keep their full thickness. Galley rejects content that exceeds a fixed height or forces a page break between rows of a fixed-height block.
+
+### Block breaks
 
 All three break properties default to `auto`. Each legacy alias and its modern name count as one property in the [cascade](/reference/html/#css-rules). At equal importance and specificity, the last declaration wins under either name.
 
