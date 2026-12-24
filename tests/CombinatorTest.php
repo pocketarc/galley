@@ -131,6 +131,16 @@ final class CombinatorTest extends TestCase
         self::assertSame(Pdf::html('<p>A</p><p style="color:navy">C</p><p>D</p>')->output(), Pdf::html($html)->output());
     }
 
+    public function testStandaloneUniversalSelectorIncludesTheImplicitHead(): void
+    {
+        $html = '<p>Order</p><span>Note</span><div>Books</div>';
+        self::assertSame(Pdf::html('')->output(), Pdf::html('<style>body > * {display:none}</style>'.$html)->output());
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unsupported CSS property on <head>: display.');
+        Pdf::html('<style>* {display:none}</style>'.$html);
+    }
+
     public function testOnlyTheSubjectNeedsToSupportThePropertyEvenInsideInactiveRules(): void
     {
         $html = '<style>@media screen { p + span > br {color:green} }</style>'

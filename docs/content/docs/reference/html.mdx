@@ -131,7 +131,11 @@ You can chain these relationships. For example, `.order > .heading + p` selects 
 
 Spaces around `>`, `+` and `~` are optional. Whitespace between two parts selects descendants. A CSS comment alone supplies no whitespace. For example, `div/**/.note` matches a `div` with class `note`, and `div/**/ .note` matches an element with that class inside a `div`.
 
-The universal selector `*` matches any element. In `.order > * > p`, the paragraph must have exactly one element between it and the order. Galley checks property support on every element that receives the declarations. For example, `body > * { color: navy }` fails if a direct child is a `span`, which accepts only [`display`](/reference/html/#display).
+The universal selector `*` matches any element. In `.order > * > p`, the paragraph must have exactly one element between it and the order.
+
+A standalone `*` matches every element, including the `<head>` that the HTML parser adds when you omit it. Galley checks each declaration on every matching element. Since `<head>` accepts no CSS properties, any rule with a standalone `*` and at least one declaration fails. For example, `* { display: none }` raises `Unsupported CSS property on <head>: display.`
+
+To hide the direct child elements of `body`, use `body > * { display: none }` if all of them support [`display`](/reference/html/#display). For properties that only some children support, name the types you want to style. For example, `body > p, body > div { color: navy }` works even when `body` also contains a `span`. The broader rule `body > * { color: navy }` fails on that `span`.
 
 ### Sibling positions
 
