@@ -21,8 +21,9 @@ final class PdfWriter
     private const int MAX_ARRAY_ITEMS = 8191;
     public const int MAX_PAGES = self::MAX_ARRAY_ITEMS;
 
-    public static function write(iterable $pages, Flow $flow, Font $font): array
+    public static function write(iterable $pages, Flow $flow): array
     {
+        $font = $flow->font;
         $lang = self::documentLanguage($flow->language);
         $title = $flow->title;
         $background = $flow->background;

@@ -70,8 +70,8 @@ final class TextAlignTest extends TestCase
     public function testCenteringMeasuresOnlyTheGlyphsThatStayOnTheLine(): void
     {
         $html = '<style>html { font-size:20px } p { text-align:center }</style><p>Wi ii<br>WWi</p>';
-        $flow = Flow::read($html, new Paper(36, 100, 0));
-        $lines = iterator_to_array(TextLayout::pages($flow, Font::TimesRoman))[0];
+        $flow = Flow::read($html, new Paper(36, 100, 0), Font::TimesRoman);
+        $lines = iterator_to_array(TextLayout::pages($flow))[0];
         self::assertSame(['Wi', 'ii', 'W', 'Wi'], array_column($lines, 'text'));
         self::assertEqualsWithDelta([5.78, 12.44, 8.56, 5.78], array_column($lines, 'leftPx'), 0.00001);
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Css;
 
 use InvalidArgumentException;
+use PocketArc\Galley\Font;
 use PocketArc\Galley\Paper;
 
 enum MediaMatch
@@ -13,7 +14,7 @@ enum MediaMatch
     case BySize;
     case AnySize;
 
-    public static function evaluate(string $list, Paper $paper): self
+    public static function evaluate(string $list, Paper $paper, Font $font = Font::Courier): self
     {
         if ($list === '') {
             return self::AnySize;
@@ -34,7 +35,7 @@ enum MediaMatch
                 $matches = $parts[2] !== 'screen';
             }
             foreach ($terms as $term) {
-                $matches = self::feature(trim($term), $paper) && $matches;
+                $matches = self::feature(trim($term), $paper, $font) && $matches;
             }
             if ($matches !== $negate && $result !== self::AnySize) {
                 $result = $terms === [] ? self::AnySize : self::BySize;
@@ -53,7 +54,7 @@ enum MediaMatch
         return $outer === self::BySize ? self::BySize : $this;
     }
 
-    private static function feature(string $term, Paper $paper): bool
+    private static function feature(string $term, Paper $paper, Font $font): bool
     {
         if (preg_match('/\A\(\s*orientation\s*:\s*(portrait|landscape)\s*\)\z/', $term, $parts)) {
             $orientation = $paper->heightPx >= $paper->widthPx ? 'portrait' : 'landscape';
@@ -61,7 +62,7 @@ enum MediaMatch
             return $parts[1] === $orientation;
         }
         if (!preg_match('/\A\(\s*(min-|max-)?(width|height)\s*:\s*([^\s()]+)\s*\)\z/', $term, $parts)
-            || ($limit = Length::parse($parts[3])?->resolve()) === null) {
+            || ($limit = Length::parse($parts[3])?->resolve(font: $font)) === null) {
             throw new InvalidArgumentException("Unsupported CSS media query: {$term}.");
         }
 

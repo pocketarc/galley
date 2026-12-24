@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Css;
 
 use InvalidArgumentException;
+use PocketArc\Galley\Font;
+use PocketArc\Galley\GlyphWidths;
 use PocketArc\Galley\Paper;
 
 final class Length
@@ -44,7 +46,7 @@ final class Length
         $unit = strtolower($parts[2]);
         $absolute = isset(self::PIXELS_PER_UNIT[$unit]);
         $unit = match (true) {
-            $absolute, in_array($unit, ['em', 'rem', 'lh', 'rlh'], true) => $unit,
+            $absolute, in_array($unit, ['em', 'rem', 'lh', 'rlh', 'ch', 'rch'], true) => $unit,
             $percentage && $unit === '%' => '%',
             $viewport => self::viewportUnit($unit),
             default => null,
@@ -88,11 +90,23 @@ final class Length
         return $this->key ??= $this->whole.'.'.$this->fraction.$this->unit;
     }
 
-    public static function normalLineHeight(int $fontSizePx): int
+    private static function checkFontSize(int $fontSizePx): void
     {
         if ($fontSizePx < 1 || $fontSizePx > self::MAX_PIXELS) {
             throw new InvalidArgumentException('The font size must be between 1 and 19200 pixels.');
         }
+    }
+
+    private static function zeroAdvance(Font $font, int $fontSizePx): int
+    {
+        self::checkFontSize($fontSizePx);
+
+        return GlyphWidths::advance($font, '0') * $fontSizePx;
+    }
+
+    public static function normalLineHeight(int $fontSizePx): int
+    {
+        self::checkFontSize($fontSizePx);
 
         return intdiv(5 * $fontSizePx + 3, 4);
     }
@@ -102,10 +116,12 @@ final class Length
         ?int $percentOf = null,
         ?Paper $paper = null,
         ?int $lineHeightPx = null,
+        Font $font = Font::Courier,
     ): int {
         [$basis, $divisor] = match ($this->unit) {
             'em', 'rem' => [$fontSizePx, 1],
             'lh', 'rlh' => [$lineHeightPx ?? self::normalLineHeight($fontSizePx), 1],
+            'ch', 'rch' => [self::zeroAdvance($font, $fontSizePx), 1000],
             '%' => [$percentOf, 100],
             'vw' => [$paper?->printableWidthPx, 100],
             'vh' => [$paper?->printableHeightPx, 100],

@@ -8,6 +8,7 @@ sources:
   - proof/Rasterizer.php
   - proof/fixtures/variable-height-print.html
   - src/Font.php
+  - src/GlyphWidths.php
   - src/Pdf.php
   - src/Paper.php
   - src/Css/Length.php
@@ -23,6 +24,7 @@ sources:
   - src/Layout/Paginator.php
   - src/Layout/TextLayout.php
   - src/PdfWriter.php
+  - tests/CharacterWidthTest.php
   - tests/CssTest.php
   - tests/FirstPageTest.php
   - tests/MarginBoxCssTest.php
@@ -78,12 +80,14 @@ Galley marks the labels as pagination artifacts in the PDF. They add no paragrap
 
 ## Font
 
-The `$font` argument selects one font for both line wrapping and PDF output throughout the document. The string-backed `Font` enum has two cases.
+The `$font` argument selects the font Galley uses to measure [`ch` and `rch`](/reference/html/#character-width-units), wrap lines and print text throughout the document. The string-backed `Font` enum has two cases.
 
-| Case | PDF font | Width at 16 pixels |
-| --- | --- | --- |
-| `Font::Courier` (default) | `Courier` | 9.6 pixels per character |
-| `Font::TimesRoman` | `Times-Roman` | Varies by character |
+| Case | PDF font | Character width at 16 pixels | `10ch` at 16 pixels |
+| --- | --- | --- | --- |
+| `Font::Courier` (default) | `Courier` | 9.6 pixels per character | 96 pixels |
+| `Font::TimesRoman` | `Times-Roman` | 8 pixels per digit, varies for letters | 80 pixels |
+
+In both fonts, ten digits fit on one line in a `10ch` column. Ten consecutive `W` characters fit on one line in Courier and take two lines in Times-Roman.
 
 Both fonts support the same [printable ASCII text](/reference/html/#text). The [root font size](/reference/html/#root-font-size) controls character widths and the default line height. At 16 pixels, both fonts use 20-pixel lines unless you set [`line-height`](/reference/html/#root-line-height). The named argument `font` lets you keep the default paper.
 
