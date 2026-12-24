@@ -11,11 +11,18 @@ use PocketArc\Galley\Html\Block;
 final class BlockWidth
 {
     public private(set) int $content;
+    public private(set) int $outerWidth;
+    public private(set) int|float $borderOffset;
+    public private(set) int|float $contentOffset;
     private readonly int|Length|null $width;
     private readonly int|Length|null $minimumWidth;
     private readonly int|Length|null $maximumWidth;
-    private readonly int $insets;
-    private readonly int $includedWidth;
+    private readonly int|Length|null $marginLeft;
+    private readonly int|Length|null $marginRight;
+    private readonly int|Length $paddingLeft;
+    private readonly int|Length $paddingRight;
+    private readonly int $border;
+    private readonly bool $borderBox;
     private ?int $measuredAt = null;
     private ?string $error = null;
 
@@ -24,36 +31,72 @@ final class BlockWidth
         $this->width = $block->width;
         $this->minimumWidth = $block->minimumWidth;
         $this->maximumWidth = $block->maximumWidth;
-        $edges = $block->paddingLeft + $block->paddingRight + 2 * $block->borderWidth;
-        $this->insets = $block->marginLeft + $block->marginRight + $edges;
-        $this->includedWidth = $block->borderBox ? $edges : 0;
+        $this->marginLeft = $block->marginLeft;
+        $this->marginRight = $block->marginRight;
+        $this->paddingLeft = $block->paddingLeft;
+        $this->paddingRight = $block->paddingRight;
+        $this->border = $block->borderWidth;
+        $this->borderBox = $block->borderBox;
     }
 
     public function needsMeasurement(): bool
     {
-        return $this->width !== null || $this->minimumWidth !== null || $this->maximumWidth !== null || $this->insets > 0;
+        return $this->width !== null || $this->minimumWidth !== null || $this->maximumWidth !== null
+            || ($this->marginLeft ?? 0) !== 0 || ($this->marginRight ?? 0) !== 0
+            || $this->paddingLeft !== 0 || $this->paddingRight !== 0 || $this->border > 0;
     }
 
     public function defer(array &$pending): void
     {
         // For empty children, only width constraints depend on the next row's choice of sheet.
         $parent = $this->parent === null ? 0 : spl_object_id($this->parent);
-        $minimum = self::key($this->minimumWidth);
-        $maximum = self::key($this->maximumWidth);
-        $width = self::key($this->width);
-        $pending[$minimum][$maximum][$width][$parent.':'.$this->insets.':'.$this->includedWidth] = $this;
+        $key = $parent.':'.$this->border.':'.($this->borderBox ? 'b' : 'c');
+        $group = &$pending;
+        foreach ([$this->minimumWidth, $this->maximumWidth, $this->width,
+            $this->marginLeft, $this->marginRight, $this->paddingLeft, $this->paddingRight] as $size) {
+            if ($size instanceof Length) {
+                // Each empty sibling's key would otherwise repeat every digit of a long percentage.
+                $group = &$group[$size->key()];
+                $key .= ':%';
+            } else {
+                $key .= ':'.$size;
+            }
+        }
+        $group[$key] = $this;
     }
 
-    private static function key(int|Length|null $size): int|string
+    private static function pixels(int|Length $size, int $basis): int
     {
-        return $size instanceof Length ? $size->key() : $size ?? '';
+        return $size instanceof Length ? $size->resolve(percentOf: $basis) : $size;
     }
 
-    private function contentWidth(int|Length $size, int $basis): int
+    private function resolve(int $basis, LineBreaker $breaker): void
     {
-        $pixels = $size instanceof Length ? $size->resolve(percentOf: $basis) : $size;
+        $left = self::pixels($this->marginLeft ?? 0, $basis);
+        $right = self::pixels($this->marginRight ?? 0, $basis);
+        $paddingLeft = self::pixels($this->paddingLeft, $basis);
+        $edges = $paddingLeft + self::pixels($this->paddingRight, $basis) + 2 * $this->border;
+        $available = $basis - $left - $right - $edges;
+        $included = $this->borderBox ? $edges : 0;
 
-        return max(0, $pixels - $this->includedWidth);
+        $width = $this->width === null ? $available + $included : self::pixels($this->width, $basis);
+        if ($this->maximumWidth !== null) {
+            $width = min($width, self::pixels($this->maximumWidth, $basis));
+        }
+        if ($this->minimumWidth !== null) {
+            $width = max($width, self::pixels($this->minimumWidth, $basis));
+        }
+        $this->content = max(0, $width - $included);
+        if ($this->content > $available || !$breaker->fitsCharacter($this->content)) {
+            $this->error ??= 'The block must fit within the available width and be wide enough for at least one character.';
+        }
+        if ($this->marginLeft === null) {
+            $free = max(0, $available - $this->content);
+            $left = $this->marginRight === null ? $free / 2 : $free;
+        }
+        $this->borderOffset = ($this->parent->contentOffset ?? 0) + $left;
+        $this->contentOffset = $this->borderOffset + $this->border + $paddingLeft;
+        $this->outerWidth = $this->content + $edges;
     }
 
     public function measure(int $printableWidth, LineBreaker $breaker): ?string
@@ -62,22 +105,11 @@ final class BlockWidth
             return $this->error;
         }
         $this->error = $this->parent?->measure($printableWidth, $breaker);
-        $width = $this->parent->content ?? $printableWidth;
-        $available = $width - $this->insets;
         try {
-            $this->content = $this->width === null ? max(0, $available) : $this->contentWidth($this->width, $width);
-            if ($this->maximumWidth !== null) {
-                $this->content = min($this->content, $this->contentWidth($this->maximumWidth, $width));
-            }
-            if ($this->minimumWidth !== null) {
-                $this->content = max($this->content, $this->contentWidth($this->minimumWidth, $width));
-            }
+            $this->resolve($this->parent->content ?? $printableWidth, $breaker);
         } catch (InvalidArgumentException $error) {
             $this->error ??= $error->getMessage();
-            $this->content = 0;
-        }
-        if ($this->content > $available || !$breaker->fitsCharacter($this->content)) {
-            $this->error ??= 'The block must fit within the available width and be wide enough for at least one character.';
+            $this->content = $this->outerWidth = $this->borderOffset = $this->contentOffset = 0;
         }
         $this->measuredAt = $printableWidth;
 

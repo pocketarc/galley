@@ -53,6 +53,16 @@ final class Declarations
         return $declarations;
     }
 
+    private static function expandSides(array $values): array
+    {
+        $top = $values[0];
+        $right = $values[1] ?? $top;
+        $bottom = $values[2] ?? $top;
+        $left = $values[3] ?? $right;
+
+        return [$top, $right, $bottom, $left];
+    }
+
     private static function page(string $name, string $value): array
     {
         if (in_array($name, ['counter-reset', 'counter-increment', 'counter-set'], true)) {
@@ -83,7 +93,7 @@ final class Declarations
             return $margin === null ? [] : [$name => $margin];
         }
         if ($name === 'margin') {
-            $values = preg_split('/\s+/', $value);
+            $values = preg_split('/\s+/', $value, 5);
             if (count($values) > 4) {
                 return [];
             }
@@ -95,11 +105,8 @@ final class Declarations
                 }
                 $margins[] = $length;
             }
-            $margins[1] ??= $margins[0];
-            $margins[2] ??= $margins[0];
-            $margins[3] ??= $margins[1];
 
-            return array_combine($sides, $margins);
+            return array_combine($sides, self::expandSides($margins));
         }
         if ($name === 'size') {
             return self::pageSize($value);
@@ -226,28 +233,45 @@ final class Declarations
 
             return $width === null || $color === null ? [] : ['border' => [$width, $color]];
         }
-        if ($name === 'margin-top' || $name === 'margin-bottom') {
-            $margin = Length::parse($value, viewport: true);
-
-            return $margin?->isZero() ? [$name => $margin] : [];
-        }
-        if ($name === 'margin' || $name === 'padding') {
-            $sides = preg_split('/\s+/', $value);
-            $horizontal = Length::parse($sides[1] ?? $sides[0], viewport: true);
-            if (count($sides) > 2 || !Length::parse($sides[0], viewport: true)?->isZero() || $horizontal === null) {
-                return [];
-            }
-
-            return [$name.'-left' => $horizontal, $name.'-right' => $horizontal];
+        if (preg_match('/\A(margin|padding)(?:-(top|right|bottom|left))?\z/', $name, $parts)) {
+            return self::spacing($parts[1], $parts[2] ?? null, $value);
         }
         if (($value === 'auto' && in_array($name, ['width', 'min-width', 'height'], true))
             || ($name === 'max-width' && $value === 'none')) {
             return [$name => null];
         }
         $width = in_array($name, ['width', 'min-width', 'max-width'], true);
-        $dimensions = ['height', 'min-height', 'margin-left', 'margin-right', 'padding-left', 'padding-right'];
         $length = Length::parse($value, percentage: $width, viewport: true);
 
-        return ($width || in_array($name, $dimensions, true)) && $length !== null ? [$name => $length] : [];
+        return ($width || $name === 'height' || $name === 'min-height') && $length !== null ? [$name => $length] : [];
+    }
+
+    private static function spacing(string $property, ?string $side, string $value): array
+    {
+        if ($side === null) {
+            $values = preg_split('/\s+/', $value, 5);
+            if (count($values) > 4) {
+                return [];
+            }
+            $sides = array_combine(['top', 'right', 'bottom', 'left'], self::expandSides($values));
+        } else {
+            $sides = [$side => $value];
+        }
+
+        $declarations = [];
+        foreach ($sides as $edge => $token) {
+            $name = $property.'-'.$edge;
+            if ($property === 'margin' && $token === 'auto') {
+                $declarations[$name] = null;
+                continue;
+            }
+            $length = Length::parse($token, percentage: true, viewport: true);
+            if ($length === null || (($edge === 'top' || $edge === 'bottom') && !$length->isZero())) {
+                return [];
+            }
+            $declarations[$name] = $length;
+        }
+
+        return $declarations;
     }
 }
