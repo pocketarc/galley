@@ -12,6 +12,8 @@ sources:
   - proof/fixtures/absolute-lengths-ref.html
   - proof/fixtures/attribute-selectors-print.html
   - proof/fixtures/attribute-selectors-ref.html
+  - proof/fixtures/block-languages-print.html
+  - proof/fixtures/block-languages-ref.html
   - proof/fixtures/block-spacing-print.html
   - proof/fixtures/block-spacing-ref.html
   - proof/fixtures/box-sizing-print.html
@@ -340,6 +342,7 @@ sources:
   - src/GlyphWidths.php
   - src/Html/Block.php
   - src/Html/Flow.php
+  - src/Html/Language.php
   - src/Html/Markup.php
   - src/Html/TextRole.php
   - src/Html/TextRun.php
@@ -356,6 +359,7 @@ sources:
   - tests/AbsoluteLengthTest.php
   - tests/AnPlusBTest.php
   - tests/AttributeSelectorTest.php
+  - tests/BlockLanguageTest.php
   - tests/BlockSpacingTest.php
   - tests/BlockWidthTest.php
   - tests/BorderWidthTest.php
@@ -488,6 +492,14 @@ On the second line, `X` has no neighbor. With `text-align: justify-all`, Galley 
 Separately, `JustificationTest.php` reads 38 examples from the [CSS Text parsing tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing). It checks the positions and word spacing of two lines for each of the 23 valid declarations. It also checks that Galley rejects all 15 invalid declarations even in a stylesheet for screens.
 
 `TextJustifyTest.php` reads seven more examples from the same directory. It checks where Galley places the letters in `A B` for each of the four valid methods and verifies that Galley rejects the three invalid values.
+
+## Why the same word prints with different capitals
+
+In `block-languages-print.html`, [`text-transform: capitalize`](/reference/html/#letter-case) applies to all six lines. The English paragraph at the top of the first sheet reads `Ijs`. The Dutch heading below it reads `IJs`, even though a span separates the first two letters in the HTML.
+
+The last paragraph on that sheet clears the [section language](/reference/html/#block-languages) with `lang=""`, so it reads `Ijzer`. The next paragraph inherits Dutch again and starts the second sheet with `IJzer`. The reference spells out the six lines and forces the break.
+
+A PDF could look right even if a screen reader received the wrong language. `BlockLanguageTest.php` checks the language on the PDF catalog and on each heading and paragraph tag. It also checks that a three-page paragraph has one tag with one language and three page references.
 
 ## Why the printed and copied letters differ
 
@@ -679,9 +691,9 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 136 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 137 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
-Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining 34 comparisons use [local fixtures](/how-to/visual-test/) and local references.
+Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining 35 comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
 Of the 40 CSS Page pairs, 15 check named pages, five check pagination, nine check page sizing, three check orientation after the first page and four check margins relative to the root font size. The remaining four check a print media query, [page padding](/explanation/visual-tests/#why-the-pink-strips-have-four-different-widths), [page outlines](/explanation/visual-tests/#why-the-green-line-reaches-the-sheet-edge) and [a page border with `display: none`](/explanation/visual-tests/#why-the-page-stays-visible).
 

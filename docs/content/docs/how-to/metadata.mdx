@@ -5,9 +5,12 @@ docType: how-to
 audience: PHP developers preparing a PDF for readers
 sources:
   - src/Html/Flow.php
+  - src/Html/Language.php
+  - src/Html/Markup.php
   - src/Html/TextRole.php
   - src/PdfOutline.php
   - src/PdfWriter.php
+  - tests/BlockLanguageTest.php
   - tests/HeadingTest.php
   - tests/PdfOutlineTest.php
   - tests/PdfTest.php
@@ -35,3 +38,16 @@ Look for `Order 1042 & returns` in the document properties. Galley asks the view
 Open the viewer's [bookmarks panel](/reference/html/#pdf-bookmarks). It should contain a single entry, `Packing slip`. To set the document title without printing a heading or adding a bookmark, omit the `<h1>` from the example.
 
 If Galley rejects the language, use a hyphen rather than an underscore, as in `en-GB`. If the title contains non-ASCII characters, enable PHP's `mbstring` extension. This changes what you can put in the title, not the [characters you can print](/reference/html/#text).
+
+## Change the language for one section
+
+To add French text to the English packing slip, put `lang="fr"` on the section that contains it. Insert this section after the heading, before `</body>`.
+
+```html
+<section lang="fr">
+  <p>Bonjour</p>
+  <p lang="en-GB">Returns</p>
+</section>
+```
+
+In a PDF viewer that shows structure tags, check the language of each paragraph. `Bonjour` should have `/Lang (fr)`. `Returns` uses the document default of `en-GB`. If you don't know the language of a particular paragraph, give it [`lang=""`](/reference/html/#block-languages) to clear the section language.

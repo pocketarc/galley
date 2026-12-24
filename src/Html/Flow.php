@@ -16,19 +16,21 @@ use PocketArc\Galley\Css\TextAlignment;
 use PocketArc\Galley\Css\TextTransform;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Paper;
+use SplObjectStorage;
 
 final readonly class Flow implements IteratorAggregate
 {
     public Font $font;
     public int $fontSizePx;
     public int $lineHeightPx;
+    public ?string $language;
 
     private function __construct(
         private HTMLDocument $document,
         private Stylesheet $styles,
         public Paper $paper,
         public string $firstPageName,
-        public ?string $language,
+        private SplObjectStorage $languages,
         public string $title,
         public ?string $background,
         private bool $ignoreAvoidance = false,
@@ -36,6 +38,8 @@ final readonly class Flow implements IteratorAggregate
         $this->font = $styles->font;
         $this->fontSizePx = $styles->fontSizePx;
         $this->lineHeightPx = $styles->lineHeightPx;
+        $root = $document->documentElement;
+        $this->language = $root === null ? null : ($languages[$root]->tag ?? null);
     }
 
     public static function read(string $html, Paper $paper, Font $font = Font::Courier): self
@@ -48,6 +52,10 @@ final readonly class Flow implements IteratorAggregate
             }
         }
 
+        $languages = new SplObjectStorage();
+        foreach ($document->querySelectorAll('[lang]') as $element) {
+            $languages[$element] = new Language($element->getAttribute('lang') ?? '');
+        }
         $styles = new Stylesheet($document, $paper, $font);
         $root = $document->documentElement;
         $visibleRoot = $root !== null && !$styles->hidesSubtree($root);
@@ -64,8 +72,7 @@ final readonly class Flow implements IteratorAggregate
         $first = $styles->paperFor($name, 0);
         $background = $body === null ? null : ($styles->properties($body, $first, $styles->rootColor)['background-color'] ?? null);
 
-        return new self($document, $styles, $first, $name,
-            $root?->getAttribute('lang'), $document->title, $background);
+        return new self($document, $styles, $first, $name, $languages, $document->title, $background);
     }
 
     private static function firstPageName(
@@ -130,7 +137,7 @@ final readonly class Flow implements IteratorAggregate
         }
 
         return new self($this->document, $this->styles, $this->paper, $this->firstPageName,
-            $this->language, $this->title, $this->background, ignoreAvoidance: true);
+            $this->languages, $this->title, $this->background, ignoreAvoidance: true);
     }
 
     public function marginsFor(string $name, int $index): array
@@ -196,7 +203,8 @@ final readonly class Flow implements IteratorAggregate
                 }
                 $children = $this->children($node, $pageName, $style['color'], $childAlignment,
                     $this->styles->preservesBreaks($node, $preserveBreaks), $style['text-transform'] ?? $transform);
-                yield new Block($style, $children, $pageName, $childAlignment, TextRole::tryFrom($tag) ?? TextRole::P);
+                yield new Block($style, $children, $pageName, $childAlignment, TextRole::tryFrom($tag) ?? TextRole::P,
+                    $this->languages[$node] ?? null);
             } elseif ($tag === 'br') {
                 yield BreakType::Line;
             } elseif (in_array($tag, ['html', 'head', 'span'], true)) {
