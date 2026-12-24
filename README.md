@@ -6,6 +6,8 @@ Galley wraps printable ASCII text on US Letter pages by default. You can use pla
 
 Use `<main>`, `<article>`, `<section>`, `<aside>`, `<nav>`, `<header>`, `<footer>`, `<hgroup>` and `<search>` to organize your document. Galley renders each as a block by default, like `<div>`. To insert a page break between adjacent articles, use `article + article { break-before: page }`. Each `<header>` or `<footer>` appears once in the document. To repeat a label on every page, use a page margin box.
 
+Use `<h1>` through `<h6>` for headings. Galley records each heading's level in the PDF. If your PDF reader supports heading navigation, you can jump between sections. By default, Galley uses the same font, size and spacing for headings and paragraphs. To make level 2 headings navy and add space above them, use `h2 { color: navy; padding-top: 8px }`.
+
 Set the paper size with an `@page` rule in a `<style>` element. You can set the page margins and padding in the same rule. To control text wrapping, spacing and page breaks, put the CSS in the `<style>` element or in a block's `style` attribute.
 
 Use `white-space: pre-line` to print a mailing address with the line breaks from your HTML. Galley collapses each run of spaces and tabs to a single space and wraps long lines to fit. To treat line breaks inside a nested `<span>` as spaces, set `white-space: normal` on that span.
@@ -157,7 +159,7 @@ Use `<p hidden>Draft</p>` to hide a paragraph by default. Galley also hides elem
 
 A `display` rule can restore only an element's normal display type. Use `display: block` for blocks and `display: inline` for spans and line breaks. The element stays hidden if any ancestor is hidden.
 
-Galley uses one PDF tag per paragraph, even when the paragraph spans several pages. To set the PDF's document language, use the `lang` attribute on the root element, for example `<html lang="en-GB">`.
+Galley uses one PDF tag per heading or paragraph, even when the text spans several pages. To set the document language in the PDF, add the `lang` attribute to the root element, as in `<html lang="en-GB">`.
 
 Galley uses the text of the HTML `<title>` element as the PDF document title and sets a viewer preference to show it in place of the file name. Install the PHP `mbstring` extension if your titles contain non-ASCII characters.
 
@@ -193,7 +195,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of Proof's 131 visual comparisons, 92 use unmodified inputs and references from Web Platform Tests (WPT).
+Proof uses unmodified inputs and references from Web Platform Tests (WPT) for 92 of its 132 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |
@@ -229,7 +231,7 @@ In the [CSS Logical Properties test](https://github.com/web-platform-tests/wpt/b
 
 The five [HTML tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) check which paragraphs Galley hides by default and when CSS can override `hidden`.
 
-Another 10 pair WPT inputs with local references. The remaining 29 use local inputs and references. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
+For another 10 comparisons, Proof pairs WPT inputs with local references. For the remaining 30, both the inputs and references are local. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
 
 PHPUnit checks the positions of all 16 letters in the WPT [margin box alignment test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/alignment-001-print.html). Before rendering, PHPUnit removes two unsupported font declarations from an in-memory copy of the HTML. Galley renders the letters in its default font, Courier.
 

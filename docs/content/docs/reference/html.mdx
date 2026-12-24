@@ -30,6 +30,7 @@ sources:
   - src/Html/Block.php
   - src/Html/Markup.php
   - src/Html/Flow.php
+  - src/Html/TextRole.php
   - src/Html/TextRun.php
   - src/Layout/LineBreaker.php
   - src/Layout/MarginLayout.php
@@ -57,6 +58,7 @@ sources:
   - tests/DisplayTest.php
   - tests/FirstPageTest.php
   - tests/FunctionalColorParsingTest.php
+  - tests/HeadingTest.php
   - tests/HiddenAttributeTest.php
   - tests/HslColorTest.php
   - tests/HwbColorTest.php
@@ -103,9 +105,9 @@ By default, Galley collapses spaces, tabs, line feeds, carriage returns and form
 
 A line of page text can exceed 65,535 bytes. Galley splits longer lines across multiple PDF strings without adding a line break.
 
-Galley groups consecutive lines between block boundaries under one PDF paragraph tag. Wrapping, preserved line breaks, `<span>` and `<br>` keep the same tag. For example, `<div>A<br>B</div><p>C</p>` produces two tags. Empty blocks produce none.
+Galley groups consecutive lines between block boundaries under one PDF tag. [Headings](/reference/html/#headings) keep their level. Other text gets a paragraph tag (`P`). Wrapping, preserved line breaks, `<span>` and `<br>` keep the same tag, even across pages. For example, `<h2>Order<br>1042</h2><p>Paid</p>` produces one `H2` and one `P`. Empty blocks produce no tags.
 
-A document can have up to 8,191 pages. Each page can contain up to 8,191 paragraph tags, so the document can have more than 8,191 tags in total. A paragraph that spans pages counts once on each page where it appears. [Margin boxes](/reference/html/#margin-boxes) add no paragraph tags.
+A document can have up to 8,191 pages. Each page can contain up to 8,191 paragraph and heading tags combined. A tag counts once on each page where its text appears. [Margin boxes](/reference/html/#margin-boxes) don't count toward this limit.
 
 ### White space
 
@@ -167,11 +169,27 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 
 ### Content blocks
 
-Galley supports `<p>`, `<div>`, `<main>`, `<article>`, `<section>`, `<aside>`, `<nav>`, `<header>`, `<footer>`, `<hgroup>` and `<search>` as content blocks. They all accept the same [layout properties](/reference/html/#block-layout) as `<div>`. Galley tags their text as paragraphs in the PDF. It adds no section or landmark tags.
+Galley supports `<p>`, `<div>`, [`<h1>` through `<h6>`](/reference/html/#headings), `<main>`, `<article>`, `<section>`, `<aside>`, `<nav>`, `<header>`, `<footer>`, `<hgroup>` and `<search>` as content blocks. They all accept the same [layout properties](/reference/html/#block-layout) as `<div>`. Galley adds no section or landmark tags to the PDF.
 
 CSS selectors use the HTML element names. For example, `article + article { break-before: page }` starts a new page between adjacent articles. The selector `section:nth-of-type(2)` matches the second `<section>` under each parent, even if an `<aside>` comes between the two sections.
 
-Each `<header>` and `<footer>` prints once in document order. Use [margin boxes](/reference/html/#margin-boxes) to repeat a label on every page. A `<nav>` or `<search>` can contain plain text. Galley rejects links (`<a>`), forms (`<form>`) and headings (`<h1>` through `<h6>`), even inside these blocks.
+Each `<header>` and `<footer>` prints once in document order. Use [margin boxes](/reference/html/#margin-boxes) to repeat a label on every page. A `<nav>` or `<search>` can contain plain text. Galley rejects links (`<a>`) and forms (`<form>`), even inside these blocks.
+
+### Headings
+
+`<h1>` through `<h6>` produce PDF structure tags `H1` through `H6`. The element name sets the level. Nesting an `<h1>` inside an `<article>` or `<section>` leaves it at level 1. Inside an `<hgroup>`, a subtitle in a `<p>` keeps its paragraph tag.
+
+Headings use the document font, [root font size](/reference/html/#root-font-size) and [line height](/reference/html/#root-line-height). Galley adds no bold weight or extra margins. Use block styles to distinguish headings on the page.
+
+```html
+<style>
+  h2 { color: navy; padding-top: 8px; break-after: avoid }
+</style>
+<h2>Returns</h2>
+<p>Include your order number.</p>
+```
+
+The heading prints in navy with eight pixels of space above it. Galley tries to keep it with the following paragraph. Only `<title>` sets the [PDF document title](/reference/html/#document-metadata).
 
 ## CSS rules
 
@@ -354,7 +372,7 @@ Galley tests the full [Paper](/reference/php/#paper) passed to `Pdf::html()`, in
 
 ## Display
 
-`display: none` hides an element and all its descendants. They take up no space, force no breaks and add no paragraph tags to the PDF. A hidden block's `page` value cannot select the first sheet or change the dimensions used for [viewport units](/reference/html/#viewport-units).
+`display: none` hides an element and all its descendants. They take up no space, force no breaks and add no paragraph or heading tags to the PDF. A hidden block's `page` value cannot select the first sheet or change the dimensions used for [viewport units](/reference/html/#viewport-units).
 
 The HTML `hidden` attribute sets the default display to `none`. The forms `hidden`, `hidden=""` and `hidden="hidden"` all hide the element. Unrecognized values such as `hidden="false"` also hide it. Remove the attribute to restore the usual default.
 
@@ -935,7 +953,7 @@ Missing or empty `lang` omits the PDF language. Galley accepts a primary tag of 
 
 ## Rejected input
 
-`Pdf::html()` throws `InvalidArgumentException` for unsupported elements, duplicate or unsupported attributes, unsupported styles, invalid dimensions, invalid document languages and unsupported page text. It also throws this exception if the document exceeds the [page or paragraph limits](/reference/html/#text) or either [metadata limit](/reference/html/#document-metadata).
+`Pdf::html()` throws `InvalidArgumentException` for unsupported elements, duplicate or unsupported attributes, unsupported styles, invalid dimensions, invalid document languages and unsupported page text. It also throws this exception if the document exceeds the [page or tag limits](/reference/html/#text) or either [metadata limit](/reference/html/#document-metadata).
 
 Examples of unsupported input include `<img>`, `<table>`, `<p hidden="until-found">`, `<p align="right">`, `<p style="display: inline">` and `<style>p { display: grid }</style>`. Galley checks the original markup before parsing so that even a stray `<td>` cannot disappear silently.
 

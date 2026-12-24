@@ -93,18 +93,21 @@ final class PdfWriter
                 }
             }
             if (count($paragraphs) > self::MAX_ARRAY_ITEMS) {
-                throw new InvalidArgumentException('A page can have at most 8,191 paragraph tags.');
+                throw new InvalidArgumentException('A page can contain up to 8,191 paragraph and heading tags combined.');
             }
             foreach ($paragraphs as $paragraph => $lines) {
+                $role = $lines[0]->role->name;
                 if (!isset($paragraphIds[$paragraph])) {
-                    $paragraphIds[$paragraph] = count($objects) + 1;
+                    $id = count($objects) + 1;
+                    $paragraphIds[$paragraph] = $id;
+                    $parts[$id] = ['role' => $role, 'fragments' => []];
                     $objects[] = '';
                 }
                 $id = $paragraphIds[$paragraph];
                 $mcid = count($parents);
                 $parents[] = "{$id} 0 R";
-                $parts[$id][] = "<< /Type /MCR /Pg {$pageId} 0 R /MCID {$mcid} >>";
-                $stream .= "/P << /MCID {$mcid} >> BDC\nBT\n";
+                $parts[$id]['fragments'][] = "<< /Type /MCR /Pg {$pageId} 0 R /MCID {$mcid} >>";
+                $stream .= "/{$role} << /MCID {$mcid} >> BDC\nBT\n";
                 foreach ($lines as $line) {
                     $caseMapping = $caseMapping || $line->original !== null;
                     $stream .= self::drawLine($line, $paper);
@@ -222,9 +225,9 @@ final class PdfWriter
     private static function paragraphs(array &$objects, array $parts, int $parentId): string
     {
         $references = [];
-        foreach ($parts as $id => $fragments) {
+        foreach ($parts as $id => ['role' => $role, 'fragments' => $fragments]) {
             $references[] = "{$id} 0 R";
-            $objects[$id] = "<< /Type /StructElem /S /P /P {$parentId} 0 R /K [".implode(' ', $fragments).'] >>';
+            $objects[$id] = "<< /Type /StructElem /S /{$role} /P {$parentId} 0 R /K [".implode(' ', $fragments).'] >>';
         }
 
         return implode(' ', $references);

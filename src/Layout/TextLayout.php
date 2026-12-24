@@ -13,6 +13,7 @@ use PocketArc\Galley\Css\TextAlignment;
 use PocketArc\Galley\Html\Block;
 use PocketArc\Galley\Html\BreakType;
 use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Html\TextRole;
 use PocketArc\Galley\Html\TextRun;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\PdfWriter;
@@ -870,7 +871,7 @@ final class TextLayout
         yield from $this->selectPage($name, $this->pendingBefore->combine($this->pendingAfter));
         if ($this->skippingSection) {
             // One row keeps the enclosing blocks open across the forced break.
-            yield $this->line('', 0, false, null);
+            yield $this->line('', 0, false, null, $parent);
             return;
         }
 
@@ -891,7 +892,6 @@ final class TextLayout
         $error = $parent?->measure($paper, $this->breaker);
         $left = $parent->contentLeft ?? $paper->printableLeftPx;
         $width = $parent->contentWidth ?? $paper->printableWidthPx;
-        $color = $parent->color ?? Color::BLACK;
         $alignment = $parent->alignment ?? new TextAlignment();
         $constraint = $this->sheetIndex === 0 ? $parent?->constraint : null;
         // Line breaks in the displayed text map back to the original
@@ -903,8 +903,8 @@ final class TextLayout
                 $offset += strlen($line) + ($spaceAfter ? 1 : 0);
                 $wraps = $offset < strlen($text);
                 [$shift, $wordSpacing, $letterSpacing] = $alignment->offsets($line, $width - $lineWidth, $wraps);
-                $row = $this->line($line, $left + $shift, $spaceAfter, $error, $constraint,
-                    $color, $wordSpacing, $letterSpacing, $source === $line ? null : $source);
+                $row = $this->line($line, $left + $shift, $spaceAfter, $error, $parent,
+                    $constraint, $wordSpacing, $letterSpacing, $source === $line ? null : $source);
                 $row->softWrapAfter = $wraps;
                 if ($this->wrappedText !== null && !$row->softWrapAfter && $line !== $text) {
                     // Rows from several paragraphs can be buffered at once.
@@ -922,7 +922,7 @@ final class TextLayout
             }
         } catch (InvalidArgumentException $failure) {
             yield $this->line(substr($text, $offset), $left, $keepEmpty, $error ?? $failure->getMessage(),
-                $constraint, $color);
+                $parent, $constraint);
         }
     }
 
@@ -931,8 +931,8 @@ final class TextLayout
         int|float $left,
         bool $spaceAfter,
         ?string $error,
+        ?BlockBox $parent,
         ?BlockWidth $constraint = null,
-        string $color = Color::BLACK,
         float $wordSpacing = 0,
         float $letterSpacing = 0,
         ?string $original = null,
@@ -940,7 +940,8 @@ final class TextLayout
         $top = $this->cursor;
         $this->cursor += $this->breaker->lineHeight;
         $line = new TextLine($text, $left, $top + $this->breaker->baseline, $this->flow->fontSizePx,
-            $this->paragraph, $spaceAfter, $color, $wordSpacing, $letterSpacing, $original);
+            $this->paragraph, $spaceAfter, $parent->color ?? Color::BLACK, $wordSpacing, $letterSpacing, $original,
+            $parent->role ?? TextRole::P);
 
         return $this->advance(new Row($top, $this->cursor, $this->paper, $this->pageName,
             $this->takeBreak(), $this->boxes, $line, $error, $constraint));
