@@ -16,7 +16,7 @@ final class PagePaddingTest extends TestCase
 {
     public function testUpstreamPercentagePaddingSurroundsTheViewportOnAllFourSides(): void
     {
-        $file = dirname(__DIR__).'/proof/wpt/with-local-references/page-padding/page-box-007-print.html';
+        $file = dirname(__DIR__).'/proof/wpt/css/css-page/page-box-007-print.html';
         $html = file_get_contents($file);
         self::assertIsString($html);
         $pdf = Pdf::html($html, new Paper(480, 288, 48), Font::TimesRoman);
@@ -30,6 +30,30 @@ final class PagePaddingTest extends TestCase
         $bytes = $pdf->output();
         self::assertSame(3, substr_count($bytes, ' re f'));
         self::assertStringContainsString("1.000000 0.411765 0.705882 rg\n0.00 0.00 300.00 600.00 re f", $bytes);
+        self::assertYellowBlockAndText($bytes);
+    }
+
+    public function testUpstreamReferenceUsesFourBordersWithoutPagePadding(): void
+    {
+        $html = file_get_contents(dirname(__DIR__).'/proof/wpt/css/css-page/page-box-007-print-ref.html');
+        self::assertIsString($html);
+        $pdf = Pdf::html($html, new Paper(480, 288, 48), Font::TimesRoman);
+        self::assertEquals([new Paper(400, 800, 0)], $pdf->papers);
+        $bytes = $pdf->output();
+        self::assertSame(5, substr_count($bytes, ' re f'));
+        foreach ([
+            '0.00 570.00 300.00 30.00',
+            '240.00 90.00 60.00 480.00',
+            '0.00 0.00 300.00 90.00',
+            '0.00 90.00 120.00 480.00',
+        ] as $edge) {
+            self::assertStringContainsString("1.000000 0.411765 0.705882 rg\n{$edge} re f", $bytes);
+        }
+        self::assertYellowBlockAndText($bytes);
+    }
+
+    private static function assertYellowBlockAndText(string $bytes): void
+    {
         self::assertStringContainsString("1.000000 1.000000 0.000000 rg\n120.00 90.00 120.00 480.00 re f", $bytes);
         self::assertStringContainsString('123.00 556.50 Tm', $bytes);
         preg_match_all('/<([0-9a-f]+)> Tj/', $bytes, $lines);

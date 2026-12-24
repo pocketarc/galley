@@ -17,8 +17,12 @@ final readonly class Block
     public int|Length $paddingRight;
     public int $topInset;
     public int $bottomInset;
-    public int $borderWidth;
+    public int $borderTop;
+    public int $borderRight;
+    public int $borderBottom;
+    public int $borderLeft;
     public ?string $borderColor;
+    public bool $paints;
     public string $color;
     public TextAlign $textAlign;
     public ?string $background;
@@ -39,13 +43,18 @@ final readonly class Block
         $this->marginRight = array_key_exists('margin-right', $style) ? $style['margin-right'] : 0;
         $this->paddingLeft = $style['padding-left'] ?? 0;
         $this->paddingRight = $style['padding-right'] ?? 0;
-        $this->borderWidth = $style['border'][0] ?? 0;
-        $this->topInset = $this->borderWidth + ($style['padding-top'] ?? 0);
-        $this->bottomInset = $this->borderWidth + ($style['padding-bottom'] ?? 0);
-        $this->borderColor = $style['border'][1] ?? null;
+        $this->borderTop = $style['border-top-width'] ?? 0;
+        $this->borderRight = $style['border-right-width'] ?? 0;
+        $this->borderBottom = $style['border-bottom-width'] ?? 0;
+        $this->borderLeft = $style['border-left-width'] ?? 0;
+        $this->topInset = $this->borderTop + ($style['padding-top'] ?? 0);
+        $this->bottomInset = $this->borderBottom + ($style['padding-bottom'] ?? 0);
+        $this->borderColor = $style['border-color'] ?? null;
         $this->color = $style['color'] ?? Color::BLACK;
         $this->textAlign = $style['text-align'] ?? TextAlign::Left;
         $this->background = $style['background-color'] ?? null;
+        $this->paints = $this->background !== null
+            || $this->borderTop + $this->borderRight + $this->borderBottom + $this->borderLeft > 0;
         $this->borderBox = ($style['box-sizing'] ?? 'content-box') === 'border-box';
         $this->width = $style['width'] ?? null;
         $this->minimumWidth = $style['min-width'] ?? null;

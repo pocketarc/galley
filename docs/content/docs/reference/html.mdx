@@ -45,6 +45,7 @@ sources:
   - tests/AttributeSelectorTest.php
   - tests/BlockSpacingTest.php
   - tests/BlockWidthTest.php
+  - tests/BorderWidthTest.php
   - tests/BoxSizingTest.php
   - tests/CharacterWidthTest.php
   - tests/ColorTest.php
@@ -340,7 +341,7 @@ Names are case-sensitive, unescaped ASCII identifiers. A name starts with a lett
 
 Galley starts a new sheet when successive rows use different names, including a change to or from an unnamed page. This forces a break even if the names have no matching `@page` rules or the sheets have identical dimensions. Adjacent blocks with the same name can share a sheet.
 
-The [first row](/explanation/pagination/#which-block-names-the-sheet) determines the first sheet's name. An empty block contributes a row if it has a positive `height`, `min-height`, border width, top padding or bottom padding. A document with no rows gets one sheet with the name that applies to `body`.
+The [first row](/explanation/pagination/#which-block-names-the-sheet) determines the first sheet's name. An empty block contributes a row if it has a positive `height` or `min-height`, padding above or below the content, or a visible [top or bottom border](/reference/html/#block-borders). A document with no rows gets one sheet with the name that applies to `body`.
 
 ### Page selectors
 
@@ -570,7 +571,7 @@ Galley lays out each line from left to right and stacks lines from top to bottom
 
 ## Block layout
 
-These declarations apply to `body` and [content blocks](/reference/html/#content-blocks). Block [lengths](/reference/html/#lengths) accept all 24 [viewport units](/reference/html/#viewport-units).
+The properties in this table apply to `body` and [content blocks](/reference/html/#content-blocks). Only content blocks accept [borders](/reference/html/#block-borders). Block [lengths](/reference/html/#lengths) accept all 24 [viewport units](/reference/html/#viewport-units).
 
 | Property | Values | Effect |
 | --- | --- | --- |
@@ -624,6 +625,26 @@ Galley treats automatic margins as zero when calculating the block's width. Afte
 ```
 
 In a 200-pixel parent the paragraph fills the width. In a 300-pixel parent it stops at 240 pixels, leaving 30 pixels on each side. The block moves as a unit. [Text alignment](/reference/html/#text-alignment) controls where each line sits inside it.
+
+### Block borders
+
+Each [content block](/reference/html/#content-blocks) can have four different border widths. All sides share one style and one [color](/reference/html/#color). Children inherit none of the border properties.
+
+| Property | Values | Effect |
+| --- | --- | --- |
+| `border-style` | `none` (default) or `solid` | With `none`, all borders take up zero space, regardless of the specified widths. |
+| `border-color` | One color, default `currentColor` | Sets the color of all four sides. |
+| `border-width` | One to four widths | Sets all four widths in the same order as [padding](/reference/html/#block-margins-and-padding). |
+| `border-top-width`, `border-right-width`, `border-bottom-width`, `border-left-width` | One width each | Sets the width of one side. Each side [cascades](/reference/html/#css-rules) independently. |
+| `border` | A width, style or color, or any combination of the three in any order | Sets all four sides and resets omitted values to their defaults. |
+
+A width can be a [length](/reference/html/#lengths), `thin` (1 pixel), `medium` (3 pixels, the default) or `thick` (5 pixels). Galley rejects percentages, negative widths, separate colors or styles for individual sides, and styles such as `dashed` and `dotted`.
+
+```html
+<p style="border: solid navy; border-width: 0 0 2px">Total</p>
+```
+
+The paragraph has a two-pixel navy line along its bottom edge. The first zero removes the top border and the second removes both side borders. Reversing the declarations gives all four sides a three-pixel navy border because `border: solid navy` resets the widths to `medium`.
 
 ### Width limits
 
@@ -719,7 +740,7 @@ Text defaults to black. After the [cascade](/reference/html/#css-rules), an elem
 | `background`, `background-color` | `@page` | One color. Fills the entire sheet, including the margins, behind the document and margin labels. |
 | `background`, `background-color` | `body` | One color. Covers the printable area and page padding, even on a page without text. The background stops at the page margins. |
 | `background`, `background-color` | [Content blocks](/reference/html/#content-blocks) | One color. Fills the content and padding. The underlying background shows through the margins and any block without a background. |
-| `border` | [Content blocks](/reference/html/#content-blocks) | One length, `solid` and an optional color, in any order. The color defaults to `currentColor`. |
+| `border-color`, [`border`](/reference/html/#block-borders) | [Content blocks](/reference/html/#content-blocks) | One color for all sides. Omitting the color in `border` resets it to `currentColor`. |
 | `print-color-adjust` | `html` | `exact`. Galley already prints the specified colors by default. |
 
 On an element, `currentColor` in a background or border uses the element's final text color, even if the winning `color` declaration comes later. For example, `p { border: 2px solid; color: navy }` gives the paragraph navy text and a two-pixel navy border on every side.

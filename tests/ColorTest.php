@@ -27,10 +27,10 @@ final class ColorTest extends TestCase
             $expected = sprintf('%02x%02x%02x', $red, $green, $blue);
             [[, $text]] = Declarations::parse('color: '.$name);
             [[, $background]] = Declarations::parse('background: '.$name);
-            [[, [, $border]]] = Declarations::parse('border: 1px solid '.strtoupper($name));
+            $border = array_column(Declarations::parse('border: 1px solid '.strtoupper($name)), 1, 0);
             self::assertSame($expected, $text, $name);
             self::assertSame($expected, $background, $name);
-            self::assertSame($expected, $border, $name);
+            self::assertSame($expected, $border['border-color'], $name);
         }
     }
 
