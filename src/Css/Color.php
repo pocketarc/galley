@@ -121,6 +121,12 @@ final class Color
 
         $values = [];
         foreach ($channels as $index => $channel) {
+            // Each digit index in the product must fit in an integer even
+            // after counting both components' fractional digits.
+            if ($model === 'hwb' && preg_match('/e-(\d+)/', $channel, $exponent)
+                && $exponent[1] > intdiv(PHP_INT_MAX, 2)) {
+                return null;
+            }
             $kind = $model !== 'srgb' && $index === 0 ? 'hue' : $model;
             $value = self::coordinate($channel, $kind, $legacy);
             if ($value === null) {

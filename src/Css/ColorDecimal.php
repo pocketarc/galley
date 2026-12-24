@@ -15,15 +15,18 @@ final class ColorDecimal
     {
         // Defer carries so intermediate base-1000 digits can be negative
         // during subtraction and multiplication.
-        $carry = 0;
-        $last = max(array_keys($digits));
-        for ($i = min(array_keys($digits)); $i <= $last || $carry !== 0; ++$i) {
-            $value = ($digits[$i] ?? 0) + $carry;
-            $carry = intdiv($value, 1000);
-            if ($value % 1000 !== 0) {
+        // A negative exponent can put digits millions of places apart.
+        // Only a carry can put a nonzero digit in the gap.
+        ksort($digits);
+        foreach ($digits as $i => $value) {
+            do {
+                $value += $this->digits[$i] ?? 0;
                 $this->digits[$i] = $value % 1000;
-            }
+                $value = intdiv($value, 1000);
+                ++$i;
+            } while ($value !== 0);
         }
+        $this->digits = array_filter($this->digits);
     }
 
     public static function degrees(string $hue): float
@@ -89,15 +92,15 @@ final class ColorDecimal
         }
 
         // Dividing the hue weight by 60 can force rounding before the byte comparison.
-        $weight = (new self([30]))->minus(self::hueFactor($channels[0], $offset));
+        $weight = (new self([30]))->minus(self::hueFactor($channels[0], $offset, places: null));
         $channel = $white->times(60)->minus($total->minus(100)->times($weight));
 
         return !$channel->times(255)->lessThan((2 * $lower + 1) * 50 * 60);
     }
 
-    private static function hueFactor(string $hue, int $offset): self
+    private static function hueFactor(string $hue, int $offset, ?int $places = self::PLACES): self
     {
-        $angle = self::angle($hue)->minus(-$offset);
+        $angle = self::angle($hue, $places)->minus(-$offset);
         if (!$angle->lessThan(360)) {
             $angle = $angle->minus(360);
         }
@@ -111,19 +114,19 @@ final class ColorDecimal
         };
     }
 
-    private static function angle(string $value): self
+    private static function angle(string $value, ?int $places = self::PLACES): self
     {
         if (str_ends_with($value, 'turn')) {
-            $angle = self::parse(substr($value, 0, -4), 1)->times(360);
+            $angle = self::parse(substr($value, 0, -4), 1, $places)->times(360);
         } elseif (str_ends_with($value, 'grad')) {
-            $angle = self::parse(substr($value, 0, -4), 400)->times(new self([-1 => 900]));
+            $angle = self::parse(substr($value, 0, -4), 400, $places)->times(new self([-1 => 900]));
         } elseif (str_ends_with($value, 'rad')) {
             // Leave range reduction to sin() and cos(). With a rounded value of 2π,
             // the error grows with each full turn.
             $radians = floatval($value);
             $angle = self::parse(sprintf('%.17h', rad2deg(atan2(sin($radians), cos($radians)))));
         } else {
-            $angle = self::parse(str_ends_with($value, 'deg') ? substr($value, 0, -3) : $value, 360);
+            $angle = self::parse(str_ends_with($value, 'deg') ? substr($value, 0, -3) : $value, 360, $places);
         }
 
         return $angle->lessThan(0) ? $angle->minus(-360) : $angle;
@@ -141,8 +144,10 @@ final class ColorDecimal
         if ($digits === '') {
             return new self([0]);
         }
-        $point = strlen($digits) - strlen($fraction) + floatval($exponent);
-        $point = intval(max(-324, min(309, $point)));
+        $point = strlen($digits) - strlen($fraction);
+        $point = $places === null
+            ? $point + intval($exponent)
+            : intval(max(-324, min(309, $point + floatval($exponent))));
         if ($period !== null && $point > 0) {
             $whole = 0;
             for ($i = 0; $i < $point; ++$i) {

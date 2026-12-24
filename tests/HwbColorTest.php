@@ -32,6 +32,12 @@ final class HwbColorTest extends TestCase
     #[TestWith(['hwb(45 8e307 1.6e308)', '555555'])]
     #[TestWith(['hwb(180 1e308 1e308)', '808080'])]
     #[TestWith(['hwb(180 9.999999999999999999e307 1e308)', '7f7f7f'])]
+    #[TestWith(['hwb(30 1e-500 1e-400)', 'ff7f00'])]
+    #[TestWith(['hwb(30 1e-400 2e-500)', 'ff8000'])]
+    #[TestWith(['hwb(30 10e-501 1e-500)', 'ff8000'])]
+    #[TestWith(['hwb(30 1e-100000000% 1e-99999999%)', 'ff7f00'])]
+    #[TestWith(['hwb(30 2e-100000000% 1e-100000001%)', 'ff8000'])]
+    #[TestWith(['hwb(30 1e-0000000000000000000000000500 1e-400)', 'ff7f00'])]
     public function testHwbResolvesToSrgbBytes(string $value, string $expected): void
     {
         self::assertSame($expected, Color::parse($value));
@@ -47,6 +53,31 @@ final class HwbColorTest extends TestCase
             self::assertSame('808080', Color::parse("hwb(0 $black $white)"));
             self::assertSame('cc7f33', Color::parse("hwb(30 20.{$zeros}1 20.{$zeros}2)"));
         }
+    }
+
+    public function testHueAndBlacknessCanChangeTheSameByteInOppositeDirections(): void
+    {
+        foreach ([39, 60, 300, 1000] as $places) {
+            $zeros = str_repeat('0', $places);
+            self::assertSame('cc7f33', Color::parse("hwb(30.{$zeros}1 20 20.{$zeros}9)"));
+            self::assertSame('cc7f33', Color::parse("hwb(390.{$zeros}1deg 20 20.{$zeros}2)"));
+            self::assertSame('cc8033', Color::parse("hwb(-330.{$zeros}1deg 20.{$zeros}9 20)"));
+            self::assertSame('80cc33', Color::parse("hwb(100.{$zeros}1grad 20.{$zeros}9 20)"));
+            self::assertSame('80cc33', Color::parse("hwb(.25{$zeros}1turn 20.{$zeros}9 20)"));
+        }
+    }
+
+    public function testNegativeExponentsAtTheIndexLimit(): void
+    {
+        $limit = intdiv(PHP_INT_MAX, 2);
+        $outside = $limit + 1;
+        $inside = $limit - 1;
+        self::assertSame('ff7f00', Color::parse("hwb(30 1e-$limit 1e-$inside)"));
+        self::assertSame('ff8000', Color::parse("hwb(30 10e-$limit 1e-$inside)"));
+        self::assertNull(Color::parse("hwb(1e-$outside 20 40)"));
+        self::assertNull(Color::parse("hwb(30 0 1e-$outside)"));
+        $exponent = str_repeat('9', 1000);
+        self::assertNull(Color::parse("hwb(30 1e-$exponent 1e-400)"));
     }
 
     public function testHwbMatchesHexOnThePageAndInTheBody(): void

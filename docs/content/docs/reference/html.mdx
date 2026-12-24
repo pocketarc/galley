@@ -838,6 +838,10 @@ In `hwb(270 20% 40%)`, the mixture contains 20% white, 40% black and 40% of the 
 
 When whiteness and blackness total at least 100%, the hue has no effect. Each sRGB channel equals the whiteness divided by the total. For example, `hwb(240 40 80)` gives 40 ÷ 120, or one third, in each channel. The result is `#555555`.
 
+Near a rounding boundary, Galley compares the decimal values of all three channels. For example, `hwb(30 0 0)` gives `#ff8000`. In `hwb(30 1e-500 1e-400)`, the extra black outweighs the extra white. The green channel falls just below 50%, so the result is `#ff7f00`. Radian angles use floating-point precision.
+
+Galley rejects a hue, whiteness or blackness value that PHP converts to positive or negative infinity. A negative exponent in any of these three channels must have a magnitude of at most `intdiv(PHP_INT_MAX, 2)` so Galley can track the decimal positions of the digits.
+
 ### sRGB coordinates
 
 `color(srgb …)` takes three space-separated channels in red, green, blue order. Each accepts a number, a percentage or `none` (zero). The number `1` corresponds to `100%`. An optional alpha follows a slash. For example, `color(srgb 0.4 20% 0.6 / 1)` gives `#663399`.
