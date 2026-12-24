@@ -39,8 +39,9 @@ final class Stylesheet
     private array $pageRules = [];
     private array $papers = [];
     private SplObjectStorage $styles;
+    private bool $mayHideElements = false;
 
-    public function __construct(HTMLDocument $document, private readonly Paper $defaults)
+    public function __construct(private readonly HTMLDocument $document, private readonly Paper $defaults)
     {
         $this->styles = new SplObjectStorage();
         foreach ($document->querySelectorAll('style') as $style) {
@@ -73,10 +74,42 @@ final class Stylesheet
         return $this->papers[$name][$position] = $paper;
     }
 
+    public function hidesSubtree(Element $element): bool
+    {
+        return $this->mayHideElements && ($this->styles[$element]['display'][1] ?? null) === 'none';
+    }
+
+    private function layoutStyles(): iterable
+    {
+        if ($this->mayHideElements) {
+            yield from $this->visibleStyles($this->document);
+            return;
+        }
+
+        foreach ($this->styles as $element) {
+            yield $this->styles[$element];
+        }
+    }
+
+    private function visibleStyles(HTMLDocument|Element $parent): iterable
+    {
+        for ($child = $parent->firstElementChild; $child !== null; $child = $child->nextElementSibling) {
+            if ($this->hidesSubtree($child)) {
+                continue;
+            }
+            if (isset($this->styles[$child])) {
+                yield $this->styles[$child];
+            }
+            if ($child->firstElementChild !== null) {
+                yield from $this->visibleStyles($child);
+            }
+        }
+    }
+
     public function hasAvoidance(): bool
     {
-        foreach ($this->styles as $element) {
-            foreach ($this->styles[$element] as [, $value]) {
+        foreach ($this->layoutStyles() as $style) {
+            foreach ($style as [, $value]) {
                 if ($value === PageBreak::Avoid) {
                     return true;
                 }
@@ -96,8 +129,7 @@ final class Stylesheet
         $names = ['' => true];
         $forced = false;
         $minimum = false;
-        foreach ($this->styles as $element) {
-            $style = $this->styles[$element];
+        foreach ($this->layoutStyles() as $style) {
             $minimum = $minimum || isset($style['min-height']);
             $names[$style['page'][1] ?? ''] = true;
             $forced = $forced || ($style['break-before'][1] ?? null) === PageBreak::Forced
@@ -473,8 +505,13 @@ final class Stylesheet
         MediaMatch $media = MediaMatch::AnySize,
     ): void {
         $tag = $element->localName;
-        foreach ($declarations as [$property]) {
+        foreach ($declarations as [$property, $value]) {
             $supported = match ($property) {
+                'display' => match ($tag) {
+                    'html', 'body', 'p', 'div' => $value === 'none' || $value === 'block',
+                    'span', 'br' => $value === 'none' || $value === 'inline',
+                    default => false,
+                },
                 'page', 'color', 'text-align' => in_array($tag, ['html', 'body', 'p', 'div'], true),
                 'print-color-adjust', 'font-size' => $tag === 'html',
                 'border' => $tag === 'p' || $tag === 'div',
@@ -492,6 +529,7 @@ final class Stylesheet
         $properties = $this->styles[$element] ?? [];
         self::cascade($properties, $declarations, $specificity);
         $this->styles[$element] = $properties;
+        $this->mayHideElements = $this->mayHideElements || ($properties['display'][1] ?? null) === 'none';
     }
 
     private static function cascade(array &$properties, array $declarations, array $specificity): void

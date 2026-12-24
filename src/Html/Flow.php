@@ -33,11 +33,20 @@ final readonly class Flow implements IteratorAggregate
     {
         Markup::validate($html);
         $document = HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8');
+        foreach ($document->querySelectorAll('link') as $link) {
+            if (!in_array($link->getAttribute('rel'), ['match', 'mismatch', 'author', 'help'], true)) {
+                throw new InvalidArgumentException('Unsupported HTML element: <link>.');
+            }
+        }
 
         $styles = new Stylesheet($document, $paper);
         $root = $document->documentElement;
-        $rootName = $root === null ? '' : ($styles->pageName($root) ?? '');
-        $body = $document->body;
+        $visibleRoot = $root !== null && !$styles->hidesSubtree($root);
+        $rootName = $visibleRoot ? ($styles->pageName($root) ?? '') : '';
+        $body = $visibleRoot ? $document->body : null;
+        if ($body !== null && $styles->hidesSubtree($body)) {
+            $body = null;
+        }
         $name = $body === null ? $rootName : ($styles->pageName($body) ?? $rootName);
         // A nested block can supply the page name that determines the first sheet's dimensions for viewport units.
         if ($body !== null) {
@@ -56,7 +65,7 @@ final readonly class Flow implements IteratorAggregate
             if ($node instanceof Text && preg_match('/\S/', $node->data)) {
                 return $name;
             }
-            if (!$node instanceof Element) {
+            if (!$node instanceof Element || $styles->hidesSubtree($node)) {
                 continue;
             }
             if ($node->localName === 'br') {
@@ -124,7 +133,7 @@ final readonly class Flow implements IteratorAggregate
                 continue;
             }
 
-            if (!$node instanceof Element) {
+            if (!$node instanceof Element || $this->styles->hidesSubtree($node)) {
                 continue;
             }
 
@@ -145,9 +154,7 @@ final readonly class Flow implements IteratorAggregate
                 yield BreakType::Line;
             } elseif (in_array($tag, ['html', 'head', 'span'], true)) {
                 yield from $this->children($node, $this->styles->pageName($node) ?? $name, $color, $textAlign);
-            } elseif ($tag === 'link' && in_array($node->getAttribute('rel'), ['match', 'mismatch', 'author', 'help'], true)) {
-                continue;
-            } elseif (!in_array($tag, ['title', 'meta', 'style'], true)) {
+            } elseif (!in_array($tag, ['title', 'meta', 'style', 'link'], true)) {
                 throw new InvalidArgumentException("Unsupported HTML element: <{$tag}>.");
             }
         }
