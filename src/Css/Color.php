@@ -6,6 +6,8 @@ namespace PocketArc\Galley\Css;
 
 final class Color
 {
+    private const array HUE_OFFSETS = [0, 240, 120];
+
     public const string BLACK = '000000';
     public const string CURRENT = 'currentcolor';
 
@@ -126,23 +128,36 @@ final class Color
             }
             $values[] = $value;
         }
-        if ($model === 'srgb' && min($values) >= 0 && max($values) <= 1) {
-            return self::rgb($channels, false, normalized: true);
+        if ($model === 'srgb') {
+            return SrgbGamut::map($values, static fn () => self::rgb($channels, false, normalized: true));
         }
         // CSS Color 4 §7.1 sets a minimum saturation of zero and allows values above 100%, which can affect every RGB channel.
-        if ($model === 'hsl' && $values[1] <= 0) {
+        if ($values[1] <= 0 && !preg_match('/^\+?[0.]*[1-9]/', $channels[1])) {
             $lightness = $channels[2];
             $gray = $lightness === 'none' || str_ends_with($lightness, '%') ? $lightness : $lightness.'%';
 
             return self::rgb([$gray, $gray, $gray], false);
         }
-        $rgb = $model === 'hsl' ? self::hsl(...$values) : $values;
-        $mapped = SrgbGamut::map($rgb);
-        if ($mapped === null) {
-            return null;
+        $rgb = self::hsl(...$values);
+
+        return SrgbGamut::map($rgb, static fn () => self::hslBytes($rgb, $channels));
+    }
+
+    private static function hslBytes(array $rgb, array $channels): string
+    {
+        $hex = '';
+        foreach (self::HUE_OFFSETS as $index => $offset) {
+            $byte = min(1, max(0, $rgb[$index])) * 255;
+            $lower = intval($byte);
+            // Near a rounding boundary, even a small error in wrapping the hue
+            // can change the nearest byte value.
+            if (abs($byte - $lower - 0.5) < 1e-9) {
+                $byte = HslDecimal::roundsUp($channels, $offset, $lower) ? $lower + 1 : $lower;
+            }
+            $hex .= sprintf('%02x', round($byte));
         }
 
-        return sprintf('%02x%02x%02x', ...array_map(static fn (float $value) => round($value * 255), $mapped));
+        return $hex;
     }
 
     private static function rgb(array $channels, bool $legacy, bool $normalized = false): ?string
@@ -188,50 +203,16 @@ final class Color
         if ($number === 0.0 || (($unit === '' || $unit === 'deg') && abs($number) < 360)) {
             return $number < 0 ? $number + 360 : $number;
         }
-        $degrees = $unit === 'rad'
-            ? rad2deg(fmod(abs($number), 2 * M_PI))
-            : self::degrees($parts[1], $unit);
 
-        return $number < 0 && $degrees > 0 ? 360 - $degrees : $degrees;
-    }
-
-    private static function degrees(string $number, string $unit): float
-    {
-        [$mantissa, $exponent] = array_pad(explode('e', ltrim($number, '+-')), 2, '0');
-        [$whole, $fraction] = array_pad(explode('.', $mantissa), 2, '');
-        $digits = $whole.$fraction;
-        $point = strlen($whole) + intval($exponent);
-        $factor = match ($unit) {
-            'turn' => 360,
-            'grad' => 9,
-            default => 1,
-        };
-        if ($unit === 'grad') {
-            --$point;
-        }
-
-        $degrees = 0;
-        for ($i = 0; $i < $point; ++$i) {
-            $degrees = ($degrees * 10 + intval($digits[$i] ?? '0') * $factor) % 360;
-        }
-        // In hsl(.7turn 100% 25%) (#1a0080), dividing before multiplying can
-        // put the hue just below 252 degrees, rounding red to 25 instead of 26.
-        $partial = 0;
-        for ($i = strlen($digits) - 1; $i >= $point; --$i) {
-            $partial = ($partial + ($i < 0 ? 0 : intval($digits[$i])) * $factor) / 10;
-        }
-
-        return $degrees + $partial;
+        return HslDecimal::degrees($value);
     }
 
     private static function hsl(float $hue, float $saturation, float $lightness): array
     {
         $amplitude = $saturation * min($lightness, 100 - $lightness);
-        // Keep hue in degrees and saturation and lightness as percentages until the final division.
-        // Dividing earlier can round down channel values like 25.5 that fall exactly halfway between two byte values.
-        $scale = 30 * 100;
+        $scale = HslDecimal::SCALE;
         $rgb = [];
-        foreach ([0, 240, 120] as $offset) {
+        foreach (self::HUE_OFFSETS as $offset) {
             $k = fmod($offset + $hue, 360);
             $factor = max(-30, min($k - 90, 270 - $k, 30));
             $rgb[] = ($lightness * $scale - $amplitude * $factor) / ($scale * 100);

@@ -11,6 +11,7 @@ sources:
   - src/Css/Stylesheet.php
   - src/Css/Declarations.php
   - src/Css/Color.php
+  - src/Css/HslDecimal.php
   - src/Css/SrgbGamut.php
   - src/Css/CounterStyle.php
   - src/Css/MarginContent.php
@@ -557,11 +558,15 @@ Numbers and percentages can include a sign, a decimal fraction and an exponent, 
 
 Both examples give `#663399`. With spaces, `none` stands for zero in any of the three color channels. Galley treats negative saturation as zero. At zero saturation, lightness alone determines the shade of gray.
 
+Galley rounds each channel to the nearest byte. For example, `hsl(0 100% 25%)` gives `#800000`, while `hsl(0 100% 24.999999999999999999%)` gives `#7f0000`. Near a rounding boundary, Galley checks 36 decimal places and whether any later digit is nonzero. Radian angles and colors that require chroma reduction use floating-point precision.
+
 ### sRGB coordinates
 
 `color(srgb …)` takes three space-separated channels in red, green, blue order. Each accepts a number, a percentage or `none` (zero). The number `1` corresponds to `100%`. An optional alpha follows a slash. For example, `color(srgb 0.4 20% 0.6 / 1)` gives `#663399`.
 
 HSL saturation above 100%, lightness outside 0%–100% and sRGB channels outside 0–1 can produce colors outside the range that sRGB can represent. Galley maps the resulting color into that range before rounding the channels to bytes. For example, `hsl(120 140% 50%)` and `color(srgb -0.2 1.2 -0.2)` both give `#e8ffe4`.
+
+When Galley can bring a color into range by clipping a single channel, the other two keep their original precision. For example, `color(srgb .499999999999999999 1.00001 .2)` and `color(srgb .499999999999999999 1 .2)` both give `#7fff33`.
 
 ## Document metadata
 

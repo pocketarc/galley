@@ -20,6 +20,9 @@ final class HslColorTest extends TestCase
     #[TestWith(["hsl(\f+2.7e2deg\t5E1% 4e1\r\n/10e-1)", '663399'])]
     #[TestWith(['hsl(-540 100 50)', '00ffff'])]
     #[TestWith(['hsl(720, 100%, 50%)', 'ff0000'])]
+    #[TestWith(['hsl(1e16rad 100 50)', '00ff25'])]
+    #[TestWith(['hsl(-1e16rad 100 50)', '0025ff'])]
+    #[TestWith(['hsla(1e20rad, 100%, 50%, 1)', 'ff00ab'])]
     #[TestWith(['hsl(90 50 50)', '80bf40'])]
     #[TestWith(['hsl(0 75 40)', 'b31a1a'])]
     #[TestWith(['hsl(4 100 25)', '800900'])]
@@ -30,6 +33,10 @@ final class HslColorTest extends TestCase
     #[TestWith(['hsl(0.69999999999turn 100% 25%)', '190080'])]
     #[TestWith(['hsl(10000000000000000280grad 100% 25%)', '1a0080'])]
     #[TestWith(['hsl(0 100 95)', 'ffe6e6'])]
+    #[TestWith(['hsl(0 1e-999 50)', '807f7f'])]
+    #[TestWith(['hsl(0 -1e-999 50)', '808080'])]
+    #[TestWith(['hsl(330.00000000000000000000000000000000000000000001deg 100 50)', 'ff007f'])]
+    #[TestWith(['hsl(0 100% 2.4999999999999999999e1%)', '7f0000'])]
     #[TestWith(['hsla(NONE 100 50/1)', 'ff0000'])]
     #[TestWith(['hsl(240, -50%, 60%)', '999999'])]
     #[TestWith(['hsl(0 0 49.999999999999999999%)', '7f7f7f'])]
@@ -47,6 +54,49 @@ final class HslColorTest extends TestCase
     public function testOpaqueColorsResolveToSrgbBytes(string $input, string $hex): void
     {
         self::assertSame($hex, Color::parse($input));
+    }
+
+    #[TestWith(['hsl(0 100% 24.999999999999999999%)', '.49999999999999999998 0 0', '7f0000'])]
+    #[TestWith(['hsl(120 100% 25%)', '0 .5 0', '008000'])]
+    #[TestWith(['hsl(240 100% 25.000000000000000001%)', '0 0 .50000000000000000002', '000080'])]
+    #[TestWith(['hsl(0 100% 74.999999999999999999%)', '1 .49999999999999999998 .49999999999999999998', 'ff7f7f'])]
+    #[TestWith(['hsl(0 99.999999999999999999% 25%)', '.4999999999999999999975 0 0', '7f0000'])]
+    #[TestWith(['hsl(29.999999999999999999 100% 50%)', '1 .49999999999999999998 0', 'ff7f00'])]
+    #[TestWith(['hsl(30 100% 50%)', '1 .5 0', 'ff8000'])]
+    public function testHslAndSrgbRoundAtTheSameBoundary(string $hsl, string $srgb, string $hex): void
+    {
+        self::assertSame($hex, Color::parse('color(srgb '.$srgb.')'));
+        self::assertSame($hex, Color::parse($hsl));
+    }
+
+    #[TestWith(['.499999999999999999 1.00001 .2', '7fff33'])]
+    #[TestWith(['-0.00001 49.999999999999999999% .5', '007f80'])]
+    #[TestWith(['1.00001 none 499999999999999999e-18', 'ff007f'])]
+    public function testClippingPreservesThePrecisionOfOtherChannels(string $channels, string $hex): void
+    {
+        self::assertSame($hex, Color::parse('color(srgb '.$channels.')'));
+    }
+
+    public function testAnExtremeNegativeExponentKeepsTheHueNearZero(): void
+    {
+        $exponent = str_repeat('9', 1000);
+        self::assertSame('800000', Color::parse("hsl(180e-$exponent 100 25)"));
+        self::assertSame('800000', Color::parse("hsl(180e-{$exponent}grad 100 25)"));
+    }
+
+    public function testPrecisionSurvivesConversionToPdf(): void
+    {
+        $render = static fn (string $a, string $b, string $c) => Pdf::html(
+            '<style>p {color:'.$a.'; background:'.$b.'; border:1px solid '.$c.'}</style><p>Order 17</p>'
+        )->output();
+        self::assertSame(
+            $render('#00ff25', '#7f0000', '#7fff33'),
+            $render(
+                'hsl(1e16rad 100 50)',
+                'hsl(0 100% 24.999999999999999999%)',
+                'color(srgb .499999999999999999 1.00001 .2)',
+            ),
+        );
     }
 
     public function testHslAndSrgbMatchHexInTextBoxesAndPageLabels(): void

@@ -9,10 +9,12 @@ final class SrgbGamut
     private const float JND = 0.02;
     private const float EPSILON = 0.0001;
 
-    public static function map(array $rgb): ?array
+    public static function map(array $rgb, callable $clip): ?string
     {
+        // When clipping alone suffices, reuse the original channel strings
+        // to distinguish exact ties from values just below them.
         if (self::contains($rgb)) {
-            return $rgb;
+            return $clip();
         }
         $linear = array_map(self::linear(...), $rgb);
         if (!array_all($linear, static fn (float $value): bool => is_finite($value))) {
@@ -21,14 +23,14 @@ final class SrgbGamut
 
         [$lightness, $a, $b] = $lab = self::toOklab($linear);
         if ($lightness >= 1) {
-            return [1, 1, 1];
+            return 'ffffff';
         }
         if ($lightness <= 0) {
-            return [0, 0, 0];
+            return '000000';
         }
         $clipped = self::clip($linear);
         if (self::difference($lab, self::toOklab($clipped)) < self::JND) {
-            return array_map(self::encoded(...), $clipped);
+            return $clip();
         }
 
         // Chroma reduction must preserve lightness and hue (CSS Color 4 §14.2.2).
@@ -57,7 +59,9 @@ final class SrgbGamut
             }
         }
 
-        return array_map(self::encoded(...), $clipped);
+        $bytes = array_map(static fn (float $value) => round(self::encoded($value) * 255), $clipped);
+
+        return sprintf('%02x%02x%02x', ...$bytes);
     }
 
     private static function contains(array $rgb): bool
