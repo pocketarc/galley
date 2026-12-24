@@ -35,8 +35,12 @@ final class Declarations
         }
     }
 
-    public static function parse(string $css, bool $page = false, Font $font = Font::Courier): array
-    {
+    public static function parse(
+        string $css,
+        bool $page = false,
+        Font $font = Font::Courier,
+        array $strings = [],
+    ): array {
         $declarations = [];
         foreach (self::split($css) as $declaration => [$name, $value, $important]) {
             if ($name !== 'page' && !str_starts_with($name, 'counter-')) {
@@ -56,6 +60,8 @@ final class Declarations
                 if ($page && $properties !== []) {
                     continue;
                 }
+            } elseif (!$page && $name === 'bookmark-label') {
+                $properties = self::bookmarkLabel($value, $strings);
             } elseif ($name === 'border' || str_starts_with($name, 'border-')) {
                 $properties = self::borderOrOutline($name, $value, viewport: !$page);
             } elseif ($name === 'color' || $name === 'background' || $name === 'background-color') {
@@ -186,6 +192,20 @@ final class Declarations
         return $declarations;
     }
 
+    private static function bookmarkLabel(string $value, array $strings): array
+    {
+        if (preg_match('/\Acontent\(\s*(?:text\s*)?\)\z/', $value)) {
+            return ['bookmark-label' => null];
+        }
+        if (preg_match('/\A\x1f(\d+)\x1f\z/', $value, $token) && isset($strings[$token[1]])) {
+            $label = str_replace(["\t", "\r", "\n", "\f"], ' ', $strings[$token[1]]);
+
+            return ['bookmark-label' => $label];
+        }
+
+        return [];
+    }
+
     public static function isPageName(string $value): bool
     {
         return preg_match('/\A(?:--|-?[a-zA-Z_])[a-zA-Z0-9_-]*\z/', $value) === 1
@@ -225,6 +245,17 @@ final class Declarations
 
             return $break === null || ($name === 'break-inside' && $break === PageBreak::Forced)
                 ? [] : [$name => $break];
+        }
+        if ($name === 'bookmark-level') {
+            if ($value === 'none') {
+                return [$name => null];
+            }
+
+            return preg_match('/\A\+?\d+\z/', $value) && $value > 0 && $value <= 2147483647
+                ? [$name => intval($value)] : [];
+        }
+        if ($name === 'bookmark-state') {
+            return in_array($value, ['open', 'closed'], true) ? [$name => $value] : [];
         }
         if ($name === 'text-transform') {
             $transform = TextTransform::tryFrom($value);

@@ -9,6 +9,7 @@ use Dom\HTMLDocument;
 use InvalidArgumentException;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Markup;
+use PocketArc\Galley\Html\TextRole;
 use PocketArc\Galley\Paper;
 use SplObjectStorage;
 
@@ -61,8 +62,10 @@ final class Stylesheet
         $this->mayHavePageBorder = $defaults->hasBorder() || array_any($this->pageRules, static fn (array $rules) =>
             array_any($rules, static fn (array $style) => ($style['border-style'][1] ?? null) === 'solid'));
         foreach ($document->querySelectorAll('[style]') as $element) {
-            $css = Tokenizer::prepare($element->getAttribute('style') ?? '');
-            $this->apply($element, Declarations::parse($css, font: $font), [1, 0, 0, 0]);
+            $strings = [];
+            $css = Tokenizer::prepare($element->getAttribute('style') ?? '', $strings);
+            $declarations = Declarations::parse(str_replace("\v", ' ', $css), font: $font, strings: $strings);
+            $this->apply($element, $declarations, [1, 0, 0, 0]);
         }
         $root = $document->documentElement;
         $style = $root === null ? [] : ($this->styles[$root] ?? []);
@@ -495,7 +498,7 @@ final class Stylesheet
             }
             $offset += strlen($block[0]);
 
-            $declarations = Declarations::parse($block[1], font: $this->font);
+            $declarations = Declarations::parse($block[1], font: $this->font, strings: $strings);
             $selectors = substr($source, $start, strlen($rule[1]));
             foreach (Selector::listFromTokens($selectors, $strings) as $selector) {
                 foreach ($selector->elements($document) as $element) {
@@ -586,6 +589,7 @@ final class Stylesheet
             $supported = match ($property) {
                 'display' => $display !== null && ($value === 'none' || $value === $display),
                 'writing-mode', 'direction', 'white-space-collapse', 'text-transform' => $display !== null,
+                'bookmark-level', 'bookmark-label', 'bookmark-state' => TextRole::tryFrom($tag) !== null,
                 'page', 'color', 'text-align-all', 'text-align-last', 'text-justify' => $display === 'block',
                 'print-color-adjust', 'font-size', 'line-height' => $tag === 'html',
                 default => $display === 'block' && $tag !== 'html',

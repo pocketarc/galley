@@ -10,6 +10,8 @@ Use `<h1>` through `<h6>` for headings. Galley records each heading's level in t
 
 Galley adds a PDF bookmark for each HTML heading with visible text. For example, `<h1>Orders</h1><h2>Returns</h2>` puts Returns under Orders in the bookmarks panel. Select a bookmark to jump to the heading's first line, even if the heading spans multiple pages. If you use CSS to change how a heading is capitalized in print, the bookmark label keeps the original capitalization.
 
+Use CSS to control PDF bookmarks for headings and paragraphs without changing the printed page or PDF structure tags. With `h2 { bookmark-state: closed }`, bookmarks for level 2 headings start collapsed when you open the PDF. Expand a bookmark in the bookmarks panel to see its children. Set `bookmark-level: none` to omit a bookmark. Use `p.total { bookmark-level: 2; bookmark-label: "Total" }` to add a level 2 bookmark labeled "Total" for each paragraph with the `total` class.
+
 Set the paper size with an `@page` rule in a `<style>` element. You can set the page margins and padding in the same rule. To control text wrapping, spacing and page breaks, put the CSS in the `<style>` element or in a block's `style` attribute.
 
 Use `white-space: pre-line` to print a mailing address with the line breaks from your HTML. Galley collapses each run of spaces and tabs to a single space and wraps long lines to fit. To treat line breaks inside a nested `<span>` as spaces, set `white-space: normal` on that span.
