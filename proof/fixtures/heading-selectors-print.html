@@ -1,0 +1,14 @@
+<!doctype html>
+<link rel="match" href="heading-selectors-ref.html">
+<style>
+  @page { size: 200px 120px; margin: 10px; }
+  :heading { color: navy; }
+  :heading(2, 3) { padding-left: 12px; }
+  :heading(2, 3) + p { color: green; padding-left: 24px; }
+  :heading(2).next { break-before: page; }
+</style>
+<h1>Orders</h1>
+<h3>North</h3>
+<p>12 books</p>
+<h2 class="next" style="bookmark-level: 4">South</h2>
+<p>7 books</p>
