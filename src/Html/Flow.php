@@ -13,10 +13,12 @@ use IteratorAggregate;
 use PocketArc\Galley\Css\PageBreak;
 use PocketArc\Galley\Css\Stylesheet;
 use PocketArc\Galley\Css\TextAlign;
+use PocketArc\Galley\Font;
 use PocketArc\Galley\Paper;
 
 final readonly class Flow implements IteratorAggregate
 {
+    public Font $font;
     public int $fontSizePx;
     public int $lineHeightPx;
 
@@ -30,11 +32,12 @@ final readonly class Flow implements IteratorAggregate
         public ?string $background,
         private bool $ignoreAvoidance = false,
     ) {
+        $this->font = $styles->font;
         $this->fontSizePx = $styles->fontSizePx;
         $this->lineHeightPx = $styles->lineHeightPx;
     }
 
-    public static function read(string $html, Paper $paper): self
+    public static function read(string $html, Paper $paper, Font $font = Font::Courier): self
     {
         Markup::validate($html);
         $document = HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8');
@@ -44,7 +47,7 @@ final readonly class Flow implements IteratorAggregate
             }
         }
 
-        $styles = new Stylesheet($document, $paper);
+        $styles = new Stylesheet($document, $paper, $font);
         $root = $document->documentElement;
         $visibleRoot = $root !== null && !$styles->hidesSubtree($root);
         $rootName = $visibleRoot ? ($styles->pageName($root) ?? '') : '';

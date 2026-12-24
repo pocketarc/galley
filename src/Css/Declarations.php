@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Css;
 
 use InvalidArgumentException;
+use PocketArc\Galley\Font;
 
 final class Declarations
 {
@@ -29,7 +30,7 @@ final class Declarations
         }
     }
 
-    public static function parse(string $css, bool $page = false): array
+    public static function parse(string $css, bool $page = false, Font $font = Font::Courier): array
     {
         $declarations = [];
         foreach (self::split($css) as $declaration => [$name, $value, $important]) {
@@ -40,7 +41,7 @@ final class Declarations
                 $color = Color::parse($value);
                 $properties = $color === null ? [] : [$name => $color];
             } else {
-                $properties = $page ? self::page($name, $value) : self::element($name, $value);
+                $properties = $page ? self::page($name, $value) : self::element($name, $value, $font);
             }
             if ($properties === []) {
                 throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}.");
@@ -174,7 +175,7 @@ final class Declarations
             && !in_array(strtolower($value), ['initial', 'inherit', 'unset', 'revert', 'revert-layer', 'default'], true);
     }
 
-    private static function element(string $name, string $value): array
+    private static function element(string $name, string $value, Font $font): array
     {
         if ($name === 'display') {
             return match (preg_replace('/\s+/', ' ', $value)) {
@@ -215,7 +216,8 @@ final class Declarations
             return [$name => $value];
         }
         if ($name === 'font-size') {
-            $size = Length::parse($value, percentage: true)?->resolve(percentOf: Length::INITIAL_FONT_SIZE);
+            $size = Length::parse($value, percentage: true)
+                ?->resolve(percentOf: Length::INITIAL_FONT_SIZE, font: $font);
 
             return $size === null || $size === 0 ? [] : [$name => $size];
         }

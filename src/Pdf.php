@@ -15,9 +15,9 @@ final readonly class Pdf
 
     public static function html(string $html, Paper $paper = new Paper(), Font $font = Font::Courier): self
     {
-        $flow = Flow::read($html, $paper);
+        $flow = Flow::read($html, $paper, $font);
         try {
-            return self::render($flow, $font);
+            return self::render($flow);
         } catch (PageLimitExceeded $limit) {
             // The number of extra sheets from automatic breaks is known only after layout.
             $relaxed = $flow->withoutAvoidance();
@@ -25,7 +25,7 @@ final readonly class Pdf
                 throw $limit;
             }
             try {
-                return self::render($relaxed, $font);
+                return self::render($relaxed);
             } catch (InvalidArgumentException) {
                 // A layout retry can move the start of a named section to the opposite side of the sheet.
                 throw $limit;
@@ -33,9 +33,9 @@ final readonly class Pdf
         }
     }
 
-    private static function render(Flow $flow, Font $font): self
+    private static function render(Flow $flow): self
     {
-        [$bytes, $papers] = PdfWriter::write(TextLayout::sheets($flow, $font), $flow, $font);
+        [$bytes, $papers] = PdfWriter::write(TextLayout::sheets($flow), $flow);
 
         return new self($bytes, $flow->paper, $papers);
     }

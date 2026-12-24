@@ -7,6 +7,7 @@ namespace PocketArc\Galley\Css;
 use Dom\Element;
 use Dom\HTMLDocument;
 use InvalidArgumentException;
+use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Markup;
 use PocketArc\Galley\Paper;
 use SplObjectStorage;
@@ -43,17 +44,20 @@ final class Stylesheet
     private SplObjectStorage $styles;
     private bool $mayHideElements;
 
-    public function __construct(private readonly HTMLDocument $document, private readonly Paper $defaults)
-    {
+    public function __construct(
+        private readonly HTMLDocument $document,
+        private readonly Paper $defaults,
+        public readonly Font $font = Font::Courier,
+    ) {
         $this->mayHideElements = $document->querySelector('[hidden]') !== null;
         $this->styles = new SplObjectStorage();
         foreach ($document->querySelectorAll('style') as $style) {
             $media = Tokenizer::prepare($style->getAttribute('media') ?? '');
-            $this->read($document, $style->textContent, MediaMatch::evaluate($media, $defaults));
+            $this->read($document, $style->textContent, MediaMatch::evaluate($media, $defaults, $font));
         }
         foreach ($document->querySelectorAll('[style]') as $element) {
             $css = Tokenizer::prepare($element->getAttribute('style') ?? '');
-            $this->apply($element, Declarations::parse($css), [1, 0, 0, 0]);
+            $this->apply($element, Declarations::parse($css, font: $font), [1, 0, 0, 0]);
         }
         $root = $document->documentElement;
         $style = $root === null ? [] : ($this->styles[$root] ?? []);
@@ -64,6 +68,7 @@ final class Stylesheet
             $this->fontSizePx,
             percentOf: $this->fontSizePx,
             lineHeightPx: Length::normalLineHeight(Length::INITIAL_FONT_SIZE),
+            font: $font,
         ) ?? Length::normalLineHeight($this->fontSizePx);
         $this->rootColor = Color::resolve($style['color'][1] ?? null, Color::BLACK);
         $this->rootTextAlign = $style['text-align'][1] ?? TextAlign::Left;
@@ -266,7 +271,7 @@ final class Stylesheet
 
     private function pixels(?Length $length, ?int $percentOf = null, ?Paper $paper = null): ?int
     {
-        return $length?->resolve($this->fontSizePx, $percentOf, $paper, $this->lineHeightPx);
+        return $length?->resolve($this->fontSizePx, $percentOf, $paper, $this->lineHeightPx, $this->font);
     }
 
     private function resolvePaper(array $rules): Paper
@@ -365,7 +370,8 @@ final class Stylesheet
             $prelude = trim($rule[1]);
             if (preg_match('/\A@media(?=\s|\(|\z)/i', $prelude)) {
                 $parents[] = $media;
-                $media = MediaMatch::evaluate(trim(substr($prelude, 6)), $this->defaults)->within($media);
+                $query = MediaMatch::evaluate(trim(substr($prelude, 6)), $this->defaults, $this->font);
+                $media = $query->within($media);
                 continue;
             }
 
@@ -379,7 +385,7 @@ final class Stylesheet
             }
             $offset += strlen($block[0]);
 
-            $declarations = Declarations::parse($block[1]);
+            $declarations = Declarations::parse($block[1], font: $this->font);
             $selectors = substr($source, $start, strlen($rule[1]));
             foreach (Selector::listFromTokens($selectors, $strings) as $selector) {
                 foreach ($selector->elements($document) as $element) {

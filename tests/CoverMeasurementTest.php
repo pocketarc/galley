@@ -31,12 +31,12 @@ final class CoverMeasurementTest extends TestCase
         $html = '<style>html { font-size:5px } @page { size:'.$width.'px 7px; margin:0 }'
             .'@page :first { size:4px '.$height.'px } @page N:left { height:14px }</style>'
             .str_repeat('Z', $fullLines * $lines + 2).$ending.'<div style="page:N;height:14px">X</div>';
-        $flow = Flow::read($html, new Paper());
+        $flow = Flow::read($html, new Paper(), $font);
         $document = (new ReflectionProperty($flow, 'document'))->getValue($flow);
         $document->registerNodeClass(Text::class, CountedLayoutText::class);
         CountedLayoutText::$released = 0;
 
-        $pages = iterator_to_array(TextLayout::pages($flow, $font));
+        $pages = iterator_to_array(TextLayout::pages($flow));
 
         self::assertSame([['Z'], ...array_fill(0, $fullLines, [str_repeat('Z', $lines)]), ['Z'], ['X']],
             array_map(static fn (array $items) => array_column($items, 'text'), $pages));

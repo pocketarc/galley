@@ -9,7 +9,6 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Css\PageBreak;
-use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\PageCapacity;
 use PocketArc\Galley\Layout\Row;
@@ -91,7 +90,7 @@ final class PageCapacityTest extends TestCase
             .'A<div style="page:N">'.$text.'</div><div style="page:Last">B</div>', new Paper());
         $type = new ReflectionClass(TextLayout::class);
         $layout = $type->newInstanceWithoutConstructor();
-        $type->getConstructor()->invoke($layout, Font::Courier, $flow);
+        $type->getConstructor()->invoke($layout, $flow);
         $sections = $type->getMethod('sections')->invoke($layout, 0);
         $sections->next();
         self::assertSame(SectionFailure::Width, $sections->current()([]));

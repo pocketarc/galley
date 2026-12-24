@@ -8,19 +8,10 @@ use Generator;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Font;
+use PocketArc\Galley\GlyphWidths;
 
 final readonly class LineBreaker
 {
-    private const int COURIER_ADVANCE = 600;
-    private const array TIMES_ROMAN_WINANSI_ADVANCES = [
-        32 => 250, 333, 408, 500, 500, 833, 778, 180, 333, 333, 500, 564, 250, 333, 250, 278,
-        48 => 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 278, 278, 564, 564, 564, 444,
-        64 => 921, 722, 667, 667, 722, 611, 556, 722, 722, 333, 389, 722, 611, 889, 722, 722,
-        80 => 556, 722, 667, 556, 611, 722, 722, 944, 722, 722, 611, 333, 278, 333, 469, 500,
-        96 => 333, 444, 500, 444, 500, 444, 333, 500, 500, 278, 278, 500, 278, 778, 500, 500,
-        112 => 500, 500, 333, 389, 278, 500, 500, 722, 500, 500, 444, 480, 200, 480, 541,
-    ];
-
     public int $lineHeight;
     public int $baseline;
 
@@ -39,11 +30,11 @@ final readonly class LineBreaker
         if ($this->font === Font::Courier) {
             $length = strlen($text);
 
-            return $length > intdiv($maxAdvance, self::COURIER_ADVANCE) ? null : $length * self::COURIER_ADVANCE;
+            return $length > intdiv($maxAdvance, GlyphWidths::COURIER) ? null : $length * GlyphWidths::COURIER;
         }
         $width = 0;
         for ($i = 0; $i < strlen($text); ++$i) {
-            $glyph = self::TIMES_ROMAN_WINANSI_ADVANCES[ord($text[$i])];
+            $glyph = GlyphWidths::TIMES_ROMAN_WINANSI[ord($text[$i])];
             if ($glyph > $maxAdvance - $width) {
                 return null;
             }
@@ -60,7 +51,7 @@ final readonly class LineBreaker
 
     public function maxCharactersPerLine(int $width): int
     {
-        $minimum = $this->font === Font::Courier ? self::COURIER_ADVANCE : min(self::TIMES_ROMAN_WINANSI_ADVANCES);
+        $minimum = $this->font === Font::Courier ? GlyphWidths::COURIER : min(GlyphWidths::TIMES_ROMAN_WINANSI);
 
         return intdiv(max(0, $width) * 1000, $this->sizePx * $minimum);
     }
@@ -69,7 +60,7 @@ final readonly class LineBreaker
     {
         $limit = intdiv($width * 1000, $this->sizePx);
         $lines = match ($this->font) {
-            Font::Courier => self::courierLines($text, intdiv($limit, self::COURIER_ADVANCE)),
+            Font::Courier => self::courierLines($text, intdiv($limit, GlyphWidths::COURIER)),
             Font::TimesRoman => self::proportionalLines($text, $limit),
         };
         $offset = 0;
@@ -102,14 +93,14 @@ final readonly class LineBreaker
                 if ($glyph === ' ' && $partial) {
                     // Greedy wrapping can split only the first word on a line.
                     for ($i = $end; $i < strlen($text) && $text[$i] !== ' '; ++$i) {
-                        $free -= $this->advance($text[$i]);
+                        $free -= GlyphWidths::advance($this->font, $text[$i]);
                         if ($free < 0) {
                             break 2;
                         }
                     }
                     $partial = false;
                 }
-                $free -= $this->advance($glyph);
+                $free -= GlyphWidths::advance($this->font, $glyph);
                 if ($free < 0) {
                     break;
                 }
@@ -126,11 +117,6 @@ final readonly class LineBreaker
         }
     }
 
-    private function advance(string $glyph): int
-    {
-        return $this->font === Font::Courier ? self::COURIER_ADVANCE : self::TIMES_ROMAN_WINANSI_ADVANCES[ord($glyph)];
-    }
-
     private static function courierLines(string $text, int $columns): Generator
     {
         if ($columns < 1) {
@@ -141,10 +127,10 @@ final readonly class LineBreaker
             $chunk = substr($text, $start, $columns + 1);
             $end = strpos(wordwrap($chunk, $columns, "\n", true), "\n");
             if ($end === false) {
-                yield [$chunk, strlen($chunk) * self::COURIER_ADVANCE];
+                yield [$chunk, strlen($chunk) * GlyphWidths::COURIER];
                 return;
             }
-            yield [substr($chunk, 0, $end), $end * self::COURIER_ADVANCE];
+            yield [substr($chunk, 0, $end), $end * GlyphWidths::COURIER];
             $start += $end;
             if ($text[$start] === ' ' || $text[$start] === "\n") {
                 ++$start;
@@ -164,7 +150,7 @@ final readonly class LineBreaker
                     $space = $end;
                     $beforeSpace = $used;
                 }
-                $advance = self::TIMES_ROMAN_WINANSI_ADVANCES[ord($text[$end])];
+                $advance = GlyphWidths::TIMES_ROMAN_WINANSI[ord($text[$end])];
                 if ($used + $advance > $limit) {
                     if ($end === $start) {
                         throw new InvalidArgumentException('The next glyph is wider than the block.');

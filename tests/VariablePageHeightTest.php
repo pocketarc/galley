@@ -66,7 +66,7 @@ final class VariablePageHeightTest extends PaginationTestCase
             .'A<div style="break-inside:avoid">B<div style="break-inside:avoid;break-after:avoid">'
             .$line.' '.$line.' '.$line.'</div><div style="height:1px"></div></div>';
 
-        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper()), Font::TimesRoman));
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper(), Font::TimesRoman)));
 
         self::assertSame([['A', 'B'], [$line, $line, $line]],
             array_map(static fn (array $page) => array_column($page, 'text'), $pages));

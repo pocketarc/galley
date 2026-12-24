@@ -66,7 +66,7 @@ final class RootLineHeightTest extends PaginationTestCase
         foreach (Font::cases() as $font) {
             $pdf = Pdf::html($html, font: $font);
             self::assertEquals([$paper, $paper], $pdf->papers);
-            $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper()), $font));
+            $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper(), $font)));
             self::assertSame([
                 [['Books', 24, 52], ['Paper', 24, 76], ['Ink', 24, 100], ['Pens', 24, 124], ['Stamps', 24, 148]],
                 [['Envelopes', 24, 52]],
