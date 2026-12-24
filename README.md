@@ -14,9 +14,13 @@ Galley lays out text from left to right, so `start` means `left` and `end` means
 
 You can set the background color of `body`, `p` and `div`. On `p` and `div`, you can also set the color of solid borders.
 
-Use any of the 148 [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors) or a three- or six-digit hex value. Four- and eight-digit hex values also work if the alpha channel is fully opaque. For example, `rebeccapurple`, `#639`, `#639f`, `#663399` and `#663399ff` all give the same purple.
+Galley supports all 148 [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), hex values, `rgb()` and `rgba()`. Use three or six hex digits, or four or eight digits if the alpha channel is fully opaque.
 
-Text is black by default. Set `color` on `html` to change the text color for the whole document, including headers and footers. Use a named color such as `navy` or an opaque hex value such as `#000080`.
+Both `rgb()` and `rgba()` accept spaces or commas between channels. With spaces, you can mix numbers and percentages, as in `rgb(0 50% 0 / 1)`. With commas, use three numbers or three percentages. In either syntax, omit the alpha channel or set it to `1` or `100%` for full opacity.
+
+For example, `rebeccapurple`, `#639`, `#639f`, `#663399`, `#663399ff`, `rgb(102 51 153)`, `rgb(102, 51, 153)` and `rgba(40%, 20%, 60%, 100%)` all specify the same shade of purple.
+
+Text is black by default. Set `color` on `html` to change the text color throughout the document, including headers and footers.
 
 The `body` element inherits its text color from `html`. Nested blocks inherit their text color from their parent. To change only the body text, set `color` on `body`.
 
@@ -105,7 +109,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof runs 59 visual comparisons. In 43 of them, both the input and the reference come unchanged from the Web Platform Tests (WPT) suite. Proof uses its default print settings for the 37 [CSS Page tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page).
+Proof runs 75 visual comparisons. For 59 of them, both the input and the reference come unchanged from the Web Platform Tests (WPT) suite. These include 37 [CSS Page tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page), 21 CSS Color tests and one CSS Text test. Proof uses its default print settings for the CSS Page tests.
 
 - 15 cover named pages.
 - 5 cover pagination.
@@ -114,11 +118,11 @@ Proof runs 59 visual comparisons. In 43 of them, both the input and the referenc
 - 4 check how the root font size affects page margins.
 - 1 covers print media queries.
 
-The five [CSS Color tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) check `rebeccapurple` and the four hex formats against six-digit hex references. For these tests only, Proof uses 5-by-4-inch sheets so that the instructions and the colored square fit on one page.
+In the 21 [CSS Color tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color), Proof checks that `rebeccapurple`, all four hex formats and both RGB functions render the same colors as their six-digit hex equivalents. Proof uses 5-by-4-inch sheets only for these tests so the instructions and the colored square fit on one page.
 
 The [CSS Text test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align/text-align-006.html) checks that `text-align: start` places "Filler Text" at the left edge of a blue box.
 
-The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`. Proof compares seven other WPT inputs and nine local inputs against local references.
+The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`. Proof compares seven other WPT inputs with local references. The remaining nine comparisons use local inputs and references.
 
 Proof compares five original [page counter inputs](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes) against local references. The upstream references use CSS Grid, which Galley does not support. The local references use fixed-height blocks and literal page numbers.
 

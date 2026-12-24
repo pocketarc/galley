@@ -73,6 +73,11 @@ final class ColorTest extends TestCase
             'hex-004' => $halves($dark),
             'hex-003-ref' => [$dark." rg\n36.00 93.00 144.00 144.00 re f"],
         ];
+        foreach (['rgb', 'rgba'] as $function) {
+            for ($number = 1; $number <= 8; ++$number) {
+                $cases[$function.'-00'.$number] = $halves($green);
+            }
+        }
         $sheet = new Paper(480, 384, 48);
         foreach ($cases as $file => $rectangles) {
             $html = file_get_contents(self::WPT.$file.'.html');
@@ -100,7 +105,7 @@ final class ColorTest extends TestCase
     public static function invalidDeclarations(): iterable
     {
         foreach (['#12', '#xyz', '#1230', '#123e', '#12345', '#123456f', '#123456fe', '#123456fff',
-            '123456', 'light blue', 'notacolor', 'transparent', 'current-color', 'rgb(0, 0, 0)'] as $value) {
+            '123456', 'light blue', 'notacolor', 'transparent', 'current-color', 'rgb(0, 0)'] as $value) {
             yield ['color: '.$value];
             yield ['background-color: '.$value];
             yield ['border: solid 2px '.$value];

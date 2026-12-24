@@ -73,6 +73,9 @@ final class Color
         if ($value === self::CURRENT) {
             return self::CURRENT;
         }
+        if (preg_match('/\Argba?\(([^()]*+)\)\z/', $value, $function)) {
+            return self::rgb($function[1]);
+        }
         if (!str_starts_with($value, '#')) {
             return self::NAMED[$value] ?? null;
         }
@@ -87,5 +90,81 @@ final class Color
         }
 
         return null;
+    }
+
+    private static function rgb(string $arguments): ?string
+    {
+        $trim = static fn (string $part): string => trim($part, " \t\r\n\f");
+        $legacy = str_contains($arguments, ',');
+        if ($legacy) {
+            $channels = array_map($trim, explode(',', $arguments, 5));
+            $alpha = count($channels) === 4 ? array_pop($channels) : null;
+        } else {
+            $parts = explode('/', $arguments, 2);
+            $channels = preg_split('/[ \t\r\n\f]+/', $parts[0], 4, PREG_SPLIT_NO_EMPTY);
+            $alpha = isset($parts[1]) ? $trim($parts[1]) : null;
+        }
+        if (count($channels) !== 3 || ($alpha !== null && self::component($alpha, alpha: true) !== 255)) {
+            return null;
+        }
+
+        $hex = '';
+        foreach ($channels as $channel) {
+            if ($legacy && str_ends_with($channel, '%') !== str_ends_with($channels[0], '%')) {
+                return null;
+            }
+            $byte = !$legacy && $channel === 'none' ? 0 : self::component($channel);
+            if ($byte === null) {
+                return null;
+            }
+            $hex .= sprintf('%02x', $byte);
+        }
+
+        return $hex;
+    }
+
+    private static function component(string $value, bool $alpha = false): ?int
+    {
+        if (!preg_match('/\A([+-]?)(\d*+)(?:\.(\d++))?(?:e([+-]?\d++))?(%?)\z/', $value, $number)) {
+            return null;
+        }
+        [, $sign, $whole, $fraction, $exponent, $unit] = $number;
+        if ($whole === '' && $fraction === '') {
+            return null;
+        }
+
+        // Floating-point rounding can make a fractional alpha equal to 1 or shift a color channel by one.
+        $digits = ltrim($whole.$fraction, '0');
+        if ($sign === '-' || $digits === '') {
+            return 0;
+        }
+        // In PHP 8.4 through 8.6, intval() returns 0 for an exponent of 309 nines.
+        if (strlen(ltrim($exponent, '+-0')) > strlen(strval(PHP_INT_MAX))) {
+            return str_starts_with($exponent, '-') ? 0 : 255;
+        }
+        $point = strlen($digits) - strlen($fraction) + intval($exponent);
+        if ($alpha) {
+            return $point > ($unit === '%' ? 2 : 0) ? 255 : null;
+        }
+        if ($point < 0) {
+            return 0;
+        }
+        if ($point > ($unit === '%' ? 2 : 3)) {
+            return 255;
+        }
+
+        $digits = str_pad($digits, $point, '0');
+        $integer = intval(substr($digits, 0, $point));
+        if ($unit !== '%') {
+            return min(255, $integer + (($digits[$point] ?? '0') >= '5' ? 1 : 0));
+        }
+
+        // Only a carry from the fractional digits can affect rounding after division by 100.
+        $carry = 0;
+        for ($i = strlen($digits) - 1; $i >= $point; --$i) {
+            $carry = intdiv($carry + 255 * intval($digits[$i]), 10);
+        }
+
+        return intdiv($integer * 255 + $carry + 50, 100);
     }
 }
