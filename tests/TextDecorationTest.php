@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\Rectangle;
 use PocketArc\Galley\Layout\TextLayout;
@@ -26,7 +27,7 @@ final class TextDecorationTest extends TestCase
                 preg_match_all('/test_'.$kind.'_value\("'.$name.'", "([^"]+)"/', $html, $cases);
                 self::assertCount($count, $cases[1]);
                 foreach ($cases[1] as $value) {
-                    $supported = $kind === 'valid' && !preg_match('/-error|from-font|\d(?:px|em)|double|dotted|dashed/', $value);
+                    $supported = $kind === 'valid' && !preg_match('/-error|double|dotted|dashed/', $value);
                     yield $name.' '.$value => [$name, $value, $supported];
                 }
             }
@@ -43,9 +44,20 @@ final class TextDecorationTest extends TestCase
         $expected = array_intersect(['underline', 'overline', 'line-through'], explode(' ', $value));
         $decorations = $line->decorations();
         self::assertEqualsCanonicalizing(array_values($expected), array_keys($decorations));
+        $color = match (true) {
+            str_contains($value, 'red') => 'ff0000',
+            str_contains($value, 'green') => '008000',
+            default => '000000',
+        };
+        $thickness = match ($value) {
+            'line-through 20px' => 20,
+            'overline 3em' => 48,
+            default => 0.8,
+        };
         foreach ($decorations as $rectangles) {
             self::assertCount(1, $rectangles);
-            self::assertSame(str_contains($value, 'red') ? 'ff0000' : '000000', $rectangles[0]->color);
+            self::assertSame($color, $rectangles[0]->color);
+            self::assertSame($thickness, $rectangles[0]->heightPx);
         }
     }
 
@@ -115,7 +127,10 @@ final class TextDecorationTest extends TestCase
             .'<span style="color:green; text-decoration:inherit">B</span>C</p>'
             .'<p style="text-decoration-color:red"><u style="text-decoration-color:inherit">D</u></p>';
         [[$first, $second]] = $this->pages($html);
-        self::assertSame(['000080', '008000', '000080'], array_column($first->decorations()['underline'], 'color'));
+        $lines = $first->decorations()['underline'];
+        self::assertSame(['000080', '008000'], array_column($lines, 'color'));
+        self::assertEqualsWithDelta(28.8, $lines[0]->widthPx, 0.001);
+        self::assertEqualsWithDelta(9.6, $lines[1]->widthPx, 0.001);
         self::assertSame('ff0000', $second->decorations()['underline'][0]->color);
     }
 
@@ -178,7 +193,13 @@ final class TextDecorationTest extends TestCase
     #[TestWith(['text-decoration-line:solid'])]
     #[TestWith(['text-decoration-color:underline'])]
     #[TestWith(['text-decoration-style:double'])]
-    #[TestWith(['text-decoration-thickness:1px'])]
+    #[TestWith(['text-decoration-thickness:1px 2px'])]
+    #[TestWith(['text-decoration-thickness:-2px'])]
+    #[TestWith(['text-decoration:underline 2px auto'])]
+    #[TestWith(['text-decoration:from-font 4%'])]
+    #[TestWith(['text-underline-offset:from-font'])]
+    #[TestWith(['text-underline-offset:1px 2px'])]
+    #[TestWith(['text-underline-offset:--1em'])]
     #[TestWith(['text-decoration-unknown:initial'])]
     public function testUnsupportedDeclarationsFailEvenInScreenRules(string $css): void
     {
@@ -192,6 +213,102 @@ final class TextDecorationTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
         Pdf::html('<style>'.$css.'</style>');
+    }
+
+    public function testInheritedPercentageMetricsScaleWithEachParagraph(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/decoration-metrics-print.html');
+        self::assertIsString($html);
+        $pages = $this->pages($html);
+        self::assertCount(1, $pages);
+        self::assertSame(['FARE', 'PASS'], array_column($pages[0], 'text'));
+        self::assertSame([21, 57], array_column($pages[0], 'baselinePx'));
+        self::assertEquals([new Rectangle('000080', 12, 25, 48, 2)], $pages[0][0]->decorations()['underline']);
+        self::assertEquals([new Rectangle('000080', 12, 63, 72, 3)], $pages[0][1]->decorations()['underline']);
+    }
+
+    #[TestWith(['0.1em', '0.2em', 2, 4])]
+    #[TestWith(['10%', '20%', 3, 6])]
+    #[TestWith(['+10%', '-20%', 3, -6])]
+    #[TestWith(['0', '0', 1, 0])]
+    #[TestWith(['2px', '-.25rem', 2, -4])]
+    #[TestWith(['1.5pt', '+3pt', 2, 4])]
+    #[TestWith(['2vw', '5vh', 2, 5])]
+    #[TestWith(['0.1lh', '0.2lh', 2, 4])]
+    public function testExplicitThicknessAndImplicitOffsetInheritance(
+        string $thickness,
+        string $offset,
+        int $height,
+        int $shift,
+    ): void {
+        $html = '<style>@page {size:100px; margin:0} section {font:20px/20px Courier;'
+            .'text-decoration-thickness:'.$thickness.'; text-underline-offset:'.$offset.'}'
+            .'p {font-size:30px; text-decoration-line:underline; text-decoration-thickness:inherit}</style>'
+            .'<section><p>AB</p></section>';
+        [[$line]] = $this->pages($html);
+        self::assertEquals([new Rectangle('000000', 0, $line->baselinePx + $shift, 36, $height)],
+            $line->decorations()['underline']);
+    }
+
+    public function testAutomaticMetricsFollowThePrintedFontSizeForAllBuiltInFaces(): void
+    {
+        foreach (Font::cases() as $font) {
+            $html = '<html style="text-decoration:from-font underline"><p style="font-size:40px">A</p>';
+            [[$line]] = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper(), $font)));
+            [$underline] = $line->decorations()['underline'];
+            self::assertEquals(2, $underline->heightPx);
+            self::assertEquals(4, $underline->topPx - $line->baselinePx);
+            self::assertSame(Pdf::html(str_replace('from-font', 'auto', $html), font: $font)->output(),
+                Pdf::html($html, font: $font)->output());
+        }
+    }
+
+    public function testShorthandResetsThicknessButPreservesTheSeparateOffset(): void
+    {
+        $html = '<style>body {font:20px/25px Courier; text-underline-offset:7px}'
+            .'p {text-decoration-thickness:5px; text-decoration:underline}'
+            .'p + p {text-underline-offset:initial; text-decoration-thickness:3px}'
+            .'p:last-child {text-underline-offset:unset; text-decoration-thickness:unset}</style>'
+            .'<p>A</p><p>B</p><p>C</p>';
+        [[$first, $second, $third]] = $this->pages($html);
+        self::assertEquals([new Rectangle('000000', 48, 73, 12, 1)], $first->decorations()['underline']);
+        self::assertEquals([new Rectangle('000000', 48, 93, 12, 3)], $second->decorations()['underline']);
+        self::assertEquals([new Rectangle('000000', 48, 123, 12, 1)], $third->decorations()['underline']);
+    }
+
+    public function testShortNestedLinePaintsOverTheUnbrokenOuterLine(): void
+    {
+        $html = '<style>p {font:20px/25px Courier; text-decoration:navy underline 4px}'
+            .'u {text-decoration:1px green underline; text-underline-offset:3px}</style><p>A<u>B</u>C</p>';
+        [[$line]] = $this->pages($html);
+        self::assertEquals([
+            new Rectangle('000080', 48, 68, 36, 4),
+            new Rectangle('008000', 60, 69, 12, 1),
+        ], $line->decorations()['underline']);
+        self::assertMatchesRegularExpression('~36.00 738.00 27.00 3.00 re f.*45.00 739.50 9.00 0.75 re f.*BT~s',
+            Pdf::html($html)->output());
+    }
+
+    public function testUnderlineOffsetLeavesOtherLinesInPlace(): void
+    {
+        $html = '<p style="font:20px/25px Courier; text-decoration:4px underline overline line-through;'
+            .'text-underline-offset:-3px">A</p>';
+        [[$line]] = $this->pages($html);
+        $layers = $line->decorations();
+        self::assertEquals([new Rectangle('000000', 48, 63, 12, 4)], $layers['underline']);
+        self::assertEquals([new Rectangle('000000', 48, 47, 12, 4)], $layers['overline']);
+        self::assertEquals([new Rectangle('000000', 48, 58.5, 12, 4)], $layers['line-through']);
+    }
+
+    #[TestWith(['text-underline-offset:1%'])]
+    #[TestWith(['text-underline-offset:-0.5px'])]
+    #[TestWith(['text-decoration-thickness:10%'])]
+    #[TestWith(['text-decoration-thickness:0.1em'])]
+    public function testExplicitMetricsRequireWholePixels(string $css): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('whole number of pixels');
+        Pdf::html('<u style="'.$css.'">A</u>');
     }
 
     private function pages(string $html): array

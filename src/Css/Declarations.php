@@ -148,10 +148,10 @@ final class Declarations
         return $value === 'normal' ? [] : self::signedLength($value, $viewport);
     }
 
-    private static function signedLength(string $value, bool $viewport): ?array
+    private static function signedLength(string $value, bool $viewport, bool $percentage = false): ?array
     {
         $signed = str_starts_with($value, '-') || str_starts_with($value, '+');
-        $length = Length::parse($signed ? substr($value, 1) : $value, viewport: $viewport);
+        $length = Length::parse($signed ? substr($value, 1) : $value, percentage: $percentage, viewport: $viewport);
 
         return $length === null ? null : [$length, str_starts_with($value, '-') ? -1 : 1];
     }
@@ -426,6 +426,15 @@ final class Declarations
 
     private static function element(string $name, string $value): array
     {
+        if ($name === 'text-underline-offset') {
+            $offset = match ($value) {
+                'initial', 'auto' => 'auto',
+                'inherit', 'unset' => 'inherit',
+                default => self::signedLength($value, viewport: true, percentage: true),
+            };
+
+            return $offset === null ? [] : [$name => $offset];
+        }
         if ($name === 'text-decoration' || str_starts_with($name, 'text-decoration-')) {
             return TextDecoration::parse($name, $value);
         }

@@ -256,13 +256,28 @@ The old price has a maroon line through it. The new price has a navy underline. 
 | `text-decoration-line` | `none` or any combination of `underline`, `overline`, `line-through` and `blink`, each at most once. `blink` has no effect in print. | `none` |
 | `text-decoration-color` | One [color](/reference/html/#color) | `currentColor` |
 | `text-decoration-style` | `solid` | `solid` |
-| `text-decoration-thickness` | `auto` | `auto` |
+| `text-decoration-thickness` | `auto`, `from-font`, a nonnegative length or a nonnegative percentage of the font size | `auto` |
 
 The shorthand accepts these four components in any order. Keep the line names together, as in `text-decoration: navy underline overline`. Omitted components return to their initial values. For example, `text-decoration: red` removes the element's own lines. Use `text-decoration-color: red` to change their color alone.
 
 These properties do not inherit by default. `initial` and `unset` restore the initial values. `inherit` copies the parent's computed values. A line that starts on a parent still runs through its children in the parent's decoration color. Setting `text-decoration: none` on a child removes only that child's own lines.
 
-Each line is 1/20 of the block's font size thick. Galley paints underlines and overlines behind the letters and strikethroughs in front. Lines run continuously across the letters and internal spaces. They stop before any space dropped at a line break. Galley rejects decoration properties in `@page` and [margin boxes](/reference/html/#margin-boxes).
+Galley paints underlines and overlines behind the letters and strikethroughs in front. Lines run continuously across the letters and internal spaces. They stop before any space dropped at a line break. Galley rejects decoration properties in `@page` and [margin boxes](/reference/html/#margin-boxes).
+
+### Line thickness and underline offset
+
+With `auto` or `from-font`, the [thickness](https://www.w3.org/TR/css-text-decor-4/#propdef-text-decoration-thickness) is one twentieth of the printed block's font size in all twelve built-in faces. An explicit thickness sets the same width for all lines that start on the element. Galley draws an explicit zero thickness as one CSS pixel.
+
+[`text-underline-offset`](https://www.w3.org/TR/css-text-decor-4/#propdef-text-underline-offset) takes `auto`, a length or a percentage of the font size. The initial value `auto` puts the top edge of the underline one tenth of the font size below the baseline. Zero places it at the baseline. Negative values move it above the baseline. The offset affects only underlines and stays in effect when you set the `text-decoration` shorthand.
+
+```css
+section { font-size: 20px; text-underline-offset: 20% }
+p { font-size: 30px; text-decoration: navy underline 2px }
+```
+
+The paragraph inherits `20%` and draws a two-pixel underline six pixels below its baseline. Changing the section's offset to `0.2em` gives the paragraph a fixed four-pixel offset. In both properties, children inherit lengths as computed distances and percentages as relative values. Thickness requires an explicit `inherit`. Offset inherits by default, including with `unset`. Use `initial` to restore the automatic offset.
+
+Explicit lengths and percentages must resolve to [whole CSS pixels](/reference/html/#lengths). A nested element can add another line with a different thickness, color or position. Where two underlines overlap, Galley paints the child's line on top.
 
 ## Elements and attributes
 

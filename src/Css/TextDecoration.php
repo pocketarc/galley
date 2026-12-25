@@ -16,6 +16,8 @@ final readonly class TextDecoration
     private function __construct(
         private array $lines,
         private string $color,
+        private Length|int|string $thickness,
+        private array|int|string $offset,
         public array $active,
     ) {}
 
@@ -48,12 +50,11 @@ final readonly class TextDecoration
                 $lines[$part] = true;
                 $properties[$property] = $part === 'none' ? [] : array_keys($lines);
             } else {
-                $property = match ($part) {
-                    'solid' => 'text-decoration-style',
-                    'auto' => 'text-decoration-thickness',
-                    default => 'text-decoration-color',
+                [$property, $parsed] = match ($part) {
+                    'solid' => ['text-decoration-style', $part],
+                    'auto', 'from-font' => ['text-decoration-thickness', $part],
+                    default => self::colorOrThickness($part),
                 };
-                $parsed = $property === 'text-decoration-color' ? Color::parse($part) : $part;
                 if ($parsed === null || isset($properties[$property])) {
                     return [];
                 }
@@ -68,31 +69,56 @@ final readonly class TextDecoration
         return $shorthand ? $properties + self::INITIAL : $properties;
     }
 
-    public static function forElement(string $tag, array $style, string $textColor, ?self $parent): ?self
+    private static function colorOrThickness(string $part): array
     {
-        $lines = $style['text-decoration-line'][1] ?? match ($tag) {
+        $color = Color::parse($part);
+        if ($color !== null) {
+            return ['text-decoration-color', $color];
+        }
+        $length = str_starts_with($part, '+') ? substr($part, 1) : $part;
+
+        return ['text-decoration-thickness', Length::parse($length, percentage: true, viewport: true)];
+    }
+
+    public static function forElement(string $tag, array $style, int $size, ?self $parent): ?self
+    {
+        $lines = $style['text-decoration-line'] ?? match ($tag) {
             'u', 'ins' => ['underline'],
             's', 'del' => ['line-through'],
             default => [],
         };
-        $color = $style['text-decoration-color'][1] ?? Color::CURRENT;
+        $color = $style['text-decoration-color'] ?? Color::CURRENT;
+        $thickness = $style['text-decoration-thickness'] ?? 'auto';
+        $offset = $style['text-underline-offset'] ?? 'inherit';
         if ($lines === 'inherit') {
             $lines = $parent->lines ?? [];
         }
         if ($color === 'inherit') {
             $color = $parent->color ?? Color::CURRENT;
         }
+        if ($thickness === 'inherit') {
+            $thickness = $parent->thickness ?? 'auto';
+        }
+        if ($offset === 'inherit') {
+            $offset = $parent->offset ?? 'auto';
+        }
         // Decorations propagate independently of inheritance (CSS Text Decoration Level 3, §2).
         $active = $parent->active ?? [];
-        if ($lines === [] && $color === Color::CURRENT && $active === []) {
+        if ($lines === [] && $color === Color::CURRENT && $thickness === 'auto' && $offset === 'auto' && $active === []) {
             return null;
         }
         foreach ($lines as $line) {
-            if ($line !== 'blink') {
-                $active[$line] = Color::resolve($color, $textColor);
+            if ($line === 'blink') {
+                continue;
             }
+            $width = $thickness instanceof Length ? $thickness->resolve(percentOf: $size) : $thickness;
+            $top = null;
+            if ($line === 'underline' && $offset !== 'auto') {
+                $top = is_array($offset) ? $offset[1] * $offset[0]->resolve(percentOf: $size) : $offset;
+            }
+            $active[] = [$line, Color::resolve($color, $style['color']), $top, is_int($width) ? max(1, $width) : null];
         }
 
-        return new self($lines, $color, $active);
+        return new self($lines, $color, $thickness, $offset, $active);
     }
 }

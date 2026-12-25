@@ -207,9 +207,6 @@ final readonly class Flow implements IteratorAggregate
         ?TextDecoration $decoration = null,
     ): Generator {
         $inline = $parent instanceof Element && Markup::isInlineText($parent->localName);
-        if ($parent instanceof Element) {
-            $decoration = $this->styles->decoration($parent, $color, $decoration);
-        }
         foreach ($parent->childNodes as $node) {
             if ($node instanceof Text) {
                 $text = $node->data;
@@ -241,13 +238,20 @@ final readonly class Flow implements IteratorAggregate
 
             $tag = $node->localName;
             $inlineChild = Markup::isInlineText($tag);
-            if ($inlineChild || $tag === 'body' || Markup::isContentBlock($tag)) {
+            if ($inlineChild || $tag === 'html' || $tag === 'body' || Markup::isContentBlock($tag)) {
                 $style = $this->styles->properties($node, $this->paper, $color, $alignment);
+                if ($tag === 'html') {
+                    yield from $this->children($node, $style['page'] ?? $name, $color, $alignment,
+                        transform: $style['text-transform'] ?? $transform,
+                        decoration: TextDecoration::forElement($tag, $style, $alignment->font->sizePx, null));
+                    continue;
+                }
                 $childAlignment = $alignment->forChild($style);
+                $childDecoration = TextDecoration::forElement($tag, $style, $childAlignment->font->sizePx, $decoration);
                 if ($inlineChild) {
                     yield from $this->children($node, $name, $style['color'], $childAlignment,
                         $this->styles->preservesBreaks($node, $preserveBreaks), $style['text-transform'] ?? $transform,
-                        $this->languages[$node] ?? $inlineLanguage, $decoration);
+                        $this->languages[$node] ?? $inlineLanguage, $childDecoration);
                     continue;
                 }
                 if ($this->ignoreAvoidance) {
@@ -259,16 +263,13 @@ final readonly class Flow implements IteratorAggregate
                 }
                 $children = $this->children($node, $pageName, $style['color'], $childAlignment,
                     $this->styles->preservesBreaks($node, $preserveBreaks), $style['text-transform'] ?? $transform,
-                    decoration: $decoration);
+                    decoration: $childDecoration);
                 yield new Block($style, $children, $pageName, $childAlignment, TextRole::tryFrom($tag) ?? TextRole::P,
                     $this->languages[$node] ?? $inlineLanguage);
             } elseif ($tag === 'br') {
                 yield BreakType::Line;
             } elseif ($tag === 'wbr') {
                 yield BreakType::Opportunity;
-            } elseif ($tag === 'html') {
-                yield from $this->children($node, $this->styles->pageName($node) ?? $name, $color, $alignment,
-                    transform: $this->styles->textTransform($node) ?? $transform);
             } elseif (!Markup::isMetadata($tag)) {
                 throw new InvalidArgumentException("Unsupported HTML element: <{$tag}>.");
             }

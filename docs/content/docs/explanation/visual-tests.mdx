@@ -26,6 +26,8 @@ sources:
   - proof/fixtures/character-width-ref.html
   - proof/fixtures/combinators-print.html
   - proof/fixtures/combinators-ref.html
+  - proof/fixtures/decoration-metrics-print.html
+  - proof/fixtures/decoration-metrics-ref.html
   - proof/fixtures/display-print.html
   - proof/fixtures/display-ref.html
   - proof/fixtures/document-selectors-print.html
@@ -858,7 +860,13 @@ In `text-decoration-print.html`, a heading has a navy [underline and overline](/
 
 Each letter takes 12 pixels in 20-pixel Courier. Five fit across the 60-pixel sheet, so the page break falls between the green letters `E` and `F`. The reference places one paragraph on each sheet. The top and bottom borders of each paragraph draw the two lines independently of the text decoration code. A two-pixel page margin puts the top border two pixels from the edge. Two pixels of padding and a 15-pixel line box put the bottom border 20 pixels from the same edge.
 
-`TextDecorationTest.php` checks the position and color of both lines and the single bookmark for all ten letters. It also reads 101 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor/parsing). Galley accepts 65 of the 67 valid `text-decoration-line` examples and nine of the 17 valid shorthand examples. The others use spelling or grammar marks, more line styles or thickness values. Galley rejects all 17 invalid examples.
+`TextDecorationTest.php` checks the position and color of both lines and the single bookmark for all ten letters. It also reads 101 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor/parsing). Galley accepts 65 of the 67 valid `text-decoration-line` examples and 14 of the 17 valid shorthand examples. The others use spelling or grammar marks, a double, dotted or dashed line. Galley rejects all 17 invalid examples.
+
+## Why the larger word has a thicker underline
+
+In `decoration-metrics-print.html`, two paragraphs inherit a [20% underline offset](/reference/html/#line-thickness-and-underline-offset) from the body. They also request the body's 10% thickness with `text-decoration-thickness: inherit`. The 20-pixel word `FARE` has a two-pixel line four pixels below its baseline. The 30-pixel word `PASS` has a three-pixel line six pixels below its baseline.
+
+The reference sets the paragraph widths to 48 and 72 pixels and uses bottom borders. The two baselines sit 21 and 57 pixels from the top of the sheet. The borders start at 25 and 63 pixels. If Galley resolved either percentage against the body's font size, the borders and underlines would land on different pixels.
 
 ## Where the color changes inside a heading
 
@@ -1024,7 +1032,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 171 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 172 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

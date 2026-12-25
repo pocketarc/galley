@@ -434,16 +434,6 @@ final class Stylesheet
         return $this->styles[$element]['page'][1] ?? null;
     }
 
-    public function textTransform(Element $element): ?TextTransform
-    {
-        return $this->styles[$element]['text-transform'][1] ?? null;
-    }
-
-    public function decoration(Element $element, string $color, ?TextDecoration $parent): ?TextDecoration
-    {
-        return TextDecoration::forElement($element->localName, $this->styles[$element] ?? [], $color, $parent);
-    }
-
     public function preservesBreaks(Element $element, bool $inherited): bool
     {
         if ($element->localName === 'body') {
@@ -506,6 +496,10 @@ final class Stylesheet
                 $value = $font->style;
             } elseif ($name === 'line-height') {
                 $value = $font->lineHeightPx;
+            } elseif ($name === 'text-underline-offset' && is_array($value) && !$value[0]->isPercentage()) {
+                // Children inherit computed lengths but resolve percentage offsets
+                // against their own font size.
+                $value = $value[1] * $font->pixels($value[0], $this->rootFont, viewport: $paper);
             } elseif ($value instanceof Length && $value->isZero()) {
                 $value = 0;
             } elseif ($value instanceof Length && !$value->isPercentage()) {
@@ -659,7 +653,8 @@ final class Stylesheet
             $supported = match ($property) {
                 'display' => $display !== null && ($value === 'none' || $value === $display),
                 'writing-mode', 'direction', 'white-space-collapse', 'text-transform', 'color' => $display !== null,
-                'text-decoration-line', 'text-decoration-color', 'text-decoration-style', 'text-decoration-thickness' => $display !== null,
+                'text-decoration-line', 'text-decoration-color', 'text-decoration-style',
+                'text-decoration-thickness', 'text-underline-offset' => $display !== null,
                 'bookmark-level', 'bookmark-label', 'bookmark-state' => TextRole::tryFrom($tag) !== null,
                 'font-family', 'font-weight', 'font-style' => $display === 'block' || Markup::isInlineText($tag),
                 'page', 'text-align-all', 'text-align-last', 'text-justify', 'text-indent',
