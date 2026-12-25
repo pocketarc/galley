@@ -69,6 +69,8 @@ sources:
   - proof/fixtures/page-count-print.html
   - proof/fixtures/page-fonts-print.html
   - proof/fixtures/page-fonts-ref.html
+  - proof/fixtures/page-font-size-print.html
+  - proof/fixtures/page-font-size-ref.html
   - proof/fixtures/page-numbering-print.html
   - proof/fixtures/page-numbering-ref.html
   - proof/fixtures/pagination-print.html
@@ -405,6 +407,7 @@ sources:
   - src/Css/Color.php
   - src/Css/CompoundSelector.php
   - src/Css/CounterStyle.php
+  - src/Css/ComputedFont.php
   - src/Css/Declarations.php
   - src/Css/FontWeight.php
   - src/Css/LanguageSelector.php
@@ -490,6 +493,7 @@ sources:
   - tests/PageBorderTest.php
   - tests/PageBreakAliasTest.php
   - tests/PageFontTest.php
+  - tests/PageFontSizeTest.php
   - tests/PageGeometryTest.php
   - tests/PageNumberingTest.php
   - tests/PageOutlineTest.php
@@ -567,6 +571,14 @@ In `block-fonts-print.html`, the heading inherits Helvetica from the body. Both 
 The first paragraph uses the same 80 pixels for ten digits in Courier. Eight fit on the first line. The second paragraph uses [its own font](/reference/html/#block-fonts) to calculate its width, so it has all 96 pixels the digits need. The reference sets the fonts directly on the heading and paragraphs, gives the boxes fixed widths and inserts a line break before the final two digits of the first code.
 
 `BlockFontTest.php` also checks the font resources in the PDF. Each font that prints a letter in a different case gets a second resource for those letters. The three resources for changed letters share a single `ToUnicode` map so a reader can extract the original text.
+
+## How labels of different sizes share a margin
+
+In `page-font-size-print.html`, the body uses 20-pixel Courier and the [page font size](/reference/html/#font-size-and-line-height-in-page-margins) is 80% of that, or 16 pixels. The page width of `18em` comes to 288 pixels. The height of `7rem` still uses the root size, giving 140 pixels.
+
+The top margin holds three labels. “Orders” uses 24-pixel text, the number in the middle uses 10 pixels and “Paid” uses 12 pixels. The inherited line height of `1.5` gives the three labels line heights of 36, 15 and 18 pixels. All three lines sit in the middle of the 48-pixel margin. In the bottom margin, “Page 1” uses a 12-pixel line aligned to the bottom.
+
+The reference sets each font size, line height and sheet dimension in pixels. PHPUnit checks the text size and baseline of each label, including the two in the left margin, and verifies the size and position of the body text.
 
 ## How the page font changes the sheet width
 
@@ -892,7 +904,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 152 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 153 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -1057,7 +1069,7 @@ Pixels alone cannot tell a generated label from a paragraph in the same position
 
 The WPT [alignment test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/alignment-001-print.html) places the blue letters `A` through `P` clockwise around a sheet. The reference uses CSS Grid and Flexbox, which Galley doesn't support. `MarginBoxTest.php` reads the reference letters in row order and checks each letter against the expected PDF coordinates. A separate assertion checks that Galley paints the letters clockwise, starting in the top left corner.
 
-PHPUnit keeps `font-family: monospace` and removes `font-size: 0.7em` from an in-memory copy of the input. Galley accepts a [page font](/reference/html/#page-fonts) but still uses the root font size. The expected positions use 16-pixel Courier. This check runs separately from Proof’s pixel comparisons.
+PHPUnit adds a 20-pixel root font size to an in-memory copy of the input. That makes the original `font-size: 0.7em` in `@page` exactly 14 pixels. The test keeps the original `font-family: monospace` too. Each letter in 14-pixel Courier advances 8.4 pixels. This check runs separately from Proof’s pixel comparisons.
 
 ## Why facing pages use a local reference
 

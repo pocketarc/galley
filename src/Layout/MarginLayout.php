@@ -16,8 +16,6 @@ final class MarginLayout
 
     private array $breakers = [];
 
-    public function __construct(private readonly int $fontSizePx, private readonly int $lineHeightPx) {}
-
     public function lines(Paper $paper, array $boxes, int $page, int $pages): Generator
     {
         $rows = [
@@ -30,19 +28,23 @@ final class MarginLayout
         ];
         $rowWidth = $paper->widthInsideMarginsPx;
         $columnHeight = $paper->heightInsideMarginsPx;
-        $texts = $advances = $heights = [];
+        $texts = $advances = $heights = $baselines = [];
         foreach ($boxes as $name => $box) {
             $text = $box['content']->text($page, $pages);
             $texts[$name] = $text;
-            $heights[$name] = $text === '' ? 0 : $this->lineHeightPx;
+            $heights[$name] = $text === '' ? 0 : $box['line-height'];
             $font = $box['font'];
-            $breaker = $this->breakers[$font->value] ??= new LineBreaker($font, $this->fontSizePx, $this->lineHeightPx);
+            $size = $box['font-size'];
+            $breaker = $this->breakers[$font->value][$size][$box['line-height']]
+                ??= new LineBreaker($font, $size, $box['line-height']);
+            $baselines[$name] = $breaker->baseline;
             [$edge, $position] = explode('-', $name);
             $column = str_ends_with($name, '-corner') ? $position : $edge;
             $width = $columns[$column][1] ?? $rowWidth;
-            $limit = intdiv($width * 1000, $this->fontSizePx);
-            $advances[$name] = $breaker->advanceIfFits($text, $limit)
+            // Labels in the same row can use different font sizes, so widths are compared in thousandths of a pixel.
+            $advance = $breaker->advanceIfFits($text, intdiv($width * 1000, $size))
                 ?? throw new InvalidArgumentException(self::WIDTH_ERROR);
+            $advances[$name] = $advance * $size;
         }
 
         $horizontal = $vertical = [];
@@ -53,8 +55,7 @@ final class MarginLayout
                 $vertical[$name] = $row;
             }
             $widths = self::sizes($advances[$edge.'-left'] ?? 0, $advances[$edge.'-center'] ?? null,
-                $advances[$edge.'-right'] ?? 0, $rowWidth,
-                intdiv($rowWidth * 1000, $this->fontSizePx), self::WIDTH_ERROR);
+                $advances[$edge.'-right'] ?? 0, $rowWidth, $rowWidth * 1000, self::WIDTH_ERROR);
             $left = $paper->marginLeftPx;
             foreach (['left', 'center', 'right'] as $index => $position) {
                 $name = $edge.'-'.$position;
@@ -81,19 +82,19 @@ final class MarginLayout
             }
             [$left, $width] = $horizontal[$name];
             [$top, $height] = $vertical[$name];
-            $spare = $height - $this->lineHeightPx;
+            $spare = $height - $heights[$name];
             if ($spare < 0) {
                 throw new InvalidArgumentException(self::HEIGHT_ERROR);
             }
-            $space = $width - $advances[$name] * $this->fontSizePx / 1000;
+            $space = $width - $advances[$name] / 1000;
             $x = $left + $box['text-align']->offset($space);
-            $y = $top + $this->breakers[$box['font']->value]->baseline + match ($box['vertical-align']) {
+            $y = $top + $baselines[$name] + match ($box['vertical-align']) {
                 'top' => 0,
                 'middle' => $spare / 2,
                 'bottom' => $spare,
                 default => throw new InvalidArgumentException('Galley does not support this declaration in a page margin box.'),
             };
-            yield new TextLine($texts[$name], $x, $y, $this->fontSizePx,
+            yield new TextLine($texts[$name], $x, $y, $box['font-size'],
                 color: $box['color'] ?? Color::BLACK, font: $box['font']);
         }
     }

@@ -60,9 +60,10 @@ final class Declarations
                 if ($page && $properties !== []) {
                     continue;
                 }
-            } elseif ($name === 'font-family' || $name === 'font-style' || $name === 'font-weight') {
-                $face = self::fontProperty($name, $value, $strings);
-                $properties = $face === null ? [] : [$name => $face];
+            } elseif ($name === 'font-family' || $name === 'font-style' || $name === 'font-weight'
+                || $name === 'line-height' || ($page && $name === 'font-size')) {
+                $property = self::fontProperty($name, $value, $strings);
+                $properties = $property === null ? [] : [$name => $property];
             } elseif (!$page && $name === 'bookmark-label') {
                 $properties = self::bookmarkLabel($value, $strings);
             } elseif ($name === 'border' || str_starts_with($name, 'border-')) {
@@ -200,8 +201,17 @@ final class Declarations
         return $declarations;
     }
 
-    private static function fontProperty(string $name, string $value, array $strings): Font|string|null
+    private static function fontProperty(string $name, string $value, array $strings): Font|string|Length|null
     {
+        if ($name === 'font-size' || $name === 'line-height') {
+            if ($name === 'line-height' && $value === 'normal') {
+                return $value;
+            }
+            $length = Length::parse($value, percentage: true, unitless: $name === 'line-height');
+
+            return $length === null || $length->isZero() ? null : $length;
+        }
+
         return match ($name) {
             'font-family' => self::fontFamily($value, $strings)
                 ?? throw new InvalidArgumentException('Use a valid font-family list with at least one supported family.'),
@@ -375,17 +385,6 @@ final class Declarations
                 ?->resolve(percentOf: Length::INITIAL_FONT_SIZE, font: $font);
 
             return $size === null || $size === 0 ? [] : [$name => $size];
-        }
-        if ($name === 'line-height') {
-            if ($value === 'normal') {
-                return [$name => null];
-            }
-            if (preg_match('/\A(?:\d+|\d*\.\d+)\z/', $value)) {
-                $value .= 'em';
-            }
-            $height = Length::parse($value, percentage: true);
-
-            return $height === null || $height->isZero() ? [] : [$name => $height];
         }
         if (preg_match('/\A(margin|padding)(?:-(.+))?\z/', $name, $parts)) {
             return self::spacing($parts[1], $parts[2] ?? null, $value);
