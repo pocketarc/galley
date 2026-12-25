@@ -12,6 +12,7 @@ sources:
   - src/PdfWriter.php
   - tests/BlockLanguageTest.php
   - tests/HeadingTest.php
+  - tests/InlineLanguageTest.php
   - tests/MetadataTest.php
   - tests/PdfOutlineTest.php
   - tests/PdfTest.php
@@ -66,3 +67,13 @@ To add French text to the English packing slip, put `lang="fr"` on the section t
 ```
 
 In a PDF viewer that shows structure tags, check the language of each paragraph. `Bonjour` should have `/Lang (fr)`. `Returns` uses the document default of `en-GB`. If you don't know the language of a particular paragraph, give it [`lang=""`](/reference/html/#block-languages) to clear the section language.
+
+## Mark a phrase in another language
+
+For a single French phrase on the English packing slip, wrap just those words in a [span with its own language](/reference/html/#inline-languages).
+
+```html
+<p>Look for the sign <span lang="fr">Service client</span> at the counter.</p>
+```
+
+The English paragraph keeps one tag. To check the French phrase, inspect the PDF page's content stream. Look for `/Span << /Lang (fr) >> BDC` before the phrase and `EMC` after it. If the phrase wraps, each line has its own pair of markers.

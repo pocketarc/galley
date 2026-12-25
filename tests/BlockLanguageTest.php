@@ -96,7 +96,7 @@ final class BlockLanguageTest extends TestCase
     #[TestWith(['<section lang="en--GB"></section>'])]
     #[TestWith(['<div hidden><p lang="en_US">Books</p></div>'])]
     #[TestWith(['<p style="display:none" lang="a">Books</p>'])]
-    #[TestWith(['<span lang=nl>ijs</span>'])]
+    #[TestWith(['<span hidden lang=nl_NL>ijs</span>'])]
     #[TestWith(['<br lang=en>'])]
     public function testInvalidLanguagesUnsupportedElementsAndNonAsciiChangesFail(string $html): void
     {

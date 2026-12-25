@@ -936,7 +936,7 @@ final class TextLayout
             foreach ($lines as [$line, $spaceAfter, $lineWidth]) {
                 $indent = $offset === 0 ? $firstIndent : $restIndent;
                 $source = $inline->original === null ? null : substr($inline->original, $start + $offset, strlen($line));
-                [$color, $changes] = $inline->takeColors($start + $offset, strlen($line));
+                [$color, $colors, $languages] = $inline->takeStyles($start + $offset, strlen($line));
                 $offset += strlen($line) + ($spaceAfter ? 1 : 0);
                 $wraps = $offset < strlen($text);
                 $free = $width - $indent - $lineWidth;
@@ -951,7 +951,7 @@ final class TextLayout
                 $lineError = $position < $paper->printableLeftPx
                     ? 'With this value of text-indent, the text extends beyond the printable area.' : null;
                 $row = $this->line($line, $position, $spaceAfter, $error ?? $lineError, $parent,
-                    $constraint, $wordSpacing, $letterSpacing, $source === $line ? null : $source, $color, $changes);
+                    $constraint, $wordSpacing, $letterSpacing, $source === $line ? null : $source, $color, $colors, $languages);
                 $row->breaker = $breaker;
                 $row->softWrapAfter = $wraps;
                 $row->differentFirstWidth = $indent !== $restIndent;
@@ -987,6 +987,7 @@ final class TextLayout
         ?string $original = null,
         ?string $color = null,
         array $colorChanges = [],
+        array $languageChanges = [],
     ): Row {
         $top = $this->cursor;
         $breaker = $parent->breaker ?? $this->breaker;
@@ -995,7 +996,7 @@ final class TextLayout
         $line = new TextLine($text, $left, $top + $breaker->baseline, $font->sizePx,
             $this->paragraph, $spaceAfter, $color ?? $parent->color ?? Color::BLACK, $wordSpacing, $letterSpacing, $original,
             $parent->role ?? TextRole::P, $parent?->bookmark, $parent?->language,
-            $font->face, $breaker->baseline, $colorChanges);
+            $font->face, $breaker->baseline, $colorChanges, $languageChanges);
 
         return $this->advance(new Row($top, $this->cursor, $this->paper, $this->pageName,
             $this->takeBreak(), $this->boxes, $line, $error, $constraint));
