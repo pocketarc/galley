@@ -122,7 +122,7 @@ final class TextColorTest extends TestCase
         yield ['@page { @bottom-left { color: #fff0 } }'];
         yield ['@page { @top-right { color: current-color } }'];
         yield ['p { color: #000000fe }'];
-        yield ['.word { color: red }'];
+        yield ['.word { color: #1234 }'];
         yield ['p { border: red solid green }'];
         yield ['p { border: 2px dashed }'];
         yield ['p { border: solid solid }'];

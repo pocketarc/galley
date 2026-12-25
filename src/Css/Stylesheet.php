@@ -431,6 +431,11 @@ final class Stylesheet
         return $this->styles[$element]['page'][1] ?? null;
     }
 
+    public function textColor(Element $element, string $inherited): string
+    {
+        return Color::resolve($this->styles[$element]['color'][1] ?? null, $inherited);
+    }
+
     public function textTransform(Element $element): ?TextTransform
     {
         return $this->styles[$element]['text-transform'][1] ?? null;
@@ -641,9 +646,9 @@ final class Stylesheet
         foreach ($declarations as [$property, $value]) {
             $supported = match ($property) {
                 'display' => $display !== null && ($value === 'none' || $value === $display),
-                'writing-mode', 'direction', 'white-space-collapse', 'text-transform' => $display !== null,
+                'writing-mode', 'direction', 'white-space-collapse', 'text-transform', 'color' => $display !== null,
                 'bookmark-level', 'bookmark-label', 'bookmark-state' => TextRole::tryFrom($tag) !== null,
-                'page', 'color', 'text-align-all', 'text-align-last', 'text-justify', 'text-indent',
+                'page', 'text-align-all', 'text-align-last', 'text-justify', 'text-indent',
                 'letter-spacing', 'word-spacing', 'line-break', 'font-family', 'font-weight',
                 'font-style', 'font-size', 'line-height' => $display === 'block',
                 'print-color-adjust' => $tag === 'html',

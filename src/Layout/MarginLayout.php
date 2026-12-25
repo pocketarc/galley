@@ -35,7 +35,8 @@ final class MarginLayout
         foreach ($boxes as $name => $box) {
             // A word can span several strings and counter values.
             $original = $box['content']->text($page, $pages);
-            $text = (new TextRun($original, $box['text-transform']))->display('', $this->language);
+            $run = new TextRun($original, $box['text-transform'], $box['color'] ?? Color::BLACK);
+            $text = $run->display('', $this->language);
             $heights[$name] = $text === '' ? 0 : $box['line-height'];
             $font = $box['font'];
             $size = $box['font-size'];
@@ -50,7 +51,7 @@ final class MarginLayout
                 ?? throw new InvalidArgumentException(self::WIDTH_ERROR);
             if ($text !== '') {
                 $lines[$name] = new TextLine($text, 0, $breaker->baseline, $size,
-                    color: $box['color'] ?? Color::BLACK, wordSpacingPx: str_contains($text, ' ') ? $word : 0,
+                    color: $run->color, wordSpacingPx: str_contains($text, ' ') ? $word : 0,
                     letterSpacingPx: strlen($text) > 1 ? $letter : 0, original: $text === $original ? null : $original,
                     font: $font, baselineOffsetPx: $breaker->baseline);
             }

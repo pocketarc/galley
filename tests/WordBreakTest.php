@@ -152,7 +152,7 @@ final class WordBreakTest extends TestCase
 
     #[TestWith(['</wbr>'])]
     #[TestWith(['<wbr lang="en">'])]
-    #[TestWith(['<wbr style="color:red">'])]
+    #[TestWith(['<wbr style="width:20px">'])]
     #[TestWith(['<wbr style="display:block">'])]
     #[TestWith(['<wbr style="text-indent:1px">'])]
     #[TestWith(['<wbr hidden="until-found">'])]

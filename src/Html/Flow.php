@@ -203,6 +203,7 @@ final readonly class Flow implements IteratorAggregate
         bool $preserveBreaks = false,
         TextTransform $transform = TextTransform::None,
     ): Generator {
+        $inline = $parent instanceof Element && $parent->localName === 'span';
         foreach ($parent->childNodes as $node) {
             if ($node instanceof Text) {
                 $text = $node->data;
@@ -216,7 +217,7 @@ final readonly class Flow implements IteratorAggregate
                     $end = $break === false ? strlen($text) : $break;
                     if ($end > $start) {
                         $part = substr($text, $start, $end - $start);
-                        yield $transform === TextTransform::None ? $part : new TextRun($part, $transform);
+                        yield !$inline && $transform === TextTransform::None ? $part : new TextRun($part, $transform, $color);
                     }
                     if ($break !== false) {
                         yield BreakType::Line;
@@ -250,7 +251,8 @@ final readonly class Flow implements IteratorAggregate
             } elseif ($tag === 'wbr') {
                 yield BreakType::Opportunity;
             } elseif (in_array($tag, ['html', 'head', 'span'], true)) {
-                yield from $this->children($node, $this->styles->pageName($node) ?? $name, $color, $alignment,
+                $childColor = $tag === 'span' ? $this->styles->textColor($node, $color) : $color;
+                yield from $this->children($node, $this->styles->pageName($node) ?? $name, $childColor, $alignment,
                     $tag === 'span' && $this->styles->preservesBreaks($node, $preserveBreaks),
                     $this->styles->textTransform($node) ?? $transform);
             } elseif (!in_array($tag, ['title', 'meta', 'style', 'link'], true)) {
