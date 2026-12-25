@@ -67,6 +67,8 @@ sources:
   - proof/fixtures/media-ranges-print.html
   - proof/fixtures/media-ranges-ref.html
   - proof/fixtures/page-count-print.html
+  - proof/fixtures/page-fonts-print.html
+  - proof/fixtures/page-fonts-ref.html
   - proof/fixtures/page-numbering-print.html
   - proof/fixtures/page-numbering-ref.html
   - proof/fixtures/pagination-print.html
@@ -487,6 +489,7 @@ sources:
   - tests/PageBackgroundTest.php
   - tests/PageBorderTest.php
   - tests/PageBreakAliasTest.php
+  - tests/PageFontTest.php
   - tests/PageGeometryTest.php
   - tests/PageNumberingTest.php
   - tests/PageOutlineTest.php
@@ -565,6 +568,12 @@ The first paragraph uses the same 80 pixels for ten digits in Courier. Eight fit
 
 `BlockFontTest.php` also checks the font resources in the PDF. Each font that prints a letter in a different case gets a second resource for those letters. The three resources for changed letters share a single `ToUnicode` map so a reader can extract the original text.
 
+## How the page font changes the sheet width
+
+In `page-fonts-print.html`, the [page font](/reference/html/#page-fonts) changes from Times-BoldItalic on the first sheet to Courier-BoldOblique on the second. Both sheets are `30ch` wide with `2.5ch` side margins. At 16 pixels those dimensions come to 240 and 20 pixels on the first sheet and 288 and 24 pixels on the second.
+
+The heading “Orders” uses `lighter`, which takes the weight from 900 to 700 on both sheets. “Paid” stays in upright Helvetica and the page number stays in Courier-BoldOblique. The body keeps its own 16-pixel Courier. The reference sets the sheet sizes and margins in pixels and uses literal page numbers.
+
 ## Why two italic letters fit on one line
 
 In `font-style-print.html`, three paragraphs each have 28 pixels for two capital `W`s. In 16-pixel [Times-Italic](/reference/html/#font-style), the letters need 26.656 pixels. They fit on one line. In Times-Roman they need 30.208 pixels and in Times-BoldItalic they need 28.448 pixels, so each of those paragraphs takes two lines.
@@ -593,7 +602,7 @@ In `font-metrics-print.html`, the sheet measures `25rcap` by `25rex`. At 20 pixe
 
 The blue paragraph is `25ex` wide and `5ric` tall. Its eight characters take 96 of the 213 pixels available. The reference uses 117 pixels of left padding to place the text at the same spot. The word `Paid` below the paragraph checks where its 100-pixel height ends.
 
-`FontMetricTest.php` takes the dimensions from three [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values). The browser tests change the root font or size with JavaScript. PHPUnit renders each variation separately. For the `10rex` and `10rcap` squares it uses a 100-pixel font so each side measures a whole number of pixels in all three fonts. For `10ric` it keeps the original font sizes of 40 and 41 pixels and checks that the width grows from 400 to 410 pixels.
+`FontMetricTest.php` takes the dimensions from three [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values). The browser tests change the root font or size with JavaScript. PHPUnit renders each variation separately. For the `10rex` and `10rcap` squares it uses a 100-pixel font so each side measures a whole number of pixels in all twelve faces. For `10ric` it keeps the original font sizes of 40 and 41 pixels and checks that the width grows from 400 to 410 pixels.
 
 ## Why three lines fit exactly
 
@@ -883,7 +892,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 151 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 152 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -1048,7 +1057,7 @@ Pixels alone cannot tell a generated label from a paragraph in the same position
 
 The WPT [alignment test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/alignment-001-print.html) places the blue letters `A` through `P` clockwise around a sheet. The reference uses CSS Grid and Flexbox, which Galley doesn't support. `MarginBoxTest.php` reads the reference letters in row order and checks each letter against the expected PDF coordinates. A separate assertion checks that Galley paints the letters clockwise, starting in the top left corner.
 
-The test removes `font-family: monospace` and `font-size: 0.7em` from an in-memory copy of the input because Galley doesn't accept those declarations in `@page`. The expected positions account for Galley's default 16-pixel Courier. This check runs separately from Proof's pixel comparisons.
+PHPUnit keeps `font-family: monospace` and removes `font-size: 0.7em` from an in-memory copy of the input. Galley accepts a [page font](/reference/html/#page-fonts) but still uses the root font size. The expected positions use 16-pixel Courier. This check runs separately from Proof’s pixel comparisons.
 
 ## Why facing pages use a local reference
 

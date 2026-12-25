@@ -163,9 +163,11 @@ final class PdfWriter
             $labels->add($index, $number, $boxes);
             $stream = $objects[$contentId];
             if ($boxes !== []) {
-                $margins ??= new MarginLayout($font, $flow->fontSizePx, $flow->lineHeightPx);
+                $margins ??= new MarginLayout($flow->fontSizePx, $flow->lineHeightPx);
                 foreach ($margins->lines($paper, $boxes, $number, count($papers)) as $line) {
-                    $stream .= "/Artifact << /Type /Pagination >> BDC\nBT\n".self::drawLine($line, $paper)."ET\nEMC\n";
+                    // Page labels can be the only place a font appears.
+                    $fontId = $fontIds[$line->font->value] ??= 2 * count($fontIds) + 1;
+                    $stream .= "/Artifact << /Type /Pagination >> BDC\nBT\n".self::drawLine($line, $paper, $fontId)."ET\nEMC\n";
                 }
             }
             $objects[$contentId] = self::contentStream($stream);
@@ -409,7 +411,7 @@ final class PdfWriter
         );
     }
 
-    private static function drawLine(TextLine $line, Paper $paper, int $fontId = 1): string
+    private static function drawLine(TextLine $line, Paper $paper, int $fontId): string
     {
         $stream = sprintf(
             '/F%d %.2F Tf 1 0 0 1 %.2F %.2F Tm ',

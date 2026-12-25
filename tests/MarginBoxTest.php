@@ -48,8 +48,8 @@ final class MarginBoxTest extends TestCase
         $reference = file_get_contents($path.'-ref.html');
         self::assertIsString($html);
         self::assertIsString($reference);
-        $html = str_replace(['font-family:monospace;', 'font-size: 0.7em;'], '', $html, $removed);
-        self::assertSame(2, $removed);
+        $html = str_replace('font-size: 0.7em;', '', $html, $removed);
+        self::assertSame(1, $removed);
         $pdf = Pdf::html($html);
         self::assertEquals([new Paper(550, 400, 50)], $pdf->papers);
         $bytes = $pdf->output();

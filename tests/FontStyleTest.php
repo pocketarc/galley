@@ -133,8 +133,8 @@ final class FontStyleTest extends PaginationTestCase
     }
 
     #[TestWith(['span {font-style:italic}'])]
-    #[TestWith(['@page {font-style:italic}'])]
-    #[TestWith(['@page {@bottom-center {font-style:normal}}'])]
+    #[TestWith(['@page {font-style:oblique 10deg}'])]
+    #[TestWith(['@page {@bottom-center {font-style:italic oblique}}'])]
     #[TestWith(['@media screen {p {font-style:bold}}'])]
     #[TestWith(['p {font-style:italic normal}'])]
     #[TestWith(['p {font-style:oblique 0}'])]

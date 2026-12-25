@@ -103,6 +103,7 @@ sources:
   - tests/PageBackgroundTest.php
   - tests/PageBorderTest.php
   - tests/PageBreakAliasTest.php
+  - tests/PageFontTest.php
   - tests/PageGeometryTest.php
   - tests/PageNumberingTest.php
   - tests/PageOutlineTest.php
@@ -563,7 +564,7 @@ Galley accepts all seven absolute units wherever a length is allowed. Unit names
 
 Galley accepts `12.7mm` (48 pixels) and `12pt` (16 pixels). It rejects `10mm` and `10pt` because both give fractional pixels. Galley never rounds a length to the nearest pixel.
 
-The available relative units depend on where the length appears. Galley measures character widths and letter heights at the font size in the second column. Media queries and the root element's `font-size` use the [initial font](/reference/php/#font). Page dimensions and margins use the [root font](/reference/html/#root-font-family). A [block](/reference/html/#block-fonts) can use its own font for local units.
+The available relative units depend on where the length appears. Galley measures character widths and letter heights at the font size in the second column. Media queries and the root element's `font-size` use the [initial font](/reference/php/#font). Page dimensions and margins use the [page font](/reference/html/#page-fonts). A [block](/reference/html/#block-fonts) can use its own font for local units.
 
 | Context | Font size (`1em` and `1rem`) | `1lh` and `1rlh` | Other relative units |
 | --- | --- | --- | --- |
@@ -628,7 +629,7 @@ In a parent 120 pixels wide on that first sheet, `width: 50%` gives 60 pixels an
 
 ## Root font family
 
-`font-family` on `html` or `:root` sets the font for page labels and the default for all [text blocks](/reference/html/#block-fonts). Without this declaration Galley uses the [font passed to PHP](/reference/php/#font), which defaults to Courier.
+`font-family` on `html` or `:root` sets the default font for [pages](/reference/html/#page-fonts) and all [text blocks](/reference/html/#block-fonts). Without this declaration Galley uses the [font passed to PHP](/reference/php/#font), which defaults to Courier.
 
 ```html
 <style>
@@ -647,7 +648,7 @@ Galley reads the list from left to right. It skips unavailable families and uses
 
 Names ignore ASCII case. A name can be a quoted string or a sequence of unescaped ASCII identifiers. Galley joins identifiers with one space. To include a comma or preserve repeated spaces, quote the name. Leave generic families unquoted. For example, `"serif", Helvetica` selects Helvetica because no built-in family has the literal name `serif`.
 
-Every entry must be valid, even after a match. Galley rejects empty entries, lists with no available family and unquoted CSS-wide keywords such as `inherit`. It also rejects `font-family` on inline elements, in `@page` and in page margin boxes.
+Every entry must be valid, even after a match. Galley rejects empty entries, lists with no available family and unquoted CSS-wide keywords such as `inherit`. It also rejects `font-family` on inline elements.
 
 The initial font controls media queries and the root element's own `font-size`. For example, with Courier as the initial font, `:root { font-family: serif; font-size: 2.5ch; line-height: 2ch }` sets the font size to 24 pixels. The line height then uses two 12-pixel digits in Times-Roman, giving a 24-pixel line. At that size a `10ch` column measures 120 pixels.
 
@@ -676,9 +677,9 @@ For `ch`, `ex` and `cap`, Galley uses the font of the block that declares the le
 
 ## Font weight
 
-`html`, `body` and every content block accept `font-weight`. Set it to `normal` (400), `bold` (700), a number from 1 through 1000, `bolder` or `lighter`. Galley rejects `calc()` and weights outside that range. Inline elements, `@page` and page margin boxes reject `font-weight`.
+`html`, `body`, content blocks, [pages and margin boxes](/reference/html/#page-fonts) accept `font-weight`. Set it to `normal` (400), `bold` (700), a number from 1 through 1000, `bolder` or `lighter`. Galley rejects `calc()` and weights outside that range. Inline elements reject `font-weight`.
 
-Each block inherits its parent's numeric weight, even when it changes [font family](/reference/html/#block-fonts). The [initial PHP font](/reference/php/#font) supplies the starting weight. The root element's weight applies to page labels.
+Each block inherits its parent's numeric weight, even when it changes [font family](/reference/html/#block-fonts). The [initial PHP font](/reference/php/#font) supplies the starting weight. Page labels inherit the root weight by default.
 
 Each family has two weights. Galley selects the regular face for weights up to and including 500 and the bold face for anything above 500. For example, `500.1` selects bold. The selected face determines line breaks and [letter heights](/reference/html/#letter-height-units).
 
@@ -705,7 +706,7 @@ Both lines print in bold. The paragraph's weight drops from 900 to 700. If the s
 
 ## Font style
 
-Set `font-style` on `html`, `body` or a content block. The initial style comes from the [PHP font](/reference/php/#font). Blocks inherit it independently of the [family](/reference/html/#block-fonts) and [weight](/reference/html/#font-weight). Page labels use the root style.
+Set `font-style` on `html`, `body` or a content block. The initial style comes from the [PHP font](/reference/php/#font). Blocks inherit it independently of the [family](/reference/html/#block-fonts) and [weight](/reference/html/#font-weight). [Pages and margin boxes](/reference/html/#page-fonts) inherit the root style by default.
 
 | Family | `normal` | `italic` or `oblique` |
 | --- | --- | --- |
@@ -728,7 +729,7 @@ Set `font-style` on `html`, `body` or a content block. The initial style comes f
 
 The heading prints in Times-BoldItalic, the paragraph in Times-Italic and the footer in Times-Roman. In Times, changing the style can change line breaks. Courier and Helvetica keep the same character widths at a given weight.
 
-Galley uses the built-in faces at their original slant. It rejects angles such as `oblique 10deg` and any `font-style` declaration on an inline element, in `@page` or in a page margin box.
+Galley uses the built-in faces at their original slant. It rejects angles such as `oblique 10deg` and any `font-style` declaration on an inline element.
 
 ## Root font size
 
@@ -1058,6 +1059,23 @@ At offset zero the line starts just outside the area enclosed by the margins. A 
 
 A negative offset moves the line inward, where it can cover text. Changing the example to `outline-offset: -2px` puts the outer edge 24 pixels from the sheet edge and the inner edge 26 pixels away. If opposite sides meet, they stop at the center of that axis. The other two sides can keep moving inward.
 
+## Page fonts
+
+`@page` inherits the [font family](/reference/html/#root-font-family), [weight](/reference/html/#font-weight) and [style](/reference/html/#font-style) from `html`. Each [margin box](/reference/html/#margin-boxes) inherits those properties from its page. Changing one box leaves the other boxes and the body text alone. The root element sets the font size and line height throughout.
+
+```css
+html { font-family: serif }
+@page {
+  font-family: sans-serif;
+  @top-left { content: "Orders" }
+  @bottom-right { content: counter(page); font-weight: bold }
+}
+```
+
+The body prints in Times-Roman, the heading in Helvetica and the page number in Helvetica-Bold. A relative weight in a margin box uses the page's numeric weight. With `@page { font-weight: 900 }`, a box set to `lighter` still prints in bold at 700.
+
+In page dimensions, margins, padding, borders and outlines, `ch`, `ex` and `cap` use the page font. The units `rch`, `rex` and `rcap` always use the root font. For example, a sheet with `size: 30ch 80px` at 16 pixels measures 240 pixels across in Times and 288 pixels in Courier. If the printable width changes after the second sheet, use an explicit page break or change the page name.
+
 ## Margin boxes
 
 Galley supports all 16 page margin boxes directly inside `@page`. Each box holds one horizontal line of text, even in a side margin. Page declarations can appear before, between or after the boxes. A declaration immediately before a box must end with a semicolon.
@@ -1081,6 +1099,9 @@ Each box accepts only these properties.
 | --- | --- | --- |
 | `content` | One or more quoted strings or [counters](/reference/html/#page-counters) in any order, or the single keyword `none` or `normal` | No box |
 | `color` | One [color](/reference/html/#color) | The text color of `@page` |
+| [`font-family`](/reference/html/#root-font-family) | A list with at least one available family | Page family |
+| [`font-style`](/reference/html/#font-style) | `normal`, `italic` or `oblique` | Page style |
+| [`font-weight`](/reference/html/#font-weight) | A number from 1 to 1000, `normal`, `bold`, `bolder` or `lighter` | Page weight |
 | [`text-align`](/reference/html/#text-alignment) | `left`, `start`, `center`, `right` or `end` within the box | See the table above |
 | `vertical-align` | `top`, `middle` or `bottom` within the box | See the table above |
 
@@ -1090,7 +1111,7 @@ The page and `body` inherit their text colors independently from `html`. A `colo
 
 Galley joins the parts of `content` without adding spaces. Strings accept single or double quotes and CSS escapes for printable ASCII and whitespace. Galley collapses runs of whitespace to one space and trims the result. In a CSS string, `"&amp;"` prints the five literal characters.
 
-Galley omits the box if no `content` declaration applies or the winning value is `none` or `normal`. An empty or whitespace-only string still creates a box, but the text takes up no width or height. Color and alignment [cascade separately](/reference/html/#page-selectors), so a named rule can change a label and keep its color and alignment.
+Galley omits the box if no `content` declaration applies or the winning value is `none` or `normal`. An empty or whitespace-only string still creates a box, but the text takes up no width or height. Font, color and alignment [cascade separately](/reference/html/#page-selectors), so a named rule can change a label and keep its font, color and alignment.
 
 ## Page counters
 
@@ -1151,7 +1172,7 @@ In a document with printed page numbers, a sheet without `counter(page)` gets an
 
 ## Alignment and overflow
 
-Galley formats the counters on each sheet before measuring the labels in the [root font](/reference/html/#root-font-family) at the [root font size](/reference/html/#root-font-size). Each visible label needs one full [line height](/reference/html/#root-line-height), or 20 pixels with the default settings.
+Galley formats the counters on each sheet before measuring each label in its [margin box's font](/reference/html/#page-fonts) at the [root font size](/reference/html/#root-font-size). Each visible label needs one full [line height](/reference/html/#root-line-height), or 20 pixels with the default settings.
 
 Each corner box has the width of its side margin and the height of its top or bottom margin. For example, with `margin: 24px 36px`, each corner measures 36 by 24 pixels.
 
