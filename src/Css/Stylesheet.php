@@ -312,11 +312,15 @@ final class Stylesheet
         return Color::resolve($rules['color'][1] ?? null, $this->rootColor);
     }
 
-    public function marginsFor(string $name, int $index): array
+    public function marginsFor(string $name, int $index, ?Paper $viewport = null): array
     {
         [, , $rules, $font] = $this->pageStyle($name, $index);
         $pageColor = $this->pageColor($rules);
         $transform = $rules['text-transform'][1] ?? $this->rootTransform;
+        $spacing = [
+            'word-spacing' => $this->rootAlignment->wordSpacing,
+            'letter-spacing' => $this->rootAlignment->letterSpacing,
+        ];
         $boxes = [];
         foreach (self::MARGIN_BOXES as $box => [$horizontal, $vertical]) {
             $prefix = '@'.$box.'.';
@@ -335,6 +339,16 @@ final class Stylesheet
                 'vertical-align' => $rules[$prefix.'vertical-align'][1] ?? $vertical,
                 'color' => Color::resolve($rules[$prefix.'color'][1] ?? null, $pageColor),
             ];
+            foreach ($spacing as $property => $inherited) {
+                // An inherited length uses the font metrics in effect where it was specified.
+                [$value, $source] = match (true) {
+                    isset($rules[$prefix.$property]) => [$rules[$prefix.$property][1], $boxFont],
+                    isset($rules[$property]) => [$rules[$property][1], $font],
+                    default => [$inherited, $this->rootFont],
+                };
+                $boxes[$box][$property] = $value === [] ? 0
+                    : $value[1] * $source->pixels($value[0], $this->rootFont, viewport: $viewport);
+            }
         }
 
         return [

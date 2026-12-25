@@ -38,7 +38,7 @@ final class TextLayoutTest extends TestCase
 
     public function testSingleLineMeasurementAcceptsAnExactFitAndRejectsOneUnitLess(): void
     {
-        foreach ([[Font::Courier, 1200], [Font::TimesRoman, 1389]] as [$font, $advance]) {
+        foreach ([[Font::Courier, 19200], [Font::TimesRoman, 22224]] as [$font, $advance]) {
             $breaker = new LineBreaker($font, 16);
             self::assertSame(0, $breaker->advanceIfFits('', 0));
             self::assertSame($advance, $breaker->advanceIfFits('AB', $advance));

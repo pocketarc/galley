@@ -47,21 +47,27 @@ final readonly class LineBreaker
 
     public function advanceIfFits(string $text, int $maxAdvance): ?int
     {
-        if ($this->widths === null) {
+        if ($text === '') {
+            return 0;
+        }
+        // Letter spacing applies only between characters. Labels on the same row can use different font sizes,
+        // so widths are in thousandths of a pixel.
+        $trailing = $this->letterSpacingPx * 1000;
+        $limit = $maxAdvance + $trailing;
+        if ($this->widths === null && $this->wordSpacingPx === 0) {
             $length = strlen($text);
 
-            return $length > intdiv($maxAdvance, GlyphWidths::COURIER) ? null : $length * GlyphWidths::COURIER;
+            return $length > intdiv($limit, $this->minimumAdvance) ? null : $length * $this->minimumAdvance - $trailing;
         }
         $width = 0;
         for ($i = 0; $i < strlen($text); ++$i) {
-            $glyph = $this->widths[ord($text[$i])];
-            if ($glyph > $maxAdvance - $width) {
+            $width += $this->advance($text[$i]);
+            if ($width > $limit) {
                 return null;
             }
-            $width += $glyph;
         }
 
-        return $width;
+        return $width - $trailing;
     }
 
     public function fitsCharacter(int $width): bool
