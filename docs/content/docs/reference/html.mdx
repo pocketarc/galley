@@ -581,7 +581,8 @@ The available relative units depend on where the length appears. Galley measures
 | `@page` margins, padding, width and height | Page font size | Page line height | `%` of the [sheet dimension](/reference/html/#page-size-and-margins) |
 | Block dimensions, spacing and borders | Root font size | Root line height | [Viewport units](/reference/html/#viewport-units) use the first sheet's printable area. [Widths and their limits](/reference/html/#width-limits) and [horizontal margins and padding](/reference/html/#block-margins-and-padding) accept `%` of the parent's content width on the current sheet. |
 | [Text indentation](/reference/html/#text-indentation) | Root font size | Root line height | Viewport units use the first sheet's printable area. Percentages use the block's own content width on the current sheet. |
-| [Letter and word spacing](/reference/html/#letter-and-word-spacing) | Root font size | Root line height | Viewport units use the first sheet's printable area. |
+| [Letter and word spacing](/reference/html/#letter-and-word-spacing) on elements | Root font size | Root line height | Viewport units use the first sheet's printable area. |
+| Letter and word spacing in `@page` or a margin box | Local font size | Local line height | None |
 
 ### Character width units
 
@@ -1133,10 +1134,12 @@ Each box accepts only these properties.
 | [`font-size`](/reference/html/#font-size-and-line-height-in-page-margins) | Positive length or percentage | Page font size |
 | [`font-style`](/reference/html/#font-style) | `normal`, `italic` or `oblique` | Page style |
 | [`font-weight`](/reference/html/#font-weight) | A number from 1 to 1000, `normal`, `bold`, `bolder` or `lighter` | Page weight |
+| [`letter-spacing`](/reference/html/#letter-and-word-spacing) | `normal` or one signed length | Inherited from the page |
 | [`line-height`](/reference/html/#font-size-and-line-height-in-page-margins) | `normal`, positive number, length or percentage | Inherited from the page |
 | [`text-align`](/reference/html/#text-alignment) | `left`, `start`, `center`, `right` or `end` within the box | See the table above |
 | [`text-transform`](/reference/html/#letter-case) | `none`, `uppercase`, `lowercase` or `capitalize` | Inherited from the page |
 | `vertical-align` | `top`, `middle` or `bottom` within the box | See the table above |
+| [`word-spacing`](/reference/html/#letter-and-word-spacing) | `normal` or one signed length | Inherited from the page |
 
 Each margin box has its own alignment. For example, `@top-right` defaults to `right` even when `html` or `body` centers the text. Setting `text-align: start` inside `@top-right` puts the label at the left edge of that box.
 
@@ -1391,7 +1394,7 @@ Galley subtracts the indent before wrapping and [aligning](/reference/html/#text
 
 ## Letter and word spacing
 
-Use `letter-spacing` and `word-spacing` on `html`, `body` or a [content block](/reference/html/#content-blocks). Each accepts `normal` (the default) or one signed [length](/reference/html/#lengths). Child blocks inherit each value independently. Use `normal` to reset either adjustment to zero.
+Use `letter-spacing` and `word-spacing` on `html`, `body`, a [content block](/reference/html/#content-blocks), `@page` or a [margin box](/reference/html/#margin-boxes). Each accepts `normal` (the default) or one signed [length](/reference/html/#lengths). The two properties inherit independently. Use `normal` to reset either adjustment to zero.
 
 | Property | Where Galley adds the length |
 | --- | --- |
@@ -1408,7 +1411,23 @@ Use `letter-spacing` and `word-spacing` on `html`, `body` or a [content block](/
 
 In Courier, the three characters in `A B` take 36 pixels. The two gaps add 4 pixels and the space gains another 4. The result fills exactly 44 pixels. The `C` wraps onto the next line. Galley adds no spacing at either edge of a line. [Justification](/reference/html/#text-alignment) distributes any space left after these adjustments.
 
-A `span` boundary or an unused [`<wbr>`](/reference/html/#optional-line-breaks) leaves the spacing between adjacent letters unchanged. Galley rejects these properties on inline elements, in `@page` and in margin boxes. It also rejects percentages and `calc()`.
+A `span` boundary or an unused [`<wbr>`](/reference/html/#optional-line-breaks) leaves the spacing between adjacent letters unchanged. Galley rejects these properties on inline elements. It also rejects percentages and `calc()`.
+
+A page inherits both adjustments from `html`. Each margin box inherits them from its page. A length keeps the pixel value it had where you set it.
+
+```css
+@page {
+  font-family: Courier;
+  font-size: 20px;
+  word-spacing: 1ch;
+  @top-left { content: "Order 17"; font-size: 10px }
+  @top-right { content: "Page " counter(page); font-size: 10px; word-spacing: 1ch }
+}
+```
+
+The left label inherits 12 pixels of extra space from the page. The right label uses its own 10-pixel font to calculate `1ch` and adds 6 pixels. Galley includes both adjustments when it [aligns labels and checks for overlap](/reference/html/#alignment-and-overflow).
+
+You can set spacing in [viewport units](/reference/html/#viewport-units) on `html`. Labels then inherit the value calculated from the first sheet's printable area. Galley rejects viewport units directly in `@page` and margin boxes.
 
 Negative values tighten the text. Adding `letter-spacing` to the narrowest character in the font must leave a positive width. Adding both adjustments to the width of a space must leave zero or more pixels. At a font size of 20 pixels, `letter-spacing: -4px` works in Courier. The narrowest character measures 3.6 pixels in Times-Roman and 3.82 pixels in Helvetica and Helvetica-Oblique. All three accept `-3px` and reject `-4px`. At the same size, Times-Italic, Times-Bold, Times-BoldItalic and both bold Helvetica faces accept `-4px` and reject `-5px`.
 

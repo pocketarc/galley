@@ -32,6 +32,12 @@ final class TextSpacingTest extends TestCase
                     [$line] = $this->lines($input);
                     $extra = $supported[$value] * ($property === 'letter-spacing' ? 2 : 1);
                     self::assertSame(88 - $extra, $line->leftPx, $css);
+                    foreach ([$css.';@top-right {content:"A B"}', '@top-right {content:"A B";'.$css.'}'] as $rule) {
+                        $input = '<style>@page {size:160px 100px;margin:50px 0 0;font-size:40px;'.$rule.'}</style>X';
+                        $bytes = Pdf::html($input)->output();
+                        $left = sprintf('%.2F', (88 - $extra) * 0.75);
+                        self::assertStringContainsString("30.00 Tf 1 0 0 1 {$left} 48.75 Tm", $bytes, $rule);
+                    }
                     unset($supported[$value]);
                     continue;
                 }
@@ -189,12 +195,72 @@ final class TextSpacingTest extends TestCase
         Pdf::html('<html style="font-size:20px"><p style="'.$css.'">A B</p>');
     }
 
+    public function testPageLabelsUseBothAdjustmentsBeforeAligningTheText(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/page-text-spacing-print.html');
+        self::assertIsString($html);
+        $pdf = Pdf::html($html);
+        self::assertCount(1, $pdf->papers);
+        $bytes = $pdf->output();
+        self::assertSame(2, substr_count($bytes, '/Type /Pagination'));
+        self::assertStringContainsString('9.00 42.75 Tm 15.000000 Tw 3.750000 Tc /F2', $bytes);
+        self::assertStringContainsString("0 Tw\n0 Tc\n/F2 15.00 Tf <43> Tj", $bytes);
+        self::assertStringContainsString('9.00 5.25 Tm 36.000000 Tw <'.bin2hex('Page 1').'> Tj', $bytes);
+        self::assertStringContainsString('9.00 24.00 Tm <'.bin2hex('Order 17').'> Tj', $bytes);
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html(str_replace('144px', '143px', $html));
+    }
+
+    public function testEachLabelInheritsTheComputedLengthFromTheDeclaringFontAndFirstViewport(): void
+    {
+        $html = '<style>html {font-size:20px;word-spacing:1ch;letter-spacing:1vw}'
+            .'body {letter-spacing:normal;word-spacing:normal}'
+            .'@page {size:440px 160px; margin:30px 20px; font-family:Times; font-size:16px;'
+            .'@top-left {content:"A B";font-size:10px;font-family:Courier}'
+            .'@top-center {content:"A B";font-size:10px;font-family:Courier;word-spacing:1ch;letter-spacing:1rem}'
+            .'@top-right {content:"A B";word-spacing:normal !important;letter-spacing:normal}}'
+            .'@page Order:first {size:240px 160px; @top-right {word-spacing:1em}}'
+            .'@page :left {word-spacing:1ch} p {page:Order}</style><p>X</p>';
+        $flow = Flow::read($html, new Paper());
+        self::assertSame(200, $flow->paper->printableWidthPx);
+        self::assertSame(400, $flow->paperFor('Order', 1)->printableWidthPx);
+        foreach ([[12, 6, 0], [8, 6, 0], [12, 6, 0]] as $index => $word) {
+            $boxes = $flow->marginsFor('Order', $index)['boxes'];
+            self::assertSame($word, array_column($boxes, 'word-spacing'));
+            self::assertSame([2, 20, 0], array_column($boxes, 'letter-spacing'));
+        }
+    }
+
+    public function testNegativeSpacingCanCloseTheGapWithoutAddingATrailingAdjustment(): void
+    {
+        $html = '<style>@page {size:24px 60px; margin:25px 0 0; font-size:20px;'
+            .'@top-right {content:"A B"; word-spacing:-10px;letter-spacing:-2px}}</style>X';
+        $bytes = Pdf::html($html)->output();
+        self::assertStringContainsString('1.50 31.50 Tm -7.500000 Tw -1.500000 Tc', $bytes);
+        self::assertStringContainsString("<4120> Tj\n0 Tw\n0 Tc\n<42> Tj", $bytes);
+    }
+
+    public function testSpacingAffectsTheSharedWidthEvenWhenIndividualLabelsFit(): void
+    {
+        $html = '<style>@page {margin:25px 0 0; @top-left {content:"AB"; font-size:20px;letter-spacing:2px}'
+            .'@top-center {content:"A B";font-size:10px;word-spacing:3px}'
+            .'@top-right {content:"X";font-size:20px;letter-spacing:100px}}</style>X';
+        $bytes = Pdf::html($html, new Paper(73, 60, 0))->output();
+        self::assertSame(1, substr_count($bytes, "\n0 Tc\n"));
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html($html, new Paper(72, 60, 0));
+    }
+
     #[TestWith(['<span style="word-spacing:1px">A B</span>'])]
     #[TestWith(['<br style="letter-spacing:1px">'])]
     #[TestWith(['<wbr style="letter-spacing:1px">'])]
-    #[TestWith(['<style>@page {word-spacing:1px}</style>'])]
-    #[TestWith(['<style>@page {@top-left {letter-spacing:1px}}</style>'])]
-    public function testSpacingRequiresABlock(string $html): void
+    #[TestWith(['<style>@page {word-spacing:1vw}</style>'])]
+    #[TestWith(['<style>@page {@top-left {letter-spacing:10%}}</style>'])]
+    #[TestWith(['<style media="screen">@page {@top-left {letter-spacing:1vh}}</style>'])]
+    #[TestWith(['<style>@page {word-spacing:1.5px;@top-left {content:"A B"}}</style>'])]
+    #[TestWith(['<style>@page {letter-spacing:-4px;@top-left {content:"AB";font-family:Times}}</style>'])]
+    #[TestWith(['<style>@page {letter-spacing:-1px;@top-left {content:"A B";word-spacing:-9px}}</style>'])]
+    public function testUnsupportedSpacingFails(string $html): void
     {
         $this->expectException(InvalidArgumentException::class);
         Pdf::html($html);

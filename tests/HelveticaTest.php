@@ -22,16 +22,16 @@ final class HelveticaTest extends TestCase
     {
         $text = implode('', array_map('chr', range(32, 126)));
         $breaker = new LineBreaker(Font::Helvetica, 16);
-        self::assertSame(50058, $breaker->advanceIfFits($text, 50058));
-        self::assertNull($breaker->advanceIfFits($text, 50057));
+        self::assertSame(50058 * 16, $breaker->advanceIfFits($text, 50058 * 16));
+        self::assertNull($breaker->advanceIfFits($text, 50058 * 16 - 1));
         self::assertSame(191, GlyphWidths::minimum(Font::Helvetica));
         self::assertFalse($breaker->fitsCharacter(3));
         self::assertTrue($breaker->fitsCharacter(4));
         foreach (str_split($text) as $glyph) {
             $advance = GlyphWidths::advance(Font::Helvetica, $glyph);
             self::assertGreaterThanOrEqual(191, $advance);
-            self::assertSame($advance, $breaker->advanceIfFits($glyph, $advance));
-            self::assertNull($breaker->advanceIfFits($glyph, $advance - 1));
+            self::assertSame($advance * 16, $breaker->advanceIfFits($glyph, $advance * 16));
+            self::assertNull($breaker->advanceIfFits($glyph, $advance * 16 - 1));
         }
     }
 
