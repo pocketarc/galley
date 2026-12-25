@@ -130,6 +130,7 @@ sources:
   - tests/StructuralSelectorTest.php
   - tests/TextAlignTest.php
   - tests/TextColorTest.php
+  - tests/TextDefaultsTest.php
   - tests/TextIndentTest.php
   - tests/TextJustifyTest.php
   - tests/TextLayoutTest.php
@@ -373,6 +374,40 @@ The bookmarks panel initially shows `Orders` and `North`. Expanding `North` reve
 Selectors can combine a type with classes, IDs and attribute selectors, as in `p.note#total[data-status]`. The type is optional. Galley accepts `html`, `body`, `br`, `wbr` and the names of all [content blocks](/reference/html/#content-blocks) and [inline text elements](/reference/html/#inline-fonts). Class and ID names start with an ASCII letter or underscore and can also contain digits and hyphens after the first character.
 
 Galley chooses a value for each property separately. `!important` beats a normal declaration. At equal importance, inline styles beat selectors. Galley compares the number of IDs first, then the number of classes, attribute selectors and pseudo-classes, then the number of types. For example, `p:only-child` has the same specificity as `p.note`. [Logical pseudo-classes](/reference/html/#logical-pseudo-classes) have their own rules. Combinators and `*` add no specificity. The last declaration wins a tie, even if it appears in a later `<style>` element after the text it affects.
+
+### Text resets and inheritance
+
+The [CSS-wide keywords](https://www.w3.org/TR/css-cascade-5/#defaulting-keywords) `initial`, `inherit` and `unset` each take the place of the entire value. They compete with other declarations under the usual cascade rules. Galley rejects `revert`, `revert-layer` and combinations such as `white-space: inherit wrap`.
+
+| Property | Value with `initial` |
+| --- | --- |
+| [`color`](/reference/html/#color) | Black |
+| [`text-transform`](/reference/html/#letter-case) | `none` |
+| [`letter-spacing`, `word-spacing`](/reference/html/#letter-and-word-spacing) | `normal` |
+| [`white-space`](/reference/html/#white-space) | `normal` |
+| [`white-space-collapse`](/reference/html/#white-space) | `collapse` |
+| [`line-break`](/reference/html/#wrapping-between-characters) | `auto` |
+| [`text-indent`](/reference/html/#text-indentation) | `0` |
+| [`text-align`](/reference/html/#text-alignment) | `start` for `text-align-all` and `auto` for `text-align-last` |
+| `text-align-all` | `start` |
+| `text-align-last`, `text-justify` | `auto` |
+| [`direction`](/reference/html/#writing-mode-and-direction) | `ltr` |
+| [`writing-mode`](/reference/html/#writing-mode-and-direction) | `horizontal-tb` |
+
+`inherit` takes the parent's computed value. Every property in this table inherits by default, so `unset` has the same effect. On `html`, all three keywords give the initial value. The [font properties](/reference/html/#font-resets-and-inheritance) have their own table.
+
+```html
+<style>
+  h2 { color: navy; text-transform: uppercase }
+  code { color: red; text-transform: lowercase }
+  h2 code { color: inherit; text-transform: initial }
+</style>
+<h2>Order <code>ab-17</code></h2>
+```
+
+The heading prints as `ORDER ab-17`, all in navy. The code takes its color from the heading and keeps its original case. Changing `color: inherit` to `color: initial` makes only `ab-17` black.
+
+The keywords work wherever Galley accepts the property. A page inherits the root's color, case and spacing. Its margin boxes inherit those settings from the page. An inherited spacing length keeps the pixel value calculated in the font where the length was specified.
 
 ### Document root and empty elements
 
@@ -1261,7 +1296,7 @@ The first word in the name identifies the margin. For example, `@top-left` sits 
 | `@top-left-corner`, `@bottom-left-corner` | `right` | `middle` |
 | `@top-right-corner`, `@bottom-right-corner` | `left` | `middle` |
 
-Each box accepts only the properties in this table. The `font` shorthand and its five longhands also accept [`initial`, `inherit` and `unset`](/reference/html/#font-resets-and-inheritance).
+Each box accepts only the properties in this table. You can use `initial`, `inherit` and `unset` with the [font properties](/reference/html/#font-resets-and-inheritance) and with [text color, case, spacing and alignment](/reference/html/#text-resets-and-inheritance).
 
 | Property | Values | Default |
 | --- | --- | --- |
@@ -1280,6 +1315,8 @@ Each box accepts only the properties in this table. The `font` shorthand and its
 | [`word-spacing`](/reference/html/#letter-and-word-spacing) | `normal` or one signed length | Inherited from the page |
 
 Each margin box has its own alignment. For example, `@top-right` defaults to `right` even when `html` or `body` centers the text. Setting `text-align: start` inside `@top-right` puts the label at the left edge of that box.
+
+With `text-align: initial`, every box aligns its label to the left. With `text-align: inherit` or `text-align: unset`, the label follows the root's alignment through the page. Each label occupies one line, so the root's `text-align-last` applies. For example, `html { text-align: center; text-align-last: end }` puts an explicitly inherited label at the right edge.
 
 The page and `body` inherit their text colors independently from `html`. A `color` declaration in `@page` sets the default for all margin labels on matching sheets. A declaration inside a margin box affects only that box. With `color: currentColor`, the page uses the color of `html` and a box uses the page color.
 
@@ -1598,7 +1635,7 @@ The shorthand `text-align: justify-all` sets both properties to `justify`. With 
 
 Galley measures the visible text using the font's character advances, including spaces between words. A trailing space kept for PDF text extraction takes no part in alignment or justification.
 
-[Margin boxes](/reference/html/#margin-boxes) accept only `text-align` with `left`, `start`, `center`, `right` or `end`. Galley rejects text alignment on inline elements and directly on `@page`. It also rejects `direction: rtl`.
+[Margin boxes](/reference/html/#margin-boxes) accept `text-align` with `left`, `start`, `center`, `right`, `end` or a [reset or inheritance keyword](/reference/html/#text-resets-and-inheritance). Galley rejects text alignment on inline elements and directly on `@page`. It also rejects `direction: rtl`.
 
 ### Justification method
 

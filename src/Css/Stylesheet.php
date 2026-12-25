@@ -80,12 +80,13 @@ final class Stylesheet
         $this->lineHeightPx = $this->rootFont->lineHeightPx;
         $this->rootColor = Color::resolve($style['color'][1] ?? null, Color::BLACK);
         $this->rootTransform = $style['text-transform'][1] ?? TextTransform::None;
-        // On the root element, match-parent means start for both
-        // text-align-all and text-align-last.
+        // For text-align-last on the root, 'match-parent' resolves to 'start'
+        // and 'inherit' to 'auto'.
+        $last = $style['text-align-last'][1] ?? TextAlign::Auto;
         $this->rootAlignment = new TextAlignment(
             $this->rootFont,
             $style['text-align-all'][1] ?? TextAlign::Left,
-            isset($style['text-align-last']) ? ($style['text-align-last'][1] ?? TextAlign::Left) : TextAlign::Auto,
+            $last === 'match-parent' ? TextAlign::Left : $last,
             $style['text-justify'][1] ?? 'auto',
             $style['text-indent'][1] ?? null,
             $style['word-spacing'][1] ?? [],
@@ -333,16 +334,18 @@ final class Stylesheet
                 'font-size' => $boxFont->sizePx,
                 'line-height' => $boxFont->lineHeightPx,
                 'content' => $content,
-                'text-align' => $rules[$prefix.'text-align'][1] ?? $horizontal,
+                'text-align' => isset($rules[$prefix.'text-align'])
+                    ? ($rules[$prefix.'text-align'][1] ?? $this->rootAlignment) : $horizontal,
                 'text-transform' => $rules[$prefix.'text-transform'][1] ?? $transform,
                 'vertical-align' => $rules[$prefix.'vertical-align'][1] ?? $vertical,
                 'color' => Color::resolve($rules[$prefix.'color'][1] ?? null, $pageColor),
             ];
             foreach ($spacing as $property => $inherited) {
-                // An inherited length uses the font metrics in effect where it was specified.
+                // Inherited lengths use the font metrics of the element or page
+                // where the length was specified.
                 [$value, $source] = match (true) {
-                    isset($rules[$prefix.$property]) => [$rules[$prefix.$property][1], $boxFont],
-                    isset($rules[$property]) => [$rules[$property][1], $font],
+                    isset($rules[$prefix.$property][1]) => [$rules[$prefix.$property][1], $boxFont],
+                    isset($rules[$property][1]) => [$rules[$property][1], $font],
                     default => [$inherited, $this->rootFont],
                 };
                 $boxes[$box][$property] = $value === [] ? 0
@@ -486,6 +489,9 @@ final class Stylesheet
             ? $parent->font->child($style, $this->rootFont) : $parent->font;
         $solid = ($style['border-style'][1] ?? null) === 'solid';
         foreach ($style as $name => [, $value]) {
+            if ($name === 'text-align-last' && $value === 'match-parent') {
+                continue;
+            }
             if (!$solid && str_starts_with($name, 'border-')) {
                 continue;
             }

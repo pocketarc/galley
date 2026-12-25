@@ -104,6 +104,8 @@ sources:
   - proof/fixtures/text-align-ref.html
   - proof/fixtures/text-color-print.html
   - proof/fixtures/text-color-ref.html
+  - proof/fixtures/text-defaults-print.html
+  - proof/fixtures/text-defaults-ref.html
   - proof/fixtures/text-indent-print.html
   - proof/fixtures/text-indent-ref.html
   - proof/fixtures/text-spacing-print.html
@@ -535,6 +537,7 @@ sources:
   - tests/StructuralSelectorTest.php
   - tests/TextAlignTest.php
   - tests/TextColorTest.php
+  - tests/TextDefaultsTest.php
   - tests/TextIndentTest.php
   - tests/TextJustifyTest.php
   - tests/TextLayoutTest.php
@@ -830,6 +833,14 @@ On page one, `Order 17` inherits maroon from the body. The `Total 42` block sets
 
 If Galley took the header color from `body`, the first header would turn maroon in the test alone. A misplaced margin box would also move the label only in the test. Separately, `TextColorTest.php` checks the text and RGB values of every line in the invoice PDF.
 
+## How the header ends up on the right
+
+In `text-defaults-print.html`, the root sets navy capitals and right alignment. The page changes the color to green. The top left margin box usually aligns text to the left, but [`text-align: inherit`](/reference/html/#text-resets-and-inheritance) makes its green `CASE 17` follow the root to the right. The bottom right box uses `initial` for alignment, color and case. Its black `end` starts at the left edge.
+
+The heading reads `ORDER ab-17`. Only the code resets its color and case. The next line uses `inherit` and `unset` to replace a red, centered, lowercase style with navy, right-aligned `PAID`. The last paragraph resets all three properties and reads `Order closed`.
+
+The reference uses five paragraphs on a sheet without margins. Each character takes 12 pixels in 20-pixel Courier. The 216-pixel sheet leaves 132 pixels before `CASE 17`, 84 before `ORDER ab-17` and 168 before `PAID`. Padding supplies those distances independently of the alignment rules in the test.
+
 ## Where the color changes inside a heading
 
 In `inline-color-print.html`, the heading prints `INV-` in navy, `2026-012345-` in maroon and `PAID` in green. The two [color changes](/reference/html/#color) come from nested spans. All 20 characters fit on a single 240-pixel line in 20-pixel Courier.
@@ -994,7 +1005,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 168 comparisons. In 99 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, seven [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 169 comparisons. In 99 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, seven [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
