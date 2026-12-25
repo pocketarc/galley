@@ -34,6 +34,13 @@ final class TextTransformTest extends TestCase
                 if ($kind === 'valid' && isset($supported[$value])) {
                     $input = '<html style="text-transform:lowercase"><p style="'.$css.'">aB cD</p>';
                     self::assertSame([$supported[$value]], $this->text($input));
+                    foreach ([
+                        '@page {'.$css.'; @top-left {content:"aB cD"}}',
+                        '@page {@top-left {content:"aB cD";'.$css.'}}',
+                    ] as $rule) {
+                        $bytes = Pdf::html('<style>'.$rule.'</style>')->output();
+                        self::assertSame([$supported[$value], 'aB cD'], $this->pdfText($bytes));
+                    }
                     $accepted[] = $value;
                     continue;
                 }
@@ -143,7 +150,7 @@ final class TextTransformTest extends TestCase
 
     public function testAnUnchangedLineUsesTheOriginalFontAndMetadata(): void
     {
-        $input = '<html lang="en"><title>Bookshop</title><style>@page {@top-left {content:"Order"}}</style>'
+        $input = '<html lang="en"><title>Bookshop</title><style>@page {@top-left {content:"ORDER"}}</style>'
             .'<body><span hidden>hidden</span>PAID</body></html>';
         $styled = str_replace('lang="en"', 'lang="en" style="text-transform:uppercase"', $input);
         self::assertSame(Pdf::html($input)->output(), Pdf::html($styled)->output());
@@ -159,12 +166,52 @@ final class TextTransformTest extends TestCase
         self::assertSame(['Ijs Ijzer', "John's Order", 'Wijzer'], $this->text($english));
     }
 
+    public function testMarginLabelsPreserveTheirSourceCaseAndViewerNumbering(): void
+    {
+        $input = file_get_contents(__DIR__.'/../proof/fixtures/page-text-transform-print.html');
+        self::assertIsString($input);
+        $pdf = Pdf::html($input);
+        self::assertCount(2, $pdf->papers);
+        $bytes = $pdf->output();
+        self::assertSame(6, substr_count($bytes, '/Type /Pagination'));
+        self::assertStringContainsString('/PageLabels << /Nums [0 << /S /r >>] >>', $bytes);
+        self::assertSame(1, preg_match('~/F4 (\d+) 0 R~', $bytes, $fontId));
+        self::assertMatchesRegularExpression('~\n'.$fontId[1].' 0 obj\n<< [^\n]+ /BaseFont /Helvetica [^\n]+ /ToUnicode \d+ 0 R >>~', $bytes);
+        self::assertSame([
+            'Order 17ORDERSPaidPAGE I OF IIPaidordersPaidpage ii of ii',
+            'Order 17ordersPaidpage i of iiPaidordersPaidpage ii of ii',
+        ], $this->pdfText($bytes));
+        self::assertStringContainsString('94.97 4.50 Tm', $bytes);
+        self::assertStringContainsString('107.64 4.50 Tm', $bytes);
+    }
+
+    public function testMarginWordsCanSpanStringsAndCountersInTheDocumentLanguage(): void
+    {
+        $html = '<html lang="nl"><style>@page {counter-set:page 9; text-transform:capitalize !important;'
+            .'@top-left {content:counter(page, lower-alpha) "jsland"}'
+            .'@top-center {content:"book" "shop"} @top-right {content:"id";text-transform:none !important}}'
+            .'@page :first {text-transform:uppercase; @top-right {text-transform:uppercase}}'
+            .'</style><body lang="en">X</body></html>';
+        self::assertSame(['XIJslandBookshopid', 'Xijslandbookshopid'], $this->pdfText(Pdf::html($html)->output()));
+    }
+
+    public function testMarginOverflowUsesTheWidthOfTheDisplayedLetters(): void
+    {
+        $html = '<style>@page {size:24px 60px;margin:20px 0 0; font-family:Helvetica;'
+            .'@top-right {content:"WW";text-transform:lowercase}}</style>X';
+        self::assertSame(['Xww', 'XWW'], $this->pdfText(Pdf::html($html)->output()));
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html(str_replace(['WW', 'lowercase'], ['ww', 'uppercase'], $html));
+    }
+
+    #[TestWith(['<html lang=tr><style>@page {text-transform:uppercase;@top-left {content:counter(page, lower-roman)}}</style>'])]
+    #[TestWith(['<html lang=az><style>@page {@top-left {content:"I";text-transform:lowercase}}</style>'])]
     #[TestWith(['<html lang="tr"><p style="text-transform:uppercase">izmir</p></html>'])]
     #[TestWith(['<html lang="AZ-latn"><p style="text-transform:lowercase">I</p></html>'])]
     #[TestWith(['<html lang="tr-TR"><p style="text-transform:capitalize">istanbul</p></html>'])]
     #[TestWith(['<style media="screen">p {text-transform:upper/**/case}</style><p>text</p>'])]
-    #[TestWith(['<style>@page {text-transform:capitalize}</style>'])]
-    #[TestWith(['<style>@page {@top-left {text-transform:uppercase}}</style>'])]
+    #[TestWith(['<style media="screen">@page {text-transform:full-width}</style>'])]
+    #[TestWith(['<style>@page {@top-left {text-transform:upper/**/case}}</style>'])]
     public function testUnsupportedTransformsAreRejected(string $html): void
     {
         $this->expectException(InvalidArgumentException::class);
@@ -180,12 +227,12 @@ final class TextTransformTest extends TestCase
 
     private function pdfText(string $bytes): array
     {
-        preg_match_all('~/F([12]) [\d.]+ Tf|<([0-9a-f]*)> Tj~', $bytes, $matches, PREG_SET_ORDER);
+        preg_match_all('~/F(\d+) [\d.]+ Tf|<([0-9a-f]*)> Tj~', $bytes, $matches, PREG_SET_ORDER);
         $mapped = false;
         $display = $original = '';
         foreach ($matches as $match) {
             if (!isset($match[2])) {
-                $mapped = $match[1] === '2';
+                $mapped = intval($match[1]) % 2 === 0;
                 continue;
             }
             $text = hex2bin($match[2]);

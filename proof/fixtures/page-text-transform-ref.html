@@ -1,0 +1,18 @@
+<!doctype html>
+<style>
+  @page {
+    size: 240px 80px;
+    margin: 20px;
+    font-family: Helvetica;
+    @top-left { content: "ORDERS"; }
+    @top-right { content: "Paid"; }
+    @bottom-right { content: "PAGE I OF II"; }
+  }
+  @page :left {
+    @top-left { content: "orders"; }
+    @bottom-right { content: "page ii of ii"; }
+  }
+  p + p { break-before: page; }
+</style>
+<p>Order 17</p>
+<p>Paid</p>

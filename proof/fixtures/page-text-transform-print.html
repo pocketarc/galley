@@ -1,0 +1,18 @@
+<!doctype html>
+<link rel="match" href="page-text-transform-ref.html">
+<style>
+  html { text-transform: uppercase; }
+  body { text-transform: none; }
+  @page {
+    size: 240px 80px;
+    margin: 20px;
+    font-family: Helvetica;
+    @top-left { content: "orders"; }
+    @top-right { content: "Paid"; text-transform: none; }
+    @bottom-right { content: "page " counter(page, lower-roman) " of " counter(pages, lower-roman); }
+  }
+  @page :left { text-transform: lowercase; }
+  p + p { break-before: page; }
+</style>
+<p>Order 17</p>
+<p>Paid</p>

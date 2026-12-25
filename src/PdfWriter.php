@@ -124,11 +124,7 @@ final class PdfWriter
                         $top = ($paper->heightPx - $line->baselinePx + $baseline) * self::POINTS_PER_PX;
                         $bookmarks->add($id, $bookmark, $pageId, $top, $line);
                     }
-                    $fontId = $fontIds[$line->font->value] ??= 2 * count($fontIds) + 1;
-                    if ($line->original !== null) {
-                        $mapped[$fontId] = true;
-                    }
-                    $stream .= self::drawLine($line, $paper, $fontId);
+                    $stream .= self::drawLine($line, $paper, $fontIds, $mapped);
                 }
                 $stream .= "ET\nEMC\n";
             }
@@ -163,11 +159,10 @@ final class PdfWriter
             $labels->add($index, $number, $boxes);
             $stream = $objects[$contentId];
             if ($boxes !== []) {
-                $margins ??= new MarginLayout();
+                $margins ??= new MarginLayout($flow->language);
                 foreach ($margins->lines($paper, $boxes, $number, count($papers)) as $line) {
-                    // Page labels can be the only place a font appears.
-                    $fontId = $fontIds[$line->font->value] ??= 2 * count($fontIds) + 1;
-                    $stream .= "/Artifact << /Type /Pagination >> BDC\nBT\n".self::drawLine($line, $paper, $fontId)."ET\nEMC\n";
+                    $stream .= "/Artifact << /Type /Pagination >> BDC\nBT\n"
+                        .self::drawLine($line, $paper, $fontIds, $mapped)."ET\nEMC\n";
                 }
             }
             $objects[$contentId] = self::contentStream($stream);
@@ -411,8 +406,12 @@ final class PdfWriter
         );
     }
 
-    private static function drawLine(TextLine $line, Paper $paper, int $fontId): string
+    private static function drawLine(TextLine $line, Paper $paper, array &$fontIds, array &$mapped): string
     {
+        $fontId = $fontIds[$line->font->value] ??= 2 * count($fontIds) + 1;
+        if ($line->original !== null) {
+            $mapped[$fontId] = true;
+        }
         $stream = sprintf(
             '/F%d %.2F Tf 1 0 0 1 %.2F %.2F Tm ',
             $fontId,
