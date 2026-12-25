@@ -31,6 +31,7 @@ sources:
   - src/Css/PageBreak.php
   - src/Css/TextAlign.php
   - src/Css/TextAlignment.php
+  - src/Css/TextDecoration.php
   - src/Css/TextIndent.php
   - src/Css/TextTransform.php
   - src/Font.php
@@ -130,6 +131,7 @@ sources:
   - tests/StructuralSelectorTest.php
   - tests/TextAlignTest.php
   - tests/TextColorTest.php
+  - tests/TextDecorationTest.php
   - tests/TextDefaultsTest.php
   - tests/TextIndentTest.php
   - tests/TextJustifyTest.php
@@ -235,6 +237,33 @@ Galley measures the displayed letters when it wraps and aligns a line. The PDF r
 
 `@page` inherits `text-transform` from `html`. Each margin box inherits it from its page. Set `text-transform: none` on a box to keep the case of its strings and counters. Galley uses the language of `html` for margin labels, even when `body` sets a different language.
 
+## Text decorations
+
+Use [`text-decoration`](https://www.w3.org/TR/css-text-decor-3/#line-decoration) on an element to draw solid lines across its text. Each line follows the text through font changes, wrapping and page breaks. Decorations leave the line height, page count, PDF tags and copied text unchanged.
+
+```html
+<style>
+  del { text-decoration-color: maroon }
+  ins { text-decoration: underline navy }
+</style>
+<p>Price <del>$24</del> <ins>$18</ins></p>
+```
+
+The old price has a maroon line through it. The new price has a navy underline. Both prices keep the paragraph's text color.
+
+| Property | Supported values | Initial value |
+| --- | --- | --- |
+| `text-decoration-line` | `none` or any combination of `underline`, `overline`, `line-through` and `blink`, each at most once. `blink` has no effect in print. | `none` |
+| `text-decoration-color` | One [color](/reference/html/#color) | `currentColor` |
+| `text-decoration-style` | `solid` | `solid` |
+| `text-decoration-thickness` | `auto` | `auto` |
+
+The shorthand accepts these four components in any order. Keep the line names together, as in `text-decoration: navy underline overline`. Omitted components return to their initial values. For example, `text-decoration: red` removes the element's own lines. Use `text-decoration-color: red` to change their color alone.
+
+These properties do not inherit by default. `initial` and `unset` restore the initial values. `inherit` copies the parent's computed values. A line that starts on a parent still runs through its children in the parent's decoration color. Setting `text-decoration: none` on a child removes only that child's own lines.
+
+Each line is 1/20 of the block's font size thick. Galley paints underlines and overlines behind the letters and strikethroughs in front. Lines run continuously across the letters and internal spaces. They stop before any space dropped at a line break. Galley rejects decoration properties in `@page` and [margin boxes](/reference/html/#margin-boxes).
+
 ## Elements and attributes
 
 Every supported element also accepts `id`, `class`, `title`, `data-*` and [`hidden`](/reference/html/#display). The `title` attribute does not set the PDF title. Galley accepts `<!doctype html>` and ordinary HTML comments.
@@ -243,7 +272,7 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 
 | Element | Additional attributes | Effect |
 | --- | --- | --- |
-| `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`display`](/reference/html/#display), [`font`](/reference/html/#font-shorthand), [`font-family`](/reference/html/#root-font-family), [`font-size`](/reference/html/#root-font-size), [`font-style`](/reference/html/#font-style), [`font-weight`](/reference/html/#font-weight), [`line-break`](/reference/html/#wrapping-between-characters), [`line-height`](/reference/html/#root-line-height), `page`, `print-color-adjust`, [`text-transform`](/reference/html/#letter-case), [letter and word spacing](/reference/html/#letter-and-word-spacing), [text indentation](/reference/html/#text-indentation), the [white space properties](/reference/html/#white-space) and the [text alignment properties](/reference/html/#text-alignment). |
+| `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`display`](/reference/html/#display), [`font`](/reference/html/#font-shorthand), [`font-family`](/reference/html/#root-font-family), [`font-size`](/reference/html/#root-font-size), [`font-style`](/reference/html/#font-style), [`font-weight`](/reference/html/#font-weight), [`line-break`](/reference/html/#wrapping-between-characters), [`line-height`](/reference/html/#root-line-height), `page`, `print-color-adjust`, [`text-transform`](/reference/html/#letter-case), [letter and word spacing](/reference/html/#letter-and-word-spacing), [text decorations](/reference/html/#text-decorations), [text indentation](/reference/html/#text-indentation), the [white space properties](/reference/html/#white-space) and the [text alignment properties](/reference/html/#text-alignment). |
 | `<head>` | None | Groups document metadata. |
 | `<body>` | [`lang`](/reference/html/#block-languages), `style` | Contains the page content. Its background covers the area inside the page margins, including any page padding. |
 | `<title>` | None | Sets the PDF title without printing it on the page. |
@@ -252,7 +281,7 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 | `<link>` | `rel`, `href` | Accepts `author`, `help`, `match` or `mismatch` as `rel`. Proof uses the last two. The renderer follows no links. |
 | [Content blocks](/reference/html/#content-blocks) | [`lang`](/reference/html/#block-languages), `style` | Start and end a block. Each block can set its own [font family](/reference/html/#block-fonts). An empty block can reserve space without adding a line. |
 | [Inline text elements](/reference/html/#inline-fonts) | [`lang`](/reference/html/#inline-languages), `style` | Continue the surrounding text without inserting a space. Accept the same properties as `<br>`, plus `font-family`, `font-weight` and `font-style`. |
-| `<br>` | `style` | Ends the current line. Accepts [`color`](/reference/html/#color), [`display`](/reference/html/#display), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`text-transform`](/reference/html/#letter-case) and the [white space properties](/reference/html/#white-space). |
+| `<br>` | `style` | Ends the current line. Accepts [`color`](/reference/html/#color), [`display`](/reference/html/#display), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`text-transform`](/reference/html/#letter-case), [text decorations](/reference/html/#text-decorations) and the [white space properties](/reference/html/#white-space). |
 | `<wbr>` | `style` | Marks an [optional line break](/reference/html/#optional-line-breaks). Accepts the same properties as `<br>`. |
 
 ### Block languages
@@ -786,7 +815,7 @@ In block dimensions, text indentation and spacing, `ch`, `ex` and `cap` depend o
 
 ## Inline fonts
 
-Inline text elements share the surrounding block's [font size and line height](/reference/html/#block-font-size-and-line-height). Each can set its own [`font-family`](/reference/html/#root-font-family), [`font-weight`](/reference/html/#font-weight) and [`font-style`](/reference/html/#font-style). They inherit any properties without a declaration or a default in this table.
+Inline text elements share the surrounding block's [font size and line height](/reference/html/#block-font-size-and-line-height). Each can set its own [`font-family`](/reference/html/#root-font-family), [`font-weight`](/reference/html/#font-weight) and [`font-style`](/reference/html/#font-style). They inherit these font properties unless a declaration or a default in this table sets a value.
 
 | Element | Default declaration |
 | --- | --- |
@@ -794,6 +823,8 @@ Inline text elements share the surrounding block's [font size and line height](/
 | `<strong>`, `<b>` | `font-weight: bolder` |
 | `<em>`, `<i>`, `<cite>`, `<dfn>`, `<var>` | `font-style: italic` |
 | `<code>`, `<kbd>`, `<samp>` | `font-family: monospace` |
+| `<u>`, `<ins>` | [`text-decoration-line: underline`](/reference/html/#text-decorations) |
+| `<s>`, `<del>` | [`text-decoration-line: line-through`](/reference/html/#text-decorations) |
 
 ```html
 <style>
@@ -1045,7 +1076,7 @@ Galley rejects `hidden="until-found"` in any combination of uppercase and lowerc
 
 The values containing `flow` have the same effect as the normal display in their row. Any winning `display` declaration overrides the HTML default. Even `p { display: block }` makes a paragraph with `hidden` visible if all its ancestors are visible.
 
-Stylesheet rules that match `head`, `title`, `style`, `meta` or `link` can set `display: none`, `color`, `text-transform`, `white-space`, `white-space-collapse`, `direction` and `writing-mode`. These elements never print and cannot have a `style` attribute. Galley still reads the stylesheets and document metadata.
+Stylesheet rules that match `head`, `title`, `style`, `meta` or `link` can set `display: none`, `color`, `text-transform`, `white-space`, `white-space-collapse`, `direction`, `writing-mode` and [text decorations](/reference/html/#text-decorations). These elements never print and cannot have a `style` attribute. Galley still reads the stylesheets and document metadata.
 
 ```html
 <style>

@@ -1,0 +1,201 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PocketArc\Galley\Tests;
+
+use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Layout\Rectangle;
+use PocketArc\Galley\Layout\TextLayout;
+use PocketArc\Galley\Paper;
+use PocketArc\Galley\Pdf;
+
+final class TextDecorationTest extends TestCase
+{
+    public static function upstreamValues(): iterable
+    {
+        $path = __DIR__.'/../proof/wpt/css/css-text-decor/parsing/';
+        foreach (['text-decoration-line' => [67, 14], 'text-decoration' => [17, 3]] as $name => [$valid, $invalid]) {
+            foreach (['valid' => $valid, 'invalid' => $invalid] as $kind => $count) {
+                $html = file_get_contents($path.$name.'-'.$kind.'.html');
+                self::assertIsString($html);
+                preg_match_all('/test_'.$kind.'_value\("'.$name.'", "([^"]+)"/', $html, $cases);
+                self::assertCount($count, $cases[1]);
+                foreach ($cases[1] as $value) {
+                    $supported = $kind === 'valid' && !preg_match('/-error|from-font|\d(?:px|em)|double|dotted|dashed/', $value);
+                    yield $name.' '.$value => [$name, $value, $supported];
+                }
+            }
+        }
+    }
+
+    #[DataProvider('upstreamValues')]
+    public function testUpstreamDecorations(string $name, string $value, bool $supported): void
+    {
+        if (!$supported) {
+            $this->expectException(InvalidArgumentException::class);
+        }
+        [[$line]] = $this->pages('<p style="'.$name.':'.$value.'">A</p>');
+        $expected = array_intersect(['underline', 'overline', 'line-through'], explode(' ', $value));
+        $decorations = $line->decorations();
+        self::assertEqualsCanonicalizing(array_values($expected), array_keys($decorations));
+        foreach ($decorations as $rectangles) {
+            self::assertCount(1, $rectangles);
+            self::assertSame(str_contains($value, 'red') ? 'ff0000' : '000000', $rectangles[0]->color);
+        }
+    }
+
+    public function testTheHeadingKeepsBothLinesAcrossThePageBreak(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/text-decoration-print.html');
+        self::assertIsString($html);
+        $pages = $this->pages($html);
+        self::assertCount(2, $pages);
+        foreach (['ABCDE', 'FGHIJ'] as $index => $text) {
+            self::assertSame([$text], array_column($pages[$index], 'text'));
+            self::assertEquals([
+                'underline' => [new Rectangle('000080', 0, 20, 60, 1)],
+                'overline' => [new Rectangle('000080', 0, 2, 60, 1)],
+            ], $pages[$index][0]->decorations());
+        }
+        $pdf = Pdf::html($html)->output();
+        self::assertSame(1, substr_count($pdf, '/S /H2 '));
+        self::assertStringContainsString('/Title <'.bin2hex('ABCDEFGHIJ').'>', $pdf);
+    }
+
+    #[TestWith(['u', 'underline'])]
+    #[TestWith(['ins', 'underline'])]
+    #[TestWith(['s', 'line-through'])]
+    #[TestWith(['del', 'line-through'])]
+    public function testElementDefaultsCanBeOverridden(string $tag, string $kind): void
+    {
+        $html = '<p>A<'.$tag.'>B</'.$tag.'>C</p>';
+        [[$line]] = $this->pages($html);
+        self::assertSame([$kind], array_keys($line->decorations()));
+        self::assertEqualsWithDelta(9.6, $line->decorations()[$kind][0]->widthPx, 0.001);
+        foreach (['none', 'initial', 'unset', 'inherit', 'solid red'] as $reset) {
+            $styled = '<style>'.$tag.' {text-decoration:'.$reset.'}</style>'.$html;
+            self::assertSame(Pdf::html('<p>ABC</p>')->output(), Pdf::html($styled)->output());
+        }
+    }
+
+    public function testTheShorthandResetsMissingPartsAndHonorsImportant(): void
+    {
+        $html = '<style>p {color:navy; text-decoration-color:red; text-decoration: UNDERLINE solid}'
+            .'p.special {text-decoration:rgb(0 128 0) line-through overline auto!important;'
+            .'text-decoration-color:red; text-decoration-line:none}</style><p>A</p><p class=special>B</p>';
+        [[$first, $second]] = $this->pages($html);
+        self::assertSame('000080', $first->decorations()['underline'][0]->color);
+        self::assertCount(2, $second->decorations());
+        self::assertSame('008000', $second->decorations()['line-through'][0]->color);
+        self::assertSame('008000', $second->decorations()['overline'][0]->color);
+    }
+
+    public function testPropagationDoesNotShareTheParentsComputedProperties(): void
+    {
+        $html = '<html style="text-decoration:underline; color:navy"><section style="color:red">'
+            .'<p style="text-decoration:none">A<span style="text-decoration:inherit">B</span>'
+            .'<s style="color:green">C</s>D</p></section>';
+        [[$line]] = $this->pages($html);
+        $lines = $line->decorations();
+        self::assertCount(1, $lines['underline']);
+        self::assertSame('000080', $lines['underline'][0]->color);
+        self::assertEqualsWithDelta(38.4, $lines['underline'][0]->widthPx, 0.001);
+        self::assertSame('008000', $lines['line-through'][0]->color);
+        self::assertEqualsWithDelta(67.2, $lines['line-through'][0]->leftPx, 0.001);
+    }
+
+    public function testExplicitInheritanceResolvesCurrentColorOnTheChild(): void
+    {
+        $html = '<p style="color:navy; text-decoration:underline">A'
+            .'<span style="color:green; text-decoration:inherit">B</span>C</p>'
+            .'<p style="text-decoration-color:red"><u style="text-decoration-color:inherit">D</u></p>';
+        [[$first, $second]] = $this->pages($html);
+        self::assertSame(['000080', '008000', '000080'], array_column($first->decorations()['underline'], 'color'));
+        self::assertSame('ff0000', $second->decorations()['underline'][0]->color);
+    }
+
+    public function testDecorationsUseTheFinalFontsAndSpacingAfterCollapse(): void
+    {
+        $html = '<p style="font:20px/25px Times; letter-spacing:2px; word-spacing:3px">'
+            .'0<u>0<code>AB</code>   <span>  0</span></u>0</p>';
+        [[$line]] = $this->pages($html);
+        self::assertSame('00AB 00', $line->text);
+        self::assertEquals([new Rectangle('000000', 60, 68, 60, 1)], $line->decorations()['underline']);
+    }
+
+    public function testJustificationAndAlignmentSetTheEndsOfTheLines(): void
+    {
+        $html = '<style>p {font:20px/25px Courier; width:80px; text-align:justify-all}'
+            .'p + p {text-justify:inter-character} p:last-child {text-align:right}</style>'
+            .'<p><u> A B </u></p><p><s>AB</s></p><p><ins>XY</ins></p>';
+        [[$first, $second, $third]] = $this->pages($html);
+        self::assertEquals([new Rectangle('000000', 48, 68, 80, 1)], $first->decorations()['underline']);
+        self::assertEquals([new Rectangle('000000', 48, 85, 80, 1)], $second->decorations()['line-through']);
+        self::assertEquals([new Rectangle('000000', 104, 118, 24, 1)], $third->decorations()['underline']);
+    }
+
+    public function testCoverReflowContinuesAndEndsTheDecorationWithinTheWord(): void
+    {
+        $html = '<style>@page {size:60px 30px; margin:0} @page :first {size:72px 30px}'
+            .'p {font:20px/25px Courier}</style><p>A<u>BCDEFGHIJ</u>K</p>';
+        $pages = $this->pages($html);
+        self::assertCount(2, $pages);
+        [[$first], [$second]] = $pages;
+        self::assertSame(['ABCDEF', 'GHIJK'], [$first->text, $second->text]);
+        self::assertEquals([new Rectangle('000000', 12, 20, 60, 1)], $first->decorations()['underline']);
+        self::assertEquals([new Rectangle('000000', 0, 20, 48, 1)], $second->decorations()['underline']);
+    }
+
+    public function testCollapsedAndHiddenTextAddNoInk(): void
+    {
+        $html = '<p><u>  </u>ABC<s hidden>X</s><del>  </del></p><p><ins><br></ins></p>';
+        self::assertSame(Pdf::html('<p>ABC</p><p><br></p>')->output(), Pdf::html($html)->output());
+    }
+
+    public function testDecorativeInkStaysOutsideTheTaggedTextInPaintOrder(): void
+    {
+        $html = '<p style="text-decoration:overline navy"><del style="text-decoration-color:red">'
+            .'<u style="color:green; text-transform:uppercase" lang="fr">livre</u></del></p>';
+        $pdf = Pdf::html($html)->output();
+        self::assertSame(3, substr_count($pdf, '/Artifact BMC'));
+        self::assertSame(1, substr_count($pdf, ' Tj'));
+        self::assertStringContainsString('/ToUnicode ', $pdf);
+        self::assertMatchesRegularExpression('~/Artifact BMC\nq\n0.000000 0.501961 0.000000 rg.*'
+            .'/Artifact BMC\nq\n0.000000 0.000000 0.501961 rg.*/P << /MCID 0 >> BDC\nBT.*'
+            .'/Span << /Lang \(fr\) >> BDC.*<4c49565245> Tj.*ET\nEMC\n/Artifact BMC\nq\n1.000000 0.000000 0.000000 rg~s', $pdf);
+    }
+
+    #[TestWith(['text-decoration:underline solid solid'])]
+    #[TestWith(['text-decoration:underline auto auto'])]
+    #[TestWith(['text-decoration:underline none'])]
+    #[TestWith(['text-decoration:inherit red'])]
+    #[TestWith(['text-decoration:underline wavy'])]
+    #[TestWith(['text-decoration-line:solid'])]
+    #[TestWith(['text-decoration-color:underline'])]
+    #[TestWith(['text-decoration-style:double'])]
+    #[TestWith(['text-decoration-thickness:1px'])]
+    #[TestWith(['text-decoration-unknown:initial'])]
+    public function testUnsupportedDeclarationsFailEvenInScreenRules(string $css): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style media="screen">p {'.$css.'}</style><p>Text</p>');
+    }
+
+    #[TestWith(['@page {text-decoration:underline}'])]
+    #[TestWith(['@page {@top-center {text-decoration-line:none}}'])]
+    public function testDecorationRulesAreLimitedToElements(string $css): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>'.$css.'</style>');
+    }
+
+    private function pages(string $html): array
+    {
+        return iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+    }
+}

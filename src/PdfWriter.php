@@ -115,7 +115,22 @@ final class PdfWriter
                 $mcid = count($parents);
                 $parents[] = "{$id} 0 R";
                 $parts[$id]['fragments'][] = "<< /Type /MCR /Pg {$pageId} 0 R /MCID {$mcid} >>";
-                $stream .= "/{$role} << /MCID {$mcid} >> BDC\nBT\n";
+                // CSS Text Decoration Level 3 §5.1 places underlines and overlines
+                // behind glyphs and strikethroughs in front.
+                $overlines = $strikes = '';
+                foreach ($lines as $line) {
+                    $decorations = $line->decorations();
+                    foreach ($decorations['underline'] ?? [] as $rectangle) {
+                        $stream .= self::drawRectangle($rectangle, $paper);
+                    }
+                    foreach ($decorations['overline'] ?? [] as $rectangle) {
+                        $overlines .= self::drawRectangle($rectangle, $paper);
+                    }
+                    foreach ($decorations['line-through'] ?? [] as $rectangle) {
+                        $strikes .= self::drawRectangle($rectangle, $paper);
+                    }
+                }
+                $stream .= $overlines."/{$role} << /MCID {$mcid} >> BDC\nBT\n";
                 foreach ($lines as $line) {
                     if ($bookmark !== null && $line->text !== '') {
                         // A heading's bookmark must stay at the top of its first line as the baseline shifts with font size and line height.
@@ -124,7 +139,7 @@ final class PdfWriter
                     }
                     $stream .= self::drawLine($line, $paper, $fontIds, $mapped);
                 }
-                $stream .= "ET\nEMC\n";
+                $stream .= "ET\nEMC\n".$strikes;
             }
             $outline = $flow->pageOutlineFor($pageName, $pageIndex);
             if ($outline !== null) {

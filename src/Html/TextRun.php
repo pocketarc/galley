@@ -16,6 +16,7 @@ final readonly class TextRun
         public string $color,
         public ?Language $language = null,
         public ?Font $font = null,
+        public array $decorations = [],
     ) {}
 
     public function display(string $before, ?string $language): string
