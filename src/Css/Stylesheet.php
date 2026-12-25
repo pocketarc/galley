@@ -70,9 +70,9 @@ final class Stylesheet
         }
         $root = $document->documentElement;
         $style = $root === null ? [] : ($this->styles[$root] ?? []);
-        // Media queries and the root element's font-size use the initial font. Other lengths use the cascaded font-family.
-        $weight = FontWeight::resolve($style['font-weight'][1] ?? null, $font->isBold() ? '700' : '400');
-        $this->font = FontWeight::face($style['font-family'][1] ?? $font, $weight);
+        // Galley resolves lengths in media queries and in the root element's font-size against the initial font.
+        // Other lengths use the element's font face after the cascade.
+        [$this->font, $weight] = self::resolveFont($style, $font, $font->isBold() ? '700' : '400');
         $this->fontSizePx = $style['font-size'][1] ?? Length::INITIAL_FONT_SIZE;
         // Because the root has no parent, lh and rlh in its line-height use the initial line height.
         $height = $style['line-height'][1] ?? null;
@@ -440,6 +440,15 @@ final class Stylesheet
         return false;
     }
 
+    private static function resolveFont(array $style, Font $parent, string $parentWeight): array
+    {
+        $weight = FontWeight::resolve($style['font-weight'][1] ?? null, $parentWeight);
+        $face = FontWeight::face($style['font-family'][1] ?? $parent, $weight);
+        $slanted = isset($style['font-style']) ? $style['font-style'][1] !== 'normal' : $parent->isSlanted();
+
+        return [$face->withSlant($slanted), $weight];
+    }
+
     public function properties(
         Element $element,
         Paper $paper,
@@ -451,10 +460,9 @@ final class Stylesheet
         $parent ??= $this->rootAlignment;
         $font = $parent->font;
         $weight = $parent->weight;
-        $setsFont = isset($style['font-family']) || isset($style['font-weight']);
+        $setsFont = isset($style['font-family']) || isset($style['font-weight']) || isset($style['font-style']);
         if ($setsFont && $element !== $this->document->documentElement) {
-            $weight = FontWeight::resolve($style['font-weight'][1] ?? null, $weight);
-            $font = FontWeight::face($style['font-family'][1] ?? $font, $weight);
+            [$font, $weight] = self::resolveFont($style, $font, $weight);
         }
         $solid = ($style['border-style'][1] ?? null) === 'solid';
         foreach ($style as $name => [, $value]) {
@@ -618,7 +626,8 @@ final class Stylesheet
                 'writing-mode', 'direction', 'white-space-collapse', 'text-transform' => $display !== null,
                 'bookmark-level', 'bookmark-label', 'bookmark-state' => TextRole::tryFrom($tag) !== null,
                 'page', 'color', 'text-align-all', 'text-align-last', 'text-justify', 'text-indent',
-                'letter-spacing', 'word-spacing', 'line-break', 'font-family', 'font-weight' => $display === 'block',
+                'letter-spacing', 'word-spacing', 'line-break', 'font-family', 'font-weight',
+                'font-style' => $display === 'block',
                 'print-color-adjust', 'font-size', 'line-height' => $tag === 'html',
                 default => $display === 'block' && $tag !== 'html',
             };

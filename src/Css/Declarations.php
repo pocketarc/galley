@@ -359,6 +359,9 @@ final class Declarations
         if ($name === 'print-color-adjust' && $value === 'exact') {
             return [$name => $value];
         }
+        if ($name === 'font-style') {
+            return in_array($value, ['normal', 'italic', 'oblique'], true) ? [$name => $value] : [];
+        }
         if ($name === 'font-weight') {
             $weight = FontWeight::parse($value);
 
