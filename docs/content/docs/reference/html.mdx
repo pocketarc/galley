@@ -23,6 +23,7 @@ sources:
   - src/Css/CounterStyle.php
   - src/Css/MarginContent.php
   - src/Css/Length.php
+  - src/Css/MediaFeature.php
   - src/Css/MediaMatch.php
   - src/Css/PageBreak.php
   - src/Css/TextAlign.php
@@ -84,6 +85,7 @@ sources:
   - tests/MarginBoxCssTest.php
   - tests/MarginBoxTest.php
   - tests/MediaConditionTest.php
+  - tests/MediaFeatureTest.php
   - tests/MediaRangeTest.php
   - tests/MetadataTest.php
   - tests/MirroredMarginsTest.php
@@ -644,6 +646,50 @@ For width, height and aspect ratio, a colon tests for equality. Add `min-` or `m
 
 Galley tests the full [Paper](/reference/php/#paper) passed to `Pdf::html()`, including margins, before applying any `@page` rules. Changing the page size or margins never triggers a second evaluation.
 
+### Print capabilities
+
+These features describe the PDF Galley generates. The screen you use to read it and the printer you choose later have no effect on the results.
+
+```html
+<style>
+  @media print and (overflow-block: paged) and (color >= 8) {
+    @page { size: 4in 3in; margin: 24px }
+    p { color: navy }
+    p + p { break-before: page }
+  }
+</style>
+<p>Order 17</p>
+<p>Paid</p>
+```
+
+This example prints one navy paragraph on each of two sheets. The query can set the [page size](/reference/html/#page-rules-in-media-queries) because it only tests how Galley prints.
+
+The following features accept a colon, `min-` and `max-` prefixes and [range comparisons](/reference/html/#paper-features).
+
+| Feature | Value in Galley | Example that matches |
+| --- | --- | --- |
+| `color` | 8 bits per sRGB channel | `(color: 8)` |
+| `color-index` | 0 palette entries | `(max-color-index: 0)` |
+| `monochrome` | 0 because the PDF supports color | `(monochrome = 0)` |
+| `resolution` | `infinite` for vector output | `(600dpi < resolution <= infinite)` |
+
+Use signed integers for the first three features. For resolution, use `infinite` or a signed number immediately followed by `dpi`, `dpcm`, `dppx` or `x`. Decimal fractions and exponents are valid. Even zero needs a unit. Every finite value falls below `infinite`. A query such as `(min-resolution: 300dpi)` matches, but `(resolution: 300dpi)` does not. See [Media Queries Level 4 on vector output](https://www.w3.org/TR/mediaqueries-4/#resolution).
+
+The remaining features accept a colon and one value. Galley rejects range comparisons and `min-` or `max-` prefixes for these features.
+
+| Feature | Matches | Other accepted values |
+| --- | --- | --- |
+| `overflow-block` | `paged` | `none`, `scroll` |
+| `overflow-inline` | `none` | `scroll` |
+| `update` | `none` | `slow`, `fast` |
+| `pointer`, `any-pointer` | `none` | `coarse`, `fine` |
+| `hover`, `any-hover` | `none` | `hover` |
+| `color-gamut` | `srgb` | `p3`, `rec2020` |
+| `grid` | `0` | `1` |
+| `scan` | Neither value | `progressive`, `interlace` |
+
+With no value, a feature matches if its value exists and differs from zero and `none`. For example, `(overflow-block)` matches because Galley moves content onto additional pages. Both `(hover)` and `(scan)` are false. A printed page has no pointing device or screen scanning process.
+
 ## Display
 
 `display: none` hides an element and all its descendants. They take up no space, force no breaks and add no paragraph or heading tags to the PDF. A hidden block's `page` value cannot select the first sheet or change the dimensions used for [viewport units](/reference/html/#viewport-units).
@@ -802,9 +848,9 @@ Both sides have 96 pixels of printable width. In the default 16-pixel Courier, t
 
 ### Page rules in media queries
 
-For `size` to apply, each enclosing [media query list](/reference/html/#media-queries) must match without a width, height, aspect ratio or orientation test. For example, `@media print, (width: 5in)` allows `size` because `print` matches on its own.
+For `size` to apply, each enclosing [media query list](/reference/html/#media-queries) must match without a width, height, aspect ratio or orientation test. For example, `@media print, (width: 5in)` allows `size` because `print` matches on its own. A query containing only [print capabilities](/reference/html/#print-capabilities) can also set `size`.
 
-If the match depends on a feature, Galley ignores only `size`, even with `!important`. All other declarations still participate in the [page cascade](/reference/html/#page-selectors), including margins, `width` and `height` on `:left` and `:right`.
+If every matching query tests a paper feature, Galley ignores `size` even with `!important`. This restriction applies to the whole query, including tests inside `not` and `or` groups. For example, `(color) or (width: 5in)` cannot set `size`, but `(color), (width: 5in)` can because the comma separates two queries. All other declarations still participate in the [page cascade](/reference/html/#page-selectors), including margins, `width` and `height` on `:left` and `:right`.
 
 ```html
 <style media="print">

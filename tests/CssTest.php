@@ -404,7 +404,7 @@ final class CssTest extends TestCase
     {
         yield ['<style>.missing { display: grid }</style>Text'];
         yield ['<style>p { width: 20%%; width: 40px }</style>Text'];
-        yield ['<style>@media (color) { p { width: 40px } }</style>Text'];
+        yield ['<style>@media (color: 1.5) { p { width: 40px } }</style>Text'];
         yield ['<style>p { width: 40px } junk</style>Text'];
         yield ['<style>p { height: 2px }</style><p>Text</p>'];
         yield ['<style>p { width: 40px }</style><td>Text</td>'];

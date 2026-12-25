@@ -1,0 +1,140 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PocketArc\Galley\Css;
+
+use InvalidArgumentException;
+use LogicException;
+use PocketArc\Galley\Font;
+use PocketArc\Galley\Paper;
+
+final readonly class MediaFeature
+{
+    private const array INTEGERS = ['color' => 8, 'color-index' => 0, 'monochrome' => 0];
+    private const array RANGES = ['width', 'height', 'aspect-ratio', 'resolution', 'color', 'color-index', 'monochrome'];
+
+    public bool $bySize;
+
+    private function __construct(string $name, public bool $matches)
+    {
+        $this->bySize = in_array($name, ['width', 'height', 'aspect-ratio', 'orientation'], true);
+    }
+
+    public static function evaluate(string $term, Paper $paper, Font $font): self
+    {
+        $expression = trim(substr($term, 1, -1));
+        if (preg_match('/\A(?:(min|max)-)?([a-z-]++)(?:\s*:\s*(.+))?\z/s', $expression, $parts)) {
+            $name = $parts[2];
+            $value = $parts[3] ?? null;
+            if ($parts[1] === '' && !in_array($name, self::RANGES, true)) {
+                return new self($name, self::discrete($name, $value, $paper, $term));
+            }
+            if ($value === null) {
+                if ($parts[1] !== '') {
+                    throw new InvalidArgumentException("Unsupported CSS media query: {$term}.");
+                }
+
+                return new self($name, (self::INTEGERS[$name] ?? 1) !== 0);
+            }
+            $operator = match ($parts[1]) {
+                'min' => '>=',
+                'max' => '<=',
+                default => '=',
+            };
+
+            return new self($name, self::matches(self::compare($name, $value, $paper, $font, $term), $operator));
+        }
+
+        $parts = array_map('trim', preg_split('/([<>]=?|=)/', $expression, 4, PREG_SPLIT_DELIM_CAPTURE));
+        if (count($parts) === 3) {
+            [$left, $operator, $right] = $parts;
+            $reversed = !in_array($left, self::RANGES, true);
+            [$name, $value] = $reversed ? [$right, $left] : [$left, $right];
+            $comparison = self::compare($name, $value, $paper, $font, $term);
+
+            return new self($name, self::matches($reversed ? -$comparison : $comparison, $operator));
+        }
+        if (count($parts) === 5 && $parts[1] !== '=' && $parts[1][0] === $parts[3][0]) {
+            [$left, $first, $name, $second, $right] = $parts;
+            // A false first comparison can still hide a syntax error in the second.
+            $before = -self::compare($name, $left, $paper, $font, $term);
+            $after = self::compare($name, $right, $paper, $font, $term);
+
+            return new self($name, self::matches($before, $first) && self::matches($after, $second));
+        }
+
+        throw new InvalidArgumentException("Unsupported CSS media query: {$term}.");
+    }
+
+    private static function discrete(string $name, ?string $value, Paper $paper, string $term): bool
+    {
+        if ($name === 'grid') {
+            if ($value !== null && !preg_match('/\A(?:[+-]?0++|\+?0*+1)\z/', $value)) {
+                throw new InvalidArgumentException("Unsupported CSS media query: {$term}.");
+            }
+
+            return $value !== null && str_ends_with($value, '0');
+        }
+        [$actual, $allowed] = match ($name) {
+            'orientation' => [$paper->heightPx >= $paper->widthPx ? 'portrait' : 'landscape', ['portrait', 'landscape']],
+            'overflow-block' => ['paged', ['none', 'scroll', 'paged']],
+            'overflow-inline' => ['none', ['none', 'scroll']],
+            'update' => ['none', ['none', 'slow', 'fast']],
+            'pointer', 'any-pointer' => ['none', ['none', 'coarse', 'fine']],
+            'hover', 'any-hover' => ['none', ['none', 'hover']],
+            'color-gamut' => ['srgb', ['srgb', 'p3', 'rec2020']],
+            // Printed pages have no scanning process.
+            'scan' => [null, ['interlace', 'progressive']],
+            default => throw new InvalidArgumentException("Unsupported CSS media query: {$term}."),
+        };
+        if ($value === null) {
+            return $actual !== null && $actual !== 'none';
+        }
+        if (!in_array($value, $allowed, true)) {
+            throw new InvalidArgumentException("Unsupported CSS media query: {$term}.");
+        }
+
+        return $value === $actual;
+    }
+
+    private static function compare(string $name, string $value, Paper $paper, Font $font, string $term): int
+    {
+        if (isset(self::INTEGERS[$name]) && preg_match('/\A[+-]?\d++\z/', $value)) {
+            return self::INTEGERS[$name] <=> $value;
+        }
+        if ($name === 'resolution') {
+            if ($value === 'infinite') {
+                return 0;
+            }
+            // Galley's vector output has infinite resolution. Even a finite resolution that overflows a float is lower.
+            if (preg_match('/\A[+-]?(?:\d++(?:\.\d++)?|\.\d++)(?:e[+-]?\d++)?(?:dpi|dpcm|dppx|x)\z/', $value)) {
+                return 1;
+            }
+        }
+        if ($name === 'aspect-ratio') {
+            return AspectRatio::compare($paper, $value)
+                ?? throw new InvalidArgumentException("Unsupported CSS media query: {$term}.");
+        }
+        $signed = str_starts_with($value, '-') || str_starts_with($value, '+');
+        if (($name !== 'width' && $name !== 'height')
+            || ($limit = Length::parse($signed ? substr($value, 1) : $value)?->resolve(font: $font)) === null) {
+            throw new InvalidArgumentException("Unsupported CSS media query: {$term}.");
+        }
+        $actual = $name === 'width' ? $paper->widthPx : $paper->heightPx;
+
+        return $actual <=> (str_starts_with($value, '-') ? -$limit : $limit);
+    }
+
+    private static function matches(int $comparison, string $operator): bool
+    {
+        return match ($operator) {
+            '<' => $comparison < 0,
+            '<=' => $comparison <= 0,
+            '>' => $comparison > 0,
+            '>=' => $comparison >= 0,
+            '=' => $comparison === 0,
+            default => throw new LogicException($operator),
+        };
+    }
+}
