@@ -60,9 +60,9 @@ final class Declarations
                 if ($page && $properties !== []) {
                     continue;
                 }
-            } elseif (!$page && $name === 'font-family') {
-                $properties = [$name => self::fontFamily($value, $strings)
-                    ?? throw new InvalidArgumentException('Use a valid font-family list with at least one supported family.')];
+            } elseif ($name === 'font-family' || $name === 'font-style' || $name === 'font-weight') {
+                $face = self::fontProperty($name, $value, $strings);
+                $properties = $face === null ? [] : [$name => $face];
             } elseif (!$page && $name === 'bookmark-label') {
                 $properties = self::bookmarkLabel($value, $strings);
             } elseif ($name === 'border' || str_starts_with($name, 'border-')) {
@@ -188,7 +188,7 @@ final class Declarations
                     'color' => Color::parse($value),
                     'text-align' => TextAlign::position($value),
                     'vertical-align' => in_array($value, ['top', 'middle', 'bottom'], true) ? $value : null,
-                    default => null,
+                    default => self::fontProperty($name, $value, $strings),
                 };
                 if ($value === null) {
                     throw new InvalidArgumentException('Galley does not support this declaration in a page margin box.');
@@ -198,6 +198,17 @@ final class Declarations
         }
 
         return $declarations;
+    }
+
+    private static function fontProperty(string $name, string $value, array $strings): Font|string|null
+    {
+        return match ($name) {
+            'font-family' => self::fontFamily($value, $strings)
+                ?? throw new InvalidArgumentException('Use a valid font-family list with at least one supported family.'),
+            'font-style' => in_array($value, ['normal', 'italic', 'oblique'], true) ? $value : null,
+            'font-weight' => FontWeight::parse($value),
+            default => null,
+        };
     }
 
     private static function fontFamily(string $value, array $strings): ?Font
@@ -358,14 +369,6 @@ final class Declarations
         }
         if ($name === 'print-color-adjust' && $value === 'exact') {
             return [$name => $value];
-        }
-        if ($name === 'font-style') {
-            return in_array($value, ['normal', 'italic', 'oblique'], true) ? [$name => $value] : [];
-        }
-        if ($name === 'font-weight') {
-            $weight = FontWeight::parse($value);
-
-            return $weight === null ? [] : [$name => $weight];
         }
         if ($name === 'font-size') {
             $size = Length::parse($value, percentage: true)
