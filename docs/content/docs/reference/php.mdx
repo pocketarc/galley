@@ -15,6 +15,7 @@ sources:
   - src/Css/MediaMatch.php
   - src/Css/Stylesheet.php
   - src/Css/Declarations.php
+  - src/Css/FontWeight.php
   - src/Css/CounterStyle.php
   - src/Css/MarginContent.php
   - src/Html/Flow.php
@@ -31,6 +32,7 @@ sources:
   - tests/FirstPageTest.php
   - tests/FontFamilyTest.php
   - tests/FontMetricTest.php
+  - tests/FontWeightTest.php
   - tests/HeadingTest.php
   - tests/HelveticaTest.php
   - tests/MarginBoxCssTest.php
@@ -90,17 +92,20 @@ Galley marks the printed margin text as a pagination artifact in the PDF. It add
 
 ## Font
 
-The `$font` argument sets the initial font. Galley uses it to evaluate media queries and calculate the root element's `font-size`. A [root `font-family` declaration](/reference/html/#root-font-family) can override it for page labels and body text. [Individual blocks](/reference/html/#block-fonts) can choose another font for their own measurements and text. The string-backed `Font` enum has three cases.
+The `$font` argument sets the initial font. Galley uses it to evaluate media queries and calculate the root element's `font-size`. The root element can set a [family](/reference/html/#root-font-family) and a [weight](/reference/html/#font-weight) for page labels and body text. [Individual blocks](/reference/html/#block-fonts) can choose another font for their own measurements and text. The string-backed `Font` enum has six cases.
 
 | Case | PDF font | Character width at 16 pixels | `10ch` at 16 pixels |
 | --- | --- | --- | --- |
 | `Font::Courier` (default) | `Courier` | 9.6 pixels per character | 96 pixels |
+| `Font::CourierBold` | `Courier-Bold` | 9.6 pixels per character | 96 pixels |
 | `Font::TimesRoman` | `Times-Roman` | 8 pixels per digit, varies for letters | 80 pixels |
+| `Font::TimesBold` | `Times-Bold` | 8 pixels per digit, varies for letters | 80 pixels |
 | `Font::Helvetica` | `Helvetica` | 8.896 pixels per digit, varies for letters | 88.96 pixels (rejected) |
+| `Font::HelveticaBold` | `Helvetica-Bold` | 8.896 pixels per digit, varies for letters | 88.96 pixels (rejected) |
 
 At the default size, ten digits fit on one line in a `10ch` column in Courier or Times-Roman. Galley rejects `10ch` in 16-pixel Helvetica because the width includes a fraction of a pixel. At 25 pixels in Helvetica, `10ch` measures exactly 139 pixels and fits ten digits.
 
-Galley uses standard PDF Type 1 fonts with WinAnsi encoding and leaves the font files out of the PDF. All three fonts support the same [printable ASCII text](/reference/html/#text). The [root font size](/reference/html/#root-font-size) controls character widths and the default line height. At 16 pixels, each font uses 20-pixel lines unless you set [`line-height`](/reference/html/#root-line-height). The named argument `font` lets you keep the default paper.
+Galley uses standard PDF Type 1 fonts with WinAnsi encoding and leaves the font files out of the PDF. All six faces support the same [printable ASCII text](/reference/html/#text). The [root font size](/reference/html/#root-font-size) controls character widths and the default line height. At 16 pixels, each font uses 20-pixel lines unless you set [`line-height`](/reference/html/#root-line-height). The named argument `font` lets you keep the default paper.
 
 ```php
 use PocketArc\Galley\Font;
@@ -108,6 +113,8 @@ use PocketArc\Galley\Pdf;
 
 $pdf = Pdf::html('<p>The Merchant of Venice</p>', font: Font::Helvetica);
 ```
+
+A regular face sets the initial weight to `400`. A bold face sets it to `700`. `$font->isBold(): bool` tells you which weight the face uses. `$font->withBold(bool $bold): Font` returns the requested face in the same family. For example, `Font::TimesBold->withBold(false)` returns `Font::TimesRoman`.
 
 The methods `$font->xHeight(): int` and `$font->capHeight(): int` return the font's x-height and cap height in thousandths of an em. For example, `Font::TimesRoman->xHeight()` returns `450`. At a font size of 20 pixels, that gives an x-height of 9 pixels.
 
@@ -184,7 +191,7 @@ Here `$paper->printableWidthPx` is 180. The right margin becomes 20 pixels, or 1
 | --- | --- | --- |
 | `new Paper(...)` or `Pdf::html(...)` | `InvalidArgumentException` | The sheet width or height, including margins, is below 4 CSS pixels or above 19,200. Galley checks these limits again after applying `@page`, even if the text would fit. |
 | `new Paper(...)` or `Pdf::html(...)` | `InvalidArgumentException` | A margin, border width or padding value is negative, or the margins, borders and padding leave no printable width or height. |
-| `Pdf::html(...)` | `InvalidArgumentException` | A sheet used by the document has too little printable space for one line and the font's narrowest character. Every font needs the full [line height](/reference/html/#root-line-height), 20 pixels by default. At a font size of 16 pixels, the minimum width is 10 pixels for Courier, 3 for Times-Roman and 4 for Helvetica. |
+| `Pdf::html(...)` | `InvalidArgumentException` | A sheet used by the document has too little printable space for one line and the font's narrowest character. Every font needs the full [line height](/reference/html/#root-line-height), 20 pixels by default. At a font size of 16 pixels, the minimum width is 10 pixels for either Courier face, 3 for Times-Roman and 4 for Times-Bold or either Helvetica face. |
 | `Pdf::html(...)` | `InvalidArgumentException` | An [automatic break](/reference/html/#printable-dimensions-at-page-breaks) onto the third or a later sheet changes `printableWidthPx`. Width can change between sheets one and two or at any forced break, including a change of page name. |
 | `Pdf::html(...)` | `InvalidArgumentException` | A block violates the [layout limits](/reference/html/#block-layout), a character is wider than the block, or content overflows a fixed height or forces a break inside it. |
 | `Pdf::html(...)` | `InvalidArgumentException` | A [margin box](/reference/html/#margin-boxes) uses an unsupported position, declaration, character, counter name or style. |
