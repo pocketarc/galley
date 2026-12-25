@@ -54,11 +54,9 @@ final readonly class TextLine
             return [];
         }
 
-        $thickness = $this->fontSizePx / 20;
-        $offsets = ['underline' => 2, 'overline' => -16, 'line-through' => -6];
         $font = $this->font;
         $advance = $spaces = $i = 0;
-        $starts = $lines = [];
+        $starts = $layers = [];
         // At a line wrap, the space must survive copying without affecting layout.
         foreach ($this->decorationChanges + [strlen($this->text) => []] as $at => $active) {
             for (; $i < $at; ++$i) {
@@ -70,19 +68,35 @@ final readonly class TextLine
             }
             $x = $this->leftPx + $advance * $this->fontSizePx / 1000
                 + $spaces * $this->wordSpacingPx + $at * $this->letterSpacingPx;
-            foreach ($starts as $kind => [$start, $color]) {
-                if (($active[$kind] ?? null) === $color) {
+            foreach ($starts as $depth => [$start, $decoration]) {
+                if (($active[$depth] ?? null) === $decoration) {
                     continue;
                 }
-                $width = $x - $start - (isset($active[$kind]) ? 0 : $this->letterSpacingPx);
+                [$kind, $color, $offset, $thickness] = $decoration;
+                $continues = ($active[$depth][0] ?? null) === $kind;
+                $width = $x - $start - ($continues ? 0 : $this->letterSpacingPx);
                 if ($width > 0) {
-                    $top = $this->baselinePx + $offsets[$kind] * $thickness;
-                    $lines[$kind][] = new Rectangle($color, $start, $top, $width, $thickness);
+                    // All 12 built-in font faces specify an underline thickness of 50 units per 1,000-unit em.
+                    $thickness ??= $this->fontSizePx / 20;
+                    $offset ??= match ($kind) {
+                        'overline' => -0.75 * $this->fontSizePx - $thickness,
+                        'line-through' => -0.275 * $this->fontSizePx - $thickness / 2,
+                        default => $this->fontSizePx / 10,
+                    };
+                    $layers[$depth][] = [$kind, new Rectangle($color, $start, $this->baselinePx + $offset, $width, $thickness)];
                 }
-                unset($starts[$kind]);
+                unset($starts[$depth]);
             }
-            foreach ($active as $kind => $color) {
-                $starts[$kind] ??= [$x, $color];
+            foreach ($active as $depth => $decoration) {
+                $starts[$depth] ??= [$x, $decoration];
+            }
+        }
+        // Nested decorations must stay on top even when they end first.
+        ksort($layers);
+        $lines = [];
+        foreach ($layers as $layer) {
+            foreach ($layer as [$kind, $rectangle]) {
+                $lines[$kind][] = $rectangle;
             }
         }
 
