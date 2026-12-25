@@ -900,7 +900,7 @@ final class TextLayout
         bool $continuation = false,
     ): Generator {
         if (!$continuation) {
-            [$text, $breaks] = self::collapse($text, $breaks);
+            [$text, $breaks] = self::collapse($text, $parent?->alignment->anywhere ? [] : $breaks);
         }
         if ($text === '' && !$keepEmpty) {
             return;
@@ -958,8 +958,9 @@ final class TextLayout
             }
             $word = $this->spacing($alignment->wordSpacing);
             $letter = $this->spacing($alignment->letterSpacing);
-            $breaker = $word === 0 && $letter === 0 ? $this->breaker
-                : new LineBreaker($this->flow->font, $this->flow->fontSizePx, $this->flow->lineHeightPx, $word, $letter);
+            $breaker = $word === 0 && $letter === 0 && !$alignment->anywhere ? $this->breaker
+                : new LineBreaker($this->flow->font, $this->flow->fontSizePx, $this->flow->lineHeightPx,
+                    $word, $letter, $alignment->anywhere);
             $lines = $breaker->wrap($text, $width - $restIndent, $keepEmpty, $width - $firstIndent, $breaks);
             foreach ($lines as [$line, $spaceAfter, $lineWidth]) {
                 $indent = $offset === 0 ? $firstIndent : $restIndent;

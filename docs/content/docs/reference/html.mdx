@@ -77,6 +77,7 @@ sources:
   - tests/HslColorTest.php
   - tests/HwbColorTest.php
   - tests/JustificationTest.php
+  - tests/LineBreakTest.php
   - tests/LineHeightUnitTest.php
   - tests/LogicalBoxTest.php
   - tests/LanguageSelectorTest.php
@@ -145,9 +146,33 @@ A document can have up to 8,191 pages. Each page can contain up to 8,191 paragra
 </html>
 ```
 
-In Courier the first paragraph prints `BOX-` above `123456`. The second prints `BOX-123456` on one line. When the text overflows, Galley wraps at the last space or `<wbr>` that fits. If neither fits, Galley splits the word between characters.
+In Courier the first paragraph prints `BOX-` above `123456`. The second prints `BOX-123456` on one line. With the default `line-break: auto`, Galley wraps at the last space or `<wbr>` that fits. If neither fits, Galley splits the word between characters.
 
 A wrap at `<wbr>` keeps the word intact in the PDF text and in [bookmark labels](/reference/html/#headings). It counts as a wrapped line for [indentation](/reference/html/#text-indentation) and [alignment](/reference/html/#text-alignment). A hidden `<wbr>` has no effect on wrapping.
+
+### Wrapping between characters
+
+Set [`line-break`](https://www.w3.org/TR/css-text-3/#line-break-property) on `html`, `body` or a [content block](/reference/html/#content-blocks). Child blocks inherit the setting. Galley accepts two values.
+
+| Value | Where the line ends |
+| --- | --- |
+| `auto` (initial) | At the last space or `<wbr>` that fits, or inside a word if neither fits |
+| `anywhere` | After the last character that fits, including inside a word or next to punctuation |
+
+```html
+<style>
+  html { font-size: 20px; line-break: anywhere }
+  p { width: 6ch }
+</style>
+<p>ID ABCDEF</p>
+<p style="line-break: auto">ID ABCDEF</p>
+```
+
+In Courier the first paragraph prints `ID ABC` above `DEF`. The second prints `ID` above `ABCDEF`. The PDF text keeps the space after `ID` in both paragraphs. Neither mode adds a space or hyphen inside the code.
+
+With `anywhere`, a space or `<wbr>` has the same priority as every other place the line can wrap. Galley still trims collapsed spaces at the edges of a line. A `<br>` or a newline preserved by [`white-space: pre-line`](/reference/html/#white-space) still ends the line.
+
+Galley rejects `loose`, `normal` and `strict`. You cannot set `line-break` on inline elements, on `@page` or in its margin boxes. If the next character alone exceeds the available width, both modes raise `InvalidArgumentException`.
 
 ### White space
 
@@ -196,7 +221,7 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 
 | Element | Additional attributes | Effect |
 | --- | --- | --- |
-| `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`display`](/reference/html/#display), [`font-size`](/reference/html/#root-font-size), [`line-height`](/reference/html/#root-line-height), `page`, `print-color-adjust`, [`text-transform`](/reference/html/#letter-case), [letter and word spacing](/reference/html/#letter-and-word-spacing), [text indentation](/reference/html/#text-indentation), the [white space properties](/reference/html/#white-space) and the [text alignment properties](/reference/html/#text-alignment). |
+| `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`display`](/reference/html/#display), [`font-size`](/reference/html/#root-font-size), [`line-break`](/reference/html/#wrapping-between-characters), [`line-height`](/reference/html/#root-line-height), `page`, `print-color-adjust`, [`text-transform`](/reference/html/#letter-case), [letter and word spacing](/reference/html/#letter-and-word-spacing), [text indentation](/reference/html/#text-indentation), the [white space properties](/reference/html/#white-space) and the [text alignment properties](/reference/html/#text-alignment). |
 | `<head>` | None | Groups document metadata. |
 | `<body>` | [`lang`](/reference/html/#block-languages), `style` | Contains the page content. Its background covers the area inside the page margins, including any page padding. |
 | `<title>` | None | Sets the PDF title without printing it on the page. |
