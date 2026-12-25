@@ -2,7 +2,7 @@
 
 `pocketarc/galley` is an experimental HTML-to-PDF engine written in PHP. It renders PDFs in the PHP process without a browser or external binaries.
 
-Galley wraps printable ASCII text on US Letter pages by default. You can use plain text or mark it up with `<p>`, `<div>`, `<span>` and `<br>`. Galley uses Courier by default. For proportionally spaced text, pass `font: Font::TimesRoman` to `Pdf::html()`.
+By default, Galley wraps printable ASCII text in Courier on US Letter pages. You can use plain text or mark it up with `<p>`, `<div>`, `<span>` and `<br>`. For proportional text, call `Pdf::html()` with `font: Font::Helvetica` for a sans-serif font or `font: Font::TimesRoman` for a serif font. Galley uses the same font throughout the document, including for page numbers.
 
 Use `<main>`, `<article>`, `<section>`, `<aside>`, `<nav>`, `<header>`, `<footer>`, `<hgroup>` and `<search>` to organize your document. Galley renders each as a block by default, like `<div>`. To insert a page break between adjacent articles, use `article + article { break-before: page }`. Each `<header>` or `<footer>` appears once in the document. To repeat a label on every page, use a page margin box.
 
@@ -165,7 +165,7 @@ Use `@page { margin: 24px; border: 2px solid navy; padding: 8px }` to draw a nav
 
 To draw an outline on each page, use `@page { margin: 24px; outline: 2px solid navy; outline-offset: 6px }`. The outer edge of the outline is 16 pixels from the edge of the sheet. There are 6 pixels between the inner edge of the outline and the area inside the page margins. You can change the outline without moving the text or changing the page breaks.
 
-Use `width: 10ch` to fit ten digits on one line. One `ch` is the width of the digit `0` in the selected font. At a font size of 16 pixels, `10ch` is 96 pixels in Courier and 80 pixels in Times-Roman. In Times-Roman, `W` is wider than `0`. Ten `W` characters can span two lines in a `10ch` column.
+Use `width: 10ch` to fit ten digits on one line. One `ch` is the width of the digit `0` in the selected font. At a font size of 16 pixels, `10ch` is 96 pixels in Courier and 80 pixels in Times-Roman. In Helvetica at the same size, `10ch` is 88.96 pixels. Galley rejects this width because lengths must resolve to a whole number of pixels. At a font size of 25 pixels, `10ch` in Helvetica is exactly 139 pixels. In both Helvetica and Times-Roman, `W` is wider than `0`.
 
 One `rch` is the width of `0` in the root element's font. In Galley, `1rch` equals `1ch` because Galley uses one font and one font size throughout the document.
 
@@ -225,7 +225,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified inputs and references from Web Platform Tests (WPT) in 92 of its 145 visual comparisons.
+For 92 of its 146 visual comparisons, Proof uses unmodified inputs and references from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
@@ -293,7 +293,7 @@ The upstream reference for the [`text-align: end` test](https://github.com/web-p
 
 In the [viewport units test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values/viewport-units-001-print.html), a box with a one-pixel border fills the printable area of one page. The upstream reference sets the root element's height as a percentage. Because Galley does not support percentage heights, Proof uses a local reference with fixed pixel dimensions.
 
-Proof uses Times-Roman for the Web Platform Tests and Courier for local fixtures. In the print media query test, a sentence must fit on one line in a four-inch-wide block. In Courier, the last word wraps onto a second line.
+Proof uses Times-Roman for the Web Platform Tests, Courier for files directly in `proof/fixtures/` and Helvetica for files in `proof/fixtures/helvetica/`. In the print media query test, a sentence must fit on one line in a block four inches wide. In Courier, the last word wraps onto a second line.
 
 ## Documentation
 

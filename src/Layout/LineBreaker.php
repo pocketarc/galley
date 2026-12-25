@@ -27,7 +27,7 @@ final readonly class LineBreaker
     ) {
         $normalHeight = Length::normalLineHeight($sizePx);
         // Widths are in thousandths of a CSS pixel so adding gaps requires no rounding of glyph widths.
-        $minimum = $font === Font::Courier ? GlyphWidths::COURIER : min(GlyphWidths::TIMES_ROMAN_WINANSI);
+        $minimum = GlyphWidths::minimum($font);
         $this->minimumAdvance = $sizePx * $minimum + 1000 * $letterSpacingPx;
         $this->spaceAdvance = $sizePx * GlyphWidths::advance($font, ' ') + 1000 * ($wordSpacingPx + $letterSpacingPx);
         if ($this->minimumAdvance <= 0) {
@@ -52,7 +52,7 @@ final readonly class LineBreaker
         }
         $width = 0;
         for ($i = 0; $i < strlen($text); ++$i) {
-            $glyph = GlyphWidths::TIMES_ROMAN_WINANSI[ord($text[$i])];
+            $glyph = GlyphWidths::advance($this->font, $text[$i]);
             if ($glyph > $maxAdvance - $width) {
                 return null;
             }
