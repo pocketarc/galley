@@ -153,8 +153,8 @@ final class AttributeSelectorTest extends TestCase
     public function testInactiveRulesStillValidateEveryMatchingElement(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('Unsupported CSS property on <span>: color.');
-        Pdf::html('<style media="screen">[title=note i] {color:navy}</style><span title=Note>X</span>');
+        $this->expectExceptionMessage('Unsupported CSS property on <span>: width.');
+        Pdf::html('<style media="screen">[title=note i] {width:20px}</style><span title=Note>X</span>');
     }
 
     #[TestWith(['[]'])]

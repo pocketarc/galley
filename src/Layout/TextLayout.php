@@ -715,34 +715,22 @@ final class TextLayout
     {
         $start = $this->rowCount;
         $firstInBlock = true;
-        $text = '';
-        $original = null;
-        $opportunities = [];
+        $color = $parent->color ?? Color::BLACK;
         $language = $parent->language->tag ?? $this->flow->language;
+        $inline = new InlineText($color, $language);
         foreach ($flow as $part) {
-            if (is_string($part)) {
-                $text .= $part;
-                if ($original !== null) {
-                    $original .= $part;
-                }
-                continue;
-            }
-            if ($part instanceof TextRun) {
-                $original ??= $text;
-                $text .= $part->display($original, $language);
-                $original .= $part->text;
+            if (is_string($part) || $part instanceof TextRun) {
+                $inline->append($part);
                 continue;
             }
             if ($part === BreakType::Opportunity) {
-                $opportunities[strlen($text)] = true;
+                $inline->opportunity();
                 continue;
             }
 
-            yield from $this->lines($text, $parent, $part === BreakType::Line, $name, $original, $firstInBlock, $opportunities);
+            yield from $this->lines($inline, $parent, $part === BreakType::Line, $name, $firstInBlock);
             $firstInBlock = false;
-            $text = '';
-            $original = null;
-            $opportunities = [];
+            $inline = new InlineText($color, $language);
 
             if ($part instanceof Block) {
                 ++$this->paragraph;
@@ -756,7 +744,7 @@ final class TextLayout
             }
         }
 
-        yield from $this->lines($text, $parent, false, $name, $original, $firstInBlock, $opportunities);
+        yield from $this->lines($inline, $parent, false, $name, $firstInBlock);
         if ($this->rowCount > $start && $this->afterBreak !== []) {
             $this->previousRow->error ??= $this->measureEmpty($this->afterBreak, $this->previousRow->paper);
             $this->afterBreak = [];
@@ -878,39 +866,15 @@ final class TextLayout
         }
     }
 
-    private static function collapse(string $text, array $opportunities): array
-    {
-        $collapsed = '';
-        $breaks = [];
-        $start = 0;
-        foreach ($opportunities as $end => $_) {
-            // Spaces separated only by <wbr> elements must collapse to one breakable space.
-            if ($end === 0 || $end === strlen($text) || $text[$end - 1] <= ' ' || $text[$end] <= ' ') {
-                continue;
-            }
-            $part = preg_replace('/\s+/', ' ', substr($text, $start, $end - $start));
-            $collapsed .= $start === 0 ? ltrim($part) : $part;
-            $breaks[strlen($collapsed)] = true;
-            $start = $end;
-        }
-        $collapsed .= preg_replace('/\s+/', ' ', substr($text, $start));
-
-        return [trim($collapsed), $breaks];
-    }
-
     private function lines(
-        string $text,
+        InlineText $inline,
         ?BlockBox $parent,
         bool $keepEmpty,
         string $name,
-        ?string $original,
         bool $firstInBlock,
-        array $breaks,
-        bool $continuation = false,
+        int $start = 0,
     ): Generator {
-        if (!$continuation) {
-            [$text, $breaks] = self::collapse($text, $parent?->alignment->anywhere ? [] : $breaks);
-        }
+        $text = rtrim($start === 0 ? $inline->text : substr($inline->text, $start));
         if ($text === '' && !$keepEmpty) {
             return;
         }
@@ -921,10 +885,7 @@ final class TextLayout
             return;
         }
 
-        if (!$continuation && $original !== null) {
-            $original = trim(preg_replace('/\s+/', ' ', $original));
-        }
-        yield from $this->wrapLines($text, $parent, $keepEmpty, $name, $original, $firstInBlock, $continuation, $breaks);
+        yield from $this->wrapLines($text, $parent, $keepEmpty, $name, $inline, $firstInBlock, $start);
     }
 
     private function spacing(array $value): int
@@ -943,10 +904,9 @@ final class TextLayout
         ?BlockBox $parent,
         bool $keepEmpty,
         string $name,
-        ?string $original,
+        InlineText $inline,
         bool $firstInBlock,
-        bool $continuation,
-        array $breaks,
+        int $start,
     ): Generator {
         $paper = $this->paper;
         $error = $parent?->measure($paper);
@@ -964,17 +924,19 @@ final class TextLayout
             if ($alignment->indent !== null && $text !== '') {
                 $root = $this->flow->rootAlignment->font;
                 $pixels = ($alignment->indentFont ?? $root)->pixels($alignment->indent->length, $root, $width, $this->flow->paper);
-                [$firstIndent, $restIndent] = $alignment->indent->offsets($pixels, $firstInBlock, $continuation);
+                [$firstIndent, $restIndent] = $alignment->indent->offsets($pixels, $firstInBlock, $start > 0);
             }
             $word = $this->spacing($alignment->wordSpacing);
             $letter = $this->spacing($alignment->letterSpacing);
             $breaker = $word === 0 && $letter === 0 && !$alignment->anywhere
                 ? ($parent->breaker ?? $this->breaker)
                 : new LineBreaker($font->face, $font->sizePx, $font->lineHeightPx, $word, $letter, $alignment->anywhere);
+            $breaks = $alignment->anywhere ? [] : $inline->breaksFrom($start);
             $lines = $breaker->wrap($text, $width - $restIndent, $keepEmpty, $width - $firstIndent, $breaks);
             foreach ($lines as [$line, $spaceAfter, $lineWidth]) {
                 $indent = $offset === 0 ? $firstIndent : $restIndent;
-                $source = $original === null ? null : substr($original, $offset, strlen($line));
+                $source = $inline->original === null ? null : substr($inline->original, $start + $offset, strlen($line));
+                [$color, $changes] = $inline->takeColors($start + $offset, strlen($line));
                 $offset += strlen($line) + ($spaceAfter ? 1 : 0);
                 $wraps = $offset < strlen($text);
                 $free = $width - $indent - $lineWidth;
@@ -989,7 +951,7 @@ final class TextLayout
                 $lineError = $position < $paper->printableLeftPx
                     ? 'With this value of text-indent, the text extends beyond the printable area.' : null;
                 $row = $this->line($line, $position, $spaceAfter, $error ?? $lineError, $parent,
-                    $constraint, $wordSpacing, $letterSpacing, $source === $line ? null : $source);
+                    $constraint, $wordSpacing, $letterSpacing, $source === $line ? null : $source, $color, $changes);
                 $row->breaker = $breaker;
                 $row->softWrapAfter = $wraps;
                 $row->differentFirstWidth = $indent !== $restIndent;
@@ -1003,15 +965,7 @@ final class TextLayout
                 }
                 if ($this->rowCount === $this->resumeAfter && $row->softWrapAfter) {
                     // For each-line, a page break within a wrapped line doesn't count as a forced line break.
-                    $remaining = [];
-                    foreach ($breaks as $at => $_) {
-                        if ($at > $offset) {
-                            $remaining[$at - $offset] = true;
-                        }
-                    }
-                    yield from $this->lines(substr($text, $offset), $parent, $keepEmpty, $name,
-                        $original === null ? null : substr($original, $offset),
-                        firstInBlock: false, breaks: $remaining, continuation: true);
+                    yield from $this->lines($inline, $parent, $keepEmpty, $name, false, $start + $offset);
                     return;
                 }
             }
@@ -1031,15 +985,17 @@ final class TextLayout
         float $wordSpacing = 0,
         float $letterSpacing = 0,
         ?string $original = null,
+        ?string $color = null,
+        array $colorChanges = [],
     ): Row {
         $top = $this->cursor;
         $breaker = $parent->breaker ?? $this->breaker;
         $font = $parent->alignment->font ?? $this->flow->rootAlignment->font;
         $this->cursor += $breaker->lineHeight;
         $line = new TextLine($text, $left, $top + $breaker->baseline, $font->sizePx,
-            $this->paragraph, $spaceAfter, $parent->color ?? Color::BLACK, $wordSpacing, $letterSpacing, $original,
+            $this->paragraph, $spaceAfter, $color ?? $parent->color ?? Color::BLACK, $wordSpacing, $letterSpacing, $original,
             $parent->role ?? TextRole::P, $parent?->bookmark, $parent?->language,
-            $font->face, $breaker->baseline);
+            $font->face, $breaker->baseline, $colorChanges);
 
         return $this->advance(new Row($top, $this->cursor, $this->paper, $this->pageName,
             $this->takeBreak(), $this->boxes, $line, $error, $constraint));

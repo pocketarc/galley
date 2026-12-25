@@ -155,7 +155,7 @@ final class DisplayTest extends TestCase
     #[TestWith(['<div style="display:none"><img></div>'])]
     #[TestWith(['<div style="display:none"><p inert>A</p></div>'])]
     #[TestWith(['<div style="display:none"><link rel="stylesheet" href="a.css"></div>'])]
-    #[TestWith(['<div style="display:none"><span style="color:green">A</span></div>'])]
+    #[TestWith(['<div style="display:none"><span style="width:20px">A</span></div>'])]
     #[TestWith(['<div style="display:none"><p style="display:contents">A</p></div>'])]
     #[TestWith(['<div style="display:grid; display:none">A</div>'])]
     public function testUnsupportedMarkupAndDeclarationsStillFail(string $html): void

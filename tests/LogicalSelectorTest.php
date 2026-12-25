@@ -75,8 +75,8 @@ final class LogicalSelectorTest extends TestCase
     public function testInactiveRulesValidatePropertiesOnlyOnTheMatchingElements(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('Unsupported CSS property on <span>: color.');
-        Pdf::html('<style media="screen">:is(p, div > span) {color:green}</style><div><span>A</span></div>');
+        $this->expectExceptionMessage('Unsupported CSS property on <span>: width.');
+        Pdf::html('<style media="screen">:is(p, div > span) {width:20px}</style><div><span>A</span></div>');
     }
 
     #[TestWith([':is()'])]

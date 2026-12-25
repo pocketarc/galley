@@ -43,6 +43,7 @@ sources:
   - src/Html/Flow.php
   - src/Html/TextRole.php
   - src/Html/TextRun.php
+  - src/Layout/InlineText.php
   - src/Layout/LineBreaker.php
   - src/Layout/MarginLayout.php
   - src/Layout/TextLine.php
@@ -89,6 +90,7 @@ sources:
   - tests/HiddenAttributeTest.php
   - tests/HslColorTest.php
   - tests/HwbColorTest.php
+  - tests/InlineColorTest.php
   - tests/JustificationTest.php
   - tests/LineBreakTest.php
   - tests/LineHeightUnitTest.php
@@ -246,8 +248,8 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 | `<meta>` | `charset`, `name`, `content` | Sets [document properties](/reference/html/#document-metadata) in the head and prints nothing. The input encoding remains UTF-8. |
 | `<link>` | `rel`, `href` | Accepts `author`, `help`, `match` or `mismatch` as `rel`. Proof uses the last two. The renderer follows no links. |
 | [Content blocks](/reference/html/#content-blocks) | [`lang`](/reference/html/#block-languages), `style` | Start and end a block. Each block can set its own [font family](/reference/html/#block-fonts). An empty block can reserve space without adding a line. |
-| `<span>` | `style` | Continues the surrounding text in the same color without inserting a space. Accepts [`display`](/reference/html/#display), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`text-transform`](/reference/html/#letter-case) and the [white space properties](/reference/html/#white-space). |
-| `<br>` | `style` | Ends the current line. Accepts [`display`](/reference/html/#display), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`text-transform`](/reference/html/#letter-case) and the [white space properties](/reference/html/#white-space). |
+| `<span>` | `style` | Continues the surrounding text without inserting a space. Accepts [`color`](/reference/html/#color), [`display`](/reference/html/#display), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`text-transform`](/reference/html/#letter-case) and the [white space properties](/reference/html/#white-space). |
+| `<br>` | `style` | Ends the current line. Accepts [`color`](/reference/html/#color), [`display`](/reference/html/#display), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`text-transform`](/reference/html/#letter-case) and the [white space properties](/reference/html/#white-space). |
 | `<wbr>` | `style` | Marks an [optional line break](/reference/html/#optional-line-breaks). Accepts the same properties as `<br>`. |
 
 ### Block languages
@@ -521,7 +523,7 @@ The universal selector `*` matches any element. In `.order > * > p`, the paragra
 
 A standalone `*` matches every element, including the `<head>` that the HTML parser adds when you omit it. Galley checks each declaration on every matching element. Since `<head>` accepts no CSS properties, any rule with a standalone `*` and at least one declaration fails. For example, `* { display: none }` raises `Unsupported CSS property on <head>: display.`
 
-To hide the direct child elements of `body`, use `body > * { display: none }` if all of them support [`display`](/reference/html/#display). For properties that only some children support, name the types you want to style. For example, `body > p, body > div { color: navy }` works even when `body` also contains a `span`. The broader rule `body > * { color: navy }` fails on that `span`.
+To hide the direct child elements of `body`, use `body > * { display: none }` if all of them support [`display`](/reference/html/#display). For properties that only some children support, name the types you want to style. For example, `body > p, body > div { width: 120px }` works even when `body` also contains a `span`. The broader rule `body > * { width: 120px }` fails on that `span`.
 
 ### Sibling positions
 
@@ -1585,7 +1587,7 @@ Text defaults to black. After the [cascade](/reference/html/#css-rules), an elem
 
 | Property | Where it applies | Values and effect |
 | --- | --- | --- |
-| `color` | `html`, `body` and [content blocks](/reference/html/#content-blocks) | One color. Sets the element's text color. |
+| `color` | `html`, `body`, [content blocks](/reference/html/#content-blocks), `span`, `br` and `wbr` | One color. Sets the element's text color. Line breaks have no text to color. |
 | `color` | `@page` and individual [margin boxes](/reference/html/#margin-boxes) | One color. Sets the text color of margin labels. |
 | `background`, `background-color` | `@page` | One color. Fills the entire sheet, including the margins, behind the document and margin labels. |
 | `background-clip` | `@page` | `border-box`, `padding-box` or `content-box`. The page background covers the full sheet with all three values. |
@@ -1594,6 +1596,12 @@ Text defaults to black. After the [cascade](/reference/html/#css-rules), an elem
 | `background`, `background-color` | [Content blocks](/reference/html/#content-blocks) | One color. Fills the content and padding. The underlying background shows through the margins and any block without a background. |
 | `border-color`, [`border`](/reference/html/#block-borders) | [`@page`](/reference/html/#page-borders), `body` and [content blocks](/reference/html/#content-blocks) | One color for all sides. Omitting the color in `border` resets it to `currentColor`. |
 | `print-color-adjust` | `html` | `exact`. Galley already prints the specified colors by default. |
+
+```html
+<p style="color: navy">Order <span style="color: green">17</span> shipped</p>
+```
+
+Only `17` prints in green. A nested span inherits green unless it sets another color. The text after the span returns to navy. A color change inside a word leaves the [spacing](/reference/html/#letter-and-word-spacing) and [line breaks](/reference/html/#wrapping-between-characters) unchanged. The span keeps the paragraph's PDF tag.
 
 On an element, `currentColor` in a background or border uses the element's final text color, even if the winning `color` declaration comes later. For example, `p { border: 2px solid; color: navy }` gives the paragraph navy text and a two-pixel navy border on every side.
 
@@ -1692,7 +1700,7 @@ Examples of unsupported input include `<img>`, `<table>`, `<p hidden="until-foun
 
 Galley checks the syntax of every query, selector and declaration, including those in inactive groups such as `@media screen`. An unsupported declaration is an error even if its selector matches nothing or another declaration overrides it. Galley also checks property support on every matching element, so `html { border: 1px solid red }` fails even inside an inactive group.
 
-Galley rejects transparent and partially transparent colors, including `transparent`, `#639E`, `#663399FE` and `rgb(0 0 0 / 50%)`. It also rejects `calc()` in color channels and any color space other than `srgb` in `color()`. The same limits apply in `@page` and its margin boxes. A rule such as `.word { color: red }` fails if it matches a `<span>`.
+Galley rejects transparent and partially transparent colors, including `transparent`, `#639E`, `#663399FE` and `rgb(0 0 0 / 50%)`. It also rejects `calc()` in color channels and any color space other than `srgb` in `color()`. The same limits apply in `@page` and its margin boxes.
 
 Galley rejects the page names `initial`, `inherit`, `unset`, `revert`, `revert-layer` and `default` regardless of case. Quoted names, names starting with a digit and lists such as `page: Report, Notes` are invalid. The `page` property is invalid inside an `@page` rule.
 

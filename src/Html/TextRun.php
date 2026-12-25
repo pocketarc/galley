@@ -9,7 +9,11 @@ use PocketArc\Galley\Css\TextTransform;
 
 final readonly class TextRun
 {
-    public function __construct(public string $text, private TextTransform $transform) {}
+    public function __construct(
+        public string $text,
+        private TextTransform $transform,
+        public string $color,
+    ) {}
 
     public function display(string $before, ?string $language): string
     {

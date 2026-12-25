@@ -429,7 +429,13 @@ final class PdfWriter
         }
         if ($line->letterSpacingPx !== 0.0) {
             $stream .= sprintf('%.6F Tc ', $line->letterSpacingPx * self::POINTS_PER_PX);
-            $suffix .= "0 Tc\n".self::showText(substr($text, -1).$space,
+            $suffix .= "0 Tc\n";
+            // The last letter can start a new color run.
+            $last = strlen($text) - 1;
+            if (isset($line->colorChanges[$last])) {
+                $suffix .= self::fillColor($line->colorChanges[$last]);
+            }
+            $suffix .= self::showText(substr($text, -1).$space,
                 $original === null ? null : substr($original, -1).$space, $line->fontSizePx, $fontId);
             $text = substr($text, 0, -1);
             $original = $original === null ? null : substr($original, 0, -1);
@@ -441,18 +447,32 @@ final class PdfWriter
                 $original .= $space;
             }
         }
-        $stream .= self::showText($text, $original, $line->fontSizePx, $fontId).$suffix;
+        $stream .= self::showText($text, $original, $line->fontSizePx, $fontId, $line->colorChanges).$suffix;
+        if ($line->color !== Color::BLACK) {
+            $stream = self::fillColor($line->color).$stream;
+        }
 
-        return $line->color === Color::BLACK ? $stream : self::fillColor($line->color).$stream."0 g\n";
+        return $line->color === Color::BLACK && $line->colorChanges === [] ? $stream : $stream."0 g\n";
     }
 
-    private static function showText(string $text, ?string $original, int $fontSizePx, int $fontId): string
-    {
+    private static function showText(
+        string $text,
+        ?string $original,
+        int $fontSizePx,
+        int $fontId,
+        array $colorChanges = [],
+    ): string {
         $stream = '';
         $offset = 0;
         $mapped = false;
         do {
-            $end = min($offset + self::MAX_STRING_BYTES, strlen($text));
+            // Starting a new PDF text line at a color change can leave a gap
+            // between adjacent letters.
+            if (key($colorChanges) === $offset) {
+                $stream .= self::fillColor($colorChanges[$offset]);
+                next($colorChanges);
+            }
+            $end = min($offset + self::MAX_STRING_BYTES, strlen($text), key($colorChanges) ?? PHP_INT_MAX);
             if ($original !== null && $offset < $end) {
                 $changed = $original[$offset] !== $text[$offset];
                 if ($changed !== $mapped) {
