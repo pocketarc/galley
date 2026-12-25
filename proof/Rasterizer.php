@@ -6,16 +6,25 @@ namespace PocketArc\Galley\Proof;
 
 use RuntimeException;
 
-final class Rasterizer
+enum Rasterizer: string
 {
-    public static function pages(string $pdf, array $papers): array
+    case Poppler = 'pdftoppm';
+    case Ghostscript = 'gs';
+
+    public function pages(string $pdf, array $papers): array
     {
-        $process = proc_open(['pdftoppm', '-r', '96', '-'], [
+        $command = match ($this) {
+            self::Poppler => [$this->value, '-r', '96', '-'],
+            self::Ghostscript => [$this->value, '-q', '-dSAFER', '-dBATCH', '-dNOPAUSE', '-dPDFSTOPONERROR',
+                '-sDEVICE=ppmraw', '-r96', '-dTextAlphaBits=4', '-dGraphicsAlphaBits=4', '-sOutputFile=-', '-'],
+        };
+        $failure = "Cannot run {$this->value}. Check that it is on your PATH.";
+        $process = proc_open($command, [
             0 => ['pipe', 'r'],
             1 => ['pipe', 'w'],
         ], $pipes);
         if (!is_resource($process)) {
-            throw new RuntimeException('Cannot run pdftoppm. Check that it is on your PATH.');
+            throw new RuntimeException($failure);
         }
 
         [$input, $output] = $pipes;
@@ -23,29 +32,34 @@ final class Rasterizer
             $written = fwrite($input, $pdf);
             fclose($input);
             if ($written !== strlen($pdf)) {
-                throw new RuntimeException('Cannot run pdftoppm. Check that it is on your PATH.');
+                throw new RuntimeException($failure);
             }
 
-            $pages = self::readPages($output, $papers);
+            $pages = $this->readPages($output, $papers);
         } finally {
             fclose($output);
             $status = proc_close($process);
         }
 
         if ($status !== 0) {
-            throw new RuntimeException('Cannot run pdftoppm. Check that it is on your PATH.');
+            throw new RuntimeException($failure);
         }
 
         return $pages;
     }
 
-    public static function readPages($output, array $papers): array
+    public function readPages($output, array $papers): array
     {
         $pages = [];
         foreach ($papers as $index => $paper) {
             $size = "{$paper->widthPx} {$paper->heightPx}";
-            if (fgets($output) !== "P6\n" || fgets($output) !== "$size\n" || fgets($output) !== "255\n") {
-                throw new RuntimeException(sprintf('pdftoppm produced unexpected raster output for page %d.', $index + 1));
+            $magic = fgets($output);
+            // Ghostscript writes a comment before each page's dimensions in PPM output.
+            do {
+                $dimensions = fgets($output);
+            } while ($dimensions !== false && str_starts_with($dimensions, '#'));
+            if ($magic !== "P6\n" || $dimensions !== "$size\n" || fgets($output) !== "255\n") {
+                throw new RuntimeException(sprintf('%s produced unexpected raster output for page %d.', $this->value, $index + 1));
             }
 
             $digest = hash_init('sha256');
@@ -54,7 +68,7 @@ final class Rasterizer
             while ($remaining > 0) {
                 $pixels = fread($output, min(65536, $remaining));
                 if ($pixels === false || $pixels === '') {
-                    throw new RuntimeException('Unexpected raster output from pdftoppm.');
+                    throw new RuntimeException("Unexpected raster output from {$this->value}.");
                 }
                 $blank = $blank && strspn($pixels, "\xff") === strlen($pixels);
                 hash_update($digest, $pixels);
@@ -64,7 +78,7 @@ final class Rasterizer
             $pages[] = ['size' => $size, 'digest' => $blank ? null : hash_final($digest)];
         }
         if ($pages === [] || fgetc($output) !== false) {
-            throw new RuntimeException('Unexpected raster output from pdftoppm.');
+            throw new RuntimeException("Unexpected raster output from {$this->value}.");
         }
 
         return $pages;

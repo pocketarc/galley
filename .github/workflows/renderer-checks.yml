@@ -47,7 +47,8 @@ jobs:
                   extensions: dom, mbstring
                   coverage: none
             - run: sudo apt-get update
-            - run: sudo apt-get install --yes --no-install-recommends poppler-utils
+            - run: sudo apt-get install --yes --no-install-recommends poppler-utils ghostscript
             - run: composer install --no-interaction --no-progress
             - run: composer analyse
             - run: composer proof
+            - run: php proof/run.php --ghostscript
