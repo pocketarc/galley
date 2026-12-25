@@ -29,6 +29,45 @@ final class DocumentSelectorTest extends TestCase
         $divs = iterator_to_array($document->querySelectorAll('div'));
         self::assertCount(1, $divs);
         self::assertSame($matches ? $divs : [], iterator_to_array(Selector::parse($selector)->elements($document)));
+
+        $pdf = Pdf::html($source);
+        self::assertCount(1, $pdf->papers);
+        self::assertSame(1, substr_count($pdf->output(), ' re f'));
+        self::assertStringContainsString("0.000000 0.501961 0.000000 rg\n36.00 666.00 75.00 75.00 re f", $pdf->output());
+    }
+
+    #[TestWith(['head + body'])]
+    #[TestWith(['html:has(> head > meta[name="author"]) body'])]
+    #[TestWith(['head:has(> title + meta + link[rel=help] + style) ~ body'])]
+    public function testMetadataCanSelectTheBodyWithoutPrinting(string $selector): void
+    {
+        $head = '<title>Order list</title><meta name=author content="Ada Reed"><link rel=help href="orders">';
+        $html = $head.'<style>head, title, meta, link, style {display:none; color:red; text-transform:uppercase}'
+            .$selector.' {color:green} body {color:red}</style><p>Books</p>';
+        $expected = $head.'<body style="color:green"><p>Books</p>';
+        self::assertSame(Pdf::html($expected)->output(), Pdf::html($html)->output());
+    }
+
+    public function testUniversalDeclarationsApplyDirectlyToEachElement(): void
+    {
+        $html = '<style>p {color:green} * {color:navy; white-space:pre-line; text-transform:uppercase;'
+            .' direction:ltr; writing-mode:horizontal-tb}</style><p>Books&#10;<span>Ink</span></p>';
+        [$lines] = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertSame(['BOOKS', 'INK'], array_column($lines, 'text'));
+        self::assertSame(['008000', '000080'], array_column($lines, 'color'));
+    }
+
+    #[TestWith(['head', 'width', '20px'])]
+    #[TestWith(['title', 'display', 'inline'])]
+    #[TestWith(['style', 'display', 'block'])]
+    #[TestWith(['meta', 'font-size', '20px'])]
+    #[TestWith(['link', 'page', 'cover'])]
+    public function testMetadataRejectsUnsupportedPropertiesEvenInScreenStyles(string $tag, string $property, string $value): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("Unsupported CSS property on <{$tag}>: {$property}.");
+        Pdf::html('<title>Orders</title><meta charset=utf-8><link rel=help href="orders">'
+            .'<style media="screen">'.$tag.' {'.$property.':'.$value.'}</style><p>Books</p>');
     }
 
     #[TestWith(['html:root.orders', ['r'], [0, 0, 2, 1]])]

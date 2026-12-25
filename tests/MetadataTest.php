@@ -60,6 +60,16 @@ final class MetadataTest extends TestCase
         self::assertStringNotContainsString('/Title ', $pdf);
     }
 
+    public function testStylesOnMetadataLeaveTheTitleAndAuthorIntact(): void
+    {
+        $html = '<style>.skip {display:none; text-transform:uppercase} style {display:none} p {color:green}</style>'
+            .'<title class=skip>Orders</title><meta class=skip name=author content="Ada Reed"><p>Books</p>';
+        $pdf = Pdf::html($html)->output();
+        self::assertSame(['Title' => 'Orders', 'Author' => 'Ada Reed'], $this->properties($pdf));
+        self::assertSame(1, substr_count($pdf, ' Tj'));
+        self::assertStringContainsString("0.000000 0.501961 0.000000 rg\n", $pdf);
+    }
+
     public function testHiddenDocumentKeepsItsMetadataWithoutPrintingIt(): void
     {
         $pdf = Pdf::html('<html hidden><head hidden><meta hidden name=author content="North (Shop)"></head>'

@@ -151,7 +151,7 @@ final class DisplayTest extends TestCase
     #[TestWith(['<div style="display:inline">A</div>'])]
     #[TestWith(['<style>@media screen {p {display:inline}}</style><p>A</p>'])]
     #[TestWith(['<style>@page { @top-center { display:none } }</style>'])]
-    #[TestWith(['<style>.skip {display:none}</style><meta class=skip>'])]
+    #[TestWith(['<style>.show {display:inline}</style><meta class=show>'])]
     #[TestWith(['<div style="display:none"><img></div>'])]
     #[TestWith(['<div style="display:none"><p inert>A</p></div>'])]
     #[TestWith(['<div style="display:none"><link rel="stylesheet" href="a.css"></div>'])]

@@ -41,11 +41,17 @@ final class Markup
         ], true);
     }
 
+    public static function isMetadata(string $tag): bool
+    {
+        return in_array($tag, ['head', 'title', 'style', 'meta', 'link'], true);
+    }
+
     public static function defaultDisplay(string $tag): ?string
     {
         return match (true) {
             $tag === 'html', $tag === 'body', self::isContentBlock($tag) => 'block',
             $tag === 'br', $tag === 'wbr', self::isInlineText($tag) => 'inline',
+            self::isMetadata($tag) => 'none',
             default => null,
         };
     }
