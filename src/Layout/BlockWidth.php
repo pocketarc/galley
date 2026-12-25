@@ -27,7 +27,7 @@ final class BlockWidth
     private ?int $measuredAt = null;
     private ?string $error = null;
 
-    public function __construct(Block $block, private readonly ?self $parent)
+    public function __construct(Block $block, private readonly ?self $parent, private readonly LineBreaker $breaker)
     {
         $this->width = $block->width;
         $this->minimumWidth = $block->minimumWidth;
@@ -46,14 +46,17 @@ final class BlockWidth
         return $this->width !== null || $this->minimumWidth !== null || $this->maximumWidth !== null
             || ($this->marginLeft ?? 0) !== 0 || ($this->marginRight ?? 0) !== 0
             || $this->paddingLeft !== 0 || $this->paddingRight !== 0
-            || $this->borderLeft > 0 || $this->borderRight > 0;
+            || $this->borderLeft > 0 || $this->borderRight > 0
+            || $this->breaker !== $this->parent?->breaker;
     }
 
     public function defer(array &$pending): void
     {
         // For empty children, only width constraints depend on the next row's choice of sheet.
         $parent = $this->parent === null ? 0 : spl_object_id($this->parent);
-        $key = $parent.':'.$this->borderLeft.':'.$this->borderRight.':'.($this->borderBox ? 'b' : 'c');
+        // Font choice can affect minimum width even for empty siblings of the same size.
+        $key = $parent.':'.spl_object_id($this->breaker).':'.$this->borderLeft.':'.$this->borderRight
+            .':'.($this->borderBox ? 'b' : 'c');
         $group = &$pending;
         foreach ([$this->minimumWidth, $this->maximumWidth, $this->width,
             $this->marginLeft, $this->marginRight, $this->paddingLeft, $this->paddingRight] as $size) {
@@ -73,7 +76,7 @@ final class BlockWidth
         return $size instanceof Length ? $size->resolve(percentOf: $basis) : $size;
     }
 
-    private function resolve(int $basis, LineBreaker $breaker): void
+    private function resolve(int $basis): void
     {
         $left = self::pixels($this->marginLeft ?? 0, $basis);
         $right = self::pixels($this->marginRight ?? 0, $basis);
@@ -90,7 +93,7 @@ final class BlockWidth
             $width = max($width, self::pixels($this->minimumWidth, $basis));
         }
         $this->content = max(0, $width - $included);
-        if ($this->content > $available || !$breaker->fitsCharacter($this->content)) {
+        if ($this->content > $available || !$this->breaker->fitsCharacter($this->content)) {
             $this->error ??= 'The block must fit within the available width and be wide enough for at least one character.';
         }
         if ($this->marginLeft === null) {
@@ -102,14 +105,14 @@ final class BlockWidth
         $this->outerWidth = $this->content + $edges;
     }
 
-    public function measure(int $printableWidth, LineBreaker $breaker): ?string
+    public function measure(int $printableWidth): ?string
     {
         if ($this->measuredAt === $printableWidth) {
             return $this->error;
         }
-        $this->error = $this->parent?->measure($printableWidth, $breaker);
+        $this->error = $this->parent?->measure($printableWidth);
         try {
-            $this->resolve($this->parent->content ?? $printableWidth, $breaker);
+            $this->resolve($this->parent->content ?? $printableWidth);
         } catch (InvalidArgumentException $error) {
             $this->error ??= $error->getMessage();
             $this->content = $this->outerWidth = $this->borderOffset = $this->contentOffset = 0;

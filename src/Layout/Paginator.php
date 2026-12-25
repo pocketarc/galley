@@ -333,7 +333,7 @@ final class Paginator
         }
     }
 
-    public static function place(array $rows, Paper $paper, LineBreaker $breaker): array
+    public static function place(array $rows, Paper $paper): array
     {
         if ($rows === []) {
             return [];
@@ -350,7 +350,7 @@ final class Paginator
                 if (!isset($painted[$id])) {
                     $painted[$id] = true;
                     // The box may already have the next fragment's dimensions when Galley paints the previous sheet.
-                    $box->measure($paper, $breaker);
+                    $box->measure($paper);
                     foreach ($box->rectangles($top, $bottom, $printableTop) as $rectangle) {
                         $page[] = $rectangle;
                     }

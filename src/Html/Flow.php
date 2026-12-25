@@ -230,7 +230,7 @@ final readonly class Flow implements IteratorAggregate
 
             $tag = $node->localName;
             if ($tag === 'body' || Markup::isContentBlock($tag)) {
-                $style = $this->styles->properties($node, $this->paper, $color);
+                $style = $this->styles->properties($node, $this->paper, $color, $alignment->font);
                 $childAlignment = $alignment->forChild($style);
                 if ($this->ignoreAvoidance) {
                     $style = array_filter($style, static fn ($value) => $value !== PageBreak::Avoid);
