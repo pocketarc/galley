@@ -4,6 +4,18 @@
 
 By default, Galley wraps printable ASCII text in Courier on US Letter pages. You can use plain text or mark it up with `<p>`, `<div>`, `<span>` and `<br>`. For proportional text, call `Pdf::html()` with `font: Font::Helvetica` for a sans-serif font or `font: Font::TimesRoman` for a serif font. Galley uses the same font throughout the document, including for page numbers.
 
+Set `font-family` on the root element of your HTML document. For example, use `:root { font-family: Helvetica, sans-serif }`.
+
+List the families in order of preference. Include at least one supported family. Galley uses the first available family in the list.
+
+| Generic family | PDF font |
+| --- | --- |
+| `monospace` | Courier |
+| `serif` | Times-Roman |
+| `sans-serif` | Helvetica |
+
+When you set `font-family` on the root element, you override the font passed to `Pdf::html()` for all text, including page numbers. Galley still uses the font passed to `Pdf::html()` to evaluate media queries and calculate the root element's `font-size`.
+
 Use `<main>`, `<article>`, `<section>`, `<aside>`, `<nav>`, `<header>`, `<footer>`, `<hgroup>` and `<search>` to organize your document. Galley renders each as a block by default, like `<div>`. To insert a page break between adjacent articles, use `article + article { break-before: page }`. Each `<header>` or `<footer>` appears once in the document. To repeat a label on every page, use a page margin box.
 
 Use `<h1>` through `<h6>` for headings. Galley records each heading's level in the PDF. If your PDF reader supports heading navigation, you can jump between sections. By default, Galley uses the same font, size and spacing for headings and paragraphs. To make level 2 headings navy and add space above them, use `h2 { color: navy; padding-top: 8px }`.
@@ -227,7 +239,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified inputs and references from Web Platform Tests (WPT) in 92 of its 147 visual comparisons.
+In 92 of its 148 visual comparisons, Proof uses unmodified inputs and references from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
@@ -277,7 +289,7 @@ The five [HTML tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9a
 
 The PHPUnit tests check how Galley parses heading selectors in all 28 [WPT examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/parsing/parse-heading.html). They use two more WPT files to check which elements each selector matches.
 
-For 10 more comparisons, Proof uses WPT inputs and local references. For the remaining 37, both the inputs and the references are local. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
+Ten more pairs use WPT inputs and local references. The remaining pairs are entirely local. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
 
 PHPUnit checks the positions of all 16 letters in the WPT [margin box alignment test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/alignment-001-print.html). Before rendering, PHPUnit removes two unsupported font declarations from an in-memory copy of the HTML. Galley renders the letters in its default font, Courier.
 
@@ -295,7 +307,15 @@ The upstream reference for the [`text-align: end` test](https://github.com/web-p
 
 In the [viewport units test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values/viewport-units-001-print.html), a box with a one-pixel border fills the printable area of one page. The upstream reference sets the root element's height as a percentage. Because Galley does not support percentage heights, Proof uses a local reference with fixed pixel dimensions.
 
-Proof uses Times-Roman for the Web Platform Tests, Courier for files directly in `proof/fixtures/` and Helvetica for files in `proof/fixtures/helvetica/`. In the print media query test, a sentence must fit on one line in a block four inches wide. In Courier, the last word wraps onto a second line.
+| Tests | Initial font in Proof |
+| --- | --- |
+| Web Platform Tests | Times-Roman |
+| Files directly in `proof/fixtures/` | Courier |
+| Files in `proof/fixtures/helvetica/` | Helvetica |
+
+You can override the initial font by setting `font-family` on the root element.
+
+In the print media query test, a sentence must fit on one line in a block four inches wide. In Courier, the last word wraps onto a second line.
 
 ## Documentation
 

@@ -70,6 +70,7 @@ sources:
   - tests/DocumentSelectorTest.php
   - tests/FilteredSiblingTest.php
   - tests/FirstPageTest.php
+  - tests/FontFamilyTest.php
   - tests/FontMetricTest.php
   - tests/FunctionalColorParsingTest.php
   - tests/HeadingSelectorTest.php
@@ -223,7 +224,7 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 
 | Element | Additional attributes | Effect |
 | --- | --- | --- |
-| `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`display`](/reference/html/#display), [`font-size`](/reference/html/#root-font-size), [`line-break`](/reference/html/#wrapping-between-characters), [`line-height`](/reference/html/#root-line-height), `page`, `print-color-adjust`, [`text-transform`](/reference/html/#letter-case), [letter and word spacing](/reference/html/#letter-and-word-spacing), [text indentation](/reference/html/#text-indentation), the [white space properties](/reference/html/#white-space) and the [text alignment properties](/reference/html/#text-alignment). |
+| `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`display`](/reference/html/#display), [`font-family`](/reference/html/#root-font-family), [`font-size`](/reference/html/#root-font-size), [`line-break`](/reference/html/#wrapping-between-characters), [`line-height`](/reference/html/#root-line-height), `page`, `print-color-adjust`, [`text-transform`](/reference/html/#letter-case), [letter and word spacing](/reference/html/#letter-and-word-spacing), [text indentation](/reference/html/#text-indentation), the [white space properties](/reference/html/#white-space) and the [text alignment properties](/reference/html/#text-alignment). |
 | `<head>` | None | Groups document metadata. |
 | `<body>` | [`lang`](/reference/html/#block-languages), `style` | Contains the page content. Its background covers the area inside the page margins, including any page padding. |
 | `<title>` | None | Sets the PDF title without printing it on the page. |
@@ -558,7 +559,7 @@ Galley accepts all seven absolute units wherever a length is allowed. Unit names
 
 Galley accepts `12.7mm` (48 pixels) and `12pt` (16 pixels). It rejects `10mm` and `10pt` because both give fractional pixels. Galley never rounds a length to the nearest pixel.
 
-The available relative units depend on where the length appears. Galley measures character widths and letter heights at the font size in the second column.
+The available relative units depend on where the length appears. Galley measures character widths and letter heights at the font size in the second column. Media queries and the root element’s `font-size` use the [initial font](/reference/php/#font). Other lengths use the [root font family](/reference/html/#root-font-family).
 
 | Context | Font size (`1em` and `1rem`) | `1lh` and `1rlh` | Other relative units |
 | --- | --- | --- | --- |
@@ -577,7 +578,7 @@ The available relative units depend on where the length appears. Galley measures
 
 In Courier, a zero takes up 60% of the font size. It takes up 50% in Times-Roman and 55.6% in Helvetica. Galley checks for whole pixels after multiplying by the number of units. At 16 pixels in Courier, Galley rejects `1ch` (9.6 pixels) but accepts `1.25ch` (12 pixels) and `10ch` (96 pixels). In Helvetica, `10ch` resolves to 88.96 pixels at a font size of 16 pixels, which Galley rejects. At 25 pixels it resolves to exactly 139 pixels.
 
-Media queries and the root element's `font-size` use the selected font at the initial size of 16 pixels. With `:root { font-size: 20px }` in Courier, `(min-width: 10ch)` still tests for a sheet at least 96 pixels wide. A block with `width: 10ch` now measures 120 pixels across. In Helvetica, `(width: 31.25ch)` matches a 278-pixel sheet regardless of the root font size.
+Media queries and the root element's `font-size` use the initial font at the initial size of 16 pixels. With `:root { font-size: 20px }` in Courier, `(min-width: 10ch)` still tests for a sheet at least 96 pixels wide. A block with `width: 10ch` now measures 120 pixels across. With Helvetica as the initial font, `(width: 31.25ch)` matches a 278-pixel sheet regardless of the root font size.
 
 The [CSS ideographic units](https://www.w3.org/TR/css-values-4/#ic) `ic` and `ric` normally use the width of the water ideograph (U+6C34). None of the built-in fonts contains that character, so Galley uses the fallback of one em. At a font size of 20 pixels, `5ic` and `5ric` both measure 100 pixels. The [text limit](/reference/html/#text) still applies.
 
@@ -593,7 +594,7 @@ The [CSS ideographic units](https://www.w3.org/TR/css-values-4/#ic) `ic` and `ri
 
 At 20 pixels in Times-Roman, `padding-top: 1ex` adds 9 pixels. At the same size in Courier, `1ex` measures 8.52 pixels, so Galley rejects it. A width of `25ex` works in Courier because the full length measures exactly 213 pixels.
 
-In a media query or the root element's `font-size`, Galley uses the selected font at 16 pixels. For example, in Times-Roman, `:root { font-size: 5ex; line-height: 5rex }` sets the font size to 36 pixels. The line height uses that new size and comes to 81 pixels.
+In a media query or the root element's `font-size`, Galley uses the initial font at 16 pixels. For example, with Times-Roman as both the initial and root font, `:root { font-size: 5ex; line-height: 5rex }` sets the font size to 36 pixels. The line height uses that new size and comes to 81 pixels.
 
 ### Line height units
 
@@ -615,6 +616,31 @@ One viewport unit equals 1% of a dimension of the first sheet's printable area, 
 Galley lays out text horizontally, so the inline axis (`vi`) runs across the page and the block axis (`vb`) runs down it. Each unit also accepts the [small, large and dynamic prefixes](https://www.w3.org/TR/css-values-4/#viewport-relative-lengths) `s`, `l` and `d`. All four forms of a unit give the same length in print. For example, `40vmin`, `40svmin`, `40lvmin` and `40dvmin` are equal.
 
 In a parent 120 pixels wide on that first sheet, `width: 50%` gives 60 pixels and `width: 50vi` gives 100 pixels. Both lengths must resolve to whole pixels. Galley rejects viewport units in the root font size, media queries and `@page` declarations.
+
+## Root font family
+
+`font-family` applies only to `html`, which also matches `:root`. The chosen font covers all text in the PDF, including page numbers. By default Galley uses the [font passed to PHP](/reference/php/#font), which defaults to Courier.
+
+```html
+<style>
+  :root { font-family: "New Century Schoolbook", Times, serif }
+</style>
+<p>Order 17</p>
+```
+
+Galley reads the list from left to right. It skips unavailable families and uses the first built-in font it finds. In this example it skips New Century Schoolbook and selects Times-Roman. Galley never loads system fonts or downloads web fonts.
+
+| Family names | Generic family | PDF font |
+| --- | --- | --- |
+| `Courier` | `monospace` | Courier |
+| `Times`, `Times Roman`, `Times-Roman` | `serif` | Times-Roman |
+| `Helvetica` | `sans-serif` | Helvetica |
+
+Names ignore ASCII case. A name can be a quoted string or a sequence of unescaped ASCII identifiers. Galley joins identifiers with one space. To include a comma or preserve repeated spaces, quote the name. Leave generic families unquoted. For example, `"serif", Helvetica` selects Helvetica because no built-in family has the literal name `serif`.
+
+Every entry must be valid, even after a match. Galley rejects empty entries, lists with no available family and unquoted CSS-wide keywords such as `inherit`. It also rejects `font-family` on descendants, in `@page` and in page margin boxes.
+
+The initial font controls media queries and the root element's own `font-size`. For example, with Courier as the initial font, `:root { font-family: serif; font-size: 2.5ch; line-height: 2ch }` sets the font size to 24 pixels. The line height then uses two 12-pixel digits in Times-Roman, giving a 24-pixel line. At that size a `10ch` column measures 120 pixels.
 
 ## Root font size
 
@@ -669,7 +695,7 @@ When you join a negated condition to another condition, put the negation in its 
 
 ### Paper features
 
-- `(width: 5in)` and `(height: 288px)` compare the sheet dimensions with a [length](/reference/html/#lengths). Font units use the initial font size and line height. Percentages and viewport units are invalid.
+- `(width: 5in)` and `(height: 288px)` compare the sheet dimensions with a [length](/reference/html/#lengths). Font units use the initial font, size and line height. Percentages and viewport units are invalid.
 - `(aspect-ratio: 5/3)` compares the sheet's width divided by its height with the given ratio. Use nonnegative integers or decimals without exponents. A single number such as `1.5` means `1.5/1`. A zero denominator counts as infinity, even in `0/0`.
 - `(orientation: portrait)` matches when the height equals or exceeds the width. `(orientation: landscape)` matches when the width exceeds the height.
 - `(width)`, `(height)`, `(aspect-ratio)` and `(orientation)` always match because both paper dimensions are positive.

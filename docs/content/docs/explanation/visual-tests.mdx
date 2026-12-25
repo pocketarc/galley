@@ -28,6 +28,8 @@ sources:
   - proof/fixtures/document-selectors-ref.html
   - proof/fixtures/filtered-siblings-print.html
   - proof/fixtures/filtered-siblings-ref.html
+  - proof/fixtures/font-family-print.html
+  - proof/fixtures/font-family-ref.html
   - proof/fixtures/font-metrics-print.html
   - proof/fixtures/font-metrics-ref.html
   - proof/fixtures/heading-selectors-print.html
@@ -170,6 +172,8 @@ sources:
   - proof/wpt/css/css-color/rgba-008.html
   - proof/wpt/css/css-display/parsing/display-invalid.html
   - proof/wpt/css/css-display/parsing/display-valid.html
+  - proof/wpt/css/css-fonts/parsing/font-family-invalid.html
+  - proof/wpt/css/css-fonts/parsing/font-family-valid.html
   - proof/wpt/css/css-inline/parsing/line-height-computed.html
   - proof/wpt/css/css-inline/parsing/line-height-invalid.html
   - proof/wpt/css/css-inline/parsing/line-height-valid.html
@@ -440,6 +444,7 @@ sources:
   - tests/DocumentSelectorTest.php
   - tests/FilteredSiblingTest.php
   - tests/FirstPageTest.php
+  - tests/FontFamilyTest.php
   - tests/FontMetricTest.php
   - tests/FunctionalColorParsingTest.php
   - tests/HeadingSelectorTest.php
@@ -527,6 +532,14 @@ In `character-width-print.html`, a 20-digit stock code wraps after ten digits in
 Proof uses 16-pixel Courier for this fixture. The reference sets the column widths to 96 and 48 pixels, breaks the long code with `<br>` and places the short code with a fixed left margin. If Galley rounded each digit from 9.6 to 10 pixels before multiplying, the columns would be too wide.
 
 `CharacterWidthTest.php` also checks the text and positions in Times-Roman, where the columns shrink to 80 and 40 pixels. It adapts three [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values) for PHP. One checks that five zeros fill a `5ch` block. Another checks an exact fit and a one-character overflow at each width from `3ch` through `99ch` in Courier. The third checks that `10rch` changes width when the font changes between renders. These checks run separately from Proof.
+
+## Which font determines the width of a digit
+
+Proof starts `font-family-print.html` with 16-pixel Courier on a sheet 480 pixels wide. Each digit measures 9.6 pixels, so the media query `(width: 50ch)` matches. Inside that query, `:root` takes precedence over a later `html` rule. Its [font list](/reference/html/#root-font-family) starts with a single quoted name containing a comma. Galley skips that unavailable font and selects Times-Roman through `serif`.
+
+The root font size of `2.5ch` still uses Courier, giving 24 pixels. At that size, each digit in Times-Roman occupies 12 pixels. The paragraph takes ten digits per line, and the ten-digit footer fits exactly between the page margins. The reference selects Times by name, sets the sheet size and margins in pixels, breaks the paragraph with `<br>` and aligns the footer to the left.
+
+PHPUnit also checks the [WPT font family examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-fonts/parsing). Six of the twelve valid lists contain a built-in font. The other six work when the test appends Helvetica. All fourteen invalid lists still fail when the test puts Helvetica first.
 
 ## How ten digits fit in Helvetica
 
@@ -830,9 +843,9 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 147 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 148 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
-Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining 37 comparisons use [local fixtures](/how-to/visual-test/) and local references.
+Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
 Of the 40 CSS Page pairs, 15 check named pages, five check pagination, nine check page sizing, three check orientation after the first page and four check margins relative to the root font size. The remaining four check a print media query, [page padding](/explanation/visual-tests/#why-the-pink-strips-have-four-different-widths), [page outlines](/explanation/visual-tests/#why-the-green-line-reaches-the-sheet-edge) and [a page border with `display: none`](/explanation/visual-tests/#why-the-page-stays-visible).
 
@@ -940,7 +953,7 @@ In `media-queries-001`, the background starts red. The query turns it green for 
 
 The images can still differ because the test limits the body to `4in` (384 pixels). The reference leaves all six printable inches available. The sentence `This page should have a green background.` has 41 characters including spaces. At 9.6 pixels per character, Courier fits only 40 on the narrower line. The last word, `background.`, wraps in the test and stays on the first line in the reference.
 
-Proof uses Times-Roman on both sides whenever the input comes from WPT. With those [character widths](/explanation/pagination/#counting-lines), the sentence fits on one line in both files and the images match. Proof uses Courier for pairs directly under `proof/fixtures` and Helvetica for pairs in `proof/fixtures/helvetica`.
+Proof starts with Times-Roman on both sides whenever the input comes from WPT. With those [character widths](/explanation/pagination/#counting-lines), the sentence fits on one line in both files and the images match. The initial font is Courier for pairs directly under `proof/fixtures` and Helvetica for pairs in `proof/fixtures/helvetica`. A [root font family](/reference/html/#root-font-family) can override that choice.
 
 ## Why the CSS Color tests need a taller sheet
 

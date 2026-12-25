@@ -60,6 +60,9 @@ final class Declarations
                 if ($page && $properties !== []) {
                     continue;
                 }
+            } elseif (!$page && $name === 'font-family') {
+                $properties = [$name => self::fontFamily($value, $strings)
+                    ?? throw new InvalidArgumentException('Use a valid font-family list with at least one supported family.')];
             } elseif (!$page && $name === 'bookmark-label') {
                 $properties = self::bookmarkLabel($value, $strings);
             } elseif ($name === 'border' || str_starts_with($name, 'border-')) {
@@ -195,6 +198,50 @@ final class Declarations
         }
 
         return $declarations;
+    }
+
+    private static function fontFamily(string $value, array $strings): ?Font
+    {
+        $font = null;
+        // A malformed entry invalidates the entire list, even after a match.
+        foreach (explode(',', $value) as $entry) {
+            $entry = trim($entry);
+            if (preg_match('/\A\x1f(\d+)\x1f\z/', $entry, $token) && isset($strings[$token[1]])) {
+                // Quoted generic names such as "serif" are literal family names.
+                $family = strtolower($strings[$token[1]]);
+            } else {
+                $words = preg_split('/\s+/', $entry);
+                foreach ($words as $word) {
+                    if (!preg_match('/\A(?:--|-?[a-z_])[a-z0-9_-]*\z/', $word)
+                        || in_array($word, [
+                            'initial', 'inherit', 'unset', 'revert', 'revert-layer', 'revert-rule', 'default',
+                            'caption', 'icon', 'menu', 'message-box', 'small-caption', 'status-bar',
+                        ], true)) {
+                        return null;
+                    }
+                    if (count($words) > 1 && in_array($word, [
+                        'serif', 'sans-serif', 'monospace', 'system-ui', 'cursive', 'fantasy', 'math', 'emoji',
+                        'ui-serif', 'ui-sans-serif', 'ui-monospace', 'ui-rounded',
+                    ], true)) {
+                        return null;
+                    }
+                }
+                $family = match ($entry) {
+                    'monospace' => 'courier',
+                    'serif' => 'times',
+                    'sans-serif' => 'helvetica',
+                    default => implode(' ', $words),
+                };
+            }
+            $font ??= match ($family) {
+                'courier' => Font::Courier,
+                'times', 'times roman', 'times-roman' => Font::TimesRoman,
+                'helvetica' => Font::Helvetica,
+                default => null,
+            };
+        }
+
+        return $font;
     }
 
     private static function bookmarkLabel(string $value, array $strings): array

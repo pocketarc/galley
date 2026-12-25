@@ -28,6 +28,7 @@ sources:
   - tests/CharacterWidthTest.php
   - tests/CssTest.php
   - tests/FirstPageTest.php
+  - tests/FontFamilyTest.php
   - tests/FontMetricTest.php
   - tests/HeadingTest.php
   - tests/HelveticaTest.php
@@ -88,7 +89,7 @@ Galley marks the printed margin text as a pagination artifact in the PDF. It add
 
 ## Font
 
-The `$font` argument selects the font Galley uses to measure [character widths](/reference/html/#character-width-units) and [letter heights](/reference/html/#letter-height-units), wrap lines and print text throughout the document. The string-backed `Font` enum has three cases.
+The `$font` argument sets the initial font. Galley uses it to evaluate media queries and calculate the root element's `font-size`. A [root `font-family` declaration](/reference/html/#root-font-family) can override it for the rest of the layout, including [character widths](/reference/html/#character-width-units), [letter heights](/reference/html/#letter-height-units), line wrapping and page labels. The string-backed `Font` enum has three cases.
 
 | Case | PDF font | Character width at 16 pixels | `10ch` at 16 pixels |
 | --- | --- | --- | --- |
