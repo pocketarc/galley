@@ -18,6 +18,7 @@ sources:
   - src/Css/Tokenizer.php
   - src/Css/ComputedFont.php
   - src/Css/Declarations.php
+  - src/Css/FontSizeKeyword.php
   - src/Css/FontWeight.php
   - src/Css/Color.php
   - src/Css/ColorDecimal.php
@@ -77,6 +78,7 @@ sources:
   - tests/FontFamilyTest.php
   - tests/FontMetricTest.php
   - tests/FontShorthandTest.php
+  - tests/FontSizeKeywordTest.php
   - tests/FontStyleTest.php
   - tests/FontWeightTest.php
   - tests/FunctionalColorParsingTest.php
@@ -654,7 +656,7 @@ The body uses 16-pixel Times Italic on 24-pixel lines. The heading uses 24-pixel
 
 Each property takes part in the cascade separately. For example, `font-weight: bold; font: 16px serif` resets the weight to `normal`. Reversing the declarations keeps the bold weight. Adding `!important` to `font` makes all five properties important, including the ones it resets.
 
-Galley rejects system fonts such as `menu`, size keywords such as `large`, small caps and condensed or expanded widths.
+The size can be a length, a percentage or a [font size keyword](/reference/html/#font-size-keywords). Galley rejects system fonts such as `menu`, small caps and condensed or expanded widths.
 
 ## Root font family
 
@@ -728,6 +730,31 @@ In `font-size`, a percentage and local units such as `em` and `ch` use the paren
 
 Explicit sizes and line heights must resolve to positive whole pixels. For example, a 15-pixel paragraph inheriting `line-height: 1.5` would need a 22.5-pixel line. Galley rejects that combination.
 
+## Font size keywords
+
+You can use these keywords in `font-size` or the [`font` shorthand](/reference/html/#font-shorthand) on the root element, blocks, pages and margin boxes. The absolute sizes are the same for all three built-in font families.
+
+| Keyword | Size |
+| --- | --- |
+| `xx-small` | 9px |
+| `x-small` | 10px |
+| `small` | 13px |
+| `medium` | 16px |
+| `large` | 18px |
+| `x-large` | 24px |
+| `xx-large` | 32px |
+| `xxx-large` | 48px |
+
+The relative keywords use the parent's computed size. Galley multiplies it by 6/5 for `larger` or 5/6 for `smaller`, then rounds to the nearest pixel. Half pixels round up. On the root element, the starting size is 16 pixels. A page uses the root size and a margin box uses its page's size.
+
+```css
+body { font-size: 20px }
+h2 { font: bold larger serif }
+footer { font-size: smaller }
+```
+
+An `h2` directly inside this body uses 24-pixel text. A footer at the same level uses 17-pixel text. This rounding applies only to relative size keywords. With a 16-pixel parent, `larger` gives 19 pixels, while `120%` gives 19.2 pixels and Galley rejects it.
+
 ## Font weight
 
 `html`, `body`, content blocks, [pages and margin boxes](/reference/html/#page-fonts) accept `font-weight`. Set it to `normal` (400), `bold` (700), a number from 1 through 1000, `bolder` or `lighter`. Galley rejects `calc()` and weights outside that range. Inline elements reject `font-weight`.
@@ -786,7 +813,7 @@ Galley uses the built-in faces at their original slant. It rejects angles such a
 
 ## Root font size
 
-On `html`, `font-size` sets the default size for [blocks](/reference/html/#block-font-size-and-line-height) and [page labels](/reference/html/#font-size-and-line-height-in-page-margins). It takes a positive length or percentage and defaults to `16px`. The rules `:root { font-size: 125% }` and `html { font-size: 1.25rem }` each set the root size to 20 pixels. The inline style `<html style="font-size: 1.25em">` has the same effect.
+On `html`, `font-size` sets the default size for [blocks](/reference/html/#block-font-size-and-line-height) and [page labels](/reference/html/#font-size-and-line-height-in-page-margins). It takes a [keyword](/reference/html/#font-size-keywords), a positive length or a positive percentage. The default is `medium` (16 pixels). The rules `:root { font-size: 125% }` and `html { font-size: 1.25rem }` each set the root size to 20 pixels. The inline style `<html style="font-size: 1.25em">` has the same effect.
 
 `body` and pages without a size override use the winning root font size even if they appear earlier. For example, `:root { font-size: 1lh }` uses the initial line height of 20 pixels to set the font size. With normal line spacing, `@page { margin: 1lh 2em }` gives 25-pixel top and bottom margins and 40-pixel side margins. In a media query, `1lh` still means 20 pixels and `2em` still means 32 pixels.
 
@@ -1178,7 +1205,7 @@ Each box accepts only these properties.
 | `color` | One [color](/reference/html/#color) | The text color of `@page` |
 | [`font`](/reference/html/#font-shorthand) | Size and family, with optional style, weight and line height | Inherits each property from the page |
 | [`font-family`](/reference/html/#root-font-family) | A list with at least one available family | Page family |
-| [`font-size`](/reference/html/#font-size-and-line-height-in-page-margins) | Positive length or percentage | Page font size |
+| [`font-size`](/reference/html/#font-size-and-line-height-in-page-margins) | A [keyword](/reference/html/#font-size-keywords), positive length or positive percentage | Page font size |
 | [`font-style`](/reference/html/#font-style) | `normal`, `italic` or `oblique` | Page style |
 | [`font-weight`](/reference/html/#font-weight) | A number from 1 to 1000, `normal`, `bold`, `bolder` or `lighter` | Page weight |
 | [`letter-spacing`](/reference/html/#letter-and-word-spacing) | `normal` or one signed length | Inherited from the page |

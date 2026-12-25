@@ -34,6 +34,10 @@ For example, with `h1 { font: italic bold 24px/1.5 serif }`, Galley prints headi
 
 You can also use `font` in `@page` and its margin boxes.
 
+In Galley, `small` sets the font size to `13px`, `medium` to `16px` and `large` to `18px`. These sizes stay the same when you change the parent element's font size.
+
+Use `larger` or `smaller` to scale the parent element's font size. Galley multiplies it by 6/5 for `larger` or 5/6 for `smaller` and rounds the result to the nearest pixel. If the parent's font size is `20px`, `h2 { font-size: larger }` sets the heading's font size to `24px`.
+
 Use `<main>`, `<article>`, `<section>`, `<aside>`, `<nav>`, `<header>`, `<footer>`, `<hgroup>` and `<search>` to organize your document. Galley renders each as a block by default, like `<div>`. To insert a page break between adjacent articles, use `article + article { break-before: page }`. Each `<header>` or `<footer>` appears once in the document. To repeat a label on every page, use a page margin box.
 
 Use `<h1>` through `<h6>` for headings. Galley records each heading's level in the PDF. If your PDF reader supports heading navigation, you can jump between sections. By default, Galley uses the same font, size and spacing for headings and paragraphs. To make level 2 headings navy and add space above them, use `h2 { color: navy; padding-top: 8px }`.
@@ -275,7 +279,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified inputs and references from Web Platform Tests (WPT) in 92 of its 157 visual comparisons.
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 92 of its 158 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |
