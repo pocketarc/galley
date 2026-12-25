@@ -76,6 +76,7 @@ sources:
   - tests/FirstPageTest.php
   - tests/FontFamilyTest.php
   - tests/FontMetricTest.php
+  - tests/FontShorthandTest.php
   - tests/FontStyleTest.php
   - tests/FontWeightTest.php
   - tests/FunctionalColorParsingTest.php
@@ -234,7 +235,7 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 
 | Element | Additional attributes | Effect |
 | --- | --- | --- |
-| `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`display`](/reference/html/#display), [`font-family`](/reference/html/#root-font-family), [`font-size`](/reference/html/#root-font-size), [`font-style`](/reference/html/#font-style), [`font-weight`](/reference/html/#font-weight), [`line-break`](/reference/html/#wrapping-between-characters), [`line-height`](/reference/html/#root-line-height), `page`, `print-color-adjust`, [`text-transform`](/reference/html/#letter-case), [letter and word spacing](/reference/html/#letter-and-word-spacing), [text indentation](/reference/html/#text-indentation), the [white space properties](/reference/html/#white-space) and the [text alignment properties](/reference/html/#text-alignment). |
+| `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`display`](/reference/html/#display), [`font`](/reference/html/#font-shorthand), [`font-family`](/reference/html/#root-font-family), [`font-size`](/reference/html/#root-font-size), [`font-style`](/reference/html/#font-style), [`font-weight`](/reference/html/#font-weight), [`line-break`](/reference/html/#wrapping-between-characters), [`line-height`](/reference/html/#root-line-height), `page`, `print-color-adjust`, [`text-transform`](/reference/html/#letter-case), [letter and word spacing](/reference/html/#letter-and-word-spacing), [text indentation](/reference/html/#text-indentation), the [white space properties](/reference/html/#white-space) and the [text alignment properties](/reference/html/#text-alignment). |
 | `<head>` | None | Groups document metadata. |
 | `<body>` | [`lang`](/reference/html/#block-languages), `style` | Contains the page content. Its background covers the area inside the page margins, including any page padding. |
 | `<title>` | None | Sets the PDF title without printing it on the page. |
@@ -634,6 +635,26 @@ One viewport unit equals 1% of a dimension of the first sheet's printable area, 
 Galley lays out text horizontally, so the inline axis (`vi`) runs across the page and the block axis (`vb`) runs down it. Each unit also accepts the [small, large and dynamic prefixes](https://www.w3.org/TR/css-values-4/#viewport-relative-lengths) `s`, `l` and `d`. All four forms of a unit give the same length in print. For example, `40vmin`, `40svmin`, `40lvmin` and `40dvmin` are equal.
 
 In a parent 120 pixels wide on that first sheet, `width: 50%` gives 60 pixels and `width: 50vi` gives 100 pixels. Both lengths must resolve to whole pixels. Galley rejects viewport units in `font-size`, `line-height`, media queries and `@page` declarations.
+
+## Font shorthand
+
+Use `font` on `html`, `body`, [content blocks](/reference/html/#content-blocks), `@page` and [margin boxes](/reference/html/#margin-boxes). The [size](/reference/html/#block-font-size-and-line-height) and [family list](/reference/html/#root-font-family) are required.
+
+```css
+body { font: italic 16px/1.5 serif }
+h1 { font: bold 150% "Helvetica", sans-serif }
+@page { @bottom-right { content: counter(page); font: 12px/16px monospace } }
+```
+
+The body uses 16-pixel Times Italic on 24-pixel lines. The heading uses 24-pixel Helvetica Bold. It prints upright on 30-pixel lines because the shorthand resets the omitted style and line height to `normal`. The page number uses 12-pixel Courier on a 16-pixel line.
+
+- Put the optional [style](/reference/html/#font-style) and [weight](/reference/html/#font-weight) before the size, in either order.
+- To set the line height, put a slash and the height immediately after the size. Spaces around the slash are optional.
+- Put the family list last. Quote a family name that contains a comma.
+
+Each property takes part in the cascade separately. For example, `font-weight: bold; font: 16px serif` resets the weight to `normal`. Reversing the declarations keeps the bold weight. Adding `!important` to `font` makes all five properties important, including the ones it resets.
+
+Galley rejects system fonts such as `menu`, size keywords such as `large`, small caps and condensed or expanded widths.
 
 ## Root font family
 
@@ -1155,6 +1176,7 @@ Each box accepts only these properties.
 | --- | --- | --- |
 | `content` | One or more quoted strings or [counters](/reference/html/#page-counters) in any order, or the single keyword `none` or `normal` | No box |
 | `color` | One [color](/reference/html/#color) | The text color of `@page` |
+| [`font`](/reference/html/#font-shorthand) | Size and family, with optional style, weight and line height | Inherits each property from the page |
 | [`font-family`](/reference/html/#root-font-family) | A list with at least one available family | Page family |
 | [`font-size`](/reference/html/#font-size-and-line-height-in-page-margins) | Positive length or percentage | Page font size |
 | [`font-style`](/reference/html/#font-style) | `normal`, `italic` or `oblique` | Page style |

@@ -34,6 +34,8 @@ sources:
   - proof/fixtures/filtered-siblings-ref.html
   - proof/fixtures/font-family-print.html
   - proof/fixtures/font-family-ref.html
+  - proof/fixtures/font-shorthand-print.html
+  - proof/fixtures/font-shorthand-ref.html
   - proof/fixtures/font-weight-print.html
   - proof/fixtures/font-weight-ref.html
   - proof/fixtures/font-style-print.html
@@ -472,6 +474,7 @@ sources:
   - tests/FirstPageTest.php
   - tests/FontFamilyTest.php
   - tests/FontMetricTest.php
+  - tests/FontShorthandTest.php
   - tests/FontStyleTest.php
   - tests/FontWeightTest.php
   - tests/FunctionalColorParsingTest.php
@@ -570,6 +573,14 @@ Proof starts `font-family-print.html` with 16-pixel Courier on a sheet 480 pixel
 The root font size of `2.5ch` still uses Courier, giving 24 pixels. At that size, each digit in Times-Roman occupies 12 pixels. The paragraph takes ten digits per line, and the ten-digit footer fits exactly between the page margins. The reference selects Times by name, sets the sheet size and margins in pixels, breaks the paragraph with `<br>` and aligns the footer to the left.
 
 PHPUnit also checks the [WPT font family examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-fonts/parsing). Six of the twelve valid lists contain a built-in font. The other six work when the test appends Helvetica. All fourteen invalid lists still fail when the test puts Helvetica first.
+
+## What the font shorthand resets
+
+In `font-shorthand-print.html`, the root sets bold italic text and a line height of twice the font size. The paragraph sets only `font: 1.25em monospace`. The [shorthand](/reference/html/#font-shorthand) resets the weight, style and line height. Five digits fit across the paragraph in 20-pixel Courier. Each line takes 25 pixels.
+
+If the paragraph kept the root's line height multiplier, the two rows of digits would take 80 pixels. With the 36-pixel heading, they would overflow the 92 pixels available on the sheet. The reference fits on one sheet. It sets each font property separately and inserts a line break after the fifth digit.
+
+The header inherits bold Helvetica from the page. The footer sets its own shorthand. Its page number prints in regular Courier.
 
 ## How changing fonts affects line breaks
 
@@ -745,7 +756,7 @@ In `line-break-print.html`, the cover has 72 pixels of printable width and room 
 
 The second sheet has seven columns. The paragraph restores `line-break: auto`, so the six letters of `ABCDEF` stay together on the line below `ID`. The reference uses a forced page break and two `<br>` elements. A separate PHP test checks that the heading still has one tag and a single bookmark labeled `id abcdef`.
 
-PHPUnit checks ten [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing) and nine [line breaking examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/line-break). In case 003, the column is five pixels narrower than the full sentence, so just the final letter moves to the second line. In case 007 and cases 011 through 017, the test uses the same number of Courier columns as the original Ahem examples. It compares the line lengths with the reference rows and checks the punctuation and spaces in the printed text.
+PHPUnit checks ten [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing) and nine [line breaking examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/line-break). Case 003 uses the original `font: 36px/1 sans-serif`. In Helvetica the sentence measures 306.144 pixels. The script in the original test subtracts five pixels from the rounded width. PHPUnit gives the text 301 pixels and checks that only the last letter moves to the next line. In case 007 and cases 011 through 017, the test uses the same number of Courier columns as the original Ahem examples. It compares the line lengths with the reference rows and checks the punctuation and spaces in the printed text.
 
 ## Why the second sheet starts with a blank line
 
@@ -927,7 +938,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 156 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 157 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

@@ -65,6 +65,8 @@ final class Declarations
             } elseif ($name === 'text-transform') {
                 $transform = TextTransform::tryFrom($value);
                 $properties = $transform === null ? [] : [$name => $transform];
+            } elseif ($name === 'font') {
+                $properties = self::fontShorthand($value, $strings);
             } elseif ($name === 'font-family' || $name === 'font-style' || $name === 'font-weight'
                 || $name === 'line-height' || $name === 'font-size') {
                 $property = self::fontProperty($name, $value, $strings);
@@ -193,6 +195,12 @@ final class Declarations
     {
         $declarations = [];
         foreach (self::split($css) as [$name, $value, $important]) {
+            if ($name === 'font') {
+                foreach (self::fontShorthand(strtolower($value), $strings) as $property => $parsed) {
+                    $declarations[] = ['@'.$box.'.'.$property, $parsed, $important];
+                }
+                continue;
+            }
             if ($name === 'content') {
                 $value = MarginContent::parse($value, $strings);
             } else {
@@ -213,6 +221,57 @@ final class Declarations
         }
 
         return $declarations;
+    }
+
+    private static function fontShorthand(string $value, array $strings): array
+    {
+        $style = $weight = null;
+        $offset = 0;
+        // Before the font size, each `normal` can fill one unset slot for
+        // style, variant, weight or width.
+        for ($i = 0; $i <= 4; ++$i) {
+            if (!preg_match('~\G([a-z][a-z0-9_-]*+|[^\s/\x1f%]++%?)\s*~', $value, $match, 0, $offset)) {
+                break;
+            }
+            $offset += strlen($match[0]);
+            $part = $match[1];
+            if ($part === 'normal') {
+                continue;
+            }
+            if ($style === null && ($slant = self::fontProperty('font-style', $part, $strings)) !== null) {
+                $style = $slant;
+                continue;
+            }
+            if ($weight === null && ($number = FontWeight::parse($part)) !== null) {
+                $weight = $number;
+                continue;
+            }
+            $size = self::fontProperty('font-size', $part, $strings);
+            if ($size === null) {
+                break;
+            }
+            $height = 'normal';
+            if (($value[$offset] ?? '') === '/') {
+                if (!preg_match('~\G/\s*([^\s/\x1f%]++%?)\s*~', $value, $match, 0, $offset)) {
+                    break;
+                }
+                $height = self::fontProperty('line-height', $match[1], $strings);
+                if ($height === null) {
+                    break;
+                }
+                $offset += strlen($match[0]);
+            }
+
+            return [
+                'font-style' => $style ?? 'normal',
+                'font-weight' => $weight ?? 'normal',
+                'font-size' => $size,
+                'line-height' => $height,
+                'font-family' => self::fontProperty('font-family', substr($value, $offset), $strings),
+            ];
+        }
+
+        throw new InvalidArgumentException('Unsupported CSS font shorthand.');
     }
 
     private static function fontProperty(string $name, string $value, array $strings): Font|string|Length|null
