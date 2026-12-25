@@ -417,37 +417,13 @@ final class PdfWriter
             $line->leftPx * self::POINTS_PER_PX,
             ($paper->heightPx - $line->baselinePx) * self::POINTS_PER_PX,
         );
-        $text = $line->text;
-        $original = $line->original;
-        $space = $line->spaceAfter ? ' ' : '';
-        // PDF word and character spacing persist across line breaks and would affect
-        // the extra space used for text extraction.
-        $suffix = '';
         if ($line->wordSpacingPx !== 0.0) {
             $stream .= sprintf('%.6F Tw ', $line->wordSpacingPx * self::POINTS_PER_PX);
-            $suffix = "0 Tw\n";
         }
         if ($line->letterSpacingPx !== 0.0) {
             $stream .= sprintf('%.6F Tc ', $line->letterSpacingPx * self::POINTS_PER_PX);
-            $suffix .= "0 Tc\n";
-            // The last letter can start a new color run.
-            $last = strlen($text) - 1;
-            if (isset($line->colorChanges[$last])) {
-                $suffix .= self::fillColor($line->colorChanges[$last]);
-            }
-            $suffix .= self::showText(substr($text, -1).$space,
-                $original === null ? null : substr($original, -1).$space, $line->fontSizePx, $fontId);
-            $text = substr($text, 0, -1);
-            $original = $original === null ? null : substr($original, 0, -1);
-        } elseif ($suffix !== '') {
-            $suffix .= $line->spaceAfter ? "<20> Tj\n" : '';
-        } else {
-            $text .= $space;
-            if ($original !== null) {
-                $original .= $space;
-            }
         }
-        $stream .= self::showText($text, $original, $line->fontSizePx, $fontId, $line->colorChanges).$suffix;
+        $stream .= self::showText($line, $fontId);
         if ($line->color !== Color::BLACK) {
             $stream = self::fillColor($line->color).$stream;
         }
@@ -455,24 +431,60 @@ final class PdfWriter
         return $line->color === Color::BLACK && $line->colorChanges === [] ? $stream : $stream."0 g\n";
     }
 
-    private static function showText(
-        string $text,
-        ?string $original,
-        int $fontSizePx,
-        int $fontId,
-        array $colorChanges = [],
-    ): string {
+    private static function showText(TextLine $line, int $fontId): string
+    {
+        $fontSizePx = $line->fontSizePx;
+        $text = $line->text;
+        $original = $line->original;
+        $colors = $line->colorChanges;
+        $languages = $line->languageChanges;
+        // PDF word and character spacing persist across line breaks and would affect
+        // the extra space used for text extraction.
+        $reset = $line->wordSpacingPx === 0.0 ? '' : "0 Tw\n";
+        $resetAt = $reset === '' ? null : strlen($text);
+        if ($line->letterSpacingPx !== 0.0) {
+            $reset .= "0 Tc\n";
+            $resetAt = max(0, strlen($text) - 1);
+        }
+        if ($line->spaceAfter) {
+            if ($languages !== [] && $languages[array_key_last($languages)] !== null) {
+                $languages[strlen($text)] = null;
+            }
+            $text .= ' ';
+            if ($original !== null) {
+                $original .= ' ';
+            }
+        }
         $stream = '';
         $offset = 0;
         $mapped = false;
+        $marked = false;
         do {
-            // Starting a new PDF text line at a color change can leave a gap
-            // between adjacent letters.
-            if (key($colorChanges) === $offset) {
-                $stream .= self::fillColor($colorChanges[$offset]);
-                next($colorChanges);
+            if ($offset === $resetAt) {
+                if ($mapped) {
+                    $stream .= sprintf("/F%d %.2F Tf\n", $fontId, $fontSizePx * self::POINTS_PER_PX);
+                    $mapped = false;
+                }
+                $stream .= $reset;
+                $resetAt = null;
             }
-            $end = min($offset + self::MAX_STRING_BYTES, strlen($text), key($colorChanges) ?? PHP_INT_MAX);
+            // A language change alone must preserve the paragraph's MCID
+            // and text position. See W3C PDF19, example 3.
+            if (key($languages) === $offset) {
+                $stream .= $marked ? "EMC\n" : '';
+                $language = $languages[$offset];
+                $marked = $language !== null;
+                if ($marked) {
+                    $stream .= "/Span << /Lang ({$language->tag}) >> BDC\n";
+                }
+                next($languages);
+            }
+            if (key($colors) === $offset) {
+                $stream .= self::fillColor($colors[$offset]);
+                next($colors);
+            }
+            $end = min($offset + self::MAX_STRING_BYTES, strlen($text), $resetAt ?? PHP_INT_MAX,
+                key($colors) ?? PHP_INT_MAX, key($languages) ?? PHP_INT_MAX);
             if ($original !== null && $offset < $end) {
                 $changed = $original[$offset] !== $text[$offset];
                 if ($changed !== $mapped) {
@@ -492,8 +504,12 @@ final class PdfWriter
         if ($mapped) {
             $stream .= sprintf("/F%d %.2F Tf\n", $fontId, $fontSizePx * self::POINTS_PER_PX);
         }
+        if ($resetAt !== null) {
+            $stream .= $reset;
+        }
 
-        return $stream;
+        // Consecutive lines can fall on different sheets.
+        return $marked ? $stream."EMC\n" : $stream;
     }
 
     private static function serialize(array $objects, ?int $infoId): string

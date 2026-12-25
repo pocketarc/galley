@@ -46,6 +46,11 @@ $suites = [
     'CSS Logical Properties Web Platform Tests' => [
         'wpt/css/css-logical/cascading-[0-9][0-9][0-9].html', Font::TimesRoman, null,
     ],
+    // In case 000, the selector also matches the implicit <head>.
+    // Case 013 deliberately uses an invalid selector.
+    'CSS Selectors Web Platform Tests' => [
+        'wpt/css/selectors/selectors-4/lang-0[01][1579].html', Font::TimesRoman, null,
+    ],
     'HTML Web Platform Tests' => [
         'wpt/html/editing/the-hidden-attribute/hidden-1[a-z].html', Font::TimesRoman, null,
     ],

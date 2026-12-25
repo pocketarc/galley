@@ -13,10 +13,12 @@ final readonly class TextRun
         public string $text,
         private TextTransform $transform,
         public string $color,
+        public ?Language $language = null,
     ) {}
 
     public function display(string $before, ?string $language): string
     {
+        $language = $this->language->tag ?? $language;
         $primary = $language === null ? '' : strtolower(substr($language, 0, strcspn($language, '-')));
         $display = match ($this->transform) {
             TextTransform::None => $this->text,
