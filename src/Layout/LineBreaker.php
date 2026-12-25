@@ -23,6 +23,7 @@ final readonly class LineBreaker
         ?int $lineHeightPx = null,
         private int $wordSpacingPx = 0,
         private int $letterSpacingPx = 0,
+        private bool $anywhere = false,
     ) {
         $normalHeight = Length::normalLineHeight($sizePx);
         // Widths are in thousandths of a CSS pixel so adding gaps requires no rounding of glyph widths.
@@ -100,7 +101,7 @@ final readonly class LineBreaker
     ): Generator {
         $limit = $this->limit($width);
         $first = $firstWidth === null ? $limit : $this->limit($firstWidth);
-        $lines = $this->font === Font::Courier && $breaks === [] && $this->wordSpacingPx === 0
+        $lines = $this->font === Font::Courier && $breaks === [] && $this->wordSpacingPx === 0 && !$this->anywhere
             ? $this->courierLines($text, intdiv($first, $this->minimumAdvance), intdiv($limit, $this->minimumAdvance))
             : $this->measuredLines($text, $first, $limit, $breaks);
         $offset = 0;
@@ -123,7 +124,8 @@ final readonly class LineBreaker
         while ($end > 0) {
             $start = $end;
             $free = $limit;
-            $partial = $end < strlen($text) && !isset($breaks[$end]);
+            // With line-break: anywhere, Galley can split a word even if the whole word would fit on the next line.
+            $partial = !$this->anywhere && $end < strlen($text) && !isset($breaks[$end]);
             if ($text[$start - 1] === ' ') {
                 --$start;
                 $partial = false;
@@ -188,7 +190,10 @@ final readonly class LineBreaker
             $break = null;
             $beforeBreak = 0;
             for ($end = $start; $end < strlen($text); ++$end) {
-                if ($end > $start && ($text[$end] === ' ' || isset($breaks[$end]))) {
+                // Even with line-break: anywhere, Galley must trim a collapsed space at the end of a line.
+                if ($end > $start && ($this->anywhere
+                    ? $text[$end - 1] !== ' '
+                    : $text[$end] === ' ' || isset($breaks[$end]))) {
                     $break = $end;
                     $beforeBreak = $used;
                 }

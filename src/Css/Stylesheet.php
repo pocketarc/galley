@@ -88,6 +88,7 @@ final class Stylesheet
             $style['text-indent'][1] ?? null,
             $style['word-spacing'][1] ?? [],
             $style['letter-spacing'][1] ?? [],
+            $style['line-break'][1] ?? false,
         );
     }
 
@@ -594,7 +595,7 @@ final class Stylesheet
                 'writing-mode', 'direction', 'white-space-collapse', 'text-transform' => $display !== null,
                 'bookmark-level', 'bookmark-label', 'bookmark-state' => TextRole::tryFrom($tag) !== null,
                 'page', 'color', 'text-align-all', 'text-align-last', 'text-justify', 'text-indent',
-                'letter-spacing', 'word-spacing' => $display === 'block',
+                'letter-spacing', 'word-spacing', 'line-break' => $display === 'block',
                 'print-color-adjust', 'font-size', 'line-height' => $tag === 'html',
                 default => $display === 'block' && $tag !== 'html',
             };

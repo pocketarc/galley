@@ -267,6 +267,13 @@ final class Declarations
 
             return $transform === null ? [] : [$name => $transform];
         }
+        if ($name === 'line-break') {
+            return match ($value) {
+                'auto' => [$name => false],
+                'anywhere' => [$name => true],
+                default => [],
+            };
+        }
         if ($name === 'white-space') {
             return match (preg_replace('/\s+/', ' ', $value)) {
                 'normal', 'collapse', 'wrap', 'collapse wrap', 'wrap collapse' => ['white-space-collapse' => false],
