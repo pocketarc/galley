@@ -132,7 +132,7 @@ final class FontStyleTest extends PaginationTestCase
         self::assertSame([653, 669, 653], array_column($page, 'heightPx'));
     }
 
-    #[TestWith(['span {font-style:italic}'])]
+    #[TestWith(['span {font-style:oblique 10deg}'])]
     #[TestWith(['@page {font-style:oblique 10deg}'])]
     #[TestWith(['@page {@bottom-center {font-style:italic oblique}}'])]
     #[TestWith(['@media screen {p {font-style:bold}}'])]

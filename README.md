@@ -28,6 +28,24 @@ To make bold text the default for the document, pass `font: Font::CourierBold`, 
 
 Set `font-style: italic` or `font-style: oblique` on a heading or any other block. With either value, Galley uses Times Italic, Courier Oblique or Helvetica Oblique, depending on the font family. For bold italics, add `font-weight: bold`. To return to upright text without changing the weight, set `font-style: normal`.
 
+| Inline elements | Default formatting |
+|---|---|
+| `<strong>`, `<b>` | Heavier font weight |
+| `<em>`, `<i>`, `<cite>`, `<dfn>`, `<var>` | Italic |
+| `<code>`, `<kbd>`, `<samp>` | Monospace |
+
+You can nest inline elements to combine styles.
+
+```html
+<p>Press <kbd>Enter</kbd> to <strong>confirm <em>all</em> orders</strong>.</p>
+```
+
+By default, Galley prints `Enter` in Courier and `confirm all orders` in bold. The word `all` is both bold and italic.
+
+You can set `font-family`, `font-weight` and `font-style` on any of these elements or on `<span>`. All inline text uses the block's font size and line height.
+
+To determine where to wrap a line, Galley measures each character in its own font. Galley groups the entire paragraph under one paragraph tag in the PDF.
+
 Use the `font` shorthand to set several font properties in one declaration. If you omit the style, weight or line height, Galley resets each omitted property to `normal`.
 
 For example, with `h1 { font: italic bold 24px/1.5 serif }`, Galley prints headings in 24-pixel Times Bold Italic with a 36-pixel line height.
@@ -260,7 +278,7 @@ Use `@media print { .screen-only { display: none } }` to hide a block, span or l
 
 Use `<p hidden>Draft</p>` to hide a paragraph by default. Galley also hides elements with unrecognized `hidden` values, including `hidden="false"`. To print a hidden receipt, use `<p class="receipt" hidden>Total 42</p>` and add `@media print { .receipt { display: block } }` to your stylesheet. Galley rejects `hidden="until-found"`.
 
-A `display` rule can restore only an element's normal display type. Use `display: block` for blocks and `display: inline` for spans and line breaks. The element stays hidden if any ancestor is hidden.
+A `display` rule can restore only an element's normal display type. Use `display: block` for blocks. Set `display` to `inline` for inline text and line breaks. The element stays hidden if any ancestor is hidden.
 
 Galley uses one PDF tag per heading or paragraph, even when the text spans several pages. To set the document language in the PDF, add the `lang` attribute to the root element, as in `<html lang="en-GB">`.
 
@@ -316,7 +334,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-For 99 of its 167 visual comparisons, Proof uses unmodified test and reference files from Web Platform Tests (WPT).
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 99 of its 168 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |

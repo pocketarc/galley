@@ -135,7 +135,7 @@ final class FontFamilyTest extends PaginationTestCase
     #[TestWith(['html {font-family:Unknown; font-family:Helvetica}'])]
     #[TestWith(['@media screen {html {font-family:Unknown}}'])]
     #[TestWith(['.unknown {font-family:Unknown}'])]
-    #[TestWith(['span {font-family:Courier}'])]
+    #[TestWith(['span {font-family:Unknown}'])]
     #[TestWith(['@page {font-family:Unknown}'])]
     #[TestWith(['@page {@bottom-center {font-family:serif,}}'])]
     public function testUnsupportedValuesAndContextsFail(string $css): void

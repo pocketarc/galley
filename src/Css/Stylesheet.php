@@ -431,11 +431,6 @@ final class Stylesheet
         return $this->styles[$element]['page'][1] ?? null;
     }
 
-    public function textColor(Element $element, string $inherited): string
-    {
-        return Color::resolve($this->styles[$element]['color'][1] ?? null, $inherited);
-    }
-
     public function textTransform(Element $element): ?TextTransform
     {
         return $this->styles[$element]['text-transform'][1] ?? null;
@@ -478,6 +473,12 @@ final class Stylesheet
     ): array {
         $properties = [];
         $style = $this->styles[$element] ?? [];
+        $style += match ($element->localName) {
+            'strong', 'b' => ['font-weight' => [[], 'bolder']],
+            'em', 'i', 'cite', 'dfn', 'var' => ['font-style' => [[], 'italic']],
+            'code', 'kbd', 'samp' => ['font-family' => [[], Font::Courier]],
+            default => [],
+        };
         $parent ??= $this->rootAlignment;
         $setsFont = isset($style['font-family']) || isset($style['font-weight']) || isset($style['font-style'])
             || isset($style['font-size']) || isset($style['line-height']);
@@ -648,9 +649,9 @@ final class Stylesheet
                 'display' => $display !== null && ($value === 'none' || $value === $display),
                 'writing-mode', 'direction', 'white-space-collapse', 'text-transform', 'color' => $display !== null,
                 'bookmark-level', 'bookmark-label', 'bookmark-state' => TextRole::tryFrom($tag) !== null,
+                'font-family', 'font-weight', 'font-style' => $display === 'block' || Markup::isInlineText($tag),
                 'page', 'text-align-all', 'text-align-last', 'text-justify', 'text-indent',
-                'letter-spacing', 'word-spacing', 'line-break', 'font-family', 'font-weight',
-                'font-style', 'font-size', 'line-height' => $display === 'block',
+                'letter-spacing', 'word-spacing', 'line-break', 'font-size', 'line-height' => $display === 'block',
                 'print-color-adjust' => $tag === 'html',
                 default => $display === 'block' && $tag !== 'html',
             };

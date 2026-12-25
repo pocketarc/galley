@@ -30,6 +30,7 @@ final readonly class TextLine
         public int $baselineOffsetPx = 0,
         public array $colorChanges = [],
         public array $languageChanges = [],
+        public array $fontChanges = [],
     ) {}
 
     public function at(int|float $left, int|float $baseline): self
@@ -37,6 +38,6 @@ final readonly class TextLine
         return new self($this->text, $left, $baseline, $this->fontSizePx, $this->paragraph,
             $this->spaceAfter, $this->color, $this->wordSpacingPx, $this->letterSpacingPx, $this->original,
             $this->role, $this->bookmark, $this->language, $this->font, $this->baselineOffsetPx,
-            $this->colorChanges, $this->languageChanges);
+            $this->colorChanges, $this->languageChanges, $this->fontChanges);
     }
 }

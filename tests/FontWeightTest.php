@@ -187,7 +187,7 @@ final class FontWeightTest extends PaginationTestCase
     #[TestWith(['html {font-weight:700px}'])]
     #[TestWith(['html {font-weight:5/**/00}'])]
     #[TestWith(['@media screen {p {font-weight:0}}'])]
-    #[TestWith(['span {font-weight:bold}'])]
+    #[TestWith(['span {font-weight:1001}'])]
     #[TestWith(['@page {font-weight:1001}'])]
     #[TestWith(['@page {@bottom-center {font-weight:0}}'])]
     public function testUnsupportedWeightsAndContextsFail(string $css): void

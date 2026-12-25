@@ -407,9 +407,6 @@ final class PdfWriter
     private static function drawLine(TextLine $line, Paper $paper, array &$fontIds, array &$mapped): string
     {
         $fontId = $fontIds[$line->font->value] ??= 2 * count($fontIds) + 1;
-        if ($line->original !== null) {
-            $mapped[$fontId] = true;
-        }
         $stream = sprintf(
             '/F%d %.2F Tf 1 0 0 1 %.2F %.2F Tm ',
             $fontId,
@@ -423,7 +420,7 @@ final class PdfWriter
         if ($line->letterSpacingPx !== 0.0) {
             $stream .= sprintf('%.6F Tc ', $line->letterSpacingPx * self::POINTS_PER_PX);
         }
-        $stream .= self::showText($line, $fontId);
+        $stream .= self::showText($line, $fontId, $fontIds, $mapped);
         if ($line->color !== Color::BLACK) {
             $stream = self::fillColor($line->color).$stream;
         }
@@ -431,13 +428,14 @@ final class PdfWriter
         return $line->color === Color::BLACK && $line->colorChanges === [] ? $stream : $stream."0 g\n";
     }
 
-    private static function showText(TextLine $line, int $fontId): string
+    private static function showText(TextLine $line, int $fontId, array &$fontIds, array &$mappedFonts): string
     {
         $fontSizePx = $line->fontSizePx;
         $text = $line->text;
         $original = $line->original;
         $colors = $line->colorChanges;
         $languages = $line->languageChanges;
+        $fonts = $line->fontChanges;
         // PDF word and character spacing persist across line breaks and would affect
         // the extra space used for text extraction.
         $reset = $line->wordSpacingPx === 0.0 ? '' : "0 Tw\n";
@@ -483,14 +481,23 @@ final class PdfWriter
                 $stream .= self::fillColor($colors[$offset]);
                 next($colors);
             }
+            // Letter spacing applies across font changes.
+            $switch = key($fonts) === $offset;
+            if ($switch) {
+                $fontId = $fontIds[$fonts[$offset]->value] ??= 2 * count($fontIds) + 1;
+                next($fonts);
+            }
             $end = min($offset + self::MAX_STRING_BYTES, strlen($text), $resetAt ?? PHP_INT_MAX,
-                key($colors) ?? PHP_INT_MAX, key($languages) ?? PHP_INT_MAX);
-            if ($original !== null && $offset < $end) {
-                $changed = $original[$offset] !== $text[$offset];
-                if ($changed !== $mapped) {
-                    $stream .= sprintf('/F%d %.2F Tf ', $changed ? $fontId + 1 : $fontId, $fontSizePx * self::POINTS_PER_PX);
-                    $mapped = $changed;
+                key($colors) ?? PHP_INT_MAX, key($languages) ?? PHP_INT_MAX, key($fonts) ?? PHP_INT_MAX);
+            $changed = $original !== null && $offset < $end && $original[$offset] !== $text[$offset];
+            if ($switch || $changed !== $mapped) {
+                if ($changed) {
+                    $mappedFonts[$fontId] = true;
                 }
+                $stream .= sprintf('/F%d %.2F Tf ', $changed ? $fontId + 1 : $fontId, $fontSizePx * self::POINTS_PER_PX);
+                $mapped = $changed;
+            }
+            if ($original !== null) {
                 for ($i = $offset + 1; $i < $end; ++$i) {
                     if (($original[$i] !== $text[$i]) !== $mapped) {
                         $end = $i;

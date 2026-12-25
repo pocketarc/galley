@@ -96,7 +96,7 @@ final readonly class Flow implements IteratorAggregate
             if ($node->localName === 'br') {
                 return $name;
             }
-            if ($node->localName === 'span' || Markup::isContentBlock($node->localName)) {
+            if (Markup::isInlineText($node->localName) || Markup::isContentBlock($node->localName)) {
                 $first = self::firstPageName($node, $styles, $styles->pageName($node) ?? $name, $preserveBreaks);
                 if ($first !== null) {
                     return $first;
@@ -204,7 +204,7 @@ final readonly class Flow implements IteratorAggregate
         TextTransform $transform = TextTransform::None,
         ?Language $inlineLanguage = null,
     ): Generator {
-        $inline = $parent instanceof Element && $parent->localName === 'span';
+        $inline = $parent instanceof Element && Markup::isInlineText($parent->localName);
         foreach ($parent->childNodes as $node) {
             if ($node instanceof Text) {
                 $text = $node->data;
@@ -219,7 +219,7 @@ final readonly class Flow implements IteratorAggregate
                     if ($end > $start) {
                         $part = substr($text, $start, $end - $start);
                         yield !$inline && $transform === TextTransform::None
-                            ? $part : new TextRun($part, $transform, $color, $inlineLanguage);
+                            ? $part : new TextRun($part, $transform, $color, $inlineLanguage, $alignment->font->face);
                     }
                     if ($break !== false) {
                         yield BreakType::Line;
@@ -234,9 +234,16 @@ final readonly class Flow implements IteratorAggregate
             }
 
             $tag = $node->localName;
-            if ($tag === 'body' || Markup::isContentBlock($tag)) {
+            $inlineChild = Markup::isInlineText($tag);
+            if ($inlineChild || $tag === 'body' || Markup::isContentBlock($tag)) {
                 $style = $this->styles->properties($node, $this->paper, $color, $alignment);
                 $childAlignment = $alignment->forChild($style);
+                if ($inlineChild) {
+                    yield from $this->children($node, $name, $style['color'], $childAlignment,
+                        $this->styles->preservesBreaks($node, $preserveBreaks), $style['text-transform'] ?? $transform,
+                        $this->languages[$node] ?? $inlineLanguage);
+                    continue;
+                }
                 if ($this->ignoreAvoidance) {
                     $style = array_filter($style, static fn ($value) => $value !== PageBreak::Avoid);
                 }
@@ -252,12 +259,9 @@ final readonly class Flow implements IteratorAggregate
                 yield BreakType::Line;
             } elseif ($tag === 'wbr') {
                 yield BreakType::Opportunity;
-            } elseif (in_array($tag, ['html', 'head', 'span'], true)) {
-                $childColor = $tag === 'span' ? $this->styles->textColor($node, $color) : $color;
-                yield from $this->children($node, $this->styles->pageName($node) ?? $name, $childColor, $alignment,
-                    $tag === 'span' && $this->styles->preservesBreaks($node, $preserveBreaks),
-                    $this->styles->textTransform($node) ?? $transform,
-                    $tag === 'span' ? ($this->languages[$node] ?? $inlineLanguage) : null);
+            } elseif ($tag === 'html' || $tag === 'head') {
+                yield from $this->children($node, $this->styles->pageName($node) ?? $name, $color, $alignment,
+                    transform: $this->styles->textTransform($node) ?? $transform);
             } elseif (!in_array($tag, ['title', 'meta', 'style', 'link'], true)) {
                 throw new InvalidArgumentException("Unsupported HTML element: <{$tag}>.");
             }

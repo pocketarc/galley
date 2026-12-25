@@ -91,6 +91,7 @@ sources:
   - tests/HslColorTest.php
   - tests/HwbColorTest.php
   - tests/InlineColorTest.php
+  - tests/InlineFontTest.php
   - tests/InlineLanguageTest.php
   - tests/JustificationTest.php
   - tests/LineBreakTest.php
@@ -149,7 +150,7 @@ By default, Galley collapses spaces, tabs, line feeds, carriage returns and form
 
 A line of page text can exceed 65,535 bytes. Galley splits longer lines across multiple PDF strings without adding a line break.
 
-Galley groups consecutive lines between block boundaries under one PDF tag. [Headings](/reference/html/#headings) keep their level. Other text gets a paragraph tag (`P`). Wrapping, preserved line breaks, `<span>`, `<br>` and `<wbr>` keep the same tag, even across pages. For example, `<h2>Order<br>1042</h2><p>Paid</p>` produces one `H2` and one `P`. Empty blocks produce no tags.
+Galley groups consecutive lines between block boundaries under one PDF tag. [Headings](/reference/html/#headings) keep their level. Other text gets a paragraph tag (`P`). Wrapping, preserved line breaks, [inline text elements](/reference/html/#inline-fonts), `<br>` and `<wbr>` keep the same tag, even across pages. For example, `<h2>Order<br>1042</h2><p>Paid</p>` produces one `H2` and one `P`. Empty blocks produce no tags.
 
 A document can have up to 8,191 pages. Each page can contain up to 8,191 paragraph and heading tags combined. A tag counts once on each page where its text appears. [Margin boxes](/reference/html/#margin-boxes) don't count toward this limit.
 
@@ -194,7 +195,7 @@ Galley rejects `loose`, `normal` and `strict`. You cannot set `line-break` on in
 
 ### White space
 
-`white-space` and `white-space-collapse` apply to `html`, `body`, [content blocks](/reference/html/#content-blocks), `span`, `br` and `wbr`. The values are case-insensitive. Both properties set the same inherited choice about line breaks, so the [cascade](/reference/html/#css-rules) decides which declaration wins.
+`white-space` and `white-space-collapse` apply to `html`, `body`, [content blocks](/reference/html/#content-blocks), [inline text elements](/reference/html/#inline-fonts), `br` and `wbr`. The values are case-insensitive. Both properties set the same inherited choice about line breaks, so the [cascade](/reference/html/#css-rules) decides which declaration wins.
 
 | `white-space` | Equivalent `white-space-collapse` | Line feeds in the text |
 | --- | --- | --- |
@@ -216,7 +217,7 @@ The `white-space` shorthand also accepts `collapse` or `preserve-breaks`, alone 
 
 ### Letter case
 
-`text-transform` takes one case-insensitive keyword. It applies to `html`, `body`, [content blocks](/reference/html/#content-blocks), `span`, `@page` and [margin boxes](/reference/html/#margin-boxes). Children inherit the value. Both `br` and `wbr` accept the property but have no letters to transform.
+`text-transform` takes one case-insensitive keyword. It applies to `html`, `body`, [content blocks](/reference/html/#content-blocks), [inline text elements](/reference/html/#inline-fonts), `@page` and [margin boxes](/reference/html/#margin-boxes). Children inherit the value. Both `br` and `wbr` accept the property but have no letters to transform.
 
 | Value | Displayed text for `red ID` |
 | --- | --- |
@@ -227,7 +228,7 @@ The `white-space` shorthand also accepts `collapse` or `preserve-breaks`, alone 
 
 `capitalize` changes the initial letter of each word and preserves the case of the remaining letters. Letters, digits and underscores belong to the same word. An apostrophe inside a word keeps it together. A hyphen starts a new word. For example, `john's red-book_id` prints as `John's Red-Book_id`. A span boundary or a line break caused by wrapping leaves a word intact.
 
-When the language of the [block](/reference/html/#block-languages) or [span](/reference/html/#inline-languages) is Dutch (`nl`), `capitalize` changes an initial `ij` to `IJ`. For Turkish (`tr`) and Azerbaijani (`az`), Galley rejects a case change that would require a dotted capital I or a dotless small i. Both characters fall outside [printable ASCII](/reference/html/#text).
+When the language of the [block](/reference/html/#block-languages) or [inline element](/reference/html/#inline-languages) is Dutch (`nl`), `capitalize` changes an initial `ij` to `IJ`. For Turkish (`tr`) and Azerbaijani (`az`), Galley rejects a case change that would require a dotted capital I or a dotless small i. Both characters fall outside [printable ASCII](/reference/html/#text).
 
 Galley measures the displayed letters when it wraps and aligns a line. The PDF records the original case for readers that use its Unicode mapping to copy or search the text. For example, `<p style="text-transform: uppercase">Order <span style="text-transform: none">id</span></p>` prints as `ORDER id` and copies as `Order id`. The document title keeps its original case.
 
@@ -249,7 +250,7 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 | `<meta>` | `charset`, `name`, `content` | Sets [document properties](/reference/html/#document-metadata) in the head and prints nothing. The input encoding remains UTF-8. |
 | `<link>` | `rel`, `href` | Accepts `author`, `help`, `match` or `mismatch` as `rel`. Proof uses the last two. The renderer follows no links. |
 | [Content blocks](/reference/html/#content-blocks) | [`lang`](/reference/html/#block-languages), `style` | Start and end a block. Each block can set its own [font family](/reference/html/#block-fonts). An empty block can reserve space without adding a line. |
-| `<span>` | [`lang`](/reference/html/#inline-languages), `style` | Continues the surrounding text without inserting a space. Accepts [`color`](/reference/html/#color), [`display`](/reference/html/#display), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`text-transform`](/reference/html/#letter-case) and the [white space properties](/reference/html/#white-space). |
+| [Inline text elements](/reference/html/#inline-fonts) | [`lang`](/reference/html/#inline-languages), `style` | Continue the surrounding text without inserting a space. Accept the same properties as `<br>`, plus `font-family`, `font-weight` and `font-style`. |
 | `<br>` | `style` | Ends the current line. Accepts [`color`](/reference/html/#color), [`display`](/reference/html/#display), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`text-transform`](/reference/html/#letter-case) and the [white space properties](/reference/html/#white-space). |
 | `<wbr>` | `style` | Marks an [optional line break](/reference/html/#optional-line-breaks). Accepts the same properties as `<br>`. |
 
@@ -277,7 +278,7 @@ All language tags have the same [format and length limits](/reference/html/#docu
 
 ### Inline languages
 
-A `<span>` can set the language of a word or phrase. Its descendants inherit that language unless they set their own. An empty `lang=""` clears the inherited language. The same [format and length limits](/reference/html/#document-metadata) apply to visible and hidden spans.
+Any [inline text element](/reference/html/#inline-fonts) can set the language of a word or phrase. Its descendants inherit that language unless they set their own. An empty `lang=""` clears the inherited language. The same [format and length limits](/reference/html/#document-metadata) apply to visible and hidden text.
 
 ```html
 <p lang="en" style="text-transform: capitalize">ijs <span lang="nl">ijs</span> ijs</p>
@@ -369,7 +370,7 @@ The bookmarks panel initially shows `Orders` and `North`. Expanding `North` reve
 <div class="returns">Returns</div>
 ```
 
-Selectors can combine a type with classes, IDs and attribute selectors, as in `p.note#total[data-status]`. The type is optional. Galley accepts `html`, `body`, `span`, `br`, `wbr` and the names of all [content blocks](/reference/html/#content-blocks). Class and ID names start with an ASCII letter or underscore and can also contain digits and hyphens after the first character.
+Selectors can combine a type with classes, IDs and attribute selectors, as in `p.note#total[data-status]`. The type is optional. Galley accepts `html`, `body`, `br`, `wbr` and the names of all [content blocks](/reference/html/#content-blocks) and [inline text elements](/reference/html/#inline-fonts). Class and ID names start with an ASCII letter or underscore and can also contain digits and hyphens after the first character.
 
 Galley chooses a value for each property separately. `!important` beats a normal declaration. At equal importance, inline styles beat selectors. Galley compares the number of IDs first, then the number of classes, attribute selectors and pseudo-classes, then the number of types. For example, `p:only-child` has the same specificity as `p.note`. [Logical pseudo-classes](/reference/html/#logical-pseudo-classes) have their own rules. Combinators and `*` add no specificity. The last declaration wins a tie, even if it appears in a later `<style>` element after the text it affects.
 
@@ -719,7 +720,7 @@ Galley reads the list from left to right. It skips unavailable families and uses
 
 Names ignore ASCII case. A name can be a quoted string or a sequence of unescaped ASCII identifiers. Galley joins identifiers with one space. To include a comma or preserve repeated spaces, quote the name. Leave generic families unquoted. For example, `"serif", Helvetica` selects Helvetica because no built-in family has the literal name `serif`.
 
-Every entry must be valid, even after a match. Galley rejects empty entries and lists with no available family. An unquoted CSS-wide keyword cannot appear in a family list. For example, `font-family: inherit` works alone, but `font-family: inherit, serif` fails. Galley also rejects `font-family` on inline elements.
+Every entry must be valid, even after a match. Galley rejects empty entries and lists with no available family. An unquoted CSS-wide keyword cannot appear in a family list. For example, `font-family: inherit` works alone, but `font-family: inherit, serif` fails. Galley rejects `font-family` on `br` and `wbr`.
 
 The initial font controls media queries and the root element's own `font-size`. For example, with Courier as the initial font, `:root { font-family: serif; font-size: 2.5ch; line-height: 2ch }` sets the font size to 24 pixels. The line height then uses two 12-pixel digits in Times-Roman, giving a 24-pixel line. At that size a `10ch` column measures 120 pixels.
 
@@ -745,6 +746,29 @@ The initial font controls media queries and the root element's own `font-size`. 
 The heading inherits Helvetica from `body`. Both paragraphs inherit Courier from `section`. At 16 pixels the first paragraph is 80 pixels wide, ten digits in the root font, Times-Roman. Only eight Courier digits fit on its first line. The second paragraph is 96 pixels wide and fits all ten Courier digits.
 
 In block dimensions, text indentation and spacing, `ch`, `ex` and `cap` depend on the local font. For example, at 20 pixels a Times-Roman section with `text-indent: 2ch` passes a 20-pixel indent to a Courier paragraph. Setting `text-indent: 2ch` directly on that paragraph gives it a 24-pixel indent. A percentage indent always uses the paragraph's own width. Inherited [letter and word spacing](/reference/html/#letter-and-word-spacing) also keeps the length calculated in the parent's font.
+
+## Inline fonts
+
+Inline text elements share the surrounding block's [font size and line height](/reference/html/#block-font-size-and-line-height). Each can set its own [`font-family`](/reference/html/#root-font-family), [`font-weight`](/reference/html/#font-weight) and [`font-style`](/reference/html/#font-style). They inherit any properties without a declaration or a default in this table.
+
+| Element | Default declaration |
+| --- | --- |
+| `<span>` | None |
+| `<strong>`, `<b>` | `font-weight: bolder` |
+| `<em>`, `<i>`, `<cite>`, `<dfn>`, `<var>` | `font-style: italic` |
+| `<code>`, `<kbd>`, `<samp>` | `font-family: monospace` |
+
+```html
+<style>
+  p { font: 20px Times }
+  kbd { font-weight: bold }
+</style>
+<p>Press <kbd>Enter</kbd> to <em>confirm</em>.</p>
+```
+
+The paragraph uses Times-Roman, the key name uses Courier Bold and `confirm` uses Times Italic. A rule such as `kbd { font-family: inherit }` overrides the default and gives the key name the paragraph's family. Galley rejects the `font` shorthand, `font-size` and `line-height` on inline elements.
+
+Galley measures each character in its own font. A change of font inside a word adds no space or break opportunity. It leaves the [letter spacing](/reference/html/#letter-and-word-spacing) in effect. The PDF keeps the paragraph or heading tag for the whole line, with no separate structure tags for emphasis or code.
 
 ## Block font size and line height
 
@@ -797,7 +821,7 @@ An `h2` directly inside this body uses 24-pixel text. A footer at the same level
 
 ## Font weight
 
-`html`, `body`, content blocks, [pages and margin boxes](/reference/html/#page-fonts) accept `font-weight`. Set it to `normal` (400), `bold` (700), a number from 1 through 1000, `bolder` or `lighter`. Galley rejects `calc()` and weights outside that range. Inline elements reject `font-weight`.
+`html`, `body`, content blocks, [inline text elements](/reference/html/#inline-fonts), [pages and margin boxes](/reference/html/#page-fonts) accept `font-weight`. Set it to `normal` (400), `bold` (700), a number from 1 through 1000, `bolder` or `lighter`. Galley rejects `calc()` and weights outside that range.
 
 Each block inherits its parent's numeric weight, even when it changes [font family](/reference/html/#block-fonts). The [initial PHP font](/reference/php/#font) supplies the starting weight. Page labels inherit the root weight by default.
 
@@ -826,7 +850,7 @@ Both lines print in bold. The paragraph's weight drops from 900 to 700. If the s
 
 ## Font style
 
-Set `font-style` on `html`, `body` or a content block. The initial style comes from the [PHP font](/reference/php/#font). Blocks inherit it independently of the [family](/reference/html/#block-fonts) and [weight](/reference/html/#font-weight). [Pages and margin boxes](/reference/html/#page-fonts) inherit the root style by default.
+Set `font-style` on `html`, `body`, a content block or an [inline text element](/reference/html/#inline-fonts). The initial style comes from the [PHP font](/reference/php/#font). Blocks inherit it independently of the [family](/reference/html/#block-fonts) and [weight](/reference/html/#font-weight). [Pages and margin boxes](/reference/html/#page-fonts) inherit the root style by default.
 
 | Family | `normal` | `italic` or `oblique` |
 | --- | --- | --- |
@@ -849,7 +873,7 @@ Set `font-style` on `html`, `body` or a content block. The initial style comes f
 
 The heading prints in Times-BoldItalic, the paragraph in Times-Italic and the footer in Times-Roman. In Times, changing the style can change line breaks. Courier and Helvetica keep the same character widths at a given weight.
 
-Galley uses the built-in faces at their original slant. It rejects angles such as `oblique 10deg` and any `font-style` declaration on an inline element.
+Galley uses the built-in faces at their original slant. It rejects angles such as `oblique 10deg` and `font-style` on `br` and `wbr`.
 
 ## Root font size
 
@@ -979,7 +1003,7 @@ Galley rejects `hidden="until-found"` in any combination of uppercase and lowerc
 | Elements | Default without `hidden` | Other accepted values |
 | --- | --- | --- |
 | `html`, `body` and [content blocks](/reference/html/#content-blocks) | `block` | `none`, `flow`, `block flow`, `flow block` |
-| `span`, `br`, `wbr` | `inline` | `none`, `inline flow`, `flow inline` |
+| [Inline text elements](/reference/html/#inline-fonts), `br`, `wbr` | `inline` | `none`, `inline flow`, `flow inline` |
 
 The values containing `flow` have the same effect as the normal display in their row. Any winning `display` declaration overrides the HTML default. Even `p { display: block }` makes a paragraph with `hidden` visible if all its ancestors are visible.
 
@@ -1341,7 +1365,7 @@ If a label would overflow on any sheet, `Pdf::html()` throws `InvalidArgumentExc
 
 ## Writing mode and direction
 
-Galley lays out each line from left to right and stacks lines from top to bottom. The only supported values are `direction: ltr` and `writing-mode: horizontal-tb`. Both are defaults. You can declare them on `html`, `body`, [content blocks](/reference/html/#content-blocks), `span`, `br` and `wbr`.
+Galley lays out each line from left to right and stacks lines from top to bottom. The only supported values are `direction: ltr` and `writing-mode: horizontal-tb`. Both are defaults. You can declare them on `html`, `body`, [content blocks](/reference/html/#content-blocks), [inline text elements](/reference/html/#inline-fonts), `br` and `wbr`.
 
 ## Block layout
 
@@ -1525,7 +1549,7 @@ Use `letter-spacing` and `word-spacing` on `html`, `body`, a [content block](/re
 
 In Courier, the three characters in `A B` take 36 pixels. The two gaps add 4 pixels and the space gains another 4. The result fills exactly 44 pixels. The `C` wraps onto the next line. Galley adds no spacing at either edge of a line. [Justification](/reference/html/#text-alignment) distributes any space left after these adjustments.
 
-A `span` boundary or an unused [`<wbr>`](/reference/html/#optional-line-breaks) leaves the spacing between adjacent letters unchanged. Galley rejects these properties on inline elements. It also rejects percentages and `calc()`.
+An inline element boundary or an unused [`<wbr>`](/reference/html/#optional-line-breaks) leaves the spacing between adjacent letters unchanged. Galley rejects these properties on inline elements. It also rejects percentages and `calc()`.
 
 A page inherits both adjustments from `html`. Each margin box inherits them from its page. A length keeps the pixel value it had where you set it.
 
@@ -1543,7 +1567,7 @@ The left label inherits 12 pixels of extra space from the page. The right label 
 
 You can set spacing in [viewport units](/reference/html/#viewport-units) on `html`. Labels then inherit the value calculated from the first sheet's printable area. Galley rejects viewport units directly in `@page` and margin boxes.
 
-Negative values tighten the text. Adding `letter-spacing` to the narrowest character in the font must leave a positive width. Adding both adjustments to the width of a space must leave zero or more pixels. At a font size of 20 pixels, `letter-spacing: -4px` works in Courier. The narrowest character measures 3.6 pixels in Times-Roman and 3.82 pixels in Helvetica and Helvetica-Oblique. All three accept `-3px` and reject `-4px`. At the same size, Times-Italic, Times-Bold, Times-BoldItalic and both bold Helvetica faces accept `-4px` and reject `-5px`.
+Negative values tighten the text. Galley checks the block font and each font used by the inline text. Adding `letter-spacing` to the narrowest character in the font must leave a positive width. Adding both adjustments to the width of a space must leave zero or more pixels. At a font size of 20 pixels, `letter-spacing: -4px` works in Courier. The narrowest character measures 3.6 pixels in Times-Roman and 3.82 pixels in Helvetica and Helvetica-Oblique. All three accept `-3px` and reject `-4px`. At the same size, Times-Italic, Times-Bold, Times-BoldItalic and both bold Helvetica faces accept `-4px` and reject `-5px`.
 
 In 20-pixel Courier, `word-spacing: -12px` with normal letter spacing closes the gap between words. The PDF still contains the space character. Some PDF readers infer word boundaries from the distance between letters, so copying tightly spaced text can join words.
 
@@ -1574,7 +1598,7 @@ The shorthand `text-align: justify-all` sets both properties to `justify`. With 
 
 Galley measures the visible text using the font's character advances, including spaces between words. A trailing space kept for PDF text extraction takes no part in alignment or justification.
 
-[Margin boxes](/reference/html/#margin-boxes) accept only `text-align` with `left`, `start`, `center`, `right` or `end`. Galley rejects text alignment on `<span>` and directly on `@page`. It also rejects `direction: rtl`.
+[Margin boxes](/reference/html/#margin-boxes) accept only `text-align` with `left`, `start`, `center`, `right` or `end`. Galley rejects text alignment on inline elements and directly on `@page`. It also rejects `direction: rtl`.
 
 ### Justification method
 
@@ -1600,7 +1624,7 @@ Text defaults to black. After the [cascade](/reference/html/#css-rules), an elem
 
 | Property | Where it applies | Values and effect |
 | --- | --- | --- |
-| `color` | `html`, `body`, [content blocks](/reference/html/#content-blocks), `span`, `br` and `wbr` | One color. Sets the element's text color. Line breaks have no text to color. |
+| `color` | `html`, `body`, [content blocks](/reference/html/#content-blocks), [inline text elements](/reference/html/#inline-fonts), `br` and `wbr` | One color. Sets the element's text color. Line breaks have no text to color. |
 | `color` | `@page` and individual [margin boxes](/reference/html/#margin-boxes) | One color. Sets the text color of margin labels. |
 | `background`, `background-color` | `@page` | One color. Fills the entire sheet, including the margins, behind the document and margin labels. |
 | `background-clip` | `@page` | `border-box`, `padding-box` or `content-box`. The page background covers the full sheet with all three values. |
@@ -1703,7 +1727,7 @@ Each property can occupy up to 65,535 encoded bytes, including any separators be
 
 A property containing only printable ASCII uses one byte per character. If any character falls outside that range, Galley requires `mbstring` to encode the entire property as UTF-16BE. The byte order mark counts as two bytes. Each code unit adds two bytes, so a surrogate pair adds four.
 
-For the document, [blocks](/reference/html/#block-languages) and [spans](/reference/html/#inline-languages), Galley accepts a primary tag of two to eight ASCII letters, or `i` or `x` followed by a subtag. Each subtag consists of a hyphen and one to eight ASCII letters or digits. For example, `en-GB` is accepted and `en_GB` is rejected. Galley checks only the format and length. See [Set the PDF title and language](/how-to/metadata/).
+For the document, [blocks](/reference/html/#block-languages) and [inline text](/reference/html/#inline-languages), Galley accepts a primary tag of two to eight ASCII letters, or `i` or `x` followed by a subtag. Each subtag consists of a hyphen and one to eight ASCII letters or digits. For example, `en-GB` is accepted and `en_GB` is rejected. Galley checks only the format and length. See [Set the PDF title and language](/how-to/metadata/).
 
 ## Rejected input
 
