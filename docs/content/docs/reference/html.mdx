@@ -73,6 +73,7 @@ sources:
   - tests/FunctionalColorParsingTest.php
   - tests/HeadingSelectorTest.php
   - tests/HeadingTest.php
+  - tests/HelveticaTest.php
   - tests/HiddenAttributeTest.php
   - tests/HslColorTest.php
   - tests/HwbColorTest.php
@@ -573,9 +574,9 @@ The available relative units depend on where the length appears. Galley measures
 
 `1ch` is the width of the digit zero in the element's font. `1rch` uses the root element's font. Galley uses one [font](/reference/php/#font) and one font size throughout the document, so both units give the same length.
 
-In Courier, a zero takes up 60% of the font size. In Times-Roman, it takes up 50%. Galley checks for whole pixels after multiplying by the number of units. At 16 pixels in Courier, Galley rejects `1ch` (9.6 pixels) but accepts `1.25ch` (12 pixels) and `10ch` (96 pixels).
+In Courier, a zero takes up 60% of the font size. It takes up 50% in Times-Roman and 55.6% in Helvetica. Galley checks for whole pixels after multiplying by the number of units. At 16 pixels in Courier, Galley rejects `1ch` (9.6 pixels) but accepts `1.25ch` (12 pixels) and `10ch` (96 pixels). In Helvetica, `10ch` resolves to 88.96 pixels at a font size of 16 pixels, which Galley rejects. At 25 pixels it resolves to exactly 139 pixels.
 
-Media queries and the root element's `font-size` use the selected font at the initial size of 16 pixels. With `:root { font-size: 20px }` in Courier, `(min-width: 10ch)` still tests for a sheet at least 96 pixels wide. A block with `width: 10ch` now measures 120 pixels across.
+Media queries and the root element's `font-size` use the selected font at the initial size of 16 pixels. With `:root { font-size: 20px }` in Courier, `(min-width: 10ch)` still tests for a sheet at least 96 pixels wide. A block with `width: 10ch` now measures 120 pixels across. In Helvetica, `(width: 31.25ch)` matches a 278-pixel sheet regardless of the root font size.
 
 ### Line height units
 
@@ -1148,7 +1149,7 @@ For example, this paragraph fills a 120-pixel parent. Each side takes 10 pixels 
 </div>
 ```
 
-The content, margins, borders and padding must fit within the parent's content width. Even an empty block needs enough content width for the font's narrowest character. At the default size, the minimum is 10 pixels for Courier and 3 pixels for Times-Roman. Each character in the text must also fit on a line by itself. A `W` in 16-pixel Times-Roman needs at least 16 pixels.
+The content, margins, borders and padding must fit within the parent's content width. Even an empty block needs enough content width for the font's narrowest character. At the default size, the minimum is 10 pixels for Courier, 3 pixels for Times-Roman and 4 pixels for Helvetica. Each character in the text must also fit on a line by itself. A `W` in 16-pixel Times-Roman needs at least 16 pixels.
 
 A fixed-height block must fit on one sheet with its padding and borders. With `border-box`, a height smaller than the combined vertical padding and borders leaves zero content height. The padding and borders keep their full size. Galley rejects content that exceeds the fixed height or forces a page break between rows of the block.
 
@@ -1220,7 +1221,7 @@ In Courier, the three characters in `A B` take 36 pixels. The two gaps add 4 pix
 
 A `span` boundary or an unused [`<wbr>`](/reference/html/#optional-line-breaks) leaves the spacing between adjacent letters unchanged. Galley rejects these properties on inline elements, in `@page` and in margin boxes. It also rejects percentages and `calc()`.
 
-Negative values tighten the text. Adding `letter-spacing` to the narrowest character in the font must leave a positive width. Adding both adjustments to the width of a space must leave zero or more pixels. At a font size of 20 pixels, `letter-spacing: -4px` works in Courier. In Times-Roman the narrowest character measures 3.6 pixels, so the smallest accepted value is `-3px`.
+Negative values tighten the text. Adding `letter-spacing` to the narrowest character in the font must leave a positive width. Adding both adjustments to the width of a space must leave zero or more pixels. At a font size of 20 pixels, `letter-spacing: -4px` works in Courier. The narrowest character measures 3.6 pixels in Times-Roman and 3.82 pixels in Helvetica. Both accept `-3px` and reject `-4px`.
 
 In 20-pixel Courier, `word-spacing: -12px` with normal letter spacing closes the gap between words. The PDF still contains the space character. Some PDF readers infer word boundaries from the distance between letters, so copying tightly spaced text can join words.
 
