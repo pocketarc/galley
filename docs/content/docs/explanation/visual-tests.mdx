@@ -48,6 +48,8 @@ sources:
   - proof/fixtures/margin-positions-ref.html
   - proof/fixtures/media-conditions-print.html
   - proof/fixtures/media-conditions-ref.html
+  - proof/fixtures/media-features-print.html
+  - proof/fixtures/media-features-ref.html
   - proof/fixtures/media-ranges-print.html
   - proof/fixtures/media-ranges-ref.html
   - proof/fixtures/page-count-print.html
@@ -369,6 +371,7 @@ sources:
   - src/Css/LanguageSelector.php
   - src/Css/Length.php
   - src/Css/MarginContent.php
+  - src/Css/MediaFeature.php
   - src/Css/MediaMatch.php
   - src/Css/PageBreak.php
   - src/Css/RelativeSelector.php
@@ -430,6 +433,7 @@ sources:
   - tests/LogicalSelectorWptTest.php
   - tests/MarginBoxTest.php
   - tests/MediaConditionTest.php
+  - tests/MediaFeatureTest.php
   - tests/MediaRangeTest.php
   - tests/MirroredMarginsTest.php
   - tests/NamedPageCssTest.php
@@ -781,7 +785,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 143 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 144 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining 37 comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -874,6 +878,16 @@ In `media-conditions-print.html`, the first rule uses `not print and ((width < 5
 A second rule would hide the paragraphs on a shorter sheet or on a sheet at least 5 inches wide with an aspect ratio of 1 or less. Neither condition holds. The last rule moves “Paid” 48 pixels to the right only when the `media` attribute and the nested `@media` rule both match. The reference uses padding to put the text at the same position.
 
 The WPT media query suite supplies 18 examples of valid and invalid syntax and 12 checks of [grouped conditions](/reference/html/#combining-conditions). The browser tests use an iframe with a positive width and zero height. Paper must have two positive dimensions, so PHPUnit keeps `(width)` and substitutes `(height = 0)` for `(height)`. The first condition stays true and the second stays false.
+
+## Why one query can resize the page and another cannot
+
+In `media-features-print.html`, a stylesheet for paginated output checks for a resolution above 600 dots per inch and at least eight bits per color channel. Galley writes vector graphics with eight bits per sRGB channel. Both tests pass, so the stylesheet sets the page size to 4 by 3 inches and turns the text navy.
+
+A later rule checks the paper width and color support. It matches, but the width test prevents its `size: 6in !important` declaration from taking effect. Its 36-pixel left margin still applies. The reference sets the final dimensions and margins directly.
+
+The test uses a [print capability query](/reference/html/#print-capabilities) to force a page break before “Paid”. The reference forces a break after “Order 17”. PHPUnit also checks that each sheet contains just the expected line at the correct position.
+
+PHPUnit reads 50 individual syntax examples from the WPT media query suite, then substitutes feature names in 18 color and 39 resolution examples. Another 16 queries check whether a condition matches. The pinned suite treats a negative resolution as unknown. Galley tests those limits separately because [Media Queries Level 4](https://www.w3.org/TR/mediaqueries-4/#mq-range-context) requires a comparison with a negative resolution to parse. For example, `(min-resolution: -3dpi)` matches and `(max-resolution: -3dpi)` does not.
 
 ## Why the font matters to a media query test
 
