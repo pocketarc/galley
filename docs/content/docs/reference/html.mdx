@@ -83,6 +83,7 @@ sources:
   - tests/LogicalSelectorWptTest.php
   - tests/MarginBoxCssTest.php
   - tests/MarginBoxTest.php
+  - tests/MediaConditionTest.php
   - tests/MediaRangeTest.php
   - tests/MetadataTest.php
   - tests/MirroredMarginsTest.php
@@ -592,8 +593,37 @@ In the root element's own `font-size` and `line-height`, `lh` and `rlh` use the 
 
 `@media` groups can nest. The `media` attribute and every enclosing group must match for a rule to apply. Matching rules keep their place in the cascade.
 
-- A query can contain a media type, parenthesized features or both. The type comes first. Join terms with `and` followed by whitespace, as in `print and (min-width: 5in)`. All terms must match.
-- The types `print` and `all` match. The type `screen` does not. A type can take one prefix. `not` negates the entire query and `only` leaves the result unchanged.
+A query can contain a media type, a condition or both. The types `print` and `all` match. The type `screen` does not. When a query includes both a type and a condition, put the type first and join them with `and`, as in `print and (width >= 5in)`.
+
+### Combining conditions
+
+Use `and` when every condition must match and `or` when any one can match. Each group accepts one of these operators. To use both, put one set of conditions in parentheses. After a media type, always enclose alternatives in parentheses. Leave a space between a keyword and the opening parenthesis that follows it.
+
+```html
+<style>
+  @media print and ((width < 5in) or (height < 3in)) {
+    p { color: navy }
+  }
+</style>
+<p>Order 17</p>
+```
+
+The rule matches a sheet narrower than 5 inches or shorter than 3 inches. A sheet exactly 5 inches wide and 3 inches high meets neither condition.
+
+The position of `not` determines what it negates.
+
+| Query | Matches |
+| --- | --- |
+| `not (orientation: portrait)` | Landscape sheets |
+| `not ((width < 5in) or (height < 3in))` | Sheets at least 5 inches wide and at least 3 inches high |
+| `(width >= 5in) and (not (height < 3in))` | The same sheets, with only the height test negated |
+| `not screen and (width < 5in)` | Every sheet, because the entire query after `not` is false in print |
+| `screen and not (width < 5in)` | No sheets, because the media type still has to match |
+
+When you join a negated condition to another condition, put the negation in its own parentheses, as in the third row. The prefix `only` can precede a media type and leaves the result unchanged. Galley [validates every branch](/reference/html/#rejected-input) even if an earlier one matches.
+
+### Paper features
+
 - `(width: 5in)` and `(height: 288px)` compare the sheet dimensions with a [length](/reference/html/#lengths). Font units use the initial font size and line height. Percentages and viewport units are invalid.
 - `(aspect-ratio: 5/3)` compares the sheet's width divided by its height with the given ratio. Use nonnegative integers or decimals without exponents. A single number such as `1.5` means `1.5/1`. A zero denominator counts as infinity, even in `0/0`.
 - `(orientation: portrait)` matches when the height equals or exceeds the width. `(orientation: landscape)` matches when the width exceeds the height.

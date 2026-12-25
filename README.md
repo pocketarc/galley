@@ -175,6 +175,8 @@ For block dimensions, `100vw` and `100vi` equal the first sheet's printable widt
 
 Use `@media print` or `<style media="print">` for print styles. Galley evaluates media queries against the full paper size you pass to `Pdf::html()` before applying any `@page` rules. For example, `@media (400px <= width < 700px)` matches sheets at least 400 pixels wide and less than 700 pixels wide. Use `@media (aspect-ratio > 1)` for sheets wider than they are tall.
 
+Use `@media print and ((width < 5in) or (height < 3in))` to select sheets narrower than 5 inches or shorter than 3 inches. Use `@media not (orientation: portrait)` to select landscape sheets.
+
 Use `@media print { .screen-only { display: none } }` to hide a block, span or line break in the PDF. The hidden element and its contents take up no space. Galley still counts hidden siblings when matching selectors such as `p:nth-child(even)`.
 
 Use `<p hidden>Draft</p>` to hide a paragraph by default. Galley also hides elements with unrecognized `hidden` values, including `hidden="false"`. To print a hidden receipt, use `<p class="receipt" hidden>Total 42</p>` and add `@media print { .receipt { display: block } }` to your stylesheet. Galley rejects `hidden="until-found"`.
@@ -219,7 +221,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified inputs and references from Web Platform Tests (WPT) for 92 of its 142 visual comparisons.
+For 92 of its 143 visual comparisons, Proof uses unmodified inputs and references from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
@@ -242,6 +244,8 @@ Proof uses its default print settings for the CSS Page tests.
 - In one test for [page borders](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-011-print.html), the sheet remains visible even with `display: none` in `@page`. In the reference, `body` has the same black border.
 
 PHPUnit checks 88 width and height queries and 23 aspect ratio queries from the [WPT media query suite](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/mediaqueries/test_media_queries.html). It also checks six [aspect ratio examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/mediaqueries) with the media type changed from `screen` to `print`.
+
+PHPUnit also checks 18 examples of valid and invalid media query syntax. In 12 other cases, it checks whether grouped conditions match. In the browser tests, `(height)` is false because the iframe has zero height. A sheet of paper must have a positive height. Galley tests `(height = 0)` on paper to get the same result.
 
 Proof checks `rebeccapurple`, all four hex formats, RGB, HSL and HWB in the 45 [CSS Color tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color). Most reference colors are six-digit hex values. In three tests, Proof compares HSL colors outside the sRGB gamut with `color(srgb …)` references. In five others, it compares HWB colors with hex or RGB references. Proof uses 5-by-4-inch sheets for all 45 tests so that the instructions and the colored square fit on one page.
 
