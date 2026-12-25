@@ -34,6 +34,8 @@ sources:
   - proof/fixtures/font-family-ref.html
   - proof/fixtures/font-weight-print.html
   - proof/fixtures/font-weight-ref.html
+  - proof/fixtures/font-style-print.html
+  - proof/fixtures/font-style-ref.html
   - proof/fixtures/font-metrics-print.html
   - proof/fixtures/font-metrics-ref.html
   - proof/fixtures/heading-selectors-print.html
@@ -181,6 +183,9 @@ sources:
   - proof/wpt/css/css-fonts/parsing/font-weight-computed.html
   - proof/wpt/css/css-fonts/parsing/font-weight-invalid.html
   - proof/wpt/css/css-fonts/parsing/font-weight-valid.html
+  - proof/wpt/css/css-fonts/parsing/font-style-computed.html
+  - proof/wpt/css/css-fonts/parsing/font-style-invalid.html
+  - proof/wpt/css/css-fonts/parsing/font-style-valid.html
   - proof/wpt/css/css-inline/parsing/line-height-computed.html
   - proof/wpt/css/css-inline/parsing/line-height-invalid.html
   - proof/wpt/css/css-inline/parsing/line-height-valid.html
@@ -455,6 +460,7 @@ sources:
   - tests/FirstPageTest.php
   - tests/FontFamilyTest.php
   - tests/FontMetricTest.php
+  - tests/FontStyleTest.php
   - tests/FontWeightTest.php
   - tests/FunctionalColorParsingTest.php
   - tests/HeadingSelectorTest.php
@@ -558,6 +564,14 @@ In `block-fonts-print.html`, the heading inherits Helvetica from the body. Both 
 The first paragraph uses the same 80 pixels for ten digits in Courier. Eight fit on the first line. The second paragraph uses [its own font](/reference/html/#block-fonts) to calculate its width, so it has all 96 pixels the digits need. The reference sets the fonts directly on the heading and paragraphs, gives the boxes fixed widths and inserts a line break before the final two digits of the first code.
 
 `BlockFontTest.php` also checks the font resources in the PDF. Each font that prints a letter in a different case gets a second resource for those letters. The three resources for changed letters share a single `ToUnicode` map so a reader can extract the original text.
+
+## Why two italic letters fit on one line
+
+In `font-style-print.html`, three paragraphs each have 28 pixels for two capital `W`s. In 16-pixel [Times-Italic](/reference/html/#font-style), the letters need 26.656 pixels. They fit on one line. In Times-Roman they need 30.208 pixels and in Times-BoldItalic they need 28.448 pixels, so each of those paragraphs takes two lines.
+
+The reference has no width limit. It inserts a `<br>` in the second and third paragraphs and sets each font directly. The heading, page label and final two blocks also check how the style carries over when the weight or family changes.
+
+PHPUnit reads the [font style examples from WPT](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-fonts/parsing). It checks the three supported keywords and verifies that Galley rejects explicit angles, calculations and invalid values.
 
 ## Why two bold paragraphs respond differently to `lighter`
 
@@ -869,7 +883,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 150 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 151 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

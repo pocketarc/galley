@@ -116,7 +116,7 @@ final class FontFamilyTest extends PaginationTestCase
         $reference = Pdf::html($html, font: $expected);
         self::assertCount(2, $reference->papers);
         foreach (Font::cases() as $initial) {
-            $input = '<html style="font-weight:normal; font-family:'.$family.'">'.$html;
+            $input = '<html style="font-weight:normal; font-style:normal; font-family:'.$family.'">'.$html;
             self::assertSame($reference->output(), Pdf::html($input, font: $initial)->output());
             self::assertSame($expected, Flow::read($input, new Paper(), $initial)->withoutAvoidance()?->font);
         }

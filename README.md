@@ -26,6 +26,8 @@ Use `h1 { font-weight: bold }` to print level 1 headings in bold. Courier, Times
 
 To make bold text the default for the document, pass `font: Font::CourierBold`, `font: Font::TimesBold` or `font: Font::HelveticaBold` to `Pdf::html()`.
 
+Set `font-style: italic` or `font-style: oblique` on a heading or any other block. With either value, Galley uses Times Italic, Courier Oblique or Helvetica Oblique, depending on the font family. For bold italics, add `font-weight: bold`. To return to upright text without changing the weight, set `font-style: normal`.
+
 Use `<main>`, `<article>`, `<section>`, `<aside>`, `<nav>`, `<header>`, `<footer>`, `<hgroup>` and `<search>` to organize your document. Galley renders each as a block by default, like `<div>`. To insert a page break between adjacent articles, use `article + article { break-before: page }`. Each `<header>` or `<footer>` appears once in the document. To repeat a label on every page, use a page margin box.
 
 Use `<h1>` through `<h6>` for headings. Galley records each heading's level in the PDF. If your PDF reader supports heading navigation, you can jump between sections. By default, Galley uses the same font, size and spacing for headings and paragraphs. To make level 2 headings navy and add space above them, use `h2 { color: navy; padding-top: 8px }`.
@@ -249,7 +251,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-In 92 of its 150 visual comparisons, Proof uses unmodified inputs and references from Web Platform Tests (WPT).
+Proof uses unmodified inputs and references from Web Platform Tests (WPT) for 92 of its 151 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |
