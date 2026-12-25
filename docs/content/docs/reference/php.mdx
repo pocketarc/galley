@@ -28,6 +28,7 @@ sources:
   - tests/CharacterWidthTest.php
   - tests/CssTest.php
   - tests/FirstPageTest.php
+  - tests/FontMetricTest.php
   - tests/HeadingTest.php
   - tests/HelveticaTest.php
   - tests/MarginBoxCssTest.php
@@ -87,7 +88,7 @@ Galley marks the printed margin text as a pagination artifact in the PDF. It add
 
 ## Font
 
-The `$font` argument selects the font Galley uses to measure [`ch` and `rch`](/reference/html/#character-width-units), wrap lines and print text throughout the document. The string-backed `Font` enum has three cases.
+The `$font` argument selects the font Galley uses to measure [character widths](/reference/html/#character-width-units) and [letter heights](/reference/html/#letter-height-units), wrap lines and print text throughout the document. The string-backed `Font` enum has three cases.
 
 | Case | PDF font | Character width at 16 pixels | `10ch` at 16 pixels |
 | --- | --- | --- | --- |
@@ -105,6 +106,8 @@ use PocketArc\Galley\Pdf;
 
 $pdf = Pdf::html('<p>The Merchant of Venice</p>', font: Font::Helvetica);
 ```
+
+The methods `$font->xHeight(): int` and `$font->capHeight(): int` return the font's x-height and cap height in thousandths of an em. For example, `Font::TimesRoman->xHeight()` returns `450`. At a font size of 20 pixels, that gives an x-height of 9 pixels.
 
 ## Paper
 

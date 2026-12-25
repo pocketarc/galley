@@ -46,7 +46,9 @@ final class Length
         $unit = strtolower($parts[2]);
         $absolute = isset(self::PIXELS_PER_UNIT[$unit]);
         $unit = match (true) {
-            $absolute, in_array($unit, ['em', 'rem', 'lh', 'rlh', 'ch', 'rch'], true) => $unit,
+            $absolute, in_array($unit, [
+                'em', 'rem', 'lh', 'rlh', 'ch', 'rch', 'ex', 'rex', 'cap', 'rcap', 'ic', 'ric',
+            ], true) => $unit,
             $percentage && $unit === '%' => '%',
             $viewport => self::viewportUnit($unit),
             default => null,
@@ -97,11 +99,11 @@ final class Length
         }
     }
 
-    private static function zeroAdvance(Font $font, int $fontSizePx): int
+    private static function scaledMetric(int $metric, int $fontSizePx): int
     {
         self::checkFontSize($fontSizePx);
 
-        return GlyphWidths::advance($font, '0') * $fontSizePx;
+        return $metric * $fontSizePx;
     }
 
     public static function normalLineHeight(int $fontSizePx): int
@@ -119,9 +121,12 @@ final class Length
         Font $font = Font::Courier,
     ): int {
         [$basis, $divisor] = match ($this->unit) {
-            'em', 'rem' => [$fontSizePx, 1],
+            // The built-in fonts lack a glyph for U+6C34, so the CSS fallback for the ideographic advance is 1em.
+            'em', 'rem', 'ic', 'ric' => [$fontSizePx, 1],
             'lh', 'rlh' => [$lineHeightPx ?? self::normalLineHeight($fontSizePx), 1],
-            'ch', 'rch' => [self::zeroAdvance($font, $fontSizePx), 1000],
+            'ch', 'rch' => [self::scaledMetric(GlyphWidths::advance($font, '0'), $fontSizePx), 1000],
+            'ex', 'rex' => [self::scaledMetric($font->xHeight(), $fontSizePx), 1000],
+            'cap', 'rcap' => [self::scaledMetric($font->capHeight(), $fontSizePx), 1000],
             '%' => [$percentOf, 100],
             'vw' => [$paper?->printableWidthPx, 100],
             'vh' => [$paper?->printableHeightPx, 100],

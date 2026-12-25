@@ -28,6 +28,8 @@ sources:
   - proof/fixtures/document-selectors-ref.html
   - proof/fixtures/filtered-siblings-print.html
   - proof/fixtures/filtered-siblings-ref.html
+  - proof/fixtures/font-metrics-print.html
+  - proof/fixtures/font-metrics-ref.html
   - proof/fixtures/heading-selectors-print.html
   - proof/fixtures/heading-selectors-ref.html
   - proof/fixtures/headings-print.html
@@ -302,7 +304,10 @@ sources:
   - proof/wpt/css/css-values/lh-rlh-on-root-001.html
   - proof/wpt/css/css-values/lh-unit-003.html
   - proof/wpt/css/css-values/line-break-ch-unit.html
+  - proof/wpt/css/css-values/rcap-invalidation.html
   - proof/wpt/css/css-values/rch-invalidation.html
+  - proof/wpt/css/css-values/rex-invalidation.html
+  - proof/wpt/css/css-values/ric-invalidation.html
   - proof/wpt/css/css-values/viewport-units-compute.html
   - proof/wpt/css/css-values/viewport-units-parsing.html
   - proof/wpt/css/selectors/has-basic.html
@@ -435,6 +440,7 @@ sources:
   - tests/DocumentSelectorTest.php
   - tests/FilteredSiblingTest.php
   - tests/FirstPageTest.php
+  - tests/FontMetricTest.php
   - tests/FunctionalColorParsingTest.php
   - tests/HeadingSelectorTest.php
   - tests/HeadingTest.php
@@ -527,6 +533,14 @@ Proof uses 16-pixel Courier for this fixture. The reference sets the column widt
 In `helvetica/widths-print.html`, the sheet is 219 pixels wide. Two 40-pixel margins leave 139 pixels for the text. At 25 pixels in Helvetica, each digit takes 13.9 pixels. The ten digits in the right-aligned `10ch` paragraph and the ten zeros in the bottom-right margin box each fill the entire width. The reference aligns both strings to the left. Rounding the digit width down would shift the footer. Rounding it up would make the footer too wide.
 
 The next paragraph puts `Wiii` in a 36-pixel column. The `W` takes 23.6 pixels and each `i` takes 5.55. That leaves room for `Wii` on the first line and pushes the last `i` onto the second. The reference breaks the line with `<br>`.
+
+## How letter heights set the sheet size
+
+In `font-metrics-print.html`, the sheet measures `25rcap` by `25rex`. At 20 pixels in Courier, the [cap height](/reference/html/#letter-height-units) is 11.24 pixels and the x-height is 8.52 pixels. Multiplying each by 25 gives a sheet 281 pixels wide and 213 pixels tall. The `1ic` margins take 20 pixels on each side.
+
+The blue paragraph is `25ex` wide and `5ric` tall. Its eight characters take 96 of the 213 pixels available. The reference uses 117 pixels of left padding to place the text at the same spot. The word `Paid` below the paragraph checks where its 100-pixel height ends.
+
+`FontMetricTest.php` takes the dimensions from three [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values). The browser tests change the root font or size with JavaScript. PHPUnit renders each variation separately. For the `10rex` and `10rcap` squares it uses a 100-pixel font so each side measures a whole number of pixels in all three fonts. For `10ric` it keeps the original font sizes of 40 and 41 pixels and checks that the width grows from 400 to 410 pixels.
 
 ## Why three lines fit exactly
 
@@ -816,7 +830,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 146 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 147 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining 37 comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
