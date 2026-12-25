@@ -7,7 +7,6 @@ namespace PocketArc\Galley;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Html\Flow;
-use PocketArc\Galley\Layout\LineBreaker;
 use PocketArc\Galley\Layout\MarginLayout;
 use PocketArc\Galley\Layout\Rectangle;
 use PocketArc\Galley\Layout\TextLine;
@@ -49,7 +48,6 @@ final class PdfWriter
         }
 
         $bookmarks = new PdfOutline();
-        $baseline = null;
         $kids = [];
         $parentTree = [];
         $paragraphIds = [];
@@ -120,8 +118,8 @@ final class PdfWriter
                 $stream .= "/{$role} << /MCID {$mcid} >> BDC\nBT\n";
                 foreach ($lines as $line) {
                     if ($bookmark !== null && $line->text !== '') {
-                        $baseline ??= (new LineBreaker($font, $flow->fontSizePx, $flow->lineHeightPx))->baseline;
-                        $top = ($paper->heightPx - $line->baselinePx + $baseline) * self::POINTS_PER_PX;
+                        // A heading's bookmark must stay at the top of its first line as the baseline shifts with font size and line height.
+                        $top = ($paper->heightPx - $line->baselinePx + $line->baselineOffsetPx) * self::POINTS_PER_PX;
                         $bookmarks->add($id, $bookmark, $pageId, $top, $line);
                     }
                     $stream .= self::drawLine($line, $paper, $fontIds, $mapped);

@@ -243,8 +243,8 @@ final class PageGeometryTest extends TestCase
         yield [':root { font-size: 0 }'];
         yield [':root { font-size: 80% }'];
         yield [':root { font-size: 1vh }'];
-        yield ['body { font-size: 12px }'];
-        yield ['p { font-size: 12px }'];
+        yield ['body { font-size: 0% }'];
+        yield ['p { font-size: 0.1em }'];
         yield ['p { height: .1vh }'];
         yield ['p { padding-left: 0.1000000000000001em }'];
         yield ['p { width: 999999999999999999999vw }'];

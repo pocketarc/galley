@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
-use PocketArc\Galley\Font;
-
 final readonly class TextAlignment
 {
     public function __construct(
+        public ComputedFont $font,
         private TextAlign $all = TextAlign::Left,
         private TextAlign $last = TextAlign::Auto,
         private string $method = 'auto',
@@ -16,9 +15,7 @@ final readonly class TextAlignment
         public array $wordSpacing = [],
         public array $letterSpacing = [],
         public bool $anywhere = false,
-        public Font $font = Font::Courier,
-        public ?Font $indentFont = null,
-        public string $weight = '400',
+        public ?ComputedFont $indentFont = null,
     ) {}
 
     public function forChild(array $style): self
@@ -26,8 +23,7 @@ final readonly class TextAlignment
         $all = $style['text-align-all'] ?? $this->all;
         $last = $style['text-align-last'] ?? $this->last;
         $method = $style['text-justify'] ?? $this->method;
-        $font = $style['font-family'] ?? $this->font;
-        $weight = $style['font-weight'] ?? $this->weight;
+        $font = $style['font'] ?? $this->font;
         // A child inherits its parent's computed length regardless of font. Percentages resolve against the child's width.
         $indent = $style['text-indent'] ?? $this->indent;
         $indentFont = isset($style['text-indent']) ? $font : $this->indentFont;
@@ -37,11 +33,11 @@ final readonly class TextAlignment
 
         return $all === $this->all && $last === $this->last && $method === $this->method && $indent === $this->indent
             && $word === $this->wordSpacing && $letter === $this->letterSpacing && $anywhere === $this->anywhere
-            && $font === $this->font && $indentFont === $this->indentFont && $weight === $this->weight
-            ? $this : new self($all, $last, $method, $indent, $word, $letter, $anywhere, $font, $indentFont, $weight);
+            && $font === $this->font && $indentFont === $this->indentFont
+            ? $this : new self($font, $all, $last, $method, $indent, $word, $letter, $anywhere, $indentFont);
     }
 
-    private static function spacing(?array $value, array $inherited, Font $font): array
+    private static function spacing(?array $value, array $inherited, ComputedFont $font): array
     {
         if ($value === null) {
             return $inherited;

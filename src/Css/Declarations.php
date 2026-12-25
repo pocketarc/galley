@@ -38,7 +38,6 @@ final class Declarations
     public static function parse(
         string $css,
         bool $page = false,
-        Font $font = Font::Courier,
         array $strings = [],
     ): array {
         $declarations = [];
@@ -67,7 +66,7 @@ final class Declarations
                 $transform = TextTransform::tryFrom($value);
                 $properties = $transform === null ? [] : [$name => $transform];
             } elseif ($name === 'font-family' || $name === 'font-style' || $name === 'font-weight'
-                || $name === 'line-height' || ($page && $name === 'font-size')) {
+                || $name === 'line-height' || $name === 'font-size') {
                 $property = self::fontProperty($name, $value, $strings);
                 $properties = $property === null ? [] : [$name => $property];
             } elseif (!$page && $name === 'bookmark-label') {
@@ -79,7 +78,7 @@ final class Declarations
                 $color = Color::parse($value);
                 $properties = $color === null ? [] : [$name => $color];
             } else {
-                $properties = $page ? self::page($name, $value) : self::element($name, $value, $font);
+                $properties = $page ? self::page($name, $value) : self::element($name, $value);
             }
             if ($properties === []) {
                 throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}.");
@@ -300,7 +299,7 @@ final class Declarations
             && !in_array(strtolower($value), ['initial', 'inherit', 'unset', 'revert', 'revert-layer', 'default'], true);
     }
 
-    private static function element(string $name, string $value, Font $font): array
+    private static function element(string $name, string $value): array
     {
         if (($name === 'writing-mode' && $value === 'horizontal-tb') || ($name === 'direction' && $value === 'ltr')) {
             return [$name => $value];
@@ -386,12 +385,6 @@ final class Declarations
         }
         if ($name === 'print-color-adjust' && $value === 'exact') {
             return [$name => $value];
-        }
-        if ($name === 'font-size') {
-            $size = Length::parse($value, percentage: true)
-                ?->resolve(percentOf: Length::INITIAL_FONT_SIZE, font: $font);
-
-            return $size === null || $size === 0 ? [] : [$name => $size];
         }
         if (preg_match('/\A(margin|padding)(?:-(.+))?\z/', $name, $parts)) {
             return self::spacing($parts[1], $parts[2] ?? null, $value);

@@ -60,6 +60,7 @@ sources:
   - tests/AnPlusBTest.php
   - tests/AttributeSelectorTest.php
   - tests/BlockFontTest.php
+  - tests/BlockFontSizeTest.php
   - tests/BlockLanguageTest.php
   - tests/BlockSpacingTest.php
   - tests/BlockWidthTest.php
@@ -279,7 +280,7 @@ Each `<header>` and `<footer>` prints once in document order. Use [margin boxes]
 
 `<h1>` through `<h6>` produce PDF structure tags `H1` through `H6`. The element name sets the level. Nesting an `<h1>` inside an `<article>` or `<section>` leaves it at level 1. Inside an `<hgroup>`, a subtitle in a `<p>` keeps its paragraph tag.
 
-Headings inherit the [font family](/reference/html/#block-fonts), [style](/reference/html/#font-style) and [weight](/reference/html/#font-weight) and use the [root font size](/reference/html/#root-font-size) and [line height](/reference/html/#root-line-height). Galley adds no extra margins. Use `h1 { font-weight: bold }` to make level 1 headings bold.
+Headings inherit their [font family](/reference/html/#block-fonts), [style](/reference/html/#font-style), [weight](/reference/html/#font-weight), [size and line height](/reference/html/#block-font-size-and-line-height). Galley adds no extra margins. Use `h1 { font-size: 150%; font-weight: bold }` for larger, bold level 1 headings.
 
 ```html
 <style>
@@ -575,13 +576,13 @@ The available relative units depend on where the length appears. Galley measures
 | Root `font-size` | 16 pixels | 20 pixels | `%` of 16 pixels |
 | Root `line-height` | Root font size | 20 pixels | `%` of the root font size |
 | Media query width or height | 16 pixels | 20 pixels | None |
-| `@page` or margin box `font-size` | Parent font size | Parent line height | `%` of the parent font size |
-| `@page` or margin box `line-height` | Local font size | Parent line height | `%` of the local font size |
+| Block, `@page` or margin box `font-size` | Parent font size | Parent line height | `%` of the parent font size |
+| Block, `@page` or margin box `line-height` | Local font size | Parent line height | `%` of the local font size |
 | `@page` size, border widths, outline width and outline offset | Page font size | Page line height | None |
 | `@page` margins, padding, width and height | Page font size | Page line height | `%` of the [sheet dimension](/reference/html/#page-size-and-margins) |
-| Block dimensions, spacing and borders | Root font size | Root line height | [Viewport units](/reference/html/#viewport-units) use the first sheet's printable area. [Widths and their limits](/reference/html/#width-limits) and [horizontal margins and padding](/reference/html/#block-margins-and-padding) accept `%` of the parent's content width on the current sheet. |
-| [Text indentation](/reference/html/#text-indentation) | Root font size | Root line height | Viewport units use the first sheet's printable area. Percentages use the block's own content width on the current sheet. |
-| [Letter and word spacing](/reference/html/#letter-and-word-spacing) on elements | Root font size | Root line height | Viewport units use the first sheet's printable area. |
+| Block dimensions, spacing and borders | Local font size | Local line height | [Viewport units](/reference/html/#viewport-units) use the first sheet's printable area. [Widths and their limits](/reference/html/#width-limits) and [horizontal margins and padding](/reference/html/#block-margins-and-padding) accept `%` of the parent's content width on the current sheet. |
+| [Text indentation](/reference/html/#text-indentation) | Local font size | Local line height | Viewport units use the first sheet's printable area. Percentages use the block's own content width on the current sheet. |
+| [Letter and word spacing](/reference/html/#letter-and-word-spacing) on elements | Local font size | Local line height | Viewport units use the first sheet's printable area. |
 | Letter and word spacing in `@page` or a margin box | Local font size | Local line height | None |
 
 ### Character width units
@@ -592,7 +593,7 @@ In Courier, a zero takes up 60% of the font size. It takes up 50% in Times-Roman
 
 Media queries and the root element's `font-size` use the initial font at the initial size of 16 pixels. With `:root { font-size: 20px }` in Courier, `(min-width: 10ch)` still tests for a sheet at least 96 pixels wide. A block with `width: 10ch` now measures 120 pixels across. With Helvetica as the initial font, `(width: 31.25ch)` matches a 278-pixel sheet regardless of the root font size.
 
-The [CSS ideographic units](https://www.w3.org/TR/css-values-4/#ic) `ic` and `ric` normally use the width of the water ideograph (U+6C34). None of the built-in fonts contains that character, so Galley uses the fallback of one em. At a font size of 20 pixels, `5ic` and `5ric` both measure 100 pixels. The [text limit](/reference/html/#text) still applies.
+The [CSS ideographic units](https://www.w3.org/TR/css-values-4/#ic) `ic` and `ric` normally use the width of the water ideograph (U+6C34). None of the built-in fonts contains that character, so Galley uses `1em` for `1ic` and `1rem` for `1ric`. In a 20-pixel block with a 16-pixel root font, `5ic` measures 100 pixels and `5ric` measures 80 pixels. The [text limit](/reference/html/#text) still applies.
 
 ### Letter height units
 
@@ -615,7 +616,7 @@ In a media query or the root element's `font-size`, Galley uses the initial font
 
 ### Line height units
 
-`1lh` equals the element's line height. `1rlh` equals the root element's line height. In the body both units use the [root line height](/reference/html/#root-line-height). In [page margins](/reference/html/#font-size-and-line-height-in-page-margins), the two can differ.
+`1lh` equals the element's line height. `1rlh` equals the [root line height](/reference/html/#root-line-height). These lengths can differ in [blocks](/reference/html/#block-font-size-and-line-height) and [page margins](/reference/html/#font-size-and-line-height-in-page-margins).
 
 With `line-height: normal` and a font size of `17px`, one line is 22 pixels high. A block with `min-height: 3lh` reserves 66 pixels and `padding-top: .5rlh` adds 11 pixels. At `20px`, the normal line height is 25 pixels, so Galley rejects `.5rlh` because it gives 12.5 pixels.
 
@@ -632,7 +633,7 @@ One viewport unit equals 1% of a dimension of the first sheet's printable area, 
 
 Galley lays out text horizontally, so the inline axis (`vi`) runs across the page and the block axis (`vb`) runs down it. Each unit also accepts the [small, large and dynamic prefixes](https://www.w3.org/TR/css-values-4/#viewport-relative-lengths) `s`, `l` and `d`. All four forms of a unit give the same length in print. For example, `40vmin`, `40svmin`, `40lvmin` and `40dvmin` are equal.
 
-In a parent 120 pixels wide on that first sheet, `width: 50%` gives 60 pixels and `width: 50vi` gives 100 pixels. Both lengths must resolve to whole pixels. Galley rejects viewport units in the root font size, media queries and `@page` declarations.
+In a parent 120 pixels wide on that first sheet, `width: 50%` gives 60 pixels and `width: 50vi` gives 100 pixels. Both lengths must resolve to whole pixels. Galley rejects viewport units in `font-size`, `line-height`, media queries and `@page` declarations.
 
 ## Root font family
 
@@ -661,7 +662,7 @@ The initial font controls media queries and the root element's own `font-size`. 
 
 ## Block fonts
 
-`body` and every content block accept the same [family names and lists](/reference/html/#root-font-family) as `html`. Each block inherits its parent's choice unless it sets a font of its own. The root font size and line height apply to all body text.
+`body` and every content block accept the same [family names and lists](/reference/html/#root-font-family) as `html`. Each block inherits its parent's choice unless it sets a font of its own. Each block can also set its own [font size and line height](/reference/html/#block-font-size-and-line-height).
 
 ```html
 <style>
@@ -680,7 +681,31 @@ The initial font controls media queries and the root element's own `font-size`. 
 
 The heading inherits Helvetica from `body`. Both paragraphs inherit Courier from `section`. At 16 pixels the first paragraph is 80 pixels wide, ten digits in the root font, Times-Roman. Only eight Courier digits fit on its first line. The second paragraph is 96 pixels wide and fits all ten Courier digits.
 
-For `ch`, `ex` and `cap`, Galley uses the font of the block that declares the length. For example, at 20 pixels a Times-Roman section with `text-indent: 2ch` passes a 20-pixel indent to a Courier paragraph. Setting `text-indent: 2ch` directly on that paragraph gives it a 24-pixel indent. A percentage indent always uses the paragraph's own width. Inherited [letter and word spacing](/reference/html/#letter-and-word-spacing) also keeps the length calculated in the parent's font.
+In block dimensions, text indentation and spacing, `ch`, `ex` and `cap` depend on the local font. For example, at 20 pixels a Times-Roman section with `text-indent: 2ch` passes a 20-pixel indent to a Courier paragraph. Setting `text-indent: 2ch` directly on that paragraph gives it a 24-pixel indent. A percentage indent always uses the paragraph's own width. Inherited [letter and word spacing](/reference/html/#letter-and-word-spacing) also keeps the length calculated in the parent's font.
+
+## Block font size and line height
+
+`body` and every [content block](/reference/html/#content-blocks) accept `font-size` and `line-height`. They inherit both properties from their parent. Changing the size or line height on `body` leaves [page labels](/reference/html/#font-size-and-line-height-in-page-margins) alone. Galley rejects both properties on inline elements.
+
+```css
+body { font-size: 16px; line-height: 1.5 }
+h1 { font-size: 150% }
+footer { font-size: 0.75em; padding-top: 1lh }
+```
+
+For an `h1` and a `footer` directly inside `body`, the line heights depend on how you specify `line-height` on `body`.
+
+| Body line height | Body (16px) | Heading (24px) | Footer (12px) |
+| --- | --- | --- | --- |
+| `normal` | 20px | 30px | 15px |
+| `1.5` | 24px | 36px | 18px |
+| `150%`, `1.5em` or `24px` | 24px | 24px | 24px |
+
+A unitless number scales with each block's own font size. A percentage or length passes down as the parent's computed pixel height. In the example, the footer's top padding equals its 18-pixel line height.
+
+In `font-size`, a percentage and local units such as `em` and `ch` use the parent's font. In `line-height`, they use the block's own font. The unit `lh` uses the parent's line height in both properties. Root units such as `rem`, `rch` and `rlh` keep their root values.
+
+Explicit sizes and line heights must resolve to positive whole pixels. For example, a 15-pixel paragraph inheriting `line-height: 1.5` would need a 22.5-pixel line. Galley rejects that combination.
 
 ## Font weight
 
@@ -740,13 +765,13 @@ Galley uses the built-in faces at their original slant. It rejects angles such a
 
 ## Root font size
 
-On `html`, `font-size` sets the size of all body text and the default for [page labels](/reference/html/#font-size-and-line-height-in-page-margins). It takes a positive length or percentage and defaults to `16px`. The rules `:root { font-size: 125% }` and `html { font-size: 1.25rem }` each set the root size to 20 pixels. The inline style `<html style="font-size: 1.25em">` has the same effect.
+On `html`, `font-size` sets the default size for [blocks](/reference/html/#block-font-size-and-line-height) and [page labels](/reference/html/#font-size-and-line-height-in-page-margins). It takes a positive length or percentage and defaults to `16px`. The rules `:root { font-size: 125% }` and `html { font-size: 1.25rem }` each set the root size to 20 pixels. The inline style `<html style="font-size: 1.25em">` has the same effect.
 
-Blocks and pages without a size override use the winning root font size even if they appear earlier. For example, `:root { font-size: 1lh }` uses the initial line height of 20 pixels to set the font size. With normal line spacing, `@page { margin: 1lh 2em }` gives 25-pixel top and bottom margins and 40-pixel side margins. In a media query, `1lh` still means 20 pixels and `2em` still means 32 pixels.
+`body` and pages without a size override use the winning root font size even if they appear earlier. For example, `:root { font-size: 1lh }` uses the initial line height of 20 pixels to set the font size. With normal line spacing, `@page { margin: 1lh 2em }` gives 25-pixel top and bottom margins and 40-pixel side margins. In a media query, `1lh` still means 20 pixels and `2em` still means 32 pixels.
 
 ## Root line height
 
-On `html` or `:root`, `line-height` sets the height of each line of body text and the default for [page labels](/reference/html/#font-size-and-line-height-in-page-margins). It leaves character widths unchanged.
+On `html` or `:root`, `line-height` sets the default line height for [blocks](/reference/html/#block-font-size-and-line-height) and [page labels](/reference/html/#font-size-and-line-height-in-page-margins). It leaves character widths unchanged.
 
 The default, `normal`, is 1.25 times the root font size, rounded up to a whole pixel. You can also give a positive number, percentage or length. Numbers and percentages multiply the root font size. At the default font size of 16 pixels, `1.5`, `150%`, `1.5em` and `24px` all give a 24-pixel line.
 
@@ -1231,7 +1256,7 @@ Galley lays out each line from left to right and stacks lines from top to bottom
 
 ## Block layout
 
-The properties in this table apply to `body` and [content blocks](/reference/html/#content-blocks). Both accept [borders](/reference/html/#block-borders). Block [lengths](/reference/html/#lengths) accept all 24 [viewport units](/reference/html/#viewport-units).
+The properties in this table apply to `body` and [content blocks](/reference/html/#content-blocks). Both accept [borders](/reference/html/#block-borders). The [lengths](/reference/html/#lengths) in the table accept all 24 [viewport units](/reference/html/#viewport-units).
 
 | Property | Values | Effect |
 | --- | --- | --- |
@@ -1601,7 +1626,7 @@ Whitespace separates `@page` from a page name. The name and any pseudo-classes m
 
 Galley throws `InvalidArgumentException` if an automatic break onto the third or a later sheet changes the [printable width](/reference/html/#printable-dimensions-at-page-breaks). For example, with a printable width of 200 pixels on the right and 180 on the left, text can flow from the first sheet to the second. An automatic break onto the third sheet fails.
 
-Galley checks absolute lengths, root font sizes and media query lengths as it parses them. It resolves relative page and block lengths after the cascade. An unused page name never triggers a check of the resulting sheet dimensions.
+Galley checks absolute lengths and media query lengths as it parses them. It resolves relative font sizes, page dimensions and block lengths after the cascade. An unused page name never triggers a check of the resulting sheet dimensions.
 
 For example, `@page { size: 400px 201px; margin: 10% }` fails because the top and bottom margins would each be 20.1 pixels. If `@page :first` sets a height of 200 pixels through `size: 400px 200px`, the fractional margins cause an error only when the document needs a second sheet.
 
