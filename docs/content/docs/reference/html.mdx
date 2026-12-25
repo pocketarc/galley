@@ -17,6 +17,7 @@ sources:
   - src/Css/Stylesheet.php
   - src/Css/Tokenizer.php
   - src/Css/Declarations.php
+  - src/Css/FontWeight.php
   - src/Css/Color.php
   - src/Css/ColorDecimal.php
   - src/Css/SrgbGamut.php
@@ -73,6 +74,7 @@ sources:
   - tests/FirstPageTest.php
   - tests/FontFamilyTest.php
   - tests/FontMetricTest.php
+  - tests/FontWeightTest.php
   - tests/FunctionalColorParsingTest.php
   - tests/HeadingSelectorTest.php
   - tests/HeadingTest.php
@@ -225,7 +227,7 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 
 | Element | Additional attributes | Effect |
 | --- | --- | --- |
-| `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`display`](/reference/html/#display), [`font-family`](/reference/html/#root-font-family), [`font-size`](/reference/html/#root-font-size), [`line-break`](/reference/html/#wrapping-between-characters), [`line-height`](/reference/html/#root-line-height), `page`, `print-color-adjust`, [`text-transform`](/reference/html/#letter-case), [letter and word spacing](/reference/html/#letter-and-word-spacing), [text indentation](/reference/html/#text-indentation), the [white space properties](/reference/html/#white-space) and the [text alignment properties](/reference/html/#text-alignment). |
+| `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`display`](/reference/html/#display), [`font-family`](/reference/html/#root-font-family), [`font-size`](/reference/html/#root-font-size), [`font-weight`](/reference/html/#font-weight), [`line-break`](/reference/html/#wrapping-between-characters), [`line-height`](/reference/html/#root-line-height), `page`, `print-color-adjust`, [`text-transform`](/reference/html/#letter-case), [letter and word spacing](/reference/html/#letter-and-word-spacing), [text indentation](/reference/html/#text-indentation), the [white space properties](/reference/html/#white-space) and the [text alignment properties](/reference/html/#text-alignment). |
 | `<head>` | None | Groups document metadata. |
 | `<body>` | [`lang`](/reference/html/#block-languages), `style` | Contains the page content. Its background covers the area inside the page margins, including any page padding. |
 | `<title>` | None | Sets the PDF title without printing it on the page. |
@@ -271,7 +273,7 @@ Each `<header>` and `<footer>` prints once in document order. Use [margin boxes]
 
 `<h1>` through `<h6>` produce PDF structure tags `H1` through `H6`. The element name sets the level. Nesting an `<h1>` inside an `<article>` or `<section>` leaves it at level 1. Inside an `<hgroup>`, a subtitle in a `<p>` keeps its paragraph tag.
 
-Headings inherit the [font family](/reference/html/#block-fonts) and use the [root font size](/reference/html/#root-font-size) and [line height](/reference/html/#root-line-height). Galley adds no bold weight or extra margins. Use block styles to distinguish headings on the page.
+Headings inherit the [font family](/reference/html/#block-fonts) and [weight](/reference/html/#font-weight) and use the [root font size](/reference/html/#root-font-size) and [line height](/reference/html/#root-line-height). Galley adds no extra margins. Use `h1 { font-weight: bold }` to make level 1 headings bold.
 
 ```html
 <style>
@@ -560,7 +562,7 @@ Galley accepts all seven absolute units wherever a length is allowed. Unit names
 
 Galley accepts `12.7mm` (48 pixels) and `12pt` (16 pixels). It rejects `10mm` and `10pt` because both give fractional pixels. Galley never rounds a length to the nearest pixel.
 
-The available relative units depend on where the length appears. Galley measures character widths and letter heights at the font size in the second column. Media queries and the root element's `font-size` use the [initial font](/reference/php/#font). Page dimensions and margins use the [root font family](/reference/html/#root-font-family). A [block](/reference/html/#block-fonts) can use its own font for local units.
+The available relative units depend on where the length appears. Galley measures character widths and letter heights at the font size in the second column. Media queries and the root element's `font-size` use the [initial font](/reference/php/#font). Page dimensions and margins use the [root font](/reference/html/#root-font-family). A [block](/reference/html/#block-fonts) can use its own font for local units.
 
 | Context | Font size (`1em` and `1rem`) | `1lh` and `1rlh` | Other relative units |
 | --- | --- | --- | --- |
@@ -577,7 +579,7 @@ The available relative units depend on where the length appears. Galley measures
 
 `1ch` is the width of the digit zero in the element's font. `1rch` uses the root element's font. At 16 pixels, a Courier paragraph inside a Times-Roman document measures 96 pixels at `10ch` and 80 pixels at `10rch`.
 
-In Courier, a zero takes up 60% of the font size. It takes up 50% in Times-Roman and 55.6% in Helvetica. Galley checks for whole pixels after multiplying by the number of units. At 16 pixels in Courier, Galley rejects `1ch` (9.6 pixels) but accepts `1.25ch` (12 pixels) and `10ch` (96 pixels). In Helvetica, `10ch` resolves to 88.96 pixels at a font size of 16 pixels, which Galley rejects. At 25 pixels it resolves to exactly 139 pixels.
+In Courier, a zero takes up 60% of the font size. It takes up 50% in Times-Roman and 55.6% in Helvetica. The bold faces have the same digit widths. Galley checks for whole pixels after multiplying by the number of units. At 16 pixels in Courier, Galley rejects `1ch` (9.6 pixels) but accepts `1.25ch` (12 pixels) and `10ch` (96 pixels). In Helvetica, `10ch` resolves to 88.96 pixels at a font size of 16 pixels, which Galley rejects. At 25 pixels it resolves to exactly 139 pixels.
 
 Media queries and the root element's `font-size` use the initial font at the initial size of 16 pixels. With `:root { font-size: 20px }` in Courier, `(min-width: 10ch)` still tests for a sheet at least 96 pixels wide. A block with `width: 10ch` now measures 120 pixels across. With Helvetica as the initial font, `(width: 31.25ch)` matches a 278-pixel sheet regardless of the root font size.
 
@@ -590,8 +592,11 @@ The [CSS ideographic units](https://www.w3.org/TR/css-values-4/#ic) `ic` and `ri
 | Font | `1ex` and `1rex` | `1cap` and `1rcap` |
 | --- | --- | --- |
 | Courier | `0.426em` | `0.562em` |
+| Courier-Bold | `0.439em` | `0.562em` |
 | Times-Roman | `0.45em` | `0.662em` |
+| Times-Bold | `0.461em` | `0.676em` |
 | Helvetica | `0.523em` | `0.718em` |
+| Helvetica-Bold | `0.532em` | `0.718em` |
 
 At 20 pixels in Times-Roman, `padding-top: 1ex` adds 9 pixels. At the same size in Courier, `1ex` measures 8.52 pixels, so Galley rejects it. A width of `25ex` works in Courier because the full length measures exactly 213 pixels.
 
@@ -631,7 +636,7 @@ In a parent 120 pixels wide on that first sheet, `width: 50%` gives 60 pixels an
 
 Galley reads the list from left to right. It skips unavailable families and uses the first built-in font it finds. In this example it skips New Century Schoolbook and selects Times-Roman. Galley never loads system fonts or downloads web fonts.
 
-| Family names | Generic family | PDF font |
+| Family names | Generic family | Regular face |
 | --- | --- | --- |
 | `Courier` | `monospace` | Courier |
 | `Times`, `Times Roman`, `Times-Roman` | `serif` | Times-Roman |
@@ -665,6 +670,35 @@ The initial font controls media queries and the root element's own `font-size`. 
 The heading inherits Helvetica from `body`. Both paragraphs inherit Courier from `section`. At 16 pixels the first paragraph is 80 pixels wide, ten digits in the root font, Times-Roman. Only eight Courier digits fit on its first line. The second paragraph is 96 pixels wide and fits all ten Courier digits.
 
 For `ch`, `ex` and `cap`, Galley uses the font of the block that declares the length. For example, at 20 pixels a Times-Roman section with `text-indent: 2ch` passes a 20-pixel indent to a Courier paragraph. Setting `text-indent: 2ch` directly on that paragraph gives it a 24-pixel indent. A percentage indent always uses the paragraph's own width. Inherited [letter and word spacing](/reference/html/#letter-and-word-spacing) also keeps the length calculated in the parent's font.
+
+## Font weight
+
+`html`, `body` and every content block accept `font-weight`. Set it to `normal` (400), `bold` (700), a number from 1 through 1000, `bolder` or `lighter`. Galley rejects `calc()` and weights outside that range. Inline elements, `@page` and page margin boxes reject `font-weight`.
+
+Each block inherits its parent's numeric weight, even when it changes [font family](/reference/html/#block-fonts). The [initial PHP font](/reference/php/#font) supplies the starting weight. The root element's weight applies to page labels.
+
+Each family has two weights. Galley selects the regular face for weights up to and including 500 and the bold face for anything above 500. For example, `500.1` selects bold. The selected face determines line breaks and [letter heights](/reference/html/#letter-height-units).
+
+```html
+<style>
+  h1 { font-weight: bold }
+  section { font-weight: 900 }
+  section p { font-weight: lighter }
+</style>
+<h1>Order 17</h1>
+<section><p>Paid</p></section>
+```
+
+Both lines print in bold. The paragraph's weight drops from 900 to 700. If the section started at 700, the paragraph would drop to 400 and print in the regular face.
+
+| Parent's weight | `bolder` | `lighter` |
+| --- | --- | --- |
+| Below 100 | 400 | Parent's weight |
+| 100 to below 350 | 400 | 100 |
+| 350 to below 550 | 700 | 100 |
+| 550 to below 750 | 900 | 400 |
+| 750 to below 900 | 900 | 700 |
+| 900 through 1000 | Parent's weight | 700 |
 
 ## Root font size
 
@@ -1216,7 +1250,7 @@ For example, this paragraph fills a 120-pixel parent. Each side takes 10 pixels 
 </div>
 ```
 
-The content, margins, borders and padding must fit within the parent's content width. Even an empty block needs enough content width for its own font's narrowest character. At the default size, the minimum is 10 pixels for Courier, 3 pixels for Times-Roman and 4 pixels for Helvetica. Each character in the text must also fit on a line by itself. A `W` in 16-pixel Times-Roman needs at least 16 pixels.
+The content, margins, borders and padding must fit within the parent's content width. Even an empty block needs enough content width for its own font's narrowest character. At the default size, the minimum is 10 pixels for either Courier face, 3 pixels for Times-Roman and 4 pixels for Times-Bold or either Helvetica face. Each character in the text must also fit on a line by itself. A `W` in 16-pixel Times-Roman needs at least 16 pixels.
 
 A fixed-height block must fit on one sheet with its padding and borders. With `border-box`, a height smaller than the combined vertical padding and borders leaves zero content height. The padding and borders keep their full size. Galley rejects content that exceeds the fixed height or forces a page break between rows of the block.
 
@@ -1288,7 +1322,7 @@ In Courier, the three characters in `A B` take 36 pixels. The two gaps add 4 pix
 
 A `span` boundary or an unused [`<wbr>`](/reference/html/#optional-line-breaks) leaves the spacing between adjacent letters unchanged. Galley rejects these properties on inline elements, in `@page` and in margin boxes. It also rejects percentages and `calc()`.
 
-Negative values tighten the text. Adding `letter-spacing` to the narrowest character in the font must leave a positive width. Adding both adjustments to the width of a space must leave zero or more pixels. At a font size of 20 pixels, `letter-spacing: -4px` works in Courier. The narrowest character measures 3.6 pixels in Times-Roman and 3.82 pixels in Helvetica. Both accept `-3px` and reject `-4px`.
+Negative values tighten the text. Adding `letter-spacing` to the narrowest character in the font must leave a positive width. Adding both adjustments to the width of a space must leave zero or more pixels. At a font size of 20 pixels, `letter-spacing: -4px` works in Courier. The narrowest character measures 3.6 pixels in Times-Roman and 3.82 pixels in Helvetica. Both accept `-3px` and reject `-4px`. At the same size, Times-Bold and Helvetica-Bold accept `-4px` and reject `-5px`.
 
 In 20-pixel Courier, `word-spacing: -12px` with normal letter spacing closes the gap between words. The PDF still contains the space character. Some PDF readers infer word boundaries from the distance between letters, so copying tightly spaced text can join words.
 

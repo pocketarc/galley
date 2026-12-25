@@ -359,6 +359,11 @@ final class Declarations
         if ($name === 'print-color-adjust' && $value === 'exact') {
             return [$name => $value];
         }
+        if ($name === 'font-weight') {
+            $weight = FontWeight::parse($value);
+
+            return $weight === null ? [] : [$name => $weight];
+        }
         if ($name === 'font-size') {
             $size = Length::parse($value, percentage: true)
                 ?->resolve(percentOf: Length::INITIAL_FONT_SIZE, font: $font);

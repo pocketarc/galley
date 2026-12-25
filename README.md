@@ -22,6 +22,10 @@ List the families in order of preference. Include at least one supported family.
 
 Each block inherits its parent's font unless you set `font-family` on the block. Galley uses the root font for page numbers. For layout, the root element's `font-family` takes precedence over the font you pass to `Pdf::html()`. Galley still uses the font you pass to `Pdf::html()` to evaluate media queries and calculate the root element's `font-size`.
 
+Use `h1 { font-weight: bold }` to print level 1 headings in bold. Courier, Times-Roman and Helvetica each have regular and bold faces. Galley calculates line breaks using the glyph widths of the selected face. Nested blocks inherit the font weight unless you set a different weight. Use `font-weight: normal` to return to the regular face.
+
+To make bold text the default for the document, pass `font: Font::CourierBold`, `font: Font::TimesBold` or `font: Font::HelveticaBold` to `Pdf::html()`.
+
 Use `<main>`, `<article>`, `<section>`, `<aside>`, `<nav>`, `<header>`, `<footer>`, `<hgroup>` and `<search>` to organize your document. Galley renders each as a block by default, like `<div>`. To insert a page break between adjacent articles, use `article + article { break-before: page }`. Each `<header>` or `<footer>` appears once in the document. To repeat a label on every page, use a page margin box.
 
 Use `<h1>` through `<h6>` for headings. Galley records each heading's level in the PDF. If your PDF reader supports heading navigation, you can jump between sections. By default, Galley uses the same font, size and spacing for headings and paragraphs. To make level 2 headings navy and add space above them, use `h2 { color: navy; padding-top: 8px }`.
@@ -245,7 +249,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified inputs and references from Web Platform Tests (WPT) in 92 of its 149 visual comparisons.
+In 92 of its 150 visual comparisons, Proof uses unmodified inputs and references from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
