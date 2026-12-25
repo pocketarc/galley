@@ -104,6 +104,8 @@ sources:
   - proof/fixtures/text-align-ref.html
   - proof/fixtures/text-color-print.html
   - proof/fixtures/text-color-ref.html
+  - proof/fixtures/text-decoration-print.html
+  - proof/fixtures/text-decoration-ref.html
   - proof/fixtures/text-defaults-print.html
   - proof/fixtures/text-defaults-ref.html
   - proof/fixtures/text-indent-print.html
@@ -298,6 +300,10 @@ sources:
   - proof/wpt/css/css-sizing/parsing/min-width-invalid.html
   - proof/wpt/css/css-sizing/parsing/min-width-valid.html
   - proof/wpt/css/css-syntax/anb-parsing.html
+  - proof/wpt/css/css-text-decor/parsing/text-decoration-invalid.html
+  - proof/wpt/css/css-text-decor/parsing/text-decoration-line-invalid.html
+  - proof/wpt/css/css-text-decor/parsing/text-decoration-line-valid.html
+  - proof/wpt/css/css-text-decor/parsing/text-decoration-valid.html
   - proof/wpt/css/css-text/line-break/line-break-anywhere-003.html
   - proof/wpt/css/css-text/line-break/line-break-anywhere-007.html
   - proof/wpt/css/css-text/line-break/line-break-anywhere-011.html
@@ -445,6 +451,7 @@ sources:
   - src/Css/Stylesheet.php
   - src/Css/TextAlign.php
   - src/Css/TextAlignment.php
+  - src/Css/TextDecoration.php
   - src/Css/TextIndent.php
   - src/Css/TextTransform.php
   - src/Css/Tokenizer.php
@@ -462,6 +469,7 @@ sources:
   - src/Layout/LineBreaker.php
   - src/Layout/MarginLayout.php
   - src/Layout/Paginator.php
+  - src/Layout/Rectangle.php
   - src/Layout/Row.php
   - src/Layout/TextLayout.php
   - src/Layout/TextLine.php
@@ -537,6 +545,7 @@ sources:
   - tests/StructuralSelectorTest.php
   - tests/TextAlignTest.php
   - tests/TextColorTest.php
+  - tests/TextDecorationTest.php
   - tests/TextDefaultsTest.php
   - tests/TextIndentTest.php
   - tests/TextJustifyTest.php
@@ -843,6 +852,14 @@ The heading reads `ORDER ab-17`. Only the code resets its color and case. The ne
 
 The reference uses five paragraphs on a sheet without margins. Each character takes 12 pixels in 20-pixel Courier. The 216-pixel sheet leaves 132 pixels before `CASE 17`, 84 before `ORDER ab-17` and 168 before `PAID`. Padding supplies those distances independently of the alignment rules in the test.
 
+## Why the lines stay navy on both sheets
+
+In `text-decoration-print.html`, a heading has a navy [underline and overline](/reference/html/#text-decorations). The middle six letters have green text and `text-decoration: none`. That declaration stops the span from adding its own lines. Both lines from the heading continue through the green text.
+
+Each letter takes 12 pixels in 20-pixel Courier. Five fit across the 60-pixel sheet, so the page break falls between the green letters `E` and `F`. The reference places one paragraph on each sheet. The top and bottom borders of each paragraph draw the two lines independently of the text decoration code. A two-pixel page margin puts the top border two pixels from the edge. Two pixels of padding and a 15-pixel line box put the bottom border 20 pixels from the same edge.
+
+`TextDecorationTest.php` checks the position and color of both lines and the single bookmark for all ten letters. It also reads 101 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor/parsing). Galley accepts 65 of the 67 valid `text-decoration-line` examples and nine of the 17 valid shorthand examples. The others use spelling or grammar marks, more line styles or thickness values. Galley rejects all 17 invalid examples.
+
 ## Where the color changes inside a heading
 
 In `inline-color-print.html`, the heading prints `INV-` in navy, `2026-012345-` in maroon and `PAID` in green. The two [color changes](/reference/html/#color) come from nested spans. All 20 characters fit on a single 240-pixel line in 20-pixel Courier.
@@ -1007,7 +1024,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 170 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 171 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

@@ -426,6 +426,9 @@ final class Declarations
 
     private static function element(string $name, string $value): array
     {
+        if ($name === 'text-decoration' || str_starts_with($name, 'text-decoration-')) {
+            return TextDecoration::parse($name, $value);
+        }
         if (($name === 'writing-mode' && $value === 'horizontal-tb') || ($name === 'direction' && $value === 'ltr')) {
             return [$name => $value];
         }

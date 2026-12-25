@@ -18,6 +18,7 @@ final class InlineText
     private array $fonts = [];
     private string $activeColor;
     private ?Language $activeLanguage = null;
+    private array $activeDecorations = [];
     private Font $activeFont;
 
     public function __construct(
@@ -60,10 +61,11 @@ final class InlineText
         if ($language !== null && strcasecmp($language->tag, $this->language ?? '') === 0) {
             $language = null;
         }
-        [$previous, $previousLanguage] = $this->styles === [] ? [$this->baseColor, null]
+        $decorations = $part instanceof TextRun ? $part->decorations : [];
+        [$previous, $previousLanguage, $previousDecorations] = $this->styles === [] ? [$this->baseColor, null, []]
             : $this->styles[array_key_last($this->styles)];
-        if ($color !== $previous || $language?->tag !== $previousLanguage?->tag) {
-            $this->styles[$offset] = [$color, $language];
+        if ($color !== $previous || $language?->tag !== $previousLanguage?->tag || $decorations !== $previousDecorations) {
+            $this->styles[$offset] = [$color, $language, $decorations];
         }
         if ($display !== $raw) {
             $this->original ??= $this->text;
@@ -119,14 +121,15 @@ final class InlineText
             next($this->fonts);
         }
         while (($at = key($this->styles)) !== null && $at <= $offset) {
-            [$this->activeColor, $this->activeLanguage] = $this->styles[$at];
+            [$this->activeColor, $this->activeLanguage, $this->activeDecorations] = $this->styles[$at];
             next($this->styles);
         }
         $first = $this->activeColor;
         $colors = [];
         $languages = $this->activeLanguage === null ? [] : [0 => $this->activeLanguage];
+        $decorations = $this->activeDecorations === [] ? [] : [0 => $this->activeDecorations];
         while (($at = key($this->styles)) !== null && $at < $offset + $length) {
-            [$color, $language] = $this->styles[$at];
+            [$color, $language, $active] = $this->styles[$at];
             if ($this->activeColor !== $color) {
                 $colors[$at - $offset] = $color;
                 $this->activeColor = $color;
@@ -135,9 +138,12 @@ final class InlineText
                 $languages[$at - $offset] = $language;
                 $this->activeLanguage = $language;
             }
+            if ($this->activeDecorations !== $active) {
+                $decorations[$at - $offset] = $this->activeDecorations = $active;
+            }
             next($this->styles);
         }
 
-        return [$first, $colors, $languages, $firstFont, $fonts];
+        return [$first, $colors, $languages, $firstFont, $fonts, $decorations];
     }
 }

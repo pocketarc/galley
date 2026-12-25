@@ -6,6 +6,7 @@ namespace PocketArc\Galley\Layout;
 
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Font;
+use PocketArc\Galley\GlyphWidths;
 use PocketArc\Galley\Html\Bookmark;
 use PocketArc\Galley\Html\Language;
 use PocketArc\Galley\Html\TextRole;
@@ -31,6 +32,7 @@ final readonly class TextLine
         public array $colorChanges = [],
         public array $languageChanges = [],
         public array $fontChanges = [],
+        private array $decorationChanges = [],
     ) {}
 
     public function at(
@@ -43,6 +45,47 @@ final readonly class TextLine
             $this->spaceAfter, $this->color, $this->wordSpacingPx + $extraWordSpacing,
             $this->letterSpacingPx + $extraLetterSpacing, $this->original,
             $this->role, $this->bookmark, $this->language, $this->font, $this->baselineOffsetPx,
-            $this->colorChanges, $this->languageChanges, $this->fontChanges);
+            $this->colorChanges, $this->languageChanges, $this->fontChanges, $this->decorationChanges);
+    }
+
+    public function decorations(): array
+    {
+        if ($this->decorationChanges === []) {
+            return [];
+        }
+
+        $thickness = $this->fontSizePx / 20;
+        $offsets = ['underline' => 2, 'overline' => -16, 'line-through' => -6];
+        $font = $this->font;
+        $advance = $spaces = $i = 0;
+        $starts = $lines = [];
+        // At a line wrap, the space must survive copying without affecting layout.
+        foreach ($this->decorationChanges + [strlen($this->text) => []] as $at => $active) {
+            for (; $i < $at; ++$i) {
+                $font = $this->fontChanges[$i] ?? $font;
+                $advance += GlyphWidths::advance($font, $this->text[$i]);
+                if ($this->text[$i] === ' ') {
+                    ++$spaces;
+                }
+            }
+            $x = $this->leftPx + $advance * $this->fontSizePx / 1000
+                + $spaces * $this->wordSpacingPx + $at * $this->letterSpacingPx;
+            foreach ($starts as $kind => [$start, $color]) {
+                if (($active[$kind] ?? null) === $color) {
+                    continue;
+                }
+                $width = $x - $start - (isset($active[$kind]) ? 0 : $this->letterSpacingPx);
+                if ($width > 0) {
+                    $top = $this->baselinePx + $offsets[$kind] * $thickness;
+                    $lines[$kind][] = new Rectangle($color, $start, $top, $width, $thickness);
+                }
+                unset($starts[$kind]);
+            }
+            foreach ($active as $kind => $color) {
+                $starts[$kind] ??= [$x, $color];
+            }
+        }
+
+        return $lines;
     }
 }

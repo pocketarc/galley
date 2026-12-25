@@ -13,6 +13,7 @@ use IteratorAggregate;
 use PocketArc\Galley\Css\PageBreak;
 use PocketArc\Galley\Css\Stylesheet;
 use PocketArc\Galley\Css\TextAlignment;
+use PocketArc\Galley\Css\TextDecoration;
 use PocketArc\Galley\Css\TextTransform;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Paper;
@@ -203,8 +204,12 @@ final readonly class Flow implements IteratorAggregate
         bool $preserveBreaks = false,
         TextTransform $transform = TextTransform::None,
         ?Language $inlineLanguage = null,
+        ?TextDecoration $decoration = null,
     ): Generator {
         $inline = $parent instanceof Element && Markup::isInlineText($parent->localName);
+        if ($parent instanceof Element) {
+            $decoration = $this->styles->decoration($parent, $color, $decoration);
+        }
         foreach ($parent->childNodes as $node) {
             if ($node instanceof Text) {
                 $text = $node->data;
@@ -218,8 +223,9 @@ final readonly class Flow implements IteratorAggregate
                     $end = $break === false ? strlen($text) : $break;
                     if ($end > $start) {
                         $part = substr($text, $start, $end - $start);
-                        yield !$inline && $transform === TextTransform::None
-                            ? $part : new TextRun($part, $transform, $color, $inlineLanguage, $alignment->font->face);
+                        yield !$inline && $transform === TextTransform::None && $decoration === null
+                            ? $part : new TextRun($part, $transform, $color, $inlineLanguage,
+                                $alignment->font->face, $decoration->active ?? []);
                     }
                     if ($break !== false) {
                         yield BreakType::Line;
@@ -241,7 +247,7 @@ final readonly class Flow implements IteratorAggregate
                 if ($inlineChild) {
                     yield from $this->children($node, $name, $style['color'], $childAlignment,
                         $this->styles->preservesBreaks($node, $preserveBreaks), $style['text-transform'] ?? $transform,
-                        $this->languages[$node] ?? $inlineLanguage);
+                        $this->languages[$node] ?? $inlineLanguage, $decoration);
                     continue;
                 }
                 if ($this->ignoreAvoidance) {
@@ -252,7 +258,8 @@ final readonly class Flow implements IteratorAggregate
                     unset($style['background-color']);
                 }
                 $children = $this->children($node, $pageName, $style['color'], $childAlignment,
-                    $this->styles->preservesBreaks($node, $preserveBreaks), $style['text-transform'] ?? $transform);
+                    $this->styles->preservesBreaks($node, $preserveBreaks), $style['text-transform'] ?? $transform,
+                    decoration: $decoration);
                 yield new Block($style, $children, $pageName, $childAlignment, TextRole::tryFrom($tag) ?? TextRole::P,
                     $this->languages[$node] ?? $inlineLanguage);
             } elseif ($tag === 'br') {

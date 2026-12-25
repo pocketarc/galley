@@ -33,6 +33,8 @@ Set `font-style: italic` or `font-style: oblique` on a heading or any other bloc
 | `<strong>`, `<b>` | Heavier font weight |
 | `<em>`, `<i>`, `<cite>`, `<dfn>`, `<var>` | Italic |
 | `<code>`, `<kbd>`, `<samp>` | Monospace |
+| `<u>`, `<ins>` | Underline |
+| `<s>`, `<del>` | Strikethrough |
 
 You can nest inline elements to combine styles.
 
@@ -45,6 +47,12 @@ By default, Galley prints `Enter` in Courier and `confirm all orders` in bold. T
 You can set `font-family`, `font-weight` and `font-style` on any of these elements or on `<span>`. All inline text uses the block's font size and line height.
 
 To determine where to wrap a line, Galley measures each character in its own font. Galley groups the entire paragraph under one paragraph tag in the PDF.
+
+To show a price change, use `<p>Price <del>$24</del> <ins>$18</ins></p>`. Galley strikes through the old price and underlines the new one.
+
+To draw a solid navy underline under a heading, use `h2 { text-decoration: underline navy }`. The underline stays navy even if you change the color of a word in the heading.
+
+To remove the default underline from inserted text, use `ins { text-decoration: none }`. You can remove a decoration only on the element where it starts.
 
 Use the `font` shorthand to set several font properties in one declaration. If you omit the style, weight or line height, Galley resets each omitted property to `normal`.
 
@@ -358,7 +366,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 170 visual comparisons.
+For 100 of its 171 visual comparisons, Proof uses unmodified test and reference files from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
@@ -366,7 +374,7 @@ Proof uses unmodified test and reference files from Web Platform Tests (WPT) for
 | CSS Color | 45 |
 | CSS Text | 1 |
 | CSS Logical Properties | 1 |
-| CSS Selectors | 7 |
+| CSS Selectors | 8 |
 | HTML | 5 |
 
 Proof uses its default print settings for the CSS Page tests.
@@ -392,6 +400,10 @@ Proof checks `rebeccapurple`, all four hex formats, RGB, HSL and HWB in the 45 [
 The [CSS Text test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align/text-align-006.html) checks that `text-align: start` places "Filler Text" at the left edge of a blue box.
 
 PHPUnit checks 45 [CSS Text parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing) for `text-align`, `text-align-all`, `text-align-last` and `text-justify`. Proof compares the positions of the letters in `A B C` and `ABC` with those of three page labels. In `A B C`, the extra space is between words. In `ABC`, it is between characters. The labels are at the left edge, center and right edge of the top margin.
+
+PHPUnit checks 101 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor/parsing) for `text-decoration` and `text-decoration-line`. Galley accepts 74 of the 84 valid examples and rejects all 17 invalid examples.
+
+Proof compares a two-page sample with a reference that uses block borders at the same positions as the underline and overline.
 
 PHPUnit checks 21 more [CSS Text parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing) for `text-indent`. It also uses Courier to test all eight combinations of line breaks and indentation in the [WPT indentation test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-indent/text-indent-each-line-hanging.html).
 
