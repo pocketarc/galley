@@ -544,11 +544,17 @@ The reference describes that same result differently. It uses `<br>` between the
 
 ## What counts as a match
 
-Galley renders both documents. Poppler's `pdftoppm` turns every page into an image at 96 dpi. Proof expects one image for each entry in [`$pdf->papers`](/reference/php/#pdf) and checks its dimensions against that sheet. With Proof's default paper and `@page :first { size: portrait }`, the first image measures 288 by 480 pixels. Later images measure 480 by 288 pixels.
+Galley renders both documents. Proof uses Poppler's `pdftoppm` by default or Ghostscript's `gs` with [`--ghostscript`](/how-to/visual-test/#check-a-font-warning). The same program converts both PDFs to images at 96 dpi. Proof expects one image for each entry in [`$pdf->papers`](/reference/php/#pdf) and checks its dimensions against that sheet. With Proof's default paper and `@page :first { size: portrait }`, the first image measures 288 by 480 pixels. Later images measure 480 by 288 pixels.
 
 Proof then [selects pages](/how-to/visual-test/#compare-only-the-returns-page) independently in each file. By default it takes every page. It pairs the first selected page in the test with the first selected page in the reference, and so on.
 
 A match requires the same number of selected pages and identical pixels in every pair. A mismatch requires a difference in the counts or pixels. In both modes Proof rejects a pair with different dimensions. It also rejects a comparison if every selected page in both files is blank.
+
+## Why Proof checks a single letter
+
+Galley names a built-in PDF font for each run of text. The program that draws the PDF supplies the letter shapes. If it draws Courier and Courier Bold with the same shapes, a comparison can pass even when the weight is wrong.
+
+Proof renders a single 48-pixel `W` in each of the twelve faces. A second letter could land in a different position because the first letter has a different width. That would make the images differ even if the shapes were identical. Proof warns about identical samples and continues with the fixtures. A blank sample stops the run. Distinct samples show that the renderer can draw those letters differently, but they cannot establish which substitute fonts it chose.
 
 ## How the local test checks a numbering restart
 

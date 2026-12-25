@@ -275,6 +275,12 @@ Pdf::html('<p>First page</p><p style="break-before: page">Second page</p>')
 
 For the visual tests, install Poppler and make sure `pdftoppm` is on your `PATH`.
 
+Proof compares images of the letter `W` in all twelve built-in fonts. If two images are identical, Proof prints a warning. A change in font weight or style may go undetected in the visual comparisons.
+
+To rerun the tests with Ghostscript, install the `gs` command and run `php proof/run.php --ghostscript`. Galley uses Poppler and Ghostscript only for tests.
+
+In CI, Proof runs the same fixtures with Poppler and Ghostscript. The two programs can render the same PDF differently, so Proof uses the same program to render both the test PDF and the reference PDF for each comparison.
+
 Proof compares the number of selected pages, their dimensions and their pixels at 96 dpi. By default, Proof compares all pages and uses 5-by-3-inch sheets with half-inch margins. Use `@page` to change the sheet size or margins. To compare only the second page of a file, add `<meta name="reftest-pages" content="2">` to that file.
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
