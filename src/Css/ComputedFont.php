@@ -41,7 +41,8 @@ final readonly class ComputedFont
     {
         [$face, $weight] = self::resolveFace($style, $initial, $initial->isBold() ? '700' : '400');
         $size = $style['font-size'][1] ?? null;
-        $sizePx = $size?->resolve(percentOf: Length::INITIAL_FONT_SIZE, font: $initial) ?? Length::INITIAL_FONT_SIZE;
+        $sizePx = $size instanceof FontSizeKeyword ? $size->pixels(Length::INITIAL_FONT_SIZE)
+            : $size?->resolve(percentOf: Length::INITIAL_FONT_SIZE, font: $initial) ?? Length::INITIAL_FONT_SIZE;
 
         return new self($face, $weight, $sizePx, $style['line-height'][1] ?? 'normal');
     }
@@ -51,7 +52,11 @@ final readonly class ComputedFont
         [$face, $weight] = self::resolveFace($style, $this->face, $this->weight, $prefix);
         // In font-size, local font-relative units use the parent's metrics. In line-height, only lh uses the parent's line height.
         $size = $style[$prefix.'font-size'][1] ?? null;
-        $sizePx = $size === null ? $this->sizePx : $this->pixels($size, $root, $this->sizePx);
+        $sizePx = match (true) {
+            $size === null => $this->sizePx,
+            $size instanceof FontSizeKeyword => $size->pixels($this->sizePx),
+            default => $this->pixels($size, $root, $this->sizePx),
+        };
         $height = $style[$prefix.'line-height'][1] ?? $this->inheritedHeight;
         if ($face === $this->face && $weight === $this->weight && $sizePx === $this->sizePx && $height === $this->inheritedHeight) {
             return $this;

@@ -36,6 +36,8 @@ sources:
   - proof/fixtures/font-family-ref.html
   - proof/fixtures/font-shorthand-print.html
   - proof/fixtures/font-shorthand-ref.html
+  - proof/fixtures/font-size-keywords-print.html
+  - proof/fixtures/font-size-keywords-ref.html
   - proof/fixtures/font-weight-print.html
   - proof/fixtures/font-weight-ref.html
   - proof/fixtures/font-style-print.html
@@ -192,6 +194,8 @@ sources:
   - proof/wpt/css/css-display/parsing/display-valid.html
   - proof/wpt/css/css-fonts/parsing/font-family-invalid.html
   - proof/wpt/css/css-fonts/parsing/font-family-valid.html
+  - proof/wpt/css/css-fonts/parsing/font-size-invalid.html
+  - proof/wpt/css/css-fonts/parsing/font-size-valid.html
   - proof/wpt/css/css-fonts/parsing/font-weight-computed.html
   - proof/wpt/css/css-fonts/parsing/font-weight-invalid.html
   - proof/wpt/css/css-fonts/parsing/font-weight-valid.html
@@ -417,6 +421,7 @@ sources:
   - src/Css/CounterStyle.php
   - src/Css/ComputedFont.php
   - src/Css/Declarations.php
+  - src/Css/FontSizeKeyword.php
   - src/Css/FontWeight.php
   - src/Css/LanguageSelector.php
   - src/Css/Length.php
@@ -475,6 +480,7 @@ sources:
   - tests/FontFamilyTest.php
   - tests/FontMetricTest.php
   - tests/FontShorthandTest.php
+  - tests/FontSizeKeywordTest.php
   - tests/FontStyleTest.php
   - tests/FontWeightTest.php
   - tests/FunctionalColorParsingTest.php
@@ -581,6 +587,14 @@ In `font-shorthand-print.html`, the root sets bold italic text and a line height
 If the paragraph kept the root's line height multiplier, the two rows of digits would take 80 pixels. With the 36-pixel heading, they would overflow the 92 pixels available on the sheet. The reference fits on one sheet. It sets each font property separately and inserts a line break after the fifth digit.
 
 The header inherits bold Helvetica from the page. The footer sets its own shorthand. Its page number prints in regular Courier.
+
+## How font size keywords fill a sheet
+
+In `font-size-keywords-print.html`, the body uses 20-pixel text. The [relative size](/reference/html/#font-size-keywords) `larger` gives the heading a 24-pixel font. The paragraph uses `smaller`, which gives 17 pixels after rounding. Its 20 digits wrap after the tenth digit. The footer uses the fixed size `small`, or 13 pixels.
+
+The heading takes 30 pixels, the two rows of digits take 44 and the footer takes 17. Together they fill the 91 pixels between the page margins. The reference sets all sizes in pixels and breaks the code with a `<br>`. PHPUnit shortens the sheet by one pixel and checks that only the footer moves to the next page.
+
+PHPUnit also checks the [WPT font size examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-fonts/parsing). Galley accepts all ten keywords, `10px` and `20%`. It rejects the example with `calc()` and all four invalid values.
 
 ## How changing fonts affects line breaks
 
@@ -938,7 +952,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 157 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 158 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
