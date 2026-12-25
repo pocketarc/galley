@@ -14,6 +14,8 @@ sources:
   - proof/fixtures/attribute-selectors-ref.html
   - proof/fixtures/block-fonts-print.html
   - proof/fixtures/block-fonts-ref.html
+  - proof/fixtures/block-font-size-print.html
+  - proof/fixtures/block-font-size-ref.html
   - proof/fixtures/block-languages-print.html
   - proof/fixtures/block-languages-ref.html
   - proof/fixtures/block-spacing-print.html
@@ -454,6 +456,7 @@ sources:
   - tests/AnPlusBTest.php
   - tests/AttributeSelectorTest.php
   - tests/BlockFontTest.php
+  - tests/BlockFontSizeTest.php
   - tests/BlockLanguageTest.php
   - tests/BlockSpacingTest.php
   - tests/BlockWidthTest.php
@@ -575,6 +578,14 @@ In `block-fonts-print.html`, the heading inherits Helvetica from the body. Both 
 The first paragraph uses the same 80 pixels for ten digits in Courier. Eight fit on the first line. The second paragraph uses [its own font](/reference/html/#block-fonts) to calculate its width, so it has all 96 pixels the digits need. The reference sets the fonts directly on the heading and paragraphs, gives the boxes fixed widths and inserts a line break before the final two digits of the first code.
 
 `BlockFontTest.php` also checks the font resources in the PDF. Each font that prints a letter in a different case gets a second resource for those letters. The three resources for changed letters share a single `ToUnicode` map so a reader can extract the original text.
+
+## How different font sizes affect a page break
+
+In `block-font-size-print.html`, each sheet has 72 pixels of printable height. The 24-pixel heading and the 20-pixel paragraph both inherit [`line-height: 1.5`](/reference/html/#block-font-size-and-line-height) from `body`. The heading takes 36 pixels, leaving room for one 30-pixel line of digits.
+
+At `5ch` wide, the paragraph fits five digits per line. The last five move to the second sheet. The 12-pixel footer adds 18 pixels of top padding and another 18 pixels for its line. The page number in the margin keeps the root size of 16 pixels.
+
+The reference sets the sizes and line heights in pixels and starts a new paragraph on the second sheet. PHPUnit checks that the original ten digits still belong to one paragraph in the PDF and that the bookmark opens at the top of the heading.
 
 ## How labels of different sizes share a margin
 
@@ -842,7 +853,7 @@ All four lines fit on one sheet. The selector `p:is(.draft + .shipped, #refund)`
 
 Separately, `LogicalSelectorWptTest.php` reads 38 selectors from the [WPT parsing tests for `:is()`, `:where()` and `:not()`](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/parsing). It substitutes supported tag names in some selectors, checks matching element IDs for 19 cases and expects Galley to reject the other 19.
 
-Two more WPT files test which declaration wins. For [`:is()`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/is-specificity.html), the PHP test removes a `font-size` declaration that Galley only supports on the root and checks the target's width and height. For [`:not()`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/not-specificity.html), it substitutes `article` for `li` and uses green and red text in place of custom properties to check eight pairs of competing rules. These checks use in-memory copies and run outside Proof.
+Two more WPT files test which declaration wins. For [`:is()`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/is-specificity.html), PHPUnit checks all three results in the original file. The target is 30 pixels wide and 20 pixels high, with a font size of 10 pixels. For [`:not()`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/not-specificity.html), it substitutes `article` for `li` and uses green and red text in place of custom properties to check eight pairs of competing rules. Both tests run outside Proof.
 
 ## Why a refund changes two headings
 
@@ -916,7 +927,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 155 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 156 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

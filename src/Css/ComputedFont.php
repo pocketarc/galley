@@ -40,8 +40,10 @@ final readonly class ComputedFont
     public static function root(array $style, Font $initial): self
     {
         [$face, $weight] = self::resolveFace($style, $initial, $initial->isBold() ? '700' : '400');
+        $size = $style['font-size'][1] ?? null;
+        $sizePx = $size?->resolve(percentOf: Length::INITIAL_FONT_SIZE, font: $initial) ?? Length::INITIAL_FONT_SIZE;
 
-        return new self($face, $weight, $style['font-size'][1] ?? Length::INITIAL_FONT_SIZE, $style['line-height'][1] ?? 'normal');
+        return new self($face, $weight, $sizePx, $style['line-height'][1] ?? 'normal');
     }
 
     public function child(array $style, self $root, string $prefix = ''): self
@@ -58,7 +60,7 @@ final readonly class ComputedFont
         return new self($face, $weight, $sizePx, $height, $this, $root);
     }
 
-    public static function resolveFace(array $style, Font $parent, string $parentWeight, string $prefix = ''): array
+    private static function resolveFace(array $style, Font $parent, string $parentWeight, string $prefix = ''): array
     {
         $weight = FontWeight::resolve($style[$prefix.'font-weight'][1] ?? null, $parentWeight);
         $face = FontWeight::face($style[$prefix.'font-family'][1] ?? $parent, $weight);

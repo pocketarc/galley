@@ -138,9 +138,7 @@ final class LogicalSelectorWptTest extends TestCase
 
     public function testIsSpecificityUsesTheStrongestAlternativeEvenWhenItDoesNotMatch(): void
     {
-        $html = str_replace('font-size: 10px;', '', self::fixture('is-specificity'), $removed);
-        self::assertSame(1, $removed);
-        $document = HTMLDocument::createFromString($html);
+        $document = HTMLDocument::createFromString(self::fixture('is-specificity'));
         $paper = new Paper();
         $styles = new Stylesheet($document, $paper);
         $target = $document->getElementById('target');
@@ -148,6 +146,7 @@ final class LogicalSelectorWptTest extends TestCase
         $properties = $styles->properties($target, $paper);
         self::assertSame(30, $properties['width']);
         self::assertSame(20, $properties['height']);
+        self::assertSame(10, $properties['font-size']);
     }
 
     #[TestWith(['not-specificity'])]
