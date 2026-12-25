@@ -52,7 +52,10 @@ final class Declarations
             if ($page && $name === 'background-clip' && in_array($value, ['border-box', 'padding-box', 'content-box'], true)) {
                 continue;
             }
-            if ($name === 'display') {
+            $defaults = self::textDefaults($name, $value, $page);
+            if ($defaults !== null) {
+                $properties = $defaults;
+            } elseif ($name === 'display') {
                 $properties = match (preg_replace('/\s+/', ' ', $value)) {
                     'none' => [$name => 'none'],
                     'block', 'flow', 'block flow', 'flow block' => [$name => 'block'],
@@ -100,6 +103,44 @@ final class Declarations
         $left = $values[3] ?? $right;
 
         return [$top, $right, $bottom, $left];
+    }
+
+    private static function textDefaults(string $name, string $value, bool $page, bool $margin = false): ?array
+    {
+        if (!in_array($value, ['initial', 'inherit', 'unset'], true)) {
+            return null;
+        }
+
+        // When 'inherit' wins the cascade, null defers the parent lookup until layout.
+        $initial = $value === 'initial';
+        $shared = match ($name) {
+            'color' => [$name => $initial ? Color::BLACK : null],
+            'text-transform' => [$name => $initial ? TextTransform::None : null],
+            'word-spacing', 'letter-spacing' => [$name => $initial ? [] : null],
+            default => null,
+        };
+        if ($margin && $name === 'text-align') {
+            return [$name => $initial ? TextAlign::Left : null];
+        }
+        if ($page || $shared !== null) {
+            return $shared;
+        }
+
+        return match ($name) {
+            'white-space', 'white-space-collapse' => ['white-space-collapse' => $initial ? false : null],
+            'line-break' => [$name => $initial ? false : null],
+            'text-indent' => [$name => $initial ? TextIndent::parse('0') : null],
+            'text-justify' => [$name => $initial ? 'auto' : null],
+            'text-align' => [
+                'text-align-all' => $initial ? TextAlign::Left : null,
+                'text-align-last' => $initial ? TextAlign::Auto : null,
+            ],
+            'text-align-all' => [$name => $initial ? TextAlign::Left : null],
+            'text-align-last' => [$name => $initial ? TextAlign::Auto : null],
+            'writing-mode' => [$name => 'horizontal-tb'],
+            'direction' => [$name => 'ltr'],
+            default => null,
+        };
     }
 
     private static function textSpacing(string $value, bool $viewport): ?array
@@ -194,7 +235,10 @@ final class Declarations
     {
         $declarations = [];
         foreach (self::split($css) as [$name, $value, $important]) {
-            if (self::isFont($name)) {
+            $defaults = self::textDefaults($name, strtolower($value), page: true, margin: true);
+            if ($defaults !== null) {
+                $properties = $defaults;
+            } elseif (self::isFont($name)) {
                 $properties = self::fontDeclarations($name, strtolower($value), $strings);
             } elseif ($name === 'content') {
                 $properties = [$name => MarginContent::parse($value, $strings)];
@@ -555,9 +599,11 @@ final class Declarations
     private static function alignment(string $name, string $value): array
     {
         if ($value === 'match-parent') {
-            // null keeps match-parent in the cascade. Inheriting the parent's
-            // alignment works because Galley renders all text left to right.
-            return $name === 'text-align' ? ['text-align-all' => null, 'text-align-last' => null] : [$name => null];
+            return match ($name) {
+                'text-align' => ['text-align-all' => null, 'text-align-last' => $value],
+                'text-align-last' => [$name => $value],
+                default => [$name => null],
+            };
         }
         if ($name === 'text-align' && $value === 'justify-all') {
             return ['text-align-all' => TextAlign::Justify, 'text-align-last' => TextAlign::Justify];

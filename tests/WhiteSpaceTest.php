@@ -16,7 +16,10 @@ use PocketArc\Galley\Pdf;
 final class WhiteSpaceTest extends TestCase
 {
     #[TestWith(['white-space', 6, ['normal' => ['A B C'], 'pre-line' => ['A B', 'C']]])]
-    #[TestWith(['white-space-collapse', 9, ['collapse' => ['A B C'], 'preserve-breaks' => ['A B', 'C']]])]
+    #[TestWith(['white-space-collapse', 9, [
+        'collapse' => ['A B C'], 'preserve-breaks' => ['A B', 'C'],
+        'initial' => ['A B C'], 'inherit' => ['A B', 'C'], 'unset' => ['A B', 'C'],
+    ]])]
     public function testUpstreamWhiteSpaceValues(string $property, int $validCount, array $supported): void
     {
         $path = __DIR__.'/../proof/wpt/css/css-text/parsing/'.$property;
@@ -29,7 +32,7 @@ final class WhiteSpaceTest extends TestCase
             foreach ($matches[1] as $value) {
                 $css = $property.':'.$value;
                 if ($kind === 'valid' && isset($supported[$value])) {
-                    $input = '<p style="'.$css.'">A   B&#10;  C</p>';
+                    $input = '<body style="white-space:pre-line"><p style="'.$css.'">A   B&#10;  C</p>';
                     [$lines] = iterator_to_array(TextLayout::pages(Flow::read($input, new Paper())));
                     self::assertSame($supported[$value], array_column($lines, 'text'), $css);
                     $accepted[] = $value;

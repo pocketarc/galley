@@ -7,6 +7,7 @@ namespace PocketArc\Galley\Layout;
 use Generator;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Color;
+use PocketArc\Galley\Css\TextAlignment;
 use PocketArc\Galley\Html\TextRun;
 use PocketArc\Galley\Paper;
 
@@ -95,14 +96,18 @@ final class MarginLayout
                 throw new InvalidArgumentException(self::HEIGHT_ERROR);
             }
             $space = $width - $advances[$name] / 1000;
-            $x = $left + $box['text-align']->offset($space);
+            // Margin labels occupy one line, so text-align-last always applies.
+            $align = $box['text-align'];
+            [$shift, $word, $letter] = $align instanceof TextAlignment
+                ? $align->offsets($line->text, $space, wraps: false)
+                : [$align->offset($space), 0, 0];
             $y = $top + $line->baselinePx + match ($box['vertical-align']) {
                 'top' => 0,
                 'middle' => $spare / 2,
                 'bottom' => $spare,
                 default => throw new InvalidArgumentException('Galley does not support this declaration in a page margin box.'),
             };
-            yield $line->at($x, $y);
+            yield $line->at($left + $shift, $y, $word, $letter);
         }
     }
 

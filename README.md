@@ -91,6 +91,20 @@ Set `line-break: anywhere` on a block to fill each line before wrapping. Galley 
 
 Use `text-transform: uppercase` to print a heading in capitals. To keep part of the heading in its original case, set `text-transform: none` on a span. For example, Galley prints `<p style="text-transform: uppercase">Order <span style="text-transform: none">id</span></p>` as `ORDER id`. You can still copy and search for `Order id` in the PDF.
 
+Galley supports `initial`, `inherit` and `unset` for text color, case, spacing, white space, line breaks, indentation, alignment and justification.
+
+For example, use `initial` to reset the color and case of an order number inside a heading.
+
+```html
+<style>
+  h2 { color: navy; text-transform: uppercase }
+  h2 code { color: initial; text-transform: initial }
+</style>
+<h2>Order <code>ab-17</code></h2>
+```
+
+In the PDF, `ORDER` is navy and `ab-17` is black. To print `ORDER AB-17` entirely in navy, replace both instances of `initial` with `inherit` or `unset`. Both keywords have the same effect here because `color` and `text-transform` are inherited by default.
+
 Use `p:nth-of-type(even) { background: #eef }` to shade every second paragraph under each parent. If a parent contains a `div` followed by two paragraphs, Galley shades the second paragraph. With `p:nth-child(even)`, Galley counts the `div` too and shades the first paragraph instead. Neither count resets at a page break.
 
 Galley counts only siblings that match the selector list after `of`. To shade every second item paragraph that lacks the `hidden` attribute, use `:nth-child(even of p.item:not([hidden])) { background: #eef }`. Use `:nth-last-child(1 of p.item)` to select the last item paragraph, even if a total follows it.
@@ -334,7 +348,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 99 of its 168 visual comparisons.
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 99 of its 169 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |
@@ -375,7 +389,7 @@ PHPUnit checks how Galley parses `letter-spacing` and `word-spacing` using 25 [W
 
 PHPUnit checks how Galley parses `line-break` in ten [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing). Galley supports `auto` and `anywhere` on blocks. Its parser rejects `loose`, `normal`, `strict` and the values in all five invalid examples. PHPUnit also checks the text and line breaks in nine [WPT wrapping examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/line-break).
 
-PHPUnit checks how Galley parses 27 WPT examples of `white-space` and `white-space-collapse`. Galley supports four of the 15 valid examples and rejects all 12 invalid ones. PHPUnit also checks how Galley lays out the [two spans in the WPT pre-line test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/white-space/pre-line-051.html). After the newline at the end of the first span, Galley starts the second span on a new line and discards its leading space.
+The PHPUnit suite covers 27 cases from Web Platform Tests (WPT) for `white-space` and `white-space-collapse`. Galley supports seven of the 15 valid cases, including those for `initial`, `inherit` and `unset`. It rejects all 12 invalid cases. PHPUnit also checks how Galley lays out the [two spans in the WPT pre-line test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/white-space/pre-line-051.html). After the newline at the end of the first span, Galley starts the second span on a new line and discards its leading space.
 
 PHPUnit checks all 38 WPT parsing examples for `text-transform`. Galley supports four of the 19 valid values and rejects all 19 invalid values. PHPUnit also checks the [six WPT capitalization examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-transform/text-transform-capitalize-036.html), including one where a span starts in the middle of a word.
 
