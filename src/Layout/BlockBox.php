@@ -30,14 +30,15 @@ final class BlockBox
         private readonly Block $block,
         ?self $parent,
         private readonly int $top,
+        public readonly LineBreaker $breaker,
     ) {
-        $this->constraint = new BlockWidth($block, $parent?->constraint);
+        $this->constraint = new BlockWidth($block, $parent?->constraint, $breaker);
         $this->language = $block->language ?? $parent?->language;
     }
 
-    public function measure(Paper $paper, LineBreaker $breaker): ?string
+    public function measure(Paper $paper): ?string
     {
-        $error = $this->constraint->measure($paper->printableWidthPx, $breaker);
+        $error = $this->constraint->measure($paper->printableWidthPx);
         $this->contentLeft = $paper->printableLeftPx + $this->constraint->contentOffset;
         $this->contentWidth = $this->constraint->content;
         $this->left = $paper->printableLeftPx + $this->constraint->borderOffset;

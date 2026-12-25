@@ -17,7 +17,7 @@ final readonly class MarginLayout
 
     private LineBreaker $breaker;
 
-    public function __construct(Font $font, private int $fontSizePx, ?int $lineHeightPx = null)
+    public function __construct(private Font $font, private int $fontSizePx, ?int $lineHeightPx = null)
     {
         $this->breaker = new LineBreaker($font, $fontSizePx, $lineHeightPx);
     }
@@ -95,7 +95,8 @@ final readonly class MarginLayout
                 'bottom' => $spare,
                 default => throw new InvalidArgumentException('Galley does not support this declaration in a page margin box.'),
             };
-            yield new TextLine($texts[$name], $x, $y, $this->fontSizePx, color: $box['color'] ?? Color::BLACK);
+            yield new TextLine($texts[$name], $x, $y, $this->fontSizePx,
+                color: $box['color'] ?? Color::BLACK, font: $this->font);
         }
     }
 

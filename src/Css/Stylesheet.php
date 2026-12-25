@@ -92,6 +92,7 @@ final class Stylesheet
             $style['word-spacing'][1] ?? [],
             $style['letter-spacing'][1] ?? [],
             $style['line-break'][1] ?? false,
+            $this->font,
         );
     }
 
@@ -437,10 +438,15 @@ final class Stylesheet
         return false;
     }
 
-    public function properties(Element $element, Paper $paper, string $parentColor = Color::BLACK): array
-    {
+    public function properties(
+        Element $element,
+        Paper $paper,
+        string $parentColor = Color::BLACK,
+        ?Font $parentFont = null,
+    ): array {
         $properties = [];
         $style = $this->styles[$element] ?? [];
+        $font = $style['font-family'][1] ?? $parentFont ?? $this->font;
         $solid = ($style['border-style'][1] ?? null) === 'solid';
         foreach ($style as $name => [, $value]) {
             if (!$solid && str_starts_with($name, 'border-')) {
@@ -451,7 +457,8 @@ final class Stylesheet
             } elseif ($value instanceof Length && $value->isZero()) {
                 $value = 0;
             } elseif ($value instanceof Length && !$value->isPercentage()) {
-                $value = $this->pixels($value, paper: $paper);
+                $value = $value->resolve($this->fontSizePx, paper: $paper, lineHeightPx: $this->lineHeightPx,
+                    font: $font, rootFont: $this->font);
             }
             $properties[$name] = $value;
         }
@@ -598,8 +605,8 @@ final class Stylesheet
                 'writing-mode', 'direction', 'white-space-collapse', 'text-transform' => $display !== null,
                 'bookmark-level', 'bookmark-label', 'bookmark-state' => TextRole::tryFrom($tag) !== null,
                 'page', 'color', 'text-align-all', 'text-align-last', 'text-justify', 'text-indent',
-                'letter-spacing', 'word-spacing', 'line-break' => $display === 'block',
-                'print-color-adjust', 'font-family', 'font-size', 'line-height' => $tag === 'html',
+                'letter-spacing', 'word-spacing', 'line-break', 'font-family' => $display === 'block',
+                'print-color-adjust', 'font-size', 'line-height' => $tag === 'html',
                 default => $display === 'block' && $tag !== 'html',
             };
             if (!$supported) {

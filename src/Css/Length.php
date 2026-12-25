@@ -119,7 +119,11 @@ final class Length
         ?Paper $paper = null,
         ?int $lineHeightPx = null,
         Font $font = Font::Courier,
+        ?Font $rootFont = null,
     ): int {
+        if ($rootFont !== null && in_array($this->unit, ['rch', 'rex', 'rcap'], true)) {
+            $font = $rootFont;
+        }
         [$basis, $divisor] = match ($this->unit) {
             // The built-in fonts lack a glyph for U+6C34, so the CSS fallback for the ideographic advance is 1em.
             'em', 'rem', 'ic', 'ric' => [$fontSizePx, 1],

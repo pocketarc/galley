@@ -57,6 +57,7 @@ sources:
   - tests/AbsoluteLengthTest.php
   - tests/AnPlusBTest.php
   - tests/AttributeSelectorTest.php
+  - tests/BlockFontTest.php
   - tests/BlockLanguageTest.php
   - tests/BlockSpacingTest.php
   - tests/BlockWidthTest.php
@@ -231,7 +232,7 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 | `<style>` | `media` | Supplies CSS rules for the document when the [media queries](/reference/html/#media-queries) match. |
 | `<meta>` | `charset`, `name`, `content` | Sets [document properties](/reference/html/#document-metadata) in the head and prints nothing. The input encoding remains UTF-8. |
 | `<link>` | `rel`, `href` | Accepts `author`, `help`, `match` or `mismatch` as `rel`. Proof uses the last two. The renderer follows no links. |
-| [Content blocks](/reference/html/#content-blocks) | [`lang`](/reference/html/#block-languages), `style` | Start and end a block. An empty block can reserve space without adding a line. |
+| [Content blocks](/reference/html/#content-blocks) | [`lang`](/reference/html/#block-languages), `style` | Start and end a block. Each block can set its own [font family](/reference/html/#block-fonts). An empty block can reserve space without adding a line. |
 | `<span>` | `style` | Continues the surrounding text in the same color without inserting a space. Accepts [`display`](/reference/html/#display), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`text-transform`](/reference/html/#letter-case) and the [white space properties](/reference/html/#white-space). |
 | `<br>` | `style` | Ends the current line. Accepts [`display`](/reference/html/#display), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`text-transform`](/reference/html/#letter-case) and the [white space properties](/reference/html/#white-space). |
 | `<wbr>` | `style` | Marks an [optional line break](/reference/html/#optional-line-breaks). Accepts the same properties as `<br>`. |
@@ -270,7 +271,7 @@ Each `<header>` and `<footer>` prints once in document order. Use [margin boxes]
 
 `<h1>` through `<h6>` produce PDF structure tags `H1` through `H6`. The element name sets the level. Nesting an `<h1>` inside an `<article>` or `<section>` leaves it at level 1. Inside an `<hgroup>`, a subtitle in a `<p>` keeps its paragraph tag.
 
-Headings use the document font, [root font size](/reference/html/#root-font-size) and [line height](/reference/html/#root-line-height). Galley adds no bold weight or extra margins. Use block styles to distinguish headings on the page.
+Headings inherit the [font family](/reference/html/#block-fonts) and use the [root font size](/reference/html/#root-font-size) and [line height](/reference/html/#root-line-height). Galley adds no bold weight or extra margins. Use block styles to distinguish headings on the page.
 
 ```html
 <style>
@@ -559,7 +560,7 @@ Galley accepts all seven absolute units wherever a length is allowed. Unit names
 
 Galley accepts `12.7mm` (48 pixels) and `12pt` (16 pixels). It rejects `10mm` and `10pt` because both give fractional pixels. Galley never rounds a length to the nearest pixel.
 
-The available relative units depend on where the length appears. Galley measures character widths and letter heights at the font size in the second column. Media queries and the root element’s `font-size` use the [initial font](/reference/php/#font). Other lengths use the [root font family](/reference/html/#root-font-family).
+The available relative units depend on where the length appears. Galley measures character widths and letter heights at the font size in the second column. Media queries and the root element's `font-size` use the [initial font](/reference/php/#font). Page dimensions and margins use the [root font family](/reference/html/#root-font-family). A [block](/reference/html/#block-fonts) can use its own font for local units.
 
 | Context | Font size (`1em` and `1rem`) | `1lh` and `1rlh` | Other relative units |
 | --- | --- | --- | --- |
@@ -574,7 +575,7 @@ The available relative units depend on where the length appears. Galley measures
 
 ### Character width units
 
-`1ch` is the width of the digit zero in the element's font. `1rch` uses the root element's font. Galley uses one [font](/reference/php/#font) and one font size throughout the document, so both units give the same length.
+`1ch` is the width of the digit zero in the element's font. `1rch` uses the root element's font. At 16 pixels, a Courier paragraph inside a Times-Roman document measures 96 pixels at `10ch` and 80 pixels at `10rch`.
 
 In Courier, a zero takes up 60% of the font size. It takes up 50% in Times-Roman and 55.6% in Helvetica. Galley checks for whole pixels after multiplying by the number of units. At 16 pixels in Courier, Galley rejects `1ch` (9.6 pixels) but accepts `1.25ch` (12 pixels) and `10ch` (96 pixels). In Helvetica, `10ch` resolves to 88.96 pixels at a font size of 16 pixels, which Galley rejects. At 25 pixels it resolves to exactly 139 pixels.
 
@@ -584,7 +585,7 @@ The [CSS ideographic units](https://www.w3.org/TR/css-values-4/#ic) `ic` and `ri
 
 ### Letter height units
 
-`1ex` measures the font's x-height, roughly the height of a lowercase x. `1cap` measures its cap height, the usual height of a capital letter. The root units `rex` and `rcap` use the same measurements because the font and size apply to the whole document.
+`1ex` measures the font's x-height, roughly the height of a lowercase x. `1cap` measures its cap height, the usual height of a capital letter. The root units `rex` and `rcap` use the root font's x-height and cap height respectively, even when a block uses another font.
 
 | Font | `1ex` and `1rex` | `1cap` and `1rcap` |
 | --- | --- | --- |
@@ -619,7 +620,7 @@ In a parent 120 pixels wide on that first sheet, `width: 50%` gives 60 pixels an
 
 ## Root font family
 
-`font-family` applies only to `html`, which also matches `:root`. The chosen font covers all text in the PDF, including page numbers. By default Galley uses the [font passed to PHP](/reference/php/#font), which defaults to Courier.
+`font-family` on `html` or `:root` sets the font for page labels and the default for all [text blocks](/reference/html/#block-fonts). Without this declaration Galley uses the [font passed to PHP](/reference/php/#font), which defaults to Courier.
 
 ```html
 <style>
@@ -638,9 +639,32 @@ Galley reads the list from left to right. It skips unavailable families and uses
 
 Names ignore ASCII case. A name can be a quoted string or a sequence of unescaped ASCII identifiers. Galley joins identifiers with one space. To include a comma or preserve repeated spaces, quote the name. Leave generic families unquoted. For example, `"serif", Helvetica` selects Helvetica because no built-in family has the literal name `serif`.
 
-Every entry must be valid, even after a match. Galley rejects empty entries, lists with no available family and unquoted CSS-wide keywords such as `inherit`. It also rejects `font-family` on descendants, in `@page` and in page margin boxes.
+Every entry must be valid, even after a match. Galley rejects empty entries, lists with no available family and unquoted CSS-wide keywords such as `inherit`. It also rejects `font-family` on inline elements, in `@page` and in page margin boxes.
 
 The initial font controls media queries and the root element's own `font-size`. For example, with Courier as the initial font, `:root { font-family: serif; font-size: 2.5ch; line-height: 2ch }` sets the font size to 24 pixels. The line height then uses two 12-pixel digits in Times-Roman, giving a 24-pixel line. At that size a `10ch` column measures 120 pixels.
+
+## Block fonts
+
+`body` and every content block accept the same [family names and lists](/reference/html/#root-font-family) as `html`. Each block inherits its parent's choice unless it sets a font of its own. The root font size and line height apply throughout the document.
+
+```html
+<style>
+  :root { font-family: serif }
+  body { font-family: sans-serif }
+  section { font-family: monospace }
+  p { width: 10rch }
+  p + p { width: 10ch }
+</style>
+<h1>Order 17</h1>
+<section>
+  <p>0123456789</p>
+  <p>0123456789</p>
+</section>
+```
+
+The heading inherits Helvetica from `body`. Both paragraphs inherit Courier from `section`. At 16 pixels the first paragraph is 80 pixels wide, ten digits in the root font, Times-Roman. Only eight Courier digits fit on its first line. The second paragraph is 96 pixels wide and fits all ten Courier digits.
+
+For `ch`, `ex` and `cap`, Galley uses the font of the block that declares the length. For example, at 20 pixels a Times-Roman section with `text-indent: 2ch` passes a 20-pixel indent to a Courier paragraph. Setting `text-indent: 2ch` directly on that paragraph gives it a 24-pixel indent. A percentage indent always uses the paragraph's own width. Inherited [letter and word spacing](/reference/html/#letter-and-word-spacing) also keeps the length calculated in the parent's font.
 
 ## Root font size
 
@@ -883,7 +907,7 @@ Changing `size` leaves any explicit `width` or `height` in effect. Setting eithe
 
 The final sheet width and height, including margins, borders and padding, must each be at least 4 CSS pixels and at most 19,200. Galley checks these limits even if the text would fit on a smaller sheet.
 
-The printable area can be smaller than 4 pixels in either dimension if it fits one line and the font's narrowest character. For example, with a 1-pixel root font, `@page { width: 2px; height: 2px; margin: 1px }` gives a sheet measuring 4 by 4 pixels. The printable area measures 2 by 2 pixels.
+The printable area can be smaller than 4 pixels in either dimension if it fits one line and the root font's narrowest character. For example, with a 1-pixel root font, `@page { width: 2px; height: 2px; margin: 1px }` gives a sheet measuring 4 by 4 pixels. The printable area measures 2 by 2 pixels.
 
 The following example combines percentage margins with a percentage width and viewport units.
 
@@ -1063,7 +1087,7 @@ In a document with printed page numbers, a sheet without `counter(page)` gets an
 
 ## Alignment and overflow
 
-Galley formats the counters on each sheet before measuring the labels in the document [font](/reference/php/#font) at the [root font size](/reference/html/#root-font-size). Each visible label needs one full [line height](/reference/html/#root-line-height), or 20 pixels with the default settings.
+Galley formats the counters on each sheet before measuring the labels in the [root font](/reference/html/#root-font-family) at the [root font size](/reference/html/#root-font-size). Each visible label needs one full [line height](/reference/html/#root-line-height), or 20 pixels with the default settings.
 
 Each corner box has the width of its side margin and the height of its top or bottom margin. For example, with `margin: 24px 36px`, each corner measures 36 by 24 pixels.
 
@@ -1192,7 +1216,7 @@ For example, this paragraph fills a 120-pixel parent. Each side takes 10 pixels 
 </div>
 ```
 
-The content, margins, borders and padding must fit within the parent's content width. Even an empty block needs enough content width for the font's narrowest character. At the default size, the minimum is 10 pixels for Courier, 3 pixels for Times-Roman and 4 pixels for Helvetica. Each character in the text must also fit on a line by itself. A `W` in 16-pixel Times-Roman needs at least 16 pixels.
+The content, margins, borders and padding must fit within the parent's content width. Even an empty block needs enough content width for its own font's narrowest character. At the default size, the minimum is 10 pixels for Courier, 3 pixels for Times-Roman and 4 pixels for Helvetica. Each character in the text must also fit on a line by itself. A `W` in 16-pixel Times-Roman needs at least 16 pixels.
 
 A fixed-height block must fit on one sheet with its padding and borders. With `border-box`, a height smaller than the combined vertical padding and borders leaves zero content height. The padding and borders keep their full size. Galley rejects content that exceeds the fixed height or forces a page break between rows of the block.
 

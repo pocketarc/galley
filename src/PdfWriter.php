@@ -34,7 +34,7 @@ final class PdfWriter
         $objects = [
             1 => '',
             2 => '',
-            3 => "<< /Type /Font /Subtype /Type1 /BaseFont /{$font->value} /Encoding /WinAnsiEncoding >>",
+            3 => '',
             4 => '<< /Type /StructTreeRoot /K 5 0 R /ParentTree 6 0 R >>',
             5 => '',
             6 => '',
@@ -55,7 +55,10 @@ final class PdfWriter
         $paragraphIds = [];
         $parts = [];
         $needsPageNumbers = $flow->needsPageNumbers();
-        $caseMapping = false;
+        // Each font has an odd resource number. The next number is reserved for the same font
+        // with a case mapping that restores the original text on extraction.
+        $fontIds = [$font->value => 1];
+        $mapped = [];
         $pageNames = [];
         foreach ($pages as [$paper, $page, $pageName]) {
             $pageIndex = count($kids);
@@ -121,8 +124,11 @@ final class PdfWriter
                         $top = ($paper->heightPx - $line->baselinePx + $baseline) * self::POINTS_PER_PX;
                         $bookmarks->add($id, $bookmark, $pageId, $top, $line);
                     }
-                    $caseMapping = $caseMapping || $line->original !== null;
-                    $stream .= self::drawLine($line, $paper);
+                    $fontId = $fontIds[$line->font->value] ??= 2 * count($fontIds) + 1;
+                    if ($line->original !== null) {
+                        $mapped[$fontId] = true;
+                    }
+                    $stream .= self::drawLine($line, $paper, $fontId);
                 }
                 $stream .= "ET\nEMC\n";
             }
@@ -167,16 +173,7 @@ final class PdfWriter
         }
         unset($pageNames);
 
-        // Both font resources draw the same glyphs. F2 maps each letter
-        // to the opposite case for text extraction.
-        $fonts = '/F1 3 0 R';
-        if ($caseMapping) {
-            $objects[] = self::contentStream(self::caseMap());
-            $mapId = count($objects);
-            $objects[] = "<< /Type /Font /Subtype /Type1 /BaseFont /{$font->value} /Encoding /WinAnsiEncoding"
-                ." /ToUnicode {$mapId} 0 R >>";
-            $fonts .= ' /F2 '.count($objects).' 0 R';
-        }
+        $fonts = self::fontResources($objects, $fontIds, $mapped);
         $objects[2] = '<< /Type /Pages /Count '.count($kids).' /Kids ['.implode(' ', $kids).']'
             ." /MediaBox {$mediaBox} /Resources << /Font << {$fonts} >> >> >>";
         $objects[5] = '<< /Type /StructElem /S /Document /P 4 0 R /K ['.self::documentKids($objects, $parts).'] >>';
@@ -193,6 +190,28 @@ final class PdfWriter
     private static function contentStream(string $stream): string
     {
         return '<< /Length '.strlen($stream)." >>\nstream\n{$stream}endstream";
+    }
+
+    private static function fontResources(array &$objects, array $fontIds, array $mapped): string
+    {
+        $resources = [];
+        $mapId = null;
+        foreach ($fontIds as $name => $id) {
+            $font = "<< /Type /Font /Subtype /Type1 /BaseFont /{$name} /Encoding /WinAnsiEncoding";
+            $objectId = $id === 1 ? 3 : count($objects) + 1;
+            $objects[$objectId] = $font.' >>';
+            $resources[] = "/F{$id} {$objectId} 0 R";
+            if (isset($mapped[$id])) {
+                if ($mapId === null) {
+                    $objects[] = self::contentStream(self::caseMap());
+                    $mapId = count($objects);
+                }
+                $objects[] = $font." /ToUnicode {$mapId} 0 R >>";
+                $resources[] = '/F'.($id + 1).' '.count($objects).' 0 R';
+            }
+        }
+
+        return implode(' ', $resources);
     }
 
     private static function caseMap(): string
@@ -390,10 +409,11 @@ final class PdfWriter
         );
     }
 
-    private static function drawLine(TextLine $line, Paper $paper): string
+    private static function drawLine(TextLine $line, Paper $paper, int $fontId = 1): string
     {
         $stream = sprintf(
-            '/F1 %.2F Tf 1 0 0 1 %.2F %.2F Tm ',
+            '/F%d %.2F Tf 1 0 0 1 %.2F %.2F Tm ',
+            $fontId,
             $line->fontSizePx * self::POINTS_PER_PX,
             $line->leftPx * self::POINTS_PER_PX,
             ($paper->heightPx - $line->baselinePx) * self::POINTS_PER_PX,
@@ -411,7 +431,7 @@ final class PdfWriter
         if ($line->letterSpacingPx !== 0.0) {
             $stream .= sprintf('%.6F Tc ', $line->letterSpacingPx * self::POINTS_PER_PX);
             $suffix .= "0 Tc\n".self::showText(substr($text, -1).$space,
-                $original === null ? null : substr($original, -1).$space, $line->fontSizePx);
+                $original === null ? null : substr($original, -1).$space, $line->fontSizePx, $fontId);
             $text = substr($text, 0, -1);
             $original = $original === null ? null : substr($original, 0, -1);
         } elseif ($suffix !== '') {
@@ -422,12 +442,12 @@ final class PdfWriter
                 $original .= $space;
             }
         }
-        $stream .= self::showText($text, $original, $line->fontSizePx).$suffix;
+        $stream .= self::showText($text, $original, $line->fontSizePx, $fontId).$suffix;
 
         return $line->color === Color::BLACK ? $stream : self::fillColor($line->color).$stream."0 g\n";
     }
 
-    private static function showText(string $text, ?string $original, int $fontSizePx): string
+    private static function showText(string $text, ?string $original, int $fontSizePx, int $fontId): string
     {
         $stream = '';
         $offset = 0;
@@ -437,7 +457,7 @@ final class PdfWriter
             if ($original !== null && $offset < $end) {
                 $changed = $original[$offset] !== $text[$offset];
                 if ($changed !== $mapped) {
-                    $stream .= sprintf('/F%d %.2F Tf ', $changed ? 2 : 1, $fontSizePx * self::POINTS_PER_PX);
+                    $stream .= sprintf('/F%d %.2F Tf ', $changed ? $fontId + 1 : $fontId, $fontSizePx * self::POINTS_PER_PX);
                     $mapped = $changed;
                 }
                 for ($i = $offset + 1; $i < $end; ++$i) {
@@ -451,7 +471,7 @@ final class PdfWriter
             $offset = $end;
         } while ($offset < strlen($text));
         if ($mapped) {
-            $stream .= sprintf("/F1 %.2F Tf\n", $fontSizePx * self::POINTS_PER_PX);
+            $stream .= sprintf("/F%d %.2F Tf\n", $fontId, $fontSizePx * self::POINTS_PER_PX);
         }
 
         return $stream;
