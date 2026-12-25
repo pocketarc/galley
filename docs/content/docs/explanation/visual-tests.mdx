@@ -54,6 +54,8 @@ sources:
   - proof/fixtures/helvetica/widths-ref.html
   - proof/fixtures/inline-color-print.html
   - proof/fixtures/inline-color-ref.html
+  - proof/fixtures/inline-fonts-print.html
+  - proof/fixtures/inline-fonts-ref.html
   - proof/fixtures/justify-print.html
   - proof/fixtures/justify-ref.html
   - proof/fixtures/justify-characters-print.html
@@ -497,6 +499,7 @@ sources:
   - tests/HiddenAttributeTest.php
   - tests/HslColorTest.php
   - tests/InlineColorTest.php
+  - tests/InlineFontTest.php
   - tests/InlineLanguageTest.php
   - tests/JustificationTest.php
   - tests/LanguageSelectorTest.php
@@ -833,6 +836,12 @@ In `inline-color-print.html`, the heading prints `INV-` in navy, `2026-012345-` 
 
 The reference puts each part in a separate [top margin box](/reference/html/#margin-boxes). The outer labels each take 48 pixels and the middle one takes 144. A gap at either color change would shift the text in the heading alone. PHPUnit checks that the heading still has one PDF tag and that its bookmark keeps the original lowercase text.
 
+## How three fonts fill a line
+
+The first line in `inline-fonts-print.html` fits exactly in 140 pixels. At 20 pixels, the four digits in Times Bold take 40 pixels, `CASE-` in Courier Oblique takes 60 and the four digits in Times Italic take 40. The next ten digits wrap together onto a second line in Times Bold Italic.
+
+The reference puts the first three strings in separate [margin boxes](/reference/html/#margin-boxes) and the last ten digits in a paragraph below them. This places every string independently of the [inline font changes](/reference/html/#inline-fonts) in the test. `InlineFontTest.php` also checks the PDF font names and verifies that only the font used for the capitalized letters needs a Unicode map for copying.
+
 ## Why the order summary fits exactly
 
 In `box-sizing-print.html`, two paragraphs share a printable area 300 pixels wide and 90 pixels high. Both use [`box-sizing: border-box`](/reference/html/#box-sizing) with a five-pixel border and ten pixels of padding on the left and right. The first paragraph takes half the width. Its 150 pixels leave 120 for text, exactly enough for the ten characters in `Order 1042` at 12 pixels each. The second takes the full width, leaving 270 pixels for the right-aligned total.
@@ -985,7 +994,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 167 comparisons. In 99 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, seven [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 168 comparisons. In 99 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, seven [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

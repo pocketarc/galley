@@ -6,6 +6,7 @@ namespace PocketArc\Galley\Html;
 
 use InvalidArgumentException;
 use PocketArc\Galley\Css\TextTransform;
+use PocketArc\Galley\Font;
 
 final readonly class TextRun
 {
@@ -14,6 +15,7 @@ final readonly class TextRun
         private TextTransform $transform,
         public string $color,
         public ?Language $language = null,
+        public ?Font $font = null,
     ) {}
 
     public function display(string $before, ?string $language): string

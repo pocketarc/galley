@@ -25,13 +25,21 @@ final readonly class LineBreaker
         private int $wordSpacingPx = 0,
         private int $letterSpacingPx = 0,
         private bool $anywhere = false,
+        private array $fonts = [],
     ) {
         $normalHeight = Length::normalLineHeight($sizePx);
         // Widths are in thousandths of a CSS pixel so adding gaps requires no rounding of glyph widths.
         $this->widths = GlyphWidths::table($font);
         $minimum = GlyphWidths::minimum($font);
+        $space = GlyphWidths::advance($font, ' ');
+        // A narrower cover font can fit more text, so the estimate must
+        // account for every possible break on the next sheet.
+        foreach ($fonts as $face) {
+            $minimum = min($minimum, GlyphWidths::minimum($face));
+            $space = min($space, GlyphWidths::advance($face, ' '));
+        }
         $this->minimumAdvance = $sizePx * $minimum + 1000 * $letterSpacingPx;
-        $this->spaceAdvance = $sizePx * GlyphWidths::advance($font, ' ') + 1000 * ($wordSpacingPx + $letterSpacingPx);
+        $this->spaceAdvance = $sizePx * $space + 1000 * ($wordSpacingPx + $letterSpacingPx);
         if ($this->minimumAdvance <= 0) {
             throw new InvalidArgumentException('Increase the letter spacing so every printable character in the font has a positive advance.');
         }
@@ -54,14 +62,16 @@ final readonly class LineBreaker
         // so widths are in thousandths of a pixel.
         $trailing = $this->letterSpacingPx * 1000;
         $limit = $maxAdvance + $trailing;
-        if ($this->widths === null && $this->wordSpacingPx === 0) {
+        if ($this->widths === null && $this->fonts === [] && $this->wordSpacingPx === 0) {
             $length = strlen($text);
 
             return $length > intdiv($limit, $this->minimumAdvance) ? null : $length * $this->minimumAdvance - $trailing;
         }
         $width = 0;
+        $font = $this->font;
         for ($i = 0; $i < strlen($text); ++$i) {
-            $width += $this->advance($text[$i]);
+            $font = $this->fonts[$i] ?? $font;
+            $width += $this->advance($text[$i], $font);
             if ($width > $limit) {
                 return null;
             }
@@ -94,10 +104,12 @@ final readonly class LineBreaker
         return ($width + $this->letterSpacingPx) * 1000;
     }
 
-    private function advance(string $glyph): int
+    private function advance(string $glyph, Font $font): int
     {
-        return $glyph === ' ' ? $this->spaceAdvance
-            : ($this->widths[ord($glyph)] ?? GlyphWidths::COURIER) * $this->sizePx + $this->letterSpacingPx * 1000;
+        $width = $font === $this->font ? ($this->widths[ord($glyph)] ?? GlyphWidths::COURIER)
+            : GlyphWidths::advance($font, $glyph);
+
+        return $width * $this->sizePx + 1000 * ($this->letterSpacingPx + ($glyph === ' ' ? $this->wordSpacingPx : 0));
     }
 
     public function wrap(
@@ -109,7 +121,8 @@ final readonly class LineBreaker
     ): Generator {
         $limit = $this->limit($width);
         $first = $firstWidth === null ? $limit : $this->limit($firstWidth);
-        $lines = $this->widths === null && $breaks === [] && $this->wordSpacingPx === 0 && !$this->anywhere
+        $lines = $this->widths === null && $this->fonts === [] && $breaks === []
+            && $this->wordSpacingPx === 0 && !$this->anywhere
             ? $this->courierLines($text, intdiv($first, $this->minimumAdvance), intdiv($limit, $this->minimumAdvance))
             : $this->measuredLines($text, $first, $limit, $breaks);
         $offset = 0;
@@ -129,34 +142,46 @@ final readonly class LineBreaker
         // With greedy wrapping, starting later never increases the line count.
         $limit = $this->limit($width);
         $end = strlen($text);
+        $before = [];
+        $font = $this->font;
+        foreach ($this->fonts as $at => $face) {
+            $before[$at] = $font;
+            $font = $face;
+        }
         while ($end > 0) {
             $start = $end;
+            $forward = $font;
             $free = $limit;
             // With line-break: anywhere, Galley can split a word even if the whole word would fit on the next line.
             $partial = !$this->anywhere && $end < strlen($text) && !isset($breaks[$end]);
             if ($text[$start - 1] === ' ') {
                 --$start;
+                $font = $before[$start] ?? $font;
                 $partial = false;
             }
             while ($start > 0) {
                 $glyph = $text[$start - 1];
                 if ($partial && ($glyph === ' ' || isset($breaks[$start]))) {
                     // Greedy wrapping can split only the first word on a line.
+                    // A backward scan alone can miss a split word.
                     for ($i = $end; $i < strlen($text) && $text[$i] !== ' ' && !isset($breaks[$i]); ++$i) {
-                        $free -= $this->advance($text[$i]);
+                        $forward = $this->fonts[$i] ?? $forward;
+                        $free -= $this->advance($text[$i], $forward);
                         if ($free < 0) {
                             break 2;
                         }
                     }
                     $partial = false;
                 }
-                $free -= $this->advance($glyph);
+                $free -= $this->advance($glyph, $font);
                 if ($free < 0) {
                     break;
                 }
                 --$start;
+                $font = $before[$start] ?? $font;
             }
             if (($text[$start] ?? null) === ' ') {
+                $font = $this->fonts[$start] ?? $font;
                 ++$start;
             }
             if ($start >= $end) {
@@ -192,20 +217,24 @@ final readonly class LineBreaker
     private function measuredLines(string $text, int $first, int $rest, array $breaks): Generator
     {
         $start = 0;
+        $font = $this->font;
         do {
             $limit = $start === 0 ? $first : $rest;
             $used = 0;
             $break = null;
             $beforeBreak = 0;
+            $breakFont = $font;
             for ($end = $start; $end < strlen($text); ++$end) {
+                $font = $this->fonts[$end] ?? $font;
                 // Even with line-break: anywhere, Galley must trim a collapsed space at the end of a line.
                 if ($end > $start && ($this->anywhere
                     ? $text[$end - 1] !== ' '
                     : $text[$end] === ' ' || isset($breaks[$end]))) {
                     $break = $end;
                     $beforeBreak = $used;
+                    $breakFont = $font;
                 }
-                $advance = $this->advance($text[$end]);
+                $advance = $this->advance($text[$end], $font);
                 if ($used + $advance > $limit) {
                     if ($end === $start) {
                         throw new InvalidArgumentException('The next glyph is wider than the block.');
@@ -213,6 +242,7 @@ final readonly class LineBreaker
                     if ($break !== null) {
                         $end = $break;
                         $used = $beforeBreak;
+                        $font = $breakFont;
                     }
                     break;
                 }
