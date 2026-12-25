@@ -208,7 +208,7 @@ The `white-space` shorthand also accepts `collapse` or `preserve-breaks`, alone 
 
 ### Letter case
 
-`text-transform` takes one case-insensitive keyword. It applies to `html`, `body`, [content blocks](/reference/html/#content-blocks) and `span`. Children inherit the value. Both `br` and `wbr` accept the property but have no letters to transform.
+`text-transform` takes one case-insensitive keyword. It applies to `html`, `body`, [content blocks](/reference/html/#content-blocks), `span`, `@page` and [margin boxes](/reference/html/#margin-boxes). Children inherit the value. Both `br` and `wbr` accept the property but have no letters to transform.
 
 | Value | Displayed text for `red ID` |
 | --- | --- |
@@ -221,7 +221,9 @@ The `white-space` shorthand also accepts `collapse` or `preserve-breaks`, alone 
 
 When the [block language](/reference/html/#block-languages) is Dutch (`nl`), `capitalize` changes an initial `ij` to `IJ`. For Turkish (`tr`) and Azerbaijani (`az`), Galley rejects a case change that would require a dotted capital I or a dotless small i. Both characters fall outside [printable ASCII](/reference/html/#text).
 
-Galley measures the displayed letters when it wraps and aligns a line. The PDF records the original case for readers that use its Unicode mapping to copy or search the text. For example, `<p style="text-transform: uppercase">Order <span style="text-transform: none">id</span></p>` prints as `ORDER id` and copies as `Order id`. The title and page margin labels keep their own case.
+Galley measures the displayed letters when it wraps and aligns a line. The PDF records the original case for readers that use its Unicode mapping to copy or search the text. For example, `<p style="text-transform: uppercase">Order <span style="text-transform: none">id</span></p>` prints as `ORDER id` and copies as `Order id`. The document title keeps its original case.
+
+`@page` inherits `text-transform` from `html`. Each margin box inherits it from its page. Set `text-transform: none` on a box to keep the case of its strings and counters. Galley uses the language of `html` for margin labels, even when `body` sets a different language.
 
 ## Elements and attributes
 
@@ -1133,6 +1135,7 @@ Each box accepts only these properties.
 | [`font-weight`](/reference/html/#font-weight) | A number from 1 to 1000, `normal`, `bold`, `bolder` or `lighter` | Page weight |
 | [`line-height`](/reference/html/#font-size-and-line-height-in-page-margins) | `normal`, positive number, length or percentage | Inherited from the page |
 | [`text-align`](/reference/html/#text-alignment) | `left`, `start`, `center`, `right` or `end` within the box | See the table above |
+| [`text-transform`](/reference/html/#letter-case) | `none`, `uppercase`, `lowercase` or `capitalize` | Inherited from the page |
 | `vertical-align` | `top`, `middle` or `bottom` within the box | See the table above |
 
 Each margin box has its own alignment. For example, `@top-right` defaults to `right` even when `html` or `body` centers the text. Setting `text-align: start` inside `@top-right` puts the label at the left edge of that box.
@@ -1140,6 +1143,8 @@ Each margin box has its own alignment. For example, `@top-right` defaults to `ri
 The page and `body` inherit their text colors independently from `html`. A `color` declaration in `@page` sets the default for all margin labels on matching sheets. A declaration inside a margin box affects only that box. With `color: currentColor`, the page uses the color of `html` and a box uses the page color.
 
 Galley joins the parts of `content` without adding spaces. Strings accept single or double quotes and CSS escapes for printable ASCII and whitespace. Galley collapses runs of whitespace to one space and trims the result. In a CSS string, `"&amp;"` prints the five literal characters.
+
+Galley applies [letter case](/reference/html/#letter-case) to the complete label. With `content: "book" "shop"` and `text-transform: capitalize`, the label reads `Bookshop`. Each box starts a new word.
 
 Galley omits the box if no `content` declaration applies or the winning value is `none` or `normal`. An empty or whitespace-only string still creates a box, but the text takes up no width or height. Font, color and alignment [cascade separately](/reference/html/#page-selectors), so a named rule can change a label and keep its font, color and alignment.
 
@@ -1198,11 +1203,13 @@ Galley uses `counter(page)` in the sheet's margin boxes to set the page label fo
 
 Only the running number contributes to the label. If a sheet uses more than one style for that number, Galley uses decimal. Aliases such as `upper-alpha` and `upper-latin` count as one style.
 
+The viewer label follows the counter style before [case changes](/reference/html/#letter-case). For example, `@page { @bottom-right { content: "Page " counter(page, lower-roman); text-transform: uppercase } }` prints `PAGE IV` on the fourth sheet. Its PDF page label is `iv`.
+
 In a document with printed page numbers, a sheet without `counter(page)` gets an empty label. A cover with `content: none` and a sheet showing only `counter(pages)` both follow this rule. When no sheet prints the running number, or every sheet already uses its ordinary decimal position, Galley omits the PDF's `/PageLabels` entry. Some viewers always show sheet positions.
 
 ## Alignment and overflow
 
-Galley formats the counters on each sheet before measuring each label in its [margin box’s font](/reference/html/#page-fonts). Each visible label needs one full [line height](/reference/html/#font-size-and-line-height-in-page-margins), or 20 pixels with the default settings.
+Galley formats the counters and applies `text-transform` on each sheet before measuring each label in its [margin box’s font](/reference/html/#page-fonts). Each visible label needs one full [line height](/reference/html/#font-size-and-line-height-in-page-margins), or 20 pixels with the default settings.
 
 Each corner box has the width of its side margin and the height of its top or bottom margin. For example, with `margin: 24px 36px`, each corner measures 36 by 24 pixels.
 

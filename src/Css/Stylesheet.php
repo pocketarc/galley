@@ -42,6 +42,7 @@ final class Stylesheet
     public readonly TextAlignment $rootAlignment;
     public private(set) bool $needsPageNumbers = false;
     private readonly ComputedFont $rootFont;
+    private readonly TextTransform $rootTransform;
     private array $pageRules = [];
     // Sheets with the same size and margins can have different backgrounds and margin labels.
     private array $pageStyles = [];
@@ -78,6 +79,7 @@ final class Stylesheet
         $this->fontSizePx = $this->rootFont->sizePx;
         $this->lineHeightPx = $this->rootFont->lineHeightPx;
         $this->rootColor = Color::resolve($style['color'][1] ?? null, Color::BLACK);
+        $this->rootTransform = $style['text-transform'][1] ?? TextTransform::None;
         // On the root element, match-parent means start for both
         // text-align-all and text-align-last.
         $this->rootAlignment = new TextAlignment(
@@ -314,6 +316,7 @@ final class Stylesheet
     {
         [, , $rules, $font] = $this->pageStyle($name, $index);
         $pageColor = $this->pageColor($rules);
+        $transform = $rules['text-transform'][1] ?? $this->rootTransform;
         $boxes = [];
         foreach (self::MARGIN_BOXES as $box => [$horizontal, $vertical]) {
             $prefix = '@'.$box.'.';
@@ -328,6 +331,7 @@ final class Stylesheet
                 'line-height' => $boxFont->lineHeightPx,
                 'content' => $content,
                 'text-align' => $rules[$prefix.'text-align'][1] ?? $horizontal,
+                'text-transform' => $rules[$prefix.'text-transform'][1] ?? $transform,
                 'vertical-align' => $rules[$prefix.'vertical-align'][1] ?? $vertical,
                 'color' => Color::resolve($rules[$prefix.'color'][1] ?? null, $pageColor),
             ];

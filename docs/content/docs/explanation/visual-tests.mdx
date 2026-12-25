@@ -71,6 +71,8 @@ sources:
   - proof/fixtures/page-fonts-ref.html
   - proof/fixtures/page-font-size-print.html
   - proof/fixtures/page-font-size-ref.html
+  - proof/fixtures/page-text-transform-print.html
+  - proof/fixtures/page-text-transform-ref.html
   - proof/fixtures/page-numbering-print.html
   - proof/fixtures/page-numbering-ref.html
   - proof/fixtures/pagination-print.html
@@ -704,7 +706,11 @@ In `text-transform-print.html`, the first line inherits [`text-transform: upperc
 
 The reference spells out `ORDER id`, `Bookshop Sale` and `total`. Proof can detect a misplaced capital, but a pixel comparison would still pass if a reader copied `ORDER` instead of the original `order`.
 
-Galley uses a second PDF font resource for letters that changed case. Both resources draw the same glyphs. The second has a `ToUnicode` map that turns each displayed letter back into the original letter for extraction. `TextTransformTest.php` checks the map and the font in use for each part of the line. It repeats the checks with Courier and Times-Roman.
+Galley uses a second PDF font resource for letters that changed case. Both resources draw the same glyphs. The second has a `ToUnicode` map that turns each displayed letter back into the original letter for extraction. `TextTransformTest.php` checks the map and the font in use for each part of the line. It repeats the checks with all twelve [fonts](/reference/php/#font).
+
+In `page-text-transform-print.html`, the first sheet inherits `uppercase` from `html`. The second uses `lowercase` from `@page :left`. The headings read `ORDERS` and `orders`. The word `Paid` keeps its capital P on both sheets because its margin box sets `text-transform: none`.
+
+The footers read `PAGE I OF II` and `page ii of ii`. The reference spells out both labels in Helvetica. If Galley measured the first footer in lowercase, the wider capitals would extend past the right margin. PHPUnit also checks that the [viewer labels](/reference/html/#pdf-page-labels) use lowercase Roman numerals on both sheets.
 
 PHPUnit also checks 38 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing) and compares the displayed text with the six expected strings in [`text-transform-capitalize-036.html`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-transform/text-transform-capitalize-036.html). In the last example, a span surrounds just the middle letter of `abc`. Capitalizing the span leaves the `b` lowercase because the word started outside it.
 
@@ -904,7 +910,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 153 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 154 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

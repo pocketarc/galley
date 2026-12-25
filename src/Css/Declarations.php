@@ -60,6 +60,9 @@ final class Declarations
                 if ($page && $properties !== []) {
                     continue;
                 }
+            } elseif ($name === 'text-transform') {
+                $transform = TextTransform::tryFrom($value);
+                $properties = $transform === null ? [] : [$name => $transform];
             } elseif ($name === 'font-family' || $name === 'font-style' || $name === 'font-weight'
                 || $name === 'line-height' || ($page && $name === 'font-size')) {
                 $property = self::fontProperty($name, $value, $strings);
@@ -188,6 +191,7 @@ final class Declarations
                 $value = match ($name) {
                     'color' => Color::parse($value),
                     'text-align' => TextAlign::position($value),
+                    'text-transform' => TextTransform::tryFrom($value),
                     'vertical-align' => in_array($value, ['top', 'middle', 'bottom'], true) ? $value : null,
                     default => self::fontProperty($name, $value, $strings),
                 };
@@ -329,11 +333,6 @@ final class Declarations
         }
         if ($name === 'bookmark-state') {
             return in_array($value, ['open', 'closed'], true) ? [$name => $value] : [];
-        }
-        if ($name === 'text-transform') {
-            $transform = TextTransform::tryFrom($value);
-
-            return $transform === null ? [] : [$name => $transform];
         }
         if ($name === 'line-break') {
             return match ($value) {

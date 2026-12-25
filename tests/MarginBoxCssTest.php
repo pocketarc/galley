@@ -635,11 +635,12 @@ final class MarginBoxCssTest extends TestCase
             $box = $boxes[$position];
             self::assertIsArray($box);
             self::assertEqualsCanonicalizing([
-                'font', 'font-size', 'line-height', 'content', 'text-align', 'vertical-align', 'color',
+                'font', 'font-size', 'line-height', 'content', 'text-align', 'text-transform', 'vertical-align', 'color',
             ], array_keys($box));
             self::assertSame(Font::Courier, $box['font']);
             self::assertSame(16, $box['font-size']);
             self::assertSame(20, $box['line-height']);
+            self::assertSame('none', $box['text-transform']->value);
             self::assertSame('000000', $box['color']);
             self::assertInstanceOf(MarginContent::class, $box['content']);
             self::assertSame($text, $box['content']->text(3, 12), $position);
