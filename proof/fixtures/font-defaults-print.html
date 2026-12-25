@@ -1,0 +1,22 @@
+<!doctype html>
+<link rel="match" href="font-defaults-ref.html">
+<style>
+  html { font: italic bold 20px/1.5 serif; }
+  @page {
+    font: 12px monospace;
+    size: 260px 130px;
+    margin: 1lh;
+    @top-left { content: "Archive"; font: 14px sans-serif; }
+    @bottom-right { content: "Page " counter(page); font: initial; }
+  }
+  @page :first {
+    font: inherit;
+    @top-left { font: unset; }
+  }
+  body { font: bold 20px/1.5 sans-serif; }
+  h2, p { font: italic 12px serif; }
+  h2.note { font: inherit; }
+  p { font: initial; width: 10ch; }
+</style>
+<h2 class="note">Stock code</h2>
+<p>01234567890123456789</p>

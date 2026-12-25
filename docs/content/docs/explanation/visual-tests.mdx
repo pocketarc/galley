@@ -34,6 +34,8 @@ sources:
   - proof/fixtures/filtered-siblings-ref.html
   - proof/fixtures/font-family-print.html
   - proof/fixtures/font-family-ref.html
+  - proof/fixtures/font-defaults-print.html
+  - proof/fixtures/font-defaults-ref.html
   - proof/fixtures/font-shorthand-print.html
   - proof/fixtures/font-shorthand-ref.html
   - proof/fixtures/font-size-keywords-print.html
@@ -477,6 +479,7 @@ sources:
   - tests/DocumentSelectorTest.php
   - tests/FilteredSiblingTest.php
   - tests/FirstPageTest.php
+  - tests/FontDefaultsTest.php
   - tests/FontFamilyTest.php
   - tests/FontMetricTest.php
   - tests/FontShorthandTest.php
@@ -594,6 +597,12 @@ If the paragraph kept the root's line height multiplier, the two rows of digits 
 
 The header inherits bold Helvetica from the page. The footer sets its own shorthand. Its page number prints in regular Courier.
 
+## Which font a reset restores
+
+In `font-defaults-print.html`, the first page [inherits its font](/reference/html/#font-resets-and-inheritance) from the root. The header uses `font: unset` to take the same bold italic Times face from the page. The heading inherits from the body instead, so it prints in bold Helvetica. The stock code and page number both use `font: initial`, which restores regular 16-pixel Courier.
+
+The page's line height sets the top and bottom margins to 30 pixels each. That leaves 70 pixels for the heading and code. The heading uses 30 pixels. Ten digits fit across the code block, so its two lines take the remaining 40 pixels. The reference sets the margins and line heights in pixels and inserts a line break after the tenth digit.
+
 ## How font size keywords fill a sheet
 
 In `font-size-keywords-print.html`, the body uses 20-pixel text. The [relative size](/reference/html/#font-size-keywords) `larger` gives the heading a 24-pixel font. The paragraph uses `smaller`, which gives 17 pixels after rounding. Its 20 digits wrap after the tenth digit. The footer uses the fixed size `small`, or 13 pixels.
@@ -668,7 +677,9 @@ In `line-height-units-print.html`, a 17-pixel font gives a [line height](/refere
 
 The reference fixes the sheet at 220 by 110 pixels, sets 22-pixel margins and forces a break before `Pens`. Both files use the same page counter, so a mistake in the labels could pass the comparison. `LineHeightUnitTest.php` checks the text and page number in each PDF content stream and the positions of the five lines in the layout.
 
-The PHP test also reads two Web Platform Tests as text. It takes eight pairs of `font-size` and `line-height` declarations from the [root element test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values/lh-rlh-on-root-001.html) and checks that both properties resolve `lh` and `rlh` against Galley's initial 20-pixel line height. From the [font loading test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values/lh-unit-003.html) it takes the ten lines of text and the `10lh` width, moving the 20-pixel font size to the root. The block must measure 250 pixels square in each built-in font. These checks run outside Proof and skip the JavaScript and web font download.
+PHPUnit reads all ten pairs of `font-size` and `line-height` declarations from the [root element test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values/lh-rlh-on-root-001.html). Eight pairs check that both properties resolve `lh` and `rlh` against Galley's initial 20-pixel line height. The first and last pairs use `initial` to restore a 16-pixel font and a 20-pixel line height after an earlier rule changed both.
+
+From the [font loading test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values/lh-unit-003.html) it takes the ten lines of text and the `10lh` width, moving the 20-pixel font size to the root. The block must measure 250 pixels square in each built-in font. These checks run outside Proof and skip the JavaScript and web font download.
 
 ## Why the stock list uses padding in the reference
 
@@ -958,7 +969,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 158 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 159 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

@@ -13,6 +13,9 @@ final class Declarations
         'border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width',
     ];
     public const int MEDIUM_LINE_WIDTH_PX = 3;
+    public const array FONT_LONGHANDS = [
+        'font-style', 'font-weight', 'font-size', 'line-height', 'font-family',
+    ];
 
     private const array PAPER_SIZES = [
         'letter' => ['8.5in', '11in'],
@@ -65,12 +68,8 @@ final class Declarations
             } elseif ($name === 'text-transform') {
                 $transform = TextTransform::tryFrom($value);
                 $properties = $transform === null ? [] : [$name => $transform];
-            } elseif ($name === 'font') {
-                $properties = self::fontShorthand($value, $strings);
-            } elseif ($name === 'font-family' || $name === 'font-style' || $name === 'font-weight'
-                || $name === 'line-height' || $name === 'font-size') {
-                $property = self::fontProperty($name, $value, $strings);
-                $properties = $property === null ? [] : [$name => $property];
+            } elseif (self::isFont($name)) {
+                $properties = self::fontDeclarations($name, $value, $strings);
             } elseif (!$page && $name === 'bookmark-label') {
                 $properties = self::bookmarkLabel($value, $strings);
             } elseif ($name === 'border' || str_starts_with($name, 'border-')) {
@@ -195,14 +194,10 @@ final class Declarations
     {
         $declarations = [];
         foreach (self::split($css) as [$name, $value, $important]) {
-            if ($name === 'font') {
-                foreach (self::fontShorthand(strtolower($value), $strings) as $property => $parsed) {
-                    $declarations[] = ['@'.$box.'.'.$property, $parsed, $important];
-                }
-                continue;
-            }
-            if ($name === 'content') {
-                $value = MarginContent::parse($value, $strings);
+            if (self::isFont($name)) {
+                $properties = self::fontDeclarations($name, strtolower($value), $strings);
+            } elseif ($name === 'content') {
+                $properties = [$name => MarginContent::parse($value, $strings)];
             } else {
                 $value = strtolower($value);
                 $value = match ($name) {
@@ -211,16 +206,40 @@ final class Declarations
                     'text-transform' => TextTransform::tryFrom($value),
                     'letter-spacing', 'word-spacing' => self::textSpacing($value, viewport: false),
                     'vertical-align' => in_array($value, ['top', 'middle', 'bottom'], true) ? $value : null,
-                    default => self::fontProperty($name, $value, $strings),
+                    default => null,
                 };
-                if ($value === null) {
-                    throw new InvalidArgumentException('Galley does not support this declaration in a page margin box.');
-                }
+                $properties = $value === null ? [] : [$name => $value];
             }
-            $declarations[] = ['@'.$box.'.'.$name, $value, $important];
+            if ($properties === []) {
+                throw new InvalidArgumentException('Galley does not support this declaration in a page margin box.');
+            }
+            foreach ($properties as $property => $parsed) {
+                $declarations[] = ['@'.$box.'.'.$property, $parsed, $important];
+            }
         }
 
         return $declarations;
+    }
+
+    private static function isFont(string $name): bool
+    {
+        return $name === 'font' || in_array($name, self::FONT_LONGHANDS, true);
+    }
+
+    private static function fontDeclarations(string $name, string $value, array $strings): array
+    {
+        if (in_array($value, ['initial', 'inherit', 'unset'], true)) {
+            // unset is equivalent to inherit only while every supported font
+            // longhand inherits by default.
+            return array_fill_keys($name === 'font' ? self::FONT_LONGHANDS : [$name],
+                $value === 'unset' ? 'inherit' : $value);
+        }
+        if ($name === 'font') {
+            return self::fontShorthand($value, $strings);
+        }
+        $property = self::fontProperty($name, $value, $strings);
+
+        return $property === null ? [] : [$name => $property];
     }
 
     private static function fontShorthand(string $value, array $strings): array

@@ -21,14 +21,14 @@ final class LineHeightUnitTest extends TestCase
     {
         $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-values/lh-rlh-on-root-001.html');
         self::assertIsString($html);
-        preg_match_all('/documentElement\.style="(font-size: \d+\w+; line-height: \d+\w+;)"/', $html, $matches);
-        self::assertCount(8, $matches[1]);
+        preg_match_all('/documentElement\.style="([^"]+)"/', $html, $matches);
+        self::assertCount(10, $matches[1]);
         $expected = [
-            [142, 20], [142, 20], [20, 142], [20, 142],
-            [142, 40], [142, 40], [40, 142], [40, 142],
+            [16, 20], [142, 20], [142, 20], [20, 142], [20, 142],
+            [142, 40], [142, 40], [40, 142], [40, 142], [16, 20],
         ];
         foreach ($matches[1] as $index => $style) {
-            $flow = Flow::read('<html style="'.$style.'">Text</html>', new Paper());
+            $flow = Flow::read('<html style="font:24px/2 serif;'.$style.'">Text</html>', new Paper());
             self::assertSame($expected[$index], [$flow->fontSizePx, $flow->lineHeightPx], $style);
         }
     }

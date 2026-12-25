@@ -32,6 +32,7 @@ sources:
   - tests/CharacterWidthTest.php
   - tests/CssTest.php
   - tests/FirstPageTest.php
+  - tests/FontDefaultsTest.php
   - tests/FontFamilyTest.php
   - tests/FontMetricTest.php
   - tests/FontStyleTest.php
@@ -126,6 +127,8 @@ $pdf = Pdf::html('<p>The Merchant of Venice</p>', font: Font::Helvetica);
 ```
 
 A regular face sets the initial weight to `400`. A bold face sets it to `700`. `$font->isBold(): bool` tells you which weight the face uses. `$font->withBold(bool $bold): Font` returns the requested face in the same family and style. For example, `Font::TimesBold->withBold(false)` returns `Font::TimesRoman`.
+
+The [CSS declaration `font: initial`](/reference/html/#font-resets-and-inheritance) keeps the family you pass to PHP and resets the size, style, weight and line height. For example, with `font: Font::TimesBoldItalic`, an unstyled paragraph prints in Times Bold Italic. A paragraph with `font: initial` prints in Times-Roman. A paragraph with only `font-weight: initial` prints in Times Italic.
 
 `$font->isSlanted(): bool` returns `true` for italic and oblique faces. `$font->withSlant(bool $slanted): Font` changes the style and keeps the family and weight. For example, `Font::TimesBold->withSlant(true)` returns `Font::TimesBoldItalic`. Calling `withBold(false)` on that face gives `Font::TimesItalic`.
 

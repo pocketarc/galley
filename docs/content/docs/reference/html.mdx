@@ -75,6 +75,7 @@ sources:
   - tests/DocumentSelectorTest.php
   - tests/FilteredSiblingTest.php
   - tests/FirstPageTest.php
+  - tests/FontDefaultsTest.php
   - tests/FontFamilyTest.php
   - tests/FontMetricTest.php
   - tests/FontShorthandTest.php
@@ -640,7 +641,7 @@ In a parent 120 pixels wide on that first sheet, `width: 50%` gives 60 pixels an
 
 ## Font shorthand
 
-Use `font` on `html`, `body`, [content blocks](/reference/html/#content-blocks), `@page` and [margin boxes](/reference/html/#margin-boxes). The [size](/reference/html/#block-font-size-and-line-height) and [family list](/reference/html/#root-font-family) are required.
+Use `font` on `html`, `body`, [content blocks](/reference/html/#content-blocks), `@page` and [margin boxes](/reference/html/#margin-boxes). Include the [size](/reference/html/#block-font-size-and-line-height) and [family list](/reference/html/#root-font-family) unless you use a single [reset or inheritance keyword](/reference/html/#font-resets-and-inheritance).
 
 ```css
 body { font: italic 16px/1.5 serif }
@@ -657,6 +658,30 @@ The body uses 16-pixel Times Italic on 24-pixel lines. The heading uses 24-pixel
 Each property takes part in the cascade separately. For example, `font-weight: bold; font: 16px serif` resets the weight to `normal`. Reversing the declarations keeps the bold weight. Adding `!important` to `font` makes all five properties important, including the ones it resets.
 
 The size can be a length, a percentage or a [font size keyword](/reference/html/#font-size-keywords). Galley rejects system fonts such as `menu`, small caps and condensed or expanded widths.
+
+## Font resets and inheritance
+
+The [CSS-wide keywords](https://www.w3.org/TR/css-cascade-5/#defaulting-keywords) `initial`, `inherit` and `unset` must stand alone. Use one with `font` to set all five properties or with a single property to change just that setting.
+
+| Property | Value with `initial` |
+| --- | --- |
+| `font-family` | The family passed to [`Pdf::html()`](/reference/php/#font), by default Courier |
+| `font-style` | `normal` (upright) |
+| `font-weight` | `normal` (400) |
+| `font-size` | `medium` (16 pixels) |
+| `line-height` | `normal` at the element's own font size |
+
+`inherit` takes the parent's computed value. All five properties inherit by default, so `unset` has the same effect. A page inherits from `html` and a margin box inherits from its page. On `html` itself, both keywords use the initial values in the table.
+
+```css
+body { font: italic bold 20px/1.5 serif }
+h2 { font: 24px sans-serif }
+h2.note { font: inherit; font-weight: initial }
+```
+
+The `note` heading prints in 20-pixel Times Italic on 30-pixel lines. The first declaration restores the body's font and the second drops the bold weight. With `font: initial` instead of both declarations, the heading would use the caller's family at 16 pixels, upright and regular, on 20-pixel lines.
+
+Galley rejects mixed values such as `font: inherit 16px serif` and `font: 16px/initial serif`. It also rejects `revert` and `revert-layer`.
 
 ## Root font family
 
@@ -679,7 +704,7 @@ Galley reads the list from left to right. It skips unavailable families and uses
 
 Names ignore ASCII case. A name can be a quoted string or a sequence of unescaped ASCII identifiers. Galley joins identifiers with one space. To include a comma or preserve repeated spaces, quote the name. Leave generic families unquoted. For example, `"serif", Helvetica` selects Helvetica because no built-in family has the literal name `serif`.
 
-Every entry must be valid, even after a match. Galley rejects empty entries, lists with no available family and unquoted CSS-wide keywords such as `inherit`. It also rejects `font-family` on inline elements.
+Every entry must be valid, even after a match. Galley rejects empty entries and lists with no available family. An unquoted CSS-wide keyword cannot appear in a family list. For example, `font-family: inherit` works alone, but `font-family: inherit, serif` fails. Galley also rejects `font-family` on inline elements.
 
 The initial font controls media queries and the root element's own `font-size`. For example, with Courier as the initial font, `:root { font-family: serif; font-size: 2.5ch; line-height: 2ch }` sets the font size to 24 pixels. The line height then uses two 12-pixel digits in Times-Roman, giving a 24-pixel line. At that size a `10ch` column measures 120 pixels.
 
@@ -1197,7 +1222,7 @@ The first word in the name identifies the margin. For example, `@top-left` sits 
 | `@top-left-corner`, `@bottom-left-corner` | `right` | `middle` |
 | `@top-right-corner`, `@bottom-right-corner` | `left` | `middle` |
 
-Each box accepts only these properties.
+Each box accepts only the properties in this table. The `font` shorthand and its five longhands also accept [`initial`, `inherit` and `unset`](/reference/html/#font-resets-and-inheritance).
 
 | Property | Values | Default |
 | --- | --- | --- |
