@@ -34,21 +34,26 @@ final class Length
         private readonly string $unit,
     ) {}
 
-    public static function parse(string $value, bool $percentage = false, bool $viewport = false): ?self
-    {
+    public static function parse(
+        string $value,
+        bool $percentage = false,
+        bool $viewport = false,
+        bool $unitless = false,
+    ): ?self {
         if ($value === '0') {
             return new self(0, '', 'px');
         }
-        if (!preg_match('/\A(\d+|\d*\.\d+)([a-z]+|%)\z/i', $value, $parts)) {
+        if (!preg_match('/\A(\d+|\d*\.\d+)([a-z]+|%)?\z/i', $value, $parts)) {
             return null;
         }
 
-        $unit = strtolower($parts[2]);
+        $unit = strtolower($parts[2] ?? '');
         $absolute = isset(self::PIXELS_PER_UNIT[$unit]);
         $unit = match (true) {
             $absolute, in_array($unit, [
                 'em', 'rem', 'lh', 'rlh', 'ch', 'rch', 'ex', 'rex', 'cap', 'rcap', 'ic', 'ric',
             ], true) => $unit,
+            $unitless && $unit === '' => 'number',
             $percentage && $unit === '%' => '%',
             $viewport => self::viewportUnit($unit),
             default => null,
@@ -82,9 +87,14 @@ final class Length
         return $this->whole === 0 && $this->fraction === '';
     }
 
-    public function usesFontFace(): bool
+    public function isNumber(): bool
     {
-        return !$this->isZero() && in_array($this->unit, ['ch', 'ex', 'cap'], true);
+        return $this->unit === 'number';
+    }
+
+    public function usesPageFont(): bool
+    {
+        return !$this->isZero() && in_array($this->unit, ['em', 'ic', 'ch', 'ex', 'cap', 'lh'], true);
     }
 
     public function isPercentage(): bool
@@ -125,13 +135,18 @@ final class Length
         ?int $lineHeightPx = null,
         Font $font = Font::Courier,
         ?Font $rootFont = null,
+        ?int $rootFontSizePx = null,
+        ?int $rootLineHeightPx = null,
     ): int {
-        if ($rootFont !== null && in_array($this->unit, ['rch', 'rex', 'rcap'], true)) {
-            $font = $rootFont;
+        if (in_array($this->unit, ['rem', 'ric', 'rch', 'rex', 'rcap'], true)) {
+            $font = $rootFont ?? $font;
+            $fontSizePx = $rootFontSizePx ?? $fontSizePx;
+        } elseif ($this->unit === 'rlh') {
+            $lineHeightPx = $rootLineHeightPx ?? $lineHeightPx;
         }
         [$basis, $divisor] = match ($this->unit) {
             // The built-in fonts lack a glyph for U+6C34, so the CSS fallback for the ideographic advance is 1em.
-            'em', 'rem', 'ic', 'ric' => [$fontSizePx, 1],
+            'number', 'em', 'rem', 'ic', 'ric' => [$fontSizePx, 1],
             'lh', 'rlh' => [$lineHeightPx ?? self::normalLineHeight($fontSizePx), 1],
             'ch', 'rch' => [self::scaledMetric(GlyphWidths::advance($font, '0'), $fontSizePx), 1000],
             'ex', 'rex' => [self::scaledMetric($font->xHeight(), $fontSizePx), 1000],

@@ -163,7 +163,7 @@ final class PdfWriter
             $labels->add($index, $number, $boxes);
             $stream = $objects[$contentId];
             if ($boxes !== []) {
-                $margins ??= new MarginLayout($flow->fontSizePx, $flow->lineHeightPx);
+                $margins ??= new MarginLayout();
                 foreach ($margins->lines($paper, $boxes, $number, count($papers)) as $line) {
                     // Page labels can be the only place a font appears.
                     $fontId = $fontIds[$line->font->value] ??= 2 * count($fontIds) + 1;

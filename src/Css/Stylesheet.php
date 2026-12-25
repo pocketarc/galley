@@ -41,6 +41,7 @@ final class Stylesheet
     public readonly string $rootColor;
     public readonly TextAlignment $rootAlignment;
     public private(set) bool $needsPageNumbers = false;
+    private readonly ComputedFont $rootFont;
     private array $pageRules = [];
     // Sheets with the same size and margins can have different backgrounds and margin labels.
     private array $pageStyles = [];
@@ -72,16 +73,10 @@ final class Stylesheet
         $style = $root === null ? [] : ($this->styles[$root] ?? []);
         // Galley resolves lengths in media queries and in the root element's font-size against the initial font.
         // Other lengths use the element's font face after the cascade.
-        [$this->font, $weight] = self::resolveFont($style, $font, $font->isBold() ? '700' : '400');
-        $this->fontSizePx = $style['font-size'][1] ?? Length::INITIAL_FONT_SIZE;
-        // Because the root has no parent, lh and rlh in its line-height use the initial line height.
-        $height = $style['line-height'][1] ?? null;
-        $this->lineHeightPx = $height?->resolve(
-            $this->fontSizePx,
-            percentOf: $this->fontSizePx,
-            lineHeightPx: Length::normalLineHeight(Length::INITIAL_FONT_SIZE),
-            font: $this->font,
-        ) ?? Length::normalLineHeight($this->fontSizePx);
+        $this->rootFont = ComputedFont::root($style, $font);
+        $this->font = $this->rootFont->face;
+        $this->fontSizePx = $this->rootFont->sizePx;
+        $this->lineHeightPx = $this->rootFont->lineHeightPx;
         $this->rootColor = Color::resolve($style['color'][1] ?? null, Color::BLACK);
         // On the root element, match-parent means start for both
         // text-align-all and text-align-last.
@@ -94,7 +89,7 @@ final class Stylesheet
             $style['letter-spacing'][1] ?? [],
             $style['line-break'][1] ?? false,
             $this->font,
-            weight: $weight,
+            weight: $this->rootFont->weight,
         );
     }
 
@@ -233,7 +228,7 @@ final class Stylesheet
     {
         foreach ($this->pageRules as $rules) {
             if (isset($rules[$kind]) && array_any(array_keys($rules[$kind]), fn (string $property) =>
-                $this->affectsPaper($property) || str_starts_with($property, 'font-'))) {
+                $this->affectsPaper($property) || $property === 'line-height' || str_starts_with($property, 'font-'))) {
                 return true;
             }
         }
@@ -296,18 +291,18 @@ final class Stylesheet
             $named = $named || $byName;
             $firstOnly = $firstOnly || $firstCount > 0;
             $bySide = $bySide || $sideCount > 0;
-            $usesFont = $usesFont || ($value instanceof Length && $value->usesFontFace())
-                || ($property === 'size' && is_array($value) && ($value[0]->usesFontFace() || $value[1]->usesFontFace()));
+            $usesFont = $usesFont || ($value instanceof Length && $value->usesPageFont())
+                || ($property === 'size' && is_array($value) && ($value[0]->usesPageFont() || $value[1]->usesPageFont()));
         }
 
-        [$font, $weight] = self::resolveFont($style, $this->font, $this->rootAlignment->weight);
+        $font = $this->rootFont->child($style, $this->rootFont);
         $variant = $firstOnly ? 'first' : ($bySide ? $side : 'all');
-        // Page size can depend on the page font when a winning declaration uses ch, ex or cap.
+        // The same size rule can yield different page dimensions depending on the page font and line height.
         if ($usesFont) {
-            $variant .= ':'.$font->value;
+            $variant .= ':'.$font->face->value.':'.$font->sizePx.':'.$font->lineHeightPx;
         }
 
-        return $this->pageStyles[$name][$position] = [$named ? $name : '', $variant, $style, $font, $weight];
+        return $this->pageStyles[$name][$position] = [$named ? $name : '', $variant, $style, $font];
     }
 
     private function pageColor(array $rules): string
@@ -317,7 +312,7 @@ final class Stylesheet
 
     public function marginsFor(string $name, int $index): array
     {
-        [, , $rules, $font, $weight] = $this->pageStyle($name, $index);
+        [, , $rules, $font] = $this->pageStyle($name, $index);
         $pageColor = $this->pageColor($rules);
         $boxes = [];
         foreach (self::MARGIN_BOXES as $box => [$horizontal, $vertical]) {
@@ -326,9 +321,11 @@ final class Stylesheet
             if ($content === null) {
                 continue;
             }
-            [$boxFont] = self::resolveFont($rules, $font, $weight, $prefix);
+            $boxFont = $font->child($rules, $this->rootFont, $prefix);
             $boxes[$box] = [
-                'font' => $boxFont,
+                'font' => $boxFont->face,
+                'font-size' => $boxFont->sizePx,
+                'line-height' => $boxFont->lineHeightPx,
                 'content' => $content,
                 'text-align' => $rules[$prefix.'text-align'][1] ?? $horizontal,
                 'vertical-align' => $rules[$prefix.'vertical-align'][1] ?? $vertical,
@@ -344,13 +341,12 @@ final class Stylesheet
         ];
     }
 
-    private function pixels(Font $font, ?Length $length, ?int $percentOf = null): ?int
+    private function pixels(ComputedFont $font, ?Length $length, ?int $percentOf = null): ?int
     {
-        return $length?->resolve($this->fontSizePx, $percentOf, lineHeightPx: $this->lineHeightPx,
-            font: $font, rootFont: $this->font);
+        return $length === null ? null : $font->pixels($length, $this->rootFont, $percentOf);
     }
 
-    private function pageBorderWidths(array $page, Font $font): array
+    private function pageBorderWidths(array $page, ComputedFont $font): array
     {
         $paper = $this->defaults;
         $hasDefaults = $paper->hasBorder();
@@ -371,7 +367,7 @@ final class Stylesheet
         return $widths;
     }
 
-    private function resolvePaper(array $rules, Font $font): Paper
+    private function resolvePaper(array $rules, ComputedFont $font): Paper
     {
         $page = array_map(static fn (array $entry) => $entry[1], $rules);
         $defaults = $this->defaults;
@@ -404,7 +400,7 @@ final class Stylesheet
             borderTopPx: $borderTop, borderRightPx: $borderRight, borderBottomPx: $borderBottom, borderLeftPx: $borderLeft);
     }
 
-    private function sheetLength(Font $font, ?Length $content, int $size, int $insets): int
+    private function sheetLength(ComputedFont $font, ?Length $content, int $size, int $insets): int
     {
         if ($content === null) {
             return $size;
@@ -452,16 +448,6 @@ final class Stylesheet
         return false;
     }
 
-    private static function resolveFont(array $style, Font $parent, string $parentWeight, string $prefix = ''): array
-    {
-        $weight = FontWeight::resolve($style[$prefix.'font-weight'][1] ?? null, $parentWeight);
-        $face = FontWeight::face($style[$prefix.'font-family'][1] ?? $parent, $weight);
-        $styleName = $style[$prefix.'font-style'][1] ?? null;
-        $slanted = $styleName === null ? $parent->isSlanted() : $styleName !== 'normal';
-
-        return [$face->withSlant($slanted), $weight];
-    }
-
     public function properties(
         Element $element,
         Paper $paper,
@@ -475,7 +461,7 @@ final class Stylesheet
         $weight = $parent->weight;
         $setsFont = isset($style['font-family']) || isset($style['font-weight']) || isset($style['font-style']);
         if ($setsFont && $element !== $this->document->documentElement) {
-            [$font, $weight] = self::resolveFont($style, $font, $weight);
+            [$font, $weight] = ComputedFont::resolveFace($style, $font, $weight);
         }
         $solid = ($style['border-style'][1] ?? null) === 'solid';
         foreach ($style as $name => [, $value]) {

@@ -16,6 +16,7 @@ sources:
   - src/Css/SelectorParser.php
   - src/Css/Stylesheet.php
   - src/Css/Tokenizer.php
+  - src/Css/ComputedFont.php
   - src/Css/Declarations.php
   - src/Css/FontWeight.php
   - src/Css/Color.php
@@ -104,6 +105,7 @@ sources:
   - tests/PageBorderTest.php
   - tests/PageBreakAliasTest.php
   - tests/PageFontTest.php
+  - tests/PageFontSizeTest.php
   - tests/PageGeometryTest.php
   - tests/PageNumberingTest.php
   - tests/PageOutlineTest.php
@@ -566,13 +568,15 @@ Galley accepts `12.7mm` (48 pixels) and `12pt` (16 pixels). It rejects `10mm` an
 
 The available relative units depend on where the length appears. Galley measures character widths and letter heights at the font size in the second column. Media queries and the root element's `font-size` use the [initial font](/reference/php/#font). Page dimensions and margins use the [page font](/reference/html/#page-fonts). A [block](/reference/html/#block-fonts) can use its own font for local units.
 
-| Context | Font size (`1em` and `1rem`) | `1lh` and `1rlh` | Other relative units |
+| Context | `1em` | `1lh` | Other relative units |
 | --- | --- | --- | --- |
 | Root `font-size` | 16 pixels | 20 pixels | `%` of 16 pixels |
 | Root `line-height` | Root font size | 20 pixels | `%` of the root font size |
 | Media query width or height | 16 pixels | 20 pixels | None |
-| `@page` size, border widths, outline width and outline offset | Root font size | Root line height | None |
-| `@page` margins, padding, width and height | Root font size | Root line height | `%` of the [sheet dimension](/reference/html/#page-size-and-margins) |
+| `@page` or margin box `font-size` | Parent font size | Parent line height | `%` of the parent font size |
+| `@page` or margin box `line-height` | Local font size | Parent line height | `%` of the local font size |
+| `@page` size, border widths, outline width and outline offset | Page font size | Page line height | None |
+| `@page` margins, padding, width and height | Page font size | Page line height | `%` of the [sheet dimension](/reference/html/#page-size-and-margins) |
 | Block dimensions, spacing and borders | Root font size | Root line height | [Viewport units](/reference/html/#viewport-units) use the first sheet's printable area. [Widths and their limits](/reference/html/#width-limits) and [horizontal margins and padding](/reference/html/#block-margins-and-padding) accept `%` of the parent's content width on the current sheet. |
 | [Text indentation](/reference/html/#text-indentation) | Root font size | Root line height | Viewport units use the first sheet's printable area. Percentages use the block's own content width on the current sheet. |
 | [Letter and word spacing](/reference/html/#letter-and-word-spacing) | Root font size | Root line height | Viewport units use the first sheet's printable area. |
@@ -608,7 +612,7 @@ In a media query or the root element's `font-size`, Galley uses the initial font
 
 ### Line height units
 
-`1lh` equals the element's line height. `1rlh` equals the root element's line height. Both units give the same length because Galley uses one [line height](/reference/html/#root-line-height) throughout the document.
+`1lh` equals the element's line height. `1rlh` equals the root element's line height. In the body both units use the [root line height](/reference/html/#root-line-height). In [page margins](/reference/html/#font-size-and-line-height-in-page-margins), the two can differ.
 
 With `line-height: normal` and a font size of `17px`, one line is 22 pixels high. A block with `min-height: 3lh` reserves 66 pixels and `padding-top: .5rlh` adds 11 pixels. At `20px`, the normal line height is 25 pixels, so Galley rejects `.5rlh` because it gives 12.5 pixels.
 
@@ -654,7 +658,7 @@ The initial font controls media queries and the root element's own `font-size`. 
 
 ## Block fonts
 
-`body` and every content block accept the same [family names and lists](/reference/html/#root-font-family) as `html`. Each block inherits its parent's choice unless it sets a font of its own. The root font size and line height apply throughout the document.
+`body` and every content block accept the same [family names and lists](/reference/html/#root-font-family) as `html`. Each block inherits its parent's choice unless it sets a font of its own. The root font size and line height apply to all body text.
 
 ```html
 <style>
@@ -733,13 +737,13 @@ Galley uses the built-in faces at their original slant. It rejects angles such a
 
 ## Root font size
 
-`font-size` applies only to `html`. It takes a positive length and defaults to `16px`. The rules `:root { font-size: 125% }` and `html { font-size: 1.25rem }` each set the text size to 20 pixels throughout the document. The inline style `<html style="font-size: 1.25em">` has the same effect.
+On `html`, `font-size` sets the size of all body text and the default for [page labels](/reference/html/#font-size-and-line-height-in-page-margins). It takes a positive length or percentage and defaults to `16px`. The rules `:root { font-size: 125% }` and `html { font-size: 1.25rem }` each set the root size to 20 pixels. The inline style `<html style="font-size: 1.25em">` has the same effect.
 
-Page and block declarations use the winning root font size even if they appear earlier. For example, `:root { font-size: 1lh }` uses the initial line height of 20 pixels to set the font size. With normal line spacing, `@page { margin: 1lh 2em }` gives 25-pixel top and bottom margins and 40-pixel side margins. In a media query, `1lh` still means 20 pixels and `2em` still means 32 pixels.
+Blocks and pages without a size override use the winning root font size even if they appear earlier. For example, `:root { font-size: 1lh }` uses the initial line height of 20 pixels to set the font size. With normal line spacing, `@page { margin: 1lh 2em }` gives 25-pixel top and bottom margins and 40-pixel side margins. In a media query, `1lh` still means 20 pixels and `2em` still means 32 pixels.
 
 ## Root line height
 
-`line-height` applies only to `html`, which also matches `:root`. It sets the height of each line of body text and each [page label](/reference/html/#alignment-and-overflow). It leaves character widths unchanged.
+On `html` or `:root`, `line-height` sets the height of each line of body text and the default for [page labels](/reference/html/#font-size-and-line-height-in-page-margins). It leaves character widths unchanged.
 
 The default, `normal`, is 1.25 times the root font size, rounded up to a whole pixel. You can also give a positive number, percentage or length. Numbers and percentages multiply the root font size. At the default font size of 16 pixels, `1.5`, `150%`, `1.5em` and `24px` all give a 24-pixel line.
 
@@ -1061,7 +1065,7 @@ A negative offset moves the line inward, where it can cover text. Changing the e
 
 ## Page fonts
 
-`@page` inherits the [font family](/reference/html/#root-font-family), [weight](/reference/html/#font-weight) and [style](/reference/html/#font-style) from `html`. Each [margin box](/reference/html/#margin-boxes) inherits those properties from its page. Changing one box leaves the other boxes and the body text alone. The root element sets the font size and line height throughout.
+`@page` inherits the [font family](/reference/html/#root-font-family), [weight](/reference/html/#font-weight) and [style](/reference/html/#font-style) from `html`. Each [margin box](/reference/html/#margin-boxes) inherits those properties from its page. Changing one box leaves the other boxes and the body text alone. Pages and boxes can also set their own [font size and line height](/reference/html/#font-size-and-line-height-in-page-margins).
 
 ```css
 html { font-family: serif }
@@ -1075,6 +1079,30 @@ html { font-family: serif }
 The body prints in Times-Roman, the heading in Helvetica and the page number in Helvetica-Bold. A relative weight in a margin box uses the page's numeric weight. With `@page { font-weight: 900 }`, a box set to `lighter` still prints in bold at 700.
 
 In page dimensions, margins, padding, borders and outlines, `ch`, `ex` and `cap` use the page font. The units `rch`, `rex` and `rcap` always use the root font. For example, a sheet with `size: 30ch 80px` at 16 pixels measures 240 pixels across in Times and 288 pixels in Courier. If the printable width changes after the second sheet, use an explicit page break or change the page name.
+
+### Font size and line height in page margins
+
+`@page` and each margin box accept `font-size` and `line-height`. Both inherit from the parent unless you override them. The parent of a page is the root element. The parent of a margin box is its page.
+
+```css
+html { font-size: 20px; line-height: 1.5 }
+@page {
+  font-size: 80%;
+  margin: 2lh 2rem 1lh;
+  @top-left { content: "Orders"; font-size: 150% }
+  @bottom-right { content: counter(page); font-size: 75% }
+}
+```
+
+The body has 20-pixel text on 30-pixel lines. The page uses 16-pixel text on 24-pixel lines, so the top margin is 48 pixels and the bottom margin is 24 pixels. Each side margin is 40 pixels because `rem` uses the root size. The heading uses 24-pixel text on a 36-pixel line. The page number uses 12-pixel text on an 18-pixel line.
+
+A unitless line height passes down as a multiplier. A length or percentage passes down as the computed height in pixels. For example, changing the root line height to `150%` gives both labels 30-pixel lines. Setting `line-height: normal` in a box restores the [default calculation](/reference/html/#root-line-height) for that box's font size.
+
+- In `font-size`, percentages and local font units use the parent's font. In `line-height`, percentages and character measurements use the new font.
+- In either property, `lh` uses the parent's line height. In page dimensions and margins it uses the page's own line height.
+- Root units such as `rem`, `rch` and `rlh` keep the root element's measurements.
+
+Each explicit size or line height must resolve to a positive whole number of pixels. At the default root size of 16 pixels, Galley accepts `@page { font-size: 75% }` (12 pixels) and rejects `@page { font-size: 70% }` (11.2 pixels).
 
 ## Margin boxes
 
@@ -1100,8 +1128,10 @@ Each box accepts only these properties.
 | `content` | One or more quoted strings or [counters](/reference/html/#page-counters) in any order, or the single keyword `none` or `normal` | No box |
 | `color` | One [color](/reference/html/#color) | The text color of `@page` |
 | [`font-family`](/reference/html/#root-font-family) | A list with at least one available family | Page family |
+| [`font-size`](/reference/html/#font-size-and-line-height-in-page-margins) | Positive length or percentage | Page font size |
 | [`font-style`](/reference/html/#font-style) | `normal`, `italic` or `oblique` | Page style |
 | [`font-weight`](/reference/html/#font-weight) | A number from 1 to 1000, `normal`, `bold`, `bolder` or `lighter` | Page weight |
+| [`line-height`](/reference/html/#font-size-and-line-height-in-page-margins) | `normal`, positive number, length or percentage | Inherited from the page |
 | [`text-align`](/reference/html/#text-alignment) | `left`, `start`, `center`, `right` or `end` within the box | See the table above |
 | `vertical-align` | `top`, `middle` or `bottom` within the box | See the table above |
 
@@ -1172,7 +1202,7 @@ In a document with printed page numbers, a sheet without `counter(page)` gets an
 
 ## Alignment and overflow
 
-Galley formats the counters on each sheet before measuring each label in its [margin box's font](/reference/html/#page-fonts) at the [root font size](/reference/html/#root-font-size). Each visible label needs one full [line height](/reference/html/#root-line-height), or 20 pixels with the default settings.
+Galley formats the counters on each sheet before measuring each label in its [margin box’s font](/reference/html/#page-fonts). Each visible label needs one full [line height](/reference/html/#font-size-and-line-height-in-page-margins), or 20 pixels with the default settings.
 
 Each corner box has the width of its side margin and the height of its top or bottom margin. For example, with `margin: 24px 36px`, each corner measures 36 by 24 pixels.
 
@@ -1181,7 +1211,7 @@ The top and bottom rows each span the full width between the corners. Each row h
 - Without a center box, the left and right boxes share the row in proportion to their text widths. Their combined text must fit.
 - With a center box, both sides get equal space. The required width is the center text width plus twice the wider side's text width. Galley divides the row in those proportions so the center box stays centered. Even `content: ""` in the center limits each side to half the row. With `content: none`, the two sides can use unequal widths.
 
-The boxes in each side margin share the full height between the corners. Each label must fit the width of that margin. Without a middle box, a lone label gets the full height and two visible labels split it equally. A visible middle label alone gets the full height. If either end also has a visible label, Galley divides the height into thirds to keep the middle box centered. An empty middle box limits each end to half the height.
+The boxes in each side margin share the full height between the corners. Each label must fit the width of that margin. Without a middle box, the top and bottom boxes share the height in proportion to their line heights. With a middle box, the required height is the middle line height plus twice the larger of the two end heights. The end boxes get equal shares so the middle box stays centered. An empty middle box limits each end to half the height.
 
 If a label would overflow on any sheet, `Pdf::html()` throws `InvalidArgumentException`. For example, a side margin that fits page number `9` may be too narrow for `10`. Labels never wrap or move body text onto another sheet.
 

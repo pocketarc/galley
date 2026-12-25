@@ -1,0 +1,17 @@
+<!doctype html>
+<link rel="match" href="page-font-size-ref.html">
+<style>
+  html { font-size: 20px; line-height: 1.5; }
+  @page {
+    font-size: 80%;
+    size: 18em 7rem;
+    margin: 2lh 2rem 1lh;
+    @top-left { content: "Orders"; font-size: 150%; }
+    @top-center { content: "1"; font-size: 0.5rem; }
+    @top-right { content: "Paid"; font-size: 0.75em; }
+    @bottom-right { content: "Page " counter(page); font-size: 75%; line-height: 1; vertical-align: bottom; }
+    @left-top { content: "A"; font-size: 0.5em; }
+    @left-bottom { content: "B"; }
+  }
+</style>
+<p>Order 17</p>
