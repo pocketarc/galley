@@ -121,7 +121,7 @@ final class SectionBlockTest extends TestCase
     #[TestWith(['<main><h7>Heading</h7></main>'])]
     #[TestWith(['<nav hidden><a href="home">Home</a></nav>'])]
     #[TestWith(['<style>@media screen {sectional {color:navy}}</style>'])]
-    #[TestWith(['<style>head {display:none}</style>'])]
+    #[TestWith(['<style>head {display:block}</style>'])]
     public function testUnknownTagsAndUnsupportedStylesStillFail(string $input): void
     {
         $this->expectException(InvalidArgumentException::class);

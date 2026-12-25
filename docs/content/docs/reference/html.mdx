@@ -371,7 +371,9 @@ The bookmarks panel initially shows `Orders` and `North`. Expanding `North` reve
 <div class="returns">Returns</div>
 ```
 
-Selectors can combine a type with classes, IDs and attribute selectors, as in `p.note#total[data-status]`. The type is optional. Galley accepts `html`, `body`, `br`, `wbr` and the names of all [content blocks](/reference/html/#content-blocks) and [inline text elements](/reference/html/#inline-fonts). Class and ID names start with an ASCII letter or underscore and can also contain digits and hyphens after the first character.
+Selectors can combine a type with classes, IDs and attribute selectors, as in `p.note#total[data-status]`. The type is optional. You can use the name of any [supported element](/reference/html/#elements-and-attributes) as a type selector. Class and ID names start with an ASCII letter or underscore and can also contain digits and hyphens after the first character.
+
+You can select content based on document metadata. For example, `html:has(> head > meta[name="author"]) body { color: green }` makes the body text green when the head contains an author entry. The [PDF document properties](/reference/html/#document-metadata) keep the author's name.
 
 Galley chooses a value for each property separately. `!important` beats a normal declaration. At equal importance, inline styles beat selectors. Galley compares the number of IDs first, then the number of classes, attribute selectors and pseudo-classes, then the number of types. For example, `p:only-child` has the same specificity as `p.note`. [Logical pseudo-classes](/reference/html/#logical-pseudo-classes) have their own rules. Combinators and `*` add no specificity. The last declaration wins a tie, even if it appears in a later `<style>` element after the text it affects.
 
@@ -549,7 +551,7 @@ Use `p:lang(fr)` to select paragraphs whose [language](/reference/html/#block-la
 | `p:lang("*")` | Any nonempty language tag, including `und` |
 | `p:lang("")` | No language declaration or a language cleared with `lang=""` |
 
-Each `:lang()` adds one pseudo-class to specificity, regardless of the number of ranges. Use a comma-separated list of ASCII identifiers or quoted strings. Quote wildcards or escape them as in `p:lang(\*-CA)`. A bare `*`, a missing argument or an unquoted number invalidates the list. Qualify the selector with an element such as `p` when the document language could also match `head`, which accepts no styles.
+Each `:lang()` adds one pseudo-class to specificity, regardless of the number of ranges. Use a comma-separated list of ASCII identifiers or quoted strings. Quote wildcards or escape them as in `p:lang(\*-CA)`. A bare `*`, a missing argument or an unquoted number invalidates the list. Use `:lang(en-US) { color: green }` to select every element in US English, including those that inherit the document language.
 
 Galley compares the supplied subtags in order, ignoring ASCII case. Under [RFC 4647 extended filtering](https://www.rfc-editor.org/rfc/rfc4647#section-3.3.2), a range can't skip a single-character subtag. For example, `fr-CA` skips `Latn` in `fr-Latn-CA` but stops at `x` in `fr-x-CA`. Use `fr-x-CA` to match the latter. Galley doesn't look up aliases in the language subtag registry or convert extended language tags to their preferred forms.
 
@@ -570,9 +572,9 @@ Spaces around `>`, `+` and `~` are optional. Whitespace between two parts select
 
 The universal selector `*` matches any element. In `.order > * > p`, the paragraph must have exactly one element between it and the order.
 
-A standalone `*` matches every element, including the `<head>` that the HTML parser adds when you omit it. Galley checks each declaration on every matching element. Since `<head>` accepts no CSS properties, any rule with a standalone `*` and at least one declaration fails. For example, `* { display: none }` raises `Unsupported CSS property on <head>: display.`
+A standalone `*` matches every element, including the `<head>` that the HTML parser adds when you omit it. For example, `* { color: navy }` sets the color on every element. With `* { display: none }` the sheet has no body content. To hide only the direct child elements of `body` and keep its own text, use `body > * { display: none }`.
 
-To hide the direct child elements of `body`, use `body > * { display: none }` if all of them support [`display`](/reference/html/#display). For properties that only some children support, name the types you want to style. For example, `body > p, body > div { width: 120px }` works even when `body` also contains a `span`. The broader rule `body > * { width: 120px }` fails on that `span`.
+Galley checks each declaration on every matching element. For properties that only some children support, name the types you want to style. For example, `body > p, body > div { width: 120px }` works even when `body` also contains a `span`. The broader rule `body > * { width: 120px }` fails on that `span`.
 
 ### Sibling positions
 
@@ -1039,8 +1041,11 @@ Galley rejects `hidden="until-found"` in any combination of uppercase and lowerc
 | --- | --- | --- |
 | `html`, `body` and [content blocks](/reference/html/#content-blocks) | `block` | `none`, `flow`, `block flow`, `flow block` |
 | [Inline text elements](/reference/html/#inline-fonts), `br`, `wbr` | `inline` | `none`, `inline flow`, `flow inline` |
+| `head`, `title`, `style`, `meta`, `link` | `none` | None |
 
 The values containing `flow` have the same effect as the normal display in their row. Any winning `display` declaration overrides the HTML default. Even `p { display: block }` makes a paragraph with `hidden` visible if all its ancestors are visible.
+
+Stylesheet rules that match `head`, `title`, `style`, `meta` or `link` can set `display: none`, `color`, `text-transform`, `white-space`, `white-space-collapse`, `direction` and `writing-mode`. These elements never print and cannot have a `style` attribute. Galley still reads the stylesheets and document metadata.
 
 ```html
 <style>

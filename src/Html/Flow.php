@@ -259,10 +259,10 @@ final readonly class Flow implements IteratorAggregate
                 yield BreakType::Line;
             } elseif ($tag === 'wbr') {
                 yield BreakType::Opportunity;
-            } elseif ($tag === 'html' || $tag === 'head') {
+            } elseif ($tag === 'html') {
                 yield from $this->children($node, $this->styles->pageName($node) ?? $name, $color, $alignment,
                     transform: $this->styles->textTransform($node) ?? $transform);
-            } elseif (!in_array($tag, ['title', 'meta', 'style', 'link'], true)) {
+            } elseif (!Markup::isMetadata($tag)) {
                 throw new InvalidArgumentException("Unsupported HTML element: <{$tag}>.");
             }
         }

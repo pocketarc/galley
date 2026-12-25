@@ -42,6 +42,18 @@ final class LanguageSelectorTest extends TestCase
         self::assertSame($match[2] === 'green', in_array($target, iterator_to_array($selector->elements($document)), true));
     }
 
+    public function testTheDocumentLanguageColorsTheWholeUpstreamExample(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/wpt/css/selectors/selectors-4/lang-000.html');
+        self::assertIsString($html);
+        $pdf = Pdf::html($html);
+        self::assertCount(1, $pdf->papers);
+        self::assertStringContainsString('/Lang (en-US)', $pdf->output());
+        self::assertStringContainsString("0.000000 0.501961 0.000000 rg\n", $pdf->output());
+        self::assertSame(1, substr_count($pdf->output(), ' Tj'));
+        self::assertStringContainsString('<'.bin2hex('This should be green').'> Tj', $pdf->output());
+    }
+
     public function testUpstreamSingletonSubtagsCanMatchButCannotBeSkipped(): void
     {
         $html = file_get_contents(__DIR__.'/../proof/wpt/css/selectors/selectors-4/lang-singleton-subtag-matching.html');

@@ -111,6 +111,16 @@ Galley counts only siblings that match the selector list after `of`. To shade ev
 
 Use `.order p` to style every paragraph inside an element with the `order` class. Use `.order > p` to style only its direct child paragraphs.
 
+Use `* { color: navy }` to set the text color on every element, including the `<head>` the HTML parser adds if you omit it.
+
+Use `:has()` to set the body text to green when `<head>` contains a `<meta name="author">` element.
+
+```css
+html:has(> head > meta[name="author"]) body { color: green }
+```
+
+Galley stores the author in the PDF's document properties. Nothing in `<head>` takes up space on the page.
+
 The selector `.heading + p` matches a paragraph that immediately follows `.heading` under the same parent. The selector `.heading ~ p` matches every later paragraph under that parent. Hidden elements still count as siblings.
 
 Use `p.note:empty { display: none }` to hide blank notes and their padding. A paragraph still matches `:empty` if it contains only spaces, tabs, line feeds or comments. If it contains a child element, even a hidden `span`, it no longer matches. Use either `:root` or `:scope` to select the document's `html` element. To tighten the line spacing only when `html` has the `compact` class, use `html:root.compact { line-height: 18px }`.
@@ -348,7 +358,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 99 of its 169 visual comparisons.
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 170 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |
@@ -395,7 +405,11 @@ PHPUnit checks all 38 WPT parsing examples for `text-transform`. Galley supports
 
 In the [CSS Logical Properties test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical/cascading-001.html), one rule sets `inline-size` and the other sets `width`. Proof checks that Galley uses the value from the rule with the ID selector, which has higher specificity than the class selector.
 
-Proof checks how `:lang()` matches spans in seven [CSS Selectors tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4). In five cases, the text changes from red to green when the selector matches. In the other two, the text stays green because the selector doesn't match.
+Eight [CSS Selectors tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) check how `:lang()` matches the document language and the language of individual `<span>` elements.
+
+- In one test, `:lang()` matches the document language and turns all the text green.
+- In five tests, `:lang()` matches individual spans and turns their text from red to green.
+- In two tests, `:lang()` doesn't match, so the text stays green.
 
 PHPUnit runs all three assertions from the WPT [specificity test for `:is()`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/is-specificity.html). It checks that the target element is 30 pixels wide and 20 pixels high and has a font size of 10 pixels.
 
