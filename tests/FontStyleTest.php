@@ -138,7 +138,7 @@ final class FontStyleTest extends PaginationTestCase
     #[TestWith(['@media screen {p {font-style:bold}}'])]
     #[TestWith(['p {font-style:italic normal}'])]
     #[TestWith(['p {font-style:oblique 0}'])]
-    #[TestWith(['p {font-style:inherit}'])]
+    #[TestWith(['p {font-style:inherit italic}'])]
     #[TestWith(['p {font-style:oblique 91deg}'])]
     public function testUnsupportedValuesAndContextsFail(string $css): void
     {

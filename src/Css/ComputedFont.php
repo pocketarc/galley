@@ -13,7 +13,9 @@ final readonly class ComputedFont
     private Length|int|string $inheritedHeight;
 
     private function __construct(
+        private Font $initial,
         public Font $face,
+        public string $style,
         public string $weight,
         public int $sizePx,
         Length|int|string $height,
@@ -39,40 +41,52 @@ final readonly class ComputedFont
 
     public static function root(array $style, Font $initial): self
     {
-        [$face, $weight] = self::resolveFace($style, $initial, $initial->isBold() ? '700' : '400');
-        $size = $style['font-size'][1] ?? null;
+        [$face, $slant, $weight, $size, $height] = self::resolve($style, $initial);
         $sizePx = $size instanceof FontSizeKeyword ? $size->pixels(Length::INITIAL_FONT_SIZE)
             : $size?->resolve(percentOf: Length::INITIAL_FONT_SIZE, font: $initial) ?? Length::INITIAL_FONT_SIZE;
 
-        return new self($face, $weight, $sizePx, $style['line-height'][1] ?? 'normal');
+        return new self($initial, $face, $slant, $weight, $sizePx, $height);
     }
 
     public function child(array $style, self $root, string $prefix = ''): self
     {
-        [$face, $weight] = self::resolveFace($style, $this->face, $this->weight, $prefix);
+        [$face, $slant, $weight, $size, $height] = self::resolve($style, $this->initial, $this, $prefix);
         // In font-size, local font-relative units use the parent's metrics. In line-height, only lh uses the parent's line height.
-        $size = $style[$prefix.'font-size'][1] ?? null;
         $sizePx = match (true) {
             $size === null => $this->sizePx,
             $size instanceof FontSizeKeyword => $size->pixels($this->sizePx),
             default => $this->pixels($size, $root, $this->sizePx),
         };
-        $height = $style[$prefix.'line-height'][1] ?? $this->inheritedHeight;
-        if ($face === $this->face && $weight === $this->weight && $sizePx === $this->sizePx && $height === $this->inheritedHeight) {
+        if ($face === $this->face && $slant === $this->style && $weight === $this->weight
+            && $sizePx === $this->sizePx && $height === $this->inheritedHeight) {
             return $this;
         }
 
-        return new self($face, $weight, $sizePx, $height, $this, $root);
+        return new self($this->initial, $face, $slant, $weight, $sizePx, $height, $this, $root);
     }
 
-    private static function resolveFace(array $style, Font $parent, string $parentWeight, string $prefix = ''): array
+    private static function resolve(array $style, Font $initial, ?self $parent = null, string $prefix = ''): array
     {
-        $weight = FontWeight::resolve($style[$prefix.'font-weight'][1] ?? null, $parentWeight);
-        $face = FontWeight::face($style[$prefix.'font-family'][1] ?? $parent, $weight);
-        $styleName = $style[$prefix.'font-style'][1] ?? null;
-        $slanted = $styleName === null ? $parent->isSlanted() : $styleName !== 'normal';
+        $values = [];
+        foreach (Declarations::FONT_LONGHANDS as $name) {
+            $value = $style[$prefix.$name][1] ?? null;
+            // At the root, inherit uses the CSS initial value regardless of the
+            // caller's font settings.
+            if ($value === 'initial' || ($parent === null && $value === 'inherit')) {
+                $value = match ($name) {
+                    'font-family' => $initial,
+                    'font-size' => FontSizeKeyword::Medium,
+                    default => 'normal',
+                };
+            }
+            $values[$name] = $value === 'inherit' ? null : $value;
+        }
+        $slant = $values['font-style'] ?? $parent->style ?? ($initial->isSlanted() ? 'italic' : 'normal');
+        $weight = FontWeight::resolve($values['font-weight'], $parent->weight ?? ($initial->isBold() ? '700' : '400'));
+        $face = FontWeight::face($values['font-family'] ?? $parent->face ?? $initial, $weight);
+        $height = $values['line-height'] ?? $parent->inheritedHeight ?? 'normal';
 
-        return [$face->withSlant($slanted), $weight];
+        return [$face->withSlant($slant !== 'normal'), $slant, $weight, $values['font-size'], $height];
     }
 
     public function pixels(Length $length, self $root, ?int $percentOf = null, ?Paper $viewport = null): int
