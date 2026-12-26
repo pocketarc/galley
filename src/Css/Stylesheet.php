@@ -363,11 +363,13 @@ final class Stylesheet
                 'background-color' => $background === Color::CURRENT ? $color : $background,
                 'background-clip' => $rules[$prefix.'background-clip'][1] ?? 'border-box',
             ];
+            foreach (['width', 'height'] as $property) {
+                $boxes[$box][$property] = $this->boxLength($boxFont, $rules[$prefix.$property][1] ?? null);
+            }
             foreach (['top', 'right', 'bottom', 'left'] as $i => $side) {
-                // Galley resolves auto margins to zero when a margin box's width and height are both auto.
                 foreach (['padding', 'margin'] as $property) {
-                    $length = $rules[$prefix.$property.'-'.$side][1] ?? null;
-                    $boxes[$box][$property][] = $length?->isPercentage() ? $length : ($this->pixels($boxFont, $length) ?? 0);
+                    $rule = $rules[$prefix.$property.'-'.$side] ?? null;
+                    $boxes[$box][$property][] = $rule === null ? 0 : $this->boxLength($boxFont, $rule[1]);
                 }
                 $style = $rules[$prefix.Declarations::BORDER_STYLES[$i]][1] ?? 'none';
                 $boxes[$box]['border-style'][] = $style;
@@ -396,6 +398,11 @@ final class Stylesheet
             'set' => $rules['counter-set'][1] ?? null,
             'boxes' => $boxes,
         ];
+    }
+
+    private function boxLength(ComputedFont $font, ?Length $length): Length|int|null
+    {
+        return $length?->isPercentage() ? $length : $this->pixels($font, $length);
     }
 
     private function pixels(ComputedFont $font, ?Length $length, ?int $percentOf = null): ?int

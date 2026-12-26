@@ -93,7 +93,7 @@ final class MarginBoxMarginTest extends TestCase
         $flow = Flow::read($html, new Paper());
         self::assertSame([8, 2, 10, 16], $flow->marginsFor('', 0)['boxes']['top-left']['margin']);
         $boxes = $flow->marginsFor('Report', 0)['boxes'];
-        self::assertSame([10, 12, 10, 0], $boxes['top-left']['margin']);
+        self::assertSame([10, 12, 10, null], $boxes['top-left']['margin']);
         self::assertSame([0, 0, 0, 0], $boxes['bottom-left']['margin']);
         self::assertFalse($flow->needsSectionPlan());
     }
