@@ -190,7 +190,11 @@ Galley lays out text from left to right, so `start` means `left` and `end` means
 
 Use `@page :first { background: #eef }` to shade the entire first sheet, including its margins. A background on `body` covers the area inside the page margins, including any page padding. You can set separate borders on `body` and on individual blocks.
 
-To draw a line under a paragraph, use `<p style="border: solid navy; border-width: 0 0 2px">Total</p>`. With three values for `border-width`, the first applies to the top, the second to the right and left sides and the third to the bottom. A fourth value sets the left border width separately. To set the width of a single border, use `border-top-width`, `border-right-width`, `border-bottom-width` or `border-left-width`.
+To draw a line under a paragraph, use `<p style="border-bottom: 2px solid navy">Total</p>`.
+
+On blocks and in `@page`, use `border-top`, `border-right`, `border-bottom` or `border-left` to set the width, style and color of one border.
+
+With `border-width: 1px 2px 3px`, the top border is 1 pixel wide, the left and right borders are 2 pixels wide and the bottom border is 3 pixels wide. To set the left border width separately, add a fourth value.
 
 Use `border-style: solid none` to draw only the top and bottom borders. To hide just the left border, set `border-left-style: none`. Borders with a style of `none` or `hidden` take up no space. You can also set these styles in `@page`.
 

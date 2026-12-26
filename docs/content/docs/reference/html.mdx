@@ -74,6 +74,7 @@ sources:
   - tests/BlockSpacingTest.php
   - tests/BlockWidthTest.php
   - tests/BorderColorTest.php
+  - tests/BorderShorthandTest.php
   - tests/BorderStyleTest.php
   - tests/BorderWidthTest.php
   - tests/BoxSizingTest.php
@@ -1359,6 +1360,8 @@ With the default paper, a width alone draws nothing. Use `border-style: solid` f
 
 The navy line starts 24 pixels from each sheet edge. The printable area starts 34 pixels from the top and left and measures 132 by 52 pixels. A label in `@top-left` still starts 24 pixels from the left.
 
+To remove just the top border on the cover, add `@page :first { border-top: none }`. The printable area on the first sheet starts 32 pixels from the top and gains 2 pixels of height. The other sheets keep all four borders.
+
 ## Page outlines
 
 An outline frames the area inside the page margins, including any border and padding. It takes up no space. Changing the outline leaves the printable dimensions, line breaks and page breaks unchanged. Galley draws it over the document content and under the [margin labels](/reference/html/#margin-boxes).
@@ -1618,14 +1621,15 @@ On `body` and each [content block](/reference/html/#content-blocks), you can set
 | `border-width` | One to four widths | Sets all four widths in the same order as [padding](/reference/html/#block-margins-and-padding). |
 | `border-top-width`, `border-right-width`, `border-bottom-width`, `border-left-width` | One width each | Sets the width of one side. Each side [cascades](/reference/html/#css-rules) independently. |
 | `border` | A width, style or color, or any combination of the three in any order | Sets all four sides and resets omitted values to their defaults. |
+| `border-top`, `border-right`, `border-bottom`, `border-left` | The same values as `border` | Sets one side and resets omitted values on that side alone. |
 
 A width can be a [length](/reference/html/#lengths), `thin` (1 pixel), `medium` (3 pixels, the default) or `thick` (5 pixels). Galley rejects percentages, negative widths, transparent borders and styles such as `dashed` and `dotted`.
 
 ```html
-<p style="border: solid navy; border-width: 0 0 2px">Total</p>
+<p style="border-bottom: 2px solid navy">Total</p>
 ```
 
-The paragraph has a two-pixel navy line along its bottom edge. The first zero removes the top border and the second removes both side borders. Reversing the declarations gives all four sides a three-pixel navy border because `border: solid navy` resets the widths to `medium`.
+The paragraph has a two-pixel navy line along its bottom edge. A later `border-bottom: red` sets the color to red and resets the width to `medium` and the style to `none`, so the line disappears. To keep the line and change only its color, use `border-bottom-color: red`.
 
 ```css
 section { border: 2px solid navy; border-style: solid none }
@@ -1649,7 +1653,7 @@ On `body` and [content blocks](/reference/html/#content-blocks), the [writing mo
 | `border-block-style` | `border-top-style` | `border-bottom-style` |
 | `border-block-color` | `border-top-color` | `border-bottom-color` |
 
-One value sets both edges. Two values set the start and end, in that order. To set just one edge, insert `start` or `end` after the axis name. For example, `border-inline-start-width` sets the left border width and `border-block-end-style` sets the bottom border style.
+For each property in the table, one value sets both edges. Two values set the start and end, in that order. To set just one edge, insert `start` or `end` after the axis name. For example, `border-inline-start-width` sets the left border width and `border-block-end-style` sets the bottom border style.
 
 ```css
 p {
@@ -1660,6 +1664,8 @@ p {
 ```
 
 Logical and physical properties for the same edge share a [cascade](/reference/html/#css-rules). The last declaration changes the left border to 6 pixels. The right border stays at 1 pixel.
+
+The shorthands `border-inline` and `border-block` take one combination of width, style and color and apply it to both ends of the axis. For example, `border-block: 2px solid navy` draws a navy line above and below the block. A later `border-block-start: none` removes the top line. The other single-edge shorthands are `border-block-end`, `border-inline-start` and `border-inline-end`.
 
 ### Width limits
 
