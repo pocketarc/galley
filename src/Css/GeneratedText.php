@@ -80,7 +80,10 @@ final readonly class GeneratedText
                     default => '',
                 };
                 $parts[] = [strtolower($token[1]), $fallback];
-            } elseif (!$pseudo && ($counter = CounterReference::read($value, $offset, $strings, $styles)) !== null) {
+            } elseif (($counter = CounterReference::read($value, $offset, $strings, $styles)) !== null) {
+                if ($pseudo && ($counter->name === 'page' || $counter->name === 'pages')) {
+                    throw new InvalidArgumentException('Use the page and pages counters only in page margins, running titles or bookmarks.');
+                }
                 $parts[] = $counter;
                 continue;
             } else {
@@ -97,7 +100,7 @@ final readonly class GeneratedText
         return $argument === '' ? TextSource::Text : TextSource::from(strtolower($argument));
     }
 
-    public function expand(Element $element): ?string
+    public function expand(Element $element, ElementCounters $counters, array $rules, int $depth): ?string
     {
         $attributes = [];
         $parts = $this->bind($element, $attributes, false, [], raw: true);
@@ -105,12 +108,18 @@ final readonly class GeneratedText
             return null;
         }
 
+        // If a typed attr() refers to a missing attribute and has no fallback,
+        // Galley omits the box and skips its counter changes.
+        $counters->apply($rules, $depth);
         $text = '';
         foreach ($parts as $part) {
-            if (strlen($text) + strlen($part) > 65535) {
-                throw new InvalidArgumentException('Generated text cannot exceed 65,535 bytes per pseudo-element.');
+            $fragments = $part instanceof CounterReference ? $counters->fragments($part, $depth) : [$part];
+            foreach ($fragments as $fragment) {
+                if (strlen($text) + strlen($fragment) > 65535) {
+                    throw new InvalidArgumentException('Generated text cannot exceed 65,535 bytes per pseudo-element.');
+                }
+                $text .= $fragment;
             }
-            $text .= $part;
         }
 
         return $text;

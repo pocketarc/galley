@@ -41,12 +41,19 @@ final class CustomPageCounterTest extends TestCase
                 $css = $property.':'.$value;
                 if ($kind === 'valid' && isset($expected[$value])) {
                     $list = $expected[$value];
+                    self::assertSame([[$property, $list, false]], Declarations::parse($css), $css);
                     if ($increment) {
                         $list[] = ['page', 1];
                     }
                     self::assertSame([[$property, $list, false]], Declarations::parse($css, page: true), $css);
                     unset($expected[$value]);
                     continue;
+                }
+                try {
+                    Declarations::parse($css);
+                    self::fail($css);
+                } catch (InvalidArgumentException $error) {
+                    self::assertStringContainsString('counter declaration', $error->getMessage(), $css);
                 }
                 try {
                     Declarations::parse($css, page: true);

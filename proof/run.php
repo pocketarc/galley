@@ -41,6 +41,9 @@ $suites = [
     'Local fixtures' => ['fixtures/*-print.html', Font::Courier, null],
     'Helvetica fixtures' => ['fixtures/helvetica/*-print.html', Font::Helvetica, null],
     'Web Platform Tests' => ['wpt/css/css-page/*-print.html', Font::TimesRoman, null],
+    'CSS Lists and Counters Web Platform Tests' => [
+        'wpt/css/css-lists/counters-scope-[0-9][0-9][0-9].html', Font::TimesRoman, null,
+    ],
     'CSS Color Web Platform Tests' => ['wpt/css/css-color/*-[0-9][0-9][0-9].html', Font::TimesRoman, new Paper(480, 384, 48)],
     'CSS Text Web Platform Tests' => ['wpt/css/css-text/text-align/*-[0-9][0-9][0-9].html', Font::TimesRoman, null],
     'CSS Logical Properties Web Platform Tests' => [

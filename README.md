@@ -149,6 +149,8 @@ Use `h2 { bookmark-label: attr(data-short, content()) }` to set a short bookmark
 
 Use `h2::before { content: attr(data-number) ". " }` to print `<h2 data-number="3">Returns</h2>` as `3. Returns`. To reuse the number and title in a page header, store them with `h2 { string-set: section content(before) " " content() }`. Print them with `@page { @top-center { content: string(section) } }`. Use `content(after)` to get the text from `::after`. The default PDF bookmark label is `Returns`.
 
+To number `h2` headings, reset the counter with `body { counter-reset: chapter }`. Increment it with `h2 { counter-increment: chapter }`. Print the number before each heading with `h2::before { content: counter(chapter) ". " }`. Galley skips hidden headings and continues numbering across page breaks. For nested numbers such as `2.1`, use `counters(chapter, ".")`.
+
 To print a heading number in bold navy type, use `h2::before { content: attr(data-number) ". "; font-weight: bold; color: navy }`. The heading text retains its own font and color. You can apply the same inline text styles to `::after`.
 
 To put a code before the heading text, use `bookmark-label: attr(data-code) " - " content()`.
@@ -631,7 +633,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 230 visual comparisons.
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 103 of its 234 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |
@@ -639,6 +641,7 @@ Proof uses unmodified test and reference files from Web Platform Tests (WPT) for
 | CSS Color | 45 |
 | CSS Text | 1 |
 | CSS Logical Properties | 1 |
+| CSS Lists and Counters | 3 |
 | CSS Selectors | 8 |
 | HTML | 5 |
 

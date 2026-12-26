@@ -615,46 +615,71 @@ final class Stylesheet
     private function generate(SplObjectStorage $pseudo): void
     {
         $this->generated = new SplObjectStorage();
-        foreach ($pseudo as $element) {
-            if ($this->mayHideElements) {
-                for ($node = $element; $node !== null; $node = $node->parentElement) {
-                    if ($this->hidesSubtree($node)) {
-                        continue 2;
-                    }
-                }
-            }
-            $sides = [];
-            foreach ($pseudo[$element] as $side => $rules) {
-                $content = $rules['content'][1] ?? null;
-                if ($content === null || ($rules['display'][1] ?? null) === 'none') {
-                    continue;
-                }
-                // An empty string still generates a box that can affect line height.
-                // If the attribute is missing and typed attr() has no fallback, Galley omits the box.
-                $text = $content->expand($element);
-                if ($text === null) {
-                    continue;
-                }
-                unset($rules['content'], $rules['display']);
-                if ($rules === []) {
-                    if ($text !== '') {
-                        $sides[$side] = $text;
-                    }
-                    continue;
-                }
-                // CSS selectors for document elements must never match the generated span.
-                $span = $this->document->createElement('span');
-                $span->textContent = $text;
-                $this->styles[$span] = $rules;
-                $sides[$side] = $span;
-            }
-            if ($sides !== []) {
-                $this->generated[$element] = $sides;
-                for ($node = $element->parentElement; $node !== null && !isset($this->generated[$node]); $node = $node->parentElement) {
-                    $this->generated[$node] = [];
-                }
+        $root = $this->document->documentElement;
+        if (count($pseudo) === 0 || $root === null) {
+            return;
+        }
+
+        // Pagination can process the same element more than once.
+        // Resolve counters once in document order before measuring lines.
+        $this->generateSubtree($root, $pseudo, new ElementCounters(), 0);
+    }
+
+    private function generateSubtree(
+        Element $element, SplObjectStorage $pseudo, ElementCounters $counters, int $depth,
+    ): bool {
+        if ($this->hidesSubtree($element) || Markup::isMetadata($element->localName)) {
+            return false;
+        }
+        $counters->apply($this->styles[$element] ?? [], $depth);
+        $rules = $pseudo[$element] ?? [];
+        $sides = [];
+        if (isset($rules['before'])) {
+            $sides['before'] = $this->generateSide($element, $rules['before'], $counters, $depth + 1);
+        }
+        $hasGeneratedChild = false;
+        for ($child = $element->firstElementChild; $child !== null; $child = $child->nextElementSibling) {
+            if ($this->generateSubtree($child, $pseudo, $counters, $depth + 1)) {
+                $hasGeneratedChild = true;
             }
         }
+        if (isset($rules['after'])) {
+            $sides['after'] = $this->generateSide($element, $rules['after'], $counters, $depth + 1);
+        }
+        $counters->leave($depth + 1);
+
+        if ($sides !== []) {
+            $sides = array_filter($sides, static fn ($side) => $side !== null);
+        }
+        if ($sides === [] && !$hasGeneratedChild) {
+            return false;
+        }
+        $this->generated[$element] = $sides;
+
+        return true;
+    }
+
+    private function generateSide(
+        Element $element, array $rules, ElementCounters $counters, int $depth,
+    ): string|Element|null {
+        $content = $rules['content'][1] ?? null;
+        if ($content === null || ($rules['display'][1] ?? null) === 'none') {
+            return null;
+        }
+        $text = $content->expand($element, $counters, $rules, $depth);
+        if ($text === null) {
+            return null;
+        }
+        unset($rules['content'], $rules['display'], $rules['counter-reset'], $rules['counter-increment'], $rules['counter-set']);
+        if ($rules === []) {
+            return $text === '' ? null : $text;
+        }
+        // CSS selectors for document elements must never match the generated span.
+        $span = $this->document->createElement('span');
+        $span->textContent = $text;
+        $this->styles[$span] = $rules;
+
+        return $span;
     }
 
     public function childNodes(HTMLDocument|Element $parent): iterable
@@ -940,7 +965,7 @@ final class Stylesheet
                         continue;
                     }
                     if ($generated === null) {
-                        $generated = Declarations::parse($blocks, strings: $strings, pseudo: true);
+                        $generated = Declarations::parse($blocks, strings: $strings, styles: $styles, pseudo: true);
                         self::validate($generated, null);
                     }
                     foreach ($selector->elements($this->document) as $element) {
@@ -1044,6 +1069,7 @@ final class Stylesheet
         foreach ($declarations as [$property, $value]) {
             $supported = match ($property) {
                 'content' => $element === null,
+                'counter-reset', 'counter-increment', 'counter-set' => $display === 'block' || $display === 'inline',
                 'display' => $display !== null && ($value === 'none' || $value === $display),
                 'writing-mode', 'direction', 'white-space-collapse', 'text-wrap-mode',
                 'overflow-wrap', 'word-break', 'text-transform', 'tab-size', 'color' => $display !== null,

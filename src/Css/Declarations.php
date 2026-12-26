@@ -62,15 +62,17 @@ final class Declarations
     ): array {
         $declarations = [];
         foreach (self::split($css) as $declaration => [$name, $value, $important]) {
-            if (!in_array($name, ['page', 'string-set', 'bookmark-label'], true) && !str_starts_with($name, 'counter-')) {
+            if (!in_array($name, ['page', 'content', 'string-set', 'bookmark-label'], true) && !str_starts_with($name, 'counter-')) {
                 $value = strtolower($value);
             }
             $defaults = self::textDefaults($name, $value, $page);
             if ($defaults !== null) {
                 $properties = $defaults;
+            } elseif (in_array($name, ['counter-reset', 'counter-increment', 'counter-set'], true)) {
+                $properties = [$name => self::counters($value, $name === 'counter-increment', $page)];
             } elseif ($pseudo && $name === 'content') {
-                $content = in_array($value, ['normal', 'none'], true) ? null
-                    : (GeneratedText::parse($value, $strings, pseudo: true)
+                $content = in_array(strtolower($value), ['normal', 'none'], true) ? null
+                    : (GeneratedText::parse($value, $strings, $styles, pseudo: true)
                         ?? throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}."));
                 $properties = [$name => $content];
             } elseif ($name === 'display') {
@@ -210,9 +212,6 @@ final class Declarations
         if ($name === 'outline' || str_starts_with($name, 'outline-')) {
             return self::borderOrOutline($name, $value, viewport: false);
         }
-        if (in_array($name, ['counter-reset', 'counter-increment', 'counter-set'], true)) {
-            return [$name => self::pageCounters($value, $name === 'counter-increment')];
-        }
         $name = self::physicalDimension($name);
         if (preg_match('/\A(?:(?:min|max)-)?(?:width|height)\z/', $name)) {
             return self::pageDimension($name, $value, allowZero: $name !== 'width' && $name !== 'height');
@@ -235,10 +234,12 @@ final class Declarations
         return [];
     }
 
-    private static function pageCounters(string $value, bool $increment): array
+    private static function counters(string $value, bool $increment, bool $page): array
     {
+        $error = $page ? 'Galley does not support this page counter declaration.'
+            : 'Galley does not support this counter declaration on an element.';
         if ($value === '') {
-            throw new InvalidArgumentException('Galley does not support this page counter declaration.');
+            throw new InvalidArgumentException($error);
         }
         $tokens = strtolower($value) === 'none' ? [] : preg_split('/\s+|(?=\+)/', $value, flags: PREG_SPLIT_NO_EMPTY);
         $counters = [];
@@ -246,13 +247,16 @@ final class Declarations
         for ($i = 0; $i < count($tokens); ++$i) {
             $name = $tokens[$i];
             if (!self::isCounterName($name)) {
-                throw new InvalidArgumentException('Galley does not support this page counter declaration.');
+                throw new InvalidArgumentException($error);
+            }
+            if (!$page && ($name === 'page' || $name === 'pages')) {
+                throw new InvalidArgumentException('Use the page and pages counters only in page margins, running titles or bookmarks.');
             }
             $amount = $increment ? 1 : 0;
             if (isset($tokens[$i + 1]) && preg_match('/\A[+-]?\d+\z/', $tokens[$i + 1])) {
                 $number = $tokens[++$i];
                 if ($number < -2147483648 || $number > 2147483647) {
-                    throw new InvalidArgumentException('Galley does not support this page counter declaration.');
+                    throw new InvalidArgumentException($error);
                 }
                 $amount = intval($number);
             }
@@ -262,7 +266,7 @@ final class Declarations
             }
         }
         // The page counter advances by one per sheet unless the winning counter-increment declaration names it.
-        if ($increment && !$hasPage) {
+        if ($page && $increment && !$hasPage) {
             $counters[] = ['page', 1];
         }
 
