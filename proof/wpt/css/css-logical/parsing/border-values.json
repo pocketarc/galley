@@ -1,0 +1,90 @@
+{
+  "border-block-style-invalid.html": [
+    ["border-block-start-style", "auto"],
+    ["border-block-start-style", "hidden, outset"],
+    ["border-block-end-style", "solid double"],
+    ["border-block-style", "auto"],
+    ["border-block-style", "groove, ridge"],
+    ["border-block-style", "hidden inset dashed"]
+  ],
+  "border-block-style-valid.html": [
+    ["border-block-start-style", "dotted"],
+    ["border-block-start-style", "groove"],
+    ["border-block-start-style", "inset"],
+    ["border-block-start-style", "none"],
+    ["border-block-start-style", "solid"],
+    ["border-block-end-style", "dashed"],
+    ["border-block-end-style", "double"],
+    ["border-block-end-style", "hidden"],
+    ["border-block-end-style", "outset"],
+    ["border-block-end-style", "ridge"],
+    ["border-block-style", "dotted"],
+    ["border-block-style", "double groove"],
+    ["border-block-style", "hidden hidden"]
+  ],
+  "border-block-width-invalid.html": [
+    ["border-block-start-width", "-20px"],
+    ["border-block-start-width", "auto"],
+    ["border-block-start-width", "medium 40px"],
+    ["border-block-end-width", "10"],
+    ["border-block-end-width", "30%"],
+    ["border-block-width", "thick, thin"],
+    ["border-block-width", "10px 20px 30px"]
+  ],
+  "border-block-width-valid.html": [
+    ["border-block-start-width", "10px"],
+    ["border-block-start-width", "calc(10px + 0.5em)"],
+    ["border-block-start-width", "thick"],
+    ["border-block-start-width", "thin"],
+    ["border-block-end-width", "0"],
+    ["border-block-end-width", "calc(10px - 0.5em)"],
+    ["border-block-end-width", "medium"],
+    ["border-block-width", "10px"],
+    ["border-block-width", "medium calc(10px + 0.5em)"],
+    ["border-block-width", "10px 10px"]
+  ],
+  "border-inline-style-invalid.html": [
+    ["border-inline-start-style", "auto"],
+    ["border-inline-start-style", "hidden, outset"],
+    ["border-inline-end-style", "solid double"],
+    ["border-inline-style", "auto"],
+    ["border-inline-style", "groove, ridge"],
+    ["border-inline-style", "hidden inset dashed"]
+  ],
+  "border-inline-style-valid.html": [
+    ["border-inline-start-style", "dotted"],
+    ["border-inline-start-style", "groove"],
+    ["border-inline-start-style", "inset"],
+    ["border-inline-start-style", "none"],
+    ["border-inline-start-style", "solid"],
+    ["border-inline-end-style", "dashed"],
+    ["border-inline-end-style", "double"],
+    ["border-inline-end-style", "hidden"],
+    ["border-inline-end-style", "outset"],
+    ["border-inline-end-style", "ridge"],
+    ["border-inline-style", "dotted"],
+    ["border-inline-style", "double groove"],
+    ["border-inline-style", "hidden hidden"]
+  ],
+  "border-inline-width-invalid.html": [
+    ["border-inline-start-width", "-20px"],
+    ["border-inline-start-width", "auto"],
+    ["border-inline-start-width", "medium 40px"],
+    ["border-inline-end-width", "10"],
+    ["border-inline-end-width", "30%"],
+    ["border-inline-width", "thick, thin"],
+    ["border-inline-width", "10px 20px 30px"]
+  ],
+  "border-inline-width-valid.html": [
+    ["border-inline-start-width", "10px"],
+    ["border-inline-start-width", "calc(10px + 0.5em)"],
+    ["border-inline-start-width", "thick"],
+    ["border-inline-start-width", "thin"],
+    ["border-inline-end-width", "0"],
+    ["border-inline-end-width", "calc(10px - 0.5em)"],
+    ["border-inline-end-width", "medium"],
+    ["border-inline-width", "10px"],
+    ["border-inline-width", "medium calc(10px + 0.5em)"],
+    ["border-inline-width", "10px 10px"]
+  ]
+}

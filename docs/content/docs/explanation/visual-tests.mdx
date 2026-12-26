@@ -232,6 +232,7 @@ sources:
   - proof/wpt/css/css-logical/cascading-001.html
   - proof/wpt/css/css-logical/cascading-001-ref.html
   - proof/wpt/css/css-logical/logicalprops-inline-size.html
+  - proof/wpt/css/css-logical/parsing/border-values.json
   - proof/wpt/css/css-logical/parsing/margin-block-inline-invalid.html
   - proof/wpt/css/css-logical/parsing/margin-block-inline-valid.html
   - proof/wpt/css/css-logical/parsing/padding-block-inline-invalid.html
@@ -537,6 +538,7 @@ sources:
   - tests/LanguageSelectorTest.php
   - tests/LineBreakTest.php
   - tests/LineHeightUnitTest.php
+  - tests/LogicalBorderTest.php
   - tests/LogicalBoxTest.php
   - tests/LogicalSelectorTest.php
   - tests/LogicalSelectorWptTest.php
@@ -1164,6 +1166,12 @@ In the [WPT cascade test](https://github.com/web-platform-tests/wpt/blob/d581171
 The reference uses only physical dimensions. Both files still depend on Galley giving the ID higher specificity. To catch a mistake they could share, `LogicalBoxTest.php` checks all four rectangles independently. The first 10-by-100-pixel box fits below the instructions. The second moves to page two, followed by both 100-by-10-pixel boxes.
 
 PHPUnit also checks five widths from [the inline size test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical/logicalprops-inline-size.html), skipping its table cells. Four [parsing tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical/parsing) supply 47 margin and padding declarations. Galley accepts nine and rejects 24 invalid declarations and 14 that use unsupported CSS.
+
+### Why the border tests use unequal widths
+
+`LogicalBorderTest.php` checks 72 declarations from eight [WPT border parsing tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical/parsing). Galley accepts 22 and rejects 26 invalid declarations. The remaining 24 use valid CSS that Galley doesn't support, such as `calc()` and dashed borders.
+
+The two-value cases Galley accepts use the same value twice, either `10px 10px` or `hidden hidden`. Swapping the start and end edges would leave those results unchanged. A separate test gives a paragraph an 8-pixel left border and a 6-pixel right border using `border-inline-width`. It checks where the text starts and how much fits on each of two sheets of different widths.
 
 ## Which sheet a media query measures
 
