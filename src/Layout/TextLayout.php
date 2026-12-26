@@ -925,6 +925,7 @@ final class TextLayout
         // by byte offset because ASCII case changes preserve byte length.
         $offset = 0;
         $spaceModes = $inline->spaceModesFrom($start, strlen($text));
+        $preservesSpaces = $spaceModes !== [] || str_contains($text, InlineText::NO_BREAK_SPACE);
         try {
             $firstIndent = $restIndent = 0;
             if ($alignment->indent !== null && $text !== '') {
@@ -953,6 +954,13 @@ final class TextLayout
                 $styles = $inline->takeStyles($start + $offset, strlen($line), !$wraps);
                 $offset = $next;
                 $free = $width - $indent - $lineWidth;
+                // Use ordinary spaces after line breaking so that PDF word spacing applies and readers can copy the text easily.
+                if (str_contains($line, InlineText::NO_BREAK_SPACE)) {
+                    $line = str_replace(InlineText::NO_BREAK_SPACE, ' ', $line);
+                    if ($source !== null) {
+                        $source = str_replace(InlineText::NO_BREAK_SPACE, ' ', $source);
+                    }
+                }
                 $aligned = $hung === 0 ? $line : substr($line, 0, -$hung);
                 [$shift, $wordSpacing, $letterSpacing] = $alignment->offsets($aligned, $free, $wraps);
                 if ($tabs !== []) {
@@ -978,7 +986,7 @@ final class TextLayout
                     $constraint, $wordSpacing, $letterSpacing, $source === $line ? null : $source, $styles, $tabs);
                 $row->breaker = $breaker;
                 $row->softWrapAfter = $wraps;
-                $row->preservesSpaces = $spaceModes !== [];
+                $row->preservesSpaces = $preservesSpaces;
                 $row->canMeasureSuffix = $indent === $restIndent && !$inline->variableHeight && $wrapModes === []
                     && !$row->preservesSpaces;
                 if ($this->wrappedText !== null && !$row->softWrapAfter && $line !== $text) {
@@ -998,7 +1006,7 @@ final class TextLayout
         } catch (InvalidArgumentException $failure) {
             $row = $this->line(substr($text, $offset), $left, $keepEmpty, $error ?? $failure->getMessage(),
                 $parent, $constraint);
-            $row->preservesSpaces = $spaceModes !== [];
+            $row->preservesSpaces = $preservesSpaces;
             yield $row;
         }
     }

@@ -106,6 +106,9 @@ final readonly class LineBreaker
 
     private function advance(string $glyph, InlineBox $font): int
     {
+        if ($glyph === InlineText::NO_BREAK_SPACE) {
+            $glyph = ' ';
+        }
         $width = $font->face === $this->base->face ? ($this->widths[ord($glyph)] ?? GlyphWidths::COURIER)
             : GlyphWidths::advance($font->face, $glyph);
 
