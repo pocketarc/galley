@@ -63,7 +63,8 @@ final class Stylesheet
             $this->read($document, $style->textContent, MediaMatch::evaluate($media, $defaults, $font), $font);
         }
         $this->mayHavePageBorder = $defaults->hasBorder() || array_any($this->pageRules, static fn (array $rules) =>
-            array_any($rules, static fn (array $style) => ($style['border-style'][1] ?? null) === 'solid'));
+            array_any($rules, static fn (array $style) => array_any(Declarations::BORDER_STYLES,
+                static fn (string $name) => ($style[$name][1] ?? null) === 'solid')));
         foreach ($document->querySelectorAll('[style]') as $element) {
             $strings = [];
             $css = Tokenizer::prepare($element->getAttribute('style') ?? '', $strings);
@@ -240,7 +241,8 @@ final class Stylesheet
 
     private function affectsPaper(string $property): bool
     {
-        if ($this->mayHavePageBorder && ($property === 'border-style' || in_array($property, Declarations::BORDER_WIDTHS, true))) {
+        if ($this->mayHavePageBorder && (in_array($property, Declarations::BORDER_STYLES, true)
+            || in_array($property, Declarations::BORDER_WIDTHS, true))) {
             return true;
         }
 
@@ -370,16 +372,14 @@ final class Stylesheet
     {
         $paper = $this->defaults;
         $hasDefaults = $paper->hasBorder();
-        $solid = isset($page['border-style']) ? $page['border-style'] === 'solid' : $hasDefaults;
-        if (!$solid) {
-            return [0, 0, 0, 0];
-        }
-
+        $defaultStyle = $hasDefaults ? 'solid' : 'none';
         $widths = $hasDefaults
             ? [$paper->borderTopPx, $paper->borderRightPx, $paper->borderBottomPx, $paper->borderLeftPx]
             : array_fill(0, 4, Declarations::MEDIUM_LINE_WIDTH_PX);
         foreach (Declarations::BORDER_WIDTHS as $index => $name) {
-            if (isset($page[$name])) {
+            if (($page[Declarations::BORDER_STYLES[$index]] ?? $defaultStyle) !== 'solid') {
+                $widths[$index] = 0;
+            } elseif (isset($page[$name])) {
                 $widths[$index] = $this->pixels($font, $page[$name]);
             }
         }
@@ -457,11 +457,10 @@ final class Stylesheet
             }
         }
 
-        if (($style['border-style'][1] ?? null) === 'solid') {
-            foreach (['border-top-width', 'border-bottom-width'] as $name) {
-                if (!isset($style[$name]) || !$style[$name][1]->isZero()) {
-                    return true;
-                }
+        foreach (['top', 'bottom'] as $side) {
+            $width = $style['border-'.$side.'-width'][1] ?? null;
+            if (($style['border-'.$side.'-style'][1] ?? null) === 'solid' && !$width?->isZero()) {
+                return true;
             }
         }
 
@@ -493,7 +492,16 @@ final class Stylesheet
             || isset($style['font-size']) || isset($style['line-height']);
         $font = $setsFont && $element !== $this->document->documentElement
             ? $parent->font->child($style, $this->rootFont) : $parent->font;
-        $solid = ($style['border-style'][1] ?? null) === 'solid';
+        $solid = false;
+        foreach (Declarations::BORDER_STYLES as $index => $name) {
+            $width = Declarations::BORDER_WIDTHS[$index];
+            if (($style[$name][1] ?? null) === 'solid') {
+                $solid = true;
+                $style[$width] ??= [[], Declarations::MEDIUM_LINE_WIDTH_PX];
+            } elseif (isset($style[$width])) {
+                unset($style[$width]);
+            }
+        }
         foreach ($style as $name => [, $value]) {
             if ($name === 'text-align-last' && $value === 'match-parent') {
                 continue;
@@ -532,9 +540,6 @@ final class Stylesheet
             $properties['background-color'] = $properties['color'];
         }
         if ($solid) {
-            foreach (Declarations::BORDER_WIDTHS as $name) {
-                $properties[$name] ??= Declarations::MEDIUM_LINE_WIDTH_PX;
-            }
             $properties['border-color'] = Color::resolve($properties['border-color'] ?? null, $properties['color']);
         }
 

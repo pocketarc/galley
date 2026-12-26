@@ -247,7 +247,7 @@ final class BorderWidthTest extends TestCase
     #[TestWith(['p {border: solid none}'])]
     #[TestWith(['p {border: red blue}'])]
     #[TestWith(['p {border-style: dotted}'])]
-    #[TestWith(['p {border-style: solid none}'])]
+    #[TestWith(['p {border-style: solid none solid none solid}'])]
     #[TestWith(['p {border-color: red blue}'])]
     #[TestWith(['p {border-left-color: blue}'])]
     #[TestWith(['body {border-width:0%}'])]

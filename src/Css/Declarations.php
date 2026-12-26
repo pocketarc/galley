@@ -12,6 +12,10 @@ final class Declarations
     public const array BORDER_WIDTHS = [
         'border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width',
     ];
+    public const array BORDER_STYLES = [
+        'border-top-style', 'border-right-style', 'border-bottom-style', 'border-left-style',
+    ];
+    private const array LINE_STYLES = ['solid', 'none', 'hidden'];
     public const int MEDIUM_LINE_WIDTH_PX = 3;
     public const array FONT_LONGHANDS = [
         'font-style', 'font-weight', 'font-size', 'line-height', 'font-family',
@@ -647,9 +651,20 @@ final class Declarations
         if ($name === 'border-width') {
             return self::sideLengths($name, $value, $viewport);
         }
+        if ($name === 'border-style') {
+            $styles = preg_split('/\s+/', $value, 5);
+            if (count($styles) > 4 || array_diff($styles, self::LINE_STYLES) !== []) {
+                return [];
+            }
+
+            return array_combine(self::BORDER_STYLES, self::expandSides($styles));
+        }
+        if (in_array($name, self::BORDER_STYLES, true)) {
+            return in_array($value, self::LINE_STYLES, true) ? [$name => $value] : [];
+        }
         if ($name !== 'border' && $name !== 'outline') {
             $parsed = match ($name) {
-                'border-style', 'outline-style' => in_array($value, ['solid', 'none'], true) ? $value : null,
+                'outline-style' => in_array($value, ['solid', 'none'], true) ? $value : null,
                 'border-color', 'outline-color' => Color::parse($value),
                 'outline-width' => self::lineWidth($value, $viewport),
                 default => in_array($name, self::BORDER_WIDTHS, true) ? self::lineWidth($value, $viewport) : null,
@@ -662,9 +677,10 @@ final class Declarations
         if ($parts === []) {
             return [];
         }
+        $allowed = $name === 'border' ? self::LINE_STYLES : ['solid', 'none'];
         $width = $style = $color = null;
         foreach ($parts as $part) {
-            if ($style === null && in_array($part, ['solid', 'none'], true)) {
+            if ($style === null && in_array($part, $allowed, true)) {
                 $style = $part;
             } elseif ($width === null && ($length = self::lineWidth($part, $viewport)) !== null) {
                 $width = $length;
@@ -675,12 +691,12 @@ final class Declarations
             }
         }
 
-        $names = $name === 'border' ? self::BORDER_WIDTHS : ['outline-width'];
+        $widths = $name === 'border' ? self::BORDER_WIDTHS : ['outline-width'];
+        $styles = $name === 'border' ? self::BORDER_STYLES : ['outline-style'];
 
-        return array_fill_keys($names, $width ?? self::lineWidth('medium', $viewport)) + [
-            $name.'-style' => $style ?? 'none',
-            $name.'-color' => $color ?? Color::CURRENT,
-        ];
+        return array_fill_keys($widths, $width ?? self::lineWidth('medium', $viewport))
+            + array_fill_keys($styles, $style ?? 'none')
+            + [$name.'-color' => $color ?? Color::CURRENT];
     }
 
     private static function alignment(string $name, string $value): array
