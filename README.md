@@ -331,6 +331,8 @@ Set `font-size` and `line-height` in `@page` or in an individual margin box. For
 
 Use `@page { @bottom-right { content: "Page " counter(page, lower-roman); text-transform: uppercase } }` to print `PAGE IV` on the fourth sheet. A PDF viewer that supports page labels still shows `iv` in its page number field. To apply the same case to all margin boxes, set `text-transform` on `@page`.
 
+In page margins, Galley collapses consecutive ordinary spaces into one. To put two spaces between `Page` and the page number, use `@page { @top-right { content: "Page\A0\A0" counter(page) } }`. Each `\A0` is a nonbreaking space.
+
 Set `letter-spacing` and `word-spacing` on `@page` to adjust all margin labels on a page. To adjust one label, set the properties on its margin box. For example, use `@page { @top-right { content: "Order 17"; letter-spacing: 1px; word-spacing: 3px } }` for the top-right label. Galley adds one pixel between adjacent characters and three more pixels to the space between `Order` and `17`. The label still ends at the right edge of its box.
 
 Use `:left` and `:right` to put page numbers at the outer edges of facing pages.
@@ -456,7 +458,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 196 visual comparisons.
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 197 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |

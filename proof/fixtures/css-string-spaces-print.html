@@ -1,0 +1,16 @@
+<!doctype html>
+<link rel="match" href="css-string-spaces-ref.html">
+<style>
+  @page {
+    size: 144px 75px;
+    margin: 25px 0;
+    font: 20px/25px Courier;
+    @top-left { content: "\A0 Or\200B ders"; text-transform: uppercase; }
+    @bottom-right { content: "Page\A0" "\A0" counter(page) "\A0"; word-spacing: 2px; }
+  }
+  body { font: 20px/25px Courier; }
+  h1[title="Box\A0 1"] { color: navy; bookmark-label: "Box\A0 1"; }
+  p[title="Box\200B 2"] { color: green; }
+</style>
+<h1 title="Box&nbsp;1">One</h1>
+<p title="Box&#8203;2">Two</p>
