@@ -309,11 +309,17 @@ final class Declarations
         $system = 'symbolic';
         $first = 1;
         $symbols = [];
+        $pad = [0, ''];
+        $negative = ['-', ''];
         foreach (self::split($css) as [$descriptor, $value, $important]) {
             if ($important) {
                 throw new InvalidArgumentException($error);
             }
             if ($descriptor === 'system') {
+                if (preg_match('/\Aextends\s+decimal\z/i', $value)) {
+                    $system = 'extends decimal';
+                    continue;
+                }
                 if (!preg_match('/\A(cyclic|numeric|alphabetic|symbolic|fixed)(?:(?:\s+|(?=\+))([+-]?\d+))?\z/i', $value, $match)) {
                     throw new InvalidArgumentException($error);
                 }
@@ -324,6 +330,14 @@ final class Declarations
                 $first = isset($match[2]) ? intval($match[2]) : 1;
             } elseif ($descriptor === 'symbols') {
                 $symbols = CounterSymbols::parseSymbols($value, $strings) ?? throw new InvalidArgumentException($error);
+            } elseif ($descriptor === 'pad') {
+                $pad = self::counterPad($value, $strings) ?? throw new InvalidArgumentException($error);
+            } elseif ($descriptor === 'negative') {
+                $parts = CounterSymbols::parseSymbols($value, $strings);
+                if (!$parts || count($parts) > 2) {
+                    throw new InvalidArgumentException($error);
+                }
+                $negative = [$parts[0], $parts[1] ?? ''];
             } elseif ($descriptor === 'prefix' || $descriptor === 'suffix') {
                 // counter() and counters() omit the prefix and suffix used for list markers.
                 if (count(CounterSymbols::parseSymbols($value, $strings) ?? []) !== 1) {
@@ -334,7 +348,33 @@ final class Declarations
             }
         }
 
-        return CounterSymbols::create($system, $symbols, $first) ?? throw new InvalidArgumentException($error);
+        if ($system === 'extends decimal') {
+            if ($symbols !== []) {
+                throw new InvalidArgumentException($error);
+            }
+            $system = 'numeric';
+            $symbols = str_split('0123456789');
+            $first = 1;
+        }
+
+        return CounterSymbols::create($system, $symbols, $first, $pad, $negative) ?? throw new InvalidArgumentException($error);
+    }
+
+    private static function counterPad(string $value, array $strings): ?array
+    {
+        if (preg_match('/\A([+-]?\d++)(?:\s+|(?=\x1f))(.+)\z/', $value, $parts)) {
+            [, $width, $symbol] = $parts;
+        } elseif (preg_match('/\A(\x1f\d+\x1f|[a-z0-9_-]++)\s*([+-]?\d+)\z/i', $value, $parts)) {
+            [, $symbol, $width] = $parts;
+        } else {
+            return null;
+        }
+        $symbols = CounterSymbols::parseSymbols($symbol, $strings);
+        if (count($symbols ?? []) !== 1 || $width < 0 || $width > 2147483647) {
+            return null;
+        }
+
+        return [intval($width), $symbols[0]];
     }
 
     public static function marginBox(string $box, string $css, array $strings, array $styles = []): array

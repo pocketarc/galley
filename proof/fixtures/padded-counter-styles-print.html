@@ -1,0 +1,25 @@
+<!doctype html>
+<link rel="match" href="padded-counter-styles-ref.html">
+<style>
+  @page {
+    size: 280px 144px;
+    margin: 40px 20px;
+    font: 20px/24px Courier;
+    counter-increment: step;
+    @top-left { content: counter(page, Folio); }
+    @top-right { content: counters(step, ".", Offset); }
+  }
+  @page :first { counter-reset: step -3; }
+  @counter-style Folio { system: extends decimal; pad: 3 "0"; }
+  @counter-style Offset {
+    system: extends decimal;
+    pad: "0" 4;
+    negative: "(" ")";
+  }
+  .one { page: First; }
+  .two { page: Second; }
+  .three { page: Third; }
+</style>
+<p class="one">North</p>
+<p class="two">South</p>
+<p class="three">East</p>
