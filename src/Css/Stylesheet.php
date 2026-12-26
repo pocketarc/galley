@@ -721,7 +721,7 @@ final class Stylesheet
             $supported = match ($property) {
                 'display' => $display !== null && ($value === 'none' || $value === $display),
                 'writing-mode', 'direction', 'white-space-collapse', 'text-wrap-mode',
-                'overflow-wrap', 'text-transform', 'tab-size', 'color' => $display !== null,
+                'overflow-wrap', 'word-break', 'text-transform', 'tab-size', 'color' => $display !== null,
                 'text-decoration-line', 'text-decoration-color', 'text-decoration-style',
                 'text-decoration-thickness', 'text-underline-offset' => $display !== null,
                 'vertical-align' => Markup::isInlineText($tag),

@@ -274,8 +274,9 @@ final readonly class LineBreaker
                 $afterSpace = $previous === SpaceMode::BreakAfter
                     || ($previous === SpaceMode::Hang && $current !== SpaceMode::Hang);
                 if ($end > $start && $previous !== SpaceMode::Collapse && ($mode !== WrapMode::NoWrap || $afterSpace)) {
-                    $opportunity = $this->anywhere || $afterSpace || $current === SpaceMode::Collapse || isset($breaks[$end]);
-                    if ($opportunity || (!$preferred && $mode === WrapMode::AllowSplits)) {
+                    $opportunity = $this->anywhere || $afterSpace || $current === SpaceMode::Collapse
+                        || isset($breaks[$end]) || $mode->breaksBetween($text[$end - 1], $glyph);
+                    if ($opportunity || (!$preferred && $mode->allowsEmergencyBreak())) {
                         $preferred = $opportunity;
                         $break = [$end, $used - $hanging, $font, $mode, $spaces, $current === SpaceMode::Collapse, $hung];
                     }

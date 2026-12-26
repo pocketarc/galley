@@ -34,6 +34,8 @@ sources:
   - proof/fixtures/character-width-ref.html
   - proof/fixtures/combinators-print.html
   - proof/fixtures/combinators-ref.html
+  - proof/fixtures/css-word-break-print.html
+  - proof/fixtures/css-word-break-ref.html
   - proof/fixtures/dashed-underline-print.html
   - proof/fixtures/dashed-underline-ref.html
   - proof/fixtures/wavy-overline-print.html
@@ -390,6 +392,8 @@ sources:
   - proof/wpt/css/css-text/parsing/white-space-collapse-valid.html
   - proof/wpt/css/css-text/parsing/white-space-invalid.html
   - proof/wpt/css/css-text/parsing/white-space-valid.html
+  - proof/wpt/css/css-text/parsing/word-break-invalid.html
+  - proof/wpt/css/css-text/parsing/word-break-valid.html
   - proof/wpt/css/css-text/parsing/word-spacing-invalid.html
   - proof/wpt/css/css-text/parsing/word-spacing-valid.html
   - proof/wpt/css/css-text/text-align/text-align-006.html
@@ -399,6 +403,7 @@ sources:
   - proof/wpt/css/css-text/text-indent/text-indent-length-002.html
   - proof/wpt/css/css-text/text-transform/text-transform-capitalize-036.html
   - proof/wpt/css/css-text/white-space/pre-line-051.html
+  - proof/wpt/css/css-text/word-break/word-break-break-all-001.html
   - proof/wpt/css/css-text/word-spacing/word-spacing-002.html
   - proof/wpt/css/css-text/word-spacing/word-spacing-002-ref.html
   - proof/wpt/css/css-ui/parsing/outline-offset-invalid.html
@@ -567,6 +572,7 @@ sources:
   - tests/ColorTest.php
   - tests/CombinatorTest.php
   - tests/CssTest.php
+  - tests/CssWordBreakTest.php
   - tests/DisplayTest.php
   - tests/DocumentSelectorTest.php
   - tests/FilteredSiblingTest.php
@@ -923,6 +929,14 @@ The second sheet has seven columns. The paragraph restores `line-break: auto`, s
 
 PHPUnit checks ten [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing) and nine [line breaking examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/line-break). Case 003 uses the original `font: 36px/1 sans-serif`. In Helvetica the sentence measures 306.144 pixels. The script in the original test subtracts five pixels from the rounded width. PHPUnit gives the text 301 pixels and checks that only the last letter moves to the next line. In case 007 and cases 011 through 017, the test uses the same number of Courier columns as the original Ahem examples. It compares the line lengths with the reference rows and checks the punctuation and spaces in the printed text.
 
+## Why only half the highlight fits on the cover
+
+In `css-word-break-print.html`, the heading inherits [`word-break: break-all`](/reference/html/#breaks-within-words). The cover has six columns. `ID A` takes four of them, leaving two for the highlighted letters `BCDE`. The reference highlights `BC` on the cover and `DE` on the next sheet.
+
+The second sheet fits eight characters per line. With `keep-all`, the six letters of `ABCDEF` move together to the line below `ID`. The nine digits that follow use `break-word`, so Galley can wrap after the eighth digit even though the body sets `overflow-wrap: normal`.
+
+PHPUnit checks 15 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing) and the [Latin text example](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/word-break/word-break-break-all-001.html). The Latin example uses the same 301-pixel line as the `line-break: anywhere` test. Only the final `n` moves to the next line.
+
 ## Why the gate number moves to the second sheet
 
 In `text-wrap-print.html`, the cover fits one line of ten Courier characters. `Go to Gate` would fill that line. The span around `Gate 12` uses [`white-space: nowrap`](/reference/html/#white-space), so the first line ends after `Go to`. The bold digits stay with `Gate`.
@@ -1275,7 +1289,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 195 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 196 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

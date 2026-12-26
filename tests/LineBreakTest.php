@@ -42,16 +42,19 @@ final class LineBreakTest extends TestCase
         self::assertSame($value === 'auto' ? ['ID', 'ABCDEF'] : ['ID ABC', 'DEF'], array_column($this->lines($html), 'text'));
     }
 
-    public function testUpstreamSentenceFivePixelsShortOfFitting(): void
+    #[TestWith(['line-break/line-break-anywhere-003.html'])]
+    #[TestWith(['word-break/word-break-break-all-001.html'])]
+    public function testUpstreamSentenceFivePixelsShortOfFitting(string $file): void
     {
-        $html = file_get_contents(self::WPT.'line-break/line-break-anywhere-003.html');
+        $html = file_get_contents(self::WPT.$file);
         self::assertIsString($html);
         self::assertSame(1, preg_match('~<span id="testspan">(.*?)</span>~', $html, $input));
         self::assertSame(1, preg_match('~<div class="ref"><span>(.*?)</span>~', $html, $ref));
         self::assertSame(1, preg_match('/font:\s*([^;]+);/', $html, $font));
         self::assertSame(1, preg_match('/sentenceWidth - (\d+)/', $html, $reduction));
+        self::assertSame(1, preg_match('/\.test\s*\{\s*((?:word|line)-break:[^;]+);/', $html, $rule));
         $width = 306 - intval($reduction[1]);
-        $test = '<div style="font:'.$font[1].';line-break:anywhere"><div style="width:'.$width.'px">'
+        $test = '<div style="font:'.$font[1].';'.$rule[1].'"><div style="width:'.$width.'px">'
             .'<span>'.$input[1].'</span></div></div>';
         $lines = $this->lines($test);
         self::assertSame(explode('<br/>', $ref[1]), array_column($lines, 'text'));

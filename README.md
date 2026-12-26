@@ -159,6 +159,8 @@ Use `<wbr>` to mark where Galley can wrap a long code without adding a space or 
 
 You can also use a zero-width space (U+200B) to mark an optional line break. In both `BOX-&#8203;123456` and `BOX-&ZeroWidthSpace;123456`, Galley can break the line after the hyphen. Galley omits the zero-width space from copied text and PDF bookmarks.
 
+Use `word-break: break-all` to fill the remaining space on a line with part of a word, even if the whole word fits on the next line. In a column six Courier characters wide, Galley splits `ID ABCDEF` into `ID ABC` and `DEF`. With `word-break: normal`, Galley puts `ID` on the first line and `ABCDEF` on the second.
+
 By default, Galley splits words that are too wide for one line. To print a code in one piece, set `overflow-wrap: normal` on the block that contains it. Galley rejects the document if the code is too wide for one line. With `overflow-wrap: anywhere` or `overflow-wrap: break-word`, Galley can split the code if necessary.
 
 Set `line-break: anywhere` on a block to fill each line before wrapping. Galley can break a line between any two characters. In a Courier column six characters wide, Galley splits `ID ABCDEF` into `ID ABC` and `DEF`. With the default setting, `line-break: auto`, Galley prints `ID` on the first line and keeps `ABCDEF` together on the second.
@@ -454,7 +456,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-For 100 of its 195 visual comparisons, Proof uses unmodified test and reference files from Web Platform Tests (WPT).
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 196 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |
