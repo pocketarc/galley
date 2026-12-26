@@ -17,6 +17,8 @@ final class Declarations
         'font-style', 'font-weight', 'font-size', 'line-height', 'font-family',
     ];
 
+    private const array BACKGROUND_BOXES = ['border-box', 'padding-box', 'content-box'];
+
     private const array PAPER_SIZES = [
         'letter' => ['8.5in', '11in'],
         'legal' => ['8.5in', '14in'],
@@ -48,10 +50,6 @@ final class Declarations
             if ($name !== 'page' && !str_starts_with($name, 'counter-')) {
                 $value = strtolower($value);
             }
-            // A page box has no display type, and its background always covers the entire sheet.
-            if ($page && $name === 'background-clip' && in_array($value, ['border-box', 'padding-box', 'content-box'], true)) {
-                continue;
-            }
             $defaults = self::textDefaults($name, $value, $page);
             if ($defaults !== null) {
                 $properties = $defaults;
@@ -77,10 +75,13 @@ final class Declarations
                 $properties = self::bookmarkLabel($value, $strings);
             } elseif ($name === 'border' || str_starts_with($name, 'border-')) {
                 $properties = self::borderOrOutline($name, $value, viewport: !$page);
-            } elseif ($name === 'color' || $name === 'background' || $name === 'background-color') {
-                $none = $name === 'background' && $value === 'none';
-                $name = $name === 'background' ? 'background-color' : $name;
-                if ($name === 'background-color' && ($none || in_array($value, ['transparent', 'initial', 'unset'], true))) {
+            } elseif ($name === 'background') {
+                $properties = self::background($value);
+            } elseif ($name === 'background-clip') {
+                $box = $value === 'initial' || $value === 'unset' ? 'border-box' : $value;
+                $properties = in_array($box, self::BACKGROUND_BOXES, true) ? [$name => $box] : [];
+            } elseif ($name === 'color' || $name === 'background-color') {
+                if ($name === 'background-color' && in_array($value, ['transparent', 'initial', 'unset'], true)) {
                     $properties = [$name => null];
                 } else {
                     $color = Color::parse($value);
@@ -599,6 +600,48 @@ final class Declarations
         }, viewport: $viewport);
     }
 
+    private static function paintParts(string $value, int $limit): array
+    {
+        // Spaces inside a color function don't separate shorthand components.
+        $parts = preg_split('/\([^()]*+\)(*SKIP)(*F)|\s+|(?=#)|(?<=\))/', $value, $limit + 1, PREG_SPLIT_NO_EMPTY);
+
+        return !$parts || count($parts) > $limit ? [] : $parts;
+    }
+
+    private static function background(string $value): array
+    {
+        $defaults = ['background-color' => null, 'background-clip' => 'border-box'];
+        if ($value === 'initial' || $value === 'unset') {
+            return $defaults;
+        }
+
+        $parts = self::paintParts($value, 4);
+        if ($parts === []) {
+            return [];
+        }
+        $properties = [];
+        $none = false;
+        $boxes = 0;
+        foreach ($parts as $part) {
+            if (in_array($part, self::BACKGROUND_BOXES, true)) {
+                if (++$boxes > 2) {
+                    return [];
+                }
+                $properties['background-clip'] = $part;
+            } elseif ($part === 'none' && !$none) {
+                $none = true;
+            } else {
+                $color = Color::parse($part);
+                if (array_key_exists('background-color', $properties) || ($color === null && $part !== 'transparent')) {
+                    return [];
+                }
+                $properties['background-color'] = $color;
+            }
+        }
+
+        return $properties + $defaults;
+    }
+
     private static function borderOrOutline(string $name, string $value, bool $viewport): array
     {
         if ($name === 'border-width') {
@@ -615,9 +658,8 @@ final class Declarations
             return $parsed === null ? [] : [$name => $parsed];
         }
 
-        // Spaces inside a color function don't separate shorthand components.
-        $parts = preg_split('/\([^()]*+\)(*SKIP)(*F)|\s+|(?=#)|(?<=\))/', $value, 4, PREG_SPLIT_NO_EMPTY);
-        if (!$parts || count($parts) > 3) {
+        $parts = self::paintParts($value, 3);
+        if ($parts === []) {
             return [];
         }
         $width = $style = $color = null;

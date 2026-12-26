@@ -12,6 +12,8 @@ sources:
   - proof/fixtures/absolute-lengths-ref.html
   - proof/fixtures/attribute-selectors-print.html
   - proof/fixtures/attribute-selectors-ref.html
+  - proof/fixtures/block-background-clip-print.html
+  - proof/fixtures/block-background-clip-ref.html
   - proof/fixtures/block-fonts-print.html
   - proof/fixtures/block-fonts-ref.html
   - proof/fixtures/block-font-size-print.html
@@ -493,6 +495,7 @@ sources:
   - tests/AbsoluteLengthTest.php
   - tests/AnPlusBTest.php
   - tests/AttributeSelectorTest.php
+  - tests/BlockBackgroundClipTest.php
   - tests/BlockFontTest.php
   - tests/BlockFontSizeTest.php
   - tests/BlockLanguageTest.php
@@ -929,6 +932,12 @@ The reference uses the default `content-box` and sets the content widths to 120 
 
 Separately, `BoxSizingTest.php` checks the text positions, borders and yellow background. It also takes two valid keywords and seven invalid values from the [Web Platform Tests for CSS sizing](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-sizing/parsing) and passes them to Galley's CSS parser.
 
+## Why the yellow strip widens on the second sheet
+
+In `block-background-clip-print.html`, the blue body shows through the padding around a yellow paragraph. The paragraph uses [`background-clip: content-box`](/reference/html/#background-clipping) and leaves 10% of the available width clear on each side. The cover has 140 pixels between its margins, so the yellow area spans 112 pixels. On the second sheet it spans 144 of the available 180 pixels.
+
+The reference fixes both widths in pixels and starts a new page before `Seat 16A`. A nine-pixel spacer above `Ticket 42` accounts for the top padding on the cover. The second sheet starts with text at the top margin. Repeating the top padding there would shift both the text and the yellow strip down nine pixels.
+
 ## Why the width test needs the yellow background
 
 In `width-limits-print.html`, the paragraph `Order 1042 paid in full` takes half the printable width, subject to [two limits](/reference/html/#width-limits). On the first sheet, half of 180 pixels is 90. The minimum raises that to 144. After 12 pixels of padding on each side, the ten characters in `Order 1042` fit exactly in 120 pixels.
@@ -1071,7 +1080,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 176 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 177 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

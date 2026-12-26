@@ -66,6 +66,7 @@ sources:
   - tests/AbsoluteLengthTest.php
   - tests/AnPlusBTest.php
   - tests/AttributeSelectorTest.php
+  - tests/BlockBackgroundClipTest.php
   - tests/BlockFontTest.php
   - tests/BlockFontSizeTest.php
   - tests/BlockLanguageTest.php
@@ -1806,7 +1807,8 @@ Text defaults to black. After the [cascade](/reference/html/#css-rules), an elem
 | `background-clip` | `@page` | `border-box`, `padding-box` or `content-box`. The page background covers the full sheet with all three values. |
 | `outline-color`, [`outline`](/reference/html/#page-outlines) | `@page` | One color. Omitting the color in `outline` resets it to `currentColor`. |
 | `background`, `background-color` | `body` | One color. Covers the area inside the page margins, including page padding, even on a page without text. Galley draws the page border over this background. |
-| `background`, `background-color` | [Content blocks](/reference/html/#content-blocks) | One color. Fills the content and padding. The underlying background shows through the margins and any block without a background. |
+| `background`, `background-color` | [Content blocks](/reference/html/#content-blocks) | One color. Fills the content and padding by default. The underlying background shows through the margins and any block without a background. |
+| [`background-clip`](/reference/html/#background-clipping) | `body`, [content blocks](/reference/html/#content-blocks) and [inline text elements](/reference/html/#inline-fonts) | `border-box`, `padding-box` or `content-box`. Only a content block with padding shows a difference. |
 | `background`, `background-color` | [Inline text elements](/reference/html/#inline-fonts) | One color. Fills the area behind each [part of the text](/reference/html/#inline-backgrounds). |
 | `border-color`, [`border`](/reference/html/#block-borders) | [`@page`](/reference/html/#page-borders), `body` and [content blocks](/reference/html/#content-blocks) | One color for all sides. Omitting the color in `border` resets it to `currentColor`. |
 | `print-color-adjust` | `html` | `exact`. Galley already prints the specified colors by default. |
@@ -1821,7 +1823,7 @@ On an element, `currentColor` in a background or border uses the element's final
 
 In `@page`, `background: currentColor` uses the [page's text color](/reference/html/#margin-boxes), which defaults to the color of `html`. A margin label with the same color as the page background will be invisible. Set a contrasting `color` in its margin box.
 
-`background` and `background-color` count as one property in the cascade. Each accepts a single solid color or `transparent`. The keywords `initial` and `unset` also clear the background. Only the shorthand accepts `none`. Galley rejects `background-color: none`, images, gradients and backgrounds on individual margin boxes.
+`background-color` accepts one solid color or `transparent`. The keywords `initial` and `unset` also clear the color. The `background` shorthand sets both the color and the [clipping area](/reference/html/#background-clipping). Only the shorthand accepts `none`. Galley rejects `background-color: none`, images, gradients and backgrounds on individual margin boxes.
 
 A transparent background lets the color behind it show through. For example, `mark { background: transparent; color: inherit }` removes the default yellow highlight and gives the text its parent's color. If the parent has a blue background, the blue remains visible.
 
@@ -1836,6 +1838,27 @@ body { background: white }
 The printable area is white on every sheet. The 24-pixel margins are navy on the first sheet and pale blue on subsequent sheets. Without the `body` rule, the page color also shows behind the text.
 
 When a block spans pages, its background and side borders continue on each page. The top border appears only at the start of the block and the bottom border only at the end. Each line must fit on a page with any padding and borders that accompany it.
+
+### Background clipping
+
+[`background-clip`](https://www.w3.org/TR/css-backgrounds-3/#background-clip) sets the area a background fills. It does not change the block's size, text position or page breaks. Each block has its own setting.
+
+| Value | Where the color ends |
+| --- | --- |
+| `border-box` (initial) | At the outer edge of the border. A solid border covers the color beneath it. |
+| `padding-box` | At the inner edge of the border. The padding has the same color as the content area. |
+| `content-box` | At the edge of the content area. The background behind the block shows through the padding. |
+
+```css
+p { padding: 8px 12px; background: yellow content-box }
+p.paid { background-color: #dfd }
+```
+
+All paragraphs leave the padding clear. For paragraphs with the `paid` class, the second rule changes only the color. Using `background: #dfd` instead would reset `background-clip` to `border-box` and fill the padding too.
+
+The shorthand accepts one color, `none` for the image and up to two box keywords in any order. All are optional, but at least one must be present. The last box sets the clip. Omitting the color clears it, so `background: content-box` alone paints nothing. `initial` and `unset` reset both properties when used alone in the shorthand.
+
+On a block that spans pages, `content-box` excludes the top padding on the first sheet and the bottom padding on the last. It excludes both side paddings on every sheet. `body` still fills the area inside the page margins, and `@page` still fills the entire sheet. Inline text elements have no padding or borders, so all three boxes give the same highlight.
 
 ### Inline backgrounds
 
