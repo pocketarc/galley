@@ -13,6 +13,7 @@ use PocketArc\Galley\Css\PageBreak;
 use PocketArc\Galley\Html\Block;
 use PocketArc\Galley\Html\BreakType;
 use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Html\HiddenStrings;
 use PocketArc\Galley\Html\TextRole;
 use PocketArc\Galley\Html\TextRun;
 use PocketArc\Galley\Paper;
@@ -34,6 +35,7 @@ final class TextLayout
     private int $sheetIndex;
     private int $rowCount = 0;
     private ?Row $previousRow = null;
+    private array $pendingStrings = [];
     private array $empty = [];
     private array $afterBreak = [];
     private array $forcedSheets = [];
@@ -80,7 +82,7 @@ final class TextLayout
         foreach ($layout->groups($sections) as $rows) {
             $name = $rows[0]->pageName ?? $flow->firstPageName;
             $paper = $flow->paperFor($name, $layout->sheetIndex);
-            yield [$paper, Paginator::place($rows, $paper), $name];
+            yield [$paper, $rows === [] ? $layout->pendingStrings : Paginator::place($rows, $paper), $name];
         }
     }
 
@@ -674,6 +676,11 @@ final class TextLayout
                 yield $row;
             }
         }
+        // The final string assignment can affect the page header even if no row follows it.
+        if ($this->pendingStrings !== [] && $this->previousRow !== null) {
+            array_push($this->previousRow->stringsAfter, ...$this->pendingStrings);
+            $this->pendingStrings = [];
+        }
         $error = $this->measureEmpty($this->empty, $this->paper) ?? $this->measureEmpty($this->afterBreak, $this->paper);
         if ($error !== null) {
             if (!$this->measuringSections) {
@@ -701,6 +708,8 @@ final class TextLayout
     {
         $row->error ??= $this->measureEmpty($this->empty, $row->paper) ?? $this->measureEmpty($this->afterBreak, $row->paper);
         $this->empty = $this->afterBreak = [];
+        $row->stringsBefore = $this->pendingStrings;
+        $this->pendingStrings = [];
         $this->previousRow = $row;
         ++$this->rowCount;
 
@@ -726,6 +735,19 @@ final class TextLayout
         foreach ($flow as $part) {
             if (is_string($part) || $part instanceof TextRun || $part instanceof InlineBox) {
                 $inline->append($part);
+                continue;
+            }
+            if ($part instanceof HiddenStrings) {
+                if ($inline->text !== '') {
+                    // A hidden block can change the running title without interrupting the surrounding text.
+                    $inline->addStrings($part);
+                } elseif ($this->rowCount === $start || $this->pendingStrings !== []
+                    || $this->pendingAfter === PageBreak::Forced || $this->pendingBefore === PageBreak::Forced) {
+                    // Applying a hidden heading's title before paginating the section's first row can put the title on the previous page.
+                    $this->pendingStrings[] = $part;
+                } else {
+                    $this->previousRow->stringsAfter[] = $part;
+                }
                 continue;
             }
             if ($part === BreakType::Opportunity) {
@@ -984,6 +1006,7 @@ final class TextLayout
                     ? 'With this value of text-indent, the text extends beyond the printable area.' : null;
                 $row = $this->line($line, $position, $spaceAfter, $error ?? $lineError, $parent,
                     $constraint, $wordSpacing, $letterSpacing, $source === $line ? null : $source, $styles, $tabs);
+                $row->stringsAfter = $inline->takeStrings($start + $offset, !$wraps);
                 $row->breaker = $breaker;
                 $row->softWrapAfter = $wraps;
                 $row->preservesSpaces = $preservesSpaces;

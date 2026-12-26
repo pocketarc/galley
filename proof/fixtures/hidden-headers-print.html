@@ -1,0 +1,23 @@
+<!doctype html>
+<link rel="match" href="hidden-headers-ref.html">
+<style>
+  @page {
+    size: 300px 132px;
+    margin: 36px 16px;
+    font: 16px/20px Courier;
+    @top-center { content: string(section); }
+    @bottom-left { content: string(opening); }
+  }
+  .returns { break-before: page; }
+  .end { break-before: page; }
+  h2 { display: none; string-set: section content(), opening "From " counter(page); }
+</style>
+<section>
+  <h2>North</h2>
+  <p>Open orders</p>
+</section>
+<section class="returns">
+  <h2>South</h2>
+  <p>Returned orders</p>
+</section>
+<p class="end">Totals</p>

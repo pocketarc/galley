@@ -48,6 +48,7 @@ sources:
   - src/Html/Language.php
   - src/Html/Markup.php
   - src/Html/Flow.php
+  - src/Html/HiddenStrings.php
   - src/Html/TextRole.php
   - src/Html/SpaceMode.php
   - src/Html/TextRun.php
@@ -1451,7 +1452,7 @@ With no value, a feature matches if its value exists and differs from zero and `
 
 ## Display
 
-`display: none` hides an element and all its descendants. They take up no space, force no breaks and add no paragraph or heading tags to the PDF. A hidden block's `page` value cannot select the first sheet or change the dimensions used for [viewport units](/reference/html/#viewport-units).
+`display: none` hides an element and all its descendants. They take up no space, force no breaks and add no paragraph or heading tags to the PDF. A hidden block's `page` value cannot select the first sheet or change the dimensions used for [viewport units](/reference/html/#viewport-units). A heading or paragraph with `display: none` can still supply a [running title](#titles-that-appear-only-in-the-margin).
 
 The HTML `hidden` attribute sets the default display to `none`. The forms `hidden`, `hidden=""` and `hidden="hidden"` all hide the element. Unrecognized values such as `hidden="false"` also hide it. Remove the attribute to restore the usual default.
 
@@ -1903,7 +1904,7 @@ If both headings fit on the first sheet, the header reads `Rates` and the footer
 | `string(Section, start)` | The first value if the first heading or paragraph on the sheet sets it. Otherwise the value carried over from the previous sheet. |
 | `string(Section, first-except)` | An empty string |
 
-On a sheet with no assignment, all four forms use the most recent value from earlier sheets. Before the first assignment the value is empty. A heading or paragraph sets a string on the sheet where its first line appears. Hidden headings and paragraphs and those with no lines make no assignments. [Document metadata](#document-metadata-in-page-margins) can set a string before the first line.
+On a sheet with no assignment, all four forms use the most recent value from earlier sheets. Before the first assignment the value is empty. A heading or paragraph sets a string on the sheet where its first line appears. A visible heading or paragraph with no lines makes no assignment. You can also [set a title without printing a heading](#titles-that-appear-only-in-the-margin). [Document metadata](#document-metadata-in-page-margins) can set a string before the first line.
 
 Names are case-sensitive unescaped ASCII identifiers. The keyword `none` and CSS-wide keywords are reserved, as is `default`. A name can match a [page counter](#page-counters) without changing it. To set multiple strings on one element, separate the assignments with commas.
 
@@ -1915,6 +1916,26 @@ h2.appendix { string-set: none }
 Galley joins quoted strings, [attribute values](#bookmark-labels-from-attributes), text and [page counters](#page-counters) in order. `content()`, `content(text)` and `contents` use the full original text, including lines that continue on later sheets. The margin box applies its own letter case and spacing. A missing attribute with an explicit `raw-string` type and no fallback invalidates the entire assignment list.
 
 The winning declaration replaces the whole list. `string-set: none` skips the assignment and leaves the previous value in effect. Use `string-set: Section ""` to clear a title.
+
+#### Titles that appear only in the margin
+
+Use `display: none` and `string-set` together on a heading or paragraph. Place it first inside a section so its title follows the first row of the section onto a new sheet.
+
+```html
+<style>
+  @page { @top-center { content: string(section) } }
+  h2.running { display: none; string-set: section content() }
+  section + section { break-before: page }
+</style>
+<section><h2 class="running">North</h2><p>Open orders</p></section>
+<section><h2 class="running">South</h2><p>Returned orders</p></section>
+```
+
+The headers read `North` and `South`. Neither heading adds a line, a PDF structure tag or a bookmark. Put the page break on the section. A break on the hidden heading itself has no effect.
+
+Galley reads the original text, skips hidden descendants and treats a `<br>` as a space in the title. For `content(first-letter)`, it stops at the first `<br>`. Use `attr(title, content())` to supply a shorter label. Page counters keep their value from the sheet where the assignment takes effect.
+
+The winning CSS declaration on the heading or paragraph must set `display: none`. The HTML [`hidden` attribute](#display) alone leaves the running title unchanged. A heading inside a hidden section also leaves it unchanged.
 
 #### Document metadata in page margins
 

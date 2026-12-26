@@ -1,0 +1,23 @@
+<!doctype html>
+<style>
+  @page {
+    size: 300px 132px;
+    margin: 36px 16px;
+    font: 16px/20px Courier;
+    @top-center { content: "South"; }
+    @bottom-left { content: "From 2"; }
+  }
+  .returns { break-before: page; }
+  .end { break-before: page; }
+  @page :first {
+    @top-center { content: "North"; }
+    @bottom-left { content: "From 1"; }
+  }
+</style>
+<section>
+  <p>Open orders</p>
+</section>
+<section class="returns">
+  <p>Returned orders</p>
+</section>
+<p class="end">Totals</p>

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Layout;
 
+use PocketArc\Galley\Html\HiddenStrings;
 use PocketArc\Galley\Html\Language;
 use PocketArc\Galley\Html\SpaceMode;
 use PocketArc\Galley\Html\TextRun;
@@ -30,6 +31,7 @@ final class InlineText
     private array $activeDecorations = [];
     private InlineBox $activeFont;
     private array $struts = [];
+    private array $strings = [];
     public private(set) bool $variableHeight = false;
 
     public function __construct(
@@ -39,6 +41,22 @@ final class InlineText
     ) {
         $this->activeColor = $baseColor;
         $this->activeFont = $baseFont;
+    }
+
+    public function addStrings(HiddenStrings $strings): void
+    {
+        $this->strings[strlen($this->text)][] = $strings;
+    }
+
+    public function takeStrings(int $end, bool $last): array
+    {
+        $result = [];
+        while (($at = key($this->strings)) !== null && ($last || $at <= $end)) {
+            array_push($result, ...$this->strings[$at]);
+            next($this->strings);
+        }
+
+        return $result;
     }
 
     public function opportunity(): void

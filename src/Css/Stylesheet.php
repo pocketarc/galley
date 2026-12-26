@@ -8,6 +8,7 @@ use Dom\Element;
 use Dom\HTMLDocument;
 use InvalidArgumentException;
 use PocketArc\Galley\Font;
+use PocketArc\Galley\Html\HiddenStrings;
 use PocketArc\Galley\Html\Markup;
 use PocketArc\Galley\Html\TextRole;
 use PocketArc\Galley\PageOrientation;
@@ -164,25 +165,32 @@ final class Stylesheet
         return $color === Color::TRANSPARENT ? null : [$color, $width, $distance, $style];
     }
 
-    public function metadataStrings(string $language): iterable
+    public function metadataStrings(): iterable
     {
         foreach ($this->document->querySelectorAll('head > title, head > meta') as $element) {
-            $sources = $this->styles[$element]['string-set'][1] ?? [];
-            if ($sources === []) {
-                continue;
+            $strings = $this->unprintedStrings($element);
+            if ($strings !== null) {
+                yield $strings;
             }
-            $assignments = GeneratedText::resolveAssignments($sources, $element);
-            $text = $initial = null;
-            foreach ($assignments as [, $parts]) {
-                if (in_array(TextSource::Text, $parts, true) || in_array(TextSource::FirstLetter, $parts, true)) {
-                    $text ??= trim(GeneratedText::normalize($element->textContent, true));
-                }
-                if (in_array(TextSource::FirstLetter, $parts, true)) {
-                    $initial ??= FirstLetter::from($text, $language);
-                }
-            }
-            yield [$assignments, $text ?? '', $initial];
         }
+    }
+
+    public function hiddenStrings(Element $element): ?HiddenStrings
+    {
+        if (!$this->needsPageNumbers || ($this->styles[$element]['display'][1] ?? null) !== 'none'
+            || TextRole::tryFrom($element->localName) === null) {
+            return null;
+        }
+
+        return $this->unprintedStrings($element);
+    }
+
+    private function unprintedStrings(Element $element): ?HiddenStrings
+    {
+        $sources = $this->styles[$element]['string-set'][1] ?? [];
+        $assignments = GeneratedText::resolveAssignments($sources, $element);
+
+        return $assignments === [] ? null : new HiddenStrings($assignments, $element, $this);
     }
 
     public function hidesSubtree(Element $element): bool

@@ -7,6 +7,7 @@ namespace PocketArc\Galley;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Html\HiddenStrings;
 use PocketArc\Galley\Layout\BorderSide;
 use PocketArc\Galley\Layout\MarginLayout;
 use PocketArc\Galley\Layout\Outline;
@@ -103,7 +104,12 @@ final class PdfWriter
             foreach ($page as $item) {
                 if ($item instanceof Rectangle || $item instanceof BorderSide) {
                     $stream .= self::drawShape($item, $paper);
+                } elseif ($item instanceof HiddenStrings) {
+                    $strings->collect($pageIndex, $paragraphs === [], $item, $defaultLanguage);
                 } else {
+                    if ($needsPageNumbers && $item->strings !== []) {
+                        $strings->collect($pageIndex, $paragraphs === [], $item, $defaultLanguage);
+                    }
                     $paragraphs[$item->paragraph][] = $item;
                 }
             }
@@ -130,9 +136,6 @@ final class PdfWriter
                 }
                 $id = $paragraphIds[$paragraph];
                 $mcid = count($parents);
-                if ($needsPageNumbers && $lines[0]->strings !== []) {
-                    $strings->collect($pageIndex, $mcid === 0, $lines, $defaultLanguage);
-                }
                 $parents[] = "{$id} 0 R";
                 $parts[$id]['fragments'][] = "<< /Type /MCR /Pg {$pageId} 0 R /MCID {$mcid} >>";
                 [$behind, $strikes] = self::drawDecorations($lines, $paper, $usesWave);

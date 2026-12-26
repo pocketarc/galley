@@ -117,7 +117,7 @@ final readonly class Flow implements IteratorAggregate
 
     public function metadataStrings(): iterable
     {
-        return $this->styles->metadataStrings($this->language ?? '');
+        return $this->styles->metadataStrings();
     }
 
     public function metadata(): array
@@ -269,7 +269,14 @@ final readonly class Flow implements IteratorAggregate
                 continue;
             }
 
-            if (!$node instanceof Element || $this->styles->hidesSubtree($node)) {
+            if (!$node instanceof Element) {
+                continue;
+            }
+            if ($this->styles->hidesSubtree($node)) {
+                $strings = $this->styles->hiddenStrings($node);
+                if ($strings !== null) {
+                    yield $strings;
+                }
                 continue;
             }
 
