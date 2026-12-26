@@ -9,6 +9,7 @@ use InvalidArgumentException;
 use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\GlyphWidths;
+use PocketArc\Galley\Html\SpaceMode;
 use PocketArc\Galley\Html\WrapMode;
 
 final readonly class LineBreaker
@@ -111,6 +112,19 @@ final readonly class LineBreaker
         return $width * $font->sizePx + 1000 * ($this->letterSpacingPx + ($glyph === ' ' ? $this->wordSpacingPx : 0));
     }
 
+    private function tabAdvance(int $x): int
+    {
+        $interval = 8 * $this->advance(' ', $this->base);
+        if ($interval === 0) {
+            return 0;
+        }
+
+        $distance = $interval - (($x % $interval + $interval) % $interval);
+        $ch = $this->base->sizePx * GlyphWidths::advance($this->base->face, '0');
+
+        return $distance * 2 < $ch ? $distance + $interval : $distance;
+    }
+
     public function wrap(
         string $text,
         int $width,
@@ -118,22 +132,29 @@ final readonly class LineBreaker
         ?int $firstWidth = null,
         array $breaks = [],
         array $wrapModes = [],
+        array $spaceModes = [],
+        int $firstIndent = 0,
+        int $restIndent = 0,
     ): Generator {
         $limit = $this->limit($width);
         $first = $firstWidth === null ? $limit : $this->limit($firstWidth);
         $lines = $this->widths === null && $this->fonts === [] && $breaks === [] && $wrapModes === []
-            && $this->wordSpacingPx === 0 && !$this->anywhere
+            && $spaceModes === [] && $this->wordSpacingPx === 0 && !$this->anywhere
             ? $this->courierLines($text, intdiv($first, $this->minimumAdvance), intdiv($limit, $this->minimumAdvance))
-            : $this->measuredLines($text, $first, $limit, $breaks, $wrapModes);
+            : $this->measuredLines($text, $first, $limit, $breaks, $wrapModes, $spaceModes, $firstIndent, $restIndent);
         $offset = 0;
-        foreach ($lines as [$line, $advance]) {
+        foreach ($lines as $result) {
+            [$line, $advance] = $result;
             $offset += strlen($line);
-            $spaceAfter = ($text[$offset] ?? null) === ' ';
+            $spaceAfter = $result[2] ?? (($text[$offset] ?? null) === ' ');
             if ($spaceAfter) {
                 ++$offset;
             }
             $spaceAfter = $spaceAfter || ($keepEmpty && $line !== '' && $offset === strlen($text));
-            yield [$line, $spaceAfter, $line === '' ? 0 : ($advance - 1000 * $this->letterSpacingPx) / 1000];
+            $widthPx = $line === '' || ($result[4] ?? 0) === strlen($line)
+                ? 0 : ($advance - 1000 * $this->letterSpacingPx) / 1000;
+            yield $spaceModes === [] ? [$line, $spaceAfter, $widthPx]
+                : [$line, $spaceAfter, $widthPx, $result[3], $result[4]];
         }
     }
 
@@ -214,35 +235,52 @@ final readonly class LineBreaker
         }
     }
 
-    private function measuredLines(string $text, int $first, int $rest, array $breaks, array $wrapModes): Generator
-    {
+    private function measuredLines(
+        string $text,
+        int $first,
+        int $rest,
+        array $breaks,
+        array $wrapModes,
+        array $spaceModes,
+        int $firstIndent,
+        int $restIndent,
+    ): Generator {
         $start = 0;
         $font = $this->base;
         $mode = WrapMode::AllowSplits;
+        $spaces = SpaceMode::Collapse;
         do {
             $limit = $start === 0 ? $first : $rest;
-            $used = 0;
-            $break = null;
-            $preferred = false;
-            $breakMode = $mode;
-            $beforeBreak = 0;
-            $breakFont = $font;
+            $indent = 1000 * ($start === 0 ? $firstIndent : $restIndent);
+            $used = $hanging = $hung = 0;
+            $tabs = [];
+            $previous = $break = null;
+            $preferred = $skip = false;
             for ($end = $start; $end < strlen($text); ++$end) {
                 $font = $this->fonts[$end] ?? $font;
                 $mode = $wrapModes[$end] ?? $mode;
-                // Even with line-break: anywhere, Galley must trim a collapsed space at the end of a line.
-                if ($mode !== WrapMode::NoWrap && $end > $start && $text[$end - 1] !== ' ') {
-                    $opportunity = $this->anywhere || $text[$end] === ' ' || isset($breaks[$end]);
+                $spaces = $spaceModes[$end] ?? $spaces;
+                $glyph = $text[$end];
+                $current = $glyph === ' ' || $glyph === "\t" ? $spaces : null;
+                $afterSpace = $previous === SpaceMode::BreakAfter
+                    || ($previous === SpaceMode::Hang && $current !== SpaceMode::Hang);
+                if ($end > $start && $previous !== SpaceMode::Collapse && ($mode !== WrapMode::NoWrap || $afterSpace)) {
+                    $opportunity = $this->anywhere || $afterSpace || $current === SpaceMode::Collapse || isset($breaks[$end]);
                     if ($opportunity || (!$preferred && $mode === WrapMode::AllowSplits)) {
-                        $breakMode = $mode;
                         $preferred = $opportunity;
-                        $break = $end;
-                        $beforeBreak = $used;
-                        $breakFont = $font;
+                        $break = [$end, $used - $hanging, $font, $mode, $spaces, $current === SpaceMode::Collapse, $hung];
                     }
                 }
-                $advance = $this->advance($text[$end], $font);
-                if ($used + $advance > $limit) {
+                if ($glyph === "\t") {
+                    $advance = $this->tabAdvance($indent + $used);
+                    $tabs[$end - $start] = $advance - $this->advance(' ', $font);
+                } else {
+                    $advance = $this->advance($glyph, $font);
+                }
+                if ($current === SpaceMode::Hang) {
+                    $hanging += $advance;
+                    ++$hung;
+                } elseif ($used + $advance > $limit) {
                     if ($end === $start) {
                         throw new InvalidArgumentException('The next glyph is wider than the block.');
                     }
@@ -251,16 +289,24 @@ final readonly class LineBreaker
                             ? 'Text with nowrap is too wide to fit on one line.'
                             : 'The word is too wide to fit on one line.');
                     }
-                    $end = $break;
-                    $used = $beforeBreak;
-                    $font = $breakFont;
-                    $mode = $breakMode;
+                    [$end, $used, $font, $mode, $spaces, $skip, $hung] = $break;
+                    while ($tabs !== [] && array_key_last($tabs) >= $end - $start) {
+                        array_pop($tabs);
+                    }
                     break;
+                } else {
+                    $hanging = $hung = 0;
                 }
                 $used += $advance;
+                $previous = $current;
             }
-            yield [substr($text, $start, $end - $start), $used];
-            $start = ($text[$end] ?? null) === ' ' ? $end + 1 : $end;
+            // With pre-wrap, trailing spaces affect alignment only when they fit before a forced line break.
+            if ($end === strlen($text) && $hung > 0) {
+                $used = min($used, $limit);
+                $hung = 0;
+            }
+            yield [substr($text, $start, $end - $start), $used, $skip, $tabs, $hung];
+            $start = $skip ? $end + 1 : $end;
         } while ($start < strlen($text));
     }
 }

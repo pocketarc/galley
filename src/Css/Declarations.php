@@ -10,6 +10,8 @@ use PocketArc\Galley\PageOrientation;
 
 final class Declarations
 {
+    private const array WHITE_SPACE_COLLAPSE = ['collapse', 'preserve-breaks', 'preserve', 'break-spaces'];
+
     public const array BORDER_WIDTHS = [
         'border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width',
     ];
@@ -146,8 +148,8 @@ final class Declarations
         }
 
         return match ($name) {
-            'white-space' => ['white-space-collapse' => $initial ? false : null, 'text-wrap-mode' => $initial ? false : null],
-            'white-space-collapse' => [$name => $initial ? false : null],
+            'white-space' => ['white-space-collapse' => $initial ? 'collapse' : null, 'text-wrap-mode' => $initial ? false : null],
+            'white-space-collapse' => [$name => $initial ? 'collapse' : null],
             'text-wrap', 'text-wrap-mode' => ['text-wrap-mode' => $initial ? false : null],
             'overflow-wrap', 'word-wrap' => ['overflow-wrap' => $initial ? 'normal' : null],
             'line-break' => [$name => $initial ? false : null],
@@ -531,17 +533,25 @@ final class Declarations
             };
         }
         if ($name === 'white-space') {
-            return match (preg_replace('/\s+/', ' ', $value)) {
-                'normal', 'collapse', 'wrap', 'collapse wrap', 'wrap collapse'
-                    => ['white-space-collapse' => false, 'text-wrap-mode' => false],
-                'pre-line', 'preserve-breaks', 'preserve-breaks wrap', 'wrap preserve-breaks'
-                    => ['white-space-collapse' => true, 'text-wrap-mode' => false],
-                'nowrap', 'collapse nowrap', 'nowrap collapse'
-                    => ['white-space-collapse' => false, 'text-wrap-mode' => true],
-                'preserve-breaks nowrap', 'nowrap preserve-breaks'
-                    => ['white-space-collapse' => true, 'text-wrap-mode' => true],
-                default => [],
+            $parts = match ($value) {
+                'normal' => ['collapse'],
+                'pre' => ['preserve', 'nowrap'],
+                'pre-wrap' => ['preserve'],
+                'pre-line' => ['preserve-breaks'],
+                default => preg_split('/\s+/', $value),
             };
+            $collapse = $wrap = null;
+            foreach ($parts as $part) {
+                if ($wrap === null && ($part === 'wrap' || $part === 'nowrap')) {
+                    $wrap = $part === 'nowrap';
+                } elseif ($collapse === null && in_array($part, self::WHITE_SPACE_COLLAPSE, true)) {
+                    $collapse = $part;
+                } else {
+                    return [];
+                }
+            }
+
+            return ['white-space-collapse' => $collapse ?? 'collapse', 'text-wrap-mode' => $wrap ?? false];
         }
         if ($name === 'text-wrap' || $name === 'text-wrap-mode') {
             return match ($value) {
@@ -551,11 +561,7 @@ final class Declarations
             };
         }
         if ($name === 'white-space-collapse') {
-            return match ($value) {
-                'collapse' => [$name => false],
-                'preserve-breaks' => [$name => true],
-                default => [],
-            };
+            return in_array($value, self::WHITE_SPACE_COLLAPSE, true) ? [$name => $value] : [];
         }
         if ($name === 'text-indent') {
             $indent = TextIndent::parse($value);

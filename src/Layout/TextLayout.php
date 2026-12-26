@@ -408,6 +408,10 @@ final class TextLayout
             if ($row->line === null) {
                 continue;
             }
+            // A line can have more characters than columns when preserved spaces hang past the line end or take up no width.
+            if ($row->preservesSpaces) {
+                return $minimum;
+            }
             $breaker = $row->breaker ?? $this->breaker;
             $columns = $breaker->maxCharactersPerLine($next->printableWidthPx);
             if ($row->constraint !== null) {
@@ -875,7 +879,7 @@ final class TextLayout
         bool $firstInBlock,
         int $start = 0,
     ): Generator {
-        $text = rtrim($start === 0 ? $inline->text : substr($inline->text, $start));
+        $text = $inline->textFrom($start);
         if ($text === '' && !$keepEmpty) {
             return;
         }
@@ -920,6 +924,7 @@ final class TextLayout
         // Line breaks in the displayed text map back to the original
         // by byte offset because ASCII case changes preserve byte length.
         $offset = 0;
+        $spaceModes = $inline->spaceModesFrom($start, strlen($text));
         try {
             $firstIndent = $restIndent = 0;
             if ($alignment->indent !== null && $text !== '') {
@@ -935,8 +940,12 @@ final class TextLayout
                 : new LineBreaker($font->face, $font->sizePx, $font->lineHeightPx, $word, $letter, $alignment->anywhere, $faces);
             $breaks = $alignment->anywhere ? [] : $inline->breaksFrom($start);
             $wrapModes = $inline->wrapModesFrom($start, strlen($text));
-            $lines = $breaker->wrap($text, $width - $restIndent, $keepEmpty, $width - $firstIndent, $breaks, $wrapModes);
-            foreach ($lines as [$line, $spaceAfter, $lineWidth]) {
+            $lines = $breaker->wrap($text, $width - $restIndent, $keepEmpty, $width - $firstIndent,
+                $breaks, $wrapModes, $spaceModes, $firstIndent, $restIndent);
+            foreach ($lines as $result) {
+                [$line, $spaceAfter, $lineWidth] = $result;
+                $tabs = $result[3] ?? [];
+                $hung = $result[4] ?? 0;
                 $indent = $offset === 0 ? $firstIndent : $restIndent;
                 $source = $inline->original === null ? null : substr($inline->original, $start + $offset, strlen($line));
                 $next = $offset + strlen($line) + ($spaceAfter ? 1 : 0);
@@ -944,7 +953,18 @@ final class TextLayout
                 $styles = $inline->takeStyles($start + $offset, strlen($line), !$wraps);
                 $offset = $next;
                 $free = $width - $indent - $lineWidth;
-                [$shift, $wordSpacing, $letterSpacing] = $alignment->offsets($line, $free, $wraps);
+                $aligned = $hung === 0 ? $line : substr($line, 0, -$hung);
+                [$shift, $wordSpacing, $letterSpacing] = $alignment->offsets($aligned, $free, $wraps);
+                if ($tabs !== []) {
+                    // PDF word spacing applies to the space used for copying a tab and counts toward the tab stop.
+                    foreach ($tabs as $at => $adjustment) {
+                        $tabs[$at] = $adjustment / 1000 - $wordSpacing;
+                    }
+                    $line = str_replace("\t", ' ', $line);
+                    if ($source !== null) {
+                        $source = str_replace("\t", ' ', $source);
+                    }
+                }
                 if ($word !== 0 && str_contains($line, ' ')) {
                     $wordSpacing += $word;
                 }
@@ -955,10 +975,12 @@ final class TextLayout
                 $lineError = $position < $paper->printableLeftPx
                     ? 'With this value of text-indent, the text extends beyond the printable area.' : null;
                 $row = $this->line($line, $position, $spaceAfter, $error ?? $lineError, $parent,
-                    $constraint, $wordSpacing, $letterSpacing, $source === $line ? null : $source, $styles);
+                    $constraint, $wordSpacing, $letterSpacing, $source === $line ? null : $source, $styles, $tabs);
                 $row->breaker = $breaker;
                 $row->softWrapAfter = $wraps;
-                $row->canMeasureSuffix = $indent === $restIndent && !$inline->variableHeight && $wrapModes === [];
+                $row->preservesSpaces = $spaceModes !== [];
+                $row->canMeasureSuffix = $indent === $restIndent && !$inline->variableHeight && $wrapModes === []
+                    && !$row->preservesSpaces;
                 if ($this->wrappedText !== null && !$row->softWrapAfter && $line !== $text) {
                     // Rows from several paragraphs can be buffered at once.
                     $this->wrappedText[$row] = [$text, $width - $restIndent, $breaks];
@@ -974,8 +996,10 @@ final class TextLayout
                 }
             }
         } catch (InvalidArgumentException $failure) {
-            yield $this->line(substr($text, $offset), $left, $keepEmpty, $error ?? $failure->getMessage(),
+            $row = $this->line(substr($text, $offset), $left, $keepEmpty, $error ?? $failure->getMessage(),
                 $parent, $constraint);
+            $row->preservesSpaces = $spaceModes !== [];
+            yield $row;
         }
     }
 
@@ -990,6 +1014,7 @@ final class TextLayout
         float $letterSpacing = 0,
         ?string $original = null,
         ?array $styles = null,
+        array $tabs = [],
     ): Row {
         $top = $this->cursor;
         $breaker = $parent->breaker ?? $this->breaker;
@@ -1000,7 +1025,7 @@ final class TextLayout
         $line = new TextLine($text, $left, $top + $above, $font->sizePx,
             $this->paragraph, $spaceAfter, $color, $wordSpacing, $letterSpacing, $original,
             $parent->role ?? TextRole::P, $parent?->bookmark, $parent?->language,
-            $font->face, $above, $colors, $languages, $faces, $decorations, $sizes, $rises, $below);
+            $font->face, $above, $colors, $languages, $faces, $decorations, $sizes, $rises, $below, $tabs);
 
         return $this->advance(new Row($top, $this->cursor, $this->paper, $this->pageName,
             $this->takeBreak(), $this->boxes, $line, $error, $constraint));

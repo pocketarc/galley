@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Layout;
 
 use PocketArc\Galley\Html\Language;
+use PocketArc\Galley\Html\SpaceMode;
 use PocketArc\Galley\Html\TextRun;
 use PocketArc\Galley\Html\WrapContext;
 use PocketArc\Galley\Html\WrapMode;
@@ -17,6 +18,8 @@ final class InlineText
     private bool $pendingBreak = false;
     private ?WrapContext $wrapping = null;
     private array $wrapModes = [];
+    private array $spaceModes = [];
+    private SpaceMode $lastSpaceMode = SpaceMode::Collapse;
     private array $styles = [];
     private array $fonts = [];
     private string $activeColor;
@@ -37,11 +40,32 @@ final class InlineText
 
     public function opportunity(): void
     {
-        if (str_ends_with($this->text, ' ')) {
+        if ($this->endsInCollapsedSpace()) {
             $this->setWrapMode(strlen($this->text) - 1, WrapMode::AllowSplits);
         } else {
             $this->pendingBreak = $this->text !== '';
         }
+    }
+
+    private function endsInCollapsedSpace(): bool
+    {
+        return $this->lastSpaceMode === SpaceMode::Collapse && str_ends_with($this->text, ' ');
+    }
+
+    public function textFrom(int $offset): string
+    {
+        if ($this->endsInCollapsedSpace()) {
+            return substr($this->text, $offset, -1);
+        }
+
+        return $offset === 0 ? $this->text : substr($this->text, $offset);
+    }
+
+    private static function normalize(string $text, SpaceMode $spaces, bool $trim): string
+    {
+        return $spaces === SpaceMode::Collapse
+            ? preg_replace('/\s+/', ' ', $trim ? ltrim($text) : $text)
+            : strtr($text, "\r\f", '  ');
     }
 
     private function setWrapMode(int $offset, WrapMode $mode): void
@@ -73,8 +97,9 @@ final class InlineText
         }
         $raw = is_string($part) ? $part : $part->text;
         $display = is_string($part) ? $part : $part->display($this->original ?? $this->text, $this->language);
-        $trim = $this->text === '' || str_ends_with($this->text, ' ');
-        $piece = preg_replace('/\s+/', ' ', $trim ? ltrim($display) : $display);
+        $spaces = $part->spaces ?? SpaceMode::Collapse;
+        $trim = $spaces === SpaceMode::Collapse && ($this->text === '' || $this->endsInCollapsedSpace());
+        $piece = self::normalize($display, $spaces, $trim);
         $context = $part->wrapping ?? null;
         $mode = $context->mode ?? WrapMode::AllowSplits;
         // Spaces that collapse into one can have different wrapping rules.
@@ -90,12 +115,16 @@ final class InlineText
 
         // Style offsets refer to text after whitespace collapses across inline elements.
         $offset = strlen($this->text);
-        if ($this->pendingBreak && $piece[0] !== ' ') {
+        if ($spaces !== $this->lastSpaceMode) {
+            $this->spaceModes[$offset] = $this->lastSpaceMode = $spaces;
+        }
+        $collapsed = $piece[0] === ' ' && $spaces === SpaceMode::Collapse;
+        if ($this->pendingBreak && !$collapsed) {
             $this->breaks[$offset] = true;
         }
         if ($context !== null || $this->wrapping !== null) {
             // The nearest common ancestor controls breaks between letters. The element containing a space controls breaks at that space.
-            $boundary = $piece[0] === ' ' ? $mode : WrapContext::between($this->wrapping, $context);
+            $boundary = $collapsed ? $mode : WrapContext::between($this->wrapping, $context);
             $this->setWrapMode($offset, $this->pendingBreak ? WrapMode::AllowSplits : $boundary);
             if (strlen($piece) > 1) {
                 $this->setWrapMode($offset + 1, $mode);
@@ -120,7 +149,7 @@ final class InlineText
         }
         if ($display !== $raw) {
             $this->original ??= $this->text;
-            $this->original .= preg_replace('/\s+/', ' ', $trim ? ltrim($raw) : $raw);
+            $this->original .= self::normalize($raw, $spaces, $trim);
         } elseif ($this->original !== null) {
             $this->original .= $piece;
         }
@@ -145,6 +174,11 @@ final class InlineText
     public function fontsFrom(int $offset, int $length): array
     {
         return self::changesFrom($this->fonts, $offset, $length);
+    }
+
+    public function spaceModesFrom(int $offset, int $length): array
+    {
+        return self::changesFrom($this->spaceModes, $offset, $length);
     }
 
     public function wrapModesFrom(int $offset, int $length): array

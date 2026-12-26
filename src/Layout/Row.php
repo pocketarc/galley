@@ -13,6 +13,7 @@ final class Row
     public bool $canBreakBefore = true;
     public bool $softWrapAfter = false;
     public bool $canMeasureSuffix = true;
+    public bool $preservesSpaces = false;
     public int $avoidInsideDepth = 0;
     public ?LineBreaker $breaker = null;
 

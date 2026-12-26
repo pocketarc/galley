@@ -581,6 +581,7 @@ final class PdfWriter
         $fonts = $line->fontChanges;
         $sizes = $line->sizeChanges;
         $rises = $line->riseChanges;
+        $tabs = $line->tabAdjustments;
         $rise = 0;
         // PDF word and character spacing persist across line breaks and would affect
         // the extra space used for text extraction.
@@ -646,9 +647,11 @@ final class PdfWriter
                 $stream .= sprintf('%.2F Ts ', $rise * self::POINTS_PER_PX);
                 next($rises);
             }
+            $tab = key($tabs);
             $end = min($offset + self::MAX_STRING_BYTES, strlen($text), $resetAt ?? PHP_INT_MAX,
                 key($colors) ?? PHP_INT_MAX, key($languages) ?? PHP_INT_MAX, key($fonts) ?? PHP_INT_MAX,
-                key($sizes) ?? PHP_INT_MAX, key($rises) ?? PHP_INT_MAX);
+                key($sizes) ?? PHP_INT_MAX, key($rises) ?? PHP_INT_MAX,
+                $tab === null ? PHP_INT_MAX : $tab + 1);
             $changed = $original !== null && $offset < $end && $original[$offset] !== $text[$offset];
             if ($switch || $changed !== $mapped) {
                 if ($changed) {
@@ -666,6 +669,10 @@ final class PdfWriter
                 }
             }
             $stream .= '<'.bin2hex(substr($text, $offset, $end - $offset))."> Tj\n";
+            if ($tab === $end - 1) {
+                $stream .= sprintf("[%.6F] TJ\n", -1000 * $tabs[$end - 1] / $fontSizePx);
+                next($tabs);
+            }
             $offset = $end;
         } while ($offset < strlen($text));
         if ($mapped) {

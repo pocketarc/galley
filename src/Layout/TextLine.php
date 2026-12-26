@@ -36,6 +36,7 @@ final readonly class TextLine
         public array $sizeChanges = [],
         public array $riseChanges = [],
         public int $belowBaselinePx = 0,
+        public array $tabAdjustments = [],
     ) {}
 
     public function at(
@@ -49,7 +50,7 @@ final readonly class TextLine
             $this->letterSpacingPx + $extraLetterSpacing, $this->original,
             $this->role, $this->bookmark, $this->language, $this->font, $this->baselineOffsetPx,
             $this->colorChanges, $this->languageChanges, $this->fontChanges, $this->decorationChanges,
-            $this->sizeChanges, $this->riseChanges, $this->belowBaselinePx);
+            $this->sizeChanges, $this->riseChanges, $this->belowBaselinePx, $this->tabAdjustments);
     }
 
     public function decorations(): array
@@ -61,6 +62,7 @@ final readonly class TextLine
         $font = $this->font;
         $size = $this->fontSizePx;
         $advance = $spaces = $i = 0;
+        $tabs = 0;
         $starts = $layers = [];
         // At a line wrap, the space must survive copying without affecting layout.
         foreach ($this->decorationChanges + [strlen($this->text) => []] as $at => $active) {
@@ -70,9 +72,10 @@ final readonly class TextLine
                 $advance += $size * GlyphWidths::advance($font, $this->text[$i]);
                 if ($this->text[$i] === ' ') {
                     ++$spaces;
+                    $tabs += $this->tabAdjustments[$i] ?? 0;
                 }
             }
-            $x = $this->leftPx + $advance / 1000
+            $x = $this->leftPx + $advance / 1000 + $tabs
                 + $spaces * $this->wordSpacingPx + $at * $this->letterSpacingPx;
             foreach ($starts as $depth => [$start, $decoration]) {
                 if ($decoration->matches($active[$depth] ?? null)) {

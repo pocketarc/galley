@@ -83,13 +83,16 @@ final readonly class Flow implements IteratorAggregate
         Element $parent,
         Stylesheet $styles,
         string $name,
-        bool $preserveBreaks = false,
+        string $collapse = 'collapse',
     ): ?string {
-        $preserveBreaks = $styles->preservesBreaks($parent, $preserveBreaks);
-        // A preserved newline can leave a blank line on the first sheet
-        // even if the first visible text starts on a different named page.
+        $collapse = $styles->whiteSpaceCollapse($parent, $collapse);
+        $content = match ($collapse) {
+            'collapse' => '/\S/',
+            'preserve-breaks' => '/\S|\n/',
+            default => '/./s',
+        };
         foreach ($parent->childNodes as $node) {
-            if ($node instanceof Text && preg_match($preserveBreaks ? '/\S|\n/' : '/\S/', $node->data)) {
+            if ($node instanceof Text && preg_match($content, $node->data)) {
                 return $name;
             }
             if (!$node instanceof Element || $styles->hidesSubtree($node)) {
@@ -99,7 +102,7 @@ final readonly class Flow implements IteratorAggregate
                 return $name;
             }
             if (Markup::isInlineText($node->localName) || Markup::isContentBlock($node->localName)) {
-                $first = self::firstPageName($node, $styles, $styles->pageName($node) ?? $name, $preserveBreaks);
+                $first = self::firstPageName($node, $styles, $styles->pageName($node) ?? $name, $collapse);
                 if ($first !== null) {
                     return $first;
                 }
@@ -207,7 +210,7 @@ final readonly class Flow implements IteratorAggregate
         string $name,
         string $color,
         TextAlignment $alignment,
-        bool $preserveBreaks = false,
+        string $collapse = 'collapse',
         TextTransform $transform = TextTransform::None,
         ?Language $inlineLanguage = null,
         ?TextDecoration $decoration = null,
@@ -223,15 +226,17 @@ final readonly class Flow implements IteratorAggregate
                 }
 
                 $empty = false;
+                $spaces = SpaceMode::forText($collapse, $wrapping->noWrap ?? false);
                 $start = 0;
                 while ($start < strlen($text)) {
-                    $break = $preserveBreaks ? strpos($text, "\n", $start) : false;
+                    $break = $collapse !== 'collapse' ? strpos($text, "\n", $start) : false;
                     $end = $break === false ? strlen($text) : $break;
                     if ($end > $start) {
                         $part = substr($text, $start, $end - $start);
-                        yield $inline === null && $transform === TextTransform::None && $decoration === null && $wrapping === null
+                        yield $inline === null && $transform === TextTransform::None && $decoration === null
+                            && $wrapping === null && $spaces === SpaceMode::Collapse
                             ? $part : new TextRun($part, $transform, $color, $inlineLanguage,
-                                $inline, $decoration->active ?? [], $wrapping);
+                                $inline, $decoration->active ?? [], $wrapping, $spaces);
                     }
                     if ($break !== false) {
                         if ($inline !== null) {
@@ -268,7 +273,7 @@ final readonly class Flow implements IteratorAggregate
                 $empty = false;
                 if ($inlineChild) {
                     yield from $this->children($node, $name, $style['color'], $childAlignment,
-                        $this->styles->preservesBreaks($node, $preserveBreaks), $style['text-transform'] ?? $transform,
+                        $this->styles->whiteSpaceCollapse($node, $collapse), $style['text-transform'] ?? $transform,
                         $this->languages[$node] ?? $inlineLanguage, $childDecoration, $box, $childWrapping);
                     continue;
                 }
@@ -280,7 +285,7 @@ final readonly class Flow implements IteratorAggregate
                     unset($style['background-color']);
                 }
                 $children = $this->children($node, $pageName, $style['color'], $childAlignment,
-                    $this->styles->preservesBreaks($node, $preserveBreaks), $style['text-transform'] ?? $transform,
+                    $this->styles->whiteSpaceCollapse($node, $collapse), $style['text-transform'] ?? $transform,
                     decoration: $childDecoration, wrapping: $childWrapping);
                 yield new Block($style, $children, $pageName, $childAlignment, TextRole::tryFrom($tag) ?? TextRole::P,
                     $this->languages[$node] ?? $inlineLanguage);
