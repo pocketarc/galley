@@ -124,6 +124,8 @@ Set the paper size with an `@page` rule in a `<style>` element. You can set the 
 
 Use `white-space: pre-line` to print a mailing address with the line breaks from your HTML. Galley collapses each run of spaces and tabs to a single space and wraps long lines to fit. To treat line breaks inside a nested `<span>` as spaces, set `white-space: normal` on that span.
 
+To keep a gate number on one line, use `<span style="white-space: nowrap">Gate 12</span>`. Galley can put the entire phrase on the next line. If the phrase is too wide for an empty line, Galley throws `InvalidArgumentException`. Galley still starts a new line at `<br>`.
+
 Use `<wbr>` to mark where Galley can wrap a long code without adding a space or hyphen. If `BOX-<wbr>123456` fits on one line, Galley prints `BOX-123456`. In a column six characters wide, Galley prints `BOX-` on the first line and `123456` on the second.
 
 Set `line-break: anywhere` on a block to fill each line before wrapping. Galley can break a line between any two characters. In a Courier column six characters wide, Galley splits `ID ABCDEF` into `ID ABC` and `DEF`. With the default setting, `line-break: auto`, Galley prints `ID` on the first line and keeps `ABCDEF` together on the second.
@@ -397,7 +399,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of Proof's 175 visual comparisons, 100 use unmodified test and reference files from Web Platform Tests (WPT).
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 176 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |
@@ -442,7 +444,7 @@ PHPUnit checks how Galley parses `letter-spacing` and `word-spacing` using 25 [W
 
 PHPUnit checks how Galley parses `line-break` in ten [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing). Galley supports `auto` and `anywhere` on blocks. Its parser rejects `loose`, `normal`, `strict` and the values in all five invalid examples. PHPUnit also checks the text and line breaks in nine [WPT wrapping examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/line-break).
 
-The PHPUnit suite covers 27 cases from Web Platform Tests (WPT) for `white-space` and `white-space-collapse`. Galley supports seven of the 15 valid cases, including those for `initial`, `inherit` and `unset`. It rejects all 12 invalid cases. PHPUnit also checks how Galley lays out the [two spans in the WPT pre-line test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/white-space/pre-line-051.html). After the newline at the end of the first span, Galley starts the second span on a new line and discards its leading space.
+The PHPUnit suite covers 27 cases from Web Platform Tests (WPT) for `white-space` and `white-space-collapse`. Galley supports eight of the 15 valid cases, including those for `nowrap`, `initial`, `inherit` and `unset`. It rejects all 12 invalid cases. PHPUnit also checks how Galley lays out the [two spans in the WPT pre-line test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/white-space/pre-line-051.html). After the newline at the end of the first span, Galley starts the second span on a new line and discards its leading space.
 
 PHPUnit checks all 38 WPT parsing examples for `text-transform`. Galley supports four of the 19 valid values and rejects all 19 invalid values. PHPUnit also checks the [six WPT capitalization examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-transform/text-transform-capitalize-036.html), including one where a span starts in the middle of a word.
 

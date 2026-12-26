@@ -443,6 +443,11 @@ final class Stylesheet
         return $this->styles[$element]['white-space-collapse'][1] ?? $inherited;
     }
 
+    public function allowsBreak(Element $element, bool $inheritedNoWrap): bool
+    {
+        return !($this->styles[$element]['text-wrap-mode'][1] ?? $inheritedNoWrap);
+    }
+
     public function reservesSpace(Element $element): bool
     {
         $style = $this->styles[$element] ?? [];
@@ -660,7 +665,7 @@ final class Stylesheet
         foreach ($declarations as [$property, $value]) {
             $supported = match ($property) {
                 'display' => $display !== null && ($value === 'none' || $value === $display),
-                'writing-mode', 'direction', 'white-space-collapse', 'text-transform', 'color' => $display !== null,
+                'writing-mode', 'direction', 'white-space-collapse', 'text-wrap-mode', 'text-transform', 'color' => $display !== null,
                 'text-decoration-line', 'text-decoration-color', 'text-decoration-style',
                 'text-decoration-thickness', 'text-underline-offset' => $display !== null,
                 'vertical-align' => Markup::isInlineText($tag),

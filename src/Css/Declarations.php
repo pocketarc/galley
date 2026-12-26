@@ -132,7 +132,9 @@ final class Declarations
         }
 
         return match ($name) {
-            'white-space', 'white-space-collapse' => ['white-space-collapse' => $initial ? false : null],
+            'white-space' => ['white-space-collapse' => $initial ? false : null, 'text-wrap-mode' => $initial ? false : null],
+            'white-space-collapse' => [$name => $initial ? false : null],
+            'text-wrap', 'text-wrap-mode' => ['text-wrap-mode' => $initial ? false : null],
             'line-break' => [$name => $initial ? false : null],
             'text-indent' => [$name => $initial ? TextIndent::parse('0') : null],
             'text-justify' => [$name => $initial ? 'auto' : null],
@@ -504,8 +506,21 @@ final class Declarations
         }
         if ($name === 'white-space') {
             return match (preg_replace('/\s+/', ' ', $value)) {
-                'normal', 'collapse', 'wrap', 'collapse wrap', 'wrap collapse' => ['white-space-collapse' => false],
-                'pre-line', 'preserve-breaks', 'preserve-breaks wrap', 'wrap preserve-breaks' => ['white-space-collapse' => true],
+                'normal', 'collapse', 'wrap', 'collapse wrap', 'wrap collapse'
+                    => ['white-space-collapse' => false, 'text-wrap-mode' => false],
+                'pre-line', 'preserve-breaks', 'preserve-breaks wrap', 'wrap preserve-breaks'
+                    => ['white-space-collapse' => true, 'text-wrap-mode' => false],
+                'nowrap', 'collapse nowrap', 'nowrap collapse'
+                    => ['white-space-collapse' => false, 'text-wrap-mode' => true],
+                'preserve-breaks nowrap', 'nowrap preserve-breaks'
+                    => ['white-space-collapse' => true, 'text-wrap-mode' => true],
+                default => [],
+            };
+        }
+        if ($name === 'text-wrap' || $name === 'text-wrap-mode') {
+            return match ($value) {
+                'wrap' => ['text-wrap-mode' => false],
+                'nowrap' => ['text-wrap-mode' => true],
                 default => [],
             };
         }

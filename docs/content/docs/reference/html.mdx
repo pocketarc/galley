@@ -44,6 +44,7 @@ sources:
   - src/Html/Flow.php
   - src/Html/TextRole.php
   - src/Html/TextRun.php
+  - src/Html/WrapContext.php
   - src/Layout/InlineBox.php
   - src/Layout/InlinePaint.php
   - src/Layout/InlineText.php
@@ -143,6 +144,7 @@ sources:
   - tests/TextLayoutTest.php
   - tests/TextSpacingTest.php
   - tests/TextTransformTest.php
+  - tests/TextWrapTest.php
   - tests/TransparentBackgroundTest.php
   - tests/VariablePageHeightTest.php
   - tests/VerticalPaddingTest.php
@@ -204,14 +206,16 @@ Galley rejects `loose`, `normal` and `strict`. You cannot set `line-break` on in
 
 ### White space
 
-`white-space` and `white-space-collapse` apply to `html`, `body`, [content blocks](/reference/html/#content-blocks), [inline text elements](/reference/html/#inline-fonts), `br` and `wbr`. The values are case-insensitive. Both properties set the same inherited choice about line breaks, so the [cascade](/reference/html/#css-rules) decides which declaration wins.
+`white-space` sets two inherited properties. `white-space-collapse` controls what happens to line feeds. [`text-wrap-mode`](https://www.w3.org/TR/css-text-4/#text-wrap-mode) controls whether Galley can wrap a line to fit. These properties apply to `html`, `body`, [content blocks](/reference/html/#content-blocks), [inline text elements](/reference/html/#inline-fonts), `br` and `wbr`. Values are case-insensitive.
 
-| `white-space` | Equivalent `white-space-collapse` | Line feeds in the text |
+| `white-space` | `white-space-collapse` | `text-wrap-mode` |
 | --- | --- | --- |
-| `normal` (initial) | `collapse` | Collapse to a space between words |
-| `pre-line` | `preserve-breaks` | End the line like a `<br>` |
+| `normal` (initial) | `collapse` | `wrap` |
+| `nowrap` | `collapse` | `nowrap` |
+| `pre-line` | `preserve-breaks` | `wrap` |
+| `preserve-breaks nowrap` | `preserve-breaks` | `nowrap` |
 
-Both modes collapse runs of spaces and tabs to one space, drop spaces at the start and end of each line and wrap long lines to fit. A visible `<br>` always ends the line.
+All four combinations collapse runs of spaces and tabs to one space and drop spaces at the start and end of each line. With `collapse`, a line feed between words becomes a space. With `preserve-breaks`, it ends the line. A visible `<br>` always ends the line.
 
 ```html
 <p style="white-space: pre-line">Ada   Reed
@@ -220,9 +224,19 @@ Both modes collapse runs of spaces and tabs to one space, drop spaces at the sta
 
 With enough room for each line, the paragraph prints `Ada Reed` above `17 Birch Road`. Two consecutive line feeds between words leave a blank line. A final line feed ends the current line without starting another row.
 
-HTML parsing converts a literal carriage return or a carriage return followed by a line feed to one line feed. The character references `&#10;` and `&NewLine;` also produce a line feed. Galley treats `&#13;` and form feeds as spaces in both modes.
+HTML parsing converts a literal carriage return or a carriage return followed by a line feed to one line feed. The character references `&#10;` and `&NewLine;` also produce a line feed. Galley treats `&#13;` and form feeds as spaces.
 
-The `white-space` shorthand also accepts `collapse` or `preserve-breaks`, alone or combined with `wrap` in either order. On its own, `wrap` means `normal`. Galley rejects `pre`, `pre-wrap`, `nowrap` and `break-spaces`. Neither property is available in `@page` or its margin boxes.
+The `white-space` shorthand accepts `collapse` or `preserve-breaks` alone or combined with `wrap` or `nowrap` in either order. An omitted property gets its initial value. For example, `white-space: wrap` resets line feeds to `collapse`. Use `text-wrap: wrap` or `text-wrap-mode: wrap` to change only wrapping.
+
+```html
+<p style="width: 10ch; font-size: 20px">Go to <span style="white-space: nowrap">Gate 12</span></p>
+```
+
+In Courier, the first line has room for `Go to Gate`. The span keeps `Gate 12` together, so both words move to the next line. The space before the span belongs to the paragraph and allows a break.
+
+Inside `nowrap`, Galley skips optional breaks such as `<wbr>` and suppresses splits inside words, even with `line-break: anywhere`. A child can restore wrapping with `text-wrap: wrap`. If the text still cannot fit, Galley throws `InvalidArgumentException`.
+
+Galley accepts only `wrap` and `nowrap` for `text-wrap` and `text-wrap-mode` apart from [CSS-wide keywords](/reference/html/#text-resets-and-inheritance). It rejects `white-space: pre`, `pre-wrap` and `break-spaces`. None of these properties is available in `@page` or its margin boxes.
 
 ### Letter case
 
@@ -438,6 +452,7 @@ The [CSS-wide keywords](https://www.w3.org/TR/css-cascade-5/#defaulting-keywords
 | [`letter-spacing`, `word-spacing`](/reference/html/#letter-and-word-spacing) | `normal` |
 | [`white-space`](/reference/html/#white-space) | `normal` |
 | [`white-space-collapse`](/reference/html/#white-space) | `collapse` |
+| [`text-wrap` and `text-wrap-mode`](/reference/html/#white-space) | `wrap` |
 | [`line-break`](/reference/html/#wrapping-between-characters) | `auto` |
 | [`text-indent`](/reference/html/#text-indentation) | `0` |
 | [`text-align`](/reference/html/#text-alignment) | `start` for `text-align-all` and `auto` for `text-align-last` |
@@ -1138,7 +1153,7 @@ Galley rejects `hidden="until-found"` in any combination of uppercase and lowerc
 
 The values containing `flow` have the same effect as the normal display in their row. Any winning `display` declaration overrides the HTML default. Even `p { display: block }` makes a paragraph with `hidden` visible if all its ancestors are visible.
 
-Stylesheet rules that match `head`, `title`, `style`, `meta` or `link` can set `display: none`, `color`, `text-transform`, `white-space`, `white-space-collapse`, `direction`, `writing-mode` and [text decorations](/reference/html/#text-decorations). These elements never print and cannot have a `style` attribute. Galley still reads the stylesheets and document metadata.
+Stylesheet rules that match `head`, `title`, `style`, `meta` or `link` can set `display: none`, `color`, `text-transform`, `white-space`, `white-space-collapse`, `text-wrap`, `text-wrap-mode`, `direction`, `writing-mode` and [text decorations](/reference/html/#text-decorations). These elements never print and cannot have a `style` attribute. Galley still reads the stylesheets and document metadata.
 
 ```html
 <style>

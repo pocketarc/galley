@@ -15,7 +15,7 @@ use PocketArc\Galley\Pdf;
 
 final class WhiteSpaceTest extends TestCase
 {
-    #[TestWith(['white-space', 6, ['normal' => ['A B C'], 'pre-line' => ['A B', 'C']]])]
+    #[TestWith(['white-space', 6, ['normal' => ['A B C'], 'nowrap' => ['A B C'], 'pre-line' => ['A B', 'C']]])]
     #[TestWith(['white-space-collapse', 9, [
         'collapse' => ['A B C'], 'preserve-breaks' => ['A B', 'C'],
         'initial' => ['A B C'], 'inherit' => ['A B', 'C'], 'unset' => ['A B', 'C'],

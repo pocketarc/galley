@@ -470,7 +470,7 @@ final class TextLayout
                 ++$cut;
                 if ($onCover === $rewrapped) {
                     $matches[$cut] = [$index + 1 => []];
-                } elseif (!$row->differentFirstWidth && !$row->variableHeight) {
+                } elseif ($row->canMeasureSuffix) {
                     // Breaking a wider or narrower line can change the line count by more than one.
                     $tops[$cut] = $row->top;
                     if ($row->line !== null && $row->error === null) {
@@ -934,7 +934,8 @@ final class TextLayout
                 ? ($parent->breaker ?? $this->breaker)
                 : new LineBreaker($font->face, $font->sizePx, $font->lineHeightPx, $word, $letter, $alignment->anywhere, $faces);
             $breaks = $alignment->anywhere ? [] : $inline->breaksFrom($start);
-            $lines = $breaker->wrap($text, $width - $restIndent, $keepEmpty, $width - $firstIndent, $breaks);
+            $noWrap = $inline->noWrapFrom($start, strlen($text));
+            $lines = $breaker->wrap($text, $width - $restIndent, $keepEmpty, $width - $firstIndent, $breaks, $noWrap);
             foreach ($lines as [$line, $spaceAfter, $lineWidth]) {
                 $indent = $offset === 0 ? $firstIndent : $restIndent;
                 $source = $inline->original === null ? null : substr($inline->original, $start + $offset, strlen($line));
@@ -957,8 +958,7 @@ final class TextLayout
                     $constraint, $wordSpacing, $letterSpacing, $source === $line ? null : $source, $styles);
                 $row->breaker = $breaker;
                 $row->softWrapAfter = $wraps;
-                $row->differentFirstWidth = $indent !== $restIndent;
-                $row->variableHeight = $inline->variableHeight;
+                $row->canMeasureSuffix = $indent === $restIndent && !$inline->variableHeight && $noWrap === [];
                 if ($this->wrappedText !== null && !$row->softWrapAfter && $line !== $text) {
                     // Rows from several paragraphs can be buffered at once.
                     $this->wrappedText[$row] = [$text, $width - $restIndent, $breaks];
