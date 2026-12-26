@@ -406,9 +406,9 @@ final class Stylesheet
         }
 
         return [
-            'reset' => $rules['counter-reset'][1] ?? null,
-            'increment' => $rules['counter-increment'][1] ?? 1,
-            'set' => $rules['counter-set'][1] ?? null,
+            'reset' => $rules['counter-reset'][1] ?? [],
+            'increment' => $rules['counter-increment'][1] ?? [['page', 1]],
+            'set' => $rules['counter-set'][1] ?? [],
             'boxes' => $boxes,
         ];
     }
@@ -768,7 +768,7 @@ final class Stylesheet
             $selector = trim($selector);
             if (($selector === '' && $list !== '')
                 || !preg_match('/\A([^:]*+)(?::(?:first|left|right))*+\z/i', $selector, $parts)
-                || ($parts[1] !== '' && !Declarations::isPageName($parts[1]))) {
+                || ($parts[1] !== '' && !Declarations::isCustomIdentifier($parts[1]))) {
                 throw new InvalidArgumentException("Unsupported CSS selector: {$selector}.");
             }
 

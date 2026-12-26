@@ -1,0 +1,23 @@
+<!doctype html>
+<style>
+  @page {
+    size: 240px 112px;
+    margin: 32px 20px;
+    font: 20px/24px Courier;
+    @top-left { content: "Sheet 03"; }
+    @bottom-center { content: "B / 3/3"; }
+  }
+  @page :first {
+    @top-left { content: "Sheet 01"; }
+    @bottom-center { content: "1/3"; }
+  }
+  @page :left {
+    @top-left { content: "Sheet 02"; }
+    @bottom-center { content: "A / 2/3"; }
+  }
+  body { font: 20px/24px Courier; }
+  p + p { break-before: page; }
+</style>
+<p>Summary</p>
+<p>North<br>East</p>
+<p>South<br>West</p>

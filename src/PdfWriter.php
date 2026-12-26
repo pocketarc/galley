@@ -159,23 +159,31 @@ final class PdfWriter
         $margins = null;
         $labels = new PdfPageLabels();
         $index = 0;
-        $number = 0;
+        $counters = [];
         foreach ($deferred as $contentId => [$name, $backgroundLength]) {
             $paper = $papers[$index];
             $rules = $flow->marginsFor($name, $index);
-            $number = $rules['reset'] ?? $number;
-            $step = $rules['increment'];
-            if (($step > 0 && $number > PHP_INT_MAX - $step) || ($step < 0 && $number < PHP_INT_MIN - $step)) {
-                throw new InvalidArgumentException('The page counter is outside the supported integer range.');
+            foreach ($rules['reset'] as [$counter, $value]) {
+                $counters[$counter] = $value;
             }
-            $number = $rules['set'] ?? ($number + $step);
+            foreach ($rules['increment'] as [$counter, $step]) {
+                $next = ($counters[$counter] ?? 0) + $step;
+                if (!is_int($next)) {
+                    throw new InvalidArgumentException('The page counter is outside the supported integer range.');
+                }
+                $counters[$counter] = $next;
+            }
+            foreach ($rules['set'] as [$counter, $value]) {
+                $counters[$counter] = $value;
+            }
+            $number = $counters['page'];
             $boxes = $rules['boxes'];
             $labels->add($index, $number, $boxes);
             $stream = $objects[$contentId];
             if ($boxes !== []) {
                 $margins ??= new MarginLayout($flow->language);
                 $below = '';
-                foreach ($margins->layers($paper, $boxes, $number, count($papers)) as [$level, $items]) {
+                foreach ($margins->layers($paper, $boxes, $number, count($papers), $counters) as [$level, $items]) {
                     $layer = self::drawMarginBox($items, $paper, $fontIds, $mapped, $usesWave);
                     if ($level < 0) {
                         $below .= $layer;

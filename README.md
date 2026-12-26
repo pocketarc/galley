@@ -454,6 +454,18 @@ The printable width can change at an automatic page break between the first and 
 
 Use `counter(page, lower-roman)` for lowercase Roman numerals (i, ii, iii) or `counter(page, upper-alpha)` for uppercase letters (A, B, C).
 
+To count appendix sheets separately, set `page` to `Appendix` on the appendix element.
+
+```css
+.appendix { page: Appendix }
+@page Appendix {
+  counter-increment: appendix;
+  @bottom-center { content: counter(appendix, upper-alpha) " / " counter(page) }
+}
+```
+
+The `appendix` counter increases only on sheets named `Appendix`. The `page` counter increases on every sheet. If the appendix starts on page 5, the first two footers are `A / 5` and `B / 6`.
+
 To start numbering at 10, use `@page :first { counter-set: page 10 }`. The second page is numbered 11. Restarting page numbering leaves `counter(pages)` unchanged. It always counts every page in the document.
 
 Galley uses the page numbers printed in the margins as PDF page labels. Suppose the front matter is numbered `i` and `ii`, and page numbering restarts at `1` in Chapter 1. In a PDF viewer that supports page labels, you can enter `1` to go straight to Chapter 1. For a footer like `Page 7 of 12`, Galley uses only the current page number (`7`) as the label.
@@ -550,7 +562,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 211 visual comparisons.
+For 100 of its 212 visual comparisons, Proof uses unmodified test and reference files from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

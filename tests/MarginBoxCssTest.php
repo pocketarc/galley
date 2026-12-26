@@ -21,7 +21,7 @@ final class MarginBoxCssTest extends TestCase
 
         foreach (['', 'Report'] as $name) {
             foreach ([0, 1, 2] as $index) {
-                self::assertSame(['reset' => null, 'increment' => 1, 'set' => null, 'boxes' => []],
+                self::assertSame(['reset' => [], 'increment' => [['page', 1]], 'set' => [], 'boxes' => []],
                     $styles->marginsFor($name, $index));
             }
         }
@@ -63,7 +63,8 @@ final class MarginBoxCssTest extends TestCase
     {
         $styles = $this->styles('@page { counter-increment: page 3 }');
         self::assertTrue($styles->needsPageNumbers);
-        self::assertSame(['reset' => null, 'increment' => 3, 'set' => null, 'boxes' => []], $styles->marginsFor('', 1));
+        self::assertSame(['reset' => [], 'increment' => [['page', 3]], 'set' => [], 'boxes' => []],
+            $styles->marginsFor('', 1));
     }
 
     public function testInactiveAndSuppressedLabelsDoNotRequireCounting(): void
@@ -109,7 +110,7 @@ final class MarginBoxCssTest extends TestCase
             .'}');
 
         self::assertEquals(new Paper(240, 360, 0, 15, 12, 17, 11), $styles->paperFor('', 1));
-        self::assertSame(-4, $styles->marginsFor('', 1)['increment']);
+        self::assertSame([['page', -4]], $styles->marginsFor('', 1)['increment']);
         $this->assertBoxes([
             'top-left' => ['New', 'right', 'top'],
             'bottom-right' => ['Footer', 'right', 'middle'],
@@ -199,7 +200,7 @@ final class MarginBoxCssTest extends TestCase
             }
             CSS);
 
-        self::assertSame(2, $styles->marginsFor('Report', 0)['increment']);
+        self::assertSame([['page', 2]], $styles->marginsFor('Report', 0)['increment']);
         $this->assertBoxes([
             'top-center' => ['Chapter 3 / 12', 'right', 'bottom'],
         ], $styles, 'Report', 0);
@@ -256,10 +257,10 @@ final class MarginBoxCssTest extends TestCase
         $this->assertBoxes(['top-left' => ['Named', 'center', 'top']], $styles, 'Report');
         $this->assertBoxes(['top-left' => ['First', 'right', 'bottom']], $styles, 'report', 0);
         $this->assertBoxes(['top-left' => ['Default', 'left', 'middle']], $styles);
-        self::assertSame(0, $styles->marginsFor('Report', 0)['increment']);
-        self::assertSame(4, $styles->marginsFor('Report', 1)['increment']);
-        self::assertSame(5, $styles->marginsFor('report', 0)['increment']);
-        self::assertSame(6, $styles->marginsFor('', 1)['increment']);
+        self::assertSame([['page', 0]], $styles->marginsFor('Report', 0)['increment']);
+        self::assertSame([['page', 4]], $styles->marginsFor('Report', 1)['increment']);
+        self::assertSame([['page', 5]], $styles->marginsFor('report', 0)['increment']);
+        self::assertSame([['page', 6]], $styles->marginsFor('', 1)['increment']);
     }
 
     public function testImportantDeclarationsBeatLaterDeclarationsAndMoreSpecificRules(): void
@@ -275,8 +276,8 @@ final class MarginBoxCssTest extends TestCase
 
         $this->assertBoxes(['bottom-right' => ['Fixed', 'left', 'middle']], $styles);
         $this->assertBoxes(['bottom-right' => ['Fixed', 'left', 'top']], $styles, 'Report', 0);
-        self::assertSame(0, $styles->marginsFor('', 1)['increment']);
-        self::assertSame(0, $styles->marginsFor('Report', 0)['increment']);
+        self::assertSame([['page', 0]], $styles->marginsFor('', 1)['increment']);
+        self::assertSame([['page', 0]], $styles->marginsFor('Report', 0)['increment']);
     }
 
     public function testLaterImportantDeclarationsWinAtEqualSpecificity(): void
@@ -287,7 +288,7 @@ final class MarginBoxCssTest extends TestCase
             .'counter-increment: none !important }');
 
         $this->assertBoxes(['top-left' => ['New', 'center', 'middle']], $styles);
-        self::assertSame(1, $styles->marginsFor('', 1)['increment']);
+        self::assertSame([['page', 1]], $styles->marginsFor('', 1)['increment']);
     }
 
     public function testSelectorListsUseTheMostSpecificMatchForEachPage(): void
@@ -302,20 +303,21 @@ final class MarginBoxCssTest extends TestCase
         $this->assertBoxes(['bottom-center' => ['List', 'center', 'top']], $styles, 'Report', 0);
         $this->assertBoxes(['bottom-center' => ['Named', 'center', 'middle']], $styles, 'Report');
         $this->assertBoxes(['bottom-center' => ['First', 'center', 'top']], $styles, '', 0);
-        self::assertSame(2, $styles->marginsFor('Report', 0)['increment']);
-        self::assertSame(3, $styles->marginsFor('Report', 1)['increment']);
-        self::assertSame(4, $styles->marginsFor('', 0)['increment']);
+        self::assertSame([['page', 2]], $styles->marginsFor('Report', 0)['increment']);
+        self::assertSame([['page', 3]], $styles->marginsFor('Report', 1)['increment']);
+        self::assertSame([['page', 4]], $styles->marginsFor('', 0)['increment']);
 
         foreach (['_Notes', '-End2'] as $name) {
             foreach ([0, 1, 2] as $index) {
                 $this->assertBoxes(['bottom-center' => ['List', 'center', 'top']], $styles, $name, $index);
-                self::assertSame(2, $styles->marginsFor($name, $index)['increment']);
+                self::assertSame([['page', 2]], $styles->marginsFor($name, $index)['increment']);
             }
         }
 
-        self::assertSame(['reset' => null, 'increment' => 1, 'set' => null, 'boxes' => []], $styles->marginsFor('auto', 1));
+        self::assertSame(['reset' => [], 'increment' => [['page', 1]], 'set' => [], 'boxes' => []],
+            $styles->marginsFor('auto', 1));
         $this->assertBoxes(['bottom-center' => ['First', 'center', 'top']], $styles, 'AUTO', 0);
-        self::assertSame(4, $styles->marginsFor('AUTO', 0)['increment']);
+        self::assertSame([['page', 4]], $styles->marginsFor('AUTO', 0)['increment']);
     }
 
     public function testOnlyLeftSheetsUseTheLandscapePaperAndMarginBox(): void
@@ -353,9 +355,9 @@ final class MarginBoxCssTest extends TestCase
         $this->assertBoxes(['top-center' => ['Title', 'center', 'top']], $styles, 'report', 0);
         $this->assertBoxes(['top-center' => ['Left', 'center', 'top']], $styles, 'report', 1);
         $this->assertBoxes(['top-center' => ['Right', 'center', 'top']], $styles, 'report', 2);
-        self::assertSame(9, $styles->marginsFor('Report', 0)['set']);
-        self::assertNull($styles->marginsFor('Report', 2)['set']);
-        self::assertSame(2, $styles->marginsFor('Report', 2)['increment']);
+        self::assertSame([['page', 9]], $styles->marginsFor('Report', 0)['set']);
+        self::assertSame([], $styles->marginsFor('Report', 2)['set']);
+        self::assertSame([['page', 2]], $styles->marginsFor('Report', 2)['increment']);
         self::assertSame($styles->paperFor('', 1), $styles->paperFor('Report', 0));
     }
 
@@ -372,7 +374,7 @@ final class MarginBoxCssTest extends TestCase
 
         foreach (['Report' => [3, 2, 3, 2], '' => [2, 6, 5, 6]] as $name => $steps) {
             foreach ($steps as $index => $step) {
-                self::assertSame($step, $styles->marginsFor($name, $index)['increment']);
+                self::assertSame([['page', $step]], $styles->marginsFor($name, $index)['increment']);
             }
         }
     }
@@ -384,7 +386,7 @@ final class MarginBoxCssTest extends TestCase
 
         self::assertFalse($styles->needsPageNumbers);
         foreach ([0, 1, 2] as $index) {
-            self::assertSame(['reset' => null, 'increment' => 1, 'set' => null, 'boxes' => []],
+            self::assertSame(['reset' => [], 'increment' => [['page', 1]], 'set' => [], 'boxes' => []],
                 $styles->marginsFor('Report', $index));
         }
     }
@@ -404,8 +406,8 @@ final class MarginBoxCssTest extends TestCase
 
         $this->assertBoxes(['top-left' => ['Matched', 'center', 'bottom']], $styles);
         $this->assertBoxes(['top-left' => ['Matched', 'center', 'bottom']], $styles, 'Report', 0);
-        self::assertSame(4, $styles->marginsFor('', 1)['increment']);
-        self::assertSame(4, $styles->marginsFor('Report', 0)['increment']);
+        self::assertSame([['page', 4]], $styles->marginsFor('', 1)['increment']);
+        self::assertSame([['page', 4]], $styles->marginsFor('Report', 0)['increment']);
     }
 
     public function testGeneratedContentAndIncrementsDoNotDistinguishCachedPapers(): void
@@ -424,9 +426,9 @@ final class MarginBoxCssTest extends TestCase
 
         $this->assertBoxes(['top-right' => ['First', 'right', 'middle']], $styles, 'Report', 0);
         $this->assertBoxes(['top-right' => ['Every', 'right', 'middle']], $styles, 'Report');
-        self::assertSame(0, $styles->marginsFor('Count', 0)['increment']);
-        self::assertSame(1, $styles->marginsFor('Count', 1)['increment']);
-        self::assertSame(-1, $styles->marginsFor('Notes', 1)['increment']);
+        self::assertSame([['page', 0]], $styles->marginsFor('Count', 0)['increment']);
+        self::assertSame([['page', 1]], $styles->marginsFor('Count', 1)['increment']);
+        self::assertSame([['page', -1]], $styles->marginsFor('Notes', 1)['increment']);
         self::assertSame($paper, $styles->paperFor('Cover', 1));
         self::assertEquals(new Paper(200, 300, 0, 10, 5, 5, 5), $styles->paperFor('Cover', 0));
         self::assertSame([], $styles->marginsFor('Cover', 0)['boxes']);
@@ -439,8 +441,9 @@ final class MarginBoxCssTest extends TestCase
 
         foreach (['', 'Report'] as $name) {
             self::assertSame($styles->paperFor($name, 1), $styles->paperFor($name, 0));
-            self::assertSame(1, $styles->marginsFor($name, 0)['increment']);
-            self::assertSame(['reset' => null, 'increment' => 3, 'set' => null, 'boxes' => []], $styles->marginsFor($name, 1));
+            self::assertSame([['page', 1]], $styles->marginsFor($name, 0)['increment']);
+            self::assertSame(['reset' => [], 'increment' => [['page', 3]], 'set' => [], 'boxes' => []],
+                $styles->marginsFor($name, 1));
             $this->assertBoxes(['top-center' => ['Title', 'center', 'middle']], $styles, $name, 0);
         }
     }
@@ -453,9 +456,12 @@ final class MarginBoxCssTest extends TestCase
             .'@page Report:first { counter-increment:page+7; counter-set:none }'
             .'@media print { @page Report:first { counter-reset:page -4 !important } }');
 
-        self::assertSame(['reset' => 2, 'increment' => 5, 'set' => 9, 'boxes' => []], $styles->marginsFor('', 0));
-        self::assertSame(['reset' => 2, 'increment' => -3, 'set' => 0, 'boxes' => []], $styles->marginsFor('Report', 1));
-        self::assertSame(['reset' => -4, 'increment' => 7, 'set' => null, 'boxes' => []], $styles->marginsFor('Report', 0));
+        self::assertSame(['reset' => [['page', 2]], 'increment' => [['page', 5]], 'set' => [['page', 9]], 'boxes' => []],
+            $styles->marginsFor('', 0));
+        self::assertSame(['reset' => [['page', 2]], 'increment' => [['page', -3]], 'set' => [['page', 0]], 'boxes' => []],
+            $styles->marginsFor('Report', 1));
+        self::assertSame(['reset' => [['page', -4]], 'increment' => [['page', 7]], 'set' => [], 'boxes' => []],
+            $styles->marginsFor('Report', 0));
         self::assertSame($styles->paperFor('', 1), $styles->paperFor('Report', 0));
     }
 
@@ -465,7 +471,8 @@ final class MarginBoxCssTest extends TestCase
             .'@page Front { counter-reset:pages 0; counter-increment:pages -1; counter-set:pages }'
             .'@page Index { counter-reset:NoNe; counter-increment:NONE; counter-set:none }');
         foreach (['Front', 'Index'] as $name) {
-            self::assertSame(['reset' => null, 'increment' => 1, 'set' => null, 'boxes' => []], $styles->marginsFor($name, 0));
+            self::assertSame(['reset' => [], 'increment' => [['page', 1]], 'set' => [], 'boxes' => []],
+                $styles->marginsFor($name, 0));
         }
     }
 
@@ -509,9 +516,9 @@ final class MarginBoxCssTest extends TestCase
         $styles = $this->styles('@page { counter-increment: page 7 }'
             .'@page Report { counter-increment: '.$value.' }');
 
-        self::assertSame(7, $styles->marginsFor('', 1)['increment']);
-        self::assertSame($expected, $styles->marginsFor('Report', 1)['increment']);
-        self::assertSame($expected, $styles->marginsFor('Report', 0)['increment']);
+        self::assertSame([['page', 7]], $styles->marginsFor('', 1)['increment']);
+        self::assertSame([['page', $expected]], $styles->marginsFor('Report', 1)['increment']);
+        self::assertSame([['page', $expected]], $styles->marginsFor('Report', 0)['increment']);
     }
 
     public static function increments(): iterable
@@ -549,10 +556,10 @@ final class MarginBoxCssTest extends TestCase
     private static function unsupportedRules(): iterable
     {
         foreach ([
-            '', 'PAGE', 'Page', 'Pages', 'chapter', 'chapter 2', 'none 2', 'none page',
+            '', 'initial', 'inherit', 'unset', 'chapter,', 'chapter 2.0', 'none 2', 'none page',
             'page none', 'page 1.5', 'page 1e2', 'page + 1', 'page -', 'page +',
-            'page --2', 'page 2px', 'page 1 2', 'page 1 page 2', 'page 1 chapter',
-            'page 2/**/3', 'pa/**/ge 1', 'page +/**/2', 'page1', 'page-2',
+            'page ++2', 'page 2px', 'page 1 2', 'page 1 page 2px', 'page 1 chapter,',
+            'page 2/**/3', 'page 1/**/2', 'page +/**/2', '1page', '-2page',
             'page -2147483649', 'page 2147483648',
             'page 999999999999999999999999999999999999',
             'page -999999999999999999999999999999999999',
@@ -563,7 +570,7 @@ final class MarginBoxCssTest extends TestCase
         foreach ([
             '', 'title', '123', 'normal "Text"', 'none counter(page)', 'no/**/ne',
             'url("image.png")', 'attr(title)', 'var(--title)', 'counters(page, ".")',
-            'counter(Page)', 'counter(PAGES)', 'counter(chapter)', 'counter("page")',
+            'counter(none)', 'counter(default)', 'counter(1chapter)', 'counter("page")',
             'counter()', 'counter(page,)', 'counter(page, lower-greek)', 'counter(page pages)',
             'counter(page, upper-roman, decimal)', 'counter(page, "upper-alpha")', 'counter(page, upper-/**/roman)',
             'counter(page', 'counter(page))', 'counter (page)', 'counter/**/(page)',
@@ -593,7 +600,7 @@ final class MarginBoxCssTest extends TestCase
         }
 
         foreach (['counter-reset', 'counter-set'] as $property) {
-            foreach (['Page', 'custom 2', 'page 1.5', 'page 1 page 2', 'page -2147483649', 'pages 2147483648'] as $value) {
+            foreach (['revert', 'custom 2.5', 'page 1.5', 'page 1 page 2.0', 'page -2147483649', 'pages 2147483648'] as $value) {
                 yield '@page { '.$property.': '.$value.' }';
             }
             yield 'p { '.$property.': page 1 }';

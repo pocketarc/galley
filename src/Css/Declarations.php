@@ -197,17 +197,7 @@ final class Declarations
             return self::borderOrOutline($name, $value, viewport: false);
         }
         if (in_array($name, ['counter-reset', 'counter-increment', 'counter-set'], true)) {
-            $initial = $name === 'counter-increment' ? 1 : null;
-            if (strtolower($value) === 'none') {
-                return [$name => $initial];
-            }
-            if (!preg_match('/\A(pages?)(?:(?:\s+|(?=\+))([+-]?\d+))?\z/', $value, $parts)
-                || (isset($parts[2]) && ($parts[2] < -2147483648 || $parts[2] > 2147483647))) {
-                throw new InvalidArgumentException('Galley does not support this page counter declaration.');
-            }
-            $amount = isset($parts[2]) ? intval($parts[2]) : ($initial ?? 0);
-
-            return [$name => $parts[1] === 'pages' ? $initial : $amount];
+            return [$name => self::pageCounters($value, $name === 'counter-increment')];
         }
         $name = self::physicalDimension($name);
         if (preg_match('/\A(?:(?:min|max)-)?(?:width|height)\z/', $name)) {
@@ -229,6 +219,40 @@ final class Declarations
         }
 
         return [];
+    }
+
+    private static function pageCounters(string $value, bool $increment): array
+    {
+        if ($value === '') {
+            throw new InvalidArgumentException('Galley does not support this page counter declaration.');
+        }
+        $tokens = strtolower($value) === 'none' ? [] : preg_split('/\s+|(?=\+)/', $value, flags: PREG_SPLIT_NO_EMPTY);
+        $counters = [];
+        $hasPage = false;
+        for ($i = 0; $i < count($tokens); ++$i) {
+            $name = $tokens[$i];
+            if (!self::isCounterName($name)) {
+                throw new InvalidArgumentException('Galley does not support this page counter declaration.');
+            }
+            $amount = $increment ? 1 : 0;
+            if (isset($tokens[$i + 1]) && preg_match('/\A[+-]?\d+\z/', $tokens[$i + 1])) {
+                $number = $tokens[++$i];
+                if ($number < -2147483648 || $number > 2147483647) {
+                    throw new InvalidArgumentException('Galley does not support this page counter declaration.');
+                }
+                $amount = intval($number);
+            }
+            if ($name !== 'pages') {
+                $counters[] = [$name, $amount];
+                $hasPage = $hasPage || $name === 'page';
+            }
+        }
+        // The page counter advances by one per sheet unless the winning counter-increment declaration names it.
+        if ($increment && !$hasPage) {
+            $counters[] = ['page', 1];
+        }
+
+        return $counters;
     }
 
     private static function pageDimension(string $name, string $value, bool $allowZero): array
@@ -490,7 +514,12 @@ final class Declarations
         return [];
     }
 
-    public static function isPageName(string $value): bool
+    public static function isCounterName(string $value): bool
+    {
+        return strtolower($value) !== 'none' && self::isCustomIdentifier($value);
+    }
+
+    public static function isCustomIdentifier(string $value): bool
     {
         return preg_match('/\A(?:--|-?[a-zA-Z_])[a-zA-Z0-9_-]*\z/', $value) === 1
             && !in_array(strtolower($value), ['initial', 'inherit', 'unset', 'revert', 'revert-layer', 'default'], true);
@@ -515,7 +544,7 @@ final class Declarations
         }
 
         $name = self::physicalDimension($name);
-        if ($name === 'page' && self::isPageName($value)) {
+        if ($name === 'page' && self::isCustomIdentifier($value)) {
             return [$name => strtolower($value) === 'auto' ? null : $value];
         }
         if (str_starts_with($name, 'page-break-')) {
