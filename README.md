@@ -128,6 +128,8 @@ To keep a gate number on one line, use `<span style="white-space: nowrap">Gate 1
 
 Use `<wbr>` to mark where Galley can wrap a long code without adding a space or hyphen. If `BOX-<wbr>123456` fits on one line, Galley prints `BOX-123456`. In a column six characters wide, Galley prints `BOX-` on the first line and `123456` on the second.
 
+By default, Galley splits words that are too wide for one line. To print a code in one piece, set `overflow-wrap: normal` on the block that contains it. Galley rejects the document if the code is too wide for one line. With `overflow-wrap: anywhere` or `overflow-wrap: break-word`, Galley can split the code if necessary.
+
 Set `line-break: anywhere` on a block to fill each line before wrapping. Galley can break a line between any two characters. In a Courier column six characters wide, Galley splits `ID ABCDEF` into `ID ABC` and `DEF`. With the default setting, `line-break: auto`, Galley prints `ID` on the first line and keeps `ABCDEF` together on the second.
 
 Use `text-transform: uppercase` to print a heading in capitals. To keep part of the heading in its original case, set `text-transform: none` on a span. For example, Galley prints `<p style="text-transform: uppercase">Order <span style="text-transform: none">id</span></p>` as `ORDER id`. You can still copy and search for `Order id` in the PDF.

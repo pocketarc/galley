@@ -934,8 +934,8 @@ final class TextLayout
                 ? ($parent->breaker ?? $this->breaker)
                 : new LineBreaker($font->face, $font->sizePx, $font->lineHeightPx, $word, $letter, $alignment->anywhere, $faces);
             $breaks = $alignment->anywhere ? [] : $inline->breaksFrom($start);
-            $noWrap = $inline->noWrapFrom($start, strlen($text));
-            $lines = $breaker->wrap($text, $width - $restIndent, $keepEmpty, $width - $firstIndent, $breaks, $noWrap);
+            $wrapModes = $inline->wrapModesFrom($start, strlen($text));
+            $lines = $breaker->wrap($text, $width - $restIndent, $keepEmpty, $width - $firstIndent, $breaks, $wrapModes);
             foreach ($lines as [$line, $spaceAfter, $lineWidth]) {
                 $indent = $offset === 0 ? $firstIndent : $restIndent;
                 $source = $inline->original === null ? null : substr($inline->original, $start + $offset, strlen($line));
@@ -958,7 +958,7 @@ final class TextLayout
                     $constraint, $wordSpacing, $letterSpacing, $source === $line ? null : $source, $styles);
                 $row->breaker = $breaker;
                 $row->softWrapAfter = $wraps;
-                $row->canMeasureSuffix = $indent === $restIndent && !$inline->variableHeight && $noWrap === [];
+                $row->canMeasureSuffix = $indent === $restIndent && !$inline->variableHeight && $wrapModes === [];
                 if ($this->wrappedText !== null && !$row->softWrapAfter && $line !== $text) {
                     // Rows from several paragraphs can be buffered at once.
                     $this->wrappedText[$row] = [$text, $width - $restIndent, $breaks];

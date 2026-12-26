@@ -135,6 +135,7 @@ final class Declarations
             'white-space' => ['white-space-collapse' => $initial ? false : null, 'text-wrap-mode' => $initial ? false : null],
             'white-space-collapse' => [$name => $initial ? false : null],
             'text-wrap', 'text-wrap-mode' => ['text-wrap-mode' => $initial ? false : null],
+            'overflow-wrap', 'word-wrap' => ['overflow-wrap' => $initial ? 'normal' : null],
             'line-break' => [$name => $initial ? false : null],
             'text-indent' => [$name => $initial ? TextIndent::parse('0') : null],
             'text-justify' => [$name => $initial ? 'auto' : null],
@@ -496,6 +497,9 @@ final class Declarations
         }
         if ($name === 'bookmark-state') {
             return in_array($value, ['open', 'closed'], true) ? [$name => $value] : [];
+        }
+        if ($name === 'overflow-wrap' || $name === 'word-wrap') {
+            return in_array($value, ['normal', 'anywhere', 'break-word'], true) ? ['overflow-wrap' => $value] : [];
         }
         if ($name === 'line-break') {
             return match ($value) {
