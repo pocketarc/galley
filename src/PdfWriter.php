@@ -6,10 +6,12 @@ namespace PocketArc\Galley;
 
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Color;
+use PocketArc\Galley\Css\ListSymbol;
 use PocketArc\Galley\Html\ElementStrings;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\BlockStrings;
 use PocketArc\Galley\Layout\BorderSide;
+use PocketArc\Galley\Layout\Bullet;
 use PocketArc\Galley\Layout\MarginLayout;
 use PocketArc\Galley\Layout\Outline;
 use PocketArc\Galley\Layout\PatternedLine;
@@ -105,6 +107,8 @@ final class PdfWriter
             foreach ($page as $item) {
                 if ($item instanceof Rectangle || $item instanceof BorderSide) {
                     $stream .= self::drawShape($item, $paper);
+                } elseif ($item instanceof Bullet) {
+                    $stream .= self::drawBullet($item, $paper);
                 } elseif ($item instanceof ElementStrings || $item instanceof BlockStrings) {
                     $strings->collect($pageIndex, $paragraphs === [], $item);
                 } else {
@@ -593,6 +597,40 @@ final class PdfWriter
         $points = round($pixels * self::POINTS_PER_PX, 6);
 
         return sprintf($points === round($points, 2) ? '%.2F' : '%.6F', $points);
+    }
+
+    private static function drawBullet(Bullet $bullet, Paper $paper): string
+    {
+        // Drawing bullets as paths keeps their shape independent of the PDF reader's fonts.
+        $bounds = $bullet->bounds;
+        if ($bullet->symbol === ListSymbol::Square) {
+            return self::drawShape($bounds, $paper);
+        }
+
+        $radius = $bounds->widthPx / 2;
+        $scale = self::points($radius);
+        $x = self::points($bounds->leftPx + $radius);
+        $y = self::points($paper->heightPx - $bounds->topPx - $radius);
+        $stream = "/Artifact BMC\nq\n".self::colorOperator($bounds->color)."{$scale} 0 0 {$scale} {$x} {$y} cm\n";
+        // Four cubic Bézier curves approximate a circle. The inner path keeps the center transparent.
+        $stream .= self::circlePath(1);
+        if ($bullet->symbol === ListSymbol::Circle) {
+            $stream .= self::circlePath(2 / 3);
+        }
+
+        return $stream."f*\nQ\nEMC\n";
+    }
+
+    private static function circlePath(float $radius): string
+    {
+        $r = sprintf('%.6F', $radius);
+        $k = sprintf('%.6F', $radius * 4 / 3 * (sqrt(2) - 1));
+
+        return "{$r} 0 m\n"
+            ."{$r} {$k} {$k} {$r} 0 {$r} c\n"
+            ."-{$k} {$r} -{$r} {$k} -{$r} 0 c\n"
+            ."-{$r} -{$k} -{$k} -{$r} 0 -{$r} c\n"
+            ."{$k} -{$r} {$r} -{$k} {$r} 0 c h\n";
     }
 
     private static function drawShape(Rectangle|BorderSide $shape, Paper $paper): string

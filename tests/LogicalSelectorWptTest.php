@@ -51,10 +51,10 @@ final class LogicalSelectorWptTest extends TestCase
     public function testMatchesAnySelectors(string $name): void
     {
         $markup = '<section id=a class="list a b"><p hidden id=first></p></section>'
-            .'<div class="c d"><p hidden id=second></p></div><p class="e f" id=later></p>'
+            .'<ul class="c d"><li hidden id=second></li></ul><p class="e f" id=later></p>'
             .'<span class=e></span><p class="c d f" id=next></p>'
             .'<section class="g h"><div class="i j"><p class="a b"></p><p class="k c d" id=deep></p></div></section>'
-            .'<article><p hidden id=third></p></article>';
+            .'<ol><li hidden id=third></li></ol>';
         self::checkSelectors($name, $markup, [
             ['first', 'second', 'third'],
             null,
@@ -62,7 +62,7 @@ final class LogicalSelectorWptTest extends TestCase
             ['a'],
             ['later'],
             ['next', 'deep'],
-        ], ['ul' => 'div', 'ol' => 'article']);
+        ], []);
     }
 
     public function testNegationSelectors(): void

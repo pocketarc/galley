@@ -136,6 +136,8 @@ Use `<figure>` to group a quotation in `<blockquote>` with its attribution in `<
 
 Use `<ol>` and `<li>` for numbered steps. With `<ol start="4" type="I">`, the first two markers are `IV.` and `V.`. Add `reversed` to `<ol>` to count down. Use `<li value="8">` to restart numbering at 8. By default, each list has 40 pixels of left padding and no vertical margins. Set `list-style-type: none` to hide the markers and keep the `list-item` counter.
 
+Use `<ul>` or `<menu>` for a bulleted list. Put each item in an `<li>`. By default, Galley draws a solid disc at the first level, a hollow circle at the second and a square at deeper levels. Ordered lists count toward the nesting depth. For square bullets, set `list-style-type: square` on the list or an individual item. Galley draws bullets as shapes, so they don't appear in copied text.
+
 Use `<dl>` for a description list, `<dt>` for each term and `<dd>` for each description. By default, `<dd>` has a left margin of `40px`. Set `dd { margin-inline-start: 0 }` to align descriptions with their terms. The list has no top or bottom margin by default.
 
 Use `<address>` for contact information. Galley prints it in italics by default. For upright text, use `address { font-style: normal }`.
@@ -573,7 +575,7 @@ Use `@media print { .screen-only { display: none } }` to hide a block, span or l
 
 Use `<p hidden>Draft</p>` to hide a paragraph by default. Galley also hides elements with unrecognized `hidden` values, including `hidden="false"`. To print a hidden receipt, use `<p class="receipt" hidden>Total 42</p>` and add `@media print { .receipt { display: block } }` to your stylesheet. Galley rejects `hidden="until-found"`.
 
-Use `display: block` for blocks, `inline` for inline text and line breaks, and `list-item` for numbered items. With `display: block` on `<li>`, Galley omits the marker and skips the automatic counter increment. An element stays hidden if any ancestor is hidden.
+Use `display: block` for blocks, `inline` for inline text and line breaks, and `list-item` for list items. If you set `display: block` on an `<li>`, Galley omits the marker and does not automatically increment the list counter. An element stays hidden if any ancestor is hidden.
 
 Galley uses one PDF tag per heading or paragraph, even when the text spans several pages. To set the document language in the PDF, add the `lang` attribute to the root element, as in `<html lang="en-GB">`.
 
@@ -642,7 +644,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-For 106 of its 241 visual comparisons, Proof uses unmodified test and reference files from Web Platform Tests (WPT).
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 106 of its 242 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |

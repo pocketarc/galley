@@ -28,6 +28,7 @@ sources:
   - src/Css/ColorDecimal.php
   - src/Css/SrgbGamut.php
   - src/Css/CounterStyle.php
+  - src/Css/ListSymbol.php
   - src/Css/CounterReference.php
   - src/Css/ElementCounters.php
   - src/Css/ReversedCounter.php
@@ -72,6 +73,7 @@ sources:
   - src/Layout/Row.php
   - src/Layout/Paginator.php
   - src/Layout/BlockBox.php
+  - src/Layout/Bullet.php
   - src/Layout/BlockStrings.php
   - src/Layout/BlockWidth.php
   - src/Layout/BorderSide.php
@@ -194,6 +196,7 @@ sources:
   - tests/RootLineHeightTest.php
   - tests/DescriptionListTest.php
   - tests/OrderedListTest.php
+  - tests/BulletedListTest.php
   - tests/SectionBlockTest.php
   - tests/StructuralSelectorTest.php
   - tests/TextAlignTest.php
@@ -561,7 +564,7 @@ The PDF keeps one paragraph tag. Galley marks the Dutch word with a [`/Span` seq
 
 ### Content blocks
 
-Galley supports `<p>`, `<div>`, [`<pre>`](/reference/html/#preformatted-text), [`<hr>`](/reference/html/#horizontal-rules), [`<h1>` through `<h6>`](/reference/html/#headings), `<main>`, `<article>`, `<section>`, `<aside>`, `<nav>`, `<header>`, `<footer>`, `<hgroup>`, `<search>`, `<address>`, `<blockquote>`, `<figure>`, `<figcaption>`, [`<dl>`, `<dt>` and `<dd>`](/reference/html/#description-lists) and [`<ol>` and `<li>`](/reference/html/#ordered-lists) as content blocks. They all accept the same [layout properties](/reference/html/#block-layout) as `<div>`. Galley adds no section or landmark tags to the PDF.
+Galley supports `<p>`, `<div>`, [`<pre>`](/reference/html/#preformatted-text), [`<hr>`](/reference/html/#horizontal-rules), [`<h1>` through `<h6>`](/reference/html/#headings), `<main>`, `<article>`, `<section>`, `<aside>`, `<nav>`, `<header>`, `<footer>`, `<hgroup>`, `<search>`, `<address>`, `<blockquote>`, `<figure>`, `<figcaption>`, [`<dl>`, `<dt>` and `<dd>`](/reference/html/#description-lists), [`<ol>` and `<li>`](/reference/html/#ordered-lists) and [`<ul>` and `<menu>`](/reference/html/#bulleted-lists) as content blocks. They all accept the same [layout properties](/reference/html/#block-layout) as `<div>`. Galley adds no section or landmark tags to the PDF.
 
 CSS selectors use the HTML element names. For example, `article + article { break-before: page }` starts a new page between adjacent articles. The selector `section:nth-of-type(2)` matches the second `<section>` under each parent, even if an `<aside>` comes between the two sections.
 
@@ -602,7 +605,7 @@ A rule uses [block layout](/reference/html/#block-layout). It adds no text, para
 
 ### Ordered lists
 
-An [ordered list](https://html.spec.whatwg.org/multipage/grouping-content.html#the-ol-element) starts at 1 by default. Each `<li>` must be a direct child of an `<ol>`. To nest a list, put another `<ol>` inside an item.
+An [ordered list](https://html.spec.whatwg.org/multipage/grouping-content.html#the-ol-element) starts at 1 by default. Put each `<li>` directly inside its list. To nest a list, put another `<ol>` or a [bulleted list](#bulleted-lists) inside an item.
 
 ```html
 <ol start="4" type="I">
@@ -624,11 +627,41 @@ With `<ol reversed>`, three visible items count down from 3 to 1. Hidden items t
 | `i` | `lower-roman` | `i.`, `ii.`, `iii.` |
 | `I` | `upper-roman` | `I.`, `II.`, `III.` |
 
-An item inherits its list's style unless it has its own `type` or CSS rule. Each nested list defaults to decimal. Letters use decimal for numbers below 1. Roman numerals use decimal outside 1 through 3999. CSS also accepts `decimal-leading-zero` and `none`. Use `list-style-type: none` to hide the marker and keep the number available to `counter(list-item)`.
+An item inherits its list's style unless it has its own `type` or CSS rule. Each nested `<ol>` defaults to decimal. Letters use decimal for numbers below 1. Roman numerals use decimal outside 1 through 3999. CSS also accepts `decimal-leading-zero` and `none`. Use `list-style-type: none` to hide the marker and keep the number available to `counter(list-item)`.
 
 The list has 40 pixels of left padding and no vertical margins by default. Galley places the marker one space to the left of the item's border, on the first line only. Wrapped lines keep the full content width. An empty item with a marker occupies a line. Increase `padding-inline-start` on the list if the marker would extend past the sheet edge. Galley rejects a marker that won't fit. The PDF keeps the paragraph or heading tag for the line and adds no list tags.
 
 An `<ol>` resets the [element counter](#element-counters) named `list-item`. A CSS `counter-reset` on the list overrides that reset, including `start` and `reversed`. A CSS `counter-set` on an item overrides `value`. Each item adds 1, or subtracts 1 for a reversed counter, unless `counter-increment` names `list-item`. Use `counter-increment: list-item 0` to repeat a number. With `counter-increment: none`, the automatic step still applies.
+
+### Bulleted lists
+
+Use [`<ul>`](https://html.spec.whatwg.org/multipage/grouping-content.html#the-ul-element) for an unordered list and `<menu>` for a list of commands. Each `<li>` must be a direct child of `<ul>`, `<menu>` or `<ol>`.
+
+```html
+<ul>
+  <li>Tools
+    <menu>
+      <li>Cut</li>
+      <li>Copy</li>
+    </menu>
+  </li>
+  <li style="list-style-type: square">Help</li>
+</ul>
+```
+
+`Tools` has a solid disc. Both commands have hollow circles. The rule on `Help` replaces its disc with a square.
+
+| Depth of `<ul>` or `<menu>` | Default `list-style-type` | Shape |
+| --- | --- | --- |
+| First level | `disc` | Solid circle |
+| Second level | `circle` | Hollow circle |
+| Third level and deeper | `square` | Solid square |
+
+Each enclosing `<ol>`, `<ul>` or `<menu>` adds one level, even if the outer list hides its markers. Every level adds 40 pixels of left padding by default. The list has no vertical margins.
+
+Use `list-style-type` on a list or an individual item. All three list elements accept the shapes above, `none` and the [numbering styles](#ordered-lists). On `<ul>` and `<li>`, the HTML `type` attribute also accepts `disc`, `circle`, `square` and `none` in any combination of uppercase and lowercase letters. A CSS rule on the same element takes precedence.
+
+A bullet uses the item's text color and font size. At 16 pixels, the bullet is 6 pixels across. Its center sits 12 pixels to the left of the item's border and 5 pixels above the first baseline. These distances scale with the font size. The PDF draws each [bullet as a shape](https://www.w3.org/TR/css-counter-styles-3/#simple-symbolic). Copying the text omits the shape. The `list-item` counter still advances, so `li::before { content: counter(list-item) }` can show the number alongside the bullet.
 
 ### Description lists
 
@@ -2783,7 +2816,7 @@ The logical and physical names for each dimension or side share a [cascade](/ref
 
 ### Block margins and padding
 
-Each side [cascades](/reference/html/#css-rules) independently. Margins and padding default to zero with three exceptions. [Ordered lists](/reference/html/#ordered-lists) have 40 pixels of left padding. [Descriptions](/reference/html/#description-lists) have a 40-pixel left margin. [Horizontal rules](/reference/html/#horizontal-rules) have automatic left and right margins. Children inherit neither margins nor padding. The `margin` and `padding` shorthands use the same order as [page margins](/reference/html/#page-size-and-margins). One value sets all sides. Two set top and bottom, then left and right. Three set top, both sides and bottom. Four set top, right, bottom and left.
+Each side [cascades](/reference/html/#css-rules) independently. Margins and padding default to zero with three exceptions. [Ordered lists](/reference/html/#ordered-lists) and [bulleted lists](#bulleted-lists) have 40 pixels of left padding. [Descriptions](/reference/html/#description-lists) have a 40-pixel left margin. [Horizontal rules](/reference/html/#horizontal-rules) have automatic left and right margins. Children inherit neither margins nor padding. The `margin` and `padding` shorthands use the same order as [page margins](/reference/html/#page-size-and-margins). One value sets all sides. Two set top and bottom, then left and right. Three set top, both sides and bottom. Four set top, right, bottom and left.
 
 For example, `padding: 0 10% 0 5%` puts 10% on the right and 5% on the left. Both percentages use the parent's content width on the current sheet, even if the block itself is narrower. For `body`, use the sheet's printable width. Each percentage must give a whole number of pixels. Galley rejects negative spacing and `auto` padding.
 

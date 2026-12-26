@@ -71,7 +71,7 @@ final class Declarations
             } elseif (in_array($name, ['counter-reset', 'counter-increment', 'counter-set'], true)) {
                 $properties = [$name => self::counters($value, $name, $page)];
             } elseif (!$page && $name === 'list-style-type') {
-                $style = $value === 'none' ? 'none' : CounterStyle::parse($value);
+                $style = ListSymbol::tryFrom($value) ?? CounterStyle::parse($value);
                 $properties = $style === null ? [] : [$name => $style];
             } elseif (!$page && $name === 'quotes') {
                 $properties = match ($value) {

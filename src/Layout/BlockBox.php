@@ -7,6 +7,7 @@ namespace PocketArc\Galley\Layout;
 use Generator;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Color;
+use PocketArc\Galley\Css\ListSymbol;
 use PocketArc\Galley\Css\TextAlignment;
 use PocketArc\Galley\Html\Block;
 use PocketArc\Galley\Html\Bookmark;
@@ -49,18 +50,30 @@ final class BlockBox
         return $error;
     }
 
-    public function marker(Paper $paper, int|float $baseline): TextLine
+    public function marker(Paper $paper, int|float $baseline): TextLine|Bullet
     {
         $this->measure($paper);
-        $text = $this->block->marker;
-        $advance = $this->breaker->advanceIfFits($text.' ', $paper->widthPx * 1000);
-        if ($advance === null || $advance > $this->left * 1000) {
+        $marker = $this->block->marker;
+        $font = $this->breaker->base;
+        if ($marker instanceof ListSymbol) {
+            $unit = $font->sizePx / 16;
+
+            return new Bullet($marker, new Rectangle($this->color, $this->markerLeft(15 * $unit),
+                $baseline - 8 * $unit, 6 * $unit, 6 * $unit));
+        }
+        $advance = $this->breaker->advanceIfFits($marker.' ', $paper->widthPx * 1000);
+
+        return new TextLine($marker, $this->markerLeft($advance === null ? null : $advance / 1000), $baseline,
+            $font->sizePx, spaceAfter: true, color: $this->color, language: $this->language, font: $font->face);
+    }
+
+    private function markerLeft(int|float|null $width): int|float
+    {
+        if ($width === null || $width > $this->left) {
             throw new InvalidArgumentException('Increase the list indentation so that the marker fits on the sheet.');
         }
-        $font = $this->breaker->base;
 
-        return new TextLine($text, $this->left - $advance / 1000, $baseline, $font->sizePx,
-            spaceAfter: true, color: $this->color, language: $this->language, font: $font->face);
+        return $this->left - $width;
     }
 
     public function shapes(int $pageTop, int $pageBottom, int $printableTop): Generator

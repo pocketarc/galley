@@ -89,7 +89,7 @@ final class Stylesheet
             $declarations = Declarations::parse(str_replace("\v", ' ', $css), strings: $strings, styles: $this->counterStyles);
             $this->apply($element, $declarations, [1, 0, 0, 0]);
         }
-        foreach ($document->querySelectorAll('ol, li') as $element) {
+        foreach ($document->querySelectorAll('ol, ul, menu, li') as $element) {
             $properties = $this->styles[$element] ?? [];
             $parent = $this->styles[$element->parentElement]['list-style-type'][1] ?? CounterStyle::Decimal;
             $properties += ListHints::forElement($element, $parent);
@@ -630,7 +630,7 @@ final class Stylesheet
         $this->generated = new SplObjectStorage();
         $root = $this->document->documentElement;
         if ($root === null || (count($pseudo) === 0 && (!$this->hasElementCounters || !$this->needsPageNumbers)
-            && $this->document->querySelector('q, ol') === null)) {
+            && $this->document->querySelector('q, ol, ul, menu') === null)) {
             return;
         }
 
@@ -653,8 +653,10 @@ final class Stylesheet
         if (!$hidden) {
             $item = $element->localName === 'li' && ($properties['display'][1] ?? 'list-item') === 'list-item';
             $counters->apply($properties, $depth, $item);
-            if ($item && !$counters->counting && $properties['list-style-type'][1] !== 'none') {
-                $properties['marker'] = [[], $properties['list-style-type'][1]->format($counters->listNumber()).'.'];
+            if ($item && !$counters->counting && $properties['list-style-type'][1] !== ListSymbol::None) {
+                $style = $properties['list-style-type'][1];
+                $marker = $style instanceof ListSymbol ? $style : $style->format($counters->listNumber()).'.';
+                $properties['marker'] = [[], $marker];
                 $this->styles[$element] = $properties;
             }
         }
@@ -793,7 +795,7 @@ final class Stylesheet
             ] + array_fill_keys(Declarations::BORDER_STYLES, [[], 'solid'])
                 + array_fill_keys(Declarations::BORDER_WIDTHS, [[], Length::parse('1px')]),
             'dd' => ['margin-left' => [[], 40]],
-            'ol' => ['padding-left' => [[], 40]],
+            'ol', 'ul', 'menu' => ['padding-left' => [[], 40]],
             'pre' => ['font-family' => [[], Font::Courier], 'text-wrap-mode' => [[], true]],
             'strong', 'b' => ['font-weight' => [[], 'bolder']],
             'em', 'i', 'cite', 'dfn', 'var', 'address' => ['font-style' => [[], 'italic']],
@@ -1120,7 +1122,7 @@ final class Stylesheet
             $supported = match ($property) {
                 'content' => $element === null,
                 'quotes', 'counter-reset', 'counter-increment', 'counter-set' => $display === 'block' || $display === 'inline',
-                'list-style-type' => $tag === 'ol' || $tag === 'li',
+                'list-style-type' => in_array($tag, ['ol', 'ul', 'menu', 'li'], true),
                 'display' => $display !== null && ($value === 'none' || $value === $display
                     || ($tag === 'li' && $value === 'list-item')),
                 'writing-mode', 'direction', 'white-space-collapse', 'text-wrap-mode',
