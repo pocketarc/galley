@@ -498,6 +498,7 @@ final class Stylesheet
         $properties = [];
         $style = $this->styles[$element] ?? [];
         $style += match ($element->localName) {
+            'dd' => ['margin-left' => [[], 40]],
             'strong', 'b' => ['font-weight' => [[], 'bolder']],
             'em', 'i', 'cite', 'dfn', 'var', 'address' => ['font-style' => [[], 'italic']],
             'code', 'kbd', 'samp' => ['font-family' => [[], Font::Courier]],
