@@ -1,0 +1,22 @@
+<!doctype html>
+<link rel="match" href="metadata-headers-ref.html">
+<title>Stock &amp; orders</title>
+<meta name="author" content="North Shop">
+<style>
+  @page {
+    size: 320px 150px;
+    margin: 36px 16px;
+    font: 16px/20px Courier;
+    @top-center { content: string(report); }
+    @bottom-left { content: string(author); }
+    @bottom-right { content: counter(page); }
+  }
+  head > title, h2 { string-set: report content(); }
+  head > meta[name="author"] { string-set: author attr(content); }
+  .one { page: First; }
+  .two { page: Second; }
+  .three { page: Third; }
+</style>
+<p class="one">Summary</p>
+<h2 class="two">Returns</h2>
+<p class="three">Totals</p>

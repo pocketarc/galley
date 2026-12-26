@@ -46,32 +46,42 @@ final class RunningStrings
         }
     }
 
-    public function advance(int $page, int $pages, array $counters): void
+    public function advance(int $page, int $pages, array $counters, iterable $metadata = []): void
     {
         $this->current = [];
+        // Named strings from <head> take effect before the first line of body text on the first sheet.
+        foreach ($metadata as [$assignments, $text, $initial]) {
+            $this->assign($assignments, $text, $initial, true, $pages, $counters);
+        }
         foreach ($this->pages[$page] ?? [] as [$id, $first, $assignments, $initial]) {
             $text = MarginContent::collapse($this->texts[$id]['text'] ?? '');
-            foreach ($assignments as [$name, $parts]) {
-                // A named string keeps the counter value from the sheet where the element starts.
-                foreach ($parts as $key => $part) {
-                    if ($part === TextSource::FirstLetter) {
-                        $parts[$key] = $initial;
-                    } elseif ($part instanceof CounterReference) {
-                        $parts[$key] = MarginContent::collapse($part->format($counters['page'], $pages, $counters));
-                    }
-                }
-                $value = [$parts, $text];
-                // `start` keeps the previous value unless the first element on the page sets the string.
-                $this->current[$name] ??= [
-                    'first' => $value,
-                    'start' => $first ? $value : ($this->last[$name] ?? []),
-                    'first-except' => [],
-                ];
-                $this->last[$name] = $value;
-            }
+            $this->assign($assignments, $text, $initial, $first, $pages, $counters);
             unset($this->texts[$id]);
         }
         unset($this->pages[$page]);
+    }
+
+    private function assign(
+        array $assignments, string $text, ?string $initial, bool $first, int $pages, array $counters,
+    ): void {
+        foreach ($assignments as [$name, $parts]) {
+            // A named string keeps the counter value from the sheet where the element starts.
+            foreach ($parts as $key => $part) {
+                if ($part === TextSource::FirstLetter) {
+                    $parts[$key] = $initial;
+                } elseif ($part instanceof CounterReference) {
+                    $parts[$key] = MarginContent::collapse($part->format($counters['page'], $pages, $counters));
+                }
+            }
+            $value = [$parts, $text];
+            // `start` keeps the previous value unless the first element on the page sets the string.
+            $this->current[$name] ??= [
+                'first' => $value,
+                'start' => $first ? $value : ($this->last[$name] ?? []),
+                'first-except' => [],
+            ];
+            $this->last[$name] = $value;
+        }
     }
 
     public function fragments(string $name, string $position): iterable

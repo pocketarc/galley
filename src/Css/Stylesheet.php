@@ -164,6 +164,27 @@ final class Stylesheet
         return $color === Color::TRANSPARENT ? null : [$color, $width, $distance, $style];
     }
 
+    public function metadataStrings(string $language): iterable
+    {
+        foreach ($this->document->querySelectorAll('head > title, head > meta') as $element) {
+            $sources = $this->styles[$element]['string-set'][1] ?? [];
+            if ($sources === []) {
+                continue;
+            }
+            $assignments = GeneratedText::resolveAssignments($sources, $element);
+            $text = $initial = null;
+            foreach ($assignments as [, $parts]) {
+                if (in_array(TextSource::Text, $parts, true) || in_array(TextSource::FirstLetter, $parts, true)) {
+                    $text ??= trim(GeneratedText::normalize($element->textContent, true));
+                }
+                if (in_array(TextSource::FirstLetter, $parts, true)) {
+                    $initial ??= FirstLetter::from($text, $language);
+                }
+            }
+            yield [$assignments, $text ?? '', $initial];
+        }
+    }
+
     public function hidesSubtree(Element $element): bool
     {
         if (!$this->mayHideElements) {
@@ -886,7 +907,9 @@ final class Stylesheet
                 'text-decoration-thickness', 'text-underline-offset' => $display !== null,
                 'vertical-align' => Markup::isInlineText($tag),
                 'background-color', 'background-clip' => ($display === 'block' && $tag !== 'html') || Markup::isInlineText($tag),
-                'bookmark-level', 'bookmark-label', 'bookmark-state', 'string-set' => TextRole::tryFrom($tag) !== null,
+                'bookmark-level', 'bookmark-label', 'bookmark-state' => TextRole::tryFrom($tag) !== null,
+                'string-set' => TextRole::tryFrom($tag) !== null
+                    || (($tag === 'title' || $tag === 'meta') && $element->parentElement?->localName === 'head'),
                 'font-family', 'font-weight', 'font-style', 'font-size', 'line-height' => $display === 'block' || Markup::isInlineText($tag),
                 'page', 'text-align-all', 'text-align-last', 'text-justify', 'text-indent',
                 'letter-spacing', 'word-spacing', 'line-break' => $display === 'block',

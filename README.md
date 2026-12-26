@@ -568,6 +568,19 @@ Use `lang=""` to clear the language inherited from the surrounding text.
 
 Galley uses the text in `<title>` as the PDF title and asks PDF viewers to display it in place of the file name. To set the author, add `<meta name="author" content="Ada Reed">` to `<head>`. Galley uses `description` for Subject, `keywords` for Keywords and `generator` for Creator. These details appear in your PDF viewer's document properties and take up no space on the page. Install PHP's `mbstring` extension if your metadata contains characters outside the printable ASCII range.
 
+In `<head>`, add `<title>Stock report</title>` and `<meta name="author" content="North Shop">`.
+
+Use these CSS rules to print the title in each header and the author in each footer.
+
+```css
+head > title { string-set: report content() }
+head > meta[name="author"] { string-set: author attr(content) }
+@page {
+  @top-center { content: string(report) }
+  @bottom-left { content: string(author) }
+}
+```
+
 Galley rejects unsupported elements, attributes and styles before rendering. It doesn't load external resources.
 
 ## Try it locally
@@ -606,7 +619,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-For 100 of its 223 visual comparisons, Proof uses unmodified test and reference files from Web Platform Tests (WPT).
+For 100 of its 224 visual comparisons, Proof uses unmodified test and reference files from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

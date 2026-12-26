@@ -58,6 +58,104 @@ final class RunningHeaderTest extends TestCase
         self::assertSame($expected, $this->margins(Pdf::html($html)));
     }
 
+    public function testTitleAndAuthorCanBeRepeatedWithoutChangingTheDocumentProperties(): void
+    {
+        $fixture = file_get_contents(__DIR__.'/../proof/fixtures/metadata-headers-print.html');
+        self::assertIsString($fixture);
+        $pdf = Pdf::html($fixture);
+        self::assertSame([
+            ['Stock & orders', '1', 'North Shop'],
+            ['Returns', '2', 'North Shop'],
+            ['Returns', '3', 'North Shop'],
+        ], $this->margins($pdf));
+        self::assertStringContainsString('/Title <'.bin2hex('Stock & orders').'> /Author <'.bin2hex('North Shop').'>',
+            $pdf->output());
+        preg_match_all('~/Title <([0-9a-f]+)> /Parent ~', $pdf->output(), $bookmarks);
+        self::assertSame(['Returns'], array_map(hex2bin(...), $bookmarks[1]));
+    }
+
+    public function testHeadAssignmentsPrecedeTheBodyAndFollowDocumentOrder(): void
+    {
+        $html = <<<'HTML'
+            <html lang="nl"><head>
+              <title>  IJssel   report </title>
+              <meta name=author content="North">
+              <meta name=author content="South">
+              <style>
+                @page { @top-left {content:string(Title, start) "/" string(Title, last) "/" string(Letter)
+                    "/" string(By) "/" string(By, last) "/" string(By, first-except)} }
+                meta[name=author] {string-set:By attr(content)}
+                h1 {string-set:Title content()}
+                title {string-set:Title contents, Letter content(first-letter)}
+                p {break-before:page}
+              </style>
+            </head><body><h1>Cover</h1><p>Next</p></body></html>
+            HTML;
+        $pdf = Pdf::html($html);
+        self::assertSame([['IJssel report/Cover/IJ/North/South/'], ['Cover/Cover/IJ/South/South/South']],
+            $this->margins($pdf));
+        self::assertStringContainsString('/Author <'.bin2hex('North, South').'>', $pdf->output());
+    }
+
+    public function testFirstSheetCounterValuesAreCapturedEvenWhenOnlyLaterSheetsHaveLabels(): void
+    {
+        $html = <<<'HTML'
+            <title>North</title>
+            <style>
+              @page :first {counter-set:page 8}
+              @page :left { @top-center {content:string(Name) " " counter(page)} }
+              title {string-set: Name content() " " counter(page) "/" counter(pages)}
+              p + p {break-before:page}
+            </style>
+            <p>First</p><p>Next</p>
+            HTML;
+        self::assertSame([[], ['North 8/2 9']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testPrintCascadeAndMetadataFallbacks(): void
+    {
+        $html = <<<'HTML'
+            <title data-short="Short">Caf&eacute;</title>
+            <meta name="region" content="North &amp; West">
+            <style>
+              @page { @top-left {content:string(Title) " - " string(Area)} }
+              title {string-set:Title content()}
+              @media print {head > title {string-set: Title attr(data-short,content())}}
+              @media screen {title {string-set:Title "Screen" !important}}
+              meta {string-set: Area content() attr(content)}
+            </style>
+            <p>Text</p>
+            HTML;
+        self::assertSame([['Short - North & West']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testUnprintableTitleIsRejectedWhenUsedAsMarginText(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('named strings');
+        Pdf::html('<title>Caf&eacute;</title><style>title {string-set:x content()}'
+            .'@page {@top-center {content:string(x)}}</style>X');
+    }
+
+    public function testEmptyBodyStillHasAMetadataHeader(): void
+    {
+        $html = '<title>Empty</title><style>title {string-set:x content()}'
+            .'@page {@top-center {content:string(x)}}</style>';
+        $pdf = Pdf::html($html);
+        self::assertCount(1, $pdf->papers);
+        self::assertStringContainsString('<'.bin2hex('Empty').'> Tj', $pdf->output());
+        self::assertStringNotContainsString('/MCID ', $pdf->output());
+    }
+
+    #[TestWith(['<body><meta name=author content=South>'])]
+    #[TestWith(['<body><title>Late</title>'])]
+    public function testMetadataSourcesMustBeInTheDocumentHead(string $body): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('string-set');
+        Pdf::html('<style>title, meta {string-set:Text content()}</style>'.$body);
+    }
+
     public function testNamedPagesAndViewerLabels(): void
     {
         $path = __DIR__.'/../proof/fixtures/running-headers-';

@@ -189,7 +189,7 @@ final class PdfWriter
             $number = $counters['page'];
             $boxes = $rules['boxes'];
             $labels->add($index, $number, $boxes);
-            $strings->advance($index, count($papers), $counters);
+            $strings->advance($index, count($papers), $counters, $index === 0 ? $flow->metadataStrings() : []);
             $bookmarks->resolveCounters($pageId, count($papers), $counters);
             $stream = $objects[$contentId];
             if ($boxes !== []) {

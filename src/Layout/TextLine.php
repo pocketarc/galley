@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Layout;
 
 use PocketArc\Galley\Css\Color;
+use PocketArc\Galley\Css\FirstLetter;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\GlyphWidths;
 use PocketArc\Galley\Html\Bookmark;
@@ -56,31 +57,8 @@ final readonly class TextLine
 
     public function firstLetter(string $defaultLanguage): string
     {
-        $text = $this->original ?? $this->text;
-        $start = strspn($text, ' ');
-        if (!preg_match('/[\p{P} ]*+[\p{L}\p{N}\p{S}]/Au', $text, $match, 0, $start)) {
-            return '';
-        }
-        $end = $start + strlen($match[0]);
-        if (strtolower(substr($text, $end - 1, 2)) === 'ij') {
-            $base = $this->language->tag ?? $defaultLanguage;
-            $language = $base;
-            foreach ($this->languageChanges as $offset => $change) {
-                if ($offset >= $end) {
-                    break;
-                }
-                $language = $change->tag ?? $base;
-            }
-            $next = array_key_exists($end, $this->languageChanges)
-                ? ($this->languageChanges[$end]->tag ?? $base) : $language;
-            if (preg_match('/\Anl(?:-|\z)/i', $language) && preg_match('/\Anl(?:-|\z)/i', $next)) {
-                ++$end;
-            }
-        }
-        // CSS counts opening punctuation and dashes only before the first letter.
-        preg_match('/[^\P{P}(\[{\-]*+/Au', $text, $suffix, 0, $end);
-
-        return substr($text, $start, $end - $start).$suffix[0];
+        return FirstLetter::from($this->original ?? $this->text, $this->language->tag ?? $defaultLanguage,
+            $this->languageChanges);
     }
 
     public function decorations(): array
