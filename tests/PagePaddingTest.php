@@ -188,7 +188,7 @@ final class PagePaddingTest extends TestCase
     #[TestWith(['padding-bottom:81px'])]
     #[TestWith(['width:19180px; padding-left:1px'])]
     #[TestWith(['padding-inline:10px'])]
-    #[TestWith(['@top-left {padding:0}'])]
+    #[TestWith(['@top-left {padding:-1px}'])]
     public function testInvalidPagePaddingIsRejected(string $declaration): void
     {
         $this->expectException(InvalidArgumentException::class);

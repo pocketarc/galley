@@ -7,6 +7,7 @@ namespace PocketArc\Galley\Layout;
 use Generator;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Color;
+use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Css\TextAlignment;
 use PocketArc\Galley\Html\TextRun;
 use PocketArc\Galley\Paper;
@@ -41,13 +42,12 @@ final class MarginLayout
         ];
         $rowWidth = $paper->widthInsideMarginsPx;
         $columnHeight = $paper->heightInsideMarginsPx;
-        $lines = $advances = $heights = [];
+        $lines = $advances = $heights = $padding = [];
         foreach ($boxes as $name => $box) {
             // A word can span several strings and counter values.
             $original = $box['content']->text($page, $pages);
             $run = new TextRun($original, $box['text-transform'], $box['color'] ?? Color::BLACK);
             $text = $run->display('', $this->language);
-            $heights[$name] = $text === '' ? 0 : $box['line-height'];
             $font = $box['font'];
             $size = $box['font-size'];
             $word = $box['word-spacing'];
@@ -57,9 +57,19 @@ final class MarginLayout
             [$edge, $position] = explode('-', $name);
             $column = str_ends_with($name, '-corner') ? $position : $edge;
             $width = $columns[$column][1] ?? $rowWidth;
-            $advance = $breaker->advanceIfFits($text, $width * 1000)
+            $height = $rows[$edge][1] ?? $columnHeight;
+            $padding[$name] = self::padding($box['padding'], $width, $height);
+            [$padTop, $padRight, $padBottom, $padLeft] = $padding[$name];
+            $heights[$name] = $padTop + ($text === '' ? 0 : $box['line-height']) + $padBottom;
+            if ($heights[$name] > $height) {
+                throw new InvalidArgumentException(self::HEIGHT_ERROR);
+            }
+            if ($padLeft + $padRight > $width) {
+                throw new InvalidArgumentException(self::WIDTH_ERROR);
+            }
+            $advance = $breaker->advanceIfFits($text, ($width - $padLeft - $padRight) * 1000)
                 ?? throw new InvalidArgumentException(self::WIDTH_ERROR);
-            $advances[$name] = max(0, $advance);
+            $advances[$name] = max(0, $advance) + ($padLeft + $padRight) * 1000;
             if ($text !== '') {
                 $lines[$name] = new TextLine($text, 0, $breaker->baseline, $size,
                     color: $run->color, wordSpacingPx: str_contains($text, ' ') ? $word : 0,
@@ -100,31 +110,49 @@ final class MarginLayout
         foreach ($boxes as $name => $box) {
             [$left, $width] = $horizontal[$name];
             [$top, $height] = $vertical[$name];
-            if (isset($box['background-color']) && $width > 0 && $height > 0) {
-                yield new Rectangle($box['background-color'], $left, $top, $width, $height);
+            [$padTop, $padRight, $padBottom, $padLeft] = $padding[$name];
+            if (isset($box['background-color'])) {
+                $clip = $box['background-clip'] === 'content-box';
+                $paintWidth = $clip ? $width - $padLeft - $padRight : $width;
+                $paintHeight = $clip ? $height - $padTop - $padBottom : $height;
+                if ($paintWidth > 0 && $paintHeight > 0) {
+                    yield new Rectangle($box['background-color'], $clip ? $left + $padLeft : $left,
+                        $clip ? $top + $padTop : $top, $paintWidth, $paintHeight);
+                }
             }
             if (!isset($lines[$name])) {
                 continue;
             }
             $line = $lines[$name];
             $spare = $height - $heights[$name];
-            if ($spare < 0) {
-                throw new InvalidArgumentException(self::HEIGHT_ERROR);
-            }
             $space = $width - $advances[$name] / 1000;
             // Margin labels occupy one line, so text-align-last always applies.
             $align = $box['text-align'];
             [$shift, $word, $letter] = $align instanceof TextAlignment
                 ? $align->offsets($line->text, $space, wraps: false)
                 : [$align->offset($space), 0, 0];
-            $y = $top + $line->baselinePx + match ($box['vertical-align']) {
+            $y = $top + $padTop + $line->baselinePx + match ($box['vertical-align']) {
                 'top' => 0,
                 'middle' => $spare / 2,
                 'bottom' => $spare,
                 default => throw new InvalidArgumentException('Galley does not support this declaration in a page margin box.'),
             };
-            yield $line->at($left + $shift, $y, $word, $letter);
+            yield $line->at($left + $padLeft + $shift, $y, $word, $letter);
         }
+    }
+
+    private static function padding(array $padding, int $width, int $height): array
+    {
+        // For the variable dimension of a non-corner margin box, percentage padding
+        // is relative to the full distance between the corner boxes.
+        foreach ($padding as $i => $length) {
+            if ($length instanceof Length) {
+                $basis = $i % 2 === 0 ? $height : $width;
+                $padding[$i] = $basis === 0 ? 0 : $length->resolve(percentOf: $basis);
+            }
+        }
+
+        return $padding;
     }
 
     private static function sizes(?int $first, ?int $middle, ?int $last, int $available, int $limit, string $error): array

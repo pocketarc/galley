@@ -1,0 +1,19 @@
+<!doctype html>
+<link rel="match" href="margin-box-padding-ref.html">
+<style>
+  @page {
+    size: 240px 120px;
+    margin: 40px 30px;
+    font: 20px/25px Courier;
+    @top-left { content: ""; padding: 0 1ch; background: navy; }
+    @top-right { content: "ABC"; padding: 5px 6px 10px; background: yellow; }
+    @bottom-center {
+      content: "P" counter(page);
+      padding: 25% 10% 5px 20%;
+      background: #cff content-box;
+    }
+  }
+  body { font: 20px/25px Courier; }
+</style>
+<p>North</p>
+<p>South</p>

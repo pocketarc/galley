@@ -361,7 +361,12 @@ final class Stylesheet
                 'vertical-align' => $rules[$prefix.'vertical-align'][1] ?? $vertical,
                 'color' => $color,
                 'background-color' => $background === Color::CURRENT ? $color : $background,
+                'background-clip' => $rules[$prefix.'background-clip'][1] ?? 'border-box',
             ];
+            foreach (['top', 'right', 'bottom', 'left'] as $side) {
+                $padding = $rules[$prefix.'padding-'.$side][1] ?? null;
+                $boxes[$box]['padding'][] = $padding?->isPercentage() ? $padding : ($this->pixels($boxFont, $padding) ?? 0);
+            }
             foreach ($spacing as $property => $inherited) {
                 // Inherited lengths use the font metrics of the element or page
                 // where the length was specified.

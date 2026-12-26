@@ -266,6 +266,8 @@ final class Declarations
                 $properties = self::fontDeclarations($name, strtolower($value), $strings);
             } elseif (in_array($name, self::BACKGROUND_PROPERTIES, true)) {
                 $properties = self::background($name, strtolower($value));
+            } elseif ($name === 'padding' || str_starts_with($name, 'padding-')) {
+                $properties = self::page($name, strtolower($value));
             } elseif ($name === 'content') {
                 $properties = [$name => MarginContent::parse($value, $strings)];
             } else {
