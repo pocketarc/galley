@@ -28,7 +28,7 @@ final readonly class CounterSymbols
         $system = $match[1] === '' ? 'symbolic' : strtolower($match[1]);
         $symbols = self::parseSymbols(substr($value, strlen($match[0]), -1), $strings, false);
 
-        return $symbols === null ? null : self::create($system, $symbols);
+        return $symbols === null || $system === 'additive' ? null : self::create($system, $symbols);
     }
 
     public static function parseSymbols(string $value, array $strings, bool $identifiers = true): ?array
@@ -60,7 +60,7 @@ final readonly class CounterSymbols
         string $fallback = 'decimal',
     ): ?self {
         $minimum = match ($system) {
-            'cyclic', 'fixed', 'symbolic' => 1,
+            'cyclic', 'fixed', 'symbolic', 'additive' => 1,
             'alphabetic', 'numeric' => 2,
             default => null,
         };
@@ -151,6 +151,9 @@ final readonly class CounterSymbols
 
     private function initial(int $number): ?string
     {
+        if ($this->system === 'additive') {
+            return $this->additive($number);
+        }
         $base = count($this->symbols);
         if ($this->system === 'cyclic') {
             return $this->symbols[($number % $base + $base - 1) % $base];
@@ -194,6 +197,43 @@ final readonly class CounterSymbols
         } while ($number !== 0);
 
         return $result;
+    }
+
+    private function additive(int $number): ?string
+    {
+        if ($number === 0) {
+            return $this->symbols[0] ?? null;
+        }
+        if ($number < 0 && $this->ranges === []) {
+            return null;
+        }
+
+        // CSS additive counters use a greedy algorithm without backtracking.
+        $result = '';
+        foreach ($this->symbols as $weight => $symbol) {
+            if ($weight === 0) {
+                break;
+            }
+            $count = intdiv($number, $weight);
+            if ($count === 0) {
+                continue;
+            }
+            if ($symbol !== '') {
+                if ($count > self::LIMIT || $count < -self::LIMIT || !self::fits($symbol, abs($count))) {
+                    return null;
+                }
+                $result .= str_repeat($symbol, abs($count));
+                if (!self::fits($result)) {
+                    return null;
+                }
+            }
+            $number %= $weight;
+            if ($number === 0) {
+                return $result;
+            }
+        }
+
+        return null;
     }
 
     private static function fits(string $symbol, int $copies = 1): bool

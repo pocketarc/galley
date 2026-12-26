@@ -1,0 +1,22 @@
+<!doctype html>
+<link rel="match" href="additive-counter-styles-ref.html">
+<style>
+  @page {
+    size: 280px 144px;
+    margin: 40px 20px;
+    font: 20px/24px Courier;
+    @top-left { content: counter(page, Tally); }
+    @top-right { content: counters(page, ".", Tally) " / " counter(pages); }
+  }
+  @page :first { counter-set: page 4; }
+  @counter-style Tally {
+    system: additive;
+    additive-symbols: 5 V, 1 I;
+  }
+  .one { page: First; }
+  .two { page: Second; }
+  .three { page: Third; }
+</style>
+<p class="one">North</p>
+<p class="two">South</p>
+<p class="three">East</p>
