@@ -36,6 +36,7 @@ final class TextLayout
     private int $rowCount = 0;
     private ?Row $previousRow = null;
     private array $pendingStrings = [];
+    private array $pendingMarkers = [];
     private array $stringBlocks = [];
     private array $empty = [];
     private array $afterBreak = [];
@@ -773,6 +774,9 @@ final class TextLayout
         }
 
         yield from $this->lines($inline, $parent, false, $name, $firstInBlock);
+        if ($this->pendingMarkers !== [] && $parent !== null && isset($this->pendingMarkers[spl_object_id($parent)])) {
+            yield from $this->lines(new InlineText($color, $language, $base), $parent, true, $name, $firstInBlock);
+        }
         if ($this->rowCount > $start && $this->afterBreak !== []) {
             $this->previousRow->error ??= $this->measureEmpty($this->afterBreak, $this->previousRow->paper);
             $this->afterBreak = [];
@@ -798,6 +802,10 @@ final class TextLayout
             if ($capture) {
                 $this->stringBlocks[] = $strings->id;
             }
+        }
+        // A list item's first line can fall inside a child block and double as the first line of a nested item.
+        if ($block->marker !== null) {
+            $this->pendingMarkers[spl_object_id($box)] = $box;
         }
         $children = $this->contents($block->children, $box, $block->pageName);
         if (!$reservesSpace && !$block->paints && $block->height === null
@@ -1068,6 +1076,10 @@ final class TextLayout
         $base = $breaker->base;
         [$color, $colors, $languages, $font, $faces, $decorations, $sizes, $rises, $above, $below] = $styles
             ?? [$parent->color ?? Color::BLACK, [], [], $base, [], [], [], [], $base->above, $base->below];
+        foreach ($this->pendingMarkers as $item) {
+            $above = max($above, $item->breaker->base->above);
+            $below = max($below, $item->breaker->base->below);
+        }
         $this->cursor += $above + $below;
         $line = new TextLine($text, $left, $top + $above, $font->sizePx,
             $this->paragraph, $spaceAfter, $color, $wordSpacing, $letterSpacing, $original,
@@ -1075,7 +1087,11 @@ final class TextLayout
             $font->face, $above, $colors, $languages, $faces, $decorations, $sizes, $rises, $below, $tabs,
             $this->stringBlocks);
 
-        return $this->advance(new Row($top, $this->cursor, $this->paper, $this->pageName,
-            $this->takeBreak(), $this->boxes, $line, $error, $constraint));
+        $row = new Row($top, $this->cursor, $this->paper, $this->pageName,
+            $this->takeBreak(), $this->boxes, $line, $error, $constraint);
+        $row->markers = $this->pendingMarkers;
+        $this->pendingMarkers = [];
+
+        return $this->advance($row);
     }
 }

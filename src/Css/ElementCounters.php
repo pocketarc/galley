@@ -9,6 +9,7 @@ final class ElementCounters
     private array $values = [];
     private array $created = [];
     private array $reversed = [];
+    private array $listDirections = [];
     private int $next = 0;
 
     public function __construct(public private(set) bool $counting = false) {}
@@ -19,10 +20,14 @@ final class ElementCounters
         $this->counting = false;
     }
 
-    public function apply(array $rules, int $depth): void
+    public function apply(array $rules, int $depth, bool $listItem = false): void
     {
         // Galley applies counter-reset, counter-increment and counter-set in that order, regardless of declaration order.
-        foreach ($rules['counter-reset'][1] ?? [] as [$name, $value]) {
+        foreach ($rules['counter-reset'][1] ?? [] as $reset) {
+            [$name, $value] = $reset;
+            if ($name === 'list-item') {
+                $this->listDirections[$depth] = ($reset[2] ?? false) ? -1 : 1;
+            }
             if ($value === null) {
                 if ($this->counting) {
                     $value = new ReversedCounter();
@@ -32,6 +37,11 @@ final class ElementCounters
                 }
             }
             $this->create($name, $depth, $value);
+        }
+        // Only an explicit increment for list-item replaces its automatic increment.
+        if ($listItem && !in_array('list-item', array_column($rules['counter-increment'][1] ?? [], 0), true)) {
+            $step = $this->listDirections[array_key_last($this->listDirections)] ?? 1;
+            $rules['counter-increment'][1][] = ['list-item', $step];
         }
         if ($this->counting) {
             $this->countSteps($rules);
@@ -93,7 +103,14 @@ final class ElementCounters
                 unset($this->values[$name]);
             }
         }
-        unset($this->created[$depth]);
+        unset($this->created[$depth], $this->listDirections[$depth]);
+    }
+
+    public function listNumber(): int
+    {
+        $levels = $this->values['list-item'];
+
+        return $levels[array_key_last($levels)];
     }
 
     public function read(CounterReference $reference, int $depth): CounterValue

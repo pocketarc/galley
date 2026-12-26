@@ -39,6 +39,7 @@ final readonly class TextLine
         public int $belowBaselinePx = 0,
         public array $tabAdjustments = [],
         public array $stringBlocks = [],
+        public array $markers = [],
     ) {}
 
     public function at(
@@ -46,13 +47,14 @@ final readonly class TextLine
         int|float $baseline,
         float $extraWordSpacing = 0,
         float $extraLetterSpacing = 0,
+        array $markers = [],
     ): self {
         return new self($this->text, $left, $baseline, $this->fontSizePx, $this->paragraph,
             $this->spaceAfter, $this->color, $this->wordSpacingPx + $extraWordSpacing,
             $this->letterSpacingPx + $extraLetterSpacing, $this->original,
             $this->role, $this->bookmark, $this->language, $this->font, $this->baselineOffsetPx,
             $this->colorChanges, $this->languageChanges, $this->fontChanges, $this->decorationChanges,
-            $this->sizeChanges, $this->riseChanges, $this->belowBaselinePx, $this->tabAdjustments, $this->stringBlocks);
+            $this->sizeChanges, $this->riseChanges, $this->belowBaselinePx, $this->tabAdjustments, $this->stringBlocks, $markers);
     }
 
     public function firstLetter(string $defaultLanguage): string

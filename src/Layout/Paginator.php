@@ -363,7 +363,12 @@ final class Paginator
             if ($line !== null) {
                 // Different margins or padding on facing pages can shift text without changing line breaks.
                 $left = $line->leftPx + $paper->printableLeftPx - $row->paper->printableLeftPx;
-                $page[] = $line->at($left, $printableTop + $line->baselinePx - $top);
+                $baseline = $printableTop + $line->baselinePx - $top;
+                $markers = [];
+                foreach ($row->markers as $box) {
+                    $markers[] = $box->marker($paper, $baseline);
+                }
+                $page[] = $line->at($left, $baseline, markers: $markers);
             }
             foreach ($row->stringsAfter as $strings) {
                 $page[] = $strings;

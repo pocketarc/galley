@@ -10,6 +10,7 @@ use Dom\Text;
 use InvalidArgumentException;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\ElementStrings;
+use PocketArc\Galley\Html\ListHints;
 use PocketArc\Galley\Html\Markup;
 use PocketArc\Galley\Html\TextRole;
 use PocketArc\Galley\PageOrientation;
@@ -87,6 +88,14 @@ final class Stylesheet
             $css = Tokenizer::prepare($element->getAttribute('style') ?? '', $strings);
             $declarations = Declarations::parse(str_replace("\v", ' ', $css), strings: $strings, styles: $this->counterStyles);
             $this->apply($element, $declarations, [1, 0, 0, 0]);
+        }
+        foreach ($document->querySelectorAll('ol, li') as $element) {
+            $properties = $this->styles[$element] ?? [];
+            $parent = $this->styles[$element->parentElement]['list-style-type'][1] ?? CounterStyle::Decimal;
+            $properties += ListHints::forElement($element, $parent);
+            $this->styles[$element] = $properties;
+            $this->hasAutomaticStart = $this->hasAutomaticStart
+                || array_any($properties['counter-reset'][1] ?? [], static fn (array $reset) => $reset[1] === null);
         }
         $this->generate($pseudo);
         $this->counterStyles = [];
@@ -621,7 +630,7 @@ final class Stylesheet
         $this->generated = new SplObjectStorage();
         $root = $this->document->documentElement;
         if ($root === null || (count($pseudo) === 0 && (!$this->hasElementCounters || !$this->needsPageNumbers)
-            && $this->document->querySelector('q') === null)) {
+            && $this->document->querySelector('q, ol') === null)) {
             return;
         }
 
@@ -642,7 +651,12 @@ final class Stylesheet
         $hidden = $this->hidesSubtree($element);
         $properties = $this->styles[$element] ?? [];
         if (!$hidden) {
-            $counters->apply($properties, $depth);
+            $item = $element->localName === 'li' && ($properties['display'][1] ?? 'list-item') === 'list-item';
+            $counters->apply($properties, $depth, $item);
+            if ($item && !$counters->counting && $properties['list-style-type'][1] !== 'none') {
+                $properties['marker'] = [[], $properties['list-style-type'][1]->format($counters->listNumber()).'.'];
+                $this->styles[$element] = $properties;
+            }
         }
         // The label must use the counter value before the prefix or a child can change it.
         if (!$counters->counting && (isset($properties['bookmark-label']) || isset($properties['string-set']))) {
@@ -779,6 +793,7 @@ final class Stylesheet
             ] + array_fill_keys(Declarations::BORDER_STYLES, [[], 'solid'])
                 + array_fill_keys(Declarations::BORDER_WIDTHS, [[], Length::parse('1px')]),
             'dd' => ['margin-left' => [[], 40]],
+            'ol' => ['padding-left' => [[], 40]],
             'pre' => ['font-family' => [[], Font::Courier], 'text-wrap-mode' => [[], true]],
             'strong', 'b' => ['font-weight' => [[], 'bolder']],
             'em', 'i', 'cite', 'dfn', 'var', 'address' => ['font-style' => [[], 'italic']],
@@ -800,6 +815,9 @@ final class Stylesheet
     public function reservesSpace(Element $element): bool
     {
         $style = $this->elementStyle($element);
+        if (isset($style['marker'])) {
+            return true;
+        }
         foreach (['height', 'min-height', 'padding-top', 'padding-bottom'] as $name) {
             if (isset($style[$name][1]) && !$style[$name][1]->isZero()) {
                 return true;
@@ -1102,7 +1120,9 @@ final class Stylesheet
             $supported = match ($property) {
                 'content' => $element === null,
                 'quotes', 'counter-reset', 'counter-increment', 'counter-set' => $display === 'block' || $display === 'inline',
-                'display' => $display !== null && ($value === 'none' || $value === $display),
+                'list-style-type' => $tag === 'ol' || $tag === 'li',
+                'display' => $display !== null && ($value === 'none' || $value === $display
+                    || ($tag === 'li' && $value === 'list-item')),
                 'writing-mode', 'direction', 'white-space-collapse', 'text-wrap-mode',
                 'overflow-wrap', 'word-break', 'text-transform', 'tab-size', 'color' => $display !== null,
                 'text-decoration-line', 'text-decoration-color', 'text-decoration-style',

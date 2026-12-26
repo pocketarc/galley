@@ -70,6 +70,9 @@ final class Declarations
                 $properties = $defaults;
             } elseif (in_array($name, ['counter-reset', 'counter-increment', 'counter-set'], true)) {
                 $properties = [$name => self::counters($value, $name, $page)];
+            } elseif (!$page && $name === 'list-style-type') {
+                $style = $value === 'none' ? 'none' : CounterStyle::parse($value);
+                $properties = $style === null ? [] : [$name => $style];
             } elseif (!$page && $name === 'quotes') {
                 $properties = match ($value) {
                     'inherit', 'unset', 'match-parent' => [$name => null],
@@ -87,6 +90,9 @@ final class Declarations
                     'none' => [$name => 'none'],
                     'block', 'flow', 'block flow', 'flow block' => [$name => 'block'],
                     'inline', 'inline flow', 'flow inline' => [$name => 'inline'],
+                    'list-item', 'flow list-item', 'list-item flow', 'block list-item', 'list-item block',
+                    'flow block list-item', 'block flow list-item', 'list-item flow block', 'list-item block flow',
+                    'block list-item flow', 'flow list-item block' => [$name => 'list-item'],
                     default => [],
                 };
                 if ($page && $properties !== []) {
@@ -279,6 +285,7 @@ final class Declarations
             }
             $offset += strlen($token[0]);
             $name = $token[1];
+            $reversedList = $amount === null && $name === 'list-item';
             if (!self::isCounterName($name)) {
                 throw new InvalidArgumentException($error);
             }
@@ -294,7 +301,7 @@ final class Declarations
                 $amount = intval($number);
             }
             if ($name !== 'pages') {
-                $counters[] = [$name, $amount];
+                $counters[] = $reversedList ? [$name, $amount, true] : [$name, $amount];
                 $hasPage = $hasPage || $name === 'page';
             }
         }

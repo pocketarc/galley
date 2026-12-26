@@ -151,6 +151,9 @@ final class PdfWriter
                         $bookmarks->add($id, $bookmark, $pageId,
                             $left * self::POINTS_PER_PX, $top * self::POINTS_PER_PX, $line, $initial);
                     }
+                    foreach ($line->markers as $marker) {
+                        $stream .= self::drawLine($marker, $paper, $fontIds, $mapped);
+                    }
                     $stream .= self::drawLine($line, $paper, $fontIds, $mapped);
                 }
                 $stream .= "ET\nEMC\n".$strikes;

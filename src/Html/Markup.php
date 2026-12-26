@@ -20,6 +20,8 @@ final class Markup
         'link' => ['rel', 'href'],
         'body' => self::TEXT_ATTRIBUTES,
         'blockquote' => [...self::TEXT_ATTRIBUTES, 'cite'],
+        'ol' => [...self::TEXT_ATTRIBUTES, 'start', 'reversed', 'type'],
+        'li' => [...self::TEXT_ATTRIBUTES, 'value', 'type'],
         'q' => [...self::TEXT_ATTRIBUTES, 'cite'],
         'time' => [...self::TEXT_ATTRIBUTES, 'datetime'],
         'data' => [...self::TEXT_ATTRIBUTES, 'value'],
@@ -40,7 +42,7 @@ final class Markup
     {
         return TextRole::tryFrom($tag) !== null || in_array($tag, [
             'div', 'main', 'article', 'section', 'aside', 'nav', 'header', 'footer', 'hgroup', 'search',
-            'address', 'blockquote', 'figure', 'figcaption', 'dl', 'dt', 'dd', 'pre', 'hr',
+            'address', 'blockquote', 'figure', 'figcaption', 'dl', 'dt', 'dd', 'ol', 'li', 'pre', 'hr',
         ], true);
     }
 

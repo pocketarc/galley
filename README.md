@@ -134,6 +134,8 @@ Use `<hr>` to draw a gray line two pixels thick between sections. For a centered
 
 Use `<figure>` to group a quotation in `<blockquote>` with its attribution in `<figcaption>`. Galley adds no margins to these blocks. To indent the quotation, use `blockquote { margin-left: 24px }`. To keep the quotation and attribution on the same page when they fit, use `figure { break-inside: avoid }`.
 
+Use `<ol>` and `<li>` for numbered steps. With `<ol start="4" type="I">`, the first two markers are `IV.` and `V.`. Add `reversed` to `<ol>` to count down. Use `<li value="8">` to restart numbering at 8. By default, each list has 40 pixels of left padding and no vertical margins. Set `list-style-type: none` to hide the markers and keep the `list-item` counter.
+
 Use `<dl>` for a description list, `<dt>` for each term and `<dd>` for each description. By default, `<dd>` has a left margin of `40px`. Set `dd { margin-inline-start: 0 }` to align descriptions with their terms. The list has no top or bottom margin by default.
 
 Use `<address>` for contact information. Galley prints it in italics by default. For upright text, use `address { font-style: normal }`.
@@ -571,7 +573,7 @@ Use `@media print { .screen-only { display: none } }` to hide a block, span or l
 
 Use `<p hidden>Draft</p>` to hide a paragraph by default. Galley also hides elements with unrecognized `hidden` values, including `hidden="false"`. To print a hidden receipt, use `<p class="receipt" hidden>Total 42</p>` and add `@media print { .receipt { display: block } }` to your stylesheet. Galley rejects `hidden="until-found"`.
 
-A `display` rule can restore only an element's normal display type. Use `display: block` for blocks. Set `display` to `inline` for inline text and line breaks. The element stays hidden if any ancestor is hidden.
+Use `display: block` for blocks, `inline` for inline text and line breaks, and `list-item` for numbered items. With `display: block` on `<li>`, Galley omits the marker and skips the automatic counter increment. An element stays hidden if any ancestor is hidden.
 
 Galley uses one PDF tag per heading or paragraph, even when the text spans several pages. To set the document language in the PDF, add the `lang` attribute to the root element, as in `<html lang="en-GB">`.
 
@@ -640,7 +642,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 106 of its 240 visual comparisons.
+For 106 of its 241 visual comparisons, Proof uses unmodified test and reference files from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
