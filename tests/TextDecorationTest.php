@@ -412,8 +412,8 @@ final class TextDecorationTest extends TestCase
     }
 
     #[TestWith(['@page {text-decoration:underline}'])]
-    #[TestWith(['@page {@top-center {text-decoration-line:none}}'])]
-    public function testDecorationRulesAreLimitedToElements(string $css): void
+    #[TestWith(['@page {text-decoration-line:underline}'])]
+    public function testDecorationLinesAreInvalidDirectlyOnThePage(string $css): void
     {
         $this->expectException(InvalidArgumentException::class);
         Pdf::html('<style>'.$css.'</style>');

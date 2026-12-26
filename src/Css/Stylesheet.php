@@ -44,6 +44,7 @@ final class Stylesheet
     public private(set) bool $needsPageNumbers = false;
     private readonly ComputedFont $rootFont;
     private readonly TextTransform $rootTransform;
+    private readonly array|string $rootUnderlineOffset;
     private array $pageRules = [];
     // Sheets with the same size and margins can have different backgrounds and margin labels.
     private array $pageStyles = [];
@@ -82,6 +83,7 @@ final class Stylesheet
         $this->lineHeightPx = $this->rootFont->lineHeightPx;
         $this->rootColor = Color::resolve($style['color'][1] ?? null, Color::BLACK);
         $this->rootTransform = $style['text-transform'][1] ?? TextTransform::None;
+        $this->rootUnderlineOffset = $style['text-underline-offset'][1] ?? 'auto';
         // For text-align-last on the root, 'match-parent' resolves to 'start'
         // and 'inherit' to 'auto'.
         $last = $style['text-align-last'][1] ?? TextAlign::Auto;
@@ -363,6 +365,7 @@ final class Stylesheet
                 'background-color' => $background === Color::CURRENT ? $color : $background,
                 'background-clip' => $rules[$prefix.'background-clip'][1] ?? 'border-box',
                 'box-sizing' => $rules[$prefix.'box-sizing'][1] ?? 'content-box',
+                'decorations' => $this->marginDecorations($rules, $prefix, $color, $boxFont, $font, $viewport),
             ];
             foreach (['width', 'height', 'min-width', 'max-width', 'min-height', 'max-height'] as $property) {
                 $boxes[$box][$property] = $this->boxLength($boxFont, $rules[$prefix.$property][1] ?? null);
@@ -399,6 +402,36 @@ final class Stylesheet
             'set' => $rules['counter-set'][1] ?? null,
             'boxes' => $boxes,
         ];
+    }
+
+    private function marginDecorations(
+        array $rules, string $prefix, string $color, ComputedFont $font, ComputedFont $page, ?Paper $viewport,
+    ): array {
+        $lines = $rules[$prefix.'text-decoration-line'][1] ?? [];
+        if ($lines === [] || $lines === 'inherit') {
+            return [];
+        }
+        $style = ['color' => $color, 'text-decoration-line' => $lines];
+        foreach (['text-decoration-color', 'text-decoration-style', 'text-decoration-thickness'] as $property) {
+            $value = $rules[$prefix.$property][1] ?? null;
+            $style[$property] = $value instanceof Length ? $this->boxLength($font, $value) : $value;
+        }
+        if (in_array('underline', $lines, true)) {
+            $offset = $rules[$prefix.'text-underline-offset'][1] ?? 'inherit';
+            $source = $font;
+            if ($offset === 'inherit') {
+                $offset = $rules['text-underline-offset'][1] ?? 'inherit';
+                $source = $page;
+            }
+            if ($offset === 'inherit') {
+                $offset = $this->rootUnderlineOffset;
+                $source = $this->rootFont;
+            }
+            $style['text-underline-offset'] = is_array($offset) && !$offset[0]->isPercentage()
+                ? $offset[1] * $source->pixels($offset[0], $this->rootFont, viewport: $viewport) : $offset;
+        }
+
+        return TextDecoration::forElement($prefix, $style, $font->sizePx, null)->active ?? [];
     }
 
     private function boxLength(ComputedFont $font, ?Length $length): Length|int|null

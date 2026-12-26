@@ -1,0 +1,15 @@
+<!doctype html>
+<link rel="match" href="margin-box-decorations-ref.html">
+<style>
+  @page {
+    size: 200px 120px;
+    margin: 40px 20px;
+    font: 20px/24px Courier;
+    text-underline-offset: 15%;
+    @top-center { content: "Orders"; text-decoration: underline double 1px navy; }
+    @bottom-right { content: "P" counter(page); text-decoration: underline wavy 1px maroon; }
+  }
+  body { font: 20px/24px Courier; }
+</style>
+<p>North</p>
+<p>South</p>
