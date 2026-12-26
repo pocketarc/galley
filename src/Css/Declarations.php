@@ -311,6 +311,8 @@ final class Declarations
         $symbols = [];
         $pad = [0, ''];
         $negative = ['-', ''];
+        $ranges = [];
+        $fallback = 'decimal';
         foreach (self::split($css) as [$descriptor, $value, $important]) {
             if ($important) {
                 throw new InvalidArgumentException($error);
@@ -330,6 +332,13 @@ final class Declarations
                 $first = isset($match[2]) ? intval($match[2]) : 1;
             } elseif ($descriptor === 'symbols') {
                 $symbols = CounterSymbols::parseSymbols($value, $strings) ?? throw new InvalidArgumentException($error);
+            } elseif ($descriptor === 'range') {
+                $ranges = self::counterRanges($value) ?? throw new InvalidArgumentException($error);
+            } elseif ($descriptor === 'fallback') {
+                if (!self::isCounterName($value)) {
+                    throw new InvalidArgumentException($error);
+                }
+                $fallback = CounterStyle::key($value);
             } elseif ($descriptor === 'pad') {
                 $pad = self::counterPad($value, $strings) ?? throw new InvalidArgumentException($error);
             } elseif ($descriptor === 'negative') {
@@ -357,7 +366,30 @@ final class Declarations
             $first = 1;
         }
 
-        return CounterSymbols::create($system, $symbols, $first, $pad, $negative) ?? throw new InvalidArgumentException($error);
+        return CounterSymbols::create($system, $symbols, $first, $pad, $negative, $ranges, $fallback)
+            ?? throw new InvalidArgumentException($error);
+    }
+
+    private static function counterRanges(string $value): ?array
+    {
+        $value = strtolower($value);
+        if ($value === 'auto') {
+            return [];
+        }
+        $ranges = [];
+        foreach (explode(',', $value) as $range) {
+            if (!preg_match('/\A(infinite|[+-]?\d++)(?:\s+|(?=\+)|(?<=\d)(?=-))(infinite|[+-]?\d+)\z/', trim($range), $parts)) {
+                return null;
+            }
+            $low = $parts[1] === 'infinite' ? PHP_INT_MIN : max(-2147483648, min(2147483647, intval($parts[1])));
+            $high = $parts[2] === 'infinite' ? PHP_INT_MAX : max(-2147483648, min(2147483647, intval($parts[2])));
+            if ($low > $high) {
+                return null;
+            }
+            $ranges[] = [$low, $high];
+        }
+
+        return $ranges;
     }
 
     private static function counterPad(string $value, array $strings): ?array

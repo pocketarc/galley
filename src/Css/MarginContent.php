@@ -42,7 +42,8 @@ final readonly class MarginContent
                     throw new InvalidArgumentException('Galley does not support this content in a page margin box.');
                 }
                 $name = $token[4] ?? 'decimal';
-                $style = $styles[CounterStyle::key($name)] ?? CounterStyle::parse($name)
+                $named = $styles[CounterStyle::key($name)] ?? null;
+                $style = $named?->withFallbacks($styles) ?? CounterStyle::parse($name)
                     ?? CounterSymbols::parse($name, $strings)
                     ?? throw new InvalidArgumentException('Galley does not support this content in a page margin box.');
                 $parts[] = [$token[2], $style];

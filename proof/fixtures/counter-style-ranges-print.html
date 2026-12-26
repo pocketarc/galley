@@ -1,0 +1,36 @@
+<!doctype html>
+<link rel="match" href="counter-style-ranges-ref.html">
+<style>
+  @page {
+    size: 280px 144px;
+    margin: 40px 20px;
+    font: 20px/24px Courier;
+    @top-left { content: counter(page, Opening); }
+    @top-right { content: counters(pageCopy, ".", Side); }
+    counter-increment: pageCopy;
+  }
+  @counter-style Opening {
+    system: alphabetic;
+    symbols: A B;
+    range: 1 2;
+    fallback: decimal-leading-zero;
+  }
+  @counter-style Side {
+    system: cyclic;
+    symbols: Front;
+    range: 1 1, 3 3;
+    fallback: Reverse;
+  }
+  @counter-style Reverse {
+    system: cyclic;
+    symbols: Back;
+    range: 2 2;
+    fallback: Side;
+  }
+  .one { page: First; }
+  .two { page: Second; }
+  .three { page: Third; }
+</style>
+<p class="one">North</p>
+<p class="two">South</p>
+<p class="three">East</p>
