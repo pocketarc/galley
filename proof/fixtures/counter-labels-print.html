@@ -1,0 +1,21 @@
+<!doctype html>
+<link rel="match" href="counter-labels-ref.html">
+<style>
+  @page {
+    size: 360px 166px;
+    margin: 40px 16px;
+    @top-center { content: string(section, last); }
+    @bottom-center { content: string(chapter); }
+  }
+  body { counter-reset: part; }
+  h2, h3 {
+    counter-increment: part;
+    bookmark-label: counters(part, ".") " " content() " / " counter(page);
+  }
+  h2 { string-set: chapter counter(part, upper-roman) ". " content(); }
+  section { counter-reset: part; }
+  h3 { string-set: section counters(part, ".") " " content() " / " counter(page); }
+  h3 + h3 { break-before: page; }
+</style>
+<h2>Orders</h2>
+<section><h3>Items</h3><h3>Prices</h3></section>

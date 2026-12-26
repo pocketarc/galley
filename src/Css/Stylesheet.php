@@ -57,6 +57,7 @@ final class Stylesheet
     private SplObjectStorage $styles;
     private SplObjectStorage $generated;
     private bool $mayHideElements;
+    private bool $hasElementCounters = false;
     private readonly bool $mayHavePageBorder;
 
     public function __construct(
@@ -616,7 +617,7 @@ final class Stylesheet
     {
         $this->generated = new SplObjectStorage();
         $root = $this->document->documentElement;
-        if (count($pseudo) === 0 || $root === null) {
+        if ($root === null || (count($pseudo) === 0 && (!$this->hasElementCounters || !$this->needsPageNumbers))) {
             return;
         }
 
@@ -628,10 +629,24 @@ final class Stylesheet
     private function generateSubtree(
         Element $element, SplObjectStorage $pseudo, ElementCounters $counters, int $depth,
     ): bool {
-        if ($this->hidesSubtree($element) || Markup::isMetadata($element->localName)) {
+        $hidden = $this->hidesSubtree($element);
+        $properties = $this->styles[$element] ?? [];
+        if (!$hidden) {
+            $counters->apply($properties, $depth);
+        }
+        // The label must use the counter value before the prefix or a child can change it.
+        if (isset($properties['bookmark-label']) || isset($properties['string-set'])) {
+            if (isset($properties['bookmark-label'])) {
+                $properties['bookmark-label'][1] = $properties['bookmark-label'][1]->capture($counters);
+            }
+            foreach ($properties['string-set'][1] ?? [] as $index => [, $source]) {
+                $properties['string-set'][1][$index][1] = $source->capture($counters);
+            }
+            $this->styles[$element] = $properties;
+        }
+        if ($hidden) {
             return false;
         }
-        $counters->apply($this->styles[$element] ?? [], $depth);
         $rules = $pseudo[$element] ?? [];
         $sides = [];
         if (isset($rules['before'])) {
@@ -1109,6 +1124,8 @@ final class Stylesheet
         $properties = $this->styles[$element] ?? [];
         self::cascade($properties, $declarations, $specificity);
         $this->styles[$element] = $properties;
+        $this->hasElementCounters = $this->hasElementCounters || isset($properties['counter-reset'])
+            || isset($properties['counter-increment']) || isset($properties['counter-set']);
         $this->needsPageNumbers = $this->needsPageNumbers || ($properties['bookmark-label'][1]->hasCounters ?? false);
         $this->mayHideElements = $this->mayHideElements || ($properties['display'][1] ?? null) === 'none';
     }

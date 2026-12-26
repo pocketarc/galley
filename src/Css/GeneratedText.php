@@ -100,6 +100,22 @@ final readonly class GeneratedText
         return $argument === '' ? TextSource::Text : TextSource::from(strtolower($argument));
     }
 
+    public function capture(ElementCounters $counters): self
+    {
+        if (!$this->hasCounters) {
+            return $this;
+        }
+
+        $parts = $this->parts;
+        foreach ($parts as $index => $part) {
+            if ($part instanceof CounterReference) {
+                $parts[$index] = $counters->capture($part);
+            }
+        }
+
+        return new self($parts);
+    }
+
     public function expand(Element $element, ElementCounters $counters, array $rules, int $depth): ?string
     {
         $attributes = [];
@@ -113,7 +129,7 @@ final readonly class GeneratedText
         $counters->apply($rules, $depth);
         $text = '';
         foreach ($parts as $part) {
-            $fragments = $part instanceof CounterReference ? $counters->fragments($part, $depth) : [$part];
+            $fragments = $part instanceof CounterReference ? $counters->read($part, $depth)->fragments() : [$part];
             foreach ($fragments as $fragment) {
                 if (strlen($text) + strlen($fragment) > 65535) {
                     throw new InvalidArgumentException('Generated text cannot exceed 65,535 bytes per pseudo-element.');

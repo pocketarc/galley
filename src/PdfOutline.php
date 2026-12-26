@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley;
 
 use PocketArc\Galley\Css\CounterReference;
+use PocketArc\Galley\Css\CounterValue;
 use PocketArc\Galley\Css\GeneratedText;
 use PocketArc\Galley\Css\TextSource;
 use PocketArc\Galley\Html\Bookmark;
@@ -65,6 +66,23 @@ final class PdfOutline
         unset($this->pending[$pageId]);
     }
 
+    private static function labelFragments(array $entry): iterable
+    {
+        foreach ($entry['parts'] as $part) {
+            if ($part instanceof CounterValue) {
+                foreach ($part->fragments() as $fragment) {
+                    yield GeneratedText::normalize($fragment, false);
+                }
+            } else {
+                yield match ($part) {
+                    TextSource::Text => $entry['label'],
+                    TextSource::FirstLetter => $entry['initial'],
+                    default => $part,
+                };
+            }
+        }
+    }
+
     public function write(array &$objects): string
     {
         if ($this->entries === []) {
@@ -88,16 +106,11 @@ final class PdfOutline
             $open[$id] = $entry['open'];
             // The PDF string length limit applies to the entire label after content() expansion.
             $label = '';
-            foreach ($entry['parts'] as $part) {
+            foreach (self::labelFragments($entry) as $text) {
                 $remaining = PdfWriter::MAX_STRING_BYTES + 1 - strlen($label);
                 if ($remaining === 0) {
                     break;
                 }
-                $text = match ($part) {
-                    TextSource::Text => $entry['label'],
-                    TextSource::FirstLetter => $entry['initial'],
-                    default => $part,
-                };
                 $label .= substr($text, 0, $remaining);
             }
             if (strlen($label) > PdfWriter::MAX_STRING_BYTES) {

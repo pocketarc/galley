@@ -29,6 +29,7 @@ sources:
   - src/Css/CounterStyle.php
   - src/Css/CounterReference.php
   - src/Css/ElementCounters.php
+  - src/Css/CounterValue.php
   - src/Css/CounterSymbols.php
   - src/Css/CounterExtension.php
   - src/Css/MarginContent.php
@@ -671,7 +672,7 @@ The following properties apply to `<h1>` through `<h6>` and `<p>`. They follow t
 | Property | Values | Default |
 | --- | --- | --- |
 | `bookmark-level` | `none` omits the entry. An integer from 1 through 2,147,483,647 sets its level. | The heading level, or `none` for a paragraph |
-| [`bookmark-label`](https://www.w3.org/TR/css-content-3/#bookmark-label) | One or more quoted [CSS strings](/reference/html/#css-strings), `content()`, `content(text)`, [`content(before)` or `content(after)`](#generated-text), [`content(first-letter)`](#first-letters), [`attr()`](#bookmark-labels-from-attributes) or [page counters](#page-numbers-in-bookmarks). | `content(text)` |
+| [`bookmark-label`](https://www.w3.org/TR/css-content-3/#bookmark-label) | One or more quoted [CSS strings](/reference/html/#css-strings), `content()`, `content(text)`, [`content(before)` or `content(after)`](#generated-text), [`content(first-letter)`](#first-letters), [`attr()`](#bookmark-labels-from-attributes), [element counters](#numbers-in-titles-and-bookmarks) or [page counters](#page-numbers-in-bookmarks). | `content(text)` |
 | `bookmark-state` | `open` shows child entries. `closed` hides them until the reader expands the bookmark. | `open` |
 
 A label or state alone won't create an entry. Galley joins the parts of a label in order without adding spaces. Both `content()` and `content(text)` insert the original text across all pages. In a quoted string or attribute value, Galley replaces each tab, carriage return, line feed, form feed and nonbreaking space with an ordinary space. It omits zero-width spaces. An empty string produces a blank label.
@@ -701,7 +702,7 @@ h2 { bookmark-label: content() " / p. " counter(page) " of " counter(pages) }
 
 For a heading `Returns` on the third of five sheets, the bookmark reads `Returns / p. 3 of 5`. The footer and [PDF viewer label](#pdf-page-labels) both read `iii`. Removing the footer leaves the bookmark unchanged.
 
-Both `counter()` and `counters()` accept the same [counter styles](#counter-styles) and [custom page counters](#custom-page-counters) as margin boxes. The bookmark uses the values after the page's resets, increments and assignments. Each counter contributes to the 65,535-character limit on the combined label.
+Both `counter()` and `counters()` accept the same [counter styles](#counter-styles) and [custom page counters](#custom-page-counters) as margin boxes. The bookmark uses page counter values after the page's resets, increments and assignments. [Element counters](#numbers-in-titles-and-bookmarks) take precedence when the names match. Each counter contributes to the 65,535-character limit on the combined label.
 
 #### Bookmark labels from attributes
 
@@ -837,6 +838,31 @@ Each property takes `none` or a list of [case-sensitive names](#custom-page-coun
 Galley processes each element, its prefix, its children and its suffix in order. It skips hidden subtrees and suppressed prefixes and suffixes. An empty string still creates a box and can change a counter.
 
 Element counters are separate from [page counters](#page-counters). Galley reserves the lowercase names `page` and `pages` for pagination. To reuse a printed number in a [running title](#running-headers-and-footers) or bookmark, use `content(before)` or `content(after)`.
+
+#### Numbers in titles and bookmarks
+
+Use `counter()` or `counters()` directly in [`string-set`](#running-headers-and-footers) and [`bookmark-label`](#pdf-bookmarks) to number labels independently of the printed headings.
+
+```html
+<style>
+  body { counter-reset: part }
+  section { counter-reset: part }
+  h2, h3 {
+    counter-increment: part;
+    bookmark-label: counters(part, ".") " " content() " / " counter(page);
+  }
+  h2 { string-set: chapter counter(part, upper-roman) ". " content() }
+  @page { @top-center { content: string(chapter) } }
+</style>
+<h2>Orders</h2>
+<section><h3>Items</h3><h3>Prices</h3></section>
+```
+
+On the first sheet, the header reads `I. Orders`. The first two bookmarks read `1 Orders / 1` and `1.1 Items / 1`. The printed headings still read `Orders` and `Items`.
+
+Both properties read the element counter after its own reset, increment and assignment, before its prefix or children can change the value. If the prefix increments the counter, use `content(before)` to copy the updated number and any punctuation.
+
+Galley uses the element counter while it's in scope. Otherwise it looks for a [page counter](#custom-page-counters) of the same name. If neither exists, the value is zero. In a margin box, `counter(part)` reads the page counter directly. Use `string(chapter)` to retrieve the number from the heading.
 
 ### Text resets and inheritance
 
@@ -2004,7 +2030,7 @@ h2 { string-set: Section content(), Code "Part " attr(data-code) }
 h2.appendix { string-set: none }
 ```
 
-Galley joins quoted strings, [attribute values](#bookmark-labels-from-attributes), text and [page counters](#page-counters) in order. `content()`, `content(text)` and `contents` use the full original text, including lines that continue on later sheets. Use [`content(before)` or `content(after)`](#generated-text) for a generated prefix or suffix. The margin box applies its own letter case and spacing. A missing attribute with an explicit `raw-string` type and no fallback invalidates the entire assignment list.
+Galley joins quoted strings, [attribute values](#bookmark-labels-from-attributes), text, [element counters](#numbers-in-titles-and-bookmarks) and [page counters](#page-counters) in order. `content()`, `content(text)` and `contents` use the full original text, including lines that continue on later sheets. Use [`content(before)` or `content(after)`](#generated-text) for a generated prefix or suffix. The margin box applies its own letter case and spacing. A missing attribute with an explicit `raw-string` type and no fallback invalidates the entire assignment list.
 
 The winning declaration replaces the whole list. `string-set: none` skips the assignment and leaves the previous value in effect. Use `string-set: Section ""` to clear a title.
 
@@ -2126,7 +2152,7 @@ Galley uses the original case of the first letter, number or symbol on the first
 
 #### Opening page numbers
 
-In `string-set`, `counter()` and `counters()` save the value from the sheet where the element starts. They accept the same [counter styles](#counter-styles) as page margins. Galley uses the values after the sheet's resets, increments and assignments. `counter(pages)` gives the total number of sheets.
+For [page counters](#page-counters), `counter()` and `counters()` in `string-set` save the value from the sheet where the element starts. They accept the same [counter styles](#counter-styles) as page margins. Galley uses the values after the sheet's resets, increments and assignments. `counter(pages)` gives the total number of sheets.
 
 ```css
 h2 { string-set: Section content() " / p. " counter(page) }

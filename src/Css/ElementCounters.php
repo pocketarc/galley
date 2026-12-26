@@ -54,22 +54,18 @@ final class ElementCounters
         unset($this->created[$depth]);
     }
 
-    public function fragments(CounterReference $reference, int $depth): iterable
+    public function read(CounterReference $reference, int $depth): CounterValue
     {
-        $name = $reference->name;
-        $level = $this->innermost($name, $depth);
-        if ($reference->separator === null) {
-            yield $reference->style->format($this->values[$name][$level]);
-            return;
-        }
+        $this->innermost($reference->name, $depth);
 
-        $first = true;
-        foreach ($this->values[$name] as $value) {
-            if (!$first) {
-                yield $reference->separator;
-            }
-            yield $reference->style->format($value);
-            $first = false;
-        }
+        return new CounterValue($reference, $this->values[$reference->name]);
+    }
+
+    public function capture(CounterReference $reference): CounterValue|CounterReference
+    {
+        // Without a matching element counter in scope, the name may refer to a page counter whose value depends on pagination.
+        $values = $this->values[$reference->name] ?? null;
+
+        return $values === null ? $reference : new CounterValue($reference, $values);
     }
 }

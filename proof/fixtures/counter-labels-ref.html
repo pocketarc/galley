@@ -1,0 +1,15 @@
+<!doctype html>
+<style>
+  @page {
+    size: 360px 166px;
+    margin: 40px 16px;
+    @top-center { content: "1.2 Prices / 2"; }
+    @bottom-center { content: "I. Orders"; }
+  }
+  @page :first { @top-center { content: "1.1 Items / 1"; } }
+  h2 { bookmark-label: "1 Orders / 1"; }
+  h3 { bookmark-label: "1.1 Items / 1"; }
+  h3 + h3 { break-before: page; bookmark-label: "1.2 Prices / 2"; }
+</style>
+<h2>Orders</h2>
+<section><h3>Items</h3><h3>Prices</h3></section>

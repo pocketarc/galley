@@ -255,6 +255,55 @@ final class BookmarkLabelTest extends TestCase
         }
     }
 
+    public function testNumbersCanBeConfinedToRunningTitlesAndBookmarks(): void
+    {
+        $path = __DIR__.'/../proof/fixtures/counter-labels-';
+        $html = file_get_contents($path.'print.html');
+        $reference = file_get_contents($path.'ref.html');
+        self::assertIsString($html);
+        self::assertIsString($reference);
+        $pdf = Pdf::html($html);
+        self::assertCount(2, $pdf->papers);
+        self::assertSame(['1 Orders / 1', '1.1 Items / 1', '1.2 Prices / 2'], self::labels($pdf));
+        self::assertSame(Pdf::html($reference)->output(), $pdf->output());
+    }
+
+    public function testLabelCapturesTheElementValueBeforeItsPrefixAndChildren(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              body {counter-reset:n}
+              h2 {counter-increment:n; bookmark-label:counter(n) "/" content(before) " " content()}
+              h2::before {counter-increment:n; content:counter(n)}
+              span {counter-set:n 8}
+            </style>
+            <h2><span>First</span></h2><h2>Next</h2>
+            HTML;
+        self::assertSame(['1/2 First', '9/10 Next'], self::labels(Pdf::html($html)));
+    }
+
+    public function testBookmarkUsesThePageValueOutsideTheElementScope(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page {counter-increment:Seq 9}
+              h2 {bookmark-label:counter(Seq) "/" counter(seq) " " content()}
+              section h2 {counter-increment:Seq; counter-set:seq 4}
+            </style>
+            <h2>A</h2><section><h2>B</h2><h2>C</h2></section><h2>D</h2>
+            HTML;
+        self::assertSame(['9/0 A', '1/4 B', '2/4 C', '9/0 D'], self::labels(Pdf::html($html)));
+    }
+
+    public function testNestedLabelsRespectTheBookmarkLimitAndNormalizeEachSeparator(): void
+    {
+        $css = '<style>html, body, h1 {counter-reset:n 1}'
+            .'h1 {bookmark-label:counters(n,"\\a0 \\200b '.str_repeat('x', 40000).'")}</style>';
+        $pdf = Pdf::html($css.'<h1>Title</h1>');
+        $expected = '1 '.str_repeat('x', 40000).'1 '.str_repeat('x', 25528).'...';
+        self::assertSame([$expected], self::labels($pdf));
+    }
+
     public function testCounterSymbolsUseBookmarkWhitespaceAndTheCombinedLengthLimit(): void
     {
         $html = <<<'HTML'

@@ -620,6 +620,62 @@ final class RunningHeaderTest extends TestCase
         self::assertSame($expected[1], $actual[1]);
     }
 
+    public function testInlineTitlesReadTheElementCounterAndKeepItAcrossPages(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page {
+                counter-increment:n 10;
+                @top-left {content:string(x, first) "/" string(x, last) "/" counter(n)}
+              }
+              @counter-style Code {system:extends decimal; pad:2 "0"}
+              span {counter-increment:n; string-set:x counter(n, Code) " " content()}
+              p + p {break-before:page}
+            </style>
+            <p><span>Red</span> <span>Blue</span></p><p>Next</p>
+            HTML;
+        self::assertSame([['01 Red/02 Blue/10'], ['02 Blue/02 Blue/20']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testTitleInTheHeadCanReadTheRootCounter(): void
+    {
+        $html = '<title>Names</title><style>html {counter-reset:n 8} body {counter-increment:n}'
+            .'title {string-set:t counter(n) " " content()} @page {@top-center {content:string(t)}}'
+            .'</style><p>First</p>';
+        self::assertSame([['8 Names']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testSuppressedTitleReadsTheCounterWithoutChangingIt(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page { @top-center {content:string(a) "/" string(b)} }
+              body {counter-reset:n 3}
+              h2 {display:none; counter-increment:n; string-set:a counter(n) " " content()}
+              p {counter-increment:n; string-set:b counter(n) " " content()}
+            </style>
+            <h2>Before</h2><p>After</p>
+            HTML;
+        self::assertSame([['3 Before/4 After']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testNestedTitleKeepsItsOuterNumberAndCollapsesWhitespace(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page { @top-center {content:string(t, first) "/" string(t, last)} }
+              body {counter-set:n 2}
+              section {counter-reset:n}
+              h2 {counter-increment:n}
+            </style>
+            <section>
+              <h2 style='string-set:t counters(n, "   -   ", lower-alpha)'>One</h2>
+              <h2 style='string-set:t counters(n, "   -   ", lower-alpha)'>Two</h2>
+            </section>
+            HTML;
+        self::assertSame([['b - a/b - b']], $this->margins(Pdf::html($html)));
+    }
+
     public function testOnlyLiveCountersDetermineViewerLabels(): void
     {
         $fixture = file_get_contents(__DIR__.'/../proof/fixtures/running-counters-print.html');
