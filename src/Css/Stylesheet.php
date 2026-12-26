@@ -344,6 +344,7 @@ final class Stylesheet
     {
         [, , $rules, $font] = $this->pageStyle($name, $index);
         $pageColor = $this->pageColor($rules);
+        $alignment = $this->pageAlignment($this->rootAlignment, $rules);
         $transform = $rules['text-transform'][1] ?? $this->rootTransform;
         $spacing = [
             'word-spacing' => $this->rootAlignment->wordSpacing,
@@ -364,8 +365,7 @@ final class Stylesheet
                 'font-size' => $boxFont->sizePx,
                 'line-height' => $boxFont->lineHeightPx,
                 'content' => $content,
-                'text-align' => isset($rules[$prefix.'text-align'])
-                    ? ($rules[$prefix.'text-align'][1] ?? $this->rootAlignment) : $horizontal,
+                'text-align' => $this->pageAlignment($alignment, $rules, $prefix, $horizontal),
                 'text-transform' => $rules[$prefix.'text-transform'][1] ?? $transform,
                 'vertical-align' => $rules[$prefix.'vertical-align'][1] ?? $vertical,
                 'color' => $color,
@@ -411,6 +411,20 @@ final class Stylesheet
             'set' => $rules['counter-set'][1] ?? null,
             'boxes' => $boxes,
         ];
+    }
+
+    private function pageAlignment(
+        TextAlignment $parent, array $rules, string $prefix = '', ?TextAlign $default = null,
+    ): TextAlignment {
+        $all = $rules[$prefix.'text-align-all'] ?? null;
+        $last = $rules[$prefix.'text-align-last'] ?? null;
+        $lastValue = $last === null && $default !== null ? TextAlign::Auto : ($last[1] ?? null);
+
+        return $parent->forChild([
+            'text-align-all' => $all === null ? $default : $all[1],
+            'text-align-last' => $lastValue === 'match-parent' ? null : $lastValue,
+            'text-justify' => $rules[$prefix.'text-justify'][1] ?? null,
+        ]);
     }
 
     private function marginDecorations(

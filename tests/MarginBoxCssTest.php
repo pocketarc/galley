@@ -576,7 +576,7 @@ final class MarginBoxCssTest extends TestCase
         }
 
         foreach ([
-            'text-align: justify', 'text-align: middle', 'text-align: le/**/ft',
+            'text-align: justify auto', 'text-align: middle', 'text-align: le/**/ft',
             'vertical-align: center', 'vertical-align: baseline', 'vertical-align: 2px',
             'margin: --1px', 'padding: auto', 'color: transparent', 'font-size: 12',
             'size: 200px', 'page: Report', 'counter-increment: page', 'counter-reset: page',
@@ -600,7 +600,7 @@ final class MarginBoxCssTest extends TestCase
             yield '@page { @top-center { '.$property.': page 1 } }';
         }
         yield '@page { content: "Text" }';
-        yield '@page { text-align: center }';
+        yield '@page { text-align: center end }';
         yield '@page { vertical-align: middle }';
         yield '@page { display: grid; @top-left { content: "Text" } }';
         yield '@page { @top-left { content: "Text" } display: grid }';
@@ -664,7 +664,11 @@ final class MarginBoxCssTest extends TestCase
             self::assertSame('000000', $box['color']);
             self::assertInstanceOf(MarginContent::class, $box['content']);
             self::assertSame($text, $box['content']->text(3, 12), $position);
-            self::assertSame($horizontal, $box['text-align']->value, $position);
+            $offset = match ($horizontal) {
+                'left' => 0, 'center' => 10, 'right' => 20,
+                default => self::fail($position),
+            };
+            self::assertEquals([$offset, 0, 0], $box['text-align']->offsets('X', 20, wraps: false), $position);
             self::assertSame($vertical, $box['vertical-align'], $position);
         }
     }

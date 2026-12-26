@@ -8,7 +8,6 @@ use Generator;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Css\Length;
-use PocketArc\Galley\Css\TextAlignment;
 use PocketArc\Galley\Html\TextRun;
 use PocketArc\Galley\Paper;
 
@@ -138,10 +137,7 @@ final class MarginLayout
                 $spare = $height - $insetTop - $insetBottom - $box['line-height'];
                 $space = $width - $insetLeft - $insetRight - $advances[$name] / 1000;
                 // Margin labels occupy one line, so text-align-last always applies.
-                $align = $box['text-align'];
-                [$shift, $word, $letter] = $align instanceof TextAlignment
-                    ? $align->offsets($line->text, $space, wraps: false)
-                    : [$align->offset($space), 0, 0];
+                [$shift, $word, $letter] = $box['text-align']->offsets($line->text, $space, wraps: false);
                 $y = $top + $insetTop + $line->baselinePx + match ($box['vertical-align']) {
                     'top' => 0,
                     'middle' => $spare / 2,

@@ -28,6 +28,7 @@ final class Declarations
         'font-style', 'font-weight', 'font-size', 'line-height', 'font-family',
     ];
 
+    private const array ALIGNMENT_PROPERTIES = ['text-align', 'text-align-all', 'text-align-last', 'text-justify'];
     private const array BACKGROUND_PROPERTIES = ['background', 'background-color', 'background-clip'];
     private const array BACKGROUND_BOXES = ['border-box', 'padding-box', 'content-box'];
 
@@ -118,7 +119,7 @@ final class Declarations
         return [$top, $right, $bottom, $left];
     }
 
-    private static function textDefaults(string $name, string $value, bool $page, bool $margin = false): ?array
+    private static function textDefaults(string $name, string $value, bool $page): ?array
     {
         if (!in_array($value, ['initial', 'inherit', 'unset'], true)) {
             return null;
@@ -129,12 +130,16 @@ final class Declarations
         $shared = match ($name) {
             'color' => [$name => $initial ? Color::BLACK : null],
             'text-transform' => [$name => $initial ? TextTransform::None : null],
+            'text-justify' => [$name => $initial ? 'auto' : null],
+            'text-align' => [
+                'text-align-all' => $initial ? TextAlign::Left : null,
+                'text-align-last' => $initial ? TextAlign::Auto : null,
+            ],
+            'text-align-all' => [$name => $initial ? TextAlign::Left : null],
+            'text-align-last' => [$name => $initial ? TextAlign::Auto : null],
             'word-spacing', 'letter-spacing' => [$name => $initial ? [] : null],
             default => null,
         };
-        if ($margin && $name === 'text-align') {
-            return [$name => $initial ? TextAlign::Left : null];
-        }
         if ($page || $shared !== null) {
             return $shared;
         }
@@ -148,13 +153,6 @@ final class Declarations
             'line-break' => [$name => $initial ? false : null],
             'tab-size' => [$name => $initial ? Length::parse('8', unitless: true) : null],
             'text-indent' => [$name => $initial ? TextIndent::parse('0') : null],
-            'text-justify' => [$name => $initial ? 'auto' : null],
-            'text-align' => [
-                'text-align-all' => $initial ? TextAlign::Left : null,
-                'text-align-last' => $initial ? TextAlign::Auto : null,
-            ],
-            'text-align-all' => [$name => $initial ? TextAlign::Left : null],
-            'text-align-last' => [$name => $initial ? TextAlign::Auto : null],
             'writing-mode' => [$name => 'horizontal-tb'],
             'direction' => [$name => 'ltr'],
             default => null,
@@ -187,7 +185,7 @@ final class Declarations
 
     private static function page(string $name, string $value): array
     {
-        if ($name === 'box-sizing') {
+        if ($name === 'box-sizing' || in_array($name, self::ALIGNMENT_PROPERTIES, true)) {
             return self::element($name, $value);
         }
         if ($name === 'outline-offset') {
@@ -277,7 +275,7 @@ final class Declarations
         $declarations = [];
         foreach (self::split($css) as [$name, $value, $important]) {
             $name = self::physicalDimension($name);
-            $defaults = self::textDefaults($name, strtolower($value), page: true, margin: true);
+            $defaults = self::textDefaults($name, strtolower($value), page: true);
             if ($defaults !== null) {
                 $properties = $defaults;
             } elseif (self::isFont($name)) {
@@ -294,7 +292,7 @@ final class Declarations
                 $properties = self::underlineOffset(strtolower($value), viewport: false);
             } elseif ($name === 'text-decoration' || str_starts_with($name, 'text-decoration-')) {
                 $properties = TextDecoration::parse($name, strtolower($value), viewport: false);
-            } elseif ($name === 'box-sizing') {
+            } elseif ($name === 'box-sizing' || in_array($name, self::ALIGNMENT_PROPERTIES, true)) {
                 $properties = self::element($name, strtolower($value));
             } elseif (preg_match('/\A(?:(?:min|max)-)?(?:width|height)\z/', $name)) {
                 $properties = self::pageDimension($name, strtolower($value), allowZero: true);
@@ -304,7 +302,6 @@ final class Declarations
                 $value = strtolower($value);
                 $value = match ($name) {
                     'color' => Color::parse($value),
-                    'text-align' => TextAlign::position($value),
                     'text-transform' => TextTransform::tryFrom($value),
                     'letter-spacing', 'word-spacing' => self::textSpacing($value, viewport: false),
                     'vertical-align' => in_array($value, ['top', 'middle', 'bottom'], true) ? $value : null,
