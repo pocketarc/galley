@@ -7,6 +7,7 @@ namespace PocketArc\Galley\Tests;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Css\CounterExtension;
 use PocketArc\Galley\Css\CounterSymbols;
 use PocketArc\Galley\Css\Declarations;
 use PocketArc\Galley\Css\Tokenizer;
@@ -21,7 +22,9 @@ final class CounterStyleRangeTest extends TestCase
         $strings = [];
         $rule = Tokenizer::prepare($css, $strings);
 
-        return Declarations::counterStyle('Folio', $rule, $strings);
+        $style = Declarations::counterStyle('Folio', $rule, $strings);
+
+        return CounterExtension::resolve(['Folio' => $style])['Folio'];
     }
 
     private function label(string $rules, string $name, int $number): string

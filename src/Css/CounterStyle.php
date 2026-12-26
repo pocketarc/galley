@@ -13,6 +13,12 @@ enum CounterStyle: string
     case LowerAlpha = 'lower-alpha';
     case UpperAlpha = 'upper-alpha';
 
+    public const array ROMAN = [
+        1000 => 'M', 900 => 'CM', 500 => 'D', 400 => 'CD',
+        100 => 'C', 90 => 'XC', 50 => 'L', 40 => 'XL',
+        10 => 'X', 9 => 'IX', 5 => 'V', 4 => 'IV', 1 => 'I',
+    ];
+
     private const array PREDEFINED = [
         'decimal', 'decimal-leading-zero', 'arabic-indic', 'armenian', 'upper-armenian', 'lower-armenian',
         'bengali', 'cambodian', 'khmer', 'cjk-decimal', 'devanagari', 'georgian', 'gujarati', 'gurmukhi',
@@ -67,13 +73,8 @@ enum CounterStyle: string
             return strval($number);
         }
 
-        $symbols = [
-            1000 => 'M', 900 => 'CM', 500 => 'D', 400 => 'CD',
-            100 => 'C', 90 => 'XC', 50 => 'L', 40 => 'XL',
-            10 => 'X', 9 => 'IX', 5 => 'V', 4 => 'IV', 1 => 'I',
-        ];
         $text = '';
-        foreach ($symbols as $value => $symbol) {
+        foreach (self::ROMAN as $value => $symbol) {
             while ($number >= $value) {
                 $text .= $symbol;
                 $number -= $value;

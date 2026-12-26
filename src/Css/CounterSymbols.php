@@ -12,13 +12,32 @@ final readonly class CounterSymbols
     private function __construct(
         private string $system,
         private array $symbols,
-        private int $first,
-        private array $pad,
-        private array $negative,
-        private array $ranges,
-        private string $fallback,
+        private int $first = 1,
+        private array $pad = [0, ''],
+        private array $negative = ['-', ''],
+        private array $ranges = [],
+        private string $fallback = 'decimal',
         private array $styles = [],
     ) {}
+
+    public static function predefined(string $name): self
+    {
+        return match (CounterStyle::parse($name)) {
+            CounterStyle::UpperRoman => new self('additive', CounterStyle::ROMAN, ranges: [[1, 3999]]),
+            CounterStyle::LowerRoman => new self('additive', array_map(strtolower(...), CounterStyle::ROMAN), ranges: [[1, 3999]]),
+            CounterStyle::UpperAlpha => new self('alphabetic', range('A', 'Z')),
+            CounterStyle::LowerAlpha => new self('alphabetic', range('a', 'z')),
+            CounterStyle::LeadingZero => new self('numeric', str_split('0123456789'), pad: [2, '0']),
+            default => new self('numeric', str_split('0123456789')),
+        };
+    }
+
+    public function extend(CounterExtension $rule): self
+    {
+        return new self($this->system, $this->symbols, $this->first,
+            $rule->pad ?? $this->pad, $rule->negative ?? $this->negative,
+            $rule->ranges ?? $this->ranges, $rule->fallback ?? $this->fallback);
+    }
 
     public static function parse(string $value, array $strings): ?self
     {

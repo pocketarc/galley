@@ -297,7 +297,7 @@ final class Declarations
         return ['size' => [$width, $height]];
     }
 
-    public static function counterStyle(string $name, string $css, array $strings): CounterSymbols
+    public static function counterStyle(string $name, string $css, array $strings): CounterSymbols|CounterExtension
     {
         $error = 'Galley does not support this @counter-style rule.';
         if (!self::isCounterName($name) || in_array(strtolower($name), [
@@ -310,19 +310,24 @@ final class Declarations
         $first = 1;
         $symbols = [];
         $additiveSymbols = [];
-        $pad = [0, ''];
-        $negative = ['-', ''];
-        $ranges = [];
-        $fallback = 'decimal';
+        $base = null;
+        $pad = null;
+        $negative = null;
+        $ranges = null;
+        $fallback = null;
         foreach (self::split($css) as [$descriptor, $value, $important]) {
             if ($important) {
                 throw new InvalidArgumentException($error);
             }
             if ($descriptor === 'system') {
-                if (preg_match('/\Aextends\s+decimal\z/i', $value)) {
-                    $system = 'extends decimal';
+                if (preg_match('/\Aextends\s+(\S+)\z/i', $value, $match)) {
+                    if (!self::isCounterName($match[1])) {
+                        throw new InvalidArgumentException($error);
+                    }
+                    $base = CounterStyle::key($match[1]);
                     continue;
                 }
+                $base = null;
                 if (!preg_match('/\A(cyclic|numeric|alphabetic|symbolic|fixed|additive)(?:(?:\s+|(?=\+))([+-]?\d+))?\z/i', $value, $match)) {
                     throw new InvalidArgumentException($error);
                 }
@@ -367,18 +372,16 @@ final class Declarations
             }
         }
 
-        if ($system === 'additive') {
-            $symbols = $additiveSymbols;
-        } elseif ($system === 'extends decimal') {
+        if ($base !== null) {
             if ($symbols !== [] || $additiveSymbols !== []) {
                 throw new InvalidArgumentException($error);
             }
-            $system = 'numeric';
-            $symbols = str_split('0123456789');
-            $first = 1;
+
+            return new CounterExtension($base, $pad, $negative, $ranges, $fallback);
         }
 
-        return CounterSymbols::create($system, $symbols, $first, $pad, $negative, $ranges, $fallback)
+        return CounterSymbols::create($system, $system === 'additive' ? $additiveSymbols : $symbols, $first,
+            $pad ?? [0, ''], $negative ?? ['-', ''], $ranges ?? [], $fallback ?? 'decimal')
             ?? throw new InvalidArgumentException($error);
     }
 

@@ -778,7 +778,9 @@ final class Stylesheet
     private function applyPages(): void
     {
         // A counter style can be defined after its first use, even in a later <style> element.
-        $allStyles = $this->counterStyles + $this->inactiveStyles;
+        $this->counterStyles = CounterExtension::resolve($this->counterStyles);
+        $allStyles = $this->inactiveStyles === [] ? $this->counterStyles
+            : CounterExtension::resolve($this->counterStyles + $this->inactiveStyles);
         foreach ($this->pendingPages as [$list, $blocks, $strings, $media]) {
             $styles = $media === MediaMatch::None ? $allStyles : $this->counterStyles;
             $declarations = [];

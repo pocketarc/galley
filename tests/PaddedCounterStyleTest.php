@@ -7,6 +7,7 @@ namespace PocketArc\Galley\Tests;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Css\CounterExtension;
 use PocketArc\Galley\Css\CounterSymbols;
 use PocketArc\Galley\Css\Declarations;
 use PocketArc\Galley\Css\Tokenizer;
@@ -21,7 +22,9 @@ final class PaddedCounterStyleTest extends TestCase
         $strings = [];
         $rule = Tokenizer::prepare($css, $strings);
 
-        return Declarations::counterStyle('Label', $rule, $strings);
+        $style = Declarations::counterStyle('Label', $rule, $strings);
+
+        return CounterExtension::resolve(['Label' => $style])['Label'];
     }
 
     #[TestWith(['pad', 'b', -2, 5])]

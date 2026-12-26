@@ -25,6 +25,7 @@ sources:
   - src/Css/SrgbGamut.php
   - src/Css/CounterStyle.php
   - src/Css/CounterSymbols.php
+  - src/Css/CounterExtension.php
   - src/Css/MarginContent.php
   - src/Css/Length.php
   - src/Css/MediaFeature.php
@@ -133,6 +134,7 @@ sources:
   - tests/PaddedCounterStyleTest.php
   - tests/CounterStyleRangeTest.php
   - tests/AdditiveCounterStyleTest.php
+  - tests/ExtendedCounterStyleTest.php
   - tests/MarginBoxCssTest.php
   - tests/MarginBoxDecorationTest.php
   - tests/MarginBoxDimensionTest.php
@@ -2129,11 +2131,11 @@ The left headers read `Front`, `Back`, `Front` and `Back` on sheets 1 through 4.
 
 | Descriptor | Values | Effect |
 | --- | --- | --- |
-| `system` | `cyclic`, `fixed`, `symbolic` (default), `alphabetic`, `numeric`, `additive` or `extends decimal` | Use `extends decimal` for the digits 0 through 9 and `additive` for [weighted symbols](#additive-counter-styles). The other values select a [numbering system](#inline-counter-styles) from `symbols()`. After `fixed`, an optional integer from −2147483648 to 2147483647 sets the first value. It defaults to 1. |
-| `symbols` | One or more quoted strings or identifiers | Omit this descriptor with `extends decimal`. The `additive` system ignores it. All other systems require it. Use at least two symbols with `alphabetic` or `numeric`. Quote symbols that contain spaces or punctuation such as `"*"`. |
-| [`additive-symbols`](https://www.w3.org/TR/css-counter-styles-3/#counter-style-symbols) | Comma-separated pairs of one weight and one symbol in either order | Required for `additive`. Omit it with `extends decimal`. Other systems ignore it. |
+| `system` | `cyclic`, `fixed`, `symbolic` (default), `alphabetic`, `numeric`, `additive` or `extends` followed by a style name | Use `extends` to [reuse a style](#extending-a-counter-style) and `additive` for [weighted symbols](#additive-counter-styles). The other values select a [numbering system](#inline-counter-styles) from `symbols()`. After `fixed`, an optional integer from −2147483648 to 2147483647 sets the first value. It defaults to 1. |
+| `symbols` | One or more quoted strings or identifiers | Omit this descriptor with `extends`. The `additive` system ignores it. All other systems require it. Use at least two symbols with `alphabetic` or `numeric`. Quote symbols that contain spaces or punctuation such as `"*"`. |
+| [`additive-symbols`](https://www.w3.org/TR/css-counter-styles-3/#counter-style-symbols) | Comma-separated pairs of one weight and one symbol in either order | Required for `additive`. Omit it with `extends`. Other systems ignore it. |
 | [`pad`](https://www.w3.org/TR/css-counter-styles-3/#counter-style-pad) | An integer from 0 to 2147483647 and one symbol, in either order | Sets the minimum length. Galley inserts one copy of the symbol for each missing character. The default is 0. |
-| [`negative`](https://www.w3.org/TR/css-counter-styles-3/#counter-style-negative) | One or two symbols | The first goes before a negative number and the second goes after it. The default is a single `"-"`. Applies to `numeric`, `extends decimal` and negative values admitted by an explicit range on `alphabetic`, `symbolic` or `additive`. |
+| [`negative`](https://www.w3.org/TR/css-counter-styles-3/#counter-style-negative) | One or two symbols | The first goes before a negative number and the second goes after it. The default is a single `"-"`. Applies to `numeric` and negative values admitted by an explicit range on `alphabetic`, `symbolic` or `additive`. Extended styles follow their base system. |
 | [`range`](https://www.w3.org/TR/css-counter-styles-3/#counter-style-range) | `auto` (default) or one or more pairs of bounds separated by commas | Each pair includes both endpoints. Use `infinite` for an open end. |
 | [`fallback`](https://www.w3.org/TR/css-counter-styles-3/#counter-style-fallback) | One counter style name | Selects the next style to try. Defaults to `decimal`. |
 | `prefix`, `suffix` | A single string or identifier each | These apply to list markers. Both counter functions omit them. Put surrounding text directly in `content`. |
@@ -2154,6 +2156,28 @@ Both parentheses count toward the minimum length. With `pad: 4 "0"`, the same nu
 With repeated descriptors, the last value wins. With repeated definitions of the same name, the last matching rule replaces the whole definition. Galley rejects `!important`, images, escaped identifiers, other descriptors and other systems.
 
 Custom names follow the [counter name rules](#custom-page-counters) and keep their case. For example, `Side` and `side` are different styles. The [predefined names](https://www.w3.org/TR/css-counter-styles-3/#predefined-counters) ignore case. You can redefine a predefined name except `decimal`, `disc`, `square`, `circle`, `disclosure-open` and `disclosure-closed`. A name outside the [built-in table](#counter-styles) needs a matching definition.
+
+### Extending a counter style
+
+Set [`system: extends`](https://www.w3.org/TR/css-counter-styles-3/#extends-system) followed by the name of a built-in or custom style. The new style uses the base style's numbering system, symbols and starting value. You can replace its `pad`, `negative`, `range` and `fallback` descriptors individually. Omit both `symbols` and `additive-symbols` from the new rule.
+
+```css
+@counter-style Intro {
+  system: extends Roman;
+  range: 1 2;
+}
+@counter-style Roman {
+  system: extends upper-roman;
+  fallback: decimal-leading-zero;
+}
+@page { @top-left { content: counter(page, Intro) } }
+```
+
+The first three labels are `I`, `II` and `03`. A definition can extend a style that appears later. The last matching definition of the base supplies any descriptors you leave out.
+
+A new range replaces the inherited one. For example, `upper-roman` normally covers 1 through 3999. With `system: extends upper-roman` and `range: 1 4000`, the value 4000 prints as `MMMM`. Setting `range: auto` restores the numbering system's automatic range.
+
+If the base name has no definition in the document or the [built-in table](#counter-styles), Galley uses `decimal` as the base. If styles extend each other in a cycle, each member of the cycle extends `decimal` directly and keeps its own descriptors. A style outside that cycle still inherits from the style it names.
 
 ### Additive counter styles
 
