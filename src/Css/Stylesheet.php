@@ -475,6 +475,11 @@ final class Stylesheet
             'strong', 'b' => ['font-weight' => [[], 'bolder']],
             'em', 'i', 'cite', 'dfn', 'var' => ['font-style' => [[], 'italic']],
             'code', 'kbd', 'samp' => ['font-family' => [[], Font::Courier]],
+            'small' => ['font-size' => [[], FontSizeKeyword::Smaller]],
+            'sub', 'sup' => [
+                'font-size' => [[], FontSizeKeyword::Smaller],
+                'vertical-align' => [[], $element->localName === 'sub' ? 'sub' : 'super'],
+            ],
             default => [],
         };
         $parent ??= $this->rootAlignment;
@@ -496,6 +501,8 @@ final class Stylesheet
                 $value = $font->style;
             } elseif ($name === 'line-height') {
                 $value = $font->lineHeightPx;
+            } elseif ($name === 'vertical-align' && is_array($value)) {
+                $value = $value[1] * $font->pixels($value[0], $this->rootFont, $font->lineHeightPx, $paper);
             } elseif ($name === 'text-underline-offset' && is_array($value) && !$value[0]->isPercentage()) {
                 // Children inherit computed lengths but resolve percentage offsets
                 // against their own font size.
@@ -655,6 +662,7 @@ final class Stylesheet
                 'writing-mode', 'direction', 'white-space-collapse', 'text-transform', 'color' => $display !== null,
                 'text-decoration-line', 'text-decoration-color', 'text-decoration-style',
                 'text-decoration-thickness', 'text-underline-offset' => $display !== null,
+                'vertical-align' => Markup::isInlineText($tag),
                 'bookmark-level', 'bookmark-label', 'bookmark-state' => TextRole::tryFrom($tag) !== null,
                 'font-family', 'font-weight', 'font-style', 'font-size', 'line-height' => $display === 'block' || Markup::isInlineText($tag),
                 'page', 'text-align-all', 'text-align-last', 'text-justify', 'text-indent',

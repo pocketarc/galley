@@ -35,6 +35,9 @@ Set `font-style: italic` or `font-style: oblique` on a heading or any other bloc
 | `<code>`, `<kbd>`, `<samp>` | Monospace |
 | `<u>`, `<ins>` | Underline |
 | `<s>`, `<del>` | Strikethrough |
+| `<small>` | Smaller text |
+| `<sub>` | Smaller text below the baseline |
+| `<sup>` | Smaller text above the baseline |
 
 You can nest inline elements to combine styles.
 
@@ -51,6 +54,10 @@ In `<p>Fare <strong style="font-size: 150%">$18</strong> per trip</p>`, Galley p
 Galley calculates the space above and below the baseline separately to fit every element on the line. The block's `line-height` sets the minimum line height, even if all the inline text is smaller.
 
 To determine where to wrap a line, Galley measures each character in its own font. Galley groups the entire paragraph under one paragraph tag in the PDF.
+
+Use `<small>` for fine print. In `H<sub>2</sub>O`, the 2 is a subscript. In `m<sup>2</sup>`, the 2 is a superscript. All three elements use `font-size: smaller` by default.
+
+To align a subscript or superscript with its parent's baseline, set `vertical-align: baseline`. To raise inline text, set `vertical-align` to a positive length. To lower it, use a negative length.
 
 To show a price change, use `<p>Price <del>$24</del> <ins>$18</ins></p>`. Galley strikes through the old price and underlines the new one.
 
@@ -381,7 +388,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of Proof's 173 visual comparisons, 100 use unmodified test and reference files from Web Platform Tests (WPT).
+Of Proof's 174 visual comparisons, 100 use unmodified test and reference files from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

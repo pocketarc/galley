@@ -34,6 +34,7 @@ final readonly class TextLine
         public array $fontChanges = [],
         private array $decorationChanges = [],
         public array $sizeChanges = [],
+        public array $riseChanges = [],
     ) {}
 
     public function at(
@@ -46,7 +47,8 @@ final readonly class TextLine
             $this->spaceAfter, $this->color, $this->wordSpacingPx + $extraWordSpacing,
             $this->letterSpacingPx + $extraLetterSpacing, $this->original,
             $this->role, $this->bookmark, $this->language, $this->font, $this->baselineOffsetPx,
-            $this->colorChanges, $this->languageChanges, $this->fontChanges, $this->decorationChanges, $this->sizeChanges);
+            $this->colorChanges, $this->languageChanges, $this->fontChanges, $this->decorationChanges,
+            $this->sizeChanges, $this->riseChanges);
     }
 
     public function decorations(): array
@@ -75,7 +77,7 @@ final readonly class TextLine
                 if (($active[$depth] ?? null) === $decoration) {
                     continue;
                 }
-                [$kind, $color, $offset, $thickness, $decorationSize] = $decoration;
+                [$kind, $color, $offset, $thickness, $decorationSize, $rise] = $decoration;
                 $continues = ($active[$depth][0] ?? null) === $kind;
                 $width = $x - $start - ($continues ? 0 : $this->letterSpacingPx);
                 if ($width > 0) {
@@ -86,7 +88,8 @@ final readonly class TextLine
                         'line-through' => -0.275 * $decorationSize - $thickness / 2,
                         default => $decorationSize / 10,
                     };
-                    $layers[$depth][] = [$kind, new Rectangle($color, $start, $this->baselinePx + $offset, $width, $thickness)];
+                    $top = $this->baselinePx - $rise + $offset;
+                    $layers[$depth][] = [$kind, new Rectangle($color, $start, $top, $width, $thickness)];
                 }
                 unset($starts[$depth]);
             }
