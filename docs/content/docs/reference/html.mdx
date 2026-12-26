@@ -943,7 +943,7 @@ The available relative units depend on where the length appears. Galley measures
 | Block, inline text element, `@page` or margin box `font-size` | Parent font size | Parent line height | `%` of the parent font size |
 | Block, inline text element, `@page` or margin box `line-height` | Local font size | Parent line height | `%` of the local font size |
 | `@page` size, border widths, outline width and outline offset | Page font size | Page line height | None |
-| [Margin box padding](/reference/html/#margin-box-padding) | Box font size | Box line height | `%` of the margin's width or height between the corners, or of the corner itself |
+| [Margin box padding](/reference/html/#margin-box-padding) and [margins](/reference/html/#spacing-between-margin-boxes) | Box font size | Box line height | `%` of the margin's width or height between the corners, or of the corner itself |
 | `@page` margins, padding, width and height | Page font size | Page line height | `%` of the [sheet dimension](/reference/html/#page-size-and-margins) |
 | Block dimensions, spacing and borders | Local font size | Local line height | [Viewport units](/reference/html/#viewport-units) use the first sheet's printable area. [Widths and their limits](/reference/html/#width-limits) and [horizontal margins and padding](/reference/html/#block-margins-and-padding) accept `%` of the parent's content width on the current sheet. |
 | [Text indentation](/reference/html/#text-indentation) | Local font size | Local line height | Viewport units use the first sheet's printable area. Percentages use the block's own content width on the current sheet. |
@@ -1701,6 +1701,7 @@ Each box accepts only the properties in this table. You can use `initial`, `inhe
 | [`font-weight`](/reference/html/#font-weight) | A number from 1 to 1000, `normal`, `bold`, `bolder` or `lighter` | Page weight |
 | [`letter-spacing`](/reference/html/#letter-and-word-spacing) | `normal` or one signed length | Inherited from the page |
 | [`line-height`](/reference/html/#font-size-and-line-height-in-page-margins) | `normal`, positive number, length or percentage | Inherited from the page |
+| [`margin`](/reference/html/#spacing-between-margin-boxes) | One to four lengths, percentages or `auto`, or one value per physical side with `margin-top`, `margin-right`, `margin-bottom` and `margin-left` | `0` on every side |
 | [`padding`](/reference/html/#margin-box-padding) | One to four lengths or percentages, or one value per physical side with `padding-top`, `padding-right`, `padding-bottom` and `padding-left` | `0` on every side |
 | [`text-align`](/reference/html/#text-alignment) | `left`, `start`, `center`, `right` or `end` within the padded area | See the table above |
 | [`text-transform`](/reference/html/#letter-case) | `none`, `uppercase`, `lowercase` or `capitalize` | Inherited from the page |
@@ -1718,6 +1719,22 @@ Galley joins the parts of `content` without adding spaces. It omits zero-width s
 Galley applies [letter case](/reference/html/#letter-case) to the complete label. With `content: "book" "shop"` and `text-transform: capitalize`, the label reads `Bookshop`. Each box starts a new word.
 
 Galley omits the box if no `content` declaration applies or the winning value is `none` or `normal`. An empty string or one containing only ASCII whitespace and zero-width spaces still creates a box. Its text takes up no width or height. Font, text color, background and alignment [cascade separately](/reference/html/#page-selectors), so a named rule can change a label and keep its formatting.
+
+### Spacing between margin boxes
+
+Use `margin` to leave a gap outside a label's border and background. Adjacent margins add together. These two labels leave 12 pixels of clear space between their backgrounds.
+
+```css
+@page {
+  margin: 40px 20px;
+  @top-left { content: "Orders"; background: navy; color: white; margin-right: 6px }
+  @top-right { content: "Code"; background: yellow; margin-left: 6px }
+}
+```
+
+The outer `margin` reserves space for all the page labels. The inner declarations use part of that space. They leave the page dimensions, body text and page breaks unchanged.
+
+The shorthand follows the [page margin order](/reference/html/#page-size-and-margins). Each side accepts a nonnegative length, a percentage or `auto`. With automatic box dimensions, `auto` gives zero on that side. Percentages use the same [widths and heights as padding](/reference/html/#margin-box-padding). Font units use the box's font. Galley rejects fractional pixel results, viewport units and logical margin properties.
 
 ### Margin box padding
 
@@ -1753,7 +1770,7 @@ Both `solid` and `double` take up the specified width, even with a transparent c
 
 ### Margin box backgrounds
 
-By default, a background fills the [space allocated to the box](/reference/html/#alignment-and-overflow), including the padding and border. This lets the box's color show through a transparent border or the gap in a double border. With `background-clip: padding-box`, the background stops at the inner edge of the border. With `background-clip: content-box`, the padding stays clear too.
+By default, a background fills the box through the outer edge of its border. The [margins](/reference/html/#spacing-between-margin-boxes) stay clear. This lets the box's color show through a transparent border or the gap in a double border. With `background-clip: padding-box`, the background stops at the inner edge of the border. With `background-clip: content-box`, the padding stays clear too.
 
 The following header spans the top margin between the corners. On the first sheet the navy band is blank. On later sheets it contains the title.
 
@@ -1839,7 +1856,7 @@ In a document with printed page numbers, a sheet without `counter(page)` gets an
 
 ## Alignment and overflow
 
-Galley formats the counters and applies `text-transform` on each sheet before measuring each label in its [margin box’s font](/reference/html/#page-fonts). Each visible label needs one full [line height](/reference/html/#font-size-and-line-height-in-page-margins), or 20 pixels with the default settings. The outer width includes the text, [padding](/reference/html/#margin-box-padding) and [borders](/reference/html/#margin-box-borders) on the left and right. The outer height includes the line height, padding and borders above and below. An empty label needs only its padding and borders. Galley aligns the text in the remaining space.
+Galley formats the counters and applies `text-transform` on each sheet before measuring each label in its [margin box’s font](/reference/html/#page-fonts). Each visible label needs one full [line height](/reference/html/#font-size-and-line-height-in-page-margins), or 20 pixels with the default settings. The outer width includes the text plus [padding](/reference/html/#margin-box-padding), [borders](/reference/html/#margin-box-borders) and [margins](/reference/html/#spacing-between-margin-boxes) on the left and right. The outer height includes the line height plus the same three layers above and below. An empty label needs only its padding, borders and margins. Galley aligns the text in the remaining space.
 
 Each corner box has the width of its side margin and the height of its top or bottom margin. For example, with `margin: 24px 36px`, each corner measures 36 by 24 pixels.
 
@@ -1850,7 +1867,7 @@ The top and bottom rows each span the full width between the corners. Each row h
 
 The boxes in each side margin share the full height between the corners. Each box must fit the width of that margin. Without a middle box, the top and bottom boxes share the height in proportion to their outer heights. With a middle box, the required height is its outer height plus twice the larger of the two end boxes' outer heights. The end boxes get equal shares so the middle box stays centered. An empty middle box limits each end to at most half the height.
 
-When every box on an edge has an empty label, zero padding and no borders, one box fills the edge by itself. Two end boxes split it in half. With a center or middle box and at least one end box, each position gets one third. An absent box leaves its share clear. A [nonbreaking space](/reference/html/#css-strings) has a width and a line height, so its box counts as a box with text.
+When every box on an edge has an empty label, zero margins, zero padding and no borders, one box fills the edge by itself. Two end boxes split it in half. With a center or middle box and at least one end box, each position gets one third. An absent box leaves its share clear. A [nonbreaking space](/reference/html/#css-strings) has a width and a line height, so its box counts as a box with text.
 
 If a label would overflow on any sheet, `Pdf::html()` throws `InvalidArgumentException`. For example, a side margin that fits page number `9` may be too narrow for `10`. Labels never wrap or move body text onto another sheet.
 

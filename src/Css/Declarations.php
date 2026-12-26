@@ -268,8 +268,8 @@ final class Declarations
                 $properties = self::background($name, strtolower($value));
             } elseif ($name === 'border' || str_starts_with($name, 'border-')) {
                 $properties = self::borderOrOutline($name, strtolower($value), viewport: false);
-            } elseif ($name === 'padding' || str_starts_with($name, 'padding-')) {
-                $properties = self::page($name, strtolower($value));
+            } elseif (preg_match('/\A(margin|padding)(?:-(.+))?\z/', $name, $parts)) {
+                $properties = self::spacing($parts[1], $parts[2] ?? null, strtolower($value), marginBox: true);
             } elseif ($name === 'content') {
                 $properties = [$name => MarginContent::parse($value, $strings)];
             } else {
@@ -825,21 +825,21 @@ final class Declarations
         return array_combine($edges, array_slice(self::expandSides($values), 0, count($edges)));
     }
 
-    private static function spacing(string $property, ?string $side, string $value): array
+    private static function spacing(string $property, ?string $side, string $value, bool $marginBox = false): array
     {
         $declarations = [];
-        foreach (self::edgeValues(self::edges($side), $value) as $edge => $token) {
+        foreach (self::edgeValues(self::edges($side, logical: !$marginBox), $value) as $edge => $token) {
             $name = $property.'-'.$edge;
             if ($property === 'margin' && $token === 'auto') {
                 $declarations[$name] = null;
                 continue;
             }
-            $length = Length::parse($token, percentage: true, viewport: true);
+            $length = Length::parse($token, percentage: true, viewport: !$marginBox);
             if ($length === null) {
                 return [];
             }
             $vertical = $edge === 'top' || $edge === 'bottom';
-            if ($vertical && !$length->isZero() && ($property === 'margin' || $length->isPercentage())) {
+            if (!$marginBox && $vertical && !$length->isZero() && ($property === 'margin' || $length->isPercentage())) {
                 return [];
             }
             $declarations[$name] = $length;
