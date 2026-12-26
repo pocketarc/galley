@@ -121,6 +121,8 @@ sources:
   - proof/fixtures/pre-line-ref.html
   - proof/fixtures/preformatted-print.html
   - proof/fixtures/preformatted-ref.html
+  - proof/fixtures/tab-size-print.html
+  - proof/fixtures/tab-size-ref.html
   - proof/fixtures/relational-selectors-print.html
   - proof/fixtures/relational-selectors-ref.html
   - proof/fixtures/root-line-height-print.html
@@ -371,6 +373,11 @@ sources:
   - proof/wpt/css/css-text/parsing/text-justify-valid.html
   - proof/wpt/css/css-text/parsing/text-transform-invalid.html
   - proof/wpt/css/css-text/parsing/text-transform-valid.html
+  - proof/wpt/css/css-text/parsing/tab-size-invalid.html
+  - proof/wpt/css/css-text/parsing/tab-size-valid.html
+  - proof/wpt/css/css-text/tab-size/tab-size-inline-001.html
+  - proof/wpt/css/css-text/tab-size/tab-size-integer-001.html
+  - proof/wpt/css/css-text/tab-size/tab-size-length-001.html
   - proof/wpt/css/css-text/parsing/white-space-collapse-invalid.html
   - proof/wpt/css/css-text/parsing/white-space-collapse-valid.html
   - proof/wpt/css/css-text/parsing/white-space-invalid.html
@@ -624,6 +631,7 @@ sources:
   - tests/VerticalPaddingTest.php
   - tests/ViewportUnitTest.php
   - tests/PreformattedTest.php
+  - tests/TabSizeTest.php
   - tests/WhiteSpaceTest.php
   - tests/WordBreakTest.php
 ---
@@ -907,6 +915,14 @@ On the first sheet of `preformatted-print.html`, the highlighted word `run` foll
 On the second sheet, two right-aligned blocks have room for six characters each. In the first block, `pre-wrap` lets three spaces hang after `AB`, so the letters sit flush right. The space after `CD` fits before the end of the block and shifts those letters one column to the left.
 
 In the second block, `break-spaces` puts four of the five spaces after `AB` on the first line. The fifth moves to the next line with `X`. The reference uses fixed margins to place the letters. PHPUnit checks which line contains each space, including the spaces that leave no visible mark.
+
+## How the tests measure tab stops
+
+In `tab-size-print.html`, each row contains two letters, each preceded by a tab. At a font size of 20 pixels, four Courier spaces take 48 pixels. The first row inherits [`tab-size: 4`](/reference/html/#tab-stops) from `html`. The third uses `48px` on a span. Both rows should line up.
+
+The second row uses six spaces per stop, the fourth uses two and a half and the last uses zero. The reference sets each row's left margin and the gap between the letters separately. The last row should look exactly like `IJ` with no tabs.
+
+PHPUnit also reads nine parsing examples and three [tab layout tests from WPT](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/tab-size). The number and length tests use the original tab and CSS declaration. PHPUnit measures the highlight over that tab in Courier. In the inline example, ten ordinary spaces replace ten nonbreaking spaces. The test checks that the three highlighted letters start at the same position.
 
 ## Why the invoice reference uses pixels
 
@@ -1212,7 +1228,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 190 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 191 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

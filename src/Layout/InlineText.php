@@ -19,7 +19,7 @@ final class InlineText
     private ?WrapContext $wrapping = null;
     private array $wrapModes = [];
     private array $spaceModes = [];
-    private SpaceMode $lastSpaceMode = SpaceMode::Collapse;
+    private array $lastSpaces = [SpaceMode::Collapse, null];
     private array $styles = [];
     private array $fonts = [];
     private string $activeColor;
@@ -49,7 +49,7 @@ final class InlineText
 
     private function endsInCollapsedSpace(): bool
     {
-        return $this->lastSpaceMode === SpaceMode::Collapse && str_ends_with($this->text, ' ');
+        return $this->lastSpaces[0] === SpaceMode::Collapse && str_ends_with($this->text, ' ');
     }
 
     public function textFrom(int $offset): string
@@ -115,8 +115,9 @@ final class InlineText
 
         // Style offsets refer to text after whitespace collapses across inline elements.
         $offset = strlen($this->text);
-        if ($spaces !== $this->lastSpaceMode) {
-            $this->spaceModes[$offset] = $this->lastSpaceMode = $spaces;
+        $tabSize = $spaces === SpaceMode::Collapse ? null : ($part->tabSize ?? null);
+        if ($spaces !== $this->lastSpaces[0] || $tabSize !== $this->lastSpaces[1]) {
+            $this->spaceModes[$offset] = $this->lastSpaces = [$spaces, $tabSize];
         }
         $collapsed = $piece[0] === ' ' && $spaces === SpaceMode::Collapse;
         if ($this->pendingBreak && !$collapsed) {

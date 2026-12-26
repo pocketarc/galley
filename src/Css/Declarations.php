@@ -153,6 +153,7 @@ final class Declarations
             'text-wrap', 'text-wrap-mode' => ['text-wrap-mode' => $initial ? false : null],
             'overflow-wrap', 'word-wrap' => ['overflow-wrap' => $initial ? 'normal' : null],
             'line-break' => [$name => $initial ? false : null],
+            'tab-size' => [$name => $initial ? Length::parse('8', unitless: true) : null],
             'text-indent' => [$name => $initial ? TextIndent::parse('0') : null],
             'text-justify' => [$name => $initial ? 'auto' : null],
             'text-align' => [
@@ -531,6 +532,12 @@ final class Declarations
                 'anywhere' => [$name => true],
                 default => [],
             };
+        }
+        if ($name === 'tab-size') {
+            $signed = str_starts_with($value, '+') || str_starts_with($value, '-');
+            $size = Length::parse($signed ? substr($value, 1) : $value, viewport: true, unitless: true);
+
+            return $size === null || (str_starts_with($value, '-') && !$size->isZero()) ? [] : [$name => $size];
         }
         if ($name === 'white-space') {
             $parts = match ($value) {

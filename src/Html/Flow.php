@@ -10,6 +10,7 @@ use Dom\Text;
 use Generator;
 use InvalidArgumentException;
 use IteratorAggregate;
+use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Css\PageBreak;
 use PocketArc\Galley\Css\Stylesheet;
 use PocketArc\Galley\Css\TextAlignment;
@@ -216,6 +217,7 @@ final readonly class Flow implements IteratorAggregate
         ?TextDecoration $decoration = null,
         ?InlineBox $inline = null,
         ?WrapContext $wrapping = null,
+        Length|int|null $tabSize = null,
     ): Generator {
         $empty = true;
         foreach ($parent->childNodes as $node) {
@@ -236,7 +238,7 @@ final readonly class Flow implements IteratorAggregate
                         yield $inline === null && $transform === TextTransform::None && $decoration === null
                             && $wrapping === null && $spaces === SpaceMode::Collapse
                             ? $part : new TextRun($part, $transform, $color, $inlineLanguage,
-                                $inline, $decoration->active ?? [], $wrapping, $spaces);
+                                $inline, $decoration->active ?? [], $wrapping, $spaces, $tabSize);
                     }
                     if ($break !== false) {
                         if ($inline !== null) {
@@ -258,11 +260,12 @@ final readonly class Flow implements IteratorAggregate
             if ($inlineChild || $tag === 'html' || $tag === 'body' || Markup::isContentBlock($tag)) {
                 $style = $this->styles->properties($node, $this->paper, $color, $alignment);
                 $childWrapping = WrapContext::child($wrapping, $style);
+                $childTabSize = $style['tab-size'] ?? $tabSize;
                 if ($tag === 'html') {
                     yield from $this->children($node, $style['page'] ?? $name, $color, $alignment,
                         transform: $style['text-transform'] ?? $transform,
                         decoration: TextDecoration::forElement($tag, $style, $alignment->font->sizePx, null),
-                        wrapping: $childWrapping);
+                        wrapping: $childWrapping, tabSize: $childTabSize);
                     continue;
                 }
                 $childAlignment = $alignment->forChild($style);
@@ -274,7 +277,7 @@ final readonly class Flow implements IteratorAggregate
                 if ($inlineChild) {
                     yield from $this->children($node, $name, $style['color'], $childAlignment,
                         $this->styles->whiteSpaceCollapse($node, $collapse), $style['text-transform'] ?? $transform,
-                        $this->languages[$node] ?? $inlineLanguage, $childDecoration, $box, $childWrapping);
+                        $this->languages[$node] ?? $inlineLanguage, $childDecoration, $box, $childWrapping, $childTabSize);
                     continue;
                 }
                 if ($this->ignoreAvoidance) {
@@ -286,7 +289,7 @@ final readonly class Flow implements IteratorAggregate
                 }
                 $children = $this->children($node, $pageName, $style['color'], $childAlignment,
                     $this->styles->whiteSpaceCollapse($node, $collapse), $style['text-transform'] ?? $transform,
-                    decoration: $childDecoration, wrapping: $childWrapping);
+                    decoration: $childDecoration, wrapping: $childWrapping, tabSize: $childTabSize);
                 yield new Block($style, $children, $pageName, $childAlignment, TextRole::tryFrom($tag) ?? TextRole::P,
                     $this->languages[$node] ?? $inlineLanguage);
             } elseif ($tag === 'br') {

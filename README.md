@@ -140,7 +140,9 @@ Use CSS to control PDF bookmarks for headings and paragraphs without changing th
 
 Set the paper size with an `@page` rule in a `<style>` element. You can set the page margins and padding in the same rule. To control text wrapping, spacing and page breaks, put the CSS in the `<style>` element or in a block's `style` attribute.
 
-Use `<pre>` to print code in Courier with the spaces and line breaks you typed. Tab stops are eight spaces apart. By default, Galley throws `InvalidArgumentException` if a line is too wide to fit. To wrap lines after a run of spaces, use `pre { white-space: pre-wrap }`. To wrap after any space, even in the middle of an indent, use `white-space: break-spaces`.
+Use `<pre>` to print code in Courier with the spaces and line breaks you typed. By default, Galley throws `InvalidArgumentException` if a line is too wide to fit. To wrap lines after a run of spaces, use `pre { white-space: pre-wrap }`. To wrap after any space, even in the middle of an indent, use `white-space: break-spaces`.
+
+To set tab stops four spaces apart, use `pre { tab-size: 4 }`. To set them 48 pixels apart regardless of the font, use `tab-size: 48px`. The default is eight spaces.
 
 Use `white-space: pre-line` to print a mailing address with the line breaks from your HTML. Galley collapses each run of spaces and tabs to a single space and wraps long lines to fit. To treat line breaks inside a nested `<span>` as spaces, set `white-space: normal` on that span.
 
@@ -443,7 +445,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-For 100 of its 190 visual comparisons, Proof uses unmodified test and reference files from Web Platform Tests (WPT).
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 191 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |
@@ -489,6 +491,8 @@ PHPUnit checks how Galley parses `letter-spacing` and `word-spacing` using 25 [W
 PHPUnit checks how Galley parses `line-break` in ten [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing). Galley supports `auto` and `anywhere` on blocks. Its parser rejects `loose`, `normal`, `strict` and the values in all five invalid examples. PHPUnit also checks the text and line breaks in nine [WPT wrapping examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/line-break).
 
 The PHPUnit suite covers 27 cases from Web Platform Tests (WPT) for `white-space` and `white-space-collapse`. Galley supports 13 of the 15 valid cases, including all six `white-space` values. It rejects `revert`, `revert-layer` and all 12 invalid cases. PHPUnit also checks how Galley lays out the [two spans in the WPT pre-line test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/white-space/pre-line-051.html). After the newline at the end of the first span, Galley starts the second span on a new line and discards its leading space.
+
+PHPUnit checks nine WPT parsing examples for `tab-size`. Galley accepts four of the five valid values. It rejects the fifth, `calc()`, and all four invalid values. Three more examples cover tab stops set with a number, a length and a CSS rule on a span.
 
 PHPUnit checks all 38 WPT parsing examples for `text-transform`. Galley supports four of the 19 valid values and rejects all 19 invalid values. PHPUnit also checks the [six WPT capitalization examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-transform/text-transform-capitalize-036.html), including one where a span starts in the middle of a word.
 

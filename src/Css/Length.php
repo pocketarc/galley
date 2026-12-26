@@ -164,8 +164,22 @@ final class Length
         }
 
         $error = 'Each CSS length must resolve to a whole number of pixels between 0 and 19200.';
+        $pixels = $this->scaled($basis, $divisor, self::MAX_PIXELS, $error);
+        $this->cachedBasis = $basis;
+
+        return $this->cachedPixels = $pixels;
+    }
+
+    public function tabInterval(int $spaceAdvance): int
+    {
+        return $spaceAdvance === 0 ? 0 : $this->scaled($spaceAdvance, 1, self::MAX_PIXELS * 1000,
+            'The tab interval must be between 0 and 19200 pixels, inclusive. Use a multiple of 0.001 pixels.');
+    }
+
+    private function scaled(?int $basis, int $divisor, int $limit, string $error): int
+    {
         if ($basis === null || $basis <= 0 || $basis > intdiv(PHP_INT_MAX, 10)
-            || $this->whole > intdiv(self::MAX_PIXELS * $divisor, $basis)) {
+            || $this->whole > intdiv($limit * $divisor, $basis)) {
             throw new InvalidArgumentException($error);
         }
 
@@ -179,13 +193,10 @@ final class Length
             $scaled = intdiv($scaled, 10);
         }
         $scaled += $this->whole * $basis;
-        if ($scaled % $divisor !== 0 || $scaled > self::MAX_PIXELS * $divisor) {
+        if ($scaled % $divisor !== 0 || $scaled > $limit * $divisor) {
             throw new InvalidArgumentException($error);
         }
 
-        $this->cachedPixels = intdiv($scaled, $divisor);
-        $this->cachedBasis = $basis;
-
-        return $this->cachedPixels;
+        return intdiv($scaled, $divisor);
     }
 }
