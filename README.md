@@ -210,7 +210,7 @@ To center a block, set `margin: 0 auto`. Galley divides the remaining space equa
 
 Galley supports only horizontal, left-to-right layout. To declare this layout explicitly, set `writing-mode: horizontal-tb` and `direction: ltr`.
 
-You can use logical properties for sizes, margins and padding on `body` and its block descendants.
+You can use logical properties to set sizes, margins, padding, border widths and border styles on `body` and its block descendants.
 
 | Logical size property | Physical equivalent |
 | --- | --- |
@@ -227,6 +227,8 @@ To center a paragraph horizontally and add padding above and below the text, use
 ```
 
 Galley divides the remaining width equally between the left and right margins. The paragraph has 4 pixels of padding above the text and 6 below.
+
+For a paragraph with horizontal, left-to-right text, set `border-inline-style: solid; border-inline-width: 4px 1px`. The paragraph has a solid `4px` left border and a solid `1px` right border. Use `border-block-style` and `border-block-width` for the top and bottom borders.
 
 Galley applies the same cascade rules to logical properties and their physical equivalents. For example, `padding-left: 8px; padding-inline-start: 12px` sets the left padding to 12 pixels because `padding-inline-start` comes last.
 

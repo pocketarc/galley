@@ -106,6 +106,7 @@ sources:
   - tests/JustificationTest.php
   - tests/LineBreakTest.php
   - tests/LineHeightUnitTest.php
+  - tests/LogicalBorderTest.php
   - tests/LogicalBoxTest.php
   - tests/LanguageSelectorTest.php
   - tests/LogicalSelectorTest.php
@@ -1629,6 +1630,29 @@ section.note { border-left-style: solid }
 ```
 
 Every section has a navy line at the top and bottom. A section with the `note` class also has a two-pixel line on the left. The width from `border` still applies when the left edge becomes visible again.
+
+#### Logical border widths and styles
+
+On `body` and [content blocks](/reference/html/#content-blocks), the [writing mode](/reference/html/#writing-mode-and-direction) determines which edges each property sets. In `@page`, use [physical border properties](/reference/html/#page-borders).
+
+| Property | Start | End |
+| --- | --- | --- |
+| `border-inline-width` | `border-left-width` | `border-right-width` |
+| `border-inline-style` | `border-left-style` | `border-right-style` |
+| `border-block-width` | `border-top-width` | `border-bottom-width` |
+| `border-block-style` | `border-top-style` | `border-bottom-style` |
+
+One value sets both edges. Two values set the start and end, in that order. To set just one edge, insert `start` or `end` after the axis name. For example, `border-inline-start-width` sets the left border width and `border-block-end-style` sets the bottom border style.
+
+```css
+p {
+  border-inline-style: solid;
+  border-inline-width: 4px 1px;
+  border-left-width: 6px;
+}
+```
+
+Logical and physical properties for the same edge share a [cascade](/reference/html/#css-rules). The last declaration changes the left border to 6 pixels. The right border stays at 1 pixel.
 
 ### Width limits
 
