@@ -14,6 +14,8 @@ final class Length
     public const int MAX_PIXELS = Paper::MAX_DIMENSION_PX;
     public const int INITIAL_FONT_SIZE = 16;
 
+    private const string PIXEL_ERROR = 'Each CSS length must resolve to a whole number of pixels between 0 and 19200.';
+
     private const array PIXELS_PER_UNIT = [
         'px' => [1, 1],
         'in' => [96, 1],
@@ -170,11 +172,17 @@ final class Length
             return $this->cachedPixels;
         }
 
-        $error = 'Each CSS length must resolve to a whole number of pixels between 0 and 19200.';
-        $pixels = $this->scaled($basis, $divisor, self::MAX_PIXELS, $error);
+        $pixels = $this->scaled($basis, $divisor, self::MAX_PIXELS, self::PIXEL_ERROR);
         $this->cachedBasis = $basis;
 
         return $this->cachedPixels = $this->sign * $pixels;
+    }
+
+    public function percentageOf(int $numerator, int $denominator): int
+    {
+        return $numerator === 0 ? 0 : $this->sign * $this->scaled(
+            $numerator, 100 * $denominator, self::MAX_PIXELS, self::PIXEL_ERROR,
+        );
     }
 
     public function tabInterval(int $spaceAdvance): int

@@ -344,7 +344,7 @@ final class Stylesheet
     {
         [, , $rules, $font] = $this->pageStyle($name, $index);
         $pageColor = $this->pageColor($rules);
-        $alignment = $this->pageAlignment($this->rootAlignment, $rules);
+        $alignment = $this->pageAlignment($this->rootAlignment, $rules, $font);
         $transform = $rules['text-transform'][1] ?? $this->rootTransform;
         $spacing = [
             'word-spacing' => $this->rootAlignment->wordSpacing,
@@ -360,12 +360,18 @@ final class Stylesheet
             $boxFont = $font->child($rules, $this->rootFont, $prefix);
             $color = Color::resolve($rules[$prefix.'color'][1] ?? null, $pageColor);
             $background = $rules[$prefix.'background-color'][1] ?? null;
+            $boxAlignment = $this->pageAlignment($alignment, $rules, $boxFont, $prefix, $horizontal);
+            $indent = $boxAlignment->indent;
             $boxes[$box] = [
                 'font' => $boxFont->face,
                 'font-size' => $boxFont->sizePx,
                 'line-height' => $boxFont->lineHeightPx,
                 'content' => $content,
-                'text-align' => $this->pageAlignment($alignment, $rules, $prefix, $horizontal),
+                'text-align' => $boxAlignment,
+                'text-indent' => $indent === null || $indent->length->isPercentage() ? 0
+                    : $indent->offsets(($boxAlignment->indentFont ?? $this->rootFont)->pixels(
+                        $indent->length, $this->rootFont, viewport: $viewport,
+                    ), true, false)[0],
                 'text-transform' => $rules[$prefix.'text-transform'][1] ?? $transform,
                 'vertical-align' => $rules[$prefix.'vertical-align'][1] ?? $vertical,
                 'color' => $color,
@@ -414,13 +420,15 @@ final class Stylesheet
     }
 
     private function pageAlignment(
-        TextAlignment $parent, array $rules, string $prefix = '', ?TextAlign $default = null,
+        TextAlignment $parent, array $rules, ComputedFont $font, string $prefix = '', ?TextAlign $default = null,
     ): TextAlignment {
         $all = $rules[$prefix.'text-align-all'] ?? null;
         $last = $rules[$prefix.'text-align-last'] ?? null;
         $lastValue = $last === null && $default !== null ? TextAlign::Auto : ($last[1] ?? null);
 
         return $parent->forChild([
+            'font' => $font,
+            'text-indent' => $rules[$prefix.'text-indent'][1] ?? null,
             'text-align-all' => $all === null ? $default : $all[1],
             'text-align-last' => $lastValue === 'match-parent' ? null : $lastValue,
             'text-justify' => $rules[$prefix.'text-justify'][1] ?? null,

@@ -75,7 +75,9 @@ final class MarginLayout
             $advance = $breaker->advanceIfFits($text, $paper->widthPx * 1000)
                 ?? throw new InvalidArgumentException(self::WIDTH_ERROR);
             $advances[$name] = max(0, $advance);
-            $x = self::dimension($box, 'width', $width, $insets[$name], $advances[$name]);
+            // Percentage indents count as zero during intrinsic sizing because the final box width is still unknown.
+            $measured = $text === '' ? 0 : max(0, $advances[$name] + $box['text-indent'] * 1000);
+            $x = self::dimension($box, 'width', $width, $insets[$name], $measured);
             $y = self::dimension($box, 'height', $height, $insets[$name], $text === '' ? 0 : $box['line-height'] * 1000);
             if (isset($columns[$column])) {
                 $horizontal[$name] = $x->across($columns[$column][0], $width, $column === 'left', self::WIDTH_ERROR);
@@ -108,7 +110,7 @@ final class MarginLayout
         uasort($boxes, static fn (array $a, array $b) => $a['z-index'] <=> $b['z-index']);
         foreach ($boxes as $name => $box) {
             $items = [];
-            [$left, $width] = $horizontal[$name];
+            [$left, $width, $numerator, $scale] = $horizontal[$name];
             [$top, $height] = $vertical[$name];
             if ($left < 0 || $top < 0 || round($left + $width, 9) > $paper->widthPx
                 || round($top + $height, 9) > $paper->heightPx) {
@@ -135,7 +137,20 @@ final class MarginLayout
                 $line = $lines[$name];
                 [$insetTop, $insetRight, $insetBottom, $insetLeft] = $insets[$name];
                 $spare = $height - $insetTop - $insetBottom - $box['line-height'];
-                $space = $width - $insetLeft - $insetRight - $advances[$name] / 1000;
+                if ($spare < 0) {
+                    throw new InvalidArgumentException(self::HEIGHT_ERROR);
+                }
+                $content = $numerator - ($insetLeft + $insetRight) * $scale;
+                $indent = $box['text-indent'];
+                $rule = $box['text-align']->indent;
+                if ($rule !== null && $rule->length->isPercentage()) {
+                    $indent = $rule->offsets($rule->length->percentageOf($content, $scale), true, false)[0];
+                }
+                $remaining = ($content - $indent * $scale) * 1000 - $advances[$name] * $scale;
+                if ($remaining < 0) {
+                    throw new InvalidArgumentException(self::WIDTH_ERROR);
+                }
+                $space = $remaining / ($scale * 1000);
                 // Margin labels occupy one line, so text-align-last always applies.
                 [$shift, $word, $letter] = $box['text-align']->offsets($line->text, $space, wraps: false);
                 $y = $top + $insetTop + $line->baselinePx + match ($box['vertical-align']) {
@@ -144,7 +159,11 @@ final class MarginLayout
                     'bottom' => $spare,
                     default => throw new InvalidArgumentException('Galley does not support this declaration in a page margin box.'),
                 };
-                $items[] = $line->at($left + $insetLeft + $shift, $y, $word, $letter);
+                $x = $left + $insetLeft + $indent + $shift;
+                if (round($x, 9) < 0) {
+                    throw new InvalidArgumentException(self::WIDTH_ERROR);
+                }
+                $items[] = $line->at($x, $y, $word, $letter);
             }
             if (isset($box['outline'])) {
                 $items[] = new Outline($left, $top, $width, $height, ...$box['outline']);
@@ -155,7 +174,7 @@ final class MarginLayout
 
     private static function dimension(array $box, string $axis, int $basis, array $insets, int $measured): MarginDimension
     {
-        [$start, $end, $error] = $axis === 'width' ? [3, 1, self::WIDTH_ERROR] : [0, 2, self::HEIGHT_ERROR];
+        [$start, $end] = $axis === 'width' ? [3, 1] : [0, 2];
         $edges = $insets[$start] + $insets[$end];
         $subtract = $box['box-sizing'] === 'border-box' ? $edges : 0;
         $sizes = [];
@@ -167,7 +186,7 @@ final class MarginLayout
 
         return new MarginDimension($sizes[0], $measured, $edges,
             self::pixels($box['margin'][$start], $basis), self::pixels($box['margin'][$end], $basis),
-            $error, $sizes[1], $sizes[2]);
+            $sizes[1], $sizes[2]);
     }
 
     private static function pixels(Length|int|null $length, int $basis): ?int

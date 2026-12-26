@@ -957,7 +957,7 @@ The available relative units depend on where the length appears. Galley measures
 | [Margin box dimensions](/reference/html/#margin-box-dimensions), [padding](/reference/html/#margin-box-padding) and [margins](/reference/html/#spacing-between-margin-boxes) | Box font size | Box line height | `%` of the margin's width or height between the corners, or of the corner itself |
 | `@page` margins, padding, width, height and size limits | Page font size | Page line height | `%` of the [sheet dimension](/reference/html/#page-size-and-margins) |
 | Block dimensions, spacing and borders | Local font size | Local line height | [Viewport units](/reference/html/#viewport-units) use the first sheet's printable area. [Widths and their limits](/reference/html/#width-limits) and [horizontal margins and padding](/reference/html/#block-margins-and-padding) accept `%` of the parent's content width on the current sheet. |
-| [Text indentation](/reference/html/#text-indentation) | Local font size | Local line height | Viewport units use the first sheet's printable area. Percentages use the block's own content width on the current sheet. |
+| [Text indentation](/reference/html/#text-indentation) | Local font size | Local line height | Viewport units on HTML elements use the first sheet's printable area. Percentages use the block's or [margin box's](/reference/html/#margin-label-indentation) own content width on the current sheet. |
 | [Letter and word spacing](/reference/html/#letter-and-word-spacing) on elements | Local font size | Local line height | Viewport units use the first sheet's printable area. |
 | Letter and word spacing in `@page` or a margin box | Local font size | Local line height | None |
 | [Margin label decorations](/reference/html/#margin-label-decorations) | Font size where declared | Line height where declared | `%` of the label’s font size |
@@ -1760,7 +1760,7 @@ The first word in the name identifies the margin. For example, `@top-left` sits 
 | `@top-left-corner`, `@bottom-left-corner` | `right` | `middle` |
 | `@top-right-corner`, `@bottom-right-corner` | `left` | `middle` |
 
-Each box accepts the properties in this table and their [logical equivalents](/reference/html/#logical-sizes-margins-and-padding). You can use `initial`, `inherit` and `unset` with the [font properties](/reference/html/#font-resets-and-inheritance) and with [text color, case, spacing and alignment](/reference/html/#text-resets-and-inheritance).
+Each box accepts the properties in this table and their [logical equivalents](/reference/html/#logical-sizes-margins-and-padding). You can use `initial`, `inherit` and `unset` with the [font properties](/reference/html/#font-resets-and-inheritance) and with [text color, case, spacing, indentation and alignment](/reference/html/#text-resets-and-inheritance).
 
 | Property | Values | Default |
 | --- | --- | --- |
@@ -1787,6 +1787,7 @@ Each box accepts the properties in this table and their [logical equivalents](/r
 | [`text-align`](/reference/html/#text-alignment) | A position, `justify`, `justify-all` or `match-parent` | See the table above |
 | `text-align-all` | A position, `justify` or `match-parent` | The box's default horizontal alignment |
 | `text-align-last` | A position, `auto`, `justify` or `match-parent` | `auto` |
+| [`text-indent`](/reference/html/#margin-label-indentation) | A signed length or percentage with optional `hanging` and `each-line` | Inherited from the page |
 | [`text-justify`](/reference/html/#justification-method) | `auto`, `none`, `inter-word`, `inter-character` or `distribute` | Inherited from the page |
 | [`text-decoration`](/reference/html/#margin-label-decorations) | A [line, style, thickness and color](/reference/html/#text-decorations) in any order, or the individual longhands | `none solid auto currentColor` |
 | [`text-underline-offset`](/reference/html/#margin-label-decorations) | `auto`, a signed length or a percentage | Inherited from the page |
@@ -1819,6 +1820,25 @@ Galley joins the parts of `content` without adding spaces. It omits zero-width s
 Galley applies [letter case](/reference/html/#letter-case) to the complete label. With `content: "book" "shop"` and `text-transform: capitalize`, the label reads `Bookshop`. Each box starts a new word.
 
 Galley omits the box if no `content` declaration applies or the winning value is `none` or `normal`. An empty string or one containing only ASCII whitespace and zero-width spaces still creates a box. Its text takes up no width or height. Font, text color, background and alignment [cascade separately](/reference/html/#page-selectors), so a named rule can change a label and keep its formatting.
+
+### Margin label indentation
+
+The page inherits [`text-indent`](/reference/html/#text-indentation) from `html`. Each margin box inherits it from the page. Set `text-indent: 0` on the page to keep a paragraph indent out of the headers and footers.
+
+```css
+@page {
+  font-size: 20px;
+  text-indent: 1em;
+  @top-left { content: "Orders"; font-size: 15px }
+  @bottom-center { content: counter(page); width: 100px; text-indent: 20% }
+}
+```
+
+The header starts 20 pixels inside its content area because the page's font determines the inherited length. The footer uses 20% of its own 100-pixel content width. Galley centers the number in the remaining 80 pixels, moving it 10 pixels to the right. Right-aligned text keeps its right edge.
+
+A length counts toward the space a label needs when [dividing a row](/reference/html/#alignment-and-overflow). A percentage counts as zero until each box has its final width. It then uses the width inside that box's padding and borders. The indent must resolve to a whole number of pixels, even if the box width is fractional.
+
+A negative indent can move a label past the left edge of its box. The text must stay on the sheet and fit on one line. Each label has only a first line, so `hanging` leaves it unindented and `each-line` makes no difference. Galley rejects viewport units in `text-indent` declarations on pages and margin boxes.
 
 ### Margin label decorations
 
@@ -1936,7 +1956,7 @@ A negative margin lets a box reach into the space of a neighbor or into the docu
 
 The two negative margins give the header 80 extra pixels of space. With an automatic width, the background reaches both edges of the sheet. With a fixed width, the box keeps its width and uses 80 fewer pixels of the row. Set [`z-index`](/reference/html/#margin-box-paint-order) to choose which box covers the other.
 
-Galley checks the final border box against the sheet edges. The text must still fit inside the box. A margin of `-41px` on both sides of this automatic header would put its edges outside the sheet and cause an `InvalidArgumentException`. Negative margins apply only to margin boxes. Galley rejects them on the page itself and on HTML elements.
+Galley checks the final border box against the sheet edges. The text must still fit on one line after [indentation](/reference/html/#margin-label-indentation). A margin of `-41px` on both sides of this automatic header would put its edges outside the sheet and cause an `InvalidArgumentException`. Negative margins apply only to margin boxes. Galley rejects them on the page itself and on HTML elements.
 
 ### Margin box padding
 
@@ -2325,7 +2345,7 @@ The values `avoid` and `avoid-page` have the same effect.
 
 ## Text indentation
 
-Use `text-indent` on `html`, `body` or a [content block](/reference/html/#content-blocks). The default is `0`. Child blocks inherit the value. Supply one [length](/reference/html/#lengths) or percentage and, optionally, `hanging`, `each-line` or both. The terms can come in any order.
+Use `text-indent` on `html`, `body`, [content blocks](/reference/html/#content-blocks), `@page` or [margin boxes](/reference/html/#margin-label-indentation). The default is `0`. Child blocks inherit the value. Supply one [length](/reference/html/#lengths) or percentage and, optionally, `hanging`, `each-line` or both. The terms can come in any order.
 
 | Value | Lines that move 24 pixels to the right with left alignment |
 | --- | --- |
@@ -2348,7 +2368,7 @@ In Courier, `Order 17` starts at the left edge. The next two lines, `paid in` an
 
 Percentages use the block's own content width on the current sheet. For a 120-pixel border box with 10 pixels of padding on each side and no border, `text-indent: 50%` gives 50 pixels. Each child resolves an inherited percentage against its own content width.
 
-Galley subtracts the indent before wrapping and [aligning](/reference/html/#text-alignment) the line. With `text-align: end`, the right edge stays fixed. A negative indent can move text into the block's left margin or padding. For example, `margin-left: 24px; text-indent: -24px` puts the first line at the parent's left edge and indents the rest by 24 pixels. Galley rejects an indent if the next character can't fit or the aligned text would start outside the printable area.
+Galley subtracts the indent before wrapping and [aligning](/reference/html/#text-alignment) the line. With `text-align: end`, the right edge stays fixed. A negative indent can move text into the block's left margin or padding. For example, `margin-left: 24px; text-indent: -24px` puts the first line at the parent's left edge and indents the rest by 24 pixels. For body text, Galley rejects an indent if the next character can't fit or the aligned text would start outside the printable area.
 
 ## Letter and word spacing
 

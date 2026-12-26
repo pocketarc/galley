@@ -13,7 +13,7 @@ final readonly class TextIndent
         private bool $eachLine,
     ) {}
 
-    public static function parse(string $value): ?self
+    public static function parse(string $value, bool $viewport = true): ?self
     {
         $length = null;
         $negative = $hanging = $eachLine = false;
@@ -25,7 +25,7 @@ final readonly class TextIndent
             } elseif ($length === null) {
                 $negative = str_starts_with($token, '-');
                 $number = $negative || str_starts_with($token, '+') ? substr($token, 1) : $token;
-                $length = Length::parse($number, percentage: true, viewport: true);
+                $length = Length::parse($number, percentage: true, viewport: $viewport);
                 if ($length === null) {
                     return null;
                 }

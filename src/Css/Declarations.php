@@ -76,6 +76,9 @@ final class Declarations
                 if ($page && $properties !== []) {
                     continue;
                 }
+            } elseif ($name === 'text-indent') {
+                $indent = TextIndent::parse($value, viewport: !$page);
+                $properties = $indent === null ? [] : [$name => $indent];
             } elseif ($name === 'word-spacing' || $name === 'letter-spacing') {
                 $spacing = self::textSpacing($value, viewport: !$page);
                 $properties = $spacing === null ? [] : [$name => $spacing];
@@ -130,6 +133,7 @@ final class Declarations
         $shared = match ($name) {
             'color' => [$name => $initial ? Color::BLACK : null],
             'text-transform' => [$name => $initial ? TextTransform::None : null],
+            'text-indent' => [$name => $initial ? TextIndent::parse('0') : null],
             'text-justify' => [$name => $initial ? 'auto' : null],
             'text-align' => [
                 'text-align-all' => $initial ? TextAlign::Left : null,
@@ -152,7 +156,6 @@ final class Declarations
             'word-break' => [$name => $initial ? 'normal' : null],
             'line-break' => [$name => $initial ? false : null],
             'tab-size' => [$name => $initial ? Length::parse('8', unitless: true) : null],
-            'text-indent' => [$name => $initial ? TextIndent::parse('0') : null],
             'writing-mode' => [$name => 'horizontal-tb'],
             'direction' => [$name => 'ltr'],
             default => null,
@@ -327,6 +330,7 @@ final class Declarations
                 $value = match ($name) {
                     'color' => Color::parse($value),
                     'text-transform' => TextTransform::tryFrom($value),
+                    'text-indent' => TextIndent::parse($value, viewport: false),
                     'letter-spacing', 'word-spacing' => self::textSpacing($value, viewport: false),
                     'vertical-align' => in_array($value, ['top', 'middle', 'bottom'], true) ? $value : null,
                     'z-index' => self::stackLevel($value),
@@ -623,11 +627,6 @@ final class Declarations
         }
         if ($name === 'white-space-collapse') {
             return in_array($value, self::WHITE_SPACE_COLLAPSE, true) ? [$name => $value] : [];
-        }
-        if ($name === 'text-indent') {
-            $indent = TextIndent::parse($value);
-
-            return $indent === null ? [] : [$name => $indent];
         }
         if ($name === 'text-align' || $name === 'text-align-all' || $name === 'text-align-last') {
             return self::alignment($name, $value);
