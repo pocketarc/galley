@@ -5,9 +5,16 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Css;
 
 use InvalidArgumentException;
+use PocketArc\Galley\Layout\RunningStrings;
 
 final readonly class MarginContent
 {
+    private const string NAMED_STRING = <<<'REGEX'
+        ~string\(\s*([a-z0-9_-]++)\s*
+          (?:,\s*(first-except|first|last|start)\s*)?
+        \)\s*~Aix
+        REGEX;
+
     private const string COUNTER = <<<'REGEX'
         ~counter(s?)\(\s*([a-z0-9_-]++)\s*
           (?:,\s*\x1f(\d+)\x1f\s*)?
@@ -29,6 +36,13 @@ final readonly class MarginContent
         while ($offset < strlen($value)) {
             if (preg_match('/\x1f(\d+)\x1f\s*/A', $value, $token, 0, $offset)) {
                 $literal .= $strings[$token[1]];
+            } elseif (preg_match(self::NAMED_STRING, $value, $token, 0, $offset)
+                && Declarations::isCustomIdentifier($token[1]) && strtolower($token[1]) !== 'none') {
+                if ($literal !== '') {
+                    $parts[] = $literal;
+                    $literal = '';
+                }
+                $parts[] = ['string' => $token[1], 'position' => strtolower($token[2] ?? 'first')];
             } elseif (preg_match(self::COUNTER, $value, $token, 0, $offset)) {
                 if ($literal !== '') {
                     $parts[] = $literal;
@@ -65,18 +79,31 @@ final readonly class MarginContent
     public function pageStyles(): iterable
     {
         foreach ($this->parts as $part) {
-            if (is_array($part) && $part[0] === 'page') {
+            if (is_array($part) && ($part[0] ?? null) === 'page') {
                 yield $part[1];
             }
         }
     }
 
-    public function text(int $page, int $pages, array $counters = []): string
-    {
+    public function text(
+        int $page, int $pages, array $counters = [], ?RunningStrings $strings = null, int $limit = PHP_INT_MAX,
+    ): ?string {
         $text = '';
+        $length = 0;
         foreach ($this->parts as $part) {
             if (is_string($part)) {
                 $text .= $part;
+            } elseif (isset($part['string'])) {
+                foreach ($strings?->fragments($part['string'], $part['position']) ?? [] as $fragment) {
+                    if (str_ends_with($text, ' ')) {
+                        $fragment = ltrim($fragment);
+                    }
+                    $length += strlen($fragment);
+                    if ($length > $limit) {
+                        return null;
+                    }
+                    $text .= $fragment;
+                }
             } else {
                 [$name, $style] = $part;
                 $text .= $style->format(match ($name) {

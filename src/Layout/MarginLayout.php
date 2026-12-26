@@ -18,7 +18,10 @@ final class MarginLayout
 
     private array $breakers = [];
 
-    public function __construct(private readonly ?string $language) {}
+    public function __construct(
+        private readonly ?string $language,
+        private readonly ?RunningStrings $strings = null,
+    ) {}
 
     public function lines(Paper $paper, array $boxes, int $page, int $pages, array $counters = []): Generator
     {
@@ -53,16 +56,18 @@ final class MarginLayout
         $lines = $advances = $insets = [];
         $widths = $heights = $horizontal = $vertical = [];
         foreach ($boxes as $name => $box) {
-            // A word can span several strings and counter values.
-            $original = $box['content']->text($page, $pages, $counters);
-            $run = new TextRun($original, $box['text-transform'], $box['color'] ?? Color::BLACK);
-            $text = $run->display('', $this->language);
             $font = $box['font'];
             $size = $box['font-size'];
             $word = $box['word-spacing'];
             $letter = $box['letter-spacing'];
             $key = implode(':', [$font->value, $size, $box['line-height'], $word, $letter]);
             $breaker = $this->breakers[$key] ??= new LineBreaker($font, $size, $box['line-height'], $word, $letter);
+            // A word can span several strings and counter values.
+            $original = $box['content']->text($page, $pages, $counters, $this->strings,
+                $breaker->maxCharactersPerLine($paper->widthPx) + 2)
+                ?? throw new InvalidArgumentException(self::WIDTH_ERROR);
+            $run = new TextRun($original, $box['text-transform'], $box['color'] ?? Color::BLACK);
+            $text = $run->display('', $this->language);
             [$edge, $position] = explode('-', $name);
             $column = str_ends_with($name, '-corner') ? $position : $edge;
             $width = $columns[$column][1] ?? $rowWidth;

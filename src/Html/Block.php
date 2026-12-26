@@ -39,6 +39,7 @@ final readonly class Block
     public PageBreak $breakAfter;
     public PageBreak $breakInside;
     public ?Bookmark $bookmark;
+    public array $strings;
 
     public function __construct(
         array $style,
@@ -83,5 +84,6 @@ final readonly class Block
         $this->breakAfter = $style['break-after'] ?? PageBreak::Auto;
         $this->breakInside = $style['break-inside'] ?? PageBreak::Auto;
         $this->bookmark = Bookmark::forBlock($role, $style);
+        $this->strings = $style['string-set'] ?? [];
     }
 }

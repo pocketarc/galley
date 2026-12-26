@@ -682,8 +682,10 @@ final class Stylesheet
                 $value = $font->style;
             } elseif ($name === 'line-height') {
                 $value = $font->lineHeightPx;
-            } elseif ($value instanceof BookmarkLabel) {
-                $value = $value->resolve($element);
+            } elseif ($name === 'string-set') {
+                $value = GeneratedText::resolveAssignments($value, $element);
+            } elseif ($value instanceof GeneratedText) {
+                $value = $value->resolve($element) ?? [null];
             } elseif ($name === 'vertical-align' && is_array($value)) {
                 $value = $value[1] * $font->pixels($value[0], $this->rootFont, $font->lineHeightPx, $paper);
             } elseif ($name === 'text-underline-offset' && is_array($value) && !$value[0]->isPercentage()) {
@@ -879,7 +881,7 @@ final class Stylesheet
                 'text-decoration-thickness', 'text-underline-offset' => $display !== null,
                 'vertical-align' => Markup::isInlineText($tag),
                 'background-color', 'background-clip' => ($display === 'block' && $tag !== 'html') || Markup::isInlineText($tag),
-                'bookmark-level', 'bookmark-label', 'bookmark-state' => TextRole::tryFrom($tag) !== null,
+                'bookmark-level', 'bookmark-label', 'bookmark-state', 'string-set' => TextRole::tryFrom($tag) !== null,
                 'font-family', 'font-weight', 'font-style', 'font-size', 'line-height' => $display === 'block' || Markup::isInlineText($tag),
                 'page', 'text-align-all', 'text-align-last', 'text-justify', 'text-indent',
                 'letter-spacing', 'word-spacing', 'line-break' => $display === 'block',

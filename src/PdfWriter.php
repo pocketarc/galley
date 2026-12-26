@@ -12,6 +12,7 @@ use PocketArc\Galley\Layout\MarginLayout;
 use PocketArc\Galley\Layout\Outline;
 use PocketArc\Galley\Layout\PatternedLine;
 use PocketArc\Galley\Layout\Rectangle;
+use PocketArc\Galley\Layout\RunningStrings;
 use PocketArc\Galley\Layout\TextLine;
 use RuntimeException;
 
@@ -52,6 +53,7 @@ final class PdfWriter
         }
 
         $bookmarks = new PdfOutline();
+        $strings = new RunningStrings();
         $kids = [];
         $parentTree = [];
         $paragraphIds = [];
@@ -123,6 +125,9 @@ final class PdfWriter
                 }
                 $id = $paragraphIds[$paragraph];
                 $mcid = count($parents);
+                if ($needsPageNumbers && $lines[0]->strings !== []) {
+                    $strings->collect($pageIndex, $mcid === 0, $lines);
+                }
                 $parents[] = "{$id} 0 R";
                 $parts[$id]['fragments'][] = "<< /Type /MCR /Pg {$pageId} 0 R /MCID {$mcid} >>";
                 [$behind, $strikes] = self::drawDecorations($lines, $paper, $usesWave);
@@ -179,9 +184,10 @@ final class PdfWriter
             $number = $counters['page'];
             $boxes = $rules['boxes'];
             $labels->add($index, $number, $boxes);
+            $strings->advance($index);
             $stream = $objects[$contentId];
             if ($boxes !== []) {
-                $margins ??= new MarginLayout($flow->language);
+                $margins ??= new MarginLayout($flow->language, $strings);
                 $below = '';
                 foreach ($margins->layers($paper, $boxes, $number, count($papers), $counters) as [$level, $items]) {
                     $layer = self::drawMarginBox($items, $paper, $fontIds, $mapped, $usesWave);

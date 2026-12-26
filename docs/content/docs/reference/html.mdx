@@ -16,7 +16,7 @@ sources:
   - src/Css/SelectorParser.php
   - src/Css/Stylesheet.php
   - src/Css/Tokenizer.php
-  - src/Css/BookmarkLabel.php
+  - src/Css/GeneratedText.php
   - src/Css/ComputedFont.php
   - src/Css/Declarations.php
   - src/Css/FontSizeKeyword.php
@@ -56,6 +56,7 @@ sources:
   - src/Layout/LineBreaker.php
   - src/Layout/MarginDimension.php
   - src/Layout/MarginLayout.php
+  - src/Layout/RunningStrings.php
   - src/Layout/Outline.php
   - src/Layout/TextLine.php
   - src/Layout/TextLayout.php
@@ -168,6 +169,7 @@ sources:
   - tests/PagePaddingTest.php
   - tests/PdfOutlineTest.php
   - tests/BookmarkLabelTest.php
+  - tests/RunningHeaderTest.php
   - tests/PdfPageLabelsTest.php
   - tests/PdfTest.php
   - tests/PrintMediaTest.php
@@ -1804,7 +1806,7 @@ Each box accepts the properties in this table and their [logical equivalents](/r
 | `background`, `background-color` | A [background color](/reference/html/#color) for the whole box | `transparent` |
 | `background-clip` | `border-box` includes the border and padding. `padding-box` excludes the border. `content-box` excludes both. | `border-box` |
 | [Border properties](/reference/html/#margin-box-borders) | `border`, `border-width`, `border-style`, `border-color` and their per-side forms | `medium none currentColor` |
-| `content` | One or more quoted strings or [counters](/reference/html/#page-counters) in any order, or the single keyword `none` or `normal` | No box |
+| `content` | One or more quoted strings, [named strings](#running-headers-and-footers) or [counters](/reference/html/#page-counters) in any order, or the single keyword `none` or `normal` | No box |
 | `color` | One [color](/reference/html/#color) | The text color of `@page` |
 | [`font`](/reference/html/#font-shorthand) | Size and family, with optional style, weight and line height | Inherits each property from the page |
 | [`font-family`](/reference/html/#root-font-family) | A list with at least one available family | Page family |
@@ -1857,6 +1859,45 @@ Galley joins the parts of `content` without adding spaces. It omits zero-width s
 Galley applies [letter case](/reference/html/#letter-case) to the complete label. With `content: "book" "shop"` and `text-transform: capitalize`, the label reads `Bookshop`. Each box starts a new word.
 
 Galley omits the box if no `content` declaration applies or the winning value is `none` or `normal`. An empty string or one containing only ASCII whitespace and zero-width spaces still creates a box. Its text takes up no width or height. Font, text color, background and alignment [cascade separately](/reference/html/#page-selectors), so a named rule can change a label and keep its formatting.
+
+### Running headers and footers
+
+Use [`string-set`](https://www.w3.org/TR/css-content-3/#string-set) on a heading or paragraph to save a title. Use [`string()`](https://www.w3.org/TR/css-content-3/#string-function) in a page margin box to print it.
+
+```html
+<style>
+  h2 { string-set: Section attr(data-short, content()) }
+  @page {
+    @top-left { content: string(Section, start) }
+    @bottom-right { content: string(Section, last) " / " counter(page) }
+  }
+</style>
+<h2 data-short="Rates">Shipping rates by region</h2>
+<p>Standard delivery</p>
+<h2>Returns</h2>
+```
+
+If both headings fit on the first sheet, the header reads `Rates` and the footer reads `Returns / 1`. On a second sheet with no new heading, the header reads `Returns` and the footer reads `Returns / 2`.
+
+| Expression | Value on a sheet where a heading or paragraph sets `Section` |
+| --- | --- |
+| `string(Section)` or `string(Section, first)` | The first value set on this sheet |
+| `string(Section, last)` | The last value set on this sheet |
+| `string(Section, start)` | The first value if the first heading or paragraph on the sheet sets it. Otherwise the value carried over from the previous sheet. |
+| `string(Section, first-except)` | An empty string |
+
+On a sheet with no assignment, all four forms use the most recent value from earlier sheets. Before the first assignment the value is empty. A heading or paragraph sets a string on the sheet where its first line appears. Hidden elements and elements with no lines make no assignments.
+
+Names are case-sensitive unescaped ASCII identifiers. The keyword `none` and CSS-wide keywords are reserved, as is `default`. A name can match a [page counter](#page-counters) without changing it. To set multiple strings on one element, separate the assignments with commas.
+
+```css
+h2 { string-set: Section content(), Code "Part " attr(data-code) }
+h2.appendix { string-set: none }
+```
+
+Galley joins quoted strings, [attribute values](#bookmark-labels-from-attributes) and text in order. `content()`, `content(text)` and `contents` use the full original text, including lines that continue on later sheets. The margin box applies its own letter case and spacing. A missing attribute with an explicit `raw-string` type and no fallback invalidates the entire assignment list.
+
+The winning declaration replaces the whole list. `string-set: none` skips the assignment and leaves the previous value in effect. Use `string-set: Section ""` to clear a title.
 
 ### Margin label indentation
 

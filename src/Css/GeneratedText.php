@@ -1,0 +1,141 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PocketArc\Galley\Css;
+
+use Dom\Element;
+use InvalidArgumentException;
+
+final readonly class GeneratedText
+{
+    private const string ATTRIBUTE = <<<'REGEX'
+        ~attr\(\s*\|?((?:--|-?[a-z_])[a-z0-9_-]*+)
+          (?:\s+(raw-string))?\s*
+          (?:,\s*(?:\x1f(\d+)\x1f|(content\(\s*(?:text\s*)?\)))\s*)?
+        \)\s*~Aix
+        REGEX;
+
+    private function __construct(private array $parts) {}
+
+    public static function parse(string $value, array $strings): ?self
+    {
+        $offset = 0;
+        $text = self::read($value, $strings, $offset);
+
+        return $offset === strlen($value) ? $text : null;
+    }
+
+    public static function assignments(string $value, array $strings): ?array
+    {
+        if (strtolower($value) === 'none') {
+            return [];
+        }
+
+        $offset = 0;
+        $assignments = [];
+        do {
+            if (!preg_match('/([a-z0-9_-]++)\s*/Ai', $value, $token, 0, $offset)
+                || !Declarations::isCustomIdentifier($token[1]) || strtolower($token[1]) === 'none') {
+                return null;
+            }
+            $offset += strlen($token[0]);
+            $source = self::read($value, $strings, $offset, named: true);
+            if ($source === null) {
+                return null;
+            }
+            $assignments[] = [$token[1], $source];
+            if ($offset === strlen($value)) {
+                return $assignments;
+            }
+            $offset += 1 + strspn($value, " \t\n\r\f", $offset + 1);
+        } while ($offset < strlen($value));
+
+        return null;
+    }
+
+    private static function read(string $value, array $strings, int &$offset, bool $named = false): ?self
+    {
+        $parts = [];
+        while ($offset < strlen($value) && $value[$offset] !== ',') {
+            if (preg_match('/\x1f(\d+)\x1f\s*/A', $value, $token, 0, $offset) && isset($strings[$token[1]])) {
+                $parts[] = self::normalize($strings[$token[1]], $named);
+            } elseif (preg_match('/content\(\s*(?:text\s*)?\)\s*/Ai', $value, $token, 0, $offset)
+                || ($named && preg_match('/contents(?![a-z0-9_-])\s*/Ai', $value, $token, 0, $offset))) {
+                // Galley can resolve content() only after it has collected the element's text across all pages.
+                $parts[] = null;
+            } elseif (preg_match(self::ATTRIBUTE, $value, $token, PREG_UNMATCHED_AS_NULL, $offset)) {
+                if ($token[3] !== null && !isset($strings[$token[3]])) {
+                    return null;
+                }
+                $fallback = match (true) {
+                    $token[3] !== null => self::normalize($strings[$token[3]], $named),
+                    $token[4] !== null => null,
+                    $token[2] !== null => false,
+                    default => '',
+                };
+                $parts[] = [strtolower($token[1]), $fallback];
+            } else {
+                return null;
+            }
+            $offset += strlen($token[0]);
+        }
+
+        return $parts === [] ? null : new self($parts);
+    }
+
+    public static function resolveAssignments(array $assignments, Element $element): array
+    {
+        $result = [];
+        $attributes = [];
+        foreach ($assignments as [$name, $source]) {
+            $parts = $source->bind($element, $attributes, true);
+            if ($parts === null) {
+                return [];
+            }
+            $result[] = [$name, $parts];
+        }
+
+        return $result;
+    }
+
+    public function resolve(Element $element): ?array
+    {
+        $attributes = [];
+
+        return $this->bind($element, $attributes, false);
+    }
+
+    private function bind(Element $element, array &$attributes, bool $collapse): ?array
+    {
+        $parts = [];
+        foreach ($this->parts as $part) {
+            if (is_array($part)) {
+                [$name, $fallback] = $part;
+                if (!array_key_exists($name, $attributes)) {
+                    $value = $element->getAttribute($name);
+                    $attributes[$name] = $value === null ? null : self::normalize($value, $collapse);
+                }
+                $part = $attributes[$name] ?? $fallback;
+                // If attr() has an explicit type and no fallback, a missing attribute invalidates the entire declaration at computed-value time.
+                if ($part === false) {
+                    return null;
+                }
+            }
+            $parts[] = $part;
+        }
+
+        return $parts;
+    }
+
+    private static function normalize(string $value, bool $collapse): string
+    {
+        $value = str_replace(["\t", "\r", "\n", "\f", "\u{00a0}"], ' ', $value);
+        $value = str_replace("\u{200b}", '', $value);
+        if (preg_match('/[^\x20-\x7e]/', $value)) {
+            throw new InvalidArgumentException('In bookmark labels and named strings, use only printable ASCII characters, whitespace, nonbreaking spaces and zero-width spaces.');
+        }
+
+        return $collapse ? preg_replace('/ +/', ' ', $value) : $value;
+    }
+}

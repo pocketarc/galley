@@ -1033,7 +1033,8 @@ final class TextLayout
         $line = new TextLine($text, $left, $top + $above, $font->sizePx,
             $this->paragraph, $spaceAfter, $color, $wordSpacing, $letterSpacing, $original,
             $parent->role ?? TextRole::P, $parent?->bookmark, $parent?->language,
-            $font->face, $above, $colors, $languages, $faces, $decorations, $sizes, $rises, $below, $tabs);
+            $font->face, $above, $colors, $languages, $faces, $decorations, $sizes, $rises, $below, $tabs,
+            $parent->strings ?? []);
 
         return $this->advance(new Row($top, $this->cursor, $this->paper, $this->pageName,
             $this->takeBreak(), $this->boxes, $line, $error, $constraint));

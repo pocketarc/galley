@@ -1,0 +1,22 @@
+<!doctype html>
+<link rel="match" href="running-headers-ref.html">
+<style>
+  @page {
+    size: 360px 192px;
+    margin: 40px 20px;
+    font: 16px/20px Courier;
+    @top-left { content: string(Section, start); }
+    @top-right { content: string(Section, last); }
+    @bottom-left { content: string(Section, first-except); }
+    @bottom-right { content: string(Section) " / " counter(page, lower-roman); }
+  }
+  h2 { string-set: Section attr(data-short, content()); }
+  .one { page: First; }
+  .two { page: Second; }
+  .three { page: Third; }
+</style>
+<h2 class="one">North</h2>
+<h2 class="one">South</h2>
+<p class="two">South coast</p>
+<h2 class="two" data-short="East">Eastern hills</h2>
+<p class="three">River</p>
