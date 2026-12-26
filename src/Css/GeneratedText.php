@@ -12,7 +12,7 @@ final readonly class GeneratedText
     private const string ATTRIBUTE = <<<'REGEX'
         ~attr\(\s*\|?((?:--|-?[a-z_])[a-z0-9_-]*+)
           (?:\s+(raw-string))?\s*
-          (?:,\s*(?:\x1f(\d+)\x1f|(content\(\s*(?:text\s*)?\)))\s*)?
+          (?:,\s*(?:\x1f(\d+)\x1f|(content\(\s*(?:(text|first-letter)\s*)?\)))\s*)?
         \)\s*~Aix
         REGEX;
 
@@ -61,17 +61,17 @@ final readonly class GeneratedText
         while ($offset < strlen($value) && $value[$offset] !== ',') {
             if (preg_match('/\x1f(\d+)\x1f\s*/A', $value, $token, 0, $offset) && isset($strings[$token[1]])) {
                 $parts[] = self::normalize($strings[$token[1]], $named);
-            } elseif (preg_match('/content\(\s*(?:text\s*)?\)\s*/Ai', $value, $token, 0, $offset)
+            } elseif (preg_match('/content\(\s*(?:(text|first-letter)\s*)?\)\s*/Ai', $value, $token, 0, $offset)
                 || ($named && preg_match('/contents(?![a-z0-9_-])\s*/Ai', $value, $token, 0, $offset))) {
                 // Galley can resolve content() only after it has collected the element's text across all pages.
-                $parts[] = null;
+                $parts[] = self::source($token[1] ?? '');
             } elseif (preg_match(self::ATTRIBUTE, $value, $token, PREG_UNMATCHED_AS_NULL, $offset)) {
                 if ($token[3] !== null && !isset($strings[$token[3]])) {
                     return null;
                 }
                 $fallback = match (true) {
                     $token[3] !== null => self::normalize($strings[$token[3]], $named),
-                    $token[4] !== null => null,
+                    $token[4] !== null => self::source($token[5] ?? ''),
                     $token[2] !== null => false,
                     default => '',
                 };
@@ -86,6 +86,11 @@ final readonly class GeneratedText
         }
 
         return $parts === [] ? null : new self($parts);
+    }
+
+    private static function source(string $argument): TextSource
+    {
+        return strtolower($argument) === 'first-letter' ? TextSource::FirstLetter : TextSource::Text;
     }
 
     public static function resolveAssignments(array $assignments, Element $element): array

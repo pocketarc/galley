@@ -686,7 +686,7 @@ final class Stylesheet
             } elseif ($name === 'string-set') {
                 $value = GeneratedText::resolveAssignments($value, $element);
             } elseif ($value instanceof GeneratedText) {
-                $value = $value->resolve($element) ?? [null];
+                $value = $value->resolve($element) ?? [TextSource::Text];
             } elseif ($name === 'vertical-align' && is_array($value)) {
                 $value = $value[1] * $font->pixels($value[0], $this->rootFont, $font->lineHeightPx, $paper);
             } elseif ($name === 'text-underline-offset' && is_array($value) && !$value[0]->isPercentage()) {

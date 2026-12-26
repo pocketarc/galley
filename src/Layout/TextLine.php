@@ -54,6 +54,35 @@ final readonly class TextLine
             $this->sizeChanges, $this->riseChanges, $this->belowBaselinePx, $this->tabAdjustments, $this->strings);
     }
 
+    public function firstLetter(string $defaultLanguage): string
+    {
+        $text = $this->original ?? $this->text;
+        $start = strspn($text, ' ');
+        if (!preg_match('/[\p{P} ]*+[\p{L}\p{N}\p{S}]/Au', $text, $match, 0, $start)) {
+            return '';
+        }
+        $end = $start + strlen($match[0]);
+        if (strtolower(substr($text, $end - 1, 2)) === 'ij') {
+            $base = $this->language->tag ?? $defaultLanguage;
+            $language = $base;
+            foreach ($this->languageChanges as $offset => $change) {
+                if ($offset >= $end) {
+                    break;
+                }
+                $language = $change->tag ?? $base;
+            }
+            $next = array_key_exists($end, $this->languageChanges)
+                ? ($this->languageChanges[$end]->tag ?? $base) : $language;
+            if (preg_match('/\Anl(?:-|\z)/i', $language) && preg_match('/\Anl(?:-|\z)/i', $next)) {
+                ++$end;
+            }
+        }
+        // CSS counts opening punctuation and dashes only before the first letter.
+        preg_match('/[^\P{P}(\[{\-]*+/Au', $text, $suffix, 0, $end);
+
+        return substr($text, $start, $end - $start).$suffix[0];
+    }
+
     public function decorations(): array
     {
         if ($this->decorationChanges === []) {

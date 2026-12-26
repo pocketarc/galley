@@ -6,6 +6,7 @@ namespace PocketArc\Galley\Layout;
 
 use PocketArc\Galley\Css\CounterReference;
 use PocketArc\Galley\Css\MarginContent;
+use PocketArc\Galley\Css\TextSource;
 
 final class RunningStrings
 {
@@ -14,18 +15,21 @@ final class RunningStrings
     private array $current = [];
     private array $last = [];
 
-    public function collect(int $page, bool $first, array $lines): void
+    public function collect(int $page, bool $first, array $lines, string $language): void
     {
         $id = $lines[0]->paragraph;
         if (!isset($this->texts[$id])) {
-            $this->pages[$page][] = [$id, $first, $lines[0]->strings];
+            $initial = null;
             $this->texts[$id] = [];
             foreach ($lines[0]->strings as [, $parts]) {
-                if (in_array(null, $parts, true)) {
+                if (in_array(TextSource::Text, $parts, true)) {
                     $this->texts[$id] = ['text' => '', 'space' => false];
-                    break;
+                }
+                if (in_array(TextSource::FirstLetter, $parts, true)) {
+                    $initial ??= MarginContent::collapse($lines[0]->firstLetter($language));
                 }
             }
+            $this->pages[$page][] = [$id, $first, $lines[0]->strings, $initial];
         }
 
         // A running title must include the full heading even when it spans several pages.
@@ -45,12 +49,14 @@ final class RunningStrings
     public function advance(int $page, int $pages, array $counters): void
     {
         $this->current = [];
-        foreach ($this->pages[$page] ?? [] as [$id, $first, $assignments]) {
+        foreach ($this->pages[$page] ?? [] as [$id, $first, $assignments, $initial]) {
             $text = MarginContent::collapse($this->texts[$id]['text'] ?? '');
             foreach ($assignments as [$name, $parts]) {
                 // A named string keeps the counter value from the sheet where the element starts.
                 foreach ($parts as $key => $part) {
-                    if ($part instanceof CounterReference) {
+                    if ($part === TextSource::FirstLetter) {
+                        $parts[$key] = $initial;
+                    } elseif ($part instanceof CounterReference) {
                         $parts[$key] = MarginContent::collapse($part->format($counters['page'], $pages, $counters));
                     }
                 }
@@ -74,7 +80,7 @@ final class RunningStrings
         if ($value !== []) {
             [$parts, $text] = $value;
             foreach ($parts as $part) {
-                yield $part ?? $text;
+                yield $part === TextSource::Text ? $text : $part;
             }
         }
     }

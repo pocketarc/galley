@@ -113,7 +113,12 @@ final class PdfWriter
             foreach ($paragraphs as $paragraph => $lines) {
                 $role = $lines[0]->role->name;
                 $bookmark = $lines[0]->bookmark;
+                $initial = '';
                 if (!isset($paragraphIds[$paragraph])) {
+                    // An empty first line has no initial, even if the bookmark targets a later line.
+                    if ($bookmark?->needsInitial) {
+                        $initial = $lines[0]->firstLetter($defaultLanguage);
+                    }
                     $id = count($objects) + 1;
                     $paragraphIds[$paragraph] = $id;
                     // Galley omits HTML sections from the PDF structure tree, so paragraphs and headings
@@ -126,7 +131,7 @@ final class PdfWriter
                 $id = $paragraphIds[$paragraph];
                 $mcid = count($parents);
                 if ($needsPageNumbers && $lines[0]->strings !== []) {
-                    $strings->collect($pageIndex, $mcid === 0, $lines);
+                    $strings->collect($pageIndex, $mcid === 0, $lines, $defaultLanguage);
                 }
                 $parents[] = "{$id} 0 R";
                 $parts[$id]['fragments'][] = "<< /Type /MCR /Pg {$pageId} 0 R /MCID {$mcid} >>";
@@ -140,7 +145,7 @@ final class PdfWriter
                             ? -$line->belowBaselinePx : $line->baselineOffsetPx;
                         $top = $paper->heightPx - $line->baselinePx + $offset;
                         $bookmarks->add($id, $bookmark, $pageId,
-                            $left * self::POINTS_PER_PX, $top * self::POINTS_PER_PX, $line);
+                            $left * self::POINTS_PER_PX, $top * self::POINTS_PER_PX, $line, $initial);
                     }
                     $stream .= self::drawLine($line, $paper, $fontIds, $mapped);
                 }

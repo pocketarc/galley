@@ -346,6 +346,22 @@ To repeat the current section title at the top of each page, use `h2 { string-se
 
 To include a section's first page number in the header, use `h2 { string-set: section content() " / p. " counter(page) }` and `@page { @top-left { content: string(section) } }`. If the Returns section starts on page 3, you'll see `Returns / p. 3` in the header on page 4 and subsequent pages until the next section starts.
 
+If each directory entry starts with an `h2`, use these CSS rules to print the range of initials in each page header.
+
+```css
+h2 {
+  string-set: initialLetter content(first-letter);
+}
+
+@page {
+  @top-center {
+    content: string(initialLetter, first) " - " string(initialLetter, last);
+  }
+}
+```
+
+A page that starts with Apples and ends with Oranges has the header `A - O`.
+
 To leave 8 pixels between the page number and the right edge of its margin box, use `@page { @bottom-right { content: counter(page); padding-right: 8px } }`. By default, the background covers the padding. To limit the background to the content area, set `background-clip: content-box`.
 
 To draw a navy line below a running header, use `@page { @top-center { content: "Orders"; border-bottom: 2px solid navy } }`. If `@top-center` is the only box in the top row, the line spans the space between the corner boxes. For a line without header text, set `content: ""`.
@@ -588,7 +604,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 222 visual comparisons.
+For 100 of its 223 visual comparisons, Proof uses unmodified test and reference files from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

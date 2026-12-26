@@ -185,6 +185,8 @@ sources:
   - proof/fixtures/running-headers-ref.html
   - proof/fixtures/running-counters-print.html
   - proof/fixtures/running-counters-ref.html
+  - proof/fixtures/first-letter-content-print.html
+  - proof/fixtures/first-letter-content-ref.html
   - proof/fixtures/second-page-print.html
   - proof/fixtures/quotation-print.html
   - proof/fixtures/quotation-ref.html
@@ -332,7 +334,9 @@ sources:
   - proof/wpt/css/css-gcpm/string-set-001.html
   - proof/wpt/css/css-gcpm/string-set-002.html
   - proof/wpt/css/css-gcpm/string-set-003.html
+  - proof/wpt/css/css-gcpm/string-set-004.html
   - proof/wpt/css/css-gcpm/string-set-005.html
+  - proof/wpt/css/css-gcpm/string-set-008.html
   - proof/wpt/css/css-gcpm/string-set-009.html
   - proof/wpt/css/css-gcpm/string-set-012.html
   - proof/wpt/css/css-gcpm/using-strings-001.html
@@ -340,6 +344,7 @@ sources:
   - proof/wpt/css/css-gcpm/using-strings-003.html
   - proof/wpt/css/css-gcpm/using-strings-004.html
   - proof/wpt/css/css-gcpm/using-strings-005.html
+  - proof/wpt/css/css-pseudo/first-letter-punctuation-and-space.html
   - proof/wpt/css/css-counter-styles/counter-style-at-rule/additive-symbols-syntax.html
   - proof/wpt/css/css-counter-styles/counter-style-at-rule/system-additive-invalid.html
   - proof/wpt/css/css-counter-styles/counter-style-at-rule/system-additive-ref.html
@@ -624,6 +629,7 @@ sources:
   - src/Css/Length.php
   - src/Css/MarginContent.php
   - src/Css/GeneratedText.php
+  - src/Css/TextSource.php
   - src/Css/MediaFeature.php
   - src/Css/MediaMatch.php
   - src/Css/PageBreak.php
@@ -698,6 +704,7 @@ sources:
   - tests/AdditiveCounterStyleTest.php
   - tests/ExtendedCounterStyleTest.php
   - tests/RunningHeaderTest.php
+  - tests/FirstLetterContentTest.php
   - tests/CssStringSpaceTest.php
   - tests/CssWordBreakTest.php
   - tests/DisplayTest.php
@@ -881,13 +888,19 @@ In `running-headers-print.html`, the first sheet starts with North and ends with
 
 Only the third sheet has no new heading. Its left footer shows the title that `first-except` leaves out on the first two sheets. The reference sets each label explicitly. `RunningHeaderTest.php` checks the PDF text, viewer page numbers and bookmark titles separately.
 
-The test also takes the styles and headings from 11 [Web Platform Tests for named strings](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-gcpm). It omits instruction lists and replaces each paragraph with a single letter to preserve the order of the headings and paragraphs without adding page breaks.
+The test also takes the styles and headings from 13 [Web Platform Tests for named strings](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-gcpm). It omits instruction lists and replaces each paragraph with a single letter to preserve the order of the headings and paragraphs without adding page breaks.
 
 ## Why the second header still shows page 1
 
 In `running-counters-print.html`, each heading saves the current ticket number and [opening page number](/reference/html/#opening-page-numbers). The first two sheets belong to Orders, so both headers read `Orders - 001 / p. 1`. The ticket counter advances on every sheet, including the second. When Returns starts on the third sheet, its header reads `Returns - 003 / p. 3`.
 
 The reference spells out all six labels. The footers count from `i / 3` to `iii / 3`. The PDF viewer labels follow the Roman numerals in the footers. A saved page number in the header would give the wrong label on the second sheet.
+
+## Why some initials take more than one character
+
+In `first-letter-content-print.html`, the range on the first sheet reads `A - O`. The Dutch heading IJssel on the second sheet contributes both letters in `IJ`. On the third, [the first letter](/reference/html/#first-letters) of `(P)ears` includes both parentheses, while the hyphen after the `Z` in `Z-star` stays out of the header. The reference prints all three ranges as literal strings.
+
+`FirstLetterContentTest.php` takes the ASCII punctuation, ordinary space and nonbreaking space from the [WPT punctuation examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-pseudo/first-letter-punctuation-and-space.html). It checks the selected text directly in the PDF bookmark and page margin. The upstream test measures the remaining letters after shrinking the initial to zero.
 
 ## How the reference checks alternating heights
 
@@ -1603,7 +1616,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 222 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 223 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Eleven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other six check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors), [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
