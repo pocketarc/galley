@@ -132,6 +132,8 @@ sources:
   - proof/fixtures/text-transform-ref.html
   - proof/fixtures/text-wrap-print.html
   - proof/fixtures/text-wrap-ref.html
+  - proof/fixtures/transparent-borders-print.html
+  - proof/fixtures/transparent-borders-ref.html
   - proof/fixtures/two-pages-ref.html
   - proof/fixtures/variable-height-print.html
   - proof/fixtures/variable-height-ref.html
@@ -584,6 +586,7 @@ sources:
   - tests/TextSpacingTest.php
   - tests/TextTransformTest.php
   - tests/TextWrapTest.php
+  - tests/TransparentBorderTest.php
   - tests/PdfTest.php
   - tests/PrintMediaTest.php
   - tests/VerticalPaddingTest.php
@@ -958,13 +961,25 @@ The reference uses a stack of colored blocks for the horizontal strips. Two nest
 
 The strips never cross, so the comparison can't check the corners. `BorderColorTest.php` checks the PDF paths for a box with four different widths and colors. Each diagonal connects the outer corner to the inner one. At a page break, the side borders end flush with the last line and resume on the next sheet.
 
-The same test checks 58 cases from the WPT parsing tests for [physical borders](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-borders/parsing) and [logical borders](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical/parsing). Galley accepts 21 and rejects 33 invalid declarations and four valid declarations that use `transparent`.
+The same test checks 58 cases from the WPT parsing tests for [physical borders](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-borders/parsing) and [logical borders](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical/parsing). Galley accepts all 25 valid cases, including four that use `transparent`, and rejects all 33 invalid declarations.
 
 ### What a missing border can hide
 
 A [border shorthand](/reference/html/#block-borders) such as `border-bottom: green` sets the color to green and resets the width to `medium` and the style to `none`. The resulting PDF alone can't tell us whether Galley kept the color or the width. `BorderShorthandTest.php` checks the parsed values directly. It also turns the border back on with a separate style declaration and compares the PDF with one that specifies each property.
 
 The five WPT files for physical and logical border shorthands supply 28 cases. Galley accepts eight and rejects five invalid declarations. The remaining 15 use unsupported CSS, including dotted and double lines.
+
+## How a transparent border reveals the background clip
+
+In `transparent-borders-print.html`, three paragraphs have four pixels of transparent border and four pixels of padding on every side. All three lines start 18 pixels from the sheet edge, including the 10-pixel margin. The [background clip](/reference/html/#background-clipping) changes how much of the navy body shows through.
+
+| Clip | Yellow area in pixels |
+| --- | --- |
+| `border-box` | 140 by 36 |
+| `padding-box` | 132 by 28 |
+| `content-box` | 124 by 20 |
+
+The reference uses no borders. It moves four pixels of padding at a time from each yellow paragraph to a wrapper with no background. If a transparent border lost its width, the text would shift as well as the yellow area. `TransparentBorderTest.php` checks both independently.
 
 ## Why the yellow strip widens on the second sheet
 
@@ -1114,7 +1129,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 179 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 180 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

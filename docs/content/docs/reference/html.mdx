@@ -154,6 +154,7 @@ sources:
   - tests/TextTransformTest.php
   - tests/TextWrapTest.php
   - tests/TransparentBackgroundTest.php
+  - tests/TransparentBorderTest.php
   - tests/VariablePageHeightTest.php
   - tests/VerticalPaddingTest.php
   - tests/ViewportUnitTest.php
@@ -1616,14 +1617,14 @@ On `body` and each [content block](/reference/html/#content-blocks), you can set
 | --- | --- | --- |
 | `border-style` | One to four values of `none` (default), `hidden` or `solid` | Sets the styles in the same order as `border-width`. A side with `none` or `hidden` takes up zero space. |
 | `border-top-style`, `border-right-style`, `border-bottom-style`, `border-left-style` | One style each | Sets the style of one side without changing its specified width. |
-| `border-color` | One to four opaque colors, default `currentColor` | Sets the colors in the same order as `border-width`. |
-| `border-top-color`, `border-right-color`, `border-bottom-color`, `border-left-color` | One opaque color each | Changes the color of one border without changing its width or style. |
+| `border-color` | One to four colors, including `transparent`. The default is `currentColor`. | Sets the colors in the same order as `border-width`. |
+| `border-top-color`, `border-right-color`, `border-bottom-color`, `border-left-color` | One color each, including `transparent` | Changes the color of one border without changing its width or style. |
 | `border-width` | One to four widths | Sets all four widths in the same order as [padding](/reference/html/#block-margins-and-padding). |
 | `border-top-width`, `border-right-width`, `border-bottom-width`, `border-left-width` | One width each | Sets the width of one side. Each side [cascades](/reference/html/#css-rules) independently. |
 | `border` | A width, style or color, or any combination of the three in any order | Sets all four sides and resets omitted values to their defaults. |
 | `border-top`, `border-right`, `border-bottom`, `border-left` | The same values as `border` | Sets one side and resets omitted values on that side alone. |
 
-A width can be a [length](/reference/html/#lengths), `thin` (1 pixel), `medium` (3 pixels, the default) or `thick` (5 pixels). Galley rejects percentages, negative widths, transparent borders and styles such as `dashed` and `dotted`.
+A width can be a [length](/reference/html/#lengths), `thin` (1 pixel), `medium` (3 pixels, the default) or `thick` (5 pixels). Galley rejects percentages, negative widths and styles such as `dashed` and `dotted`.
 
 ```html
 <p style="border-bottom: 2px solid navy">Total</p>
@@ -1637,6 +1638,8 @@ section.note { border-left-style: solid }
 ```
 
 Every section has a navy line at the top and bottom. A section with the `note` class also has a two-pixel line on the left. The width from `border` still applies when the left edge becomes visible again.
+
+A `solid` border with the color `transparent` keeps its full width. For example, `border: 4px solid transparent` leaves 4 pixels on all four sides. Changing the style to `none` or `hidden` releases that space. The same rules apply to [page borders](/reference/html/#page-borders).
 
 If adjacent borders have different colors, they meet along the diagonal from the outer corner to the inner corner. For example, `border: 4px solid navy; border-color: navy teal; border-left-color: red` gives the block navy top and bottom borders, a teal right border and a red left border. All four borders stay 4 pixels wide.
 
@@ -1891,7 +1894,7 @@ When a block spans pages, its background and side borders continue on each page.
 
 | Value | Where the color ends |
 | --- | --- |
-| `border-box` (initial) | At the outer edge of the border. A solid border covers the color beneath it. |
+| `border-box` (initial) | At the outer edge of the border. The color shows through a transparent border. |
 | `padding-box` | At the inner edge of the border. The padding has the same color as the content area. |
 | `content-box` | At the edge of the content area. The background behind the block shows through the padding. |
 
@@ -1900,7 +1903,9 @@ p { padding: 8px 12px; background: yellow content-box }
 p.paid { background-color: #dfd }
 ```
 
-All paragraphs leave the padding clear. For paragraphs with the `paid` class, the second rule changes only the color. Using `background: #dfd` instead would reset `background-clip` to `border-box` and fill the padding too.
+With these rules, all paragraphs leave the padding clear. For paragraphs with the `paid` class, the second rule changes only the color. Using `background: #dfd` instead would reset `background-clip` to `border-box` and fill the padding too.
+
+With `border: 4px solid transparent; background: yellow border-box`, the yellow extends through the border. Changing the clip to `padding-box` leaves a four-pixel strip around the yellow where the parent's background shows through. With `content-box`, the parent's background also shows through the padding.
 
 The shorthand accepts one color, `none` for the image and up to two box keywords in any order. All are optional, but at least one must be present. The last box sets the clip. Omitting the color clears it, so `background: content-box` alone paints nothing. `initial` and `unset` reset both properties when used alone in the shorthand.
 
@@ -2004,7 +2009,7 @@ Examples of unsupported input include `<img>`, `<table>`, `<p hidden="until-foun
 
 Galley checks the syntax of every query, selector and declaration, including those in inactive groups such as `@media screen`. An unsupported declaration is an error even if its selector matches nothing or another declaration overrides it. Galley also checks property support on every matching element, so `html { border: 1px solid red }` fails even inside an inactive group.
 
-Only `background` and `background-color` accept the keyword `transparent`. Galley rejects hexadecimal values and color functions with less than full opacity, including `#639E`, `#663399FE` and `rgb(0 0 0 / 50%)`. It also rejects `calc()` in color channels and any color space other than `srgb` in `color()`. The same limits apply in `@page` and its margin boxes.
+Backgrounds and borders accept the keyword `transparent`. Galley rejects it for text and page outlines. Galley rejects hexadecimal values and color functions with less than full opacity, including `#639E`, `#663399FE` and `rgb(0 0 0 / 50%)`. It also rejects `calc()` in color channels and any color space other than `srgb` in `color()`. The same limits apply in `@page` and its margin boxes.
 
 Galley rejects the page names `initial`, `inherit`, `unset`, `revert`, `revert-layer` and `default` regardless of case. Quoted names, names starting with a digit and lists such as `page: Report, Notes` are invalid. The `page` property is invalid inside an `@page` rule.
 

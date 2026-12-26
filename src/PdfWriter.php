@@ -79,10 +79,10 @@ final class PdfWriter
             $stream = '';
             $pageBackground = $flow->pageBackgroundFor($pageName, $pageIndex);
             if ($pageBackground !== null) {
-                $stream .= self::drawRectangle(new Rectangle($pageBackground, 0, 0, $paper->widthPx, $paper->heightPx), $paper);
+                $stream .= self::drawShape(new Rectangle($pageBackground, 0, 0, $paper->widthPx, $paper->heightPx), $paper);
             }
             if ($bodyBackground !== null) {
-                $stream .= self::drawRectangle(new Rectangle($bodyBackground, $paper->marginLeftPx, $paper->marginTopPx,
+                $stream .= self::drawShape(new Rectangle($bodyBackground, $paper->marginLeftPx, $paper->marginTopPx,
                     $paper->widthInsideMarginsPx, $paper->heightInsideMarginsPx), $paper);
             }
             if ($paper->hasBorder()) {
@@ -122,16 +122,16 @@ final class PdfWriter
                 foreach ($lines as $line) {
                     $decorations = $line->decorations();
                     foreach ($decorations['background'] ?? [] as $rectangle) {
-                        $stream .= self::drawRectangle($rectangle, $paper);
+                        $stream .= self::drawShape($rectangle, $paper);
                     }
                     foreach ($decorations['underline'] ?? [] as $rectangle) {
-                        $underlines .= self::drawRectangle($rectangle, $paper);
+                        $underlines .= self::drawShape($rectangle, $paper);
                     }
                     foreach ($decorations['overline'] ?? [] as $rectangle) {
-                        $overlines .= self::drawRectangle($rectangle, $paper);
+                        $overlines .= self::drawShape($rectangle, $paper);
                     }
                     foreach ($decorations['line-through'] ?? [] as $rectangle) {
-                        $strikes .= self::drawRectangle($rectangle, $paper);
+                        $strikes .= self::drawShape($rectangle, $paper);
                     }
                 }
                 $stream .= $underlines.$overlines."/{$role} << /MCID {$mcid} >> BDC\nBT\n";
@@ -351,28 +351,6 @@ final class PdfWriter
         );
     }
 
-    private static function drawShape(Rectangle|BorderSide $shape, Paper $paper): string
-    {
-        if ($shape instanceof Rectangle) {
-            return self::drawRectangle($shape, $paper);
-        }
-
-        $outer = $shape->outerX * self::POINTS_PER_PX;
-        $inner = $shape->innerX * self::POINTS_PER_PX;
-
-        return sprintf(
-            "/Artifact BMC\nq\n%s%.2F %.2F m %.2F %.2F l %.2F %.2F l %.2F %.2F l h W n\n"
-            ."%.2F %.2F %.2F %.2F re f\nQ\nEMC\n",
-            self::fillColor($shape->color),
-            $outer, ($paper->heightPx - $shape->outerTop) * self::POINTS_PER_PX,
-            $inner, ($paper->heightPx - $shape->innerTop) * self::POINTS_PER_PX,
-            $inner, ($paper->heightPx - $shape->innerBottom) * self::POINTS_PER_PX,
-            $outer, ($paper->heightPx - $shape->outerBottom) * self::POINTS_PER_PX,
-            min($outer, $inner), ($paper->heightPx - $shape->outerBottom) * self::POINTS_PER_PX,
-            abs($outer - $inner), ($shape->outerBottom - $shape->outerTop) * self::POINTS_PER_PX,
-        );
-    }
-
     private static function drawPageBorder(Paper $paper, array $colors): string
     {
         $widths = [$paper->borderTopPx, $paper->borderRightPx, $paper->borderBottomPx, $paper->borderLeftPx];
@@ -387,6 +365,9 @@ final class PdfWriter
             return $stream;
         }
         $color = $visible[array_key_first($visible)];
+        if ($color === Color::TRANSPARENT) {
+            return '';
+        }
         $left = $paper->marginLeftPx;
         $bottom = $paper->marginBottomPx;
         $right = $paper->widthPx - $paper->marginRightPx;
@@ -445,11 +426,24 @@ final class PdfWriter
         return $stream."Q\nEMC\n";
     }
 
-    private static function drawRectangle(Rectangle $rectangle, Paper $paper): string
+    private static function drawShape(Rectangle|BorderSide $shape, Paper $paper): string
     {
+        $clip = '';
+        if ($shape instanceof BorderSide) {
+            // When filling a polygon directly, Poppler can shade a pixel just outside a straight edge.
+            foreach ($shape->corners as $index => [$x, $y]) {
+                $clip .= sprintf('%.2F %.2F %s ', $x * self::POINTS_PER_PX,
+                    ($paper->heightPx - $y) * self::POINTS_PER_PX, $index === 0 ? 'm' : 'l');
+            }
+            $clip .= "h W n\n";
+            $rectangle = $shape->bounds;
+        } else {
+            $rectangle = $shape;
+        }
+
         return sprintf(
-            "/Artifact BMC\nq\n%s%.2F %.2F %.2F %.2F re f\nQ\nEMC\n",
-            self::fillColor($rectangle->color),
+            "/Artifact BMC\nq\n%s%s%.2F %.2F %.2F %.2F re f\nQ\nEMC\n",
+            self::fillColor($rectangle->color), $clip,
             $rectangle->leftPx * self::POINTS_PER_PX,
             ($paper->heightPx - $rectangle->topPx - $rectangle->heightPx) * self::POINTS_PER_PX,
             $rectangle->widthPx * self::POINTS_PER_PX,
