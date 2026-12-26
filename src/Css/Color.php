@@ -76,9 +76,16 @@ final class Color
 
     public static function parse(string $value): ?string
     {
+        $color = self::parsePaint($value);
+
+        return $color === self::TRANSPARENT ? null : $color;
+    }
+
+    public static function parsePaint(string $value): ?string
+    {
         $value = strtolower($value);
-        if ($value === self::CURRENT) {
-            return self::CURRENT;
+        if ($value === self::CURRENT || $value === self::TRANSPARENT) {
+            return $value;
         }
         if (preg_match('/\A(rgba?|hsla?|hwb)\(([^()]*+)\)\z/', $value, $function)) {
             return self::functional(substr($function[1], 0, 3), $function[2]);
@@ -90,6 +97,9 @@ final class Color
             return self::NAMED[$value] ?? null;
         }
 
+        if (preg_match('/\A#(?:[0-9a-f]{3}0|[0-9a-f]{6}00)\z/', $value)) {
+            return self::TRANSPARENT;
+        }
         if (preg_match('/\A#([0-9a-f]{6})(?:ff)?\z/', $value, $hex)) {
             return $hex[1];
         }
@@ -117,9 +127,21 @@ final class Color
             $channels = preg_split('/[ \t\r\n\f]+/', $parts[0], 4, PREG_SPLIT_NO_EMPTY);
             $alpha = isset($parts[1]) ? $trim($parts[1]) : null;
         }
-        if (count($channels) !== 3 || ($alpha !== null && self::component($alpha, alpha: true) !== 255)) {
+        $opacity = match (true) {
+            $alpha === null => 255,
+            !$legacy && $alpha === 'none' => 0,
+            default => self::component($alpha, alpha: true),
+        };
+        if (count($channels) !== 3 || $opacity === null) {
             return null;
         }
+        $color = self::channels($model, $channels, $legacy);
+
+        return $color !== null && $opacity === 0 ? self::TRANSPARENT : $color;
+    }
+
+    private static function channels(string $model, array $channels, bool $legacy): ?string
+    {
         if ($model === 'rgb') {
             return self::rgb($channels, $legacy);
         }
@@ -301,7 +323,7 @@ final class Color
         }
         // In PHP 8.4 through 8.6, intval() returns 0 for an exponent of 309 nines.
         if (strlen(ltrim($exponent, '+-0')) > strlen(strval(PHP_INT_MAX))) {
-            return str_starts_with($exponent, '-') ? 0 : 255;
+            return str_starts_with($exponent, '-') ? ($alpha ? null : 0) : 255;
         }
         $point = strlen($digits) - strlen($fraction) + intval($exponent);
         if ($alpha) {

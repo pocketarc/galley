@@ -198,7 +198,7 @@ final class PageOutlineTest extends TestCase
     #[TestWith(['@page {outline-offset:--2px}'])]
     #[TestWith(['@page {outline-offset:1vw}'])]
     #[TestWith(['@page {outline-offset:- 2px}'])]
-    #[TestWith(['@page {outline-color:transparent}'])]
+    #[TestWith(['@page {outline-color:#0001}'])]
     #[TestWith(['@page {outline-style:auto}'])]
     #[TestWith(['@page {outline-top-width:4px}'])]
     #[TestWith(['@page {@top-left {outline:solid}}'])]

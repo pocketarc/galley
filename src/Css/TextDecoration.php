@@ -74,7 +74,7 @@ final readonly class TextDecoration
 
     private static function colorOrThickness(string $part): array
     {
-        $color = Color::parse($part);
+        $color = Color::parsePaint($part);
         if ($color !== null) {
             return ['text-decoration-color', $color];
         }
@@ -140,6 +140,9 @@ final readonly class TextDecoration
             $top = null;
             if ($line === 'underline' && $offset !== 'auto') {
                 $top = is_array($offset) ? $offset[1] * $offset[0]->resolve(percentOf: $size) : $offset;
+            }
+            if ($color === Color::TRANSPARENT) {
+                continue;
             }
             $active[] = new InlinePaint($line, Color::resolve($color, $style['color']), $size, $rise ?? 0,
                 $top, is_int($width) ? max(1, $width) : null, $lineStyle);
