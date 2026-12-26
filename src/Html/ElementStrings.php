@@ -52,6 +52,16 @@ final readonly class ElementStrings
         }
     }
 
+    public static function originalText(Element $element, Stylesheet $styles, string $collapse): string
+    {
+        $text = '';
+        $languages = [];
+        self::append($element, $styles, $text, $languages, null, false, $collapse, original: true);
+        $text = trim(preg_replace('/[ \r\n]+/', ' ', $text), ' ');
+
+        return str_replace(["\t", "\u{00a0}"], ' ', $text);
+    }
+
     private static function append(
         Element $parent,
         Stylesheet $styles,
@@ -60,9 +70,20 @@ final readonly class ElementStrings
         ?Language $language,
         bool $needsInitial,
         string $collapse,
+        bool $original = false,
     ): void {
-        foreach ($parent->childNodes as $node) {
+        $children = $needsInitial ? $styles->childNodes($parent) : $parent->childNodes;
+        foreach ($children as $node) {
             if ($node instanceof Text) {
+                if ($original) {
+                    $value = str_replace("\u{200b}", '', $node->data);
+                    $text .= match ($collapse) {
+                        'collapse' => strtr($value, "\t\r\n\f", '    '),
+                        'preserve-breaks' => strtr($value, "\t\r\f", '   '),
+                        default => strtr($value, " \r\f", "\t\t\t"),
+                    };
+                    continue;
+                }
                 if ($needsInitial) {
                     $languages[strlen($text)] = $language;
                 }
@@ -83,7 +104,7 @@ final readonly class ElementStrings
                     $lang = $needsInitial ? $node->getAttribute('lang') : null;
                     self::append($node, $styles, $text, $languages,
                         $lang === null ? $language : new Language($lang), $needsInitial,
-                        $styles->whiteSpaceCollapse($node, $collapse));
+                        $styles->whiteSpaceCollapse($node, $collapse), $original);
                     if ($block) {
                         $text .= "\r";
                     }

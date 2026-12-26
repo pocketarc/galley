@@ -20,6 +20,7 @@ final class SelectorParser
     private array $filters = [];
     private array $relations = [];
     private array $languages = [];
+    private ?string $pseudoElement = null;
 
     public function __construct(
         private readonly string $source,
@@ -41,7 +42,7 @@ final class SelectorParser
     private function selector(CompoundSelector $subject, array $specificity): Selector
     {
         return new Selector($subject, $this->prefixes, $this->needsTotals, $specificity,
-            $this->filters, $this->relations, $this->languages);
+            $this->filters, $this->relations, $this->languages, $this->pseudoElement);
     }
 
     private function chain(array &$specificity, int $depth): CompoundSelector
@@ -132,6 +133,15 @@ final class SelectorParser
         $headingTags = null;
         $empty = false;
         while ($this->offset < strlen($selector)) {
+            if (preg_match('/::?(before|after)(?![a-z0-9_-])/Ai', $selector, $token, 0, $this->offset)) {
+                $this->offset += strlen($token[0]);
+                if ($depth !== 0 || $this->offset !== strlen($selector)) {
+                    throw Selector::unsupported($selector, $this->strings);
+                }
+                $this->pseudoElement = strtolower($token[1]);
+                ++$specificity[3];
+                break;
+            }
             if ($selector[$this->offset] === '[') {
                 $attributes[] = AttributeSelector::read($selector, $this->offset, $this->strings);
                 ++$specificity[2];

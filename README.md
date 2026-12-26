@@ -145,6 +145,8 @@ Use CSS to control PDF bookmarks for headings and paragraphs without changing th
 
 Use `h2 { bookmark-label: attr(data-short, content()) }` to set a short bookmark label for a heading. For `<h2 data-short="Rates">Shipping rates by region</h2>`, Galley displays `Rates` in the bookmarks panel and prints `Shipping rates by region`. If `data-short` is missing, Galley uses the heading text as the bookmark label.
 
+Use `h2::before { content: attr(data-number) ". " }` to print `<h2 data-number="3">Returns</h2>` as `3. Returns`. To reuse the number and title in a page header, store them with `h2 { string-set: section content(before) " " content() }`. Print them with `@page { @top-center { content: string(section) } }`. Use `content(after)` to get the text from `::after`. The default PDF bookmark label is `Returns`.
+
 To put a code before the heading text, use `bookmark-label: attr(data-code) " - " content()`.
 
 Use `h2 { bookmark-label: content() " / p. " counter(page) }` to include the destination page number in the bookmarks panel. If the `Returns` heading starts on page 3, the bookmark label is `Returns / p. 3`. The printed heading is still `Returns`.
@@ -625,7 +627,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 227 visual comparisons.
+For 100 of its 228 visual comparisons, Proof uses unmodified test and reference files from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

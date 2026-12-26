@@ -12,7 +12,7 @@ final readonly class GeneratedText
     private const string ATTRIBUTE = <<<'REGEX'
         ~attr\(\s*\|?((?:--|-?[a-z_])[a-z0-9_-]*+)
           (?:\s+(raw-string))?\s*
-          (?:,\s*(?:\x1f(\d+)\x1f|(content\(\s*(?:(text|first-letter)\s*)?\)))\s*)?
+          (?:,\s*(?:\x1f(\d+)\x1f|(content\(\s*(?:(text|first-letter|before|after)\s*)?\)))\s*)?
         \)\s*~Aix
         REGEX;
 
@@ -23,10 +23,10 @@ final readonly class GeneratedText
         $this->hasCounters = array_any($parts, static fn ($part) => $part instanceof CounterReference);
     }
 
-    public static function parse(string $value, array $strings, array $styles = []): ?self
+    public static function parse(string $value, array $strings, array $styles = [], bool $pseudo = false): ?self
     {
         $offset = 0;
-        $text = self::read($value, $strings, $offset, $styles, false);
+        $text = self::read($value, $strings, $offset, $styles, false, $pseudo);
 
         return $offset === strlen($value) ? $text : null;
     }
@@ -59,28 +59,28 @@ final readonly class GeneratedText
         return null;
     }
 
-    private static function read(string $value, array $strings, int &$offset, array $styles, bool $named): ?self
-    {
+    private static function read(
+        string $value, array $strings, int &$offset, array $styles, bool $named, bool $pseudo = false,
+    ): ?self {
         $parts = [];
         while ($offset < strlen($value) && $value[$offset] !== ',') {
             if (preg_match('/\x1f(\d+)\x1f\s*/A', $value, $token, 0, $offset) && isset($strings[$token[1]])) {
-                $parts[] = self::normalize($strings[$token[1]], $named);
-            } elseif (preg_match('/content\(\s*(?:(text|first-letter)\s*)?\)\s*/Ai', $value, $token, 0, $offset)
-                || ($named && preg_match('/contents(?![a-z0-9_-])\s*/Ai', $value, $token, 0, $offset))) {
-                // Galley can resolve content() only after it has collected the element's text across all pages.
+                $parts[] = $pseudo ? $strings[$token[1]] : self::normalize($strings[$token[1]], $named);
+            } elseif (!$pseudo && (preg_match('/content\(\s*(?:(text|first-letter|before|after)\s*)?\)\s*/Ai', $value, $token, 0, $offset)
+                || ($named && preg_match('/contents(?![a-z0-9_-])\s*/Ai', $value, $token, 0, $offset)))) {
                 $parts[] = self::source($token[1] ?? '');
             } elseif (preg_match(self::ATTRIBUTE, $value, $token, PREG_UNMATCHED_AS_NULL, $offset)) {
-                if ($token[3] !== null && !isset($strings[$token[3]])) {
+                if (($token[3] !== null && !isset($strings[$token[3]])) || ($pseudo && $token[4] !== null)) {
                     return null;
                 }
                 $fallback = match (true) {
-                    $token[3] !== null => self::normalize($strings[$token[3]], $named),
+                    $token[3] !== null => $pseudo ? $strings[$token[3]] : self::normalize($strings[$token[3]], $named),
                     $token[4] !== null => self::source($token[5] ?? ''),
                     $token[2] !== null => false,
                     default => '',
                 };
                 $parts[] = [strtolower($token[1]), $fallback];
-            } elseif (($counter = CounterReference::read($value, $offset, $strings, $styles)) !== null) {
+            } elseif (!$pseudo && ($counter = CounterReference::read($value, $offset, $strings, $styles)) !== null) {
                 $parts[] = $counter;
                 continue;
             } else {
@@ -94,15 +94,34 @@ final readonly class GeneratedText
 
     private static function source(string $argument): TextSource
     {
-        return strtolower($argument) === 'first-letter' ? TextSource::FirstLetter : TextSource::Text;
+        return $argument === '' ? TextSource::Text : TextSource::from(strtolower($argument));
     }
 
-    public static function resolveAssignments(array $assignments, Element $element): array
+    public function expand(Element $element): string
+    {
+        $attributes = [];
+        $parts = $this->bind($element, $attributes, false, [], raw: true);
+        if ($parts === null) {
+            return '';
+        }
+
+        $text = '';
+        foreach ($parts as $part) {
+            if (strlen($text) + strlen($part) > 65535) {
+                throw new InvalidArgumentException('Generated text cannot exceed 65,535 bytes per pseudo-element.');
+            }
+            $text .= $part;
+        }
+
+        return $text;
+    }
+
+    public static function resolveAssignments(array $assignments, Element $element, array $generated = []): array
     {
         $result = [];
         $attributes = [];
         foreach ($assignments as [$name, $source]) {
-            $parts = $source->bind($element, $attributes, true);
+            $parts = $source->bind($element, $attributes, true, $generated);
             if ($parts === null) {
                 return [];
             }
@@ -112,28 +131,32 @@ final readonly class GeneratedText
         return $result;
     }
 
-    public function resolve(Element $element): ?array
+    public function resolve(Element $element, array $generated = []): ?array
     {
         $attributes = [];
 
-        return $this->bind($element, $attributes, false);
+        return $this->bind($element, $attributes, false, $generated);
     }
 
-    private function bind(Element $element, array &$attributes, bool $collapse): ?array
-    {
+    private function bind(
+        Element $element, array &$attributes, bool $collapse, array $generated, bool $raw = false,
+    ): ?array {
         $parts = [];
         foreach ($this->parts as $part) {
             if (is_array($part)) {
                 [$name, $fallback] = $part;
                 if (!array_key_exists($name, $attributes)) {
                     $value = $element->getAttribute($name);
-                    $attributes[$name] = $value === null ? null : self::normalize($value, $collapse);
+                    $attributes[$name] = $value === null || $raw ? $value : self::normalize($value, $collapse);
                 }
                 $part = $attributes[$name] ?? $fallback;
                 // If attr() has an explicit type and no fallback, a missing attribute invalidates the entire declaration at computed-value time.
                 if ($part === false) {
                     return null;
                 }
+            }
+            if ($part === TextSource::Before || $part === TextSource::After) {
+                $part = $generated[$part->value] ?? '';
             }
             $parts[] = $part;
         }

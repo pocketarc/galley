@@ -94,7 +94,7 @@ final readonly class Flow implements IteratorAggregate
             'preserve-breaks' => '/\S|\n/',
             default => '/./s',
         };
-        foreach ($parent->childNodes as $node) {
+        foreach ($styles->childNodes($parent) as $node) {
             if ($node instanceof Text && preg_match($content, str_replace(self::ZERO_WIDTH_SPACE, '', $node->data))) {
                 return $name;
             }
@@ -227,7 +227,7 @@ final readonly class Flow implements IteratorAggregate
         Length|int|null $tabSize = null,
     ): Generator {
         $empty = true;
-        foreach ($parent->childNodes as $node) {
+        foreach ($this->styles->childNodes($parent) as $node) {
             if ($node instanceof Text) {
                 $text = $node->data;
                 if (preg_match('/[^\t\n\f\r\x20-\x7e\x{00a0}\x{200b}]/u', $text) !== 0) {
@@ -283,7 +283,7 @@ final readonly class Flow implements IteratorAggregate
             $tag = $node->localName;
             $inlineChild = Markup::isInlineText($tag);
             if ($inlineChild || $tag === 'html' || $tag === 'body' || Markup::isContentBlock($tag)) {
-                $style = $this->styles->properties($node, $this->paper, $color, $alignment);
+                $style = $this->styles->properties($node, $this->paper, $color, $alignment, $collapse);
                 $childWrapping = WrapContext::child($wrapping, $style);
                 $childTabSize = $style['tab-size'] ?? $tabSize;
                 if ($tag === 'html') {

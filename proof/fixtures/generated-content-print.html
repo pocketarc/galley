@@ -1,0 +1,14 @@
+<!doctype html>
+<link rel="match" href="generated-content-ref.html">
+<style>
+  @page {
+    size: 320px 180px;
+    margin: 40px 20px;
+    @top-center { content: string(section); }
+  }
+  h2 { color: navy; string-set: section content(before) " " content(); }
+  h2::before { content: attr(data-number) ". "; }
+  data::after { content: " " attr(data-unit); }
+</style>
+<h2 data-number="3">Returns</h2>
+<p>Send within <data value="14" data-unit="days">14</data>.</p>

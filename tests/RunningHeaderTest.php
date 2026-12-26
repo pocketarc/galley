@@ -37,6 +37,8 @@ final class RunningHeaderTest extends TestCase
     #[TestWith(['string-set-003', [['Chapter Title']]])]
     #[TestWith(['string-set-004', [['C']]])]
     #[TestWith(['string-set-005', [['1']]])]
+    #[TestWith(['string-set-006', [['before-']]])]
+    #[TestWith(['string-set-007', [['-after']]])]
     #[TestWith(['string-set-008', [['Chapter Title', 'C', 'Chapter Title']]])]
     #[TestWith(['string-set-009', [['1 of 1']]])]
     #[TestWith(['string-set-010', [['Chapter Title']]])]
@@ -58,6 +60,48 @@ final class RunningHeaderTest extends TestCase
             $html .= str_starts_with($block, '<p') ? '<p>X</p>' : $block;
         }
         self::assertSame($expected, $this->margins(Pdf::html($html)));
+    }
+
+    public function testGeneratedHeadingNumberAndInlineSuffix(): void
+    {
+        $path = __DIR__.'/../proof/fixtures/generated-content-';
+        $fixture = file_get_contents($path.'print.html');
+        $reference = file_get_contents($path.'ref.html');
+        self::assertIsString($fixture);
+        self::assertIsString($reference);
+        $pdf = Pdf::html($fixture);
+        self::assertSame([['3. Returns']], $this->margins($pdf));
+        self::assertStringContainsString('/Title <'.bin2hex('Returns').'>', $pdf->output());
+        self::assertSame(Pdf::html($reference)->output(), $pdf->output());
+    }
+
+    public function testGeneratedTextIsSeparateFromElementTextAndPartOfTheInitial(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page { @top-center { content:string(a) "/" string(b) "/" string(c) } }
+              section {string-set:a content() }
+              h2 {string-set:b content(first-letter) ":" contents ":" content(after)}
+              h2::after {content:"  End   here  "}
+              span {string-set:c content(first-letter) ":" content() ":" attr(title,content(BEFORE))}
+              span:before {content:"No.  "}
+            </style>
+            <section><h2><span>Three</span> Orders</h2><p>More</p></section>
+            HTML;
+        self::assertSame([['Three Orders More/N:Three Orders:End here/N:Three:No.']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testUnprintedElementsHaveNoGeneratedText(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page { @top-center { content:string(t) } }
+              p {display:none; string-set:t "[" content(before) content() content(after) "]"}
+              p::before, p::after, span::after {content:"X"}
+            </style>
+            <p>Hidden<span> title</span></p><div>Text</div>
+            HTML;
+        self::assertSame([['[Hidden title]']], $this->margins(Pdf::html($html)));
     }
 
     public function testInlineItemRangesOnThreeSheets(): void
@@ -739,7 +783,7 @@ final class RunningHeaderTest extends TestCase
     #[TestWith(['p { string-set: none "test" }'])]
     #[TestWith(['p { string-set: x content(), }'])]
     #[TestWith(['p { string-set: x attr(title),,y "z" }'])]
-    #[TestWith(['p { string-set: x content(before) }'])]
+    #[TestWith(['p { string-set: x content(marker) }'])]
     #[TestWith(['p { string-set: x attr(title, "a", "b") }'])]
     #[TestWith(['@page { @top-left {content: string()} }'])]
     #[TestWith(['@page { @top-left {content: string(12)} }'])]

@@ -54,6 +54,7 @@ final class Stylesheet
     private array $pageStyles = [];
     private array $papers = [];
     private SplObjectStorage $styles;
+    private SplObjectStorage $generated;
     private bool $mayHideElements;
     private readonly bool $mayHavePageBorder;
 
@@ -68,7 +69,7 @@ final class Stylesheet
             $media = Tokenizer::prepare($style->getAttribute('media') ?? '');
             $this->read($style->textContent, MediaMatch::evaluate($media, $defaults, $font), $font);
         }
-        $this->applyRules();
+        $pseudo = $this->applyRules();
         $this->mayHavePageBorder = $defaults->hasBorder() || array_any($this->pageRules, static fn (array $rules) =>
             array_any($rules, static fn (array $style) => array_any(Declarations::BORDER_STYLES,
                 static fn (string $name) => self::reservesBorderWidth($style[$name][1] ?? null))));
@@ -78,6 +79,7 @@ final class Stylesheet
             $declarations = Declarations::parse(str_replace("\v", ' ', $css), strings: $strings, styles: $this->counterStyles);
             $this->apply($element, $declarations, [1, 0, 0, 0]);
         }
+        $this->generate($pseudo);
         $this->counterStyles = [];
         $root = $document->documentElement;
         $style = $root === null ? [] : ($this->styles[$root] ?? []);
@@ -605,6 +607,58 @@ final class Stylesheet
         return [max($required, $size), $start ?? $free, $end ?? $free];
     }
 
+    private function generate(SplObjectStorage $pseudo): void
+    {
+        $this->generated = new SplObjectStorage();
+        foreach ($pseudo as $element) {
+            if ($this->mayHideElements) {
+                for ($node = $element; $node !== null; $node = $node->parentElement) {
+                    if ($this->hidesSubtree($node)) {
+                        continue 2;
+                    }
+                }
+            }
+            $sides = [];
+            foreach ($pseudo[$element] as $side => $rules) {
+                $content = $rules['content'][1] ?? null;
+                if ($content === null || ($rules['display'][1] ?? null) === 'none') {
+                    continue;
+                }
+                $text = $content->expand($element);
+                if ($text !== '') {
+                    $sides[$side] = $text;
+                }
+            }
+            if ($sides !== []) {
+                $this->generated[$element] = $sides;
+                for ($node = $element->parentElement; $node !== null && !isset($this->generated[$node]); $node = $node->parentElement) {
+                    $this->generated[$node] = [];
+                }
+            }
+        }
+    }
+
+    public function childNodes(HTMLDocument|Element $parent): iterable
+    {
+        $sides = $this->generated[$parent] ?? [];
+
+        return $sides === [] ? $parent->childNodes : $this->withGeneratedText($parent, $sides);
+    }
+
+    private function withGeneratedText(HTMLDocument|Element $parent, array $sides): iterable
+    {
+        // Generated text must not affect which elements match selectors such as :empty.
+        if (isset($sides['before'])) {
+            yield $this->document->createTextNode($sides['before']);
+        }
+        foreach ($parent->childNodes as $child) {
+            yield $child;
+        }
+        if (isset($sides['after'])) {
+            yield $this->document->createTextNode($sides['after']);
+        }
+    }
+
     public function pageName(Element $element): ?string
     {
         return $this->styles[$element]['page'][1] ?? null;
@@ -680,9 +734,11 @@ final class Stylesheet
         Paper $paper,
         string $parentColor = Color::BLACK,
         ?TextAlignment $parent = null,
+        string $collapse = 'collapse',
     ): array {
         $properties = [];
         $style = $this->elementStyle($element);
+        $generated = null;
         $parent ??= $this->rootAlignment;
         $setsFont = isset($style['font-family']) || isset($style['font-weight']) || isset($style['font-style'])
             || isset($style['font-size']) || isset($style['line-height']);
@@ -714,9 +770,11 @@ final class Stylesheet
             } elseif ($name === 'line-height') {
                 $value = $font->lineHeightPx;
             } elseif ($name === 'string-set') {
-                $value = GeneratedText::resolveAssignments($value, $element);
+                $generated ??= array_map(MarginContent::normalize(...), $this->generated[$element] ?? []);
+                $value = GeneratedText::resolveAssignments($value, $element, $generated);
             } elseif ($value instanceof GeneratedText) {
-                $value = $value->resolve($element) ?? [TextSource::Text];
+                $generated ??= array_map(MarginContent::normalize(...), $this->generated[$element] ?? []);
+                $value = $value->resolve($element, $generated) ?? [TextSource::Text];
             } elseif ($name === 'vertical-align' && is_array($value)) {
                 $value = $value[1] * $font->pixels($value[0], $this->rootFont, $font->lineHeightPx, $paper);
             } elseif ($name === 'text-underline-offset' && is_array($value) && !$value[0]->isPercentage()) {
@@ -732,6 +790,10 @@ final class Stylesheet
                 $value = $font->pixels($value, $this->rootFont, viewport: $paper);
             }
             $properties[$name] = $value;
+        }
+        if (isset($this->generated[$element]) && (isset($properties['string-set']) || isset($properties['bookmark-level'])
+            || isset(TextRole::HEADING_LEVELS[$element->localName]))) {
+            $this->useOriginalText($element, $properties, $this->whiteSpaceCollapse($element, $collapse));
         }
         if ($setsFont) {
             $properties['font'] = $font;
@@ -749,6 +811,28 @@ final class Stylesheet
         }
 
         return $properties;
+    }
+
+    private function useOriginalText(Element $element, array &$properties, string $collapse): void
+    {
+        // content() and default bookmark labels exclude generated text from pseudo-elements.
+        $text = $title = null;
+        $replace = function (array $parts, bool $named) use ($element, $collapse, &$text, &$title): array {
+            foreach ($parts as $index => $part) {
+                if ($part === TextSource::Text) {
+                    $text ??= ElementStrings::originalText($element, $this, $collapse);
+                    $parts[$index] = $named ? ($title ??= MarginContent::normalize($text)) : $text;
+                }
+            }
+
+            return $parts;
+        };
+        if (isset($properties['bookmark-level']) || isset(TextRole::HEADING_LEVELS[$element->localName])) {
+            $properties['bookmark-label'] = $replace($properties['bookmark-label'] ?? [TextSource::Text], false);
+        }
+        foreach ($properties['string-set'] ?? [] as $index => [, $parts]) {
+            $properties['string-set'][$index][1] = $replace($parts, true);
+        }
     }
 
     private function read(string $css, MediaMatch $media, Font $initialFont): void
@@ -805,8 +889,9 @@ final class Stylesheet
         }
     }
 
-    private function applyRules(): void
+    private function applyRules(): SplObjectStorage
     {
+        $pseudo = new SplObjectStorage();
         // A later style element can declare the counter style.
         $this->counterStyles = CounterExtension::resolve($this->counterStyles);
         $allStyles = $this->inactiveStyles === [] ? $this->counterStyles
@@ -814,10 +899,28 @@ final class Stylesheet
         foreach ($this->pendingRules as [$list, $blocks, $strings, $media]) {
             $styles = $media === MediaMatch::None ? $allStyles : $this->counterStyles;
             if (is_string($blocks)) {
-                $declarations = Declarations::parse($blocks, strings: $strings, styles: $styles);
+                $declarations = $generated = null;
                 foreach (Selector::listFromTokens($list, $strings) as $selector) {
+                    $side = $selector->pseudoElement;
+                    if ($side === null) {
+                        $declarations ??= Declarations::parse($blocks, strings: $strings, styles: $styles);
+                        foreach ($selector->elements($this->document) as $element) {
+                            $this->apply($element, $declarations, $selector->specificity, $media);
+                        }
+                        continue;
+                    }
+                    $generated ??= Declarations::pseudo($blocks, $strings);
                     foreach ($selector->elements($this->document) as $element) {
-                        $this->apply($element, $declarations, $selector->specificity, $media);
+                        $tag = $element->localName;
+                        if ($tag !== 'body' && !Markup::isContentBlock($tag) && !Markup::isInlineText($tag)) {
+                            throw new InvalidArgumentException("Galley cannot generate text on <{$tag}>.");
+                        }
+                        if ($media !== MediaMatch::None) {
+                            $sides = $pseudo[$element] ?? [];
+                            $sides[$side] ??= [];
+                            self::cascade($sides[$side], $generated, $selector->specificity);
+                            $pseudo[$element] = $sides;
+                        }
                     }
                 }
                 continue;
@@ -831,6 +934,8 @@ final class Stylesheet
             $this->readPage($list, $declarations, $media);
         }
         $this->pendingRules = $this->inactiveStyles = [];
+
+        return $pseudo;
     }
 
     private static function pageBlocks(string $css, int &$offset): array

@@ -195,6 +195,8 @@ sources:
   - proof/fixtures/section-headers-ref.html
   - proof/fixtures/inline-headers-print.html
   - proof/fixtures/inline-headers-ref.html
+  - proof/fixtures/generated-content-print.html
+  - proof/fixtures/generated-content-ref.html
   - proof/fixtures/second-page-print.html
   - proof/fixtures/quotation-print.html
   - proof/fixtures/quotation-ref.html
@@ -344,6 +346,8 @@ sources:
   - proof/wpt/css/css-gcpm/string-set-003.html
   - proof/wpt/css/css-gcpm/string-set-004.html
   - proof/wpt/css/css-gcpm/string-set-005.html
+  - proof/wpt/css/css-gcpm/string-set-006.html
+  - proof/wpt/css/css-gcpm/string-set-007.html
   - proof/wpt/css/css-gcpm/string-set-008.html
   - proof/wpt/css/css-gcpm/string-set-009.html
   - proof/wpt/css/css-gcpm/string-set-010.html
@@ -717,6 +721,8 @@ sources:
   - tests/AdditiveCounterStyleTest.php
   - tests/ExtendedCounterStyleTest.php
   - tests/RunningHeaderTest.php
+  - tests/GeneratedContentTest.php
+  - tests/BookmarkLabelTest.php
   - tests/FirstLetterContentTest.php
   - tests/CssStringSpaceTest.php
   - tests/CssWordBreakTest.php
@@ -901,7 +907,7 @@ In `running-headers-print.html`, the first sheet starts with North and ends with
 
 Only the third sheet has no new heading. Its left footer shows the title that `first-except` leaves out on the first two sheets. The reference sets each label explicitly. `RunningHeaderTest.php` checks the PDF text, viewer page numbers and bookmark titles separately.
 
-The test also takes the styles and headings from 15 [Web Platform Tests for named strings](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-gcpm). It omits instruction lists and replaces each paragraph with a single letter to preserve the order of the headings and paragraphs without adding page breaks.
+The test also takes the styles and headings from 17 [Web Platform Tests for named strings](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-gcpm). It omits instruction lists and replaces each paragraph with a single letter to preserve the order of the headings and paragraphs without adding page breaks.
 
 ## Why the second header still shows page 1
 
@@ -938,6 +944,12 @@ In `section-headers-print.html`, the sheet fits one paragraph. The first [sectio
 In `inline-headers-print.html`, a single paragraph lists six items. Each sheet fits two names on one line. The [inline values](/reference/html/#inline-values-in-page-margins) give the first and last codes for that line. The headers read `A1 - B2`, `C3 - D4` and `E5 - F6`. If Galley attached the code for Cherries to the space after Berries, the first header would end in `C3`.
 
 `inline-headers-ref.html` uses plain text for the names and fixed labels for the headers. `RunningHeaderTest.php` compares the PDF bytes as well as the codes. It also checks breaks at ordinary spaces, `<br>` and `<wbr>`.
+
+## Why the bookmark leaves out the heading number
+
+In `generated-content-print.html`, [`::before`](/reference/html/#generated-text) adds `3. ` to the heading and `::after` adds ` days` to a number in the paragraph. The header combines the prefix and the original heading text. The reference puts both additions directly in the HTML and sets the header to `3. Returns`.
+
+An image comparison would miss a change to the bookmark. `RunningHeaderTest.php` checks that its label is still `Returns` and compares the two PDFs byte for byte. The WPT cases `string-set-006.html` and `string-set-007.html` check each side separately. `BookmarkLabelTest.php` also compares four quoted attribute fallbacks from [WPT](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values/attr-notype-fallback.html) with their reference text. It substitutes supported `data-*` names for the custom attributes.
 
 ## How the reference checks alternating heights
 
@@ -1653,7 +1665,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 227 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 228 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Eleven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other six check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors), [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

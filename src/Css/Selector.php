@@ -21,6 +21,7 @@ final readonly class Selector
         private array $filters = [],
         private array $relations = [],
         private array $languages = [],
+        public ?string $pseudoElement = null,
     ) {}
 
     public static function parse(string $selector): self
