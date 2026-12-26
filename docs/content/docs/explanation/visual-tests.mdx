@@ -99,6 +99,8 @@ sources:
   - proof/fixtures/page-font-size-ref.html
   - proof/fixtures/page-text-transform-print.html
   - proof/fixtures/page-text-transform-ref.html
+  - proof/fixtures/page-orientation-print.html
+  - proof/fixtures/page-orientation-ref.html
   - proof/fixtures/page-numbering-print.html
   - proof/fixtures/page-numbering-ref.html
   - proof/fixtures/pagination-print.html
@@ -498,6 +500,7 @@ sources:
   - src/Layout/Row.php
   - src/Layout/TextLayout.php
   - src/Layout/TextLine.php
+  - src/PageOrientation.php
   - src/Paper.php
   - src/Pdf.php
   - src/PdfPageLabels.php
@@ -567,6 +570,7 @@ sources:
   - tests/PageFontSizeTest.php
   - tests/PageGeometryTest.php
   - tests/PageNumberingTest.php
+  - tests/PageOrientationTest.php
   - tests/PageOutlineTest.php
   - tests/PagePaddingTest.php
   - tests/PdfPageLabelsTest.php
@@ -1129,7 +1133,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 180 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 181 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -1196,6 +1200,14 @@ The four `page-context-inherits-from-root` cases contain no text. Two green bloc
 Three cases use a 10-pixel root font and express the margins in `em`, `rem` or a mixture of both. They share a reference with 20-pixel top and bottom margins and 40-pixel side margins. The fourth doubles the root font size to 20 pixels. Its reference doubles the margins, leaving a green rectangle 240 pixels wide and 120 pixels tall.
 
 Both sides use `100vh`, so a mistake in the block height could affect them equally. A separate PHP test checks the size and position of the green rectangle on both pages.
+
+## How the rotation test distinguishes left from right
+
+In `page-orientation-print.html`, two identical 96-by-64-pixel sheets have a red rectangle near the upper left and a blue rectangle near the lower right. The first sheet [rotates clockwise](/reference/html/#page-rotation) and the second counterclockwise. Both display at 64 by 96 pixels, so the dimensions alone can't catch a rotation in the wrong direction.
+
+The reference starts with upright 64-by-96-pixel sheets. It places the red rectangle 40 pixels from the left and 12 from the top on the first sheet. On the second, the same rectangle starts 8 pixels from the left and 52 from the top. Proof checks the displayed dimensions and compares the pixels on both sheets.
+
+`PageOrientationTest.php` also checks that the two sheets have identical PDF drawing commands. A separate example combines headings with page numbers and checks the bookmark coordinates for both rotations.
 
 ## Why the blue boxes change shape
 

@@ -72,6 +72,9 @@ final class PdfWriter
             $papers[] = $paper;
             $override = $paper->widthPx !== $flow->paper->widthPx || $paper->heightPx !== $flow->paper->heightPx
                 ? ' /MediaBox '.self::mediaBox($paper) : '';
+            if ($paper->orientation !== PageOrientation::Upright) {
+                $override .= ' /Rotate '.$paper->orientation->clockwiseDegrees();
+            }
             $objects[$pageId] = "<< /Type /Page /Parent 2 0 R{$override} /StructParents {$pageIndex} /Contents {$contentId} 0 R >>";
             $objects[$contentId] = '';
 
@@ -137,9 +140,13 @@ final class PdfWriter
                 $stream .= $underlines.$overlines."/{$role} << /MCID {$mcid} >> BDC\nBT\n";
                 foreach ($lines as $line) {
                     if ($bookmark !== null && $line->text !== '') {
-                        // A heading's bookmark must stay at the top of its first line as the baseline shifts with font size and line height.
-                        $top = ($paper->heightPx - $line->baselinePx + $line->baselineOffsetPx) * self::POINTS_PER_PX;
-                        $bookmarks->add($id, $bookmark, $pageId, $top, $line);
+                        // PDF destinations use unrotated page coordinates.
+                        $left = $paper->orientation === PageOrientation::RotateLeft ? $paper->widthPx : 0;
+                        $offset = $paper->orientation === PageOrientation::RotateRight
+                            ? -$line->belowBaselinePx : $line->baselineOffsetPx;
+                        $top = $paper->heightPx - $line->baselinePx + $offset;
+                        $bookmarks->add($id, $bookmark, $pageId,
+                            $left * self::POINTS_PER_PX, $top * self::POINTS_PER_PX, $line);
                     }
                     $stream .= self::drawLine($line, $paper, $fontIds, $mapped);
                 }

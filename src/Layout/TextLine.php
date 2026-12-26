@@ -35,6 +35,7 @@ final readonly class TextLine
         private array $decorationChanges = [],
         public array $sizeChanges = [],
         public array $riseChanges = [],
+        public int $belowBaselinePx = 0,
     ) {}
 
     public function at(
@@ -48,7 +49,7 @@ final readonly class TextLine
             $this->letterSpacingPx + $extraLetterSpacing, $this->original,
             $this->role, $this->bookmark, $this->language, $this->font, $this->baselineOffsetPx,
             $this->colorChanges, $this->languageChanges, $this->fontChanges, $this->decorationChanges,
-            $this->sizeChanges, $this->riseChanges);
+            $this->sizeChanges, $this->riseChanges, $this->belowBaselinePx);
     }
 
     public function decorations(): array
