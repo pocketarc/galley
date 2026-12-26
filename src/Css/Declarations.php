@@ -69,7 +69,7 @@ final class Declarations
             if ($defaults !== null) {
                 $properties = $defaults;
             } elseif (in_array($name, ['counter-reset', 'counter-increment', 'counter-set'], true)) {
-                $properties = [$name => self::counters($value, $name === 'counter-increment', $page)];
+                $properties = [$name => self::counters($value, $name, $page)];
             } elseif (!$page && $name === 'quotes') {
                 $properties = match ($value) {
                     'inherit', 'unset', 'match-parent' => [$name => null],
@@ -257,27 +257,37 @@ final class Declarations
         return [];
     }
 
-    private static function counters(string $value, bool $increment, bool $page): array
+    private static function counters(string $value, string $property, bool $page): array
     {
         $error = $page ? 'Galley does not support this page counter declaration.'
             : 'Galley does not support this counter declaration on an element.';
         if ($value === '') {
             throw new InvalidArgumentException($error);
         }
-        $tokens = strtolower($value) === 'none' ? [] : preg_split('/\s+|(?=\+)/', $value, flags: PREG_SPLIT_NO_EMPTY);
+        $increment = $property === 'counter-increment';
+        $allowReversed = !$page && $property === 'counter-reset';
         $counters = [];
         $hasPage = false;
-        for ($i = 0; $i < count($tokens); ++$i) {
-            $name = $tokens[$i];
+        $offset = strtolower($value) === 'none' ? strlen($value) : 0;
+        while ($offset < strlen($value)) {
+            if ($allowReversed && preg_match('/reversed\(\s*([a-z0-9_-]++)\s*\)\s*/Ai', $value, $token, 0, $offset)) {
+                $amount = null;
+            } elseif (preg_match('/([a-z0-9_-]++)\s*/Ai', $value, $token, 0, $offset)) {
+                $amount = $increment ? 1 : 0;
+            } else {
+                throw new InvalidArgumentException($error);
+            }
+            $offset += strlen($token[0]);
+            $name = $token[1];
             if (!self::isCounterName($name)) {
                 throw new InvalidArgumentException($error);
             }
             if (!$page && ($name === 'page' || $name === 'pages')) {
                 throw new InvalidArgumentException('Use the page and pages counters only in page margins, running titles or bookmarks.');
             }
-            $amount = $increment ? 1 : 0;
-            if (isset($tokens[$i + 1]) && preg_match('/\A[+-]?\d+\z/', $tokens[$i + 1])) {
-                $number = $tokens[++$i];
+            if (preg_match('/([+-]?\d++)(?![a-z0-9_-])\s*/Ai', $value, $token, 0, $offset)) {
+                $offset += strlen($token[0]);
+                $number = $token[1];
                 if ($number < -2147483648 || $number > 2147483647) {
                     throw new InvalidArgumentException($error);
                 }

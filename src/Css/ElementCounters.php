@@ -8,12 +8,34 @@ final class ElementCounters
 {
     private array $values = [];
     private array $created = [];
+    private array $reversed = [];
+    private int $next = 0;
+
+    public function __construct(public private(set) bool $counting = false) {}
+
+    public function finishCounting(): void
+    {
+        $this->leave(0);
+        $this->counting = false;
+    }
 
     public function apply(array $rules, int $depth): void
     {
         // Galley applies counter-reset, counter-increment and counter-set in that order, regardless of declaration order.
         foreach ($rules['counter-reset'][1] ?? [] as [$name, $value]) {
+            if ($value === null) {
+                if ($this->counting) {
+                    $value = new ReversedCounter();
+                    $this->reversed[] = $value;
+                } else {
+                    $value = $this->reversed[$this->next++]->start();
+                }
+            }
             $this->create($name, $depth, $value);
+        }
+        if ($this->counting) {
+            $this->countSteps($rules);
+            return;
         }
         foreach ($rules['counter-increment'][1] ?? [] as [$name, $step]) {
             $level = $this->innermost($name, $depth);
@@ -26,7 +48,27 @@ final class ElementCounters
         }
     }
 
-    private function create(string $name, int $depth, int $value): void
+    private function countSteps(array $rules): void
+    {
+        $steps = [];
+        foreach ($rules['counter-increment'][1] ?? [] as [$name, $amount]) {
+            $steps[$name] = ($steps[$name] ?? 0) + $amount;
+        }
+        $sets = array_column($rules['counter-set'][1] ?? [], 1, 0);
+        foreach ($steps + $sets as $name => $_) {
+            // A nested reset with a fixed starting value still directs increments to the inner counter.
+            if (!isset($this->values[$name])) {
+                continue;
+            }
+            $levels = $this->values[$name];
+            $counter = $levels[array_key_last($levels)];
+            if ($counter instanceof ReversedCounter) {
+                $counter->visit($steps[$name] ?? 0, $sets[$name] ?? null);
+            }
+        }
+    }
+
+    private function create(string $name, int $depth, int|ReversedCounter $value): void
     {
         // Resetting the same counter on a sibling replaces its previous value.
         // Resetting it on a child creates a nested counter that stays in scope through the child's last sibling.

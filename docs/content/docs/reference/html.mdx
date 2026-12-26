@@ -30,6 +30,7 @@ sources:
   - src/Css/CounterStyle.php
   - src/Css/CounterReference.php
   - src/Css/ElementCounters.php
+  - src/Css/ReversedCounter.php
   - src/Css/CounterValue.php
   - src/Css/CounterSymbols.php
   - src/Css/CounterExtension.php
@@ -142,6 +143,7 @@ sources:
   - tests/MarginBackgroundTest.php
   - tests/MarginBoxBorderTest.php
   - tests/ElementCounterTest.php
+  - tests/ReversedCounterTest.php
   - tests/NamedCounterStyleTest.php
   - tests/PaddedCounterStyleTest.php
   - tests/CounterStyleRangeTest.php
@@ -870,6 +872,32 @@ Each property takes `none` or a list of [case-sensitive names](#custom-page-coun
 Galley processes each element, its prefix, its children and its suffix in order. It skips hidden subtrees and suppressed prefixes and suffixes. An empty string still creates a box and can change a counter.
 
 Element counters are separate from [page counters](#page-counters). Galley reserves the lowercase names `page` and `pages` for pagination. To reuse a printed number in a [running title](#running-headers-and-footers) or bookmark, use `content(before)` or `content(after)`.
+
+#### Reversed counters
+
+Use `counter-reset: reversed(step)` to calculate a starting value from the visible items. Set the increment to `-1` for a countdown. The default increment stays at `1`.
+
+```html
+<style>
+  body { counter-reset: reversed(step) }
+  h2 { counter-increment: step -1 }
+  h2::before { content: counter(step) ". " }
+</style>
+<h2>Pack</h2>
+<h2 hidden>Review</h2>
+<h2>Seal</h2>
+<h2>Send</h2>
+```
+
+The headings read `3. Pack`, `2. Seal` and `1. Send`. The counter starts at 4 because each heading subtracts one before printing. With `counter-reset: reversed(step) 11`, the same headings start at 10.
+
+Galley follows the [CSS Lists calculation](https://drafts.csswg.org/css-lists-3/#instantiating-counters) for an automatic start. Each element, `::before` or `::after` contributes the sum of its increments for that counter. A nested reset starts a separate count. A hidden subtree or a suppressed prefix or suffix contributes nothing.
+
+1. Start at zero and subtract each step in document order. Keep track of the last nonzero step.
+2. If a box sets the counter with `counter-set`, add its assigned value in place of subtracting that box's step and stop. Its step can still be the last nonzero step.
+3. Subtract the last nonzero step once more. Galley limits the result to the same integer range as an explicit start.
+
+For steps of `-1`, `-2` and `0`, the starting value is 5 and the printed values are 4, 2 and 2. Galley accepts `reversed()` only in `counter-reset` on elements and their generated prefixes and suffixes.
 
 #### Numbers in titles and bookmarks
 
@@ -2634,7 +2662,7 @@ Use a separate counter for a sequence such as appendix letters. Each custom coun
 
 If one ordinary sheet precedes a two-sheet appendix, the headers read `Sheet 01`, `Sheet 02` and `Sheet 03`. The two appendix footers read `A / 2` and `B / 3`. Omitting `sheet` from the appendix rule would leave both appendix headers at `Sheet 01`. Only `page` has an automatic increment.
 
-Names can contain ASCII letters, digits, underscores and hyphens. Start with a letter, an underscore, two hyphens or one hyphen followed by a letter or underscore. Galley reserves `none`, `default`, `inherit`, `initial`, `unset`, `revert` and `revert-layer` in any case. The names `Page` and `PAGES` refer to custom counters. Galley rejects escaped names, `reversed()` and `calc()` in these declarations.
+Names can contain ASCII letters, digits, underscores and hyphens. Start with a letter, an underscore, two hyphens or one hyphen followed by a letter or underscore. Galley reserves `none`, `default`, `inherit`, `initial`, `unset`, `revert` and `revert-layer` in any case. The names `Page` and `PAGES` refer to custom counters. In `@page` rules, Galley rejects escaped names, [`reversed()`](#reversed-counters) and `calc()` in these declarations.
 
 When you omit an amount, `counter-reset` and `counter-set` use zero and `counter-increment` adds one. To subtract two from `part`, write `counter-increment: part -2`. Without the space, `part-2` is a counter name.
 

@@ -58,6 +58,7 @@ final class Stylesheet
     private SplObjectStorage $generated;
     private bool $mayHideElements;
     private bool $hasElementCounters = false;
+    private bool $hasAutomaticStart = false;
     // Quotation depth follows document order even when a quotation spans paragraphs.
     private int $quoteDepth = 0;
     private readonly bool $mayHavePageBorder;
@@ -626,7 +627,13 @@ final class Stylesheet
 
         // Pagination can process the same element more than once.
         // Resolve counters once in document order before measuring lines.
-        $this->generateSubtree($root, $pseudo, new ElementCounters(), 0, QuoteMark::DEFAULT_PAIRS);
+        $counters = new ElementCounters($this->hasAutomaticStart);
+        // Both passes must visit the same visible boxes in the same order because later increments determine the automatic starting value.
+        if ($counters->counting) {
+            $this->generateSubtree($root, $pseudo, $counters, 0, QuoteMark::DEFAULT_PAIRS);
+            $counters->finishCounting();
+        }
+        $this->generateSubtree($root, $pseudo, $counters, 0, QuoteMark::DEFAULT_PAIRS);
     }
 
     private function generateSubtree(
@@ -638,7 +645,7 @@ final class Stylesheet
             $counters->apply($properties, $depth);
         }
         // The label must use the counter value before the prefix or a child can change it.
-        if (isset($properties['bookmark-label']) || isset($properties['string-set'])) {
+        if (!$counters->counting && (isset($properties['bookmark-label']) || isset($properties['string-set']))) {
             if (isset($properties['bookmark-label'])) {
                 $properties['bookmark-label'][1] = $properties['bookmark-label'][1]->capture($counters);
             }
@@ -1001,7 +1008,7 @@ final class Stylesheet
                         if ($media !== MediaMatch::None) {
                             $sides = $pseudo[$element] ?? [];
                             $sides[$side] ??= [];
-                            self::cascade($sides[$side], $generated, $selector->specificity);
+                            $this->cascade($sides[$side], $generated, $selector->specificity);
                             $pseudo[$element] = $sides;
                         }
                     }
@@ -1083,7 +1090,7 @@ final class Stylesheet
             };
             $this->needsPageNumbers = $this->needsPageNumbers || $needsNumbers;
             $this->pageRules[$name][$kind] ??= [];
-            self::cascade($this->pageRules[$name][$kind], $declarations, [$name !== '', $first, $left + $right]);
+            $this->cascade($this->pageRules[$name][$kind], $declarations, [$name !== '', $first, $left + $right]);
         }
     }
 
@@ -1132,7 +1139,7 @@ final class Stylesheet
         }
 
         $properties = $this->styles[$element] ?? [];
-        self::cascade($properties, $declarations, $specificity);
+        $this->cascade($properties, $declarations, $specificity);
         $this->styles[$element] = $properties;
         $this->hasElementCounters = $this->hasElementCounters || isset($properties['counter-reset'])
             || isset($properties['counter-increment']) || isset($properties['counter-set']);
@@ -1140,12 +1147,15 @@ final class Stylesheet
         $this->mayHideElements = $this->mayHideElements || ($properties['display'][1] ?? null) === 'none';
     }
 
-    private static function cascade(array &$properties, array $declarations, array $specificity): void
+    private function cascade(array &$properties, array $declarations, array $specificity): void
     {
         foreach ($declarations as [$property, $value, $important]) {
             $rank = [$important, ...$specificity];
             if (!isset($properties[$property]) || $rank >= $properties[$property][0]) {
                 $properties[$property] = [$rank, $value];
+                if ($property === 'counter-reset' && !$this->hasAutomaticStart) {
+                    $this->hasAutomaticStart = array_any($value, static fn (array $reset) => $reset[1] === null);
+                }
             }
         }
     }

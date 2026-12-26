@@ -207,6 +207,8 @@ sources:
   - proof/fixtures/counter-labels-ref.html
   - proof/fixtures/inline-quotes-print.html
   - proof/fixtures/inline-quotes-ref.html
+  - proof/fixtures/reversed-counters-print.html
+  - proof/fixtures/reversed-counters-ref.html
   - proof/fixtures/second-page-print.html
   - proof/fixtures/quotation-print.html
   - proof/fixtures/quotation-ref.html
@@ -392,6 +394,10 @@ sources:
   - proof/wpt/css/css-lists/counters-scope-002-ref.html
   - proof/wpt/css/css-lists/counters-scope-003.html
   - proof/wpt/css/css-lists/counters-scope-003-ref.html
+  - proof/wpt/css/css-lists/counter-10-ref.html
+  - proof/wpt/css/css-lists/counter-reset-reversed-not-list-item-start.html
+  - proof/wpt/css/css-lists/counter-reset-reversed-not-list-item.html
+  - proof/wpt/css/css-lists/counter-7-ref.html
   - proof/wpt/css/css-lists/parsing/content-invalid.html
   - proof/wpt/css/css-lists/parsing/counter-increment-invalid.html
   - proof/wpt/css/css-lists/parsing/counter-increment-valid.html
@@ -652,6 +658,7 @@ sources:
   - src/Css/CounterStyle.php
   - src/Css/CounterReference.php
   - src/Css/ElementCounters.php
+  - src/Css/ReversedCounter.php
   - src/Css/CounterValue.php
   - src/Css/CounterSymbols.php
   - src/Css/CounterExtension.php
@@ -737,6 +744,7 @@ sources:
   - tests/CssTest.php
   - tests/CustomPageCounterTest.php
   - tests/ElementCounterTest.php
+  - tests/ReversedCounterTest.php
   - tests/InlineCounterStyleTest.php
   - tests/NamedCounterStyleTest.php
   - tests/PaddedCounterStyleTest.php
@@ -884,7 +892,7 @@ In `custom-page-counters-print.html`, the summary appears on the first sheet. Th
 
 The first appendix footer reads `A / 2/3`. The next reads `B / 3/3`. If the appendix rule listed only `appendix` in `counter-increment`, both footers would still match. The headers would repeat `Sheet 01`, since the winning declaration replaces the whole list. The reference spells out all six labels and forces the break between East and South.
 
-`CustomPageCounterTest.php` also checks 77 declarations on elements and in `@page` rules from the [WPT counter parsing tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists/parsing). Galley accepts 19, rejects 41 invalid declarations and rejects 17 valid declarations that use `calc()`, `reversed()` or escaped names.
+`CustomPageCounterTest.php` also checks 77 declarations on elements and in `@page` rules from the [WPT counter parsing tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists/parsing). Galley accepts 19 declarations in both contexts and five more with `reversed()` on elements. It rejects 41 invalid declarations and 12 valid declarations that use `calc()` or escaped names.
 
 ## Why the fourth footer reads Part AB / 100
 
@@ -1005,6 +1013,12 @@ The reference gives each header, footer and bookmark a fixed label. `BookmarkLab
 In `inline-quotes-print.html`, the first paragraph opens a [quotation](/reference/html/#inline-quotations) with a square bracket. The second paragraph closes it on the next sheet. Both `Orders` and `Returns` appear inside `<q>` elements, so both take the second pair of marks. Restarting the nesting level at the page break would put square brackets around `Returns`.
 
 The reference spells out the marks and the source `A3` in ordinary text. `InlineQuoteTest.php` compares the full PDFs. It also compares the drawing commands in [WPT case 003](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content/quotes-003.html) with its reference. That case uses angle brackets for the outer quotation and square brackets for two inner quotations.
+
+## Why the countdown starts at 3
+
+In `reversed-counters-print.html`, four headings share a [reversed counter](/reference/html/#reversed-counters). Only three appear in the PDF. If Galley counted the hidden heading, the first line would read `4. Pack` and the final line would read `2. Send`.
+
+The reference writes the three numbers directly in the headings and sets the headers to `Step 3` and `Step 1`. `ReversedCounterTest.php` compares both PDFs, including the bookmarks. It also checks the drawing commands from two [WPT countdowns](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists). One supplies a starting value of 7. The other subtracts 2 on each of seven spans and displays the third value, 10.
 
 ## How the reference checks alternating heights
 
@@ -1720,7 +1734,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 237 comparisons. In 104 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, three [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 240 comparisons. In 106 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, five [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Eleven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other six check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors), [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

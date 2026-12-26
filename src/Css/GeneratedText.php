@@ -135,6 +135,9 @@ final readonly class GeneratedText
         // If a typed attr() refers to a missing attribute and has no fallback,
         // Galley omits the box and skips its counter changes.
         $counters->apply($rules, $depth);
+        if ($counters->counting) {
+            return null;
+        }
         $text = '';
         foreach ($parts as $part) {
             $fragments = match (true) {
