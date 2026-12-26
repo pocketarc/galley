@@ -110,6 +110,10 @@ Use `larger` or `smaller` to scale the parent element's font size. Galley multip
 
 Use `<main>`, `<article>`, `<section>`, `<aside>`, `<nav>`, `<header>`, `<footer>`, `<hgroup>` and `<search>` to organize your document. Galley renders each as a block by default, like `<div>`. To insert a page break between adjacent articles, use `article + article { break-before: page }`. Each `<header>` or `<footer>` appears once in the document. To repeat a label on every page, use a page margin box.
 
+Use `<figure>` to group a quotation in `<blockquote>` with its attribution in `<figcaption>`. Galley adds no margins to these blocks. To indent the quotation, use `blockquote { margin-left: 24px }`. To keep the quotation and attribution on the same page when they fit, use `figure { break-inside: avoid }`.
+
+Use `<address>` for contact information. Galley prints it in italics by default. For upright text, use `address { font-style: normal }`.
+
 Use `<h1>` through `<h6>` for headings. Galley records each heading's level in the PDF. If your PDF reader supports heading navigation, you can jump between sections. By default, Galley uses the same font, size and spacing for headings and paragraphs. To make level 2 headings navy and add space above them, use `h2 { color: navy; padding-top: 8px }`.
 
 Set `font-size` and `line-height` on `body`, a heading or any other content block. For example, with `body { font-size: 16px; line-height: 1.5 } h1 { font-size: 150% }`, each `h1` inherits the unitless line height of `1.5`. Galley multiplies each block's font size by `1.5`. The line height is 24 pixels for body text and 36 pixels for `h1` headings. To use a line height of 24 pixels for both, set `line-height: 24px` on `body` instead. Page headers and footers stay the same in both cases.
@@ -415,7 +419,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-For 100 of its 181 visual comparisons, Proof uses unmodified test and reference files from Web Platform Tests (WPT).
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 182 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |

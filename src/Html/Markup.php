@@ -8,14 +8,17 @@ use InvalidArgumentException;
 
 final class Markup
 {
+    private const array TEXT_ATTRIBUTES = ['lang', 'style'];
+
     private const array ATTRIBUTES = [
-        'html' => ['lang', 'style'],
+        'html' => self::TEXT_ATTRIBUTES,
         'head' => [],
         'title' => [],
         'style' => ['media'],
         'meta' => ['charset', 'name', 'content'],
         'link' => ['rel', 'href'],
-        'body' => ['lang', 'style'],
+        'body' => self::TEXT_ATTRIBUTES,
+        'blockquote' => [...self::TEXT_ATTRIBUTES, 'cite'],
         'br' => ['style'],
         'wbr' => ['style'],
     ];
@@ -31,6 +34,7 @@ final class Markup
     {
         return TextRole::tryFrom($tag) !== null || in_array($tag, [
             'div', 'main', 'article', 'section', 'aside', 'nav', 'header', 'footer', 'hgroup', 'search',
+            'address', 'blockquote', 'figure', 'figcaption',
         ], true);
     }
 
@@ -82,8 +86,8 @@ final class Markup
             $offset += strlen($opening[0]);
             $closing = $opening[1] === '/';
             $tag = strtolower($opening[2]);
-            $allowed = self::isContentBlock($tag) || self::isInlineText($tag)
-                ? ['lang', 'style'] : (self::ATTRIBUTES[$tag] ?? null);
+            $allowed = self::ATTRIBUTES[$tag]
+                ?? (self::isContentBlock($tag) || self::isInlineText($tag) ? self::TEXT_ATTRIBUTES : null);
             if ($allowed === null) {
                 throw new InvalidArgumentException("Unsupported HTML element: <{$tag}>.");
             }

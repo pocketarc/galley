@@ -112,6 +112,8 @@ sources:
   - proof/fixtures/root-line-height-print.html
   - proof/fixtures/root-line-height-ref.html
   - proof/fixtures/second-page-print.html
+  - proof/fixtures/quotation-print.html
+  - proof/fixtures/quotation-ref.html
   - proof/fixtures/section-blocks-print.html
   - proof/fixtures/section-blocks-ref.html
   - proof/fixtures/structural-selectors-print.html
@@ -1079,7 +1081,13 @@ The [header and footer](/reference/html/#content-blocks) belong to the report. T
 
 The reference uses six paragraphs with explicit styles, puts the break on `South` and spells out `Page 1` and `Page 2`. The PHP test also checks the positions, colors and text on each sheet and counts the PDF paragraph tags.
 
-Separately, the PHP test reads the `display: block` rules in two Web Platform Tests, [headings and sections](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/html/rendering/non-replaced-elements/sections-and-headings/headings-styles.html) and [search](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/html/rendering/non-replaced-elements/flow-content-0/search-styles.html). It checks nine section and landmark elements and all six heading levels. In each case, the text before, inside and after the element must occupy three consecutive lines. The test covers block display only. Galley uses its own font size, weight and spacing for headings. These checks run without the upstream JavaScript and do not count as Proof comparisons.
+Separately, the PHP test reads the `display: block` rules in two Web Platform Tests, [headings and sections](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/html/rendering/non-replaced-elements/sections-and-headings/headings-styles.html) and [search](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/html/rendering/non-replaced-elements/flow-content-0/search-styles.html). It checks nine section and landmark elements, all six heading levels, `<address>`, `<blockquote>`, `<figure>` and `<figcaption>`. In each case, the text before, inside and after the element must occupy three consecutive lines. The test covers block display only. Galley uses its own font size, weight and spacing for headings. These checks run without the upstream JavaScript and do not count as Proof comparisons.
+
+## Why the quotation starts on page two
+
+Each sheet in `quotation-print.html` holds three lines. The report title and day fill the first two. The [quotation](/reference/html/#quotations-figures-and-contact-information) fits on the third line, but the caption would land on the next sheet. With `break-inside: avoid` on the figure, both move to page two. The contact information fills its last line.
+
+The reference forces the break before the quotation and sets the indentation, colors and italic font on individual paragraphs. `SectionBlockTest.php` also checks the selected font and removes the break restriction to verify that the quotation then stays on page one.
 
 ## Why a heading needs two tests
 
@@ -1133,7 +1141,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 181 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 182 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

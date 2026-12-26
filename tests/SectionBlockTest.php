@@ -7,6 +7,7 @@ namespace PocketArc\Galley\Tests;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\Rectangle;
 use PocketArc\Galley\Layout\TextLayout;
@@ -18,6 +19,7 @@ final class SectionBlockTest extends TestCase
     #[TestWith(['sections-and-headings/headings-styles', ['h1', 'h2', 'h3', 'h4', 'h5', 'h6']])]
     #[TestWith(['sections-and-headings/headings-styles', ['article', 'aside', 'hgroup', 'nav', 'section']])]
     #[TestWith(['flow-content-0/search-styles', ['footer', 'header', 'main', 'search']])]
+    #[TestWith(['flow-content-0/search-styles', ['address', 'blockquote', 'figure', 'figcaption']])]
     public function testDefaultBlockLayoutFromUpstreamStyleRules(string $file, array $tags): void
     {
         $html = file_get_contents(__DIR__.'/../proof/wpt/html/rendering/non-replaced-elements/'.$file.'.html');
@@ -45,12 +47,50 @@ final class SectionBlockTest extends TestCase
     #[TestWith(['footer'])]
     #[TestWith(['hgroup'])]
     #[TestWith(['search'])]
+    #[TestWith(['blockquote'])]
+    #[TestWith(['figure'])]
+    #[TestWith(['figcaption'])]
     public function testBlockStylesAndTypeSelectors(string $tag): void
     {
         $css = 'display:block; width:120px; border:2px solid; padding:4px; background:#eef; text-align:right';
         $html = '<style>'.strtoupper($tag).' {'.$css.'}</style>'
             .'<'.$tag.' hidden style="color:navy"><p>Stock</p></'.$tag.'><div>Next</div>';
         $expected = '<div style="'.$css.';color:navy"><p>Stock</p></div><div>Next</div>';
+        self::assertSame(Pdf::html($expected)->output(), Pdf::html($html)->output());
+    }
+
+    public function testFigureMovesTheQuotationAndItsCaptionTogether(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/quotation-print.html');
+        self::assertIsString($html);
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertCount(2, $pages);
+        self::assertSame(['Weather report', 'Friday'], array_column($pages[0], 'text'));
+        self::assertSame(['Clear at dawn.', 'Station log', 'North Station'], array_column($pages[1], 'text'));
+        self::assertSame([34, 10, 10], array_column($pages[1], 'leftPx'));
+        self::assertSame([24, 44, 64], array_column($pages[1], 'baselinePx'));
+        self::assertSame(['000080', '008000', '000000'], array_column($pages[1], 'color'));
+        self::assertSame([Font::Courier, Font::Courier, Font::CourierOblique], array_column($pages[1], 'font'));
+        $free = str_replace('break-inside: avoid', 'break-inside: auto', $html);
+        $split = iterator_to_array(TextLayout::pages(Flow::read($free, new Paper())));
+        self::assertSame(['Weather report', 'Friday', 'Clear at dawn.'], array_column($split[0], 'text'));
+        self::assertSame(['Station log', 'North Station'], array_column($split[1], 'text'));
+    }
+
+    public function testAddressInheritsWeightAndAllowsUprightText(): void
+    {
+        $html = '<style>body {font: bold 16px serif} address:last-child {font-style:inherit}</style>'
+            .'<address><p>North</p></address><address>South</address>';
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertSame([Font::TimesBoldItalic, Font::TimesBold], array_column($pages[0], 'font'));
+    }
+
+    public function testCitationIsOnlyUsedForSelectorMatching(): void
+    {
+        $html = '<style>blockquote[cite="Book?a=1&b=2"] {color:navy}</style>'
+            .'<figure><figcaption>Log</figcaption><blockquote CITE="Book?a=1&amp;b=2" lang="en" style="padding-left:4px">'
+            .'North</blockquote><blockquote cite="book?a=1&amp;b=2">South</blockquote></figure>';
+        $expected = '<p>Log</p><p lang="en" style="color:navy;padding-left:4px">North</p><p>South</p>';
         self::assertSame(Pdf::html($expected)->output(), Pdf::html($html)->output());
     }
 
@@ -122,6 +162,12 @@ final class SectionBlockTest extends TestCase
     #[TestWith(['<nav hidden><a href="home">Home</a></nav>'])]
     #[TestWith(['<style>@media screen {sectional {color:navy}}</style>'])]
     #[TestWith(['<style>head {display:block}</style>'])]
+    #[TestWith(['<figure cite="book">Text</figure>'])]
+    #[TestWith(['<figcaption hidden cite="book">Text</figcaption>'])]
+    #[TestWith(['<address href="contact">Text</address>'])]
+    #[TestWith(['<blockquote cite="a" CITE="b">Text</blockquote>'])]
+    #[TestWith(['<blockquote datetime="2026">Text</blockquote>'])]
+    #[TestWith(['<figure><img src="chart.png"></figure>'])]
     public function testUnknownTagsAndUnsupportedStylesStillFail(string $input): void
     {
         $this->expectException(InvalidArgumentException::class);

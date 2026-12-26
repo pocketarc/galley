@@ -484,7 +484,7 @@ final class Stylesheet
         $style = $this->styles[$element] ?? [];
         $style += match ($element->localName) {
             'strong', 'b' => ['font-weight' => [[], 'bolder']],
-            'em', 'i', 'cite', 'dfn', 'var' => ['font-style' => [[], 'italic']],
+            'em', 'i', 'cite', 'dfn', 'var', 'address' => ['font-style' => [[], 'italic']],
             'code', 'kbd', 'samp' => ['font-family' => [[], Font::Courier]],
             'mark' => ['color' => [[], Color::BLACK], 'background-color' => [[], 'ffff00']],
             'small' => ['font-size' => [[], FontSizeKeyword::Smaller]],
