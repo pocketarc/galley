@@ -299,7 +299,7 @@ final class PageBorderTest extends TestCase
     #[TestWith(['@page {border-bottom-width:1vi}'])]
     #[TestWith(['@page {border-left-width:5%}'])]
     #[TestWith(['@page {border-right-width:-1px}'])]
-    #[TestWith(['@page {border-color:transparent}'])]
+    #[TestWith(['@page {border-color:transparent red blue lime pink}'])]
     #[TestWith(['@page {background-clip:text}'])]
     #[TestWith(['@page {background-clip:content-box, border-box}'])]
     #[TestWith(['@page {display:none block}'])]

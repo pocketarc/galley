@@ -25,7 +25,7 @@ final class BorderColorTest extends PaginationTestCase
             'red' => 'ff0000', 'yellow' => 'ffff00', 'green' => '008000', 'blue' => '0000ff',
             'currentcolor' => 'currentcolor',
         ];
-        $accepted = $invalid = $transparent = 0;
+        $accepted = $invalid = 0;
         $edges = ['border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color'];
         $expected = [
             'border-color:currentcolor' => array_fill_keys($edges, 'currentcolor'),
@@ -42,6 +42,8 @@ final class BorderColorTest extends PaginationTestCase
             $expected[$prefix.'start-color:currentcolor'] = [$first => 'currentcolor'];
             $expected[$prefix.'start-color:rgb(2, 3, 4)'] = [$first => '020304'];
             $expected[$prefix.'end-color:#234'] = [$last => '223344'];
+            $expected[$prefix.'end-color:transparent'] = [$last => 'transparent'];
+            $expected[$prefix.'color:transparent rgb(2, 3, 4)'] = [$first => 'transparent', $last => '020304'];
             $expected[$prefix.'color:#234'] = [$first => '223344', $last => '223344'];
             $expected[$prefix.'color:rgb(2, 3, 4) rgb(2, 3, 4)'] = [$first => '020304', $last => '020304'];
         }
@@ -52,18 +54,14 @@ final class BorderColorTest extends PaginationTestCase
                     $css = 'border-color:'.$name;
                 } else {
                     $css = $name.':'.$value;
-                    if (str_ends_with($source, '-invalid.html') || str_contains($value, 'transparent')) {
+                    if (str_ends_with($source, '-invalid.html')) {
                         try {
                             Declarations::parse($css);
                             self::fail($css);
                         } catch (InvalidArgumentException $error) {
                             self::assertStringContainsString($css, $error->getMessage());
                         }
-                        if (str_ends_with($source, '-invalid.html')) {
-                            ++$invalid;
-                        } else {
-                            ++$transparent;
-                        }
+                        ++$invalid;
                         continue;
                     }
                     $expanded = $expected[strtolower($css)];
@@ -72,7 +70,7 @@ final class BorderColorTest extends PaginationTestCase
                 ++$accepted;
             }
         }
-        self::assertSame([21, 33, 4], [$accepted, $invalid, $transparent]);
+        self::assertSame([25, 33], [$accepted, $invalid]);
     }
 
     public function testThePageAndParagraphUseTheirOwnColorsOnEachSheet(): void
@@ -158,7 +156,7 @@ final class BorderColorTest extends PaginationTestCase
     #[TestWith(['@page {@top-left {border-right-color:red}}'])]
     #[TestWith(['p {border-color:#fff garbage}'])]
     #[TestWith(['p {border-color:blue rgba(0 0 0 / .5)}'])]
-    #[TestWith(['p {border-block-color:transparent}'])]
+    #[TestWith(['p {border-block-color:transparent transparent transparent}'])]
     #[TestWith(['p {border-inline-end-color:rgb(0 0 0)red}'])]
     #[TestWith(['html {border-bottom-color:blue}'])]
     #[TestWith(['span {border-bottom-color:red}'])]

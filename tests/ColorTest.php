@@ -157,7 +157,7 @@ final class ColorTest extends TestCase
             yield ['border: solid 2px '.$value];
         }
         yield ['color: transparent'];
-        yield ['border: solid 2px transparent'];
+        yield ['border: solid 2px transparent red'];
         yield ['background-color: none'];
         yield ['margin-top: 1px'];
         yield ['margin-bottom: 1em'];
