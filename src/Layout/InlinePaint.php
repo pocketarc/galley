@@ -13,22 +13,22 @@ final readonly class InlinePaint
         private int $rise = 0,
         private ?int $offset = null,
         private ?int $thickness = null,
-        private bool $double = false,
+        private string $style = 'solid',
     ) {}
 
     public function matches(?self $other): bool
     {
         return $other === $this || ($other !== null && $this->kind === $other->kind && $this->color === $other->color
-            && $this->size === $other->size && $this->rise === $other->rise && $this->double === $other->double
+            && $this->size === $other->size && $this->rise === $other->rise && $this->style === $other->style
             && $this->offset === $other->offset && $this->thickness === $other->thickness);
     }
 
     public function inBlock(int $size): self
     {
-        return new self($this->kind, $this->color, $size, 0, $this->offset, $this->thickness, $this->double);
+        return new self($this->kind, $this->color, $size, 0, $this->offset, $this->thickness, $this->style);
     }
 
-    public function rectangles(int|float $left, int|float $width, int|float $baseline): array
+    public function shapes(int|float $left, int|float $width, int|float $baseline): array
     {
         // All 12 built-in font faces specify an underline thickness of 50 units per 1,000-unit em.
         $height = $this->kind === 'background' ? $this->size : ($this->thickness ?? $this->size / 20);
@@ -40,8 +40,10 @@ final readonly class InlinePaint
         };
 
         $top = $baseline - $this->rise + $offset;
-        if (!$this->double) {
-            return [new Rectangle($this->color, $left, $top, $width, $height)];
+        if ($this->style !== 'double') {
+            $bounds = new Rectangle($this->color, $left, $top, $width, $height);
+
+            return [$this->style === 'solid' ? $bounds : new PatternedLine($bounds, $this->style)];
         }
 
         $top -= match ($this->kind) {

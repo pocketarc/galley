@@ -1,0 +1,13 @@
+{
+  "text-decoration-style-valid.html": [
+    "solid",
+    "double",
+    "dotted",
+    "dashed",
+    "wavy"
+  ],
+  "text-decoration-style-invalid.html": [
+    "groove",
+    "solid wavy"
+  ]
+}

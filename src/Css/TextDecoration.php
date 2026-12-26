@@ -54,7 +54,7 @@ final readonly class TextDecoration
                 $properties[$property] = $part === 'none' ? [] : array_keys($lines);
             } else {
                 [$property, $parsed] = match ($part) {
-                    'solid', 'double' => ['text-decoration-style', $part],
+                    'solid', 'double', 'dashed', 'dotted' => ['text-decoration-style', $part],
                     'auto', 'from-font' => ['text-decoration-thickness', $part],
                     default => self::colorOrThickness($part),
                 };
@@ -142,7 +142,7 @@ final readonly class TextDecoration
                 $top = is_array($offset) ? $offset[1] * $offset[0]->resolve(percentOf: $size) : $offset;
             }
             $active[] = new InlinePaint($line, Color::resolve($color, $style['color']), $size, $rise ?? 0,
-                $top, is_int($width) ? max(1, $width) : null, $lineStyle === 'double');
+                $top, is_int($width) ? max(1, $width) : null, $lineStyle);
         }
 
         return new self($lines, $color, $lineStyle, $thickness, $offset, $active);

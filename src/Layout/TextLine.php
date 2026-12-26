@@ -81,8 +81,8 @@ final readonly class TextLine
                 $continues = ($active[$depth]->kind ?? null) === $decoration->kind;
                 $width = $x - $start - ($continues ? 0 : $this->letterSpacingPx);
                 if ($width > 0) {
-                    foreach ($decoration->rectangles($start, $width, $this->baselinePx) as $rectangle) {
-                        $layers[$depth][] = [$decoration->kind, $rectangle];
+                    foreach ($decoration->shapes($start, $width, $this->baselinePx) as $shape) {
+                        $layers[$depth][] = [$decoration->kind, $shape];
                     }
                 }
                 unset($starts[$depth]);
@@ -95,8 +95,8 @@ final readonly class TextLine
         ksort($layers);
         $lines = [];
         foreach ($layers as $layer) {
-            foreach ($layer as [$kind, $rectangle]) {
-                $lines[$kind][] = $rectangle;
+            foreach ($layer as [$kind, $shape]) {
+                $lines[$kind][] = $shape;
             }
         }
 
