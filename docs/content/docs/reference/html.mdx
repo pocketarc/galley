@@ -199,6 +199,7 @@ sources:
   - tests/OrderedListTest.php
   - tests/BulletedListTest.php
   - tests/ListMarkerTest.php
+  - tests/ListCounterStyleTest.php
   - tests/SectionBlockTest.php
   - tests/StructuralSelectorTest.php
   - tests/TextAlignTest.php
@@ -661,9 +662,39 @@ Use [`<ul>`](https://html.spec.whatwg.org/multipage/grouping-content.html#the-ul
 
 Each enclosing `<ol>`, `<ul>` or `<menu>` adds one level, even if the outer list hides its markers. Every level adds 40 pixels of left padding by default. The list has no vertical margins.
 
-Use `list-style-type` on a list or an individual item. All three list elements accept the shapes above, `none` and the [numbering styles](#ordered-lists). On `<ul>` and `<li>`, the HTML `type` attribute also accepts `disc`, `circle`, `square` and `none` in any combination of uppercase and lowercase letters. A CSS rule on the same element takes precedence.
+Use `list-style-type` on a list or an individual item. All three list elements accept the shapes above, `none`, [numbering styles](#ordered-lists) and [custom labels](#custom-list-labels). On `<ul>` and `<li>`, the HTML `type` attribute also accepts `disc`, `circle`, `square` and `none` in any combination of uppercase and lowercase letters. A CSS rule on the same element takes precedence.
 
 By default, a bullet uses the item's text color and font size. At 16 pixels, the bullet is 6 pixels across. Its center sits 12 pixels to the left of the item's border and 5 pixels above the first baseline. These distances scale with the font size. The PDF draws each [bullet as a shape](https://www.w3.org/TR/css-counter-styles-3/#simple-symbolic). Copying the text omits the shape. The `list-item` counter still advances, so `li::before { content: counter(list-item) }` can show the number alongside the bullet.
+
+### Custom list labels
+
+Set [`list-style-type`](https://www.w3.org/TR/css-lists-3/#list-style-type-property) on `ol`, `ul`, `menu` or `li`. The following values work alongside the built-in [numbers](#ordered-lists) and [bullets](#bulleted-lists).
+
+| Value | First three labels | Spacing |
+| --- | --- | --- |
+| `"[ ] "` | `[ ]`, `[ ]`, `[ ]` | A quoted string prints exactly as written. Include any gap inside the quotes. |
+| [`symbols(cyclic "+" "-")`](#inline-counter-styles) | `+`, `-`, `+` | Galley adds one space after each symbol. |
+| [Named counter style](#named-counter-styles) | `(A)`, `(B)`, `(03)` for `Step` below | The style supplies the prefix and suffix. The default suffix is a period and a space. |
+
+```html
+<style>
+  @counter-style Step {
+    system: extends upper-alpha;
+    prefix: "(";
+    suffix: ") ";
+    range: 1 2;
+    fallback: decimal-leading-zero;
+  }
+  ol { list-style-type: Step }
+</style>
+<ol>
+  <li>Pack</li>
+  <li>Seal</li>
+  <li>Send</li>
+</ol>
+```
+
+The third item falls outside the range of `Step`. The fallback supplies `03` and `Step` supplies both parentheses and the space. An explicit [`::marker`](#list-markers) with `content: counter(list-item, Step)` would print `03` alone.
 
 ### List markers
 
@@ -2637,7 +2668,7 @@ The left headers read `Front`, `Back`, `Front` and `Back` on sheets 1 through 4.
 | [`negative`](https://www.w3.org/TR/css-counter-styles-3/#counter-style-negative) | One or two symbols | The first goes before a negative number and the second goes after it. The default is a single `"-"`. Applies to `numeric` and negative values admitted by an explicit range on `alphabetic`, `symbolic` or `additive`. Extended styles follow their base system. |
 | [`range`](https://www.w3.org/TR/css-counter-styles-3/#counter-style-range) | `auto` (default) or one or more pairs of bounds separated by commas | Each pair includes both endpoints. Use `infinite` for an open end. |
 | [`fallback`](https://www.w3.org/TR/css-counter-styles-3/#counter-style-fallback) | One counter style name | Selects the next style to try. Defaults to `decimal`. |
-| `prefix`, `suffix` | A single string or identifier each | These apply to list markers. Both counter functions omit them. Put surrounding text directly in `content`. |
+| `prefix`, `suffix` | A single string or identifier each | For [list labels](#custom-list-labels), the prefix defaults to `""` and the suffix to `". "`. Both go outside any negative signs. `counter()` and `counters()` omit them. |
 
 Use a quoted string or an identifier for each symbol. The following style prints `001` for 1 and `(2)` for −2.
 
@@ -2658,7 +2689,7 @@ Custom names follow the [counter name rules](#custom-page-counters) and keep the
 
 ### Extending a counter style
 
-Set [`system: extends`](https://www.w3.org/TR/css-counter-styles-3/#extends-system) followed by the name of a built-in or custom style. The new style uses the base style's numbering system, symbols and starting value. You can replace its `pad`, `negative`, `range` and `fallback` descriptors individually. Omit both `symbols` and `additive-symbols` from the new rule.
+Set [`system: extends`](https://www.w3.org/TR/css-counter-styles-3/#extends-system) followed by the name of a built-in or custom style. The new style uses the base style's numbering system, symbols and starting value. You can replace its `pad`, `negative`, `prefix`, `suffix`, `range` and `fallback` descriptors individually. Omit both `symbols` and `additive-symbols` from the new rule.
 
 ```css
 @counter-style Intro {

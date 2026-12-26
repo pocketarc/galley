@@ -30,9 +30,7 @@ final readonly class CounterReference
             || ($plural && !isset($strings[$separator]))) {
             return null;
         }
-        $name = $token[4] ?? 'decimal';
-        $named = $styles[CounterStyle::key($name)] ?? null;
-        $style = $named?->withFallbacks($styles) ?? CounterStyle::parse($name) ?? CounterSymbols::parse($name, $strings);
+        $style = CounterStyle::resolve($token[4] ?? 'decimal', $styles, $strings);
         if ($style === null) {
             return null;
         }

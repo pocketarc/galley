@@ -44,6 +44,13 @@ enum CounterStyle: string
         };
     }
 
+    public static function resolve(string $name, array $styles, array $strings = []): self|CounterSymbols|null
+    {
+        $named = $styles[self::key($name)] ?? null;
+
+        return $named?->withFallbacks($styles) ?? self::parse($name) ?? CounterSymbols::parse($name, $strings);
+    }
+
     public static function parse(string $name): ?self
     {
         $name = strtolower($name);

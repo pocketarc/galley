@@ -62,7 +62,7 @@ final class Declarations
     ): array {
         $declarations = [];
         foreach (self::split($css) as $declaration => [$name, $value, $important]) {
-            if (!in_array($name, ['page', 'content', 'string-set', 'bookmark-label'], true) && !str_starts_with($name, 'counter-')) {
+            if (!in_array($name, ['page', 'content', 'string-set', 'bookmark-label', 'list-style-type'], true) && !str_starts_with($name, 'counter-')) {
                 $value = strtolower($value);
             }
             $defaults = self::textDefaults($name, $value, $page);
@@ -71,7 +71,9 @@ final class Declarations
             } elseif (in_array($name, ['counter-reset', 'counter-increment', 'counter-set'], true)) {
                 $properties = [$name => self::counters($value, $name, $page)];
             } elseif (!$page && $name === 'list-style-type') {
-                $style = ListSymbol::tryFrom($value) ?? CounterStyle::parse($value);
+                $style = preg_match('/\A\x1f(\d+)\x1f\z/', $value, $token)
+                    ? ($strings[$token[1]] ?? null)
+                    : (ListSymbol::tryFrom(strtolower($value)) ?? CounterStyle::resolve($value, $styles, $strings));
                 $properties = $style === null ? [] : [$name => $style];
             } elseif (!$page && $name === 'quotes') {
                 $properties = match ($value) {
@@ -374,6 +376,7 @@ final class Declarations
         $negative = null;
         $ranges = null;
         $fallback = null;
+        $affixes = [];
         foreach (self::split($css) as [$descriptor, $value, $important]) {
             if ($important) {
                 throw new InvalidArgumentException($error);
@@ -422,10 +425,11 @@ final class Declarations
                 }
                 $negative = [$parts[0], $parts[1] ?? ''];
             } elseif ($descriptor === 'prefix' || $descriptor === 'suffix') {
-                // counter() and counters() omit the prefix and suffix used for list markers.
-                if (count(CounterSymbols::parseSymbols($value, $strings) ?? []) !== 1) {
+                $parts = CounterSymbols::parseSymbols($value, $strings);
+                if (count($parts ?? []) !== 1) {
                     throw new InvalidArgumentException($error);
                 }
+                $affixes[$descriptor] = $parts[0];
             } else {
                 throw new InvalidArgumentException($error);
             }
@@ -436,11 +440,11 @@ final class Declarations
                 throw new InvalidArgumentException($error);
             }
 
-            return new CounterExtension($base, $pad, $negative, $ranges, $fallback);
+            return new CounterExtension($base, $pad, $negative, $ranges, $fallback, $affixes);
         }
 
         return CounterSymbols::create($system, $system === 'additive' ? $additiveSymbols : $symbols, $first,
-            $pad ?? [0, ''], $negative ?? ['-', ''], $ranges ?? [], $fallback ?? 'decimal')
+            $pad ?? [0, ''], $negative ?? ['-', ''], $ranges ?? [], $fallback ?? 'decimal', $affixes)
             ?? throw new InvalidArgumentException($error);
     }
 

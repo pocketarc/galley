@@ -54,6 +54,8 @@ sources:
   - proof/fixtures/bulleted-list-ref.html
   - proof/fixtures/list-markers-print.html
   - proof/fixtures/list-markers-ref.html
+  - proof/fixtures/list-counter-styles-print.html
+  - proof/fixtures/list-counter-styles-ref.html
   - proof/fixtures/double-decoration-print.html
   - proof/fixtures/double-decoration-ref.html
   - proof/fixtures/double-outline-print.html
@@ -846,6 +848,7 @@ sources:
   - tests/OrderedListTest.php
   - tests/BulletedListTest.php
   - tests/ListMarkerTest.php
+  - tests/ListCounterStyleTest.php
   - tests/SectionBlockTest.php
   - tests/StructuralSelectorTest.php
   - tests/TextAlignTest.php
@@ -1617,6 +1620,14 @@ A hidden rule still counts for the `hr + hr` selector. The next visible rule get
 
 `HorizontalRuleTest.php` checks the [WPT reference styles](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/html/rendering/non-replaced-elements/the-hr-element-0/hr.html) for block display, color, border widths and horizontal margins. The WPT reference uses inset borders and vertical margins of half an em. Galley uses solid borders and zero vertical margins.
 
+## Why a fallback number keeps its parentheses
+
+In `list-counter-styles-print.html`, the [numbering style](/reference/html/#custom-list-labels) covers only the first two items. It gives them the labels `(A)` and `(B)`. The fallback supplies the digits `03` for the third item. The original style still supplies the parentheses and the space, so the label starts one character farther left.
+
+On the next sheet, `symbols()` adds a space after each sign. The last label, `[ ]`, gets its trailing space from a quoted string. The reference uses plain paragraphs with enough left padding to put every item at the same horizontal position. An extra period or a missing space would shift the marker by 12 pixels in Courier at this size.
+
+`ListCounterStyleTest.php` also compares the complete labels with WPT references for inherited styles, ranges, fallbacks and cycles. That check includes the spaces at the ends of labels.
+
 ## How the nested labels keep their alignment
 
 In `list-markers-print.html`, the outer list starts at 3. The first nested item has the [custom marker](/reference/html/#list-markers) `3.1)`. The next sheet starts with `3.2)`. The last item returns to the outer list and gets its label `OK` from an attribute. All four markers use bold type. Only the last one changes from navy to green.
@@ -1771,7 +1782,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 243 comparisons. In 106 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, five [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 244 comparisons. In 106 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, five [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Eleven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other six check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors), [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

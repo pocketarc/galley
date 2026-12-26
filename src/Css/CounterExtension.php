@@ -12,6 +12,7 @@ final readonly class CounterExtension
         public ?array $negative,
         public ?array $ranges,
         public ?string $fallback,
+        public array $affixes,
     ) {}
 
     public static function resolve(array $styles): array

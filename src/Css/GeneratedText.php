@@ -123,6 +123,13 @@ final readonly class GeneratedText
         return new self($parts);
     }
 
+    public static function checkLength(int $bytes): void
+    {
+        if ($bytes > 65535) {
+            throw new InvalidArgumentException('Generated text cannot exceed 65,535 bytes per pseudo-element.');
+        }
+    }
+
     public function expand(
         Element $element, ElementCounters $counters, array $rules, int $depth, array $quotes, int &$quoteDepth,
     ): ?string {
@@ -146,9 +153,7 @@ final readonly class GeneratedText
                 default => [$part],
             };
             foreach ($fragments as $fragment) {
-                if (strlen($text) + strlen($fragment) > 65535) {
-                    throw new InvalidArgumentException('Generated text cannot exceed 65,535 bytes per pseudo-element.');
-                }
+                self::checkLength(strlen($text) + strlen($fragment));
                 $text .= $fragment;
             }
         }

@@ -7,14 +7,16 @@ namespace PocketArc\Galley\Html;
 use Dom\Element;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\CounterStyle;
+use PocketArc\Galley\Css\CounterSymbols;
 use PocketArc\Galley\Css\ListSymbol;
 
 final class ListHints
 {
     private const array LISTS = ['ol', 'ul', 'menu'];
 
-    public static function forElement(Element $element, CounterStyle|ListSymbol $parent): array
-    {
+    public static function forElement(
+        Element $element, CounterStyle|CounterSymbols|ListSymbol|string $parent, array $styles,
+    ): array {
         $item = $element->localName === 'li';
         if ($item && !in_array($element->parentElement?->localName, self::LISTS, true)) {
             throw new InvalidArgumentException('Put each <li> directly inside an <ol>, <ul> or <menu>.');
@@ -28,10 +30,10 @@ final class ListHints
         }
         $style = match ($type) {
             '1' => CounterStyle::Decimal,
-            'a' => CounterStyle::LowerAlpha,
-            'A' => CounterStyle::UpperAlpha,
-            'i' => CounterStyle::LowerRoman,
-            'I' => CounterStyle::UpperRoman,
+            'a' => CounterStyle::resolve('lower-alpha', $styles),
+            'A' => CounterStyle::resolve('upper-alpha', $styles),
+            'i' => CounterStyle::resolve('lower-roman', $styles),
+            'I' => CounterStyle::resolve('upper-roman', $styles),
             default => $item ? (ListSymbol::tryFrom(strtolower($type)) ?? $parent) : CounterStyle::Decimal,
         };
         $hints = ['list-style-type' => [[], $style]];

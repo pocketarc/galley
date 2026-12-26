@@ -1,0 +1,27 @@
+<!doctype html>
+<link rel="match" href="list-counter-styles-ref.html">
+<style>
+  @page { size: 320px 92px; margin: 10px; }
+  body { font: 20px/24px Courier; }
+  @counter-style Step {
+    system: extends upper-alpha;
+    range: 1 2;
+    fallback: decimal-leading-zero;
+    prefix: "(";
+    suffix: ") ";
+  }
+  ol, ul { padding-left: 96px; }
+  ol { list-style-type: Step; }
+  ul { list-style-type: symbols(cyclic "+" "-"); }
+  ul li:last-child { list-style-type: "[ ] "; }
+</style>
+<ol>
+  <li>Pack</li>
+  <li>Seal</li>
+  <li>Send</li>
+</ol>
+<ul>
+  <li>Add</li>
+  <li>Remove</li>
+  <li>Check</li>
+</ul>

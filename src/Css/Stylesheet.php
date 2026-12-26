@@ -93,7 +93,7 @@ final class Stylesheet
         foreach ($document->querySelectorAll('ol, ul, menu, li') as $element) {
             $properties = $this->styles[$element] ?? [];
             $parent = $this->styles[$element->parentElement]['list-style-type'][1] ?? CounterStyle::Decimal;
-            $properties += ListHints::forElement($element, $parent);
+            $properties += ListHints::forElement($element, $parent, $this->counterStyles);
             $this->styles[$element] = $properties;
             $this->hasAutomaticStart = $this->hasAutomaticStart
                 || array_any($properties['counter-reset'][1] ?? [], static fn (array $reset) => $reset[1] === null);
@@ -713,28 +713,32 @@ final class Stylesheet
     }
 
     private function markerContent(
-        Element $element, array $rules, CounterStyle|ListSymbol $style, ElementCounters $counters, int $depth, array $quotes,
+        Element $element, array $rules, CounterStyle|CounterSymbols|ListSymbol|string $style,
+        ElementCounters $counters, int $depth, array $quotes,
     ): string|ListSymbol|null {
         $content = isset($rules['content']) ? $rules['content'][1] : 'normal';
         if ($content === null) {
             return null;
         }
-        if ($content instanceof GeneratedText) {
-            $text = $content->expand($element, $counters, $rules, $depth, $rules['quotes'][1] ?? $quotes, $this->quoteDepth);
-            if ($text !== null) {
-                if (preg_match('/[^\x20-\x7e]/', $text)) {
-                    throw new InvalidArgumentException('Keep the list marker on one line and use only printable ASCII characters.');
-                }
-
-                return $text;
+        $text = $content instanceof GeneratedText
+            ? $content->expand($element, $counters, $rules, $depth, $rules['quotes'][1] ?? $quotes, $this->quoteDepth)
+            : null;
+        if ($text === null) {
+            if ($style instanceof ListSymbol) {
+                return $style === ListSymbol::None ? null : $style;
             }
+            $text = match (true) {
+                is_string($style) => $style,
+                $style instanceof CounterSymbols => $style->marker($counters->listNumber()),
+                default => $style->format($counters->listNumber()).'. ',
+            };
+            GeneratedText::checkLength(strlen($text));
+        }
+        if (preg_match('/[^\x20-\x7e]/', $text)) {
+            throw new InvalidArgumentException('Keep the list marker on one line and use only printable ASCII characters.');
         }
 
-        return match (true) {
-            $style === ListSymbol::None => null,
-            $style instanceof ListSymbol => $style,
-            default => $style->format($counters->listNumber()).'. ',
-        };
+        return $text;
     }
 
     private function generateSide(
