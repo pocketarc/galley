@@ -271,7 +271,8 @@ final class Stylesheet
             return true;
         }
 
-        return in_array($property, ['size', 'width', 'height', 'min-width', 'max-width', 'min-height', 'max-height'], true)
+        return in_array($property, ['size', 'box-sizing', 'width', 'height', 'min-width', 'max-width',
+            'min-height', 'max-height'], true)
             || str_starts_with($property, 'margin-') || str_starts_with($property, 'padding-');
     }
 
@@ -498,10 +499,10 @@ final class Stylesheet
         $paddingBottom = $this->pixels($font, $page['padding-bottom'] ?? null, $height) ?? $defaults->paddingBottomPx;
         $paddingLeft = $this->pixels($font, $page['padding-left'] ?? null, $width) ?? $defaults->paddingLeftPx;
         [$borderTop, $borderRight, $borderBottom, $borderLeft] = $this->pageBorderWidths($page, $font);
-        $width = $this->sheetLength($font, $page, 'width', $width,
-            $left + $borderLeft + $paddingLeft + $paddingRight + $borderRight + $right);
-        $height = $this->sheetLength($font, $page, 'height', $height,
-            $top + $borderTop + $paddingTop + $paddingBottom + $borderBottom + $bottom);
+        $width = $this->sheetLength($font, $page, 'width', $width, $left + $right,
+            $borderLeft + $paddingLeft + $paddingRight + $borderRight);
+        $height = $this->sheetLength($font, $page, 'height', $height, $top + $bottom,
+            $borderTop + $paddingTop + $paddingBottom + $borderBottom);
 
         return new Paper($width, $height, 0, $top, $right, $bottom, $left,
             paddingTopPx: $paddingTop, paddingRightPx: $paddingRight,
@@ -510,17 +511,19 @@ final class Stylesheet
             orientation: $orientation);
     }
 
-    private function sheetLength(ComputedFont $font, array $page, string $axis, int $size, int $insets): int
-    {
+    private function sheetLength(
+        ComputedFont $font, array $page, string $axis, int $size, int $margins, int $paddingAndBorders,
+    ): int {
         // Percentage margins remain relative to the original sheet size when a size limit applies.
-        $content = $this->pixels($font, $page[$axis] ?? null, $size) ?? $size - $insets;
+        $outside = $margins + (($page['box-sizing'] ?? 'content-box') === 'border-box' ? 0 : $paddingAndBorders);
+        $length = $this->pixels($font, $page[$axis] ?? null, $size) ?? $size - $outside;
         $maximum = $this->pixels($font, $page['max-'.$axis] ?? null, $size);
         $minimum = $this->pixels($font, $page['min-'.$axis] ?? null, $size);
         if ($maximum !== null) {
-            $content = min($content, $maximum);
+            $length = min($length, $maximum);
         }
 
-        return $insets + ($minimum === null ? $content : max($content, $minimum));
+        return $outside + ($minimum === null ? $length : max($length, $minimum));
     }
 
     public function pageName(Element $element): ?string

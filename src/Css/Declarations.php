@@ -187,6 +187,9 @@ final class Declarations
 
     private static function page(string $name, string $value): array
     {
+        if ($name === 'box-sizing') {
+            return self::element($name, $value);
+        }
         if ($name === 'outline-offset') {
             $offset = self::signedLength($value === 'initial' || $value === 'unset' ? '0' : $value, viewport: false);
 

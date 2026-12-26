@@ -1,0 +1,24 @@
+<!doctype html>
+<link rel="match" href="page-box-sizing-ref.html">
+<style>
+  @page {
+    size: 320px 200px;
+    box-sizing: border-box;
+    margin: 32px 20px;
+    border: 2px solid navy;
+    padding: 6px 10px;
+    width: 75%;
+    max-inline-size: 200px;
+    height: 60px;
+    min-block-size: 64px;
+    font: 20px/24px Courier;
+    @top-right { content: "P" counter(page); }
+  }
+  @page :first {
+    width: 200px;
+    height: auto;
+    max-height: 64px;
+  }
+  body { font: 20px/24px Courier; background: #fc9; }
+</style>
+<p>North<br>East<br>South<br>West</p>

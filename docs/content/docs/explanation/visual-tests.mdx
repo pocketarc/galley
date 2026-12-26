@@ -134,6 +134,8 @@ sources:
   - proof/fixtures/media-features-ref.html
   - proof/fixtures/media-ranges-print.html
   - proof/fixtures/media-ranges-ref.html
+  - proof/fixtures/page-box-sizing-print.html
+  - proof/fixtures/page-box-sizing-ref.html
   - proof/fixtures/page-count-print.html
   - proof/fixtures/page-fonts-print.html
   - proof/fixtures/page-fonts-ref.html
@@ -671,6 +673,7 @@ sources:
   - tests/NonbreakingSpaceTest.php
   - tests/PageBackgroundTest.php
   - tests/PageBorderTest.php
+  - tests/PageBoxSizingTest.php
   - tests/PageBreakAliasTest.php
   - tests/PageFontTest.php
   - tests/PageFontSizeTest.php
@@ -1131,7 +1134,7 @@ The first paragraph has a fixed height of 35 pixels. The second has a minimum he
 
 The reference uses the default `content-box` and sets the content widths to 120 and 270 pixels. It also sets the content heights to 25 and 45 pixels. A mistake in how Galley subtracts the borders or padding in the test would change the result even if the text still fit on one line.
 
-Separately, `BoxSizingTest.php` checks the text positions, borders and yellow background. It also takes two valid keywords and seven invalid values from the [Web Platform Tests for CSS sizing](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-sizing/parsing) and checks how Galley parses them on ordinary elements and in page margin boxes.
+Separately, `BoxSizingTest.php` checks the text positions, borders and yellow background. It also takes two valid keywords and seven invalid values from the [Web Platform Tests for CSS sizing](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-sizing/parsing) and checks how Galley parses them on ordinary elements, in `@page` and in page margin boxes.
 
 ## Why the cover fits seven letters
 
@@ -1202,6 +1205,14 @@ The reference uses two paragraphs with fixed left margins and forces the page br
 In `logical-page-print.html`, the [page margins](/reference/html/#page-size-and-margins) swap from 20 pixels on the left and 40 on the right to 40 on the left and 20 on the right. Both sheets have 180 pixels between the corners. The header, body and footer keep their widths and move 20 pixels to the right on the second sheet.
 
 The header asks for 80% of the row, or 144 pixels. [`max-inline-size`](/reference/html/#logical-sizes-margins-and-padding) limits it to 120, including 8 pixels of padding on each side. The reference sets a 104-pixel content width directly. Its physical margins and borders also put the body text and page number at the same coordinates. `LogicalPageTest.php` checks those positions independently.
+
+## How two different size rules give the same page frame
+
+In `page-box-sizing-print.html`, the first sheet sets a width of 200 pixels and limits its automatic height to 64 pixels. The second asks for 75% of 320 pixels, or 240 pixels, and a height of 60 pixels. Its maximum width of 200 pixels and minimum height of 64 pixels bring both dimensions in line with the first sheet.
+
+With [`border-box`](/reference/html/#page-box-sizing), the 2-pixel navy border and the padding take 12 pixels on each side and 8 pixels at the top and bottom. That leaves 176 by 48 pixels for two lines of text. Counting the edges twice would move the right border and the page label.
+
+The reference sets a sheet size of 240 by 128 pixels and forces a break after East. `PageBoxSizingTest.php` checks the frame, both lines of text and the page label on each sheet.
 
 ## Why the first sheet holds one more line
 
@@ -1421,7 +1432,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 209 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 210 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Eleven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other six check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors), [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
