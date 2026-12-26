@@ -22,6 +22,15 @@ final class MarginLayout
 
     public function lines(Paper $paper, array $boxes, int $page, int $pages): Generator
     {
+        foreach ($this->items($paper, $boxes, $page, $pages) as $item) {
+            if ($item instanceof TextLine) {
+                yield $item;
+            }
+        }
+    }
+
+    public function items(Paper $paper, array $boxes, int $page, int $pages): Generator
+    {
         $rows = [
             'top' => [0, $paper->marginTopPx],
             'bottom' => [$paper->heightPx - $paper->marginBottomPx, $paper->marginBottomPx],
@@ -48,8 +57,9 @@ final class MarginLayout
             [$edge, $position] = explode('-', $name);
             $column = str_ends_with($name, '-corner') ? $position : $edge;
             $width = $columns[$column][1] ?? $rowWidth;
-            $advances[$name] = $breaker->advanceIfFits($text, $width * 1000)
+            $advance = $breaker->advanceIfFits($text, $width * 1000)
                 ?? throw new InvalidArgumentException(self::WIDTH_ERROR);
+            $advances[$name] = max(0, $advance);
             if ($text !== '') {
                 $lines[$name] = new TextLine($text, 0, $breaker->baseline, $size,
                     color: $run->color, wordSpacingPx: str_contains($text, ' ') ? $word : 0,
@@ -65,8 +75,8 @@ final class MarginLayout
                 $horizontal[$name] = $column;
                 $vertical[$name] = $row;
             }
-            $widths = self::sizes($advances[$edge.'-left'] ?? 0, $advances[$edge.'-center'] ?? null,
-                $advances[$edge.'-right'] ?? 0, $rowWidth, $rowWidth * 1000, self::WIDTH_ERROR);
+            $widths = self::sizes($advances[$edge.'-left'] ?? null, $advances[$edge.'-center'] ?? null,
+                $advances[$edge.'-right'] ?? null, $rowWidth, $rowWidth * 1000, self::WIDTH_ERROR);
             $left = $paper->marginLeftPx;
             foreach (['left', 'center', 'right'] as $index => $position) {
                 $name = $edge.'-'.$position;
@@ -76,8 +86,8 @@ final class MarginLayout
             }
         }
         foreach ($columns as $side => $column) {
-            $sizes = self::sizes($heights[$side.'-top'] ?? 0, $heights[$side.'-middle'] ?? null,
-                $heights[$side.'-bottom'] ?? 0, $columnHeight, $columnHeight, self::HEIGHT_ERROR);
+            $sizes = self::sizes($heights[$side.'-top'] ?? null, $heights[$side.'-middle'] ?? null,
+                $heights[$side.'-bottom'] ?? null, $columnHeight, $columnHeight, self::HEIGHT_ERROR);
             $top = $paper->marginTopPx;
             foreach (['top', 'middle', 'bottom'] as $index => $position) {
                 $name = $side.'-'.$position;
@@ -87,10 +97,16 @@ final class MarginLayout
             }
         }
 
-        foreach ($lines as $name => $line) {
-            $box = $boxes[$name];
+        foreach ($boxes as $name => $box) {
             [$left, $width] = $horizontal[$name];
             [$top, $height] = $vertical[$name];
+            if (isset($box['background-color']) && $width > 0 && $height > 0) {
+                yield new Rectangle($box['background-color'], $left, $top, $width, $height);
+            }
+            if (!isset($lines[$name])) {
+                continue;
+            }
+            $line = $lines[$name];
             $spare = $height - $heights[$name];
             if ($spare < 0) {
                 throw new InvalidArgumentException(self::HEIGHT_ERROR);
@@ -111,24 +127,32 @@ final class MarginLayout
         }
     }
 
-    private static function sizes(int $first, ?int $middle, int $last, int $available, int $limit, string $error): array
+    private static function sizes(?int $first, ?int $middle, ?int $last, int $available, int $limit, string $error): array
     {
         // An empty label still requires a centered middle box.
-        $total = $middle === null ? $first + $last : 2 * max($first, $last) + $middle;
+        $total = $middle === null ? ($first ?? 0) + ($last ?? 0) : 2 * max($first ?? 0, $last ?? 0) + $middle;
         if ($total > $limit) {
             throw new InvalidArgumentException($error);
         }
-        if ($total === 0) {
-            return [0, 0, 0];
-        }
-        if ($middle !== null) {
-            $center = $available * ($middle / $total);
-            $side = ($available - $center) / 2;
+        if ($middle === null) {
+            $start = match (true) {
+                $first === null => 0,
+                $last === null => $available,
+                $total === 0 => $available / 2,
+                default => $available * $first / $total,
+            };
 
-            return [$side, $center, $side];
+            return [$start, 0, $available - $start];
         }
-        $start = $available * ($first / $total);
 
-        return [$start, 0, $available - $start];
+        // In WPT dimensions-010, each position occupies one third of the available space when all three labels are empty.
+        $center = match (true) {
+            $first === null && $last === null => $available,
+            $total === 0 => $available / 3,
+            default => $available * $middle / $total,
+        };
+        $side = ($available - $center) / 2;
+
+        return [$side, $center, $side];
     }
 }

@@ -28,6 +28,7 @@ final class Declarations
         'font-style', 'font-weight', 'font-size', 'line-height', 'font-family',
     ];
 
+    private const array BACKGROUND_PROPERTIES = ['background', 'background-color', 'background-clip'];
     private const array BACKGROUND_BOXES = ['border-box', 'padding-box', 'content-box'];
 
     private const array PAPER_SIZES = [
@@ -86,22 +87,11 @@ final class Declarations
                 $properties = self::bookmarkLabel($value, $strings);
             } elseif ($name === 'border' || str_starts_with($name, 'border-')) {
                 $properties = self::borderOrOutline($name, $value, viewport: !$page);
-            } elseif ($name === 'background') {
-                $properties = self::background($value);
-            } elseif ($name === 'background-clip') {
-                $box = $value === 'initial' || $value === 'unset' ? 'border-box' : $value;
-                $properties = in_array($box, self::BACKGROUND_BOXES, true) ? [$name => $box] : [];
-            } elseif ($name === 'color' || $name === 'background-color') {
-                if ($name === 'background-color' && in_array($value, ['initial', 'unset'], true)) {
-                    $properties = [$name => null];
-                } else {
-                    $color = $name === 'color' ? Color::parse($value) : Color::parsePaint($value);
-                    $properties = match ($color) {
-                        null => [],
-                        Color::TRANSPARENT => [$name => null],
-                        default => [$name => $color],
-                    };
-                }
+            } elseif ($name === 'color') {
+                $color = Color::parse($value);
+                $properties = $color === null ? [] : [$name => $color];
+            } elseif (in_array($name, self::BACKGROUND_PROPERTIES, true)) {
+                $properties = self::background($name, $value);
             } else {
                 $properties = $page ? self::page($name, $value) : self::element($name, $value);
             }
@@ -274,6 +264,8 @@ final class Declarations
                 $properties = $defaults;
             } elseif (self::isFont($name)) {
                 $properties = self::fontDeclarations($name, strtolower($value), $strings);
+            } elseif (in_array($name, self::BACKGROUND_PROPERTIES, true)) {
+                $properties = self::background($name, strtolower($value));
             } elseif ($name === 'content') {
                 $properties = [$name => MarginContent::parse($value, $strings)];
             } else {
@@ -646,11 +638,19 @@ final class Declarations
         return !$parts || count($parts) > $limit ? [] : $parts;
     }
 
-    private static function background(string $value): array
+    private static function background(string $name, string $value): array
     {
         $defaults = ['background-color' => null, 'background-clip' => 'border-box'];
         if ($value === 'initial' || $value === 'unset') {
-            return $defaults;
+            return $name === 'background' ? $defaults : [$name => $defaults[$name]];
+        }
+        if ($name === 'background-clip') {
+            return in_array($value, self::BACKGROUND_BOXES, true) ? [$name => $value] : [];
+        }
+        if ($name === 'background-color') {
+            $color = Color::parsePaint($value);
+
+            return $color === null ? [] : [$name => $color === Color::TRANSPARENT ? null : $color];
         }
 
         $parts = self::paintParts($value, 4);

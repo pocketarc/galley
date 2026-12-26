@@ -317,6 +317,8 @@ To center a page number such as "Page 2 of 5" in the bottom margin, use `@page {
 
 Each page has 16 margin boxes for single-line labels. Use `@page { @right-middle { content: counter(page) } }` to center the page number in the right margin. Use `@bottom-right-corner` to put it where the bottom and right margins meet. Text in the side margins stays horizontal. Galley lays out body text independently of margin labels.
 
+To print a white heading on a navy band between the two top corners, use `@page { @top-center { content: "Orders"; background: navy; color: white } }`. Set `content: ""` to keep the band without the heading. Set `content: none` to remove both.
+
 Set `font-family`, `font-weight` or `font-style` in `@page` for all margin labels on a page. To change one label, override any of these properties in its margin box. In this example, Galley prints the title "Orders" in Helvetica and the page number in bold Helvetica. The body font stays the same.
 
 ```css
@@ -458,7 +460,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 197 visual comparisons.
+For 100 of its 198 visual comparisons, Proof uses unmodified test and reference files from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
@@ -525,11 +527,13 @@ PHPUnit checks that the default `<hr>` styles match the WPT reference for `displ
 
 The PHPUnit tests check how Galley parses heading selectors in all 28 [WPT examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/parsing/parse-heading.html). They use two more WPT files to check which elements each selector matches.
 
-Ten more pairs use WPT inputs and local references. The remaining pairs are entirely local. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
+For 11 more comparisons, Proof pairs WPT test files with local references. The remaining pairs are entirely local. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
 
 PHPUnit checks the position of each of the 16 letters in the WPT [margin box alignment test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/alignment-001-print.html). In an in-memory copy of the test, PHPUnit sets the root font size to `20px`. At that size, the computed value of the original `font-size: 0.7em` in `@page` is exactly `14px`. Galley prints the letters in Courier.
 
 PHPUnit checks how Galley parses `display` in 163 cases from the [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-display/parsing). These cases and the margin box alignment check run separately from Proof.
+
+The [empty margin box test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-010-print.html) checks how much space each box occupies when it contains only an empty string or a nonbreaking space. In the local reference, block backgrounds and borders reproduce the colored areas of the WPT reference's Grid and Flexbox layout.
 
 Proof compares five original [page counter inputs](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes) against local references. The upstream references use CSS Grid, which Galley does not support. The local references use fixed-height blocks and literal page numbers.
 

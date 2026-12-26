@@ -188,9 +188,13 @@ final class PdfWriter
             $stream = $objects[$contentId];
             if ($boxes !== []) {
                 $margins ??= new MarginLayout($flow->language);
-                foreach ($margins->lines($paper, $boxes, $number, count($papers)) as $line) {
+                foreach ($margins->items($paper, $boxes, $number, count($papers)) as $item) {
+                    if ($item instanceof Rectangle) {
+                        $stream .= self::drawShape($item, $paper);
+                        continue;
+                    }
                     $stream .= "/Artifact << /Type /Pagination >> BDC\nBT\n"
-                        .self::drawLine($line, $paper, $fontIds, $mapped)."ET\nEMC\n";
+                        .self::drawLine($item, $paper, $fontIds, $mapped)."ET\nEMC\n";
                 }
             }
             $objects[$contentId] = self::contentStream($stream);
