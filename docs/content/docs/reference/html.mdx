@@ -45,6 +45,7 @@ sources:
   - src/Html/TextRole.php
   - src/Html/TextRun.php
   - src/Html/WrapContext.php
+  - src/Html/WrapMode.php
   - src/Layout/InlineBox.php
   - src/Layout/InlinePaint.php
   - src/Layout/InlineText.php
@@ -117,6 +118,7 @@ sources:
   - tests/NamedPageCssTest.php
   - tests/NamedPageTest.php
   - tests/NamedPaperSizeTest.php
+  - tests/OverflowWrapTest.php
   - tests/PageBackgroundTest.php
   - tests/PageBorderTest.php
   - tests/PageBreakAliasTest.php
@@ -176,7 +178,7 @@ A document can have up to 8,191 pages. Each page can contain up to 8,191 paragra
 </html>
 ```
 
-In Courier the first paragraph prints `BOX-` above `123456`. The second prints `BOX-123456` on one line. With the default `line-break: auto`, Galley wraps at the last space or `<wbr>` that fits. If neither fits, Galley splits the word between characters.
+In Courier the first paragraph prints `BOX-` above `123456`. The second prints `BOX-123456` on one line. With the default `line-break: auto`, Galley wraps at the last space or `<wbr>` that fits. If neither fits, Galley splits the word between characters unless [the wrapping rules](/reference/html/#long-words) prevent it.
 
 A wrap at `<wbr>` keeps the word intact in the PDF text and in [bookmark labels](/reference/html/#headings). It counts as a wrapped line for [indentation](/reference/html/#text-indentation) and [alignment](/reference/html/#text-alignment). A hidden `<wbr>` has no effect on wrapping.
 
@@ -186,7 +188,7 @@ Set [`line-break`](https://www.w3.org/TR/css-text-3/#line-break-property) on `ht
 
 | Value | Where the line ends |
 | --- | --- |
-| `auto` (initial) | At the last space or `<wbr>` that fits, or inside a word if neither fits |
+| `auto` (initial) | At the last space or `<wbr>` that fits, then inside a word if [`overflow-wrap`](/reference/html/#long-words) allows it |
 | `anywhere` | After the last character that fits, including inside a word or next to punctuation |
 
 ```html
@@ -203,6 +205,29 @@ In Courier the first paragraph prints `ID ABC` above `DEF`. The second prints `I
 With `anywhere`, a space or `<wbr>` has the same priority as every other place the line can wrap. Galley still trims collapsed spaces at the edges of a line. A `<br>` or a newline preserved by [`white-space: pre-line`](/reference/html/#white-space) still ends the line.
 
 Galley rejects `loose`, `normal` and `strict`. You cannot set `line-break` on inline elements, on `@page` or in its margin boxes. If the next character alone exceeds the available width, both modes raise `InvalidArgumentException`.
+
+### Long words
+
+[`overflow-wrap`](https://www.w3.org/TR/css-text-3/#overflow-wrap-property) controls whether Galley can split a word when the line has no other place to break. `word-wrap` is an alias. Both names set the same inherited property in the [cascade](/reference/html/#css-rules).
+
+| Value | When a word is wider than a line |
+| --- | --- |
+| `normal` (CSS initial value) | Galley throws `InvalidArgumentException` if no allowed break fits. |
+| `break-word` (Galley default), `anywhere` | Galley splits the word after the last character that fits. It adds no space or hyphen. |
+
+```html
+<style>
+  p { font-size: 20px; width: 6ch; overflow-wrap: normal }
+</style>
+<p>BOX-<wbr>123456</p>
+<p style="word-wrap: anywhere">BOX-123456</p>
+```
+
+In Courier, the first paragraph prints `BOX-` above `123456`. Removing `<wbr>` would leave the code too wide to print. The second paragraph prints `BOX-12` above `3456`.
+
+`overflow-wrap: anywhere` prefers a space or `<wbr>` that fits. [`line-break: anywhere`](/reference/html/#wrapping-between-characters) allows breaks between adjacent characters even with `overflow-wrap: normal`. Neither property overrides [`nowrap`](/reference/html/#white-space).
+
+Set `overflow-wrap` on `html`, `body`, [content blocks](/reference/html/#content-blocks) or [inline text elements](/reference/html/#inline-fonts). At a boundary between two inline elements, Galley uses the setting on their nearest common ancestor. The property has no effect on `br` or `wbr` and is unavailable in `@page` and margin boxes.
 
 ### White space
 
@@ -307,7 +332,7 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 
 | Element | Additional attributes | Effect |
 | --- | --- | --- |
-| `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`display`](/reference/html/#display), [`font`](/reference/html/#font-shorthand), [`font-family`](/reference/html/#root-font-family), [`font-size`](/reference/html/#root-font-size), [`font-style`](/reference/html/#font-style), [`font-weight`](/reference/html/#font-weight), [`line-break`](/reference/html/#wrapping-between-characters), [`line-height`](/reference/html/#root-line-height), `page`, `print-color-adjust`, [`text-transform`](/reference/html/#letter-case), [letter and word spacing](/reference/html/#letter-and-word-spacing), [text decorations](/reference/html/#text-decorations), [text indentation](/reference/html/#text-indentation), the [white space properties](/reference/html/#white-space) and the [text alignment properties](/reference/html/#text-alignment). |
+| `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`display`](/reference/html/#display), [`font`](/reference/html/#font-shorthand), [`font-family`](/reference/html/#root-font-family), [`font-size`](/reference/html/#root-font-size), [`font-style`](/reference/html/#font-style), [`font-weight`](/reference/html/#font-weight), [`line-break`](/reference/html/#wrapping-between-characters), [`line-height`](/reference/html/#root-line-height), [`overflow-wrap`](/reference/html/#long-words), `page`, `print-color-adjust`, [`text-transform`](/reference/html/#letter-case), [letter and word spacing](/reference/html/#letter-and-word-spacing), [text decorations](/reference/html/#text-decorations), [text indentation](/reference/html/#text-indentation), the [white space properties](/reference/html/#white-space) and the [text alignment properties](/reference/html/#text-alignment). |
 | `<head>` | None | Groups document metadata. |
 | `<body>` | [`lang`](/reference/html/#block-languages), `style` | Contains the page content. Its background covers the area inside the page margins, including any page padding. |
 | `<title>` | None | Sets the PDF title without printing it on the page. |
@@ -454,6 +479,7 @@ The [CSS-wide keywords](https://www.w3.org/TR/css-cascade-5/#defaulting-keywords
 | [`white-space-collapse`](/reference/html/#white-space) | `collapse` |
 | [`text-wrap` and `text-wrap-mode`](/reference/html/#white-space) | `wrap` |
 | [`line-break`](/reference/html/#wrapping-between-characters) | `auto` |
+| [`overflow-wrap` and `word-wrap`](/reference/html/#long-words) | `normal` |
 | [`text-indent`](/reference/html/#text-indentation) | `0` |
 | [`text-align`](/reference/html/#text-alignment) | `start` for `text-align-all` and `auto` for `text-align-last` |
 | `text-align-all` | `start` |
@@ -1153,7 +1179,7 @@ Galley rejects `hidden="until-found"` in any combination of uppercase and lowerc
 
 The values containing `flow` have the same effect as the normal display in their row. Any winning `display` declaration overrides the HTML default. Even `p { display: block }` makes a paragraph with `hidden` visible if all its ancestors are visible.
 
-Stylesheet rules that match `head`, `title`, `style`, `meta` or `link` can set `display: none`, `color`, `text-transform`, `white-space`, `white-space-collapse`, `text-wrap`, `text-wrap-mode`, `direction`, `writing-mode` and [text decorations](/reference/html/#text-decorations). These elements never print and cannot have a `style` attribute. Galley still reads the stylesheets and document metadata.
+Stylesheet rules that match `head`, `title`, `style`, `meta` or `link` can set `display: none`, `color`, `text-transform`, `white-space`, `white-space-collapse`, `text-wrap`, `text-wrap-mode`, `overflow-wrap`, `word-wrap`, `direction`, `writing-mode` and [text decorations](/reference/html/#text-decorations). These elements never print and cannot have a `style` attribute. Galley still reads the stylesheets and document metadata.
 
 ```html
 <style>

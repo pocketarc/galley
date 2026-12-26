@@ -7,6 +7,7 @@ namespace PocketArc\Galley\Layout;
 use PocketArc\Galley\Html\Language;
 use PocketArc\Galley\Html\TextRun;
 use PocketArc\Galley\Html\WrapContext;
+use PocketArc\Galley\Html\WrapMode;
 
 final class InlineText
 {
@@ -15,7 +16,7 @@ final class InlineText
     private array $breaks = [];
     private bool $pendingBreak = false;
     private ?WrapContext $wrapping = null;
-    private array $noWrap = [];
+    private array $wrapModes = [];
     private array $styles = [];
     private array $fonts = [];
     private string $activeColor;
@@ -37,16 +38,17 @@ final class InlineText
     public function opportunity(): void
     {
         if (str_ends_with($this->text, ' ')) {
-            $this->setNoWrap(strlen($this->text) - 1, false);
+            $this->setWrapMode(strlen($this->text) - 1, WrapMode::AllowSplits);
         } else {
             $this->pendingBreak = $this->text !== '';
         }
     }
 
-    private function setNoWrap(int $offset, bool $noWrap): void
+    private function setWrapMode(int $offset, WrapMode $mode): void
     {
-        if (($this->noWrap !== [] && $this->noWrap[array_key_last($this->noWrap)]) !== $noWrap) {
-            $this->noWrap[$offset] = $noWrap;
+        $previous = $this->wrapModes === [] ? WrapMode::AllowSplits : $this->wrapModes[array_key_last($this->wrapModes)];
+        if ($previous !== $mode) {
+            $this->wrapModes[$offset] = $mode;
         }
     }
 
@@ -74,10 +76,10 @@ final class InlineText
         $trim = $this->text === '' || str_ends_with($this->text, ' ');
         $piece = preg_replace('/\s+/', ' ', $trim ? ltrim($display) : $display);
         $context = $part->wrapping ?? null;
-        $noWrap = $context->noWrap ?? false;
+        $mode = $context->mode ?? WrapMode::AllowSplits;
         // Spaces that collapse into one can have different wrapping rules.
-        if ($trim && !$noWrap && $this->text !== '' && ltrim($display) !== $display) {
-            $this->setNoWrap(strlen($this->text) - 1, false);
+        if ($trim && $mode !== WrapMode::NoWrap && $this->text !== '' && ltrim($display) !== $display) {
+            $this->setWrapMode(strlen($this->text) - 1, WrapMode::AllowSplits);
         }
         if ($piece === '') {
             if ($font !== $this->baseFont) {
@@ -93,10 +95,10 @@ final class InlineText
         }
         if ($context !== null || $this->wrapping !== null) {
             // The nearest common ancestor controls breaks between letters. The element containing a space controls breaks at that space.
-            $boundary = $piece[0] === ' ' ? $noWrap : WrapContext::preventsBreak($this->wrapping, $context);
-            $this->setNoWrap($offset, !$this->pendingBreak && $boundary);
+            $boundary = $piece[0] === ' ' ? $mode : WrapContext::between($this->wrapping, $context);
+            $this->setWrapMode($offset, $this->pendingBreak ? WrapMode::AllowSplits : $boundary);
             if (strlen($piece) > 1) {
-                $this->setNoWrap($offset + 1, $noWrap);
+                $this->setWrapMode($offset + 1, $mode);
             }
             $this->wrapping = $context;
         }
@@ -145,9 +147,9 @@ final class InlineText
         return self::changesFrom($this->fonts, $offset, $length);
     }
 
-    public function noWrapFrom(int $offset, int $length): array
+    public function wrapModesFrom(int $offset, int $length): array
     {
-        return self::changesFrom($this->noWrap, $offset, $length);
+        return self::changesFrom($this->wrapModes, $offset, $length);
     }
 
     private static function changesFrom(array $changes, int $offset, int $length): array

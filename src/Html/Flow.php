@@ -247,7 +247,7 @@ final readonly class Flow implements IteratorAggregate
             $inlineChild = Markup::isInlineText($tag);
             if ($inlineChild || $tag === 'html' || $tag === 'body' || Markup::isContentBlock($tag)) {
                 $style = $this->styles->properties($node, $this->paper, $color, $alignment);
-                $childWrapping = WrapContext::child($wrapping, $style['text-wrap-mode'] ?? null);
+                $childWrapping = WrapContext::child($wrapping, $style);
                 if ($tag === 'html') {
                     yield from $this->children($node, $style['page'] ?? $name, $color, $alignment,
                         transform: $style['text-transform'] ?? $transform,

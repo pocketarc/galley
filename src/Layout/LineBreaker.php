@@ -9,6 +9,7 @@ use InvalidArgumentException;
 use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\GlyphWidths;
+use PocketArc\Galley\Html\WrapMode;
 
 final readonly class LineBreaker
 {
@@ -116,14 +117,14 @@ final readonly class LineBreaker
         bool $keepEmpty,
         ?int $firstWidth = null,
         array $breaks = [],
-        array $noWrap = [],
+        array $wrapModes = [],
     ): Generator {
         $limit = $this->limit($width);
         $first = $firstWidth === null ? $limit : $this->limit($firstWidth);
-        $lines = $this->widths === null && $this->fonts === [] && $breaks === [] && $noWrap === []
+        $lines = $this->widths === null && $this->fonts === [] && $breaks === [] && $wrapModes === []
             && $this->wordSpacingPx === 0 && !$this->anywhere
             ? $this->courierLines($text, intdiv($first, $this->minimumAdvance), intdiv($limit, $this->minimumAdvance))
-            : $this->measuredLines($text, $first, $limit, $breaks, $noWrap);
+            : $this->measuredLines($text, $first, $limit, $breaks, $wrapModes);
         $offset = 0;
         foreach ($lines as [$line, $advance]) {
             $offset += strlen($line);
@@ -213,24 +214,27 @@ final readonly class LineBreaker
         }
     }
 
-    private function measuredLines(string $text, int $first, int $rest, array $breaks, array $noWrap): Generator
+    private function measuredLines(string $text, int $first, int $rest, array $breaks, array $wrapModes): Generator
     {
         $start = 0;
         $font = $this->base;
+        $mode = WrapMode::AllowSplits;
         do {
             $limit = $start === 0 ? $first : $rest;
             $used = 0;
             $break = null;
-            $preferred = $locked = false;
+            $preferred = false;
+            $breakMode = $mode;
             $beforeBreak = 0;
             $breakFont = $font;
             for ($end = $start; $end < strlen($text); ++$end) {
                 $font = $this->fonts[$end] ?? $font;
-                $locked = $noWrap[$end] ?? $locked;
+                $mode = $wrapModes[$end] ?? $mode;
                 // Even with line-break: anywhere, Galley must trim a collapsed space at the end of a line.
-                if (!$locked && $end > $start && $text[$end - 1] !== ' ') {
+                if ($mode !== WrapMode::NoWrap && $end > $start && $text[$end - 1] !== ' ') {
                     $opportunity = $this->anywhere || $text[$end] === ' ' || isset($breaks[$end]);
-                    if ($opportunity || !$preferred) {
+                    if ($opportunity || (!$preferred && $mode === WrapMode::AllowSplits)) {
+                        $breakMode = $mode;
                         $preferred = $opportunity;
                         $break = $end;
                         $beforeBreak = $used;
@@ -243,11 +247,14 @@ final readonly class LineBreaker
                         throw new InvalidArgumentException('The next glyph is wider than the block.');
                     }
                     if ($break === null) {
-                        throw new InvalidArgumentException('Text with nowrap is too wide to fit on one line.');
+                        throw new InvalidArgumentException($mode === WrapMode::NoWrap
+                            ? 'Text with nowrap is too wide to fit on one line.'
+                            : 'The word is too wide to fit on one line.');
                     }
                     $end = $break;
                     $used = $beforeBreak;
                     $font = $breakFont;
+                    $mode = $breakMode;
                     break;
                 }
                 $used += $advance;

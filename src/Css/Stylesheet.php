@@ -501,7 +501,9 @@ final class Stylesheet
             if (!$solid && str_starts_with($name, 'border-')) {
                 continue;
             }
-            if ($name === 'font-size') {
+            if ($name === 'overflow-wrap' && $value === null && $element === $this->document->documentElement) {
+                $value = 'normal';
+            } elseif ($name === 'font-size') {
                 $value = $font->sizePx;
             } elseif ($name === 'font-style') {
                 $value = $font->style;
@@ -665,7 +667,8 @@ final class Stylesheet
         foreach ($declarations as [$property, $value]) {
             $supported = match ($property) {
                 'display' => $display !== null && ($value === 'none' || $value === $display),
-                'writing-mode', 'direction', 'white-space-collapse', 'text-wrap-mode', 'text-transform', 'color' => $display !== null,
+                'writing-mode', 'direction', 'white-space-collapse', 'text-wrap-mode',
+                'overflow-wrap', 'text-transform', 'color' => $display !== null,
                 'text-decoration-line', 'text-decoration-color', 'text-decoration-style',
                 'text-decoration-thickness', 'text-underline-offset' => $display !== null,
                 'vertical-align' => Markup::isInlineText($tag),
