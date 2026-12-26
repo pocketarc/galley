@@ -36,6 +36,7 @@ final class TextLayout
     private int $rowCount = 0;
     private ?Row $previousRow = null;
     private array $pendingStrings = [];
+    private array $stringBlocks = [];
     private array $empty = [];
     private array $afterBreak = [];
     private array $forcedSheets = [];
@@ -787,12 +788,26 @@ final class TextLayout
         $start = $this->cursor;
         $breaker = $this->breakerFor($block->alignment->font);
         $box = new BlockBox($block, $parent, $start, $breaker);
+        $capture = false;
+        if ($block->strings !== [] && $this->flow->needsPageNumbers()) {
+            // The paragraph number assigned when Galley enters the block stays the same when it rewraps text after the cover.
+            $strings = new BlockStrings($this->paragraph, $block->strings);
+            // The first row may fall on the next sheet, whether it comes from the block or its first non-empty child.
+            $this->pendingStrings[] = $strings;
+            $capture = $strings->needsText || $strings->needsInitial;
+            if ($capture) {
+                $this->stringBlocks[] = $strings->id;
+            }
+        }
         $children = $this->contents($block->children, $box, $block->pageName);
         if (!$reservesSpace && !$block->paints && $block->height === null
             && $block->breakInside === PageBreak::Auto) {
             yield from $children;
         } else {
             yield from $this->blockRows($block, $children, $box);
+        }
+        if ($capture) {
+            array_pop($this->stringBlocks);
         }
         if ($start === $this->cursor && $box->constraint->needsMeasurement()) {
             if ($this->rowCount === 0) {
@@ -1057,7 +1072,7 @@ final class TextLayout
             $this->paragraph, $spaceAfter, $color, $wordSpacing, $letterSpacing, $original,
             $parent->role ?? TextRole::P, $parent?->bookmark, $parent?->language,
             $font->face, $above, $colors, $languages, $faces, $decorations, $sizes, $rises, $below, $tabs,
-            $parent->strings ?? []);
+            $this->stringBlocks);
 
         return $this->advance(new Row($top, $this->cursor, $this->paper, $this->pageName,
             $this->takeBreak(), $this->boxes, $line, $error, $constraint));

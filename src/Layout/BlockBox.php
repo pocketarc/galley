@@ -22,7 +22,6 @@ final class BlockBox
     public TextAlignment $alignment { get => $this->block->alignment; }
     public TextRole $role { get => $this->block->role; }
     public ?Bookmark $bookmark { get => $this->block->bookmark; }
-    public array $strings { get => $this->block->strings; }
     public private(set) int|float $contentLeft;
     public private(set) int $contentWidth;
     private int|float $left;

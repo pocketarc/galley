@@ -37,9 +37,14 @@ final readonly class HiddenStrings
         if ($needsText || $needsInitial) {
             self::append($element, $styles, $text, $languages, null, $needsInitial);
         }
-        $this->text = $needsText ? trim(preg_replace('/[ \n]+/', ' ', $text)) : '';
-        $this->initial = $needsInitial
-            ? FirstLetter::from(explode("\n", $text, 2)[0], $base, $languages) : null;
+        $this->text = $needsText ? trim(preg_replace('/[ \r\n]+/', ' ', $text)) : '';
+        if ($needsInitial) {
+            $start = strspn($text, " \r");
+            $end = $start + strcspn($text, "\r\n", $start);
+            $this->initial = FirstLetter::from(str_replace("\r", ' ', substr($text, 0, $end)), $base, $languages);
+        } else {
+            $this->initial = null;
+        }
     }
 
     private static function append(
@@ -59,10 +64,17 @@ final readonly class HiddenStrings
             } elseif ($node instanceof Element && !$styles->hidesSubtree($node)) {
                 if ($node->localName === 'br') {
                     $text .= "\n";
-                } elseif (Markup::isInlineText($node->localName)) {
+                } elseif (Markup::isInlineText($node->localName) || Markup::isContentBlock($node->localName)) {
+                    $block = Markup::isContentBlock($node->localName);
+                    if ($block) {
+                        $text .= "\r";
+                    }
                     $lang = $needsInitial ? $node->getAttribute('lang') : null;
                     self::append($node, $styles, $text, $languages,
                         $lang === null ? $language : new Language($lang), $needsInitial);
+                    if ($block) {
+                        $text .= "\r";
+                    }
                 }
             }
         }

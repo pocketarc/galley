@@ -38,7 +38,7 @@ final readonly class TextLine
         public array $riseChanges = [],
         public int $belowBaselinePx = 0,
         public array $tabAdjustments = [],
-        public array $strings = [],
+        public array $stringBlocks = [],
     ) {}
 
     public function at(
@@ -52,7 +52,7 @@ final readonly class TextLine
             $this->letterSpacingPx + $extraLetterSpacing, $this->original,
             $this->role, $this->bookmark, $this->language, $this->font, $this->baselineOffsetPx,
             $this->colorChanges, $this->languageChanges, $this->fontChanges, $this->decorationChanges,
-            $this->sizeChanges, $this->riseChanges, $this->belowBaselinePx, $this->tabAdjustments, $this->strings);
+            $this->sizeChanges, $this->riseChanges, $this->belowBaselinePx, $this->tabAdjustments, $this->stringBlocks);
     }
 
     public function firstLetter(string $defaultLanguage): string

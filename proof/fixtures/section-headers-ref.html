@@ -1,0 +1,25 @@
+<!doctype html>
+<style>
+  @page {
+    size: 300px 102px;
+    margin: 36px 16px;
+    font: 16px/20px Courier;
+    @top-center { content: "Orders"; }
+    @bottom-center { content: "From 1"; }
+  }
+  @page :right {
+    @top-center { content: "Returns"; }
+    @bottom-center { content: "From 3"; }
+  }
+  @page :first {
+    @top-center { content: "Orders"; }
+    @bottom-center { content: "From 1"; }
+  }
+</style>
+<section title="Orders">
+  <p>Open orders</p>
+  <p>Completed orders</p>
+</section>
+<section title="Returns">
+  <p>Refunds</p>
+</section>

@@ -178,7 +178,7 @@ final class Stylesheet
     public function hiddenStrings(Element $element): ?HiddenStrings
     {
         if (!$this->needsPageNumbers || ($this->styles[$element]['display'][1] ?? null) !== 'none'
-            || TextRole::tryFrom($element->localName) === null) {
+            || ($element->localName !== 'body' && !Markup::isContentBlock($element->localName))) {
             return null;
         }
 
@@ -916,7 +916,7 @@ final class Stylesheet
                 'vertical-align' => Markup::isInlineText($tag),
                 'background-color', 'background-clip' => ($display === 'block' && $tag !== 'html') || Markup::isInlineText($tag),
                 'bookmark-level', 'bookmark-label', 'bookmark-state' => TextRole::tryFrom($tag) !== null,
-                'string-set' => TextRole::tryFrom($tag) !== null
+                'string-set' => ($display === 'block' && $tag !== 'html')
                     || (($tag === 'title' || $tag === 'meta') && $element->parentElement?->localName === 'head'),
                 'font-family', 'font-weight', 'font-style', 'font-size', 'line-height' => $display === 'block' || Markup::isInlineText($tag),
                 'page', 'text-align-all', 'text-align-last', 'text-justify', 'text-indent',

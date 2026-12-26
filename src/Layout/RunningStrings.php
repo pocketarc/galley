@@ -12,41 +12,24 @@ use PocketArc\Galley\Html\HiddenStrings;
 final class RunningStrings
 {
     private array $pages = [];
-    private array $texts = [];
+    private array $blocks = [];
     private array $current = [];
     private array $last = [];
 
-    public function collect(int $page, bool $first, TextLine|HiddenStrings $item, string $language): void
+    public function collect(int $page, bool $first, HiddenStrings|BlockStrings $item): void
     {
-        if ($item instanceof HiddenStrings) {
-            $this->pages[$page][] = [null, $first, $item->assignments, $item->initial, $item->text];
-            return;
+        if ($item instanceof BlockStrings) {
+            $this->blocks[$item->id] = $item;
         }
-        $id = $item->paragraph;
-        if (!isset($this->texts[$id])) {
-            $initial = null;
-            $this->texts[$id] = [];
-            foreach ($item->strings as [, $parts]) {
-                if (in_array(TextSource::Text, $parts, true)) {
-                    $this->texts[$id] = ['text' => '', 'space' => false];
-                }
-                if (in_array(TextSource::FirstLetter, $parts, true)) {
-                    $initial ??= MarginContent::collapse($item->firstLetter($language));
-                }
-            }
-            $this->pages[$page][] = [$id, $first, $item->strings, $initial, null];
-        }
+        $this->pages[$page][] = [$item, $first];
+    }
 
-        // A running title must include the full heading even when it spans several pages.
-        $entry = &$this->texts[$id];
-        if ($entry === []) {
-            return;
+    public function append(TextLine $line, string $language): void
+    {
+        // A running title can include text from several paragraphs across multiple pages.
+        foreach ($line->stringBlocks as $id) {
+            $this->blocks[$id]->append($line, $language);
         }
-        if ($entry['space']) {
-            $entry['text'] .= ' ';
-        }
-        $entry['text'] .= $item->original ?? $item->text;
-        $entry['space'] = $item->spaceAfter;
     }
 
     public function advance(int $page, int $pages, array $counters, iterable $metadata = []): void
@@ -56,12 +39,11 @@ final class RunningStrings
         foreach ($metadata as $item) {
             $this->assign($item->assignments, $item->text, $item->initial, true, $pages, $counters);
         }
-        foreach ($this->pages[$page] ?? [] as [$id, $first, $assignments, $initial, $text]) {
-            if ($id !== null) {
-                $text = MarginContent::collapse($this->texts[$id]['text'] ?? '');
-                unset($this->texts[$id]);
+        foreach ($this->pages[$page] ?? [] as [$item, $first]) {
+            if ($item instanceof BlockStrings) {
+                unset($this->blocks[$item->id]);
             }
-            $this->assign($assignments, $text, $initial, $first, $pages, $counters);
+            $this->assign($item->assignments, MarginContent::collapse($item->text), $item->initial, $first, $pages, $counters);
         }
         unset($this->pages[$page]);
     }

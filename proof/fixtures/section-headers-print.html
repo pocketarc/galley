@@ -1,0 +1,19 @@
+<!doctype html>
+<link rel="match" href="section-headers-ref.html">
+<style>
+  @page {
+    size: 300px 102px;
+    margin: 36px 16px;
+    font: 16px/20px Courier;
+    @top-center { content: string(chapter); }
+    @bottom-center { content: string(opening); }
+  }
+  section { string-set: chapter attr(title), opening "From " counter(page); }
+</style>
+<section title="Orders">
+  <p>Open orders</p>
+  <p>Completed orders</p>
+</section>
+<section title="Returns">
+  <p>Refunds</p>
+</section>
