@@ -300,8 +300,13 @@ final readonly class Flow implements IteratorAggregate
                 $childDecoration = TextDecoration::forElement($tag, $style, $font->sizePx, $decoration, $box?->rise);
                 $empty = false;
                 if ($inlineChild) {
+                    $childCollapse = $this->styles->whiteSpaceCollapse($node, $collapse);
+                    if (($style['string-set'] ?? []) !== [] && $this->styles->needsPageNumbers) {
+                        yield new ElementStrings($style['string-set'], $node, $this->styles,
+                            inline: true, collapse: $childCollapse);
+                    }
                     yield from $this->children($node, $name, $style['color'], $childAlignment,
-                        $this->styles->whiteSpaceCollapse($node, $collapse), $style['text-transform'] ?? $transform,
+                        $childCollapse, $style['text-transform'] ?? $transform,
                         $this->languages[$node] ?? $inlineLanguage, $childDecoration, $box, $childWrapping, $childTabSize);
                     continue;
                 }

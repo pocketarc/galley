@@ -11,13 +11,18 @@ use PocketArc\Galley\Css\GeneratedText;
 use PocketArc\Galley\Css\Stylesheet;
 use PocketArc\Galley\Css\TextSource;
 
-final readonly class HiddenStrings
+final readonly class ElementStrings
 {
     public string $text;
     public ?string $initial;
 
-    public function __construct(public array $assignments, Element $element, Stylesheet $styles)
-    {
+    public function __construct(
+        public array $assignments,
+        Element $element,
+        Stylesheet $styles,
+        public bool $inline = false,
+        string $collapse = 'collapse',
+    ) {
         $needsText = $needsInitial = false;
         foreach ($assignments as [, $parts]) {
             $needsText = $needsText || in_array(TextSource::Text, $parts, true);
@@ -35,7 +40,7 @@ final readonly class HiddenStrings
             }
         }
         if ($needsText || $needsInitial) {
-            self::append($element, $styles, $text, $languages, null, $needsInitial);
+            self::append($element, $styles, $text, $languages, null, $needsInitial, $collapse);
         }
         $this->text = $needsText ? trim(preg_replace('/[ \r\n]+/', ' ', $text)) : '';
         if ($needsInitial) {
@@ -54,13 +59,19 @@ final readonly class HiddenStrings
         array &$languages,
         ?Language $language,
         bool $needsInitial,
+        string $collapse,
     ): void {
         foreach ($parent->childNodes as $node) {
             if ($node instanceof Text) {
                 if ($needsInitial) {
                     $languages[strlen($text)] = $language;
                 }
-                $text .= GeneratedText::normalize($node->data, true);
+                if ($needsInitial && $collapse !== 'collapse' && str_contains($node->data, "\n")) {
+                    $lines = explode("\n", $node->data);
+                    $text .= implode("\n", array_map(static fn (string $line) => GeneratedText::normalize($line, true), $lines));
+                } else {
+                    $text .= GeneratedText::normalize($node->data, true);
+                }
             } elseif ($node instanceof Element && !$styles->hidesSubtree($node)) {
                 if ($node->localName === 'br') {
                     $text .= "\n";
@@ -71,7 +82,8 @@ final readonly class HiddenStrings
                     }
                     $lang = $needsInitial ? $node->getAttribute('lang') : null;
                     self::append($node, $styles, $text, $languages,
-                        $lang === null ? $language : new Language($lang), $needsInitial);
+                        $lang === null ? $language : new Language($lang), $needsInitial,
+                        $styles->whiteSpaceCollapse($node, $collapse));
                     if ($block) {
                         $text .= "\r";
                     }

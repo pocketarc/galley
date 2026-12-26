@@ -60,6 +60,117 @@ final class RunningHeaderTest extends TestCase
         self::assertSame($expected, $this->margins(Pdf::html($html)));
     }
 
+    public function testInlineItemRangesOnThreeSheets(): void
+    {
+        $path = __DIR__.'/../proof/fixtures/inline-headers-';
+        $fixture = file_get_contents($path.'print.html');
+        $reference = file_get_contents($path.'ref.html');
+        self::assertIsString($fixture);
+        self::assertIsString($reference);
+        $pdf = Pdf::html($fixture);
+        self::assertSame([['A1 - B2'], ['C3 - D4'], ['E5 - F6']], $this->margins($pdf));
+        self::assertSame(Pdf::html($reference)->output(), $pdf->output());
+    }
+
+    #[TestWith(['One <span>Two</span>'])]
+    #[TestWith(['One<span> Two</span>'])]
+    #[TestWith(['One <span>   Two</span>'])]
+    #[TestWith(['One<wbr><span>Two</span>'])]
+    #[TestWith(['One<br><span>Two</span>'])]
+    #[TestWith(['One<span><wbr>Two</span>'])]
+    public function testInlineTitlesStartOnTheSheetThatContainsTheirFirstWord(string $body): void
+    {
+        $html = '<style>@page {size:50px 84px; margin:30px 0;'
+            .'@top-center {font:6px/8px Courier; content:string(t,start) "/" string(t)}}'
+            .'span {string-set:t content() counter(page)}</style><p>'.$body.'</p>';
+        self::assertSame([['/'], ['Two2/Two2']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testAWholeInlinePhraseIsAvailableOnItsFirstPage(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page {size:110px 84px; margin:30px 0; @top-left {font:6px/8px Courier; content:string(t)}}
+              @page :first {size:70px 84px}
+              span {string-set:t content() " " counter(page); text-transform:uppercase}
+            </style>
+            <p>One two <span>three <em>four</em> five six</span> seven</p>
+            HTML;
+        self::assertSame([[], ['three four five six 2'], ['three four five six 2'], ['three four five six 2']],
+            $this->margins(Pdf::html($html)));
+    }
+
+    public function testInlineAssignmentsPreserveNestingAndSourceOrder(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page { @top-left { content:string(t) "/" string(t,last) "/" string(label) "/" string(day) } }
+              h1 {string-set: t "Start"}
+              span {string-set: label content(), t "Outer"}
+              time {string-set: t content(), day attr(datetime)}
+            </style>
+            <h1>Due <span>by <time datetime="2027-03-05">Friday</time><em hidden>Draft</em></span></h1>
+            HTML;
+        $pdf = Pdf::html($html);
+        self::assertSame([['Start/Friday/by Friday/2027-03-05']], $this->margins($pdf));
+        self::assertStringContainsString('/Title <'.bin2hex('Due by Friday').'>', $pdf->output());
+    }
+
+    #[TestWith(['normal', '[T]Text'])]
+    #[TestWith(['pre-line', '[]Text'])]
+    #[TestWith(['pre-wrap', '[]Text'])]
+    public function testInlineInitialRespectsInheritedNewlines(string $mode, string $expected): void
+    {
+        $html = '<style>@page {@top-left {content:"[" string(i) "]" string(t)}} p {white-space:'.$mode.'}'
+            .'span {string-set:i content(first-letter), t content()}</style><p>One<span><em>'
+            ."\n".'Text</em></span></p>';
+        self::assertSame([[$expected]], $this->margins(Pdf::html($html)));
+    }
+
+    public function testInlineInitialUsesTheLanguageOfTheElement(): void
+    {
+        $html = '<style>@page {@top-left {content:string(t)}}'
+            .'span {string-set:t attr(title,content(first-letter))}</style>'
+            .'<p>River <span lang="nl">I<b>J</b>ssel</span></p>';
+        self::assertSame([['IJ']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testOnlyAnInlineAssignmentAtTheStartReplacesTheEntryValue(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page { @top-center { content:string(t,start) "/" string(t) "/" string(t,first-except) } }
+              p + p {break-before:page}
+              span {string-set:t content()}
+            </style>
+            <p><span>Start</span> here</p>
+            <p>New <span>Title</span></p>
+            <p>More</p>
+            HTML;
+        self::assertSame([['Start/Start/'], ['Start/Title/'], ['Title/Title/Title']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testInlineSourceDoesNotChangeJoiningOrWrapping(): void
+    {
+        $style = '<style>@page {@top-left {content:string(t)}} span {string-set:t content()}</style>';
+        $pdf = Pdf::html($style.'<p>Ship<span>pin</span>g</p>');
+        self::assertSame(Pdf::html(str_replace('string(t)', '"pin"', $style).'<p>Shipping</p>')->output(), $pdf->output());
+    }
+
+    public function testAnEmptyInlineElementCanSupplyAnAttribute(): void
+    {
+        $html = '<style>@page {@top-left {content:string(t)}} span {string-set:t attr(title)}</style>'
+            .'<p>Text<span title="Label"></span></p>';
+        self::assertSame([['Label']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testInlineDisplayNoneCanSetAStringWithoutPrintingItsSource(): void
+    {
+        $style = '<style>@page {@top-left {content:string(t)}} span {string-set:t content()}</style>';
+        $pdf = Pdf::html($style.'<p>Ship<span style="display:none">Short</span>ping<span hidden>Draft</span></p>');
+        self::assertSame(Pdf::html(str_replace('string(t)', '"Short"', $style).'<p>Shipping</p>')->output(), $pdf->output());
+    }
+
     public function testSectionAttributesAndPageCountersSurviveAutomaticBreaks(): void
     {
         $path = __DIR__.'/../proof/fixtures/section-headers-';
@@ -621,7 +732,8 @@ final class RunningHeaderTest extends TestCase
     #[TestWith(['@media screen { p { string-set: h counter(page, Missing) } }'])]
     #[TestWith(['@media screen { @counter-style Code { symbols: X } } p { string-set: h counter(page, Code) }'])]
     #[TestWith(['p { string-set: heading }'])]
-    #[TestWith(['span { string-set: heading content() }'])]
+    #[TestWith(['br { string-set: heading content() }'])]
+    #[TestWith(['wbr { string-set: heading content() }'])]
     #[TestWith(['p { string-set: 1heading content() }'])]
     #[TestWith(['p { string-set: default "test" }'])]
     #[TestWith(['p { string-set: none "test" }'])]
@@ -638,6 +750,6 @@ final class RunningHeaderTest extends TestCase
     public function testUnsupportedSyntax(string $css): void
     {
         $this->expectException(InvalidArgumentException::class);
-        Pdf::html('<style>'.$css.'</style><p><span>Title</span></p>');
+        Pdf::html('<style>'.$css.'</style><p><span>Title</span><br><wbr></p>');
     }
 }

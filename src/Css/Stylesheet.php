@@ -8,7 +8,7 @@ use Dom\Element;
 use Dom\HTMLDocument;
 use InvalidArgumentException;
 use PocketArc\Galley\Font;
-use PocketArc\Galley\Html\HiddenStrings;
+use PocketArc\Galley\Html\ElementStrings;
 use PocketArc\Galley\Html\Markup;
 use PocketArc\Galley\Html\TextRole;
 use PocketArc\Galley\PageOrientation;
@@ -175,22 +175,23 @@ final class Stylesheet
         }
     }
 
-    public function hiddenStrings(Element $element): ?HiddenStrings
+    public function hiddenStrings(Element $element): ?ElementStrings
     {
         if (!$this->needsPageNumbers || ($this->styles[$element]['display'][1] ?? null) !== 'none'
-            || ($element->localName !== 'body' && !Markup::isContentBlock($element->localName))) {
+            || ($element->localName !== 'body' && !Markup::isContentBlock($element->localName)
+                && !Markup::isInlineText($element->localName))) {
             return null;
         }
 
         return $this->unprintedStrings($element);
     }
 
-    private function unprintedStrings(Element $element): ?HiddenStrings
+    private function unprintedStrings(Element $element): ?ElementStrings
     {
         $sources = $this->styles[$element]['string-set'][1] ?? [];
         $assignments = GeneratedText::resolveAssignments($sources, $element);
 
-        return $assignments === [] ? null : new HiddenStrings($assignments, $element, $this);
+        return $assignments === [] ? null : new ElementStrings($assignments, $element, $this);
     }
 
     public function hidesSubtree(Element $element): bool
@@ -916,7 +917,7 @@ final class Stylesheet
                 'vertical-align' => Markup::isInlineText($tag),
                 'background-color', 'background-clip' => ($display === 'block' && $tag !== 'html') || Markup::isInlineText($tag),
                 'bookmark-level', 'bookmark-label', 'bookmark-state' => TextRole::tryFrom($tag) !== null,
-                'string-set' => ($display === 'block' && $tag !== 'html')
+                'string-set' => ($display === 'block' && $tag !== 'html') || Markup::isInlineText($tag)
                     || (($tag === 'title' || $tag === 'meta') && $element->parentElement?->localName === 'head'),
                 'font-family', 'font-weight', 'font-style', 'font-size', 'line-height' => $display === 'block' || Markup::isInlineText($tag),
                 'page', 'text-align-all', 'text-align-last', 'text-justify', 'text-indent',

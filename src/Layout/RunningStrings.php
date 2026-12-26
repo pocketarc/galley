@@ -7,7 +7,7 @@ namespace PocketArc\Galley\Layout;
 use PocketArc\Galley\Css\CounterReference;
 use PocketArc\Galley\Css\MarginContent;
 use PocketArc\Galley\Css\TextSource;
-use PocketArc\Galley\Html\HiddenStrings;
+use PocketArc\Galley\Html\ElementStrings;
 
 final class RunningStrings
 {
@@ -16,7 +16,7 @@ final class RunningStrings
     private array $current = [];
     private array $last = [];
 
-    public function collect(int $page, bool $first, HiddenStrings|BlockStrings $item): void
+    public function collect(int $page, bool $first, ElementStrings|BlockStrings $item): void
     {
         if ($item instanceof BlockStrings) {
             $this->blocks[$item->id] = $item;

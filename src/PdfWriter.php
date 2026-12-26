@@ -6,8 +6,8 @@ namespace PocketArc\Galley;
 
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Color;
+use PocketArc\Galley\Html\ElementStrings;
 use PocketArc\Galley\Html\Flow;
-use PocketArc\Galley\Html\HiddenStrings;
 use PocketArc\Galley\Layout\BlockStrings;
 use PocketArc\Galley\Layout\BorderSide;
 use PocketArc\Galley\Layout\MarginLayout;
@@ -105,7 +105,7 @@ final class PdfWriter
             foreach ($page as $item) {
                 if ($item instanceof Rectangle || $item instanceof BorderSide) {
                     $stream .= self::drawShape($item, $paper);
-                } elseif ($item instanceof HiddenStrings || $item instanceof BlockStrings) {
+                } elseif ($item instanceof ElementStrings || $item instanceof BlockStrings) {
                     $strings->collect($pageIndex, $paragraphs === [], $item);
                 } else {
                     if ($item->stringBlocks !== []) {

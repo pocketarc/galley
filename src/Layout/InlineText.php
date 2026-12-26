@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Layout;
 
-use PocketArc\Galley\Html\HiddenStrings;
+use PocketArc\Galley\Html\ElementStrings;
 use PocketArc\Galley\Html\Language;
 use PocketArc\Galley\Html\SpaceMode;
 use PocketArc\Galley\Html\TextRun;
@@ -43,20 +43,27 @@ final class InlineText
         $this->activeFont = $baseFont;
     }
 
-    public function addStrings(HiddenStrings $strings): void
+    public function addStrings(ElementStrings $strings): void
     {
-        $this->strings[strlen($this->text)][] = $strings;
+        $this->strings[] = [strlen($this->text), $strings];
     }
 
-    public function takeStrings(int $end, bool $last): array
+    public function placeStrings(Row $row, int $start, int $end, bool $last): void
     {
-        $result = [];
-        while (($at = key($this->strings)) !== null && ($last || $at <= $end)) {
-            array_push($result, ...$this->strings[$at]);
+        while (($entry = current($this->strings)) !== false) {
+            [$at, $strings] = $entry;
+            // The space before an inline element can stay on the previous sheet when its first word wraps.
+            if (!$last && ($strings->inline ? $at >= $end : $at > $end + ($row->line->spaceAfter ? 1 : 0))) {
+                break;
+            }
+            // string(name, start) can return a new value if it starts the sheet's first line.
+            if ($at <= $start) {
+                $row->stringsBefore[] = $strings;
+            } else {
+                $row->stringsAfter[] = $strings;
+            }
             next($this->strings);
         }
-
-        return $result;
     }
 
     public function opportunity(): void

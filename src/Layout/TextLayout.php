@@ -12,8 +12,8 @@ use PocketArc\Galley\Css\ComputedFont;
 use PocketArc\Galley\Css\PageBreak;
 use PocketArc\Galley\Html\Block;
 use PocketArc\Galley\Html\BreakType;
+use PocketArc\Galley\Html\ElementStrings;
 use PocketArc\Galley\Html\Flow;
-use PocketArc\Galley\Html\HiddenStrings;
 use PocketArc\Galley\Html\TextRole;
 use PocketArc\Galley\Html\TextRun;
 use PocketArc\Galley\Paper;
@@ -738,11 +738,11 @@ final class TextLayout
                 $inline->append($part);
                 continue;
             }
-            if ($part instanceof HiddenStrings) {
+            if ($part instanceof ElementStrings) {
                 if ($inline->text !== '') {
                     // A hidden block can change the running title without interrupting the surrounding text.
                     $inline->addStrings($part);
-                } elseif ($this->rowCount === $start || $this->pendingStrings !== []
+                } elseif ($part->inline || $this->rowCount === $start || $this->pendingStrings !== []
                     || $this->pendingAfter === PageBreak::Forced || $this->pendingBefore === PageBreak::Forced) {
                     // Applying a hidden heading's title before paginating the section's first row can put the title on the previous page.
                     $this->pendingStrings[] = $part;
@@ -985,10 +985,11 @@ final class TextLayout
                 $tabs = $result[3] ?? [];
                 $hung = $result[4] ?? 0;
                 $indent = $offset === 0 ? $firstIndent : $restIndent;
-                $source = $inline->original === null ? null : substr($inline->original, $start + $offset, strlen($line));
+                $lineStart = $start + $offset;
+                $source = $inline->original === null ? null : substr($inline->original, $lineStart, strlen($line));
                 $next = $offset + strlen($line) + ($spaceAfter ? 1 : 0);
                 $wraps = $next < strlen($text);
-                $styles = $inline->takeStyles($start + $offset, strlen($line), !$wraps);
+                $styles = $inline->takeStyles($lineStart, strlen($line), !$wraps);
                 $offset = $next;
                 $free = $width - $indent - $lineWidth;
                 // Use ordinary spaces after line breaking so that PDF word spacing applies and readers can copy the text easily.
@@ -1021,7 +1022,7 @@ final class TextLayout
                     ? 'With this value of text-indent, the text extends beyond the printable area.' : null;
                 $row = $this->line($line, $position, $spaceAfter, $error ?? $lineError, $parent,
                     $constraint, $wordSpacing, $letterSpacing, $source === $line ? null : $source, $styles, $tabs);
-                $row->stringsAfter = $inline->takeStrings($start + $offset, !$wraps);
+                $inline->placeStrings($row, $lineStart, $lineStart + strlen($line), !$wraps);
                 $row->breaker = $breaker;
                 $row->softWrapAfter = $wraps;
                 $row->preservesSpaces = $preservesSpaces;

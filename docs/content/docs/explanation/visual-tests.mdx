@@ -193,6 +193,8 @@ sources:
   - proof/fixtures/hidden-headers-ref.html
   - proof/fixtures/section-headers-print.html
   - proof/fixtures/section-headers-ref.html
+  - proof/fixtures/inline-headers-print.html
+  - proof/fixtures/inline-headers-ref.html
   - proof/fixtures/second-page-print.html
   - proof/fixtures/quotation-print.html
   - proof/fixtures/quotation-ref.html
@@ -657,7 +659,7 @@ sources:
   - src/GlyphWidths.php
   - src/Html/Block.php
   - src/Html/Flow.php
-  - src/Html/HiddenStrings.php
+  - src/Html/ElementStrings.php
   - src/Html/Language.php
   - src/Html/Markup.php
   - src/Html/TextRole.php
@@ -930,6 +932,12 @@ In `hidden-headers-print.html`, the [hidden headings](/reference/html/#titles-th
 In `section-headers-print.html`, the sheet fits one paragraph. The first [section](/reference/html/#section-titles) has two paragraphs. Its header reads `Orders` and its footer reads `From 1` on both sheets. The second section starts on the third sheet, where the labels change to `Returns` and `From 3`.
 
 `section-headers-ref.html` sets the labels with page selectors. It uses fixed text for the opening numbers, so printing the current page number on the second sheet would fail the comparison. `RunningHeaderTest.php` also checks the PDF bytes and the absence of bookmarks.
+
+## How an item code follows a word onto the next sheet
+
+In `inline-headers-print.html`, a single paragraph lists six items. Each sheet fits two names on one line. The [inline values](/reference/html/#inline-values-in-page-margins) give the first and last codes for that line. The headers read `A1 - B2`, `C3 - D4` and `E5 - F6`. If Galley attached the code for Cherries to the space after Berries, the first header would end in `C3`.
+
+`inline-headers-ref.html` uses plain text for the names and fixed labels for the headers. `RunningHeaderTest.php` compares the PDF bytes as well as the codes. It also checks breaks at ordinary spaces, `<br>` and `<wbr>`.
 
 ## How the reference checks alternating heights
 
@@ -1645,7 +1653,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 226 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 227 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Eleven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other six check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors), [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

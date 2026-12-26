@@ -1,0 +1,14 @@
+<!doctype html>
+<link rel="match" href="inline-headers-ref.html">
+<style>
+  @page {
+    size: 190px 86px;
+    margin: 30px 20px;
+    font: 16px/20px Courier;
+    @top-center { content: string(item, first) " - " string(item, last); }
+  }
+  data { string-set: item attr(value); }
+</style>
+<p><data value="A1">Apples</data> <data value="B2">Berries</data>
+  <data value="C3">Cherries</data> <data value="D4">Dates</data>
+  <data value="E5">Eggs</data> <data value="F6">Flour</data></p>
