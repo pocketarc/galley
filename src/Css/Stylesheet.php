@@ -682,6 +682,8 @@ final class Stylesheet
                 $value = $font->style;
             } elseif ($name === 'line-height') {
                 $value = $font->lineHeightPx;
+            } elseif ($value instanceof BookmarkLabel) {
+                $value = $value->resolve($element);
             } elseif ($name === 'vertical-align' && is_array($value)) {
                 $value = $value[1] * $font->pixels($value[0], $this->rootFont, $font->lineHeightPx, $paper);
             } elseif ($name === 'text-underline-offset' && is_array($value) && !$value[0]->isPercentage()) {

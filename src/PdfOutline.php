@@ -20,11 +20,12 @@ final class PdfOutline
             'page' => $pageId,
             'left' => $left,
             'top' => $top,
-            'label' => $bookmark->label ?? '',
+            'parts' => $bookmark->label,
+            'label' => '',
             'space' => false,
         ];
         $entry = &$this->entries[$structureId];
-        if ($bookmark->label !== null || strlen($entry['label']) > PdfWriter::MAX_STRING_BYTES) {
+        if (!$bookmark->needsText || strlen($entry['label']) > PdfWriter::MAX_STRING_BYTES) {
             return;
         }
 
@@ -62,7 +63,15 @@ final class PdfOutline
             $id = count($objects) + 1;
             $parentOf[$id] = $parent;
             $open[$id] = $entry['open'];
-            $label = $entry['label'];
+            // The PDF string length limit applies to the entire label after content() expansion.
+            $label = '';
+            foreach ($entry['parts'] as $part) {
+                $remaining = PdfWriter::MAX_STRING_BYTES + 1 - strlen($label);
+                if ($remaining === 0) {
+                    break;
+                }
+                $label .= substr($part ?? $entry['label'], 0, $remaining);
+            }
             if (strlen($label) > PdfWriter::MAX_STRING_BYTES) {
                 $label = substr($label, 0, PdfWriter::MAX_STRING_BYTES - 3).'...';
             }

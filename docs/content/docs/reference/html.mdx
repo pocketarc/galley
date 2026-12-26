@@ -16,6 +16,7 @@ sources:
   - src/Css/SelectorParser.php
   - src/Css/Stylesheet.php
   - src/Css/Tokenizer.php
+  - src/Css/BookmarkLabel.php
   - src/Css/ComputedFont.php
   - src/Css/Declarations.php
   - src/Css/FontSizeKeyword.php
@@ -166,6 +167,7 @@ sources:
   - tests/PageOutlineTest.php
   - tests/PagePaddingTest.php
   - tests/PdfOutlineTest.php
+  - tests/BookmarkLabelTest.php
   - tests/PdfPageLabelsTest.php
   - tests/PdfTest.php
   - tests/PrintMediaTest.php
@@ -657,10 +659,10 @@ The following properties apply to `<h1>` through `<h6>` and `<p>`. They follow t
 | Property | Values | Default |
 | --- | --- | --- |
 | `bookmark-level` | `none` omits the entry. An integer from 1 through 2,147,483,647 sets its level. | The heading level, or `none` for a paragraph |
-| `bookmark-label` | One quoted [CSS string](/reference/html/#css-strings), `content()` or `content(text)`. Both functions use the element's text. | `content(text)` |
+| [`bookmark-label`](https://www.w3.org/TR/css-content-3/#bookmark-label) | One or more quoted [CSS strings](/reference/html/#css-strings), `content()`, `content(text)` or [`attr()`](#bookmark-labels-from-attributes). | `content(text)` |
 | `bookmark-state` | `open` shows child entries. `closed` hides them until the reader expands the bookmark. | `open` |
 
-A label or state alone won't create an entry. In a quoted label, Galley replaces each tab, carriage return, line feed, form feed and nonbreaking space with an ordinary space. It omits zero-width spaces. An empty string produces a blank label.
+A label or state alone won't create an entry. Galley joins the parts of a label in order without adding spaces. Both `content()` and `content(text)` insert the original text across all pages. In a quoted string or attribute value, Galley replaces each tab, carriage return, line feed, form feed and nonbreaking space with an ordinary space. It omits zero-width spaces. An empty string produces a blank label.
 
 ```html
 <style>
@@ -675,6 +677,34 @@ A label or state alone won't create an entry. In a quoted label, Galley replaces
 ```
 
 The bookmarks panel initially shows `Orders` and `North`. Expanding `North` reveals `Total`. The page still shows all four lines, including `Delivery notes` with its `H3` tag.
+
+#### Bookmark labels from attributes
+
+Use [`attr()`](https://drafts.csswg.org/css-values-5/#attr-notation) to read a value from the heading or paragraph that creates the bookmark.
+
+```html
+<style>
+  h2 { bookmark-label: attr(data-short, content()) }
+  h3 { bookmark-label: attr(data-code) " - " content() }
+</style>
+<h2 data-short="Rates">Shipping rates by region</h2>
+<h3 data-code="A1">North</h3>
+<h2>Returns</h2>
+```
+
+The bookmarks read `Rates`, `A1 - North` and `Returns`. All three headings print in full. The second `h2` has no `data-short` attribute, so the fallback supplies its text. An explicitly empty attribute supplies an empty string, even when the rule includes a fallback.
+
+| Expression | Result when the attribute is missing |
+| --- | --- |
+| `attr(title)` | An empty string |
+| `attr(title, "Details")` | `Details` |
+| `attr(title, content(text))` | The element's text |
+| `attr(title raw-string)` | The whole label reverts to the element's text |
+| `attr(title raw-string, "Details")` | `Details` |
+
+Use an unescaped ASCII identifier for the attribute name. HTML attribute names ignore case. A leading `|` selects the empty namespace. Galley accepts the optional `raw-string` type and a single quoted string, `content()` or `content(text)` as the fallback.
+
+The HTML parser decodes character references before Galley reads the value. CSS escapes in an attribute value stay literal. The value must use the [supported characters](#text). The 65,535-character limit applies to the combined label.
 
 ## CSS rules
 

@@ -90,7 +90,8 @@ final class Declarations
             } elseif (self::isFont($name)) {
                 $properties = self::fontDeclarations($name, $value, $strings);
             } elseif (!$page && $name === 'bookmark-label') {
-                $properties = self::bookmarkLabel($value, $strings);
+                $label = BookmarkLabel::parse($value, $strings);
+                $properties = $label === null ? [] : [$name => $label];
             } elseif ($name === 'border' || str_starts_with($name, 'border-')) {
                 $properties = self::borderOrOutline($name, $value, viewport: !$page);
             } elseif ($name === 'color') {
@@ -628,21 +629,6 @@ final class Declarations
         }
 
         return $font;
-    }
-
-    private static function bookmarkLabel(string $value, array $strings): array
-    {
-        if (preg_match('/\Acontent\(\s*(?:text\s*)?\)\z/', $value)) {
-            return ['bookmark-label' => null];
-        }
-        if (preg_match('/\A\x1f(\d+)\x1f\z/', $value, $token) && isset($strings[$token[1]])) {
-            $label = str_replace(["\t", "\r", "\n", "\f", "\u{00a0}"], ' ', $strings[$token[1]]);
-            $label = str_replace("\u{200b}", '', $label);
-
-            return ['bookmark-label' => $label];
-        }
-
-        return [];
     }
 
     public static function isCounterName(string $value): bool
