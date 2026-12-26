@@ -365,8 +365,8 @@ final class Paginator
                 $left = $line->leftPx + $paper->printableLeftPx - $row->paper->printableLeftPx;
                 $baseline = $printableTop + $line->baselinePx - $top;
                 $markers = [];
-                foreach ($row->markers as $box) {
-                    $marker = $box->marker($paper, $baseline);
+                foreach ($row->markers as [$box, $breaker]) {
+                    $marker = $box->marker($paper, $baseline, $breaker);
                     if ($marker instanceof Bullet) {
                         $page[] = $marker;
                     } else {

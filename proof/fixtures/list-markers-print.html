@@ -1,0 +1,22 @@
+<!doctype html>
+<link rel="match" href="list-markers-ref.html">
+<style>
+  @page { size: 320px 68px; margin: 10px; }
+  body { font: 20px/24px Courier; }
+  ol { padding-left: 72px; }
+  li::marker {
+    content: counters(list-item, ".") ") ";
+    color: navy;
+    font-weight: bold;
+  }
+  li[data-id]::marker { content: attr(data-id) " "; color: green; }
+</style>
+<ol start="3">
+  <li>Pack
+    <ol>
+      <li>Box</li>
+      <li>Seal</li>
+    </ol>
+  </li>
+  <li data-id="OK">Send</li>
+</ol>

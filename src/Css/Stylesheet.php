@@ -11,6 +11,7 @@ use InvalidArgumentException;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\ElementStrings;
 use PocketArc\Galley\Html\ListHints;
+use PocketArc\Galley\Html\ListMarker;
 use PocketArc\Galley\Html\Markup;
 use PocketArc\Galley\Html\TextRole;
 use PocketArc\Galley\PageOrientation;
@@ -650,15 +651,9 @@ final class Stylesheet
     ): bool {
         $hidden = $this->hidesSubtree($element);
         $properties = $this->styles[$element] ?? [];
+        $item = $element->localName === 'li' && ($properties['display'][1] ?? 'list-item') === 'list-item';
         if (!$hidden) {
-            $item = $element->localName === 'li' && ($properties['display'][1] ?? 'list-item') === 'list-item';
             $counters->apply($properties, $depth, $item);
-            if ($item && !$counters->counting && $properties['list-style-type'][1] !== ListSymbol::None) {
-                $style = $properties['list-style-type'][1];
-                $marker = $style instanceof ListSymbol ? $style : $style->format($counters->listNumber()).'.';
-                $properties['marker'] = [[], $marker];
-                $this->styles[$element] = $properties;
-            }
         }
         // The label must use the counter value before the prefix or a child can change it.
         if (!$counters->counting && (isset($properties['bookmark-label']) || isset($properties['string-set']))) {
@@ -675,6 +670,17 @@ final class Stylesheet
         }
         $quotes = $properties['quotes'][1] ?? $quotes;
         $rules = $pseudo[$element] ?? [];
+        // The counter values for ::marker must exclude changes made by ::before.
+        if ($item && !$counters->counting) {
+            $markerRules = $rules['marker'] ?? [];
+            $marker = $this->markerContent($element, $markerRules, $properties['list-style-type'][1],
+                $counters, $depth + 1, $quotes);
+            if ($marker !== null) {
+                unset($markerRules['content']);
+                $properties['marker'] = [[], [$marker, $markerRules]];
+                $this->styles[$element] = $properties;
+            }
+        }
         if ($element->localName === 'q') {
             // Authors can style a quotation mark without overriding its default content.
             $rules['before']['content'] ??= [[], GeneratedText::quotation(QuoteMark::Open)];
@@ -706,11 +712,36 @@ final class Stylesheet
         return true;
     }
 
+    private function markerContent(
+        Element $element, array $rules, CounterStyle|ListSymbol $style, ElementCounters $counters, int $depth, array $quotes,
+    ): string|ListSymbol|null {
+        $content = isset($rules['content']) ? $rules['content'][1] : 'normal';
+        if ($content === null) {
+            return null;
+        }
+        if ($content instanceof GeneratedText) {
+            $text = $content->expand($element, $counters, $rules, $depth, $rules['quotes'][1] ?? $quotes, $this->quoteDepth);
+            if ($text !== null) {
+                if (preg_match('/[^\x20-\x7e]/', $text)) {
+                    throw new InvalidArgumentException('Keep the list marker on one line and use only printable ASCII characters.');
+                }
+
+                return $text;
+            }
+        }
+
+        return match (true) {
+            $style === ListSymbol::None => null,
+            $style instanceof ListSymbol => $style,
+            default => $style->format($counters->listNumber()).'. ',
+        };
+    }
+
     private function generateSide(
         Element $element, array $rules, ElementCounters $counters, int $depth, array $quotes,
     ): string|Element|null {
         $content = $rules['content'][1] ?? null;
-        if ($content === null || ($rules['display'][1] ?? null) === 'none') {
+        if (!$content instanceof GeneratedText || ($rules['display'][1] ?? null) === 'none') {
             return null;
         }
         $text = $content->expand($element, $counters, $rules, $depth, $rules['quotes'][1] ?? $quotes, $this->quoteDepth);
@@ -908,6 +939,11 @@ final class Stylesheet
             $properties['font-weight'] = $font->weight;
         }
         $properties['color'] = Color::resolve($properties['color'] ?? null, $parentColor);
+        if (isset($properties['marker'])) {
+            [$content, $rules] = $properties['marker'];
+            $properties['marker'] = new ListMarker($content, Color::resolve($rules['color'][1] ?? null, $properties['color']),
+                $rules === [] ? $font : $font->child($rules, $this->rootFont));
+        }
         if (($properties['background-color'] ?? null) === Color::CURRENT) {
             $properties['background-color'] = $properties['color'];
         }
@@ -1020,8 +1056,18 @@ final class Stylesheet
                         $generated = Declarations::parse($blocks, strings: $strings, styles: $styles, pseudo: true);
                         self::validate($generated, null);
                     }
+                    if ($side === 'marker') {
+                        foreach ($generated as [$property]) {
+                            if (!in_array($property, ['content', 'color', 'quotes', ...Declarations::FONT_LONGHANDS], true)) {
+                                throw new InvalidArgumentException("Galley does not support {$property} on ::marker.");
+                            }
+                        }
+                    }
                     foreach ($selector->elements($this->document) as $element) {
                         $tag = $element->localName;
+                        if ($side === 'marker' && $tag !== 'li') {
+                            continue;
+                        }
                         if ($tag !== 'body' && !Markup::isContentBlock($tag) && !Markup::isInlineText($tag)) {
                             throw new InvalidArgumentException("Galley cannot generate text on <{$tag}>.");
                         }

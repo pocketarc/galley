@@ -805,7 +805,7 @@ final class TextLayout
         }
         // A list item's first line can fall inside a child block and double as the first line of a nested item.
         if ($block->marker !== null) {
-            $this->pendingMarkers[spl_object_id($box)] = $box;
+            $this->pendingMarkers[spl_object_id($box)] = [$box, $this->breakerFor($block->marker->font)];
         }
         $children = $this->contents($block->children, $box, $block->pageName);
         if (!$reservesSpace && !$block->paints && $block->height === null
@@ -1076,9 +1076,9 @@ final class TextLayout
         $base = $breaker->base;
         [$color, $colors, $languages, $font, $faces, $decorations, $sizes, $rises, $above, $below] = $styles
             ?? [$parent->color ?? Color::BLACK, [], [], $base, [], [], [], [], $base->above, $base->below];
-        foreach ($this->pendingMarkers as $item) {
-            $above = max($above, $item->breaker->base->above);
-            $below = max($below, $item->breaker->base->below);
+        foreach ($this->pendingMarkers as [, $markerBreaker]) {
+            $above = max($above, $markerBreaker->base->above);
+            $below = max($below, $markerBreaker->base->below);
         }
         $this->cursor += $above + $below;
         $line = new TextLine($text, $left, $top + $above, $font->sizePx,

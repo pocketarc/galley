@@ -138,6 +138,8 @@ Use `<ol>` and `<li>` for numbered steps. With `<ol start="4" type="I">`, the fi
 
 Use `<ul>` or `<menu>` for a bulleted list. Put each item in an `<li>`. By default, Galley draws a solid disc at the first level, a hollow circle at the second and a square at deeper levels. Ordered lists count toward the nesting depth. For square bullets, set `list-style-type: square` on the list or an individual item. Galley draws bullets as shapes, so they don't appear in copied text.
 
+Use `li::marker` to style the bullet or number separately from the list item text. For example, `li::marker { color: navy }` makes bullets and numbers navy. Use `li::marker { font-weight: bold }` to make numbers and custom text bold. For a label such as `(3)`, use `li::marker { content: "(" counter(list-item) ") " }`. The space after the closing parenthesis separates the label from the item text.
+
 Use `<dl>` for a description list, `<dt>` for each term and `<dd>` for each description. By default, `<dd>` has a left margin of `40px`. Set `dd { margin-inline-start: 0 }` to align descriptions with their terms. The list has no top or bottom margin by default.
 
 Use `<address>` for contact information. Galley prints it in italics by default. For upright text, use `address { font-style: normal }`.
@@ -644,7 +646,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 106 of its 242 visual comparisons.
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 106 of its 243 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |

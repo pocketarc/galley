@@ -81,9 +81,13 @@ final class Declarations
                     default => self::quotes($value, $strings),
                 };
             } elseif ($pseudo && $name === 'content') {
-                $content = in_array(strtolower($value), ['normal', 'none'], true) ? null
-                    : (GeneratedText::parse($value, $strings, $styles, pseudo: true)
-                        ?? throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}."));
+                // On ::marker, set content to normal to restore the default label or to none to hide it.
+                $content = match (strtolower($value)) {
+                    'normal' => 'normal',
+                    'none' => null,
+                    default => GeneratedText::parse($value, $strings, $styles, pseudo: true)
+                        ?? throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}."),
+                };
                 $properties = [$name => $content];
             } elseif ($name === 'display') {
                 $properties = match (preg_replace('/\s+/', ' ', $value)) {

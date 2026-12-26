@@ -50,21 +50,24 @@ final class BlockBox
         return $error;
     }
 
-    public function marker(Paper $paper, int|float $baseline): TextLine|Bullet
+    public function marker(Paper $paper, int|float $baseline, LineBreaker $breaker): TextLine|Bullet
     {
         $this->measure($paper);
         $marker = $this->block->marker;
-        $font = $this->breaker->base;
-        if ($marker instanceof ListSymbol) {
+        $font = $marker->font;
+        $content = $marker->content;
+        if ($content instanceof ListSymbol) {
             $unit = $font->sizePx / 16;
 
-            return new Bullet($marker, new Rectangle($this->color, $this->markerLeft(15 * $unit),
+            return new Bullet($content, new Rectangle($marker->color, $this->markerLeft(15 * $unit),
                 $baseline - 8 * $unit, 6 * $unit, 6 * $unit));
         }
-        $advance = $this->breaker->advanceIfFits($marker.' ', $paper->widthPx * 1000);
+        $advance = $breaker->advanceIfFits($content, $paper->widthPx * 1000);
+        $space = str_ends_with($content, ' ');
 
-        return new TextLine($marker, $this->markerLeft($advance === null ? null : $advance / 1000), $baseline,
-            $font->sizePx, spaceAfter: true, color: $this->color, language: $this->language, font: $font->face);
+        return new TextLine($space ? substr($content, 0, -1) : $content,
+            $this->markerLeft($advance === null ? null : $advance / 1000), $baseline, $font->sizePx,
+            spaceAfter: $space, color: $marker->color, language: $this->language, font: $font->face);
     }
 
     private function markerLeft(int|float|null $width): int|float

@@ -52,6 +52,7 @@ sources:
   - src/Html/BreakType.php
   - src/Html/Language.php
   - src/Html/ListHints.php
+  - src/Html/ListMarker.php
   - src/Html/Markup.php
   - src/Html/Flow.php
   - src/Html/ElementStrings.php
@@ -197,6 +198,7 @@ sources:
   - tests/DescriptionListTest.php
   - tests/OrderedListTest.php
   - tests/BulletedListTest.php
+  - tests/ListMarkerTest.php
   - tests/SectionBlockTest.php
   - tests/StructuralSelectorTest.php
   - tests/TextAlignTest.php
@@ -230,7 +232,7 @@ By default, Galley collapses spaces, tabs, line feeds, carriage returns and form
 
 A line of page text can exceed 65,535 bytes. Galley splits longer lines across multiple PDF strings without adding a line break.
 
-Galley groups consecutive lines between block boundaries under one PDF tag. [Headings](/reference/html/#headings) keep their level. Other text gets a paragraph tag (`P`). Wrapping, preserved line breaks, [inline text elements](/reference/html/#inline-fonts), `<br>` and `<wbr>` keep the same tag, even across pages. For example, `<h2>Order<br>1042</h2><p>Paid</p>` produces one `H2` and one `P`. Empty blocks produce no tags.
+Galley groups consecutive lines between block boundaries under one PDF tag. [Headings](/reference/html/#headings) keep their level. Other text gets a paragraph tag (`P`). Wrapping, preserved line breaks, [inline text elements](/reference/html/#inline-fonts), `<br>` and `<wbr>` keep the same tag, even across pages. For example, `<h2>Order<br>1042</h2><p>Paid</p>` produces one `H2` and one `P`. Blocks without a line produce no tags. An empty list item with a visible [marker](#list-markers) still has a line.
 
 A document can have up to 8,191 pages. Each page can contain up to 8,191 paragraph and heading tags combined. A tag counts once on each page where its text appears. [Margin boxes](/reference/html/#margin-boxes) don't count toward this limit.
 
@@ -629,7 +631,7 @@ With `<ol reversed>`, three visible items count down from 3 to 1. Hidden items t
 
 An item inherits its list's style unless it has its own `type` or CSS rule. Each nested `<ol>` defaults to decimal. Letters use decimal for numbers below 1. Roman numerals use decimal outside 1 through 3999. CSS also accepts `decimal-leading-zero` and `none`. Use `list-style-type: none` to hide the marker and keep the number available to `counter(list-item)`.
 
-The list has 40 pixels of left padding and no vertical margins by default. Galley places the marker one space to the left of the item's border, on the first line only. Wrapped lines keep the full content width. An empty item with a marker occupies a line. Increase `padding-inline-start` on the list if the marker would extend past the sheet edge. Galley rejects a marker that won't fit. The PDF keeps the paragraph or heading tag for the line and adds no list tags.
+The list has 40 pixels of left padding and no vertical margins by default. Galley places the default number one space to the left of the item's border, on the first line only. You can [customize the marker](#list-markers). Wrapped lines keep the full content width. An empty item with a marker occupies a line. Increase `padding-inline-start` on the list if the marker would extend past the sheet edge. Galley rejects a marker that won't fit. The PDF keeps the paragraph or heading tag for the line and adds no list tags.
 
 An `<ol>` resets the [element counter](#element-counters) named `list-item`. A CSS `counter-reset` on the list overrides that reset, including `start` and `reversed`. A CSS `counter-set` on an item overrides `value`. Each item adds 1, or subtracts 1 for a reversed counter, unless `counter-increment` names `list-item`. Use `counter-increment: list-item 0` to repeat a number. With `counter-increment: none`, the automatic step still applies.
 
@@ -661,7 +663,41 @@ Each enclosing `<ol>`, `<ul>` or `<menu>` adds one level, even if the outer list
 
 Use `list-style-type` on a list or an individual item. All three list elements accept the shapes above, `none` and the [numbering styles](#ordered-lists). On `<ul>` and `<li>`, the HTML `type` attribute also accepts `disc`, `circle`, `square` and `none` in any combination of uppercase and lowercase letters. A CSS rule on the same element takes precedence.
 
-A bullet uses the item's text color and font size. At 16 pixels, the bullet is 6 pixels across. Its center sits 12 pixels to the left of the item's border and 5 pixels above the first baseline. These distances scale with the font size. The PDF draws each [bullet as a shape](https://www.w3.org/TR/css-counter-styles-3/#simple-symbolic). Copying the text omits the shape. The `list-item` counter still advances, so `li::before { content: counter(list-item) }` can show the number alongside the bullet.
+By default, a bullet uses the item's text color and font size. At 16 pixels, the bullet is 6 pixels across. Its center sits 12 pixels to the left of the item's border and 5 pixels above the first baseline. These distances scale with the font size. The PDF draws each [bullet as a shape](https://www.w3.org/TR/css-counter-styles-3/#simple-symbolic). Copying the text omits the shape. The `list-item` counter still advances, so `li::before { content: counter(list-item) }` can show the number alongside the bullet.
+
+### List markers
+
+Use [`::marker`](https://www.w3.org/TR/css-lists-3/#marker-pseudo) to change a list item's label. It applies only to items with `display: list-item`. Place `::marker` at the end of the selector. Galley rejects the single-colon spelling `:marker`.
+
+```html
+<style>
+  li::marker {
+    content: "(" counter(list-item) ") ";
+    color: navy;
+    font-weight: bold;
+  }
+  li[data-code]::marker { content: attr(data-code) " " }
+</style>
+<ol start="3">
+  <li>Pack</li>
+  <li data-code="OK">Send</li>
+</ol>
+```
+
+The first label reads `(3)` and the second reads `OK`. Both print in bold navy type. The item text keeps its own color and weight.
+
+| Property on `::marker` | Effect |
+| --- | --- |
+| `content: normal` (default) | Uses the item's `list-style-type`. |
+| `content: none` | Hides the marker. The item still advances the counter. |
+| `content` with [generated text](#generated-text) | Replaces the marker, even when `list-style-type` is `none`. Accepts quoted strings, `attr()`, quotation marks, `counter()` and `counters()`. |
+| `color` | Sets the color of the text or bullet. |
+| `font`, `font-family`, `font-size`, `font-style`, `font-weight`, `line-height` | Resolve relative to the item. A larger marker can increase the height of the first line. Bullet shapes scale with the font size. |
+| `quotes` | Sets the pairs of marks for [quotation keywords](#inline-quotations) in the label. |
+
+The marker reads counters after the item's own changes and before `::before`. A missing attribute in `attr(data-code raw-string)` without a fallback restores the normal marker. With `attr(data-code)`, a missing attribute supplies an empty string. The label stays out of `content()` in running titles and bookmarks.
+
+Custom labels must fit on one line to the left of the item's border. Galley accepts up to 65,535 printable ASCII characters after expansion. It preserves spaces and adds no punctuation or gap. Include a trailing space in `content` to separate the marker from the text.
 
 ### Description lists
 
@@ -889,7 +925,7 @@ Use `<q>` to enclose inline text in quotation marks. Galley supplies `content: o
 
 The paragraph reads `Read [Orders (and returns)] A3.` The brackets, parentheses and source code print in navy. The words keep their original color.
 
-The [`quotes` property](https://www.w3.org/TR/css-content-3/#quotes) inherits. You can set it on `html`, `body`, [content blocks](#content-blocks), [inline text elements](#inline-fonts), `br`, `wbr`, `::before` and `::after`.
+The [`quotes` property](https://www.w3.org/TR/css-content-3/#quotes) inherits. You can set it on `html`, `body`, [content blocks](#content-blocks), [inline text elements](#inline-fonts), `br`, `wbr`, `::before`, `::after` and [`::marker`](#list-markers).
 
 | Value | Effect |
 | --- | --- |
@@ -3079,7 +3115,7 @@ Text defaults to black. After the [cascade](/reference/html/#css-rules), an elem
 
 | Property | Where it applies | Values and effect |
 | --- | --- | --- |
-| `color` | `html`, `body`, [content blocks](/reference/html/#content-blocks), [inline text elements](/reference/html/#inline-fonts), `br` and `wbr` | One color. Sets the element's text color. Line breaks have no text to color. |
+| `color` | `html`, `body`, [content blocks](/reference/html/#content-blocks), [inline text elements](/reference/html/#inline-fonts), `br` and `wbr` | One color. Sets the element's text color. Line breaks have no text to color. A [list marker](#list-markers) can have its own color. |
 | `color` | `@page` and individual [margin boxes](/reference/html/#margin-boxes) | One color. Sets the text color of margin labels. |
 | `background`, `background-color` | `@page` | One color. Fills the entire sheet, including the margins, behind the document and margin labels. |
 | `background`, `background-color` | [Margin boxes](/reference/html/#margin-box-backgrounds) | One color. Fills the whole box behind its label by default. |

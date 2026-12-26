@@ -7,7 +7,6 @@ namespace PocketArc\Galley\Html;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Css\Declarations;
 use PocketArc\Galley\Css\Length;
-use PocketArc\Galley\Css\ListSymbol;
 use PocketArc\Galley\Css\PageBreak;
 use PocketArc\Galley\Css\TextAlignment;
 
@@ -41,7 +40,7 @@ final readonly class Block
     public PageBreak $breakInside;
     public ?Bookmark $bookmark;
     public array $strings;
-    public string|ListSymbol|null $marker;
+    public ?ListMarker $marker;
 
     public function __construct(
         array $style,
