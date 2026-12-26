@@ -146,6 +146,7 @@ sources:
   - proof/fixtures/wrap-print.html
   - proof/fixtures/wrap-ref.html
   - proof/wpt/css/css-borders/parsing/border-color-values.json
+  - proof/wpt/css/css-borders/parsing/border-shorthand-values.json
   - proof/wpt/css/css-borders/parsing/border-width-invalid.html
   - proof/wpt/css/css-borders/parsing/border-width-shorthand.html
   - proof/wpt/css/css-borders/parsing/border-width-valid.html
@@ -509,6 +510,7 @@ sources:
   - tests/BlockSpacingTest.php
   - tests/BlockWidthTest.php
   - tests/BorderColorTest.php
+  - tests/BorderShorthandTest.php
   - tests/BorderStyleTest.php
   - tests/BorderWidthTest.php
   - tests/BoxSizingTest.php
@@ -957,6 +959,12 @@ The reference uses a stack of colored blocks for the horizontal strips. Two nest
 The strips never cross, so the comparison can't check the corners. `BorderColorTest.php` checks the PDF paths for a box with four different widths and colors. Each diagonal connects the outer corner to the inner one. At a page break, the side borders end flush with the last line and resume on the next sheet.
 
 The same test checks 58 cases from the WPT parsing tests for [physical borders](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-borders/parsing) and [logical borders](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical/parsing). Galley accepts 21 and rejects 33 invalid declarations and four valid declarations that use `transparent`.
+
+### What a missing border can hide
+
+A [border shorthand](/reference/html/#block-borders) such as `border-bottom: green` sets the color to green and resets the width to `medium` and the style to `none`. The resulting PDF alone can't tell us whether Galley kept the color or the width. `BorderShorthandTest.php` checks the parsed values directly. It also turns the border back on with a separate style declaration and compares the PDF with one that specifies each property.
+
+The five WPT files for physical and logical border shorthands supply 28 cases. Galley accepts eight and rejects five invalid declarations. The remaining 15 use unsupported CSS, including dotted and double lines.
 
 ## Why the yellow strip widens on the second sheet
 

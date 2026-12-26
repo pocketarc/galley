@@ -1,0 +1,94 @@
+{
+  "border-valid.html": [
+    ["border", "1px dotted red"],
+    ["border", "green double thin"],
+    ["border-top", "thin"],
+    ["border-right", "double"],
+    ["border-bottom", "green"],
+    ["border-left", "1px dotted red"]
+  ],
+  "border-invalid.html": [
+    ["border", "auto"],
+    ["border", "thin double green 1px"],
+    ["border", "-2em"]
+  ],
+  "border-shorthand.html": [
+    ["border", "2px solid color-mix(42deg)"],
+    ["border", "2px solid color-contrast(42deg)"],
+    [
+      "border",
+      "5px dotted blue",
+      {
+        "border-top-width": "5px",
+        "border-right-width": "5px",
+        "border-bottom-width": "5px",
+        "border-left-width": "5px",
+        "border-top-style": "dotted",
+        "border-right-style": "dotted",
+        "border-bottom-style": "dotted",
+        "border-left-style": "dotted",
+        "border-top-color": "blue",
+        "border-right-color": "blue",
+        "border-bottom-color": "blue",
+        "border-left-color": "blue",
+        "border-image-source": "none",
+        "border-image-slice": "100%",
+        "border-image-width": "1",
+        "border-image-outset": "0",
+        "border-image-repeat": "stretch"
+      }
+    ],
+    [
+      "border-top",
+      "thin",
+      {
+        "border-top-width": "thin",
+        "border-top-style": "none",
+        "border-top-color": "currentcolor"
+      }
+    ],
+    [
+      "border-right",
+      "double",
+      {
+        "border-right-width": "medium",
+        "border-right-style": "double",
+        "border-right-color": "currentcolor"
+      }
+    ],
+    [
+      "border-bottom",
+      "green",
+      {
+        "border-bottom-width": "medium",
+        "border-bottom-style": "none",
+        "border-bottom-color": "green"
+      }
+    ],
+    [
+      "border-left",
+      "1px dotted red",
+      {
+        "border-left-width": "1px",
+        "border-left-style": "dotted",
+        "border-left-color": "red"
+      }
+    ]
+  ],
+  "border-block-valid.html": [
+    ["border-block", "1px dotted red"],
+    ["border-block", "double"],
+    ["border-block-start", "green double thin"],
+    ["border-block-start", "green"],
+    ["border-block-end", "thin"],
+    ["border-block-end", "calc(10px - 0.5em) dotted red"]
+  ],
+  "border-inline-valid.html": [
+    ["border-inline", "1px dotted red"],
+    ["border-inline", "double"],
+    ["border-inline-start", "green double thin"],
+    ["border-inline-start", "green"],
+    ["border-inline-end", "thin"],
+    ["border-inline-end", "calc(10px - 0.5em) dotted red"]
+  ]
+}

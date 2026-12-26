@@ -652,12 +652,10 @@ final class Declarations
     {
         if (preg_match('/\Aborder(?:-([a-z-]+))?-(width|style|color)\z/', $name, $parts)) {
             $side = $parts[1] === '' ? null : $parts[1];
-            if (!$viewport && $side !== null && !in_array($side, ['top', 'right', 'bottom', 'left'], true)) {
-                return [];
-            }
+            $edges = self::edges($side, logical: $viewport);
             $property = $parts[2];
             $declarations = [];
-            foreach (self::edgeValues($side, $value, $property === 'color') as $edge => $token) {
+            foreach (self::edgeValues($edges, $value, $property === 'color') as $edge => $token) {
                 $parsed = match ($property) {
                     'width' => self::lineWidth($token, $viewport),
                     'style' => in_array($token, self::LINE_STYLES, true) ? $token : null,
@@ -671,7 +669,7 @@ final class Declarations
 
             return $declarations;
         }
-        if ($name !== 'border' && $name !== 'outline') {
+        if (str_starts_with($name, 'outline-')) {
             $parsed = match ($name) {
                 'outline-style' => in_array($value, ['solid', 'none'], true) ? $value : null,
                 'outline-color' => Color::parse($value),
@@ -682,11 +680,20 @@ final class Declarations
             return $parsed === null ? [] : [$name => $parsed];
         }
 
+        $prefixes = ['outline'];
+        if ($name !== 'outline') {
+            $edges = self::edges($name === 'border' ? null : substr($name, 7), logical: $viewport);
+            if ($edges === []) {
+                return [];
+            }
+            $prefixes = array_map(static fn (string $edge) => 'border-'.$edge, $edges);
+        }
+
         $parts = self::paintParts($value, 3);
         if ($parts === []) {
             return [];
         }
-        $allowed = $name === 'border' ? self::LINE_STYLES : ['solid', 'none'];
+        $allowed = $name === 'outline' ? ['solid', 'none'] : self::LINE_STYLES;
         $width = $style = $color = null;
         foreach ($parts as $part) {
             if ($style === null && in_array($part, $allowed, true)) {
@@ -700,13 +707,19 @@ final class Declarations
             }
         }
 
-        $widths = $name === 'border' ? self::BORDER_WIDTHS : ['outline-width'];
-        $styles = $name === 'border' ? self::BORDER_STYLES : ['outline-style'];
-        $colors = $name === 'border' ? self::BORDER_COLORS : ['outline-color'];
+        $components = [
+            'width' => $width ?? self::lineWidth('medium', $viewport),
+            'style' => $style ?? 'none',
+            'color' => $color ?? Color::CURRENT,
+        ];
+        $declarations = [];
+        foreach ($components as $property => $component) {
+            foreach ($prefixes as $prefix) {
+                $declarations[$prefix.'-'.$property] = $component;
+            }
+        }
 
-        return array_fill_keys($widths, $width ?? self::lineWidth('medium', $viewport))
-            + array_fill_keys($styles, $style ?? 'none')
-            + array_fill_keys($colors, $color ?? Color::CURRENT);
+        return $declarations;
     }
 
     private static function alignment(string $name, string $value): array
@@ -732,18 +745,29 @@ final class Declarations
         return $name === 'text-align' ? ['text-align-all' => $align, 'text-align-last' => TextAlign::Auto] : [$name => $align];
     }
 
-    private static function edgeValues(?string $side, string $value, bool $colors = false): array
+    private static function edges(?string $side, bool $logical = true): array
     {
-        $edges = match ($side) {
-            null => ['top', 'right', 'bottom', 'left'],
+        $physical = ['top', 'right', 'bottom', 'left'];
+        if ($side === null) {
+            return $physical;
+        }
+        if (in_array($side, $physical, true)) {
+            return [$side];
+        }
+
+        return !$logical ? [] : match ($side) {
             'inline' => ['left', 'right'],
             'block' => ['top', 'bottom'],
-            'left', 'inline-start' => ['left'],
-            'right', 'inline-end' => ['right'],
-            'top', 'block-start' => ['top'],
-            'bottom', 'block-end' => ['bottom'],
+            'inline-start' => ['left'],
+            'inline-end' => ['right'],
+            'block-start' => ['top'],
+            'block-end' => ['bottom'],
             default => [],
         };
+    }
+
+    private static function edgeValues(array $edges, string $value, bool $colors = false): array
+    {
         if ($edges === []) {
             return [];
         }
@@ -758,7 +782,7 @@ final class Declarations
     private static function spacing(string $property, ?string $side, string $value): array
     {
         $declarations = [];
-        foreach (self::edgeValues($side, $value) as $edge => $token) {
+        foreach (self::edgeValues(self::edges($side), $value) as $edge => $token) {
             $name = $property.'-'.$edge;
             if ($property === 'margin' && $token === 'auto') {
                 $declarations[$name] = null;
