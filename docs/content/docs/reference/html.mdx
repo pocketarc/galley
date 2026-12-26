@@ -24,6 +24,7 @@ sources:
   - src/Css/ColorDecimal.php
   - src/Css/SrgbGamut.php
   - src/Css/CounterStyle.php
+  - src/Css/CounterSymbols.php
   - src/Css/MarginContent.php
   - src/Css/Length.php
   - src/Css/MediaFeature.php
@@ -2058,9 +2059,11 @@ Inside a `<style>` element, `"&nbsp;"` prints six literal characters. In a `styl
 
 In margin box `content`, `counter(page)` prints the running number. `counter(pages)` prints the total number of sheets, including sheets without labels or body text. Both names are case-sensitive. A [custom counter](#custom-page-counters) can track a separate sequence across selected sheets.
 
+The plural form `counters()` takes a counter name, a quoted separator and an optional style. It inserts the separator between nested values of the same name. Galley has a single value per counter name on each sheet, so `counters(page, ".", lower-roman)` and `counter(page, lower-roman)` give the same result. The separator is required even when it's empty.
+
 ### Counter styles
 
-Each `counter()` accepts an optional, case-insensitive style name as its second argument. For example, `content: counter(page, lower-roman) " / " counter(pages, decimal-leading-zero)` prints `ii / 04` for page 2 of 4. Formatting leaves both values unchanged.
+The optional second argument of `counter()` and third argument of `counters()` accept a case-insensitive style name or [`symbols()`](#inline-counter-styles). For example, `content: counter(page, lower-roman) " / " counter(pages, decimal-leading-zero)` prints `ii / 04` for page 2 of 4. Formatting leaves both values unchanged.
 
 | Style | Output |
 | --- | --- |
@@ -2071,6 +2074,33 @@ Each `counter()` accepts an optional, case-insensitive style name as its second 
 | `lower-latin`, `upper-latin` | Aliases for `lower-alpha` and `upper-alpha`, respectively. |
 
 An unknown style raises `InvalidArgumentException`.
+
+### Inline counter styles
+
+Use [`symbols()`](https://www.w3.org/TR/css-counter-styles-3/#symbols-function) to give one counter its own set of symbols. Each symbol is a [quoted string](/reference/html/#css-strings). Separate the strings with spaces. Galley rejects images, unquoted symbols and `@counter-style` rules.
+
+```css
+@page {
+  @top-left { content: counter(page, symbols(cyclic "Front" "Back")) }
+  @bottom-center { content: "Part " counter(page, symbols(alphabetic "A" "B")) }
+}
+```
+
+On the third sheet the header reads `Front` and the footer reads `Part AA`. Both use the same running number.
+
+| System | Symbols | Values for 1 through 5 |
+| --- | --- | --- |
+| `cyclic` | `"A" "B"` | A, B, A, B, A |
+| `fixed` | `"A" "B"` | A, B, 3, 4, 5 |
+| `symbolic` (default) | `"A" "B"` | A, B, AA, BB, AAA |
+| `alphabetic` | `"A" "B"` | A, B, AA, AB, BA |
+| `numeric` | `"0" "1"` | 1, 10, 11, 100, 101 |
+
+`numeric` and `alphabetic` require at least two symbols. The other systems require at least one. Omitting the system gives `symbolic`, so `symbols("*")` prints three asterisks for 3.
+
+`cyclic` counts backward through the list for zero and negative values. With two symbols, zero uses the second and −1 uses the first. `numeric` uses the first symbol for zero and prefixes negative numbers with a minus sign. The other three systems fall back to decimal for zero and negative values. `fixed` also falls back after the last symbol.
+
+If the result would exceed 60 Unicode code points, Galley uses decimal. For example, `symbols("*")` prints 60 asterisks for 60 and the digits `61` for 61. The final label must [fit on one line](/reference/html/#alignment-and-overflow).
 
 ### Counter declarations
 
@@ -2122,20 +2152,21 @@ When you omit an amount, `counter-reset` and `counter-set` use zero and `counter
 
 ### PDF page labels
 
-Galley uses `counter(page)` in the sheet's margin boxes to set the page label for PDF viewers. A viewer that supports labels can show `ii` for the second sheet of a preface and `1` for the chapter on the third sheet. The sheet order, [bookmarks](/reference/html/#pdf-bookmarks) and [`$pdf->papers` indexes](/reference/php/#pdf) stay the same.
+Galley uses the running number from `counter(page)` or `counters(page, ".")` in the sheet's margin boxes to set the page label for PDF viewers. A viewer that supports labels can show `ii` for the second sheet of a preface and `1` for the chapter on the third sheet. The sheet order, [bookmarks](/reference/html/#pdf-bookmarks) and [`$pdf->papers` indexes](/reference/php/#pdf) stay the same.
 
 | Printed margin content | Viewer label |
 | --- | --- |
 | `"Page " counter(page) " of " counter(pages)` on page 7 of 12 | `7` |
 | `counter(page, decimal-leading-zero)` on page 7 | `07` |
 | `counter(page, upper-alpha)` on page 28 | `AB` |
+| `counters(page, ".", symbols(alphabetic "A" "B"))` on page 4 | `AB` |
 | Both `counter(page, lower-roman)` and `counter(page, upper-alpha)` on page 7 | `7` |
 
-Only the running number contributes to the label. If a sheet uses more than one style for that number, Galley uses decimal. Aliases such as `upper-alpha` and `upper-latin` count as one style.
+Only the running number contributes to the label. If a sheet uses more than one style for that number, Galley uses decimal. Aliases such as `upper-alpha` and `upper-latin` count as one style. Two `symbols()` styles agree when the numbering system and all symbol strings match in order.
 
 The viewer label follows the counter style before [case changes](/reference/html/#letter-case). For example, `@page { @bottom-right { content: "Page " counter(page, lower-roman); text-transform: uppercase } }` prints `PAGE IV` on the fourth sheet. Its PDF page label is `iv`.
 
-Only `counter(page)` supplies a PDF page label. In a document with printed page numbers, a sheet without `counter(page)` gets an empty label. A cover with `content: none` and a sheet showing only `counter(pages)` both follow this rule. When no sheet prints the running number, or every sheet already uses its ordinary decimal position, Galley omits the PDF's `/PageLabels` entry. Some viewers always show sheet positions.
+In a document with printed page numbers, a sheet without the running number gets an empty label. A cover with `content: none` and a sheet showing only `counter(pages)` both follow this rule. When no sheet prints the running number, or every sheet uses the built-in decimal style at its ordinary position, Galley omits the PDF's `/PageLabels` entry. Some viewers always show sheet positions.
 
 ## Alignment and overflow
 

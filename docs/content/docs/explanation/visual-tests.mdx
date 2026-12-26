@@ -140,6 +140,8 @@ sources:
   - proof/fixtures/page-box-sizing-ref.html
   - proof/fixtures/custom-page-counters-print.html
   - proof/fixtures/custom-page-counters-ref.html
+  - proof/fixtures/inline-counter-styles-print.html
+  - proof/fixtures/inline-counter-styles-ref.html
   - proof/fixtures/page-count-print.html
   - proof/fixtures/page-fonts-print.html
   - proof/fixtures/page-fonts-ref.html
@@ -301,6 +303,9 @@ sources:
   - proof/wpt/css/css-inline/parsing/line-height-computed.html
   - proof/wpt/css/css-inline/parsing/line-height-invalid.html
   - proof/wpt/css/css-inline/parsing/line-height-valid.html
+  - proof/wpt/css/css-content/parsing/content-valid.html
+  - proof/wpt/css/css-content/parsing/content-invalid.html
+  - proof/wpt/css/css-lists/parsing/content-invalid.html
   - proof/wpt/css/css-lists/parsing/counter-increment-invalid.html
   - proof/wpt/css/css-lists/parsing/counter-increment-valid.html
   - proof/wpt/css/css-lists/parsing/counter-reset-invalid.html
@@ -558,6 +563,7 @@ sources:
   - src/Css/Color.php
   - src/Css/CompoundSelector.php
   - src/Css/CounterStyle.php
+  - src/Css/CounterSymbols.php
   - src/Css/ComputedFont.php
   - src/Css/Declarations.php
   - src/Css/FontSizeKeyword.php
@@ -631,6 +637,7 @@ sources:
   - tests/CombinatorTest.php
   - tests/CssTest.php
   - tests/CustomPageCounterTest.php
+  - tests/InlineCounterStyleTest.php
   - tests/CssStringSpaceTest.php
   - tests/CssWordBreakTest.php
   - tests/DisplayTest.php
@@ -767,6 +774,14 @@ In `custom-page-counters-print.html`, the summary appears on the first sheet. Th
 The first appendix footer reads `A / 2/3`. The next reads `B / 3/3`. If the appendix rule listed only `appendix` in `counter-increment`, both footers would still match. The headers would repeat `Sheet 01`, since the winning declaration replaces the whole list. The reference spells out all six labels and forces the break between East and South.
 
 `CustomPageCounterTest.php` also checks 77 declarations from the [WPT counter parsing tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists/parsing). Galley accepts 19, rejects 41 invalid declarations and rejects 17 valid declarations that use `calc()`, `reversed()` or escaped names.
+
+## Why the fourth footer reads Part AB / 100
+
+In `inline-counter-styles-print.html`, four sheets use four [inline counter styles](/reference/html/#inline-counter-styles). The header on the left cycles through `Front` and `Back`. On the right, the symbols `*` and `+` repeat twice on their second pass. The fourth sheet has `Back` on the left and `++` on the right.
+
+The footer uses the alphabet `A`, `B` to print the running number and binary digits to print the total. The running number advances from `AA` to `AB`, while the total stays at `100`. The reference spells out each label on each named page.
+
+`InlineCounterStyleTest.php` checks the printed text and the four [viewer labels](/reference/html/#pdf-page-labels) separately. It also checks 17 valid and nine invalid counter expressions from [CSS Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content/parsing) and all 24 invalid expressions from [CSS Lists](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists/parsing/content-invalid.html). Two valid expressions name an undefined style, which Galley rejects.
 
 ## How the reference checks alternating heights
 
@@ -1482,7 +1497,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 214 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 215 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Eleven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other six check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors), [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

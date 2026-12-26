@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace PocketArc\Galley;
 
 use PocketArc\Galley\Css\CounterStyle;
+use PocketArc\Galley\Css\CounterSymbols;
+use PocketArc\Galley\Css\MarginContent;
 
 final class PdfPageLabels
 {
@@ -34,13 +36,14 @@ final class PdfPageLabels
         return $this->needed ? $this->ranges : [];
     }
 
-    private static function style(array $boxes): ?CounterStyle
+    private static function style(array $boxes): CounterStyle|CounterSymbols|null
     {
         $style = null;
         foreach ($boxes as $box) {
             foreach ($box['content']->pageStyles() as $candidate) {
                 // PDF allows only one label per page, even when the margins show the same counter in different styles.
-                if ($style !== null && $style !== $candidate) {
+                if ($style !== null && $style !== $candidate
+                    && !($style instanceof CounterSymbols && $candidate instanceof CounterSymbols && $style->matches($candidate))) {
                     return CounterStyle::Decimal;
                 }
                 $style = $candidate;
@@ -50,10 +53,14 @@ final class PdfPageLabels
         return $style;
     }
 
-    private static function format(?CounterStyle $style, int $number): array
+    private static function format(CounterStyle|CounterSymbols|null $style, int $number): array
     {
         if ($style === null) {
             return ['/P ()', null];
+        }
+        // PDF page labels have no built-in numbering style for custom symbols.
+        if ($style instanceof CounterSymbols) {
+            return ['/P <'.bin2hex(MarginContent::normalize($style->format($number))).'>', null];
         }
         // After Z, PDF page labels repeat letters (AA, BB) while CSS letter counters use base 26 (AA, AB).
         $letters = $style === CounterStyle::UpperAlpha || $style === CounterStyle::LowerAlpha;

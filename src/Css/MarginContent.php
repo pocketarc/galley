@@ -8,6 +8,13 @@ use InvalidArgumentException;
 
 final readonly class MarginContent
 {
+    private const string COUNTER = <<<'REGEX'
+        ~counter(s?)\(\s*([a-z0-9_-]++)\s*
+          (?:,\s*\x1f(\d+)\x1f\s*)?
+          (?:,\s*(symbols\([^()]*+\)|[a-z-]++)\s*)?
+        \)\s*~Aix
+        REGEX;
+
     private function __construct(private array $parts) {}
 
     public static function parse(string $value, array $strings): ?self
@@ -21,18 +28,23 @@ final readonly class MarginContent
         $offset = 0;
         while ($offset < strlen($value)) {
             if (preg_match('/\x1f(\d+)\x1f\s*/A', $value, $token, 0, $offset)) {
-                $literal .= str_replace("\u{200b}", '', $strings[$token[1]]);
-            } elseif (preg_match('/(?i:counter)\(\s*([a-zA-Z0-9_-]++)\s*(?:,\s*([a-zA-Z-]+)\s*)?\)\s*/A', $value, $token, 0, $offset)) {
+                $literal .= $strings[$token[1]];
+            } elseif (preg_match(self::COUNTER, $value, $token, 0, $offset)) {
                 if ($literal !== '') {
-                    $parts[] = preg_replace('/[ \t\n\r\f]+/', ' ', $literal);
+                    $parts[] = $literal;
                     $literal = '';
                 }
-                if (!Declarations::isCounterName($token[1])) {
+                // counters() requires a separator even though Galley has only one value per counter name on each sheet.
+                $plural = $token[1] !== '';
+                $separator = $token[3] ?? '';
+                if (!Declarations::isCounterName($token[2]) || $plural !== ($separator !== '')
+                    || ($plural && !isset($strings[$separator]))) {
                     throw new InvalidArgumentException('Galley does not support this content in a page margin box.');
                 }
-                $style = CounterStyle::parse($token[2] ?? 'decimal')
+                $name = $token[4] ?? 'decimal';
+                $style = CounterStyle::parse($name) ?? CounterSymbols::parse($name, $strings)
                     ?? throw new InvalidArgumentException('Galley does not support this content in a page margin box.');
-                $parts[] = [$token[1], $style];
+                $parts[] = [$token[2], $style];
             } else {
                 throw new InvalidArgumentException('Galley does not support this content in a page margin box.');
             }
@@ -42,7 +54,7 @@ final readonly class MarginContent
             throw new InvalidArgumentException('Galley does not support this content in a page margin box.');
         }
         if ($literal !== '') {
-            $parts[] = preg_replace('/[ \t\n\r\f]+/', ' ', $literal);
+            $parts[] = $literal;
         }
 
         return new self($parts);
@@ -72,6 +84,13 @@ final readonly class MarginContent
                 });
             }
         }
+
+        return self::normalize($text);
+    }
+
+    public static function normalize(string $text): string
+    {
+        $text = preg_replace('/[ \t\n\r\f]+/', ' ', str_replace("\u{200b}", '', $text));
 
         return str_replace("\u{00a0}", ' ', trim($text));
     }
