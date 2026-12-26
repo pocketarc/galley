@@ -22,6 +22,8 @@ sources:
   - proof/fixtures/block-languages-ref.html
   - proof/fixtures/block-spacing-print.html
   - proof/fixtures/block-spacing-ref.html
+  - proof/fixtures/border-colors-print.html
+  - proof/fixtures/border-colors-ref.html
   - proof/fixtures/border-styles-print.html
   - proof/fixtures/border-styles-ref.html
   - proof/fixtures/box-sizing-print.html
@@ -143,6 +145,7 @@ sources:
   - proof/fixtures/word-breaks-ref.html
   - proof/fixtures/wrap-print.html
   - proof/fixtures/wrap-ref.html
+  - proof/wpt/css/css-borders/parsing/border-color-values.json
   - proof/wpt/css/css-borders/parsing/border-width-invalid.html
   - proof/wpt/css/css-borders/parsing/border-width-shorthand.html
   - proof/wpt/css/css-borders/parsing/border-width-valid.html
@@ -481,6 +484,7 @@ sources:
   - src/Html/WrapContext.php
   - src/Layout/BlockBox.php
   - src/Layout/BlockWidth.php
+  - src/Layout/BorderSide.php
   - src/Layout/InlineBox.php
   - src/Layout/InlinePaint.php
   - src/Layout/InlineText.php
@@ -504,6 +508,7 @@ sources:
   - tests/BlockLanguageTest.php
   - tests/BlockSpacingTest.php
   - tests/BlockWidthTest.php
+  - tests/BorderColorTest.php
   - tests/BorderStyleTest.php
   - tests/BorderWidthTest.php
   - tests/BoxSizingTest.php
@@ -943,6 +948,16 @@ In `border-styles-print.html`, both sheets have 128 pixels between the side marg
 
 That leaves 84 pixels for text on the cover and 120 on the next sheet. Each Courier letter takes 12 pixels. The cover ends with `G`, and the ten letters from `H` to `Q` fill the second line. The reference sets the widths of the missing borders to zero and starts a new sheet before `H`.
 
+## How the reference checks border colors without drawing borders
+
+In `border-colors-print.html`, the top [page border](/reference/html/#page-borders) is green on the first sheet and red on the second. Both sheets have a blue bottom border. The paragraph has an 8-pixel teal border on the left and a 12-pixel navy border on the right. That leaves room for six letters on each line.
+
+The reference uses a stack of colored blocks for the horizontal strips. Two nested blocks with padding leave strips of teal and navy beside the yellow text area. A forced break after `F` checks where the paragraph splits. An error in the border colors, widths or page break would change the comparison.
+
+The strips never cross, so the comparison can't check the corners. `BorderColorTest.php` checks the PDF paths for a box with four different widths and colors. Each diagonal connects the outer corner to the inner one. At a page break, the side borders end flush with the last line and resume on the next sheet.
+
+The same test checks 58 cases from the WPT parsing tests for [physical borders](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-borders/parsing) and [logical borders](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical/parsing). Galley accepts 21 and rejects 33 invalid declarations and four valid declarations that use `transparent`.
+
 ## Why the yellow strip widens on the second sheet
 
 In `block-background-clip-print.html`, the blue body shows through the padding around a yellow paragraph. The paragraph uses [`background-clip: content-box`](/reference/html/#background-clipping) and leaves 10% of the available width clear on each side. The cover has 140 pixels between its margins, so the yellow area spans 112 pixels. On the second sheet it spans 144 of the available 180 pixels.
@@ -1091,7 +1106,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 178 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 179 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

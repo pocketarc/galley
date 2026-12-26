@@ -252,7 +252,8 @@ final class NamedPageCssTest extends TestCase
             'border-bottom-width' => $unit, 'border-left-width' => $unit,
             'border-top-style' => 'solid', 'border-right-style' => 'solid',
             'border-bottom-style' => 'solid', 'border-left-style' => 'solid',
-            'border-color' => 'ff0000', 'color' => '000000',
+            'border-top-color' => 'ff0000', 'border-right-color' => 'ff0000',
+            'border-bottom-color' => 'ff0000', 'border-left-color' => 'ff0000', 'color' => '000000',
         ];
         self::assertSame($expected(4), $styles->properties($element, $paper));
         self::assertSame($expected(1), $styles->properties($element, new Paper(100, 200, 0)));

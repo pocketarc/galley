@@ -157,9 +157,9 @@ final readonly class Flow implements IteratorAggregate
         return $this->styles->pageBackgroundFor($name, $index);
     }
 
-    public function pageBorderColorFor(string $name, int $index): string
+    public function pageBorderColorsFor(string $name, int $index): array
     {
-        return $this->styles->pageBorderColorFor($name, $index);
+        return $this->styles->pageBorderColorsFor($name, $index);
     }
 
     public function pageOutlineFor(string $name, int $index): ?array
