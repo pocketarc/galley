@@ -196,6 +196,8 @@ All four borders share the same style and color. With `border-style: solid`, the
 
 Use `padding` to set the space inside a block. In `<p style="padding: 7px 12px 11px">Order 17</p>`, Galley leaves 7 pixels above the text, 12 pixels on each side and 11 pixels below it. When a paragraph spans pages, Galley applies top padding only above the first line and bottom padding only below the last. Vertical padding takes up space even if the block is empty.
 
+Use `background: yellow content-box` to fill a paragraph's content box with yellow and leave its padding clear. If you set the background color separately, put `background-clip: content-box` after the color declaration. If you later use the `background` shorthand without a box value, you reset `background-clip` to `border-box`.
+
 With `box-sizing: border-box`, a block's width, height and minimum height include its padding and borders.
 
 For example, `<p style="box-sizing: border-box; width: 100%; padding: 0 10px; border: 2px solid">Total 42</p>` is exactly as wide as its parent's content area. On each side, 10 pixels of padding and a 2-pixel border leave 12 fewer pixels for text. With the default `content-box`, `width: 100%` applies to the paragraph's content alone. The padding and borders would require 24 extra pixels, so Galley rejects the paragraph for overflow. Margins are always outside the border box.
@@ -401,7 +403,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 176 visual comparisons.
+For 100 of its 177 visual comparisons, Proof uses unmodified test and reference files from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

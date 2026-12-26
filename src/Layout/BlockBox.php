@@ -71,9 +71,20 @@ final class BlockBox
                     $block->borderRight, $height);
             }
         }
-        if ($height > 0 && $block->background !== null) {
+        if ($block->background === null || $height <= 0) {
+            return;
+        }
+        if (!$block->clipToContent) {
             yield new Rectangle($block->background, $this->left + $block->borderLeft, $top + $offset,
                 $this->width - $block->borderLeft - $block->borderRight, $height);
+            return;
+        }
+
+        $top = max($this->top + $block->topInset, $pageTop);
+        $bottom = $this->bottom === null ? $pageBottom : min($this->bottom - $block->bottomInset, $pageBottom);
+        if ($bottom > $top) {
+            yield new Rectangle($block->background, $this->contentLeft, $top + $offset,
+                $this->contentWidth, $bottom - $top);
         }
     }
 }

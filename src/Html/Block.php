@@ -25,6 +25,7 @@ final readonly class Block
     public bool $paints;
     public string $color;
     public ?string $background;
+    public bool $clipToContent;
     public bool $borderBox;
     public int|Length|null $width;
     public int|Length|null $minimumWidth;
@@ -58,6 +59,7 @@ final readonly class Block
         $this->borderColor = $style['border-color'] ?? null;
         $this->color = $style['color'] ?? Color::BLACK;
         $this->background = $style['background-color'] ?? null;
+        $this->clipToContent = ($style['background-clip'] ?? null) === 'content-box';
         $this->paints = $this->background !== null
             || $this->borderTop + $this->borderRight + $this->borderBottom + $this->borderLeft > 0;
         $this->borderBox = ($style['box-sizing'] ?? 'content-box') === 'border-box';
