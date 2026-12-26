@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Layout;
 
-use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Language;
 use PocketArc\Galley\Html\TextRun;
 
@@ -19,12 +18,14 @@ final class InlineText
     private string $activeColor;
     private ?Language $activeLanguage = null;
     private array $activeDecorations = [];
-    private Font $activeFont;
+    private InlineBox $activeFont;
+    private array $struts = [];
+    public private(set) bool $variableHeight = false;
 
     public function __construct(
         private readonly string $baseColor,
         private readonly ?string $language,
-        private readonly Font $baseFont,
+        private readonly InlineBox $baseFont,
     ) {
         $this->activeColor = $baseColor;
         $this->activeFont = $baseFont;
@@ -35,13 +36,33 @@ final class InlineText
         $this->pendingBreak = $this->text !== '' && !str_ends_with($this->text, ' ');
     }
 
-    public function append(string|TextRun $part): void
+    private function strut(InlineBox $box): void
     {
+        $at = strlen($this->text);
+        [$above, $below] = $this->struts[$at] ?? [$this->baseFont->above, $this->baseFont->below];
+        $this->struts[$at] = [max($above, $box->above), max($below, $box->below)];
+    }
+
+    public function append(string|TextRun|InlineBox $part): void
+    {
+        $font = $part instanceof InlineBox ? $part : ($part->box ?? $this->baseFont);
+        if ($font->above > $this->baseFont->above || $font->below > $this->baseFont->below) {
+            $this->variableHeight = true;
+            if ($part instanceof InlineBox) {
+                $this->strut($font);
+            }
+        }
+        if ($part instanceof InlineBox) {
+            return;
+        }
         $raw = is_string($part) ? $part : $part->text;
         $display = is_string($part) ? $part : $part->display($this->original ?? $this->text, $this->language);
         $trim = $this->text === '' || str_ends_with($this->text, ' ');
         $piece = preg_replace('/\s+/', ' ', $trim ? ltrim($display) : $display);
         if ($piece === '') {
+            if ($font !== $this->baseFont) {
+                $this->strut($font);
+            }
             return;
         }
 
@@ -51,9 +72,8 @@ final class InlineText
             $this->breaks[$offset] = true;
         }
         $this->pendingBreak = false;
-        $font = is_string($part) ? $this->baseFont : ($part->font ?? $this->baseFont);
         $previousFont = $this->fonts === [] ? $this->baseFont : $this->fonts[array_key_last($this->fonts)];
-        if ($font !== $previousFont) {
+        if ($font != $previousFont) {
             $this->fonts[$offset] = $font;
         }
         $color = is_string($part) ? $this->baseColor : $part->color;
@@ -107,7 +127,7 @@ final class InlineText
         return $remaining;
     }
 
-    public function takeStyles(int $offset, int $length): array
+    public function takeStyles(int $offset, int $length, bool $last): array
     {
         // A change in sheet width can force rewrapping mid-span.
         while (($at = key($this->fonts)) !== null && $at <= $offset) {
@@ -115,10 +135,27 @@ final class InlineText
             next($this->fonts);
         }
         $firstFont = $this->activeFont;
-        $fonts = [];
+        $above = max($this->baseFont->above, $firstFont->above);
+        $below = max($this->baseFont->below, $firstFont->below);
+        $fonts = $sizes = [];
         while (($at = key($this->fonts)) !== null && $at < $offset + $length) {
-            $fonts[$at - $offset] = $this->activeFont = $this->fonts[$at];
+            $next = $this->fonts[$at];
+            $above = max($above, $next->above);
+            $below = max($below, $next->below);
+            if ($next->face !== $this->activeFont->face) {
+                $fonts[$at - $offset] = $next->face;
+            }
+            if ($next->sizePx !== $this->activeFont->sizePx) {
+                $sizes[$at - $offset] = $next->sizePx;
+            }
+            $this->activeFont = $next;
             next($this->fonts);
+        }
+        while (($at = key($this->struts)) !== null && ($last || $at <= $offset + $length)) {
+            [$top, $bottom] = $this->struts[$at];
+            $above = max($above, $top);
+            $below = max($below, $bottom);
+            next($this->struts);
         }
         while (($at = key($this->styles)) !== null && $at <= $offset) {
             [$this->activeColor, $this->activeLanguage, $this->activeDecorations] = $this->styles[$at];
@@ -144,6 +181,6 @@ final class InlineText
             next($this->styles);
         }
 
-        return [$first, $colors, $languages, $firstFont, $fonts, $decorations];
+        return [$first, $colors, $languages, $firstFont, $fonts, $decorations, $sizes, $above, $below];
     }
 }

@@ -16,6 +16,7 @@ use PocketArc\Galley\Css\TextAlignment;
 use PocketArc\Galley\Css\TextDecoration;
 use PocketArc\Galley\Css\TextTransform;
 use PocketArc\Galley\Font;
+use PocketArc\Galley\Layout\InlineBox;
 use PocketArc\Galley\Paper;
 use SplObjectStorage;
 
@@ -205,8 +206,9 @@ final readonly class Flow implements IteratorAggregate
         TextTransform $transform = TextTransform::None,
         ?Language $inlineLanguage = null,
         ?TextDecoration $decoration = null,
+        ?InlineBox $inline = null,
     ): Generator {
-        $inline = $parent instanceof Element && Markup::isInlineText($parent->localName);
+        $empty = true;
         foreach ($parent->childNodes as $node) {
             if ($node instanceof Text) {
                 $text = $node->data;
@@ -214,17 +216,21 @@ final readonly class Flow implements IteratorAggregate
                     throw new InvalidArgumentException('Galley supports only printable ASCII text.');
                 }
 
+                $empty = false;
                 $start = 0;
                 while ($start < strlen($text)) {
                     $break = $preserveBreaks ? strpos($text, "\n", $start) : false;
                     $end = $break === false ? strlen($text) : $break;
                     if ($end > $start) {
                         $part = substr($text, $start, $end - $start);
-                        yield !$inline && $transform === TextTransform::None && $decoration === null
+                        yield $inline === null && $transform === TextTransform::None && $decoration === null
                             ? $part : new TextRun($part, $transform, $color, $inlineLanguage,
-                                $alignment->font->face, $decoration->active ?? []);
+                                $inline, $decoration->active ?? []);
                     }
                     if ($break !== false) {
+                        if ($inline !== null) {
+                            yield $inline;
+                        }
                         yield BreakType::Line;
                     }
                     $start = $end + 1;
@@ -248,10 +254,13 @@ final readonly class Flow implements IteratorAggregate
                 }
                 $childAlignment = $alignment->forChild($style);
                 $childDecoration = TextDecoration::forElement($tag, $style, $childAlignment->font->sizePx, $decoration);
+                $empty = false;
                 if ($inlineChild) {
+                    $font = $childAlignment->font;
+                    $box = new InlineBox($font->face, $font->sizePx, $font->lineHeightPx, $inline);
                     yield from $this->children($node, $name, $style['color'], $childAlignment,
                         $this->styles->preservesBreaks($node, $preserveBreaks), $style['text-transform'] ?? $transform,
-                        $this->languages[$node] ?? $inlineLanguage, $childDecoration);
+                        $this->languages[$node] ?? $inlineLanguage, $childDecoration, $box);
                     continue;
                 }
                 if ($this->ignoreAvoidance) {
@@ -267,12 +276,19 @@ final readonly class Flow implements IteratorAggregate
                 yield new Block($style, $children, $pageName, $childAlignment, TextRole::tryFrom($tag) ?? TextRole::P,
                     $this->languages[$node] ?? $inlineLanguage);
             } elseif ($tag === 'br') {
+                $empty = false;
+                if ($inline !== null) {
+                    yield $inline;
+                }
                 yield BreakType::Line;
             } elseif ($tag === 'wbr') {
                 yield BreakType::Opportunity;
             } elseif (!Markup::isMetadata($tag)) {
                 throw new InvalidArgumentException("Unsupported HTML element: <{$tag}>.");
             }
+        }
+        if ($empty && $inline !== null) {
+            yield $inline;
         }
     }
 }

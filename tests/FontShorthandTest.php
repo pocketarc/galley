@@ -114,7 +114,6 @@ final class FontShorthandTest extends PaginationTestCase
         Pdf::html('<style>@media screen {p {font:'.$value.';font:16px Times}}</style>X');
     }
 
-    #[TestWith(['<span style="font:16px Helvetica">X</span>'])]
     #[TestWith(['<style>@page {font:12px/0 Times}</style>X'])]
     #[TestWith(['<style>@page {@top-left {font:italic 12px}}</style>X'])]
     #[TestWith(['<p style="font:15px/1.5 serif">X</p>'])]

@@ -44,6 +44,7 @@ sources:
   - src/Html/Flow.php
   - src/Html/TextRole.php
   - src/Html/TextRun.php
+  - src/Layout/InlineBox.php
   - src/Layout/InlineText.php
   - src/Layout/LineBreaker.php
   - src/Layout/MarginLayout.php
@@ -92,6 +93,7 @@ sources:
   - tests/HslColorTest.php
   - tests/HwbColorTest.php
   - tests/InlineColorTest.php
+  - tests/InlineFontSizeTest.php
   - tests/InlineFontTest.php
   - tests/InlineLanguageTest.php
   - tests/JustificationTest.php
@@ -266,7 +268,7 @@ Galley paints underlines and overlines behind the letters and strikethroughs in 
 
 ### Line thickness and underline offset
 
-With `auto` or `from-font`, the [thickness](https://www.w3.org/TR/css-text-decor-4/#propdef-text-decoration-thickness) is one twentieth of the printed block's font size in all twelve built-in faces. An explicit thickness sets the same width for all lines that start on the element. Galley draws an explicit zero thickness as one CSS pixel.
+With `auto` or `from-font`, the [thickness](https://www.w3.org/TR/css-text-decor-4/#propdef-text-decoration-thickness) is one twentieth of the font size in all twelve built-in faces. A line that starts on an inline element uses that element's size. A line that comes from a block uses the size of the block that contains the text. Changing the size of a word leaves the surrounding underline intact. An explicit thickness sets the same width for all lines that start on the element. Galley draws an explicit zero thickness as one CSS pixel.
 
 [`text-underline-offset`](https://www.w3.org/TR/css-text-decor-4/#propdef-text-underline-offset) takes `auto`, a length or a percentage of the font size. The initial value `auto` puts the top edge of the underline one tenth of the font size below the baseline. Zero places it at the baseline. Negative values move it above the baseline. The offset affects only underlines and stays in effect when you set the `text-decoration` shorthand.
 
@@ -295,7 +297,7 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 | `<meta>` | `charset`, `name`, `content` | Sets [document properties](/reference/html/#document-metadata) in the head and prints nothing. The input encoding remains UTF-8. |
 | `<link>` | `rel`, `href` | Accepts `author`, `help`, `match` or `mismatch` as `rel`. Proof uses the last two. The renderer follows no links. |
 | [Content blocks](/reference/html/#content-blocks) | [`lang`](/reference/html/#block-languages), `style` | Start and end a block. Each block can set its own [font family](/reference/html/#block-fonts). An empty block can reserve space without adding a line. |
-| [Inline text elements](/reference/html/#inline-fonts) | [`lang`](/reference/html/#inline-languages), `style` | Continue the surrounding text without inserting a space. Accept the same properties as `<br>`, plus `font-family`, `font-weight` and `font-style`. |
+| [Inline text elements](/reference/html/#inline-fonts) | [`lang`](/reference/html/#inline-languages), `style` | Continue the surrounding text without inserting a space. Accept the same properties as `<br>`, plus `font` and its [five properties](/reference/html/#inline-fonts). |
 | `<br>` | `style` | Ends the current line. Accepts [`color`](/reference/html/#color), [`display`](/reference/html/#display), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`text-transform`](/reference/html/#letter-case), [text decorations](/reference/html/#text-decorations) and the [white space properties](/reference/html/#white-space). |
 | `<wbr>` | `style` | Marks an [optional line break](/reference/html/#optional-line-breaks). Accepts the same properties as `<br>`. |
 
@@ -677,8 +679,8 @@ The available relative units depend on where the length appears. Galley measures
 | Root `font-size` | 16 pixels | 20 pixels | `%` of 16 pixels |
 | Root `line-height` | Root font size | 20 pixels | `%` of the root font size |
 | Media query width or height | 16 pixels | 20 pixels | None |
-| Block, `@page` or margin box `font-size` | Parent font size | Parent line height | `%` of the parent font size |
-| Block, `@page` or margin box `line-height` | Local font size | Parent line height | `%` of the local font size |
+| Block, inline text element, `@page` or margin box `font-size` | Parent font size | Parent line height | `%` of the parent font size |
+| Block, inline text element, `@page` or margin box `line-height` | Local font size | Parent line height | `%` of the local font size |
 | `@page` size, border widths, outline width and outline offset | Page font size | Page line height | None |
 | `@page` margins, padding, width and height | Page font size | Page line height | `%` of the [sheet dimension](/reference/html/#page-size-and-margins) |
 | Block dimensions, spacing and borders | Local font size | Local line height | [Viewport units](/reference/html/#viewport-units) use the first sheet's printable area. [Widths and their limits](/reference/html/#width-limits) and [horizontal margins and padding](/reference/html/#block-margins-and-padding) accept `%` of the parent's content width on the current sheet. |
@@ -738,7 +740,7 @@ In a parent 120 pixels wide on that first sheet, `width: 50%` gives 60 pixels an
 
 ## Font shorthand
 
-Use `font` on `html`, `body`, [content blocks](/reference/html/#content-blocks), `@page` and [margin boxes](/reference/html/#margin-boxes). Include the [size](/reference/html/#block-font-size-and-line-height) and [family list](/reference/html/#root-font-family) unless you use a single [reset or inheritance keyword](/reference/html/#font-resets-and-inheritance).
+Use `font` on `html`, `body`, [content blocks](/reference/html/#content-blocks), [inline text elements](/reference/html/#inline-fonts), `@page` and [margin boxes](/reference/html/#margin-boxes). Include the [size](/reference/html/#block-font-size-and-line-height) and [family list](/reference/html/#root-font-family) unless you use a single [reset or inheritance keyword](/reference/html/#font-resets-and-inheritance).
 
 ```css
 body { font: italic 16px/1.5 serif }
@@ -830,7 +832,7 @@ In block dimensions, text indentation and spacing, `ch`, `ex` and `cap` depend o
 
 ## Inline fonts
 
-Inline text elements share the surrounding block's [font size and line height](/reference/html/#block-font-size-and-line-height). Each can set its own [`font-family`](/reference/html/#root-font-family), [`font-weight`](/reference/html/#font-weight) and [`font-style`](/reference/html/#font-style). They inherit these font properties unless a declaration or a default in this table sets a value.
+Inline text elements accept the [`font` shorthand](/reference/html/#font-shorthand) and its five properties. They inherit [`font-family`](/reference/html/#root-font-family), [`font-weight`](/reference/html/#font-weight), [`font-style`](/reference/html/#font-style), [`font-size` and `line-height`](/reference/html/#block-font-size-and-line-height) unless a declaration or a default in this table sets a value.
 
 | Element | Default declaration |
 | --- | --- |
@@ -849,13 +851,25 @@ Inline text elements share the surrounding block's [font size and line height](/
 <p>Press <kbd>Enter</kbd> to <em>confirm</em>.</p>
 ```
 
-The paragraph uses Times-Roman, the key name uses Courier Bold and `confirm` uses Times Italic. A rule such as `kbd { font-family: inherit }` overrides the default and gives the key name the paragraph's family. Galley rejects the `font` shorthand, `font-size` and `line-height` on inline elements.
+The paragraph uses Times-Roman, the key name uses Courier Bold and `confirm` uses Times Italic. A rule such as `kbd { font-family: inherit }` overrides the default and gives the key name the paragraph's family.
 
 Galley measures each character in its own font. A change of font inside a word adds no space or break opportunity. It leaves the [letter spacing](/reference/html/#letter-and-word-spacing) in effect. The PDF keeps the paragraph or heading tag for the whole line, with no separate structure tags for emphasis or code.
 
+### Inline font size and line height
+
+Each inline element uses its parent's font size to resolve percentages in `font-size`. A unitless `line-height` scales with each element's font size. A length or percentage passes down as a fixed number of pixels.
+
+```html
+<p style="font: 16px/1.5 serif">Fare <strong style="font-size: 150%">$18</strong> per trip</p>
+```
+
+The price uses a 24-pixel font and a 36-pixel line height. The rest of the paragraph uses a 16-pixel font and a 24-pixel line height. The text shares a baseline. Each line needs enough room for the greatest distance above the baseline and the greatest distance below it. The block and every inline element on that line contribute to both measurements. Even an empty span can increase the height of a line that contains text.
+
+Here the line with the price takes 36 pixels. A line with only ordinary text takes 24 pixels. Changing the size of the price can affect both [wrapping](/reference/html/#wrapping-between-characters) and page breaks.
+
 ## Block font size and line height
 
-`body` and every [content block](/reference/html/#content-blocks) accept `font-size` and `line-height`. They inherit both properties from their parent. Changing the size or line height on `body` leaves [page labels](/reference/html/#font-size-and-line-height-in-page-margins) alone. Galley rejects both properties on inline elements.
+`body` and every [content block](/reference/html/#content-blocks) accept `font-size` and `line-height`. They inherit both properties from their parent. Changing the size or line height on `body` leaves [page labels](/reference/html/#font-size-and-line-height-in-page-margins) alone.
 
 ```css
 body { font-size: 16px; line-height: 1.5 }
@@ -879,7 +893,7 @@ Explicit sizes and line heights must resolve to positive whole pixels. For examp
 
 ## Font size keywords
 
-You can use these keywords in `font-size` or the [`font` shorthand](/reference/html/#font-shorthand) on the root element, blocks, pages and margin boxes. The absolute sizes are the same for all three built-in font families.
+You can use these keywords in `font-size` or the [`font` shorthand](/reference/html/#font-shorthand) on the root element, blocks, [inline text elements](/reference/html/#inline-fonts), pages and margin boxes. The absolute sizes are the same for all three built-in font families.
 
 | Keyword | Size |
 | --- | --- |

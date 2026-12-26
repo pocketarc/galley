@@ -114,7 +114,6 @@ final class BlockFontSizeTest extends PaginationTestCase
         Pdf::html('<style>'.str_replace('height:1lh', 'height:29px', $css).'</style>'.$body);
     }
 
-    #[TestWith(['<span style="font-size:12px">X</span>'])]
     #[TestWith(['<br style="line-height:normal">'])]
     #[TestWith(['<p style="font-size:1.5px">A</p>'])]
     #[TestWith(['<section style="font-size:15px;line-height:1.5">A</section>'])]

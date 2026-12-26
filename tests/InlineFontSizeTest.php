@@ -1,0 +1,137 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PocketArc\Galley\Tests;
+
+use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\TestWith;
+use PocketArc\Galley\Font;
+use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Layout\Rectangle;
+use PocketArc\Galley\Layout\TextLayout;
+use PocketArc\Galley\Paper;
+use PocketArc\Galley\Pdf;
+
+final class InlineFontSizeTest extends PaginationTestCase
+{
+    public function testMixedSizesFitExactlyAndTheSecondLineReturnsToNormal(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/inline-font-size-print.html');
+        self::assertIsString($html);
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertSame([[['ABCD', 0, 18], ['EFGHIJ', 0, 34]]], $this->lines($pages));
+        [[$first, $second]] = $pages;
+        self::assertSame([1 => 20, 3 => 10], $first->sizeChanges);
+        self::assertSame([1 => Font::CourierBold, 3 => Font::Courier], $first->fontChanges);
+        self::assertSame(10, $second->fontSizePx);
+        self::assertSame([], $second->sizeChanges);
+        $pdf = Pdf::html($html)->output();
+        self::assertSame(1, substr_count($pdf, '/S /P '));
+        self::assertSame(2, substr_count($pdf, ' Tm '));
+        self::assertStringContainsString('/F3 15.00 Tf <4243> Tj', $pdf);
+        self::assertStringContainsString('/F1 7.50 Tf <44> Tj', $pdf);
+    }
+
+    #[TestWith(['normal', 18, 25])]
+    #[TestWith(['1.5', 21, 30])]
+    #[TestWith(['150%', 13, 18])]
+    #[TestWith(['1.5em', 13, 18])]
+    #[TestWith(['15px', 13, 18])]
+    public function testLineHeightUsesTheLargestAscentAndDescent(string $height, int $above, int $heightPx): void
+    {
+        $css = 'p {font:10px/'.$height.' monospace} span {font-size:2em}';
+        [[$first, $next]] = $this->pages('<p><span>A</span><br>B</p>', $css, '@page {margin:0}');
+        self::assertSame(20, $first->fontSizePx);
+        self::assertSame($above, $first->baselinePx);
+        self::assertSame($heightPx, $next->baselinePx - $next->baselineOffsetPx);
+    }
+
+    #[TestWith(['<span><i>A</i></span>'])]
+    #[TestWith(['A<span></span>'])]
+    #[TestWith(['<span><br></span>'])]
+    #[TestWith(["<span>\n</span>"])]
+    public function testAnInlineBoxCanContributeHeightWithoutItsOwnGlyphs(string $body): void
+    {
+        [[$first, $next]] = $this->pages('<p>'.$body.'</p><p>B</p>',
+            'span {font-size:32px;white-space:pre-line} i {font-size:8px}', '@page {margin:0}');
+        self::assertSame(28, $first->baselinePx);
+        self::assertSame(54, $next->baselinePx);
+    }
+
+    public function testSmallTextCannotShrinkTheBlockAndHiddenTextTakesNoSpace(): void
+    {
+        $pages = $this->pages('<p><span>A</span><em hidden style="font-size:100px">X</em><br>B</p>',
+            'span {font-size:50%}', '@page {margin:0}');
+        self::assertSame([[['A', 0, 14], ['B', 0, 34]]], $this->lines($pages));
+        self::assertSame(8, $pages[0][0]->fontSizePx);
+    }
+
+    public function testNestedShorthandAndCascadeRestoreTheOuterSize(): void
+    {
+        $html = '<p>A<span style="font-size:40px">B<i>C</i><b>D</b><code>E</code>F</span>G</p>';
+        $css = 'p {font:20px Times} span {font:italic larger/1.5 Helvetica!important}'
+            .'i {font:initial} b {font:unset} code {font-size:0.5lh}';
+        [[$line]] = $this->pages($html, $css, '@page {margin:0}');
+        self::assertSame([1 => 24, 2 => 16, 3 => 24, 4 => 18, 5 => 24, 6 => 20], $line->sizeChanges);
+        self::assertSame([1 => Font::HelveticaOblique, 2 => Font::Courier, 3 => Font::HelveticaOblique,
+            4 => Font::CourierOblique, 5 => Font::HelveticaOblique, 6 => Font::TimesRoman], $line->fontChanges);
+        self::assertSame(24, $line->baselinePx);
+    }
+
+    public function testOnlySizeChangesInASingleFontResourceAcrossLanguageAndCaseChanges(): void
+    {
+        $pdf = Pdf::html('<h1 style="text-transform:uppercase">a<span lang="fr" style="font-size:24px">b</span>c</h1>')->output();
+        self::assertSame(1, substr_count($pdf, ' Tm '));
+        self::assertSame(1, substr_count($pdf, '/ToUnicode '));
+        self::assertStringContainsString('/Title <616263>', $pdf);
+        self::assertStringContainsString("/F2 12.00 Tf <41> Tj\n/Span << /Lang (fr) >> BDC\n"
+            ."/F2 18.00 Tf <42> Tj\nEMC\n/F2 12.00 Tf <43> Tj", $pdf);
+    }
+
+    public function testAChangeOfSizeDoesNotSplitAnUnderlineOrChangeItsThickness(): void
+    {
+        $css = 'p {font:20px monospace; text-decoration:underline navy; letter-spacing:2px}'
+            .'u {color:green; font-size:50%}';
+        [[$line]] = $this->pages('<p>A<u>BC</u>D</p>', $css, '@page {margin:0}');
+        self::assertEquals([
+            new Rectangle('000080', 0, 20, 42, 1),
+            new Rectangle('008000', 14, 19, 14, 0.5),
+        ], $line->decorations()['underline']);
+    }
+
+    public function testSpacingAndJustificationAccountForTheSizeOfEachCollapsedSpace(): void
+    {
+        $css = 'p {font:10px monospace; width:60px; text-align:right; letter-spacing:1px; word-spacing:2px}'
+            .'span {font-size:20px} p+p {text-align:justify-all}';
+        [[$first, $second]] = $this->pages(str_repeat('<p>A<span>  B </span>  C</p>', 2), $css, '@page {margin:0}');
+        self::assertSame('A B C', $first->text);
+        self::assertSame(4, $first->leftPx);
+        self::assertSame(4.0, $second->wordSpacingPx);
+    }
+
+    public function testRewrapRestartsInsideAnEnlargedRunOnAWiderPage(): void
+    {
+        $css = '@page {size:48px 50px;margin:0} @page:first {size:30px 25px}'
+            .'p {font:10px Courier} span {font-size:20px}';
+        $body = '<p>A<span>1234567</span>BCDEFG</p>';
+        $pages = $this->pages($body, $css, '');
+        self::assertSame([[['A12', 0, 18]], [['3456', 0, 18], ['7BCDEFG', 0, 43]]], $this->lines($pages));
+        self::assertSame(20, $pages[1][0]->fontSizePx);
+        self::assertSame([1 => 10], $pages[1][1]->sizeChanges);
+        $this->assertPdfPages($css, $body, ['A12', '34567BCDEFG']);
+    }
+
+    #[TestWith(['<span style="font-size:1.5px">X</span>'])]
+    #[TestWith(['<b style="font:15px/1.5 Times">X</b>'])]
+    #[TestWith(['<span style="line-height:1000px">X</span>'])]
+    #[TestWith(['<p style="width:10px">A<span style="font-size:20px">X</span></p>'])]
+    #[TestWith(['<p style="height:20px"><strong style="font-size:32px">A</strong></p>'])]
+    #[TestWith(['<p style="letter-spacing:-3px"><span style="font-size:5px">X</span></p>'])]
+    #[TestWith(['<p style="word-spacing:-4px"><span style="font-size:5px">X Y</span></p>'])]
+    public function testInvalidSizesSpacingAndOverflowFail(string $html): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html($html);
+    }
+}
