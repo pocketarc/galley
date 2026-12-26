@@ -124,7 +124,7 @@ final class MarginBoxMarginTest extends TestCase
     #[TestWith(['margin-left:1vw'])]
     #[TestWith(['margin-bottom:1px auto'])]
     #[TestWith(['margin:0 auto 0 auto 0'])]
-    #[TestWith(['margin-right:-1%'])]
+    #[TestWith(['margin-right:- 1%'])]
     public function testInvalidMarginsFailEvenInInactiveRules(string $css): void
     {
         $this->expectException(InvalidArgumentException::class);

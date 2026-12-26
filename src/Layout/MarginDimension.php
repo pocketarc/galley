@@ -39,7 +39,9 @@ final readonly class MarginDimension
         $this->maximumOuterPx = $maximumPx === null || $contentPx !== null ? null : $maximumPx + $insetsPx + $margins;
         $this->borderBoxPx = $contentPx === null ? null : $contentPx + $insetsPx;
         $this->outerPx = $contentPx === null ? null : $contentPx + $insetsPx + $margins;
-        $this->required = ($contentPx === null ? $measuredThousandths : $contentPx * 1000) + ($insetsPx + $margins) * 1000;
+        $this->required = $this->outerPx === null
+            ? max(0, $measuredThousandths + ($insetsPx + $margins) * 1000)
+            : $this->outerPx * 1000;
     }
 
     public function across(int $origin, int $available, bool $startsAtSheetEdge, string $error): array
@@ -48,7 +50,8 @@ final readonly class MarginDimension
         $after = $this->afterPx;
         if ($this->borderBoxPx === null) {
             // Margins calculated for an automatic size may no longer apply once a minimum or maximum fixes that size.
-            $outer = max($this->minimumOuterPx ?? 0, min($this->maximumOuterPx ?? $available, $available));
+            $outer = min($this->maximumOuterPx ?? $available, $available);
+            $outer = max($this->minimumOuterPx ?? $outer, $outer);
             if ($outer !== $available) {
                 return $this->fixed($outer, $error)->across($origin, $available, $startsAtSheetEdge, $error);
             }
@@ -66,7 +69,7 @@ final readonly class MarginDimension
             $before === null || ($after !== null && $startsAtSheetEdge) => $free - $after,
             default => $before,
         };
-        if ($offset < 0 || $offset > $free) {
+        if ($offset < min(0, $before ?? 0) || $free - $offset < min(0, $after ?? 0)) {
             throw new InvalidArgumentException($error);
         }
 

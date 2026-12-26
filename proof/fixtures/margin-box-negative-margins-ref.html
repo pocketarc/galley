@@ -1,0 +1,17 @@
+<!doctype html>
+<style>
+  @page { size: 200px 140px; margin: 0; }
+  body { font: 20px/30px Courier; }
+  .head { text-align: center; padding: 5px 0; color: white; background: navy; }
+  .body { margin: 0 40px; height: 40px; background: #ddd; }
+  .overlap { height: 20px; border-left: 40px solid cyan; background: #ddd; border-right: 60px solid yellow; }
+  .foot { height: 40px; border-left: 60px solid cyan; border-right: 60px solid yellow; }
+</style>
+<p class="head">Orders</p>
+<p class="body">North</p>
+<div class="overlap"></div>
+<div class="foot"></div>
+<p class="head" style="break-before: page">Orders</p>
+<p class="body">South</p>
+<div class="overlap"></div>
+<div class="foot"></div>

@@ -112,6 +112,8 @@ sources:
   - proof/fixtures/margin-box-dimensions-ref.html
   - proof/fixtures/margin-box-margins-print.html
   - proof/fixtures/margin-box-margins-ref.html
+  - proof/fixtures/margin-box-negative-margins-print.html
+  - proof/fixtures/margin-box-negative-margins-ref.html
   - proof/fixtures/margin-box-outlines-print.html
   - proof/fixtures/margin-box-outlines-ref.html
   - proof/fixtures/margin-box-padding-print.html
@@ -310,6 +312,8 @@ sources:
   - proof/wpt/css/css-page/margin-boxes/dimensions-002-print-ref.html
   - proof/wpt/css/css-page/margin-boxes/dimensions-012-print.html
   - proof/wpt/css/css-page/margin-boxes/dimensions-012-print-ref.html
+  - proof/wpt/css/css-page/margin-boxes/paint-order-003-print.html
+  - proof/wpt/css/css-page/margin-boxes/paint-order-003-print-ref.html
   - proof/wpt/css/css-page/media-queries-001-print.html
   - proof/wpt/css/css-page/media-queries-001-print-ref.html
   - proof/wpt/css/css-page/page-box-007-print.html
@@ -641,6 +645,7 @@ sources:
   - tests/MarginBoxDecorationTest.php
   - tests/MarginBoxDimensionTest.php
   - tests/MarginBoxMarginTest.php
+  - tests/MarginBoxNegativeMarginTest.php
   - tests/MarginBoxOutlineTest.php
   - tests/MarginBoxPaddingTest.php
   - tests/MarginBoxSizeLimitTest.php
@@ -1348,6 +1353,14 @@ In `margin-box-margins-print.html`, the navy box needs 24 pixels for padding and
 
 The reference uses a paragraph with a 54-pixel navy border and 12 pixels of padding. Its yellow background covers only the content. In the footer a fixed 18-pixel gap checks the right margin of 10%. `MarginBoxMarginTest.php` checks both pages, including the page numbers and the body text.
 
+## How the header reaches both sheet edges
+
+In `margin-box-negative-margins-print.html`, the sheet measures 200 pixels across. Two 40-pixel page margins leave a row 120 pixels wide. The header's [negative margins](/reference/html/#spacing-between-margin-boxes) add back those 80 pixels. The reference uses a navy paragraph across the full sheet.
+
+Both bottom corners contain 60-pixel squares. Each extends 20 pixels into the document in both directions. The gray body background covers part of the cyan square on the left. On the right, the yellow square covers part of the gray background. The reference builds the same shapes from two horizontal strips with different border widths.
+
+`MarginBoxNegativeMarginTest.php` also checks the corners in [WPT paint order case 003](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/paint-order-003-print.html). Its three fixed header boxes need 500 pixels in a 400-pixel row. The test adds a margin of `-50px` to each end box on the side facing the center. This makes the overlap explicit and keeps the original border positions. The corners and center cover all four red borders. The test checks the positions and [paint order](/reference/html/#margin-box-paint-order) separately from Proof.
+
 ## Why the header outline leaves a white gap
 
 In `margin-box-outlines-print.html`, the peach header measures 100 by 24 pixels. A 2-pixel offset and a 2-pixel [outline](/reference/html/#margin-box-outlines) bring the frame to 108 by 32 pixels. The reference uses a paragraph with 2 pixels of padding and a navy border. Its background stops at the content edge so the padding stays white.
@@ -1384,7 +1397,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 206 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 207 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Eleven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other six check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors), [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

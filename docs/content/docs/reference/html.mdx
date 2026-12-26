@@ -131,6 +131,7 @@ sources:
   - tests/MarginBoxDecorationTest.php
   - tests/MarginBoxDimensionTest.php
   - tests/MarginBoxMarginTest.php
+  - tests/MarginBoxNegativeMarginTest.php
   - tests/MarginBoxOutlineTest.php
   - tests/MarginBoxPaddingTest.php
   - tests/MarginBoxSizeLimitTest.php
@@ -935,7 +936,7 @@ The list can contain [combinators](/reference/html/#combinators) and other filte
 
 ## Lengths
 
-Lengths take an integer or decimal followed immediately by a unit. Only zero can omit the unit. Lengths must resolve to whole CSS pixels. The usual range is 0 through 19,200 (`200in`). [`outline-offset`](/reference/html/#page-outlines), [`vertical-align`](/reference/html/#inline-vertical-alignment), [`text-indent`](/reference/html/#text-indentation) and [media query](/reference/html/#media-queries) lengths accept a leading `+` or `-` and can go as low as `-19200px`. [Letter and word spacing](/reference/html/#letter-and-word-spacing) also accept signs. The lower limits depend on the font.
+Lengths take an integer or decimal followed immediately by a unit. Only zero can omit the unit. Lengths must resolve to whole CSS pixels. The usual range is 0 through 19,200 (`200in`). [Margins on page margin boxes](/reference/html/#spacing-between-margin-boxes), [`outline-offset`](/reference/html/#page-outlines), [`vertical-align`](/reference/html/#inline-vertical-alignment), [`text-indent`](/reference/html/#text-indentation) and [media query](/reference/html/#media-queries) lengths accept a leading `+` or `-` and can go as low as `-19200px`. [Letter and word spacing](/reference/html/#letter-and-word-spacing) also accept signs. The lower limits depend on the font.
 
 Galley accepts all seven absolute units wherever a length is allowed. Unit names are case-insensitive. At 96 CSS pixels per inch, `1in`, `2.54cm`, `25.4mm`, `101.6Q`, `72pt` and `6pc` all equal `96px`.
 
@@ -1715,7 +1716,7 @@ Each box accepts only the properties in this table. You can use `initial`, `inhe
 | [`width`, `height`](/reference/html/#margin-box-dimensions) | One nonnegative length, a percentage or `auto` | `auto` |
 | [`min-width`, `min-height`](/reference/html/#margin-box-size-limits) | One nonnegative length, a percentage or `auto` | `auto` |
 | [`max-width`, `max-height`](/reference/html/#margin-box-size-limits) | One nonnegative length, a percentage or `none` | `none` |
-| [`margin`](/reference/html/#spacing-between-margin-boxes) | One to four lengths, percentages or `auto`, or one value per physical side with `margin-top`, `margin-right`, `margin-bottom` and `margin-left` | `0` on every side |
+| [`margin`](/reference/html/#spacing-between-margin-boxes) | One to four signed lengths, percentages or `auto`, or one value per physical side with `margin-top`, `margin-right`, `margin-bottom` and `margin-left` | `0` on every side |
 | [`outline`](/reference/html/#margin-box-outlines) | Width, style and color in any order, or `outline-width`, `outline-style` and `outline-color` separately | `medium none currentColor` |
 | [`outline-offset`](/reference/html/#margin-box-outlines) | One signed or unsigned length | `0` |
 | [`padding`](/reference/html/#margin-box-padding) | One to four lengths or percentages, or one value per physical side with `padding-top`, `padding-right`, `padding-bottom` and `padding-left` | `0` on every side |
@@ -1837,7 +1838,25 @@ Use `margin` to leave a gap outside a label's border and background. Adjacent ma
 
 The outer `margin` reserves space for all the page labels. The inner declarations use part of that space. They leave the page dimensions, body text and page breaks unchanged.
 
-The shorthand follows the [page margin order](/reference/html/#page-size-and-margins). Each side accepts a nonnegative length, a percentage or `auto`. With automatic box dimensions, `auto` gives zero on that side. Percentages use the same [widths and heights as padding](/reference/html/#margin-box-padding). Font units use the box's font. Galley rejects fractional pixel results, viewport units and logical margin properties.
+The shorthand follows the [page margin order](/reference/html/#page-size-and-margins). Each side accepts a length, a percentage or `auto`. Lengths and percentages can be positive, zero or negative. With automatic box dimensions, `auto` gives zero on that side. Percentages use the same [widths and heights as padding](/reference/html/#margin-box-padding). Font units use the box's font. Galley rejects fractional pixel results, viewport units and logical margin properties.
+
+A negative margin lets a box reach into the space of a neighbor or into the document. For example, this header fills both corners as well as the space between them.
+
+```css
+@page {
+  margin: 40px;
+  @top-center {
+    content: "Orders";
+    margin: 0 -40px;
+    color: white;
+    background: navy;
+  }
+}
+```
+
+The two negative margins give the header 80 extra pixels of space. With an automatic width, the background reaches both edges of the sheet. With a fixed width, the box keeps its width and uses 80 fewer pixels of the row. Set [`z-index`](/reference/html/#margin-box-paint-order) to choose which box covers the other.
+
+Galley checks the final border box against the sheet edges. The text must still fit inside the box. A margin of `-41px` on both sides of this automatic header would put its edges outside the sheet and cause an `InvalidArgumentException`. Negative margins apply only to margin boxes. Galley rejects them on the page itself and on HTML elements.
 
 ### Margin box padding
 
@@ -2002,7 +2021,7 @@ Each corner has the width of its side margin and the height of its top or bottom
 
 The top and bottom rows each span the full width between the corners. Each row has the height of its margin. On a fixed sheet, adding a page border or padding moves the body text inward and leaves the margin boxes in place.
 
-- Without a center box, two automatic boxes share the row in proportion to their required outer widths. If one has a fixed width, the other takes the rest. Two fixed boxes sit at opposite ends with any spare space between them.
+- Without a center box, two automatic boxes share the row in proportion to their required outer widths. If one has a fixed width, the other takes the rest. Two fixed boxes sit at opposite ends with any spare space between them. [Negative margins](/reference/html/#spacing-between-margin-boxes) reduce the outer width. An automatic box whose required outer width falls below zero counts as zero when Galley divides the row.
 - With a center box, each end gets at most half the space left after the center box. A fixed center stays centered even if one end is empty. An automatic center shares space with each automatic end in proportion to their required widths, reserving equal space on the opposite side. It also leaves room for the wider fixed end on both sides. An empty center with `content: ""` still limits each end to half the row.
 
 The same rules apply to heights in a side column. The top and bottom boxes sit at opposite ends. A middle box stays halfway between the corners. Each box must also fit the width of that side margin.
