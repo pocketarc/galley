@@ -143,6 +143,7 @@ sources:
   - tests/TextLayoutTest.php
   - tests/TextSpacingTest.php
   - tests/TextTransformTest.php
+  - tests/TransparentBackgroundTest.php
   - tests/VariablePageHeightTest.php
   - tests/VerticalPaddingTest.php
   - tests/ViewportUnitTest.php
@@ -1779,7 +1780,11 @@ On an element, `currentColor` in a background or border uses the element's final
 
 In `@page`, `background: currentColor` uses the [page's text color](/reference/html/#margin-boxes), which defaults to the color of `html`. A margin label with the same color as the page background will be invisible. Set a contrasting `color` in its margin box.
 
-`background` and `background-color` count as one property in the cascade. Galley accepts only a single solid color. It rejects images, gradients and backgrounds on individual margin boxes.
+`background` and `background-color` count as one property in the cascade. Each accepts a single solid color or `transparent`. The keywords `initial` and `unset` also clear the background. Only the shorthand accepts `none`. Galley rejects `background-color: none`, images, gradients and backgrounds on individual margin boxes.
+
+A transparent background lets the color behind it show through. For example, `mark { background: transparent; color: inherit }` removes the default yellow highlight and gives the text its parent's color. If the parent has a blue background, the blue remains visible.
+
+In `@page`, `background: none` clears the sheet's background. The body and content blocks can still paint their own backgrounds.
 
 ```css
 @page { margin: 24px; background: #eef }
@@ -1889,7 +1894,7 @@ Examples of unsupported input include `<img>`, `<table>`, `<p hidden="until-foun
 
 Galley checks the syntax of every query, selector and declaration, including those in inactive groups such as `@media screen`. An unsupported declaration is an error even if its selector matches nothing or another declaration overrides it. Galley also checks property support on every matching element, so `html { border: 1px solid red }` fails even inside an inactive group.
 
-Galley rejects transparent and partially transparent colors, including `transparent`, `#639E`, `#663399FE` and `rgb(0 0 0 / 50%)`. It also rejects `calc()` in color channels and any color space other than `srgb` in `color()`. The same limits apply in `@page` and its margin boxes.
+Only `background` and `background-color` accept the keyword `transparent`. Galley rejects hexadecimal values and color functions with less than full opacity, including `#639E`, `#663399FE` and `rgb(0 0 0 / 50%)`. It also rejects `calc()` in color channels and any color space other than `srgb` in `color()`. The same limits apply in `@page` and its margin boxes.
 
 Galley rejects the page names `initial`, `inherit`, `unset`, `revert`, `revert-layer` and `default` regardless of case. Quoted names, names starting with a digit and lists such as `page: Report, Notes` are invalid. The `page` property is invalid inside an `@page` rule.
 
