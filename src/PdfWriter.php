@@ -396,7 +396,7 @@ final class PdfWriter
         ]);
     }
 
-    private static function drawOutline(Paper $paper, string $color, int $width, int $offset): string
+    private static function drawOutline(Paper $paper, string $color, int $width, int $offset, string $style): string
     {
         if ($offset >= max($paper->marginLeftPx, $paper->marginRightPx, $paper->marginTopPx, $paper->marginBottomPx)) {
             return '';
@@ -405,19 +405,25 @@ final class PdfWriter
         // A large negative offset can close the gap on just one axis.
         $x = min(-$offset, $paper->widthInsideMarginsPx / 2);
         $y = min(-$offset, $paper->heightInsideMarginsPx / 2);
-        $left = max(0, $paper->marginLeftPx + $x);
-        $bottom = max(0, $paper->marginBottomPx + $y);
-        $right = min($paper->widthPx, $paper->widthPx - $paper->marginRightPx - $x);
-        $top = min($paper->heightPx, $paper->heightPx - $paper->marginTopPx - $y);
+        $edge = static fn (int|float $distance) => [
+            max(0, $paper->marginLeftPx + $x - $distance),
+            max(0, $paper->marginBottomPx + $y - $distance),
+            min($paper->widthPx, $paper->widthPx - $paper->marginRightPx - $x + $distance),
+            min($paper->heightPx, $paper->heightPx - $paper->marginTopPx - $y + $distance),
+        ];
+        if ($style === 'double') {
+            return self::drawFrame($color, $edge($width / 3), $edge(0))
+                .self::drawFrame($color, $edge($width), $edge(2 * $width / 3));
+        }
 
-        return self::drawFrame($color, [
-            max(0, $left - $width), max(0, $bottom - $width),
-            min($paper->widthPx, $right + $width), min($paper->heightPx, $top + $width),
-        ], [$left, $bottom, $right, $top]);
+        return self::drawFrame($color, $edge($width), $edge(0));
     }
 
     private static function drawFrame(string $color, array $outer, array $inner): string
     {
+        if ($outer === $inner) {
+            return '';
+        }
         [$outerLeft, $outerBottom, $outerRight, $outerTop] = $outer;
         [$left, $bottom, $right, $top] = $inner;
 

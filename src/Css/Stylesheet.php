@@ -135,7 +135,8 @@ final class Stylesheet
     public function pageOutlineFor(string $name, int $index): ?array
     {
         [, , $rules, $font] = $this->pageStyle($name, $index);
-        if (($rules['outline-style'][1] ?? null) !== 'solid') {
+        $style = $rules['outline-style'][1] ?? 'none';
+        if ($style === 'none') {
             return null;
         }
         $width = $this->pixels($font, $rules['outline-width'][1] ?? null) ?? Declarations::MEDIUM_LINE_WIDTH_PX;
@@ -147,7 +148,7 @@ final class Stylesheet
 
         $distance = $sign * ($this->pixels($font, $offset) ?? 0);
 
-        return $color === Color::TRANSPARENT ? null : [$color, $width, $distance];
+        return $color === Color::TRANSPARENT ? null : [$color, $width, $distance, $style];
     }
 
     public function hidesSubtree(Element $element): bool
