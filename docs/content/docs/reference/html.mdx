@@ -156,6 +156,7 @@ sources:
   - tests/MediaFeatureTest.php
   - tests/MediaRangeTest.php
   - tests/MetadataTest.php
+  - tests/HtmlInputTest.php
   - tests/MirroredMarginsTest.php
   - tests/NamedPageCssTest.php
   - tests/NamedPageTest.php
@@ -211,7 +212,7 @@ sources:
 
 ## Text
 
-Galley parses the input as UTF-8. Body text supports printable ASCII from space through `~` (U+0020 to U+007E), [nonbreaking spaces](#nonbreaking-spaces) (U+00A0) and [zero-width spaces](#optional-line-breaks) (U+200B). Galley checks characters **after** HTML character references expand. `&amp;` prints `&` and `&nbsp;` prints a space. `&eacute;` raises `InvalidArgumentException`.
+Galley parses the input as UTF-8. It skips one [byte order mark](https://html.spec.whatwg.org/multipage/parsing.html#the-input-byte-stream) (`EF BB BF`) at the start of the file. A second mark or a mark after whitespace counts as text. Body text supports printable ASCII from space through `~` (U+0020 to U+007E), [nonbreaking spaces](#nonbreaking-spaces) (U+00A0) and [zero-width spaces](#optional-line-breaks) (U+200B). Galley checks characters **after** HTML character references expand. `&amp;` prints `&` and `&nbsp;` prints a space. `&eacute;` raises `InvalidArgumentException`.
 
 By default, Galley collapses spaces, tabs, line feeds, carriage returns and form feeds between words to one space. Use `<br>` for an explicit line break or [`white-space: pre-line`](/reference/html/#white-space) to keep the line breaks in the source.
 
@@ -477,7 +478,7 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 | `<head>` | None | Groups document metadata. |
 | `<body>` | [`lang`](/reference/html/#block-languages), `style` | Contains the page content. Its background covers the area inside the page margins, including any page padding. |
 | `<title>` | None | Sets the PDF title. A stylesheet can also use the title in [page margins](#document-metadata-in-page-margins). |
-| `<style>` | `media` | Supplies CSS rules for the document when the [media queries](/reference/html/#media-queries) match. |
+| `<style>` | `media`, [`type`](#css-rules) | Supplies CSS rules for the document when the [media queries](/reference/html/#media-queries) match. |
 | `<meta>` | `charset`, `name`, `content` | Sets [document properties](/reference/html/#document-metadata) in the head. A stylesheet can use `attr(content)` in [page margins](#document-metadata-in-page-margins). The input encoding remains UTF-8. |
 | `<link>` | `rel`, `href` | Accepts `author`, `help`, `match` or `mismatch` as `rel`. Proof uses the last two. The renderer follows no links. |
 | [Content blocks](/reference/html/#content-blocks) | [`lang`](/reference/html/#block-languages), `style` and, on `<blockquote>`, `cite` | Start and end a block. Each block can set its own [font family](/reference/html/#block-fonts). An empty block can reserve space without adding a line. |
@@ -731,6 +732,8 @@ The HTML parser decodes character references before Galley reads the value. CSS 
 ## CSS rules
 
 `<style>` accepts `@page` rules, [`@counter-style` definitions](#named-counter-styles), `@media` groups and rules with one selector or a comma-separated list of selectors. A `style` attribute accepts declarations only. An empty declaration list has no effect.
+
+You can omit `type` on `<style>`. Galley also accepts an empty value or `text/css` in any combination of uppercase and lowercase ASCII letters. For example, `<style type="TEXT/CSS" media="print">` applies the same CSS as `<style media="print">`. Galley checks the [type value](https://html.spec.whatwg.org/multipage/semantics.html#update-a-style-block) after HTML character references expand. It rejects other values, including `text/css; charset=utf-8` and `text/css` with leading or trailing spaces, even when the media query doesn't match.
 
 ```html
 <style>

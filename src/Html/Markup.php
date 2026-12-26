@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Html;
 
+use Dom\HTMLDocument;
 use InvalidArgumentException;
 
 final class Markup
@@ -14,7 +15,7 @@ final class Markup
         'html' => self::TEXT_ATTRIBUTES,
         'head' => [],
         'title' => [],
-        'style' => ['media'],
+        'style' => ['media', 'type'],
         'meta' => ['charset', 'name', 'content'],
         'link' => ['rel', 'href'],
         'body' => self::TEXT_ATTRIBUTES,
@@ -63,6 +64,17 @@ final class Markup
             self::isMetadata($tag) => 'none',
             default => null,
         };
+    }
+
+    public static function parse(string $html): HTMLDocument
+    {
+        // PHP parses the byte order mark as document text when we specify UTF-8 explicitly.
+        if (str_starts_with($html, "\u{feff}")) {
+            $html = substr($html, 3);
+        }
+        self::validate($html);
+
+        return HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8');
     }
 
     public static function validate(string $html): void

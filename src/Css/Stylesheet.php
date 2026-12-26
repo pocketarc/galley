@@ -67,6 +67,10 @@ final class Stylesheet
         $this->mayHideElements = $document->querySelector('[hidden]') !== null;
         $this->styles = new SplObjectStorage();
         foreach ($document->querySelectorAll('style') as $style) {
+            $type = $style->getAttribute('type') ?? '';
+            if ($type !== '' && strcasecmp($type, 'text/css') !== 0) {
+                throw new InvalidArgumentException('Remove the type attribute from <style>, leave it empty or set it to "text/css".');
+            }
             $media = Tokenizer::prepare($style->getAttribute('media') ?? '');
             $this->read($style->textContent, MediaMatch::evaluate($media, $defaults, $font), $font);
         }

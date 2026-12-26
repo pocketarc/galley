@@ -199,6 +199,8 @@ sources:
   - proof/fixtures/generated-content-ref.html
   - proof/fixtures/generated-text-styles-print.html
   - proof/fixtures/generated-text-styles-ref.html
+  - proof/fixtures/html-input-print.html
+  - proof/fixtures/html-input-ref.html
   - proof/fixtures/second-page-print.html
   - proof/fixtures/quotation-print.html
   - proof/fixtures/quotation-ref.html
@@ -724,6 +726,7 @@ sources:
   - tests/ExtendedCounterStyleTest.php
   - tests/RunningHeaderTest.php
   - tests/GeneratedContentTest.php
+  - tests/HtmlInputTest.php
   - tests/BookmarkLabelTest.php
   - tests/FirstLetterContentTest.php
   - tests/CssStringSpaceTest.php
@@ -958,6 +961,12 @@ An image comparison would miss a change to the bookmark. `RunningHeaderTest.php`
 In `generated-text-styles-print.html`, a [generated prefix](/reference/html/#generated-text) prints as `A3.` in bold navy type on a blue background. The page header reads the same prefix before the change of case, so it shows `a3.`. In the paragraph, the generated exponent is green, italic, underlined and raised.
 
 The visual reference uses an ordinary span with a capital `A` and a superscript with an underline. Copying the heading from that reference would give a capital `A` too. For the PDF byte comparison, `GeneratedContentTest.php` changes the span in memory to a lowercase `a` with `text-transform: uppercase`. This checks that the PDF maps the printed capital back to the original lowercase letter.
+
+## How three bytes can move the title out of the head
+
+The first three bytes of `html-input-print.html` are the [UTF-8 byte order mark](/reference/html/#text). If the HTML parser treats them as body text, it starts the body before it reaches the title. The selector `head > title` then misses the title, so the header loses the word `Returns`.
+
+The test also uses two [style types](/reference/html/#css-rules). The first stylesheet specifies `TEXT/CSS` and makes the paragraph navy. The second has an empty type and adds `Item` before the number. The reference sets the header and the paragraph text directly. `HtmlInputTest.php` checks the three leading bytes and compares the PDFs, including the document title.
 
 ## How the reference checks alternating heights
 
@@ -1673,7 +1682,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 229 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 230 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Eleven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other six check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors), [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

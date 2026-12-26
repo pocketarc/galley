@@ -51,8 +51,7 @@ final readonly class Flow implements IteratorAggregate
 
     public static function read(string $html, Paper $paper, Font $font = Font::Courier): self
     {
-        Markup::validate($html);
-        $document = HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8');
+        $document = Markup::parse($html);
         foreach ($document->querySelectorAll('link') as $link) {
             if (!in_array($link->getAttribute('rel'), ['match', 'mismatch', 'author', 'help'], true)) {
                 throw new InvalidArgumentException('Unsupported HTML element: <link>.');
