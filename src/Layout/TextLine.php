@@ -81,7 +81,9 @@ final readonly class TextLine
                 $continues = ($active[$depth]->kind ?? null) === $decoration->kind;
                 $width = $x - $start - ($continues ? 0 : $this->letterSpacingPx);
                 if ($width > 0) {
-                    $layers[$depth][] = [$decoration->kind, $decoration->rectangle($start, $width, $this->baselinePx)];
+                    foreach ($decoration->rectangles($start, $width, $this->baselinePx) as $rectangle) {
+                        $layers[$depth][] = [$decoration->kind, $rectangle];
+                    }
                 }
                 unset($starts[$depth]);
             }

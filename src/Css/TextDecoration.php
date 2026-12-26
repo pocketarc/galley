@@ -18,6 +18,7 @@ final readonly class TextDecoration
     private function __construct(
         private array $lines,
         private string $color,
+        private string $lineStyle,
         private Length|int|string $thickness,
         private array|int|string $offset,
         public array $active,
@@ -53,7 +54,7 @@ final readonly class TextDecoration
                 $properties[$property] = $part === 'none' ? [] : array_keys($lines);
             } else {
                 [$property, $parsed] = match ($part) {
-                    'solid' => ['text-decoration-style', $part],
+                    'solid', 'double' => ['text-decoration-style', $part],
                     'auto', 'from-font' => ['text-decoration-thickness', $part],
                     default => self::colorOrThickness($part),
                 };
@@ -95,6 +96,7 @@ final readonly class TextDecoration
             default => [],
         };
         $color = $style['text-decoration-color'] ?? Color::CURRENT;
+        $lineStyle = $style['text-decoration-style'] ?? 'solid';
         $thickness = $style['text-decoration-thickness'] ?? 'auto';
         $offset = $style['text-underline-offset'] ?? 'inherit';
         if ($lines === 'inherit') {
@@ -102,6 +104,9 @@ final readonly class TextDecoration
         }
         if ($color === 'inherit') {
             $color = $parent->color ?? Color::CURRENT;
+        }
+        if ($lineStyle === 'inherit') {
+            $lineStyle = $parent->lineStyle ?? 'solid';
         }
         if ($thickness === 'inherit') {
             $thickness = $parent->thickness ?? 'auto';
@@ -123,7 +128,8 @@ final readonly class TextDecoration
                 $active[] = new InlinePaint('background', $style['background-color'], $size, $rise);
             }
         }
-        if ($lines === [] && $color === Color::CURRENT && $thickness === 'auto' && $offset === 'auto' && $active === []) {
+        if ($lines === [] && $color === Color::CURRENT && $lineStyle === 'solid'
+            && $thickness === 'auto' && $offset === 'auto' && $active === []) {
             return null;
         }
         foreach ($lines as $line) {
@@ -136,9 +142,9 @@ final readonly class TextDecoration
                 $top = is_array($offset) ? $offset[1] * $offset[0]->resolve(percentOf: $size) : $offset;
             }
             $active[] = new InlinePaint($line, Color::resolve($color, $style['color']), $size, $rise ?? 0,
-                $top, is_int($width) ? max(1, $width) : null);
+                $top, is_int($width) ? max(1, $width) : null, $lineStyle === 'double');
         }
 
-        return new self($lines, $color, $thickness, $offset, $active);
+        return new self($lines, $color, $lineStyle, $thickness, $offset, $active);
     }
 }
