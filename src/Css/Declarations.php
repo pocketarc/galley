@@ -308,6 +308,7 @@ final class Declarations
                     'text-transform' => TextTransform::tryFrom($value),
                     'letter-spacing', 'word-spacing' => self::textSpacing($value, viewport: false),
                     'vertical-align' => in_array($value, ['top', 'middle', 'bottom'], true) ? $value : null,
+                    'z-index' => self::stackLevel($value),
                     default => null,
                 };
                 $properties = $value === null ? [] : [$name => $value];
@@ -321,6 +322,21 @@ final class Declarations
         }
 
         return $declarations;
+    }
+
+    private static function stackLevel(string $value): ?int
+    {
+        if (in_array($value, ['auto', 'initial', 'unset', 'inherit'], true)) {
+            return 0;
+        }
+        if (!preg_match('/\A([+-]?)0*(\d{1,10})\z/', $value, $parts)) {
+            return null;
+        }
+        $level = filter_var($parts[1].$parts[2], FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => -2147483648, 'max_range' => 2147483647],
+        ]);
+
+        return $level === false ? null : $level;
     }
 
     private static function isFont(string $name): bool

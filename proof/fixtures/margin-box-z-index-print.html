@@ -1,0 +1,25 @@
+<!doctype html>
+<link rel="match" href="margin-box-z-index-ref.html">
+<style>
+  @page {
+    size: 180px 120px;
+    margin: 30px 0;
+    background: pink;
+    font: 20px/30px Courier;
+    @top-left {
+      content: "";
+      width: 90px;
+      background: green;
+      outline: 6px solid navy;
+      z-index: 1;
+    }
+    @top-right { content: ""; background: yellow; }
+    @bottom-center { content: counter(page); background: #fc9; z-index: -3; }
+  }
+  @page :left { @top-left { z-index: -1; } }
+  body { font: 20px/30px Courier; background: #ddd; }
+  p { padding-top: 12px; }
+  p + p { break-before: page; }
+</style>
+<p>North</p>
+<p>South</p>
