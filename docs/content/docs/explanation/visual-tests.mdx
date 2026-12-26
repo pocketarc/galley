@@ -124,6 +124,8 @@ sources:
   - proof/fixtures/page-text-spacing-ref.html
   - proof/fixtures/text-transform-print.html
   - proof/fixtures/text-transform-ref.html
+  - proof/fixtures/text-wrap-print.html
+  - proof/fixtures/text-wrap-ref.html
   - proof/fixtures/two-pages-ref.html
   - proof/fixtures/variable-height-print.html
   - proof/fixtures/variable-height-ref.html
@@ -471,6 +473,7 @@ sources:
   - src/Html/Markup.php
   - src/Html/TextRole.php
   - src/Html/TextRun.php
+  - src/Html/WrapContext.php
   - src/Layout/BlockBox.php
   - src/Layout/BlockWidth.php
   - src/Layout/InlineBox.php
@@ -565,6 +568,7 @@ sources:
   - tests/TextLayoutTest.php
   - tests/TextSpacingTest.php
   - tests/TextTransformTest.php
+  - tests/TextWrapTest.php
   - tests/PdfTest.php
   - tests/PrintMediaTest.php
   - tests/VerticalPaddingTest.php
@@ -829,6 +833,12 @@ The second sheet has seven columns. The paragraph restores `line-break: auto`, s
 
 PHPUnit checks ten [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing) and nine [line breaking examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/line-break). Case 003 uses the original `font: 36px/1 sans-serif`. In Helvetica the sentence measures 306.144 pixels. The script in the original test subtracts five pixels from the rounded width. PHPUnit gives the text 301 pixels and checks that only the last letter moves to the next line. In case 007 and cases 011 through 017, the test uses the same number of Courier columns as the original Ahem examples. It compares the line lengths with the reference rows and checks the punctuation and spaces in the printed text.
 
+## Why the gate number moves to the second sheet
+
+In `text-wrap-print.html`, the cover fits one line of ten Courier characters. `Go to Gate` would fill that line. The span around `Gate 12` uses [`white-space: nowrap`](/reference/html/#white-space), so the first line ends after `Go to`. The bold digits stay with `Gate`.
+
+The second sheet fits eight characters per line. Both `Gate 12` and `at 9 am` use seven, so right alignment leaves one empty column on the left. The reference starts a new page explicitly and gives both lines a 12-pixel left margin. If Galley used the cover width again, the text would start two columns too far to the right.
+
 ## Why the second sheet starts with a blank line
 
 In `pre-line-print.html`, a mailing address inherits [`white-space: pre-line`](/reference/html/#white-space) and [`text-align-last: end`](/reference/html/#text-alignment). Each sheet has room for three lines of 12 Courier characters. The first line ends at the newline after `Ada Reed`, so the name sits against the right margin.
@@ -1061,7 +1071,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 175 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 176 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

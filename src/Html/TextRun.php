@@ -17,6 +17,7 @@ final readonly class TextRun
         public ?Language $language = null,
         public ?InlineBox $box = null,
         public array $decorations = [],
+        public ?WrapContext $wrapping = null,
     ) {}
 
     public function display(string $before, ?string $language): string
