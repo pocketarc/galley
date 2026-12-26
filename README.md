@@ -192,7 +192,9 @@ Use `@page :first { background: #eef }` to shade the entire first sheet, includi
 
 To draw a line under a paragraph, use `<p style="border: solid navy; border-width: 0 0 2px">Total</p>`. With three values for `border-width`, the first applies to the top, the second to the right and left sides and the third to the bottom. A fourth value sets the left border width separately. To set the width of a single border, use `border-top-width`, `border-right-width`, `border-bottom-width` or `border-left-width`.
 
-All four borders share the same style and color. With `border-style: solid`, the default width is `3px` and the default color is the text color. With `border-style: none` (the default), borders take up no space. Use `border-color` to change the color without changing the widths.
+Use `border-style: solid none` to draw only the top and bottom borders. To hide just the left border, set `border-left-style: none`. Borders with a style of `none` or `hidden` take up no space. You can also set these styles in `@page`.
+
+By default, solid borders are `3px` wide and match the text color. All four sides share one border color. Use `border-color` to change it without changing the border widths or styles.
 
 Use `padding` to set the space inside a block. In `<p style="padding: 7px 12px 11px">Order 17</p>`, Galley leaves 7 pixels above the text, 12 pixels on each side and 11 pixels below it. When a paragraph spans pages, Galley applies top padding only above the first line and bottom padding only below the last. Vertical padding takes up space even if the block is empty.
 
@@ -403,7 +405,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-For 100 of its 177 visual comparisons, Proof uses unmodified test and reference files from Web Platform Tests (WPT).
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 178 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |

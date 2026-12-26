@@ -72,6 +72,7 @@ sources:
   - tests/BlockLanguageTest.php
   - tests/BlockSpacingTest.php
   - tests/BlockWidthTest.php
+  - tests/BorderStyleTest.php
   - tests/BorderWidthTest.php
   - tests/BoxSizingTest.php
   - tests/CharacterWidthTest.php
@@ -1345,7 +1346,7 @@ With the default US Letter paper, the width query matches. Each sheet measures 4
 
 Use `@page` to draw a border on every matching sheet. A border on `body` follows the [block across page breaks](/explanation/pagination/#where-the-background-and-borders-end). Its top edge appears once at the start of the body and its bottom edge once at the end.
 
-Page borders accept the [block border properties](/reference/html/#block-borders), including separate widths for each side. Galley rejects percentages and viewport units for page border widths. All four sides share one style (`solid` or `none`) and one color. The default color is `currentColor`, which uses the [page's text color](/reference/html/#margin-boxes).
+Page borders accept the [block border properties](/reference/html/#block-borders), including separate widths and styles for each side. Galley rejects percentages and viewport units for page border widths. All four sides share one color. The default color is `currentColor`, which uses the [page's text color](/reference/html/#margin-boxes).
 
 With the default paper, a width alone draws nothing. Use `border-style: solid` for a 3-pixel line or specify the width in `border`. A [Paper with border widths](/reference/php/#css-overrides) supplies its own defaults. Setting `border-style: none` removes all four borders and frees the space they occupied.
 
@@ -1603,23 +1604,31 @@ In a 200-pixel parent the paragraph fills the width. In a 300-pixel parent it st
 
 ### Block borders
 
-The `body` and each [content block](/reference/html/#content-blocks) can have four different border widths. All sides share one style and one [color](/reference/html/#color). Children inherit none of the border properties.
+On `body` and each [content block](/reference/html/#content-blocks), you can set the width and style of each border separately. All sides share one [color](/reference/html/#color). Children inherit none of the border properties.
 
 | Property | Values | Effect |
 | --- | --- | --- |
-| `border-style` | `none` (default) or `solid` | With `none`, all borders take up zero space, regardless of the specified widths. |
+| `border-style` | One to four values of `none` (default), `hidden` or `solid` | Sets the styles in the same order as `border-width`. A side with `none` or `hidden` takes up zero space. |
+| `border-top-style`, `border-right-style`, `border-bottom-style`, `border-left-style` | One style each | Sets the style of one side without changing its specified width. |
 | `border-color` | One color, default `currentColor` | Sets the color of all four sides. |
 | `border-width` | One to four widths | Sets all four widths in the same order as [padding](/reference/html/#block-margins-and-padding). |
 | `border-top-width`, `border-right-width`, `border-bottom-width`, `border-left-width` | One width each | Sets the width of one side. Each side [cascades](/reference/html/#css-rules) independently. |
 | `border` | A width, style or color, or any combination of the three in any order | Sets all four sides and resets omitted values to their defaults. |
 
-A width can be a [length](/reference/html/#lengths), `thin` (1 pixel), `medium` (3 pixels, the default) or `thick` (5 pixels). Galley rejects percentages, negative widths, separate colors or styles for individual sides, and styles such as `dashed` and `dotted`.
+A width can be a [length](/reference/html/#lengths), `thin` (1 pixel), `medium` (3 pixels, the default) or `thick` (5 pixels). Galley rejects percentages, negative widths, separate colors for individual sides and styles such as `dashed` and `dotted`.
 
 ```html
 <p style="border: solid navy; border-width: 0 0 2px">Total</p>
 ```
 
 The paragraph has a two-pixel navy line along its bottom edge. The first zero removes the top border and the second removes both side borders. Reversing the declarations gives all four sides a three-pixel navy border because `border: solid navy` resets the widths to `medium`.
+
+```css
+section { border: 2px solid navy; border-style: solid none }
+section.note { border-left-style: solid }
+```
+
+Every section has a navy line at the top and bottom. A section with the `note` class also has a two-pixel line on the left. The width from `border` still applies when the left edge becomes visible again.
 
 ### Width limits
 
