@@ -349,9 +349,32 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 | `<meta>` | `charset`, `name`, `content` | Sets [document properties](/reference/html/#document-metadata) in the head and prints nothing. The input encoding remains UTF-8. |
 | `<link>` | `rel`, `href` | Accepts `author`, `help`, `match` or `mismatch` as `rel`. Proof uses the last two. The renderer follows no links. |
 | [Content blocks](/reference/html/#content-blocks) | [`lang`](/reference/html/#block-languages), `style` and, on `<blockquote>`, `cite` | Start and end a block. Each block can set its own [font family](/reference/html/#block-fonts). An empty block can reserve space without adding a line. |
-| [Inline text elements](/reference/html/#inline-fonts) | [`lang`](/reference/html/#inline-languages), `style` | Continue the surrounding text without inserting a space. Accept the same properties as `<br>`, plus `font`, its [five properties](/reference/html/#inline-fonts), [`vertical-align`](/reference/html/#inline-vertical-alignment) and [background colors](/reference/html/#inline-backgrounds). |
+| [Inline text elements](/reference/html/#inline-fonts) | [`lang`](/reference/html/#inline-languages), `style` and [element-specific attributes](/reference/html/#dates-values-and-edits) | Continue the surrounding text without inserting a space. Accept the same properties as `<br>`, plus `font`, its [five properties](/reference/html/#inline-fonts), [`vertical-align`](/reference/html/#inline-vertical-alignment) and [background colors](/reference/html/#inline-backgrounds). |
 | `<br>` | `style` | Ends the current line. Accepts [`color`](/reference/html/#color), [`display`](/reference/html/#display), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`text-transform`](/reference/html/#letter-case), [text decorations](/reference/html/#text-decorations) and the [white space properties](/reference/html/#white-space). |
 | `<wbr>` | `style` | Marks an [optional line break](/reference/html/#optional-line-breaks). Accepts the same properties as `<br>`. |
+
+### Dates, values and edits
+
+These [inline elements](/reference/html/#inline-fonts) print the text between their tags. Their extra attributes are available to [CSS selectors](/reference/html/#attribute-selectors). Galley leaves the attribute values out of the visible text and PDF bookmarks.
+
+| Element | Attribute | Meaning |
+| --- | --- | --- |
+| `<time>` | `datetime` | A machine-readable date, time or duration |
+| `<data>` | `value` | A machine-readable value for the label |
+| `<ins>`, `<del>` | `datetime` | When the text changed |
+| `<ins>`, `<del>` | `cite` | A source for the change |
+
+```html
+<style>
+  time[datetime="09:00"] { color: navy }
+  ins[datetime="2026-04-20"] { color: green }
+</style>
+<p>Bus <time datetime="09:00">9 am</time>
+  <del cite="#fares">$24</del>
+  <ins datetime="2026-04-20"><data value="18">$18</data></ins></p>
+```
+
+The time prints in navy. Galley strikes through `$24` and underlines `$18` in green. The attributes contain strings. Galley performs no date conversion, number formatting or link lookup.
 
 ### Block languages
 
@@ -909,7 +932,7 @@ Inline text elements accept the [`font` shorthand](/reference/html/#font-shortha
 
 | Element | Default declaration |
 | --- | --- |
-| `<span>` | None |
+| `<span>`, `<time>`, `<data>` | None |
 | `<mark>` | `color: black` and `background-color: yellow` |
 | `<small>` | `font-size: smaller` |
 | `<sub>` | `font-size: smaller` and `vertical-align: sub` |

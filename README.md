@@ -68,7 +68,11 @@ Use `<small>` for fine print. In `H<sub>2</sub>O`, the 2 is a subscript. In `m<s
 
 To align a subscript or superscript with its parent's baseline, set `vertical-align: baseline`. To raise inline text, set `vertical-align` to a positive length. To lower it, use a negative length.
 
+Galley prints `9 am` for `<time datetime="09:00">9 am</time>` and `$18` for `<data value="18">$18</data>`. You can use `datetime` and `value` in CSS selectors. To print `9 am` in navy, use `time[datetime="09:00"] { color: navy }`.
+
 To show a price change, use `<p>Price <del>$24</del> <ins>$18</ins></p>`. Galley strikes through the old price and underlines the new one.
+
+On `<ins>` and `<del>`, use `datetime` to style edits by date and `cite` to style them by source. Galley omits both attribute values from the printed text.
 
 To draw a solid navy underline under a heading, use `h2 { text-decoration: underline navy }`. The underline stays navy even if you change the color of a word in the heading.
 
@@ -419,7 +423,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 182 visual comparisons.
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 183 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |
