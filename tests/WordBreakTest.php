@@ -16,7 +16,9 @@ use PocketArc\Galley\Pdf;
 
 final class WordBreakTest extends TestCase
 {
-    public function testUpstreamParagraphAtTwentyCharactersPerLine(): void
+    #[TestWith(['<wbr>'])]
+    #[TestWith(['&#8203;'])]
+    public function testUpstreamParagraphAtTwentyCharactersPerLine(string $marker): void
     {
         $path = __DIR__.'/../proof/wpt/html/semantics/text-level-semantics/the-wbr-element/wbr-element';
         $input = file_get_contents($path.'.html');
@@ -25,7 +27,7 @@ final class WordBreakTest extends TestCase
         self::assertIsString($reference);
         self::assertSame(1, preg_match('~<p>(.*)</p>~', $input, $test));
         self::assertSame(1, preg_match('~<p>(.*)</p>~', $reference, $ref));
-        $lines = $this->lines('<p style="max-width:20ch">'.$test[1].'</p>');
+        $lines = $this->lines('<p style="max-width:20ch">'.str_replace('<wbr>', $marker, $test[1]).'</p>');
         $expected = explode('<br>', $ref[1]);
         self::assertCount(23, $lines);
         self::assertSame(array_map('strlen', $expected), array_map('strlen', array_column($lines, 'text')));
