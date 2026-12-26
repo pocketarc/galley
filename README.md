@@ -208,6 +208,8 @@ Use `border-style: solid none` to draw only the top and bottom borders. To hide 
 
 By default, solid borders are `3px` wide and match the text color. With `border-color: navy teal`, the top and bottom borders are navy and the left and right borders are teal. Use `border-left-color: red` to change only the color of the left border. You can also set border colors in `@page`.
 
+Use `border: 6px double navy` to draw two 2-pixel navy lines with a 2-pixel gap. The total border width is 6 pixels. By default, the block's background shows through the gap. To show the background behind the block, use `background-clip: padding-box`. You can also use double borders in `@page`.
+
 Use `border-color: initial` to match the border color to the text color. The border width and style stay the same. Use `border: initial` to remove all four borders and reset their widths and colors. Because border properties are not inherited, `unset` has the same effect as `initial`. You can use either keyword on blocks and in `@page` rules.
 
 Use `border: 4px solid transparent` to reserve space for a border without drawing a line. By default, you see the block's background through the border. Set `background-clip: padding-box` to see the background behind the block instead.
@@ -425,7 +427,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 183 visual comparisons.
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 184 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |

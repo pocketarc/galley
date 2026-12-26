@@ -12,7 +12,34 @@ final readonly class BorderSide
     private function __construct(public Rectangle $bounds, public array $corners) {}
 
     public static function shapes(
-        array $colors, array $widths, int|float $x, int $y, int $width, int $height,
+        array $colors, array $widths, int|float $x, int $y, int $width, int $height, array $styles = [],
+    ): Generator {
+        $solid = $colors;
+        foreach ($styles as $index => $style) {
+            if ($style === 'double' && $widths[$index] > 0) {
+                $solid[$index] = Color::TRANSPARENT;
+            }
+        }
+        foreach (self::frame($solid, $widths, $x, $y, $width, $height) as $shape) {
+            yield $shape;
+        }
+        if ($solid === $colors) {
+            return;
+        }
+
+        // Both lines must meet the adjacent border along the same diagonal, even when that border is solid.
+        $thirds = array_map(static fn (int $width) => $width / 3, $widths);
+        [$top, $right, $bottom, $left] = $thirds;
+        foreach ([0, 2] as $inset) {
+            foreach (self::frame($colors, $thirds, $x + $inset * $left, $y + $inset * $top,
+                $width - $inset * ($left + $right), $height - $inset * ($top + $bottom)) as $shape) {
+                yield $shape;
+            }
+        }
+    }
+
+    private static function frame(
+        array $colors, array $widths, int|float $x, int|float $y, int|float $width, int|float $height,
     ): Generator {
         [$top, $right, $bottom, $left] = $widths;
         [$topColor, $rightColor, $bottomColor, $leftColor] = $colors;

@@ -30,6 +30,7 @@ final class LogicalBorderTest extends PaginationTestCase
                 'width:10px 10px' => ['border-'.$start.'-width' => 10, 'border-'.$end.'-width' => 10],
                 'start-style:none' => ['border-'.$start.'-style' => 'none'],
                 'start-style:solid' => ['border-'.$start.'-style' => 'solid'],
+                'end-style:double' => ['border-'.$end.'-style' => 'double'],
                 'end-style:hidden' => ['border-'.$end.'-style' => 'hidden'],
                 'style:hidden hidden' => ['border-'.$start.'-style' => 'hidden', 'border-'.$end.'-style' => 'hidden'],
             ];
@@ -61,7 +62,7 @@ final class LogicalBorderTest extends PaginationTestCase
                 }
             }
         }
-        self::assertSame([22, 26, 24], [$accepted, $rejected, $unsupported]);
+        self::assertSame([24, 26, 22], [$accepted, $rejected, $unsupported]);
     }
 
     #[TestWith(['border-inline-style:solid; border-inline-width:4px 1px', 'border-width:0 1px 0 4px'])]

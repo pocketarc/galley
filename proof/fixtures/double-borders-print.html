@@ -1,0 +1,10 @@
+<!doctype html>
+<link rel="match" href="double-borders-ref.html">
+<style>
+  @page { size: 144px 112px; margin: 6px; border: 6px double navy; }
+  body { background: #eef; }
+  p { border: 6px double green; padding: 6px; background: yellow; }
+  p + p { background-clip: padding-box; }
+</style>
+<p>Border</p>
+<p>Padding</p>

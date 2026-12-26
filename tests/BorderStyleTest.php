@@ -69,6 +69,7 @@ final class BorderStyleTest extends PaginationTestCase
     #[TestWith(['border-style:none solid', 'Note', 0])]
     #[TestWith(['border-style:solid none', 'Cover', 6])]
     #[TestWith(['border-top-style:solid', 'Cover', 3])]
+    #[TestWith(['border-top-style:double', 'Cover', 3])]
     #[TestWith(['border-bottom-style:solid; border-bottom-width:0', 'Note', 0])]
     #[TestWith(['border-style:hidden; border-bottom-style:solid; border-bottom-width:6px', 'Cover', 6])]
     public function testOnlyVisibleHorizontalEdgesGiveAnEmptyBlockHeight(string $rule, string $first, int $height): void
@@ -80,7 +81,9 @@ final class BorderStyleTest extends PaginationTestCase
         $pages = iterator_to_array(TextLayout::pages($flow));
         self::assertCount($height === 0 ? 1 : 2, $pages);
         if ($height !== 0) {
-            self::assertSame($height, array_sum(array_column($pages[0], 'heightPx')));
+            self::assertSame($height, max(array_map(
+                static fn (Rectangle $line) => $line->topPx + $line->heightPx, $pages[0],
+            )));
         }
         self::assertSame(['A'], array_column($pages[array_key_last($pages)], 'text'));
     }
@@ -108,6 +111,8 @@ final class BorderStyleTest extends PaginationTestCase
     }
 
     #[TestWith(['@page :first {border-right-style:solid}', true])]
+    #[TestWith(['@page :first {border-right-style:double}', true])]
+    #[TestWith(['@page {border:solid} @page :first {border-style:double}', false])]
     #[TestWith(['@page :first {border-right-style:solid; border-style:hidden}', false])]
     #[TestWith(['@page {border:solid} @page :left {border-top-style:none}', true])]
     #[TestWith(['@page {border-style:solid none} @page :left {border-left-width:9px}', false])]
@@ -121,7 +126,8 @@ final class BorderStyleTest extends PaginationTestCase
     #[TestWith(['p {border-style:solid dashed}'])]
     #[TestWith(['p {border-style:solid none solid none solid}'])]
     #[TestWith(['p {border:solid hidden}'])]
-    #[TestWith(['@page {border-bottom-style:double}'])]
+    #[TestWith(['@page {border-bottom-style:groove}'])]
+    #[TestWith(['@page {outline:double}'])]
     #[TestWith(['@page {outline:hidden}'])]
     #[TestWith(['span {border-top-style:solid}'])]
     #[TestWith(['html {border-style:solid}'])]

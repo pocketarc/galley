@@ -89,7 +89,8 @@ final class PdfWriter
                     $paper->widthInsideMarginsPx, $paper->heightInsideMarginsPx), $paper);
             }
             if ($paper->hasBorder()) {
-                $stream .= self::drawPageBorder($paper, $flow->pageBorderColorsFor($pageName, $pageIndex));
+                $stream .= self::drawPageBorder($paper, $flow->pageBorderColorsFor($pageName, $pageIndex),
+                    $flow->pageBorderStylesFor($pageName, $pageIndex));
             }
             $paragraphs = [];
             foreach ($page as $item) {
@@ -358,14 +359,14 @@ final class PdfWriter
         );
     }
 
-    private static function drawPageBorder(Paper $paper, array $colors): string
+    private static function drawPageBorder(Paper $paper, array $colors, array $styles): string
     {
         $widths = [$paper->borderTopPx, $paper->borderRightPx, $paper->borderBottomPx, $paper->borderLeftPx];
         $visible = array_intersect_key($colors, array_filter($widths));
-        if (count(array_unique($visible)) > 1) {
+        if (count(array_unique($visible)) > 1 || in_array('double', array_intersect_key($styles, $visible), true)) {
             $stream = '';
             foreach (BorderSide::shapes($colors, $widths, $paper->marginLeftPx, $paper->marginTopPx,
-                $paper->widthInsideMarginsPx, $paper->heightInsideMarginsPx) as $shape) {
+                $paper->widthInsideMarginsPx, $paper->heightInsideMarginsPx, $styles) as $shape) {
                 $stream .= self::drawShape($shape, $paper);
             }
 

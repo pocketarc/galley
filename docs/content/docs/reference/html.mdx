@@ -85,6 +85,7 @@ sources:
   - tests/CombinatorTest.php
   - tests/CssTest.php
   - tests/DisplayTest.php
+  - tests/DoubleBorderTest.php
   - tests/DocumentSelectorTest.php
   - tests/FilteredSiblingTest.php
   - tests/FirstPageTest.php
@@ -1432,6 +1433,8 @@ The navy line starts 24 pixels from each sheet edge. The printable area starts 3
 
 To remove just the top border on the cover, add `@page :first { border-top: none }`. The printable area on the first sheet starts 32 pixels from the top and gains 2 pixels of height. The other sheets keep all four borders.
 
+Use `@page { border: 6px double navy }` for two navy lines around each sheet. The gap shows the `body` background if one is set, or the page background otherwise. Both lines and the gap together take 6 pixels on each side.
+
 ## Page outlines
 
 An outline frames the area inside the page margins, including any border and padding. It takes up no space. Changing the outline leaves the printable dimensions, line breaks and page breaks unchanged. Galley draws it over the document content and under the [margin labels](/reference/html/#margin-boxes).
@@ -1684,7 +1687,7 @@ On `body` and each [content block](/reference/html/#content-blocks), you can set
 
 | Property | Values | Effect |
 | --- | --- | --- |
-| `border-style` | One to four values of `none` (default), `hidden` or `solid` | Sets the styles in the same order as `border-width`. A side with `none` or `hidden` takes up zero space. |
+| `border-style` | One to four values of `none` (default), `hidden`, `solid` or `double` | Sets the styles in the same order as `border-width`. A side with `none` or `hidden` takes up zero space. |
 | `border-top-style`, `border-right-style`, `border-bottom-style`, `border-left-style` | One style each | Sets the style of one side without changing its specified width. |
 | `border-color` | One to four colors, including `transparent`. The default is `currentColor`. | Sets the colors in the same order as `border-width`. |
 | `border-top-color`, `border-right-color`, `border-bottom-color`, `border-left-color` | One color each, including `transparent` | Changes the color of one border without changing its width or style. |
@@ -1710,7 +1713,11 @@ Every section has a navy line at the top and bottom. A section with the `note` c
 
 Use `initial` or `unset` as the entire value of any supported border property. Both keywords restore the CSS defaults for the components that property sets. The width defaults to `medium` (3 pixels), the style to `none` and the color to `currentColor`. For example, `border-left-color: unset` leaves the width and style alone. `border-inline: initial` resets all three components on the left and right in horizontal left-to-right text.
 
-A `solid` border with the color `transparent` keeps its full width. For example, `border: 4px solid transparent` leaves 4 pixels on all four sides. Changing the style to `none` or `hidden` releases that space. The same rules apply to [page borders](/reference/html/#page-borders).
+`double` draws two parallel lines. Galley divides the specified width equally between the two lines and the gap. A 6-pixel double border has two 2-pixel lines with 2 pixels between them. The full width must resolve to a whole number of pixels. Each line can be narrower than a pixel.
+
+On a block, the [background clip](/reference/html/#background-clipping) determines which color shows through the gap. The default `border-box` extends the block background through the gap. With `padding-box` or `content-box`, the color behind the block shows through.
+
+A `solid` or `double` border with the color `transparent` keeps its full width. For example, `border: 4px solid transparent` leaves 4 pixels on all four sides. Changing the style to `none` or `hidden` releases that space. The same rules apply to [page borders](/reference/html/#page-borders).
 
 If adjacent borders have different colors, they meet along the diagonal from the outer corner to the inner corner. For example, `border: 4px solid navy; border-color: navy teal; border-left-color: red` gives the block navy top and bottom borders, a teal right border and a red left border. All four borders stay 4 pixels wide.
 
@@ -1911,7 +1918,7 @@ When a line has no gaps to expand or `text-justify` is `none`, Galley uses `text
 
 ## Color
 
-Text, backgrounds, solid borders and [page outlines](/reference/html/#page-outlines) accept all 148 opaque [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), hexadecimal values, [RGB functions](/reference/html/#rgb-functions), [HSL functions](/reference/html/#hsl-functions), [`hwb()`](/reference/html/#hwb-colors), [`color(srgb …)`](/reference/html/#srgb-coordinates) and the keyword `currentColor`. Color names, function names, hexadecimal digits and keywords are case-insensitive.
+Text, backgrounds, borders and [page outlines](/reference/html/#page-outlines) accept all 148 opaque [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), hexadecimal values, [RGB functions](/reference/html/#rgb-functions), [HSL functions](/reference/html/#hsl-functions), [`hwb()`](/reference/html/#hwb-colors), [`color(srgb …)`](/reference/html/#srgb-coordinates) and the keyword `currentColor`. Color names, function names, hexadecimal digits and keywords are case-insensitive.
 
 All color functions require full opacity. Omit alpha or supply a number of at least `1` or a percentage of at least `100%`. Galley rejects lower values and `none` as alpha. The alpha unit is independent of the three color channels.
 
