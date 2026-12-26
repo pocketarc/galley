@@ -297,7 +297,47 @@ final class Declarations
         return ['size' => [$width, $height]];
     }
 
-    public static function marginBox(string $box, string $css, array $strings): array
+    public static function counterStyle(string $name, string $css, array $strings): CounterSymbols
+    {
+        $error = 'Galley does not support this @counter-style rule.';
+        if (!self::isCounterName($name) || in_array(strtolower($name), [
+            'decimal', 'disc', 'circle', 'square', 'disclosure-open', 'disclosure-closed',
+        ], true)) {
+            throw new InvalidArgumentException($error);
+        }
+
+        $system = 'symbolic';
+        $first = 1;
+        $symbols = [];
+        foreach (self::split($css) as [$descriptor, $value, $important]) {
+            if ($important) {
+                throw new InvalidArgumentException($error);
+            }
+            if ($descriptor === 'system') {
+                if (!preg_match('/\A(cyclic|numeric|alphabetic|symbolic|fixed)(?:(?:\s+|(?=\+))([+-]?\d+))?\z/i', $value, $match)) {
+                    throw new InvalidArgumentException($error);
+                }
+                $system = strtolower($match[1]);
+                if (isset($match[2]) && ($system !== 'fixed' || $match[2] < -2147483648 || $match[2] > 2147483647)) {
+                    throw new InvalidArgumentException($error);
+                }
+                $first = isset($match[2]) ? intval($match[2]) : 1;
+            } elseif ($descriptor === 'symbols') {
+                $symbols = CounterSymbols::parseSymbols($value, $strings) ?? throw new InvalidArgumentException($error);
+            } elseif ($descriptor === 'prefix' || $descriptor === 'suffix') {
+                // counter() and counters() omit the prefix and suffix used for list markers.
+                if (count(CounterSymbols::parseSymbols($value, $strings) ?? []) !== 1) {
+                    throw new InvalidArgumentException($error);
+                }
+            } else {
+                throw new InvalidArgumentException($error);
+            }
+        }
+
+        return CounterSymbols::create($system, $symbols, $first) ?? throw new InvalidArgumentException($error);
+    }
+
+    public static function marginBox(string $box, string $css, array $strings, array $styles = []): array
     {
         $declarations = [];
         foreach (self::split($css) as [$name, $value, $important]) {
@@ -324,7 +364,7 @@ final class Declarations
             } elseif (preg_match('/\A(?:(?:min|max)-)?(?:width|height)\z/', $name)) {
                 $properties = self::pageDimension($name, strtolower($value), allowZero: true);
             } elseif ($name === 'content') {
-                $properties = [$name => MarginContent::parse($value, $strings)];
+                $properties = [$name => MarginContent::parse($value, $strings, $styles)];
             } else {
                 $value = strtolower($value);
                 $value = match ($name) {

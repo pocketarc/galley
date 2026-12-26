@@ -13,6 +13,31 @@ enum CounterStyle: string
     case LowerAlpha = 'lower-alpha';
     case UpperAlpha = 'upper-alpha';
 
+    private const array PREDEFINED = [
+        'decimal', 'decimal-leading-zero', 'arabic-indic', 'armenian', 'upper-armenian', 'lower-armenian',
+        'bengali', 'cambodian', 'khmer', 'cjk-decimal', 'devanagari', 'georgian', 'gujarati', 'gurmukhi',
+        'hebrew', 'kannada', 'lao', 'malayalam', 'mongolian', 'myanmar', 'oriya', 'persian', 'lower-roman',
+        'upper-roman', 'tamil', 'telugu', 'thai', 'tibetan', 'lower-alpha', 'lower-latin', 'upper-alpha',
+        'upper-latin', 'lower-greek', 'hiragana', 'hiragana-iroha', 'katakana', 'katakana-iroha', 'disc',
+        'circle', 'square', 'disclosure-open', 'disclosure-closed', 'cjk-earthly-branch', 'cjk-heavenly-stem',
+        'japanese', 'japanese-formal', 'korean-hangul', 'korean-hanja', 'korean-hanja-formal', 'simp-chinese',
+        'simp-chinese-formal', 'trad-chinese', 'trad-chinese-formal', 'ethiopic-numeric', 'nko-ordinal',
+    ];
+
+    public static function key(string $name): string
+    {
+        $lower = strtolower($name);
+
+        return match ($lower) {
+            'japanese-informal' => 'japanese',
+            'korean-hangul-formal' => 'korean-hangul',
+            'korean-hanja-informal' => 'korean-hanja',
+            'simp-chinese-informal' => 'simp-chinese',
+            'trad-chinese-informal', 'cjk-ideographic' => 'trad-chinese',
+            default => in_array($lower, self::PREDEFINED, true) ? $lower : $name,
+        };
+    }
+
     public static function parse(string $name): ?self
     {
         $name = strtolower($name);

@@ -129,6 +129,7 @@ sources:
   - tests/LogicalSelectorWptTest.php
   - tests/MarginBackgroundTest.php
   - tests/MarginBoxBorderTest.php
+  - tests/NamedCounterStyleTest.php
   - tests/MarginBoxCssTest.php
   - tests/MarginBoxDecorationTest.php
   - tests/MarginBoxDimensionTest.php
@@ -672,7 +673,7 @@ The bookmarks panel initially shows `Orders` and `North`. Expanding `North` reve
 
 ## CSS rules
 
-`<style>` accepts `@page` rules, `@media` groups and rules with one selector or a comma-separated list of selectors. A `style` attribute accepts declarations only. An empty declaration list has no effect.
+`<style>` accepts `@page` rules, [`@counter-style` definitions](#named-counter-styles), `@media` groups and rules with one selector or a comma-separated list of selectors. A `style` attribute accepts declarations only. An empty declaration list has no effect.
 
 ```html
 <style>
@@ -2063,7 +2064,7 @@ The plural form `counters()` takes a counter name, a quoted separator and an opt
 
 ### Counter styles
 
-The optional second argument of `counter()` and third argument of `counters()` accept a case-insensitive style name or [`symbols()`](#inline-counter-styles). For example, `content: counter(page, lower-roman) " / " counter(pages, decimal-leading-zero)` prints `ii / 04` for page 2 of 4. Formatting leaves both values unchanged.
+The optional second argument of `counter()` and third argument of `counters()` accept a built-in name, a [named counter style](#named-counter-styles) or [`symbols()`](#inline-counter-styles). Built-in names ignore case. For example, `content: counter(page, lower-roman) " / " counter(pages, decimal-leading-zero)` prints `ii / 04` for page 2 of 4. Formatting leaves both values unchanged.
 
 | Style | Output |
 | --- | --- |
@@ -2077,7 +2078,7 @@ An unknown style raises `InvalidArgumentException`.
 
 ### Inline counter styles
 
-Use [`symbols()`](https://www.w3.org/TR/css-counter-styles-3/#symbols-function) to give one counter its own set of symbols. Each symbol is a [quoted string](/reference/html/#css-strings). Separate the strings with spaces. Galley rejects images, unquoted symbols and `@counter-style` rules.
+Use [`symbols()`](https://www.w3.org/TR/css-counter-styles-3/#symbols-function) to give one counter its own set of symbols. Each symbol is a [quoted string](/reference/html/#css-strings). Separate the strings with spaces. Galley rejects images and unquoted symbols inside `symbols()`.
 
 ```css
 @page {
@@ -2101,6 +2102,37 @@ On the third sheet the header reads `Front` and the footer reads `Part AA`. Both
 `cyclic` counts backward through the list for zero and negative values. With two symbols, zero uses the second and −1 uses the first. `numeric` uses the first symbol for zero and prefixes negative numbers with a minus sign. The other three systems fall back to decimal for zero and negative values. `fixed` also falls back after the last symbol.
 
 If the result would exceed 60 Unicode code points, Galley uses decimal. For example, `symbols("*")` prints 60 asterisks for 60 and the digits `61` for 61. The final label must [fit on one line](/reference/html/#alignment-and-overflow).
+
+### Named counter styles
+
+Use [`@counter-style`](https://www.w3.org/TR/css-counter-styles-3/#the-counter-style-rule) to reuse a numbering system. Define the style at the top level of a `<style>` element or inside [`@media`](/reference/html/#media-queries). A definition can follow its first use, even in another `<style>` element.
+
+```css
+@counter-style Side {
+  system: cyclic;
+  symbols: Front Back;
+}
+@counter-style Stage {
+  system: fixed 2;
+  symbols: Review "Ready to ship";
+}
+@page {
+  @top-left { content: counter(page, Side) }
+  @top-right { content: counter(page, Stage) }
+}
+```
+
+The left headers read `Front`, `Back`, `Front` and `Back` on sheets 1 through 4. The right headers read `1`, `Review`, `Ready to ship` and `4`. The fixed list starts at 2 and runs out after 3.
+
+| Descriptor | Values | Effect |
+| --- | --- | --- |
+| `system` | `cyclic`, `fixed`, `symbolic` (default), `alphabetic` or `numeric` | Uses the same [numbering systems](#inline-counter-styles) as `symbols()`. After `fixed`, an optional integer from −2147483648 to 2147483647 sets the first value. It defaults to 1. |
+| `symbols` | One or more quoted strings or identifiers | Required. Use at least two symbols with `alphabetic` or `numeric`. Quote symbols that contain spaces or punctuation such as `"*"`. |
+| `prefix`, `suffix` | A single string or identifier each | These apply to list markers. Both counter functions omit them. Put surrounding text directly in `content`. |
+
+With repeated descriptors, the last value wins. With repeated definitions of the same name, the last matching rule replaces the whole definition. Galley rejects `!important`, images, escaped identifiers, other descriptors and other systems.
+
+Custom names follow the [counter name rules](#custom-page-counters) and keep their case. For example, `Side` and `side` are different styles. The [predefined names](https://www.w3.org/TR/css-counter-styles-3/#predefined-counters) ignore case. You can redefine a predefined name except `decimal`, `disc`, `square`, `circle`, `disclosure-open` and `disclosure-closed`. A name outside the [built-in table](#counter-styles) needs a matching definition.
 
 ### Counter declarations
 

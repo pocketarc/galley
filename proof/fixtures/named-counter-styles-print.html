@@ -1,0 +1,24 @@
+<!doctype html>
+<link rel="match" href="named-counter-styles-ref.html">
+<style>
+  @page {
+    size: 280px 144px;
+    margin: 40px 20px;
+    font: 20px/24px Courier;
+    counter-increment: step;
+    @top-left { content: counter(page, Side); }
+    @top-right { content: counters(step, ".", Stage); }
+    @bottom-center { content: counter(page, Side) " / " counter(pages); }
+  }
+  @counter-style Stage { system: fixed 2; symbols: Review "Ship"; }
+  @counter-style Side { symbols: "Draft"; }
+  .one { page: First; }
+  .two { page: Second; }
+  .three { page: Third; }
+</style>
+<style media="print">
+  @counter-style Side { system: cyclic; symbols: Front Back; }
+</style>
+<p class="one">North</p>
+<p class="two">South</p>
+<p class="three">East</p>

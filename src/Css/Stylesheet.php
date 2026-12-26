@@ -45,6 +45,9 @@ final class Stylesheet
     private readonly ComputedFont $rootFont;
     private readonly TextTransform $rootTransform;
     private readonly array|string $rootUnderlineOffset;
+    private array $pendingPages = [];
+    private array $counterStyles = [];
+    private array $inactiveStyles = [];
     private array $pageRules = [];
     // Sheets with the same size and margins can have different backgrounds and margin labels.
     private array $pageStyles = [];
@@ -64,6 +67,7 @@ final class Stylesheet
             $media = Tokenizer::prepare($style->getAttribute('media') ?? '');
             $this->read($document, $style->textContent, MediaMatch::evaluate($media, $defaults, $font), $font);
         }
+        $this->applyPages();
         $this->mayHavePageBorder = $defaults->hasBorder() || array_any($this->pageRules, static fn (array $rules) =>
             array_any($rules, static fn (array $style) => array_any(Declarations::BORDER_STYLES,
                 static fn (string $name) => self::reservesBorderWidth($style[$name][1] ?? null))));
@@ -739,14 +743,24 @@ final class Stylesheet
             }
 
             if (preg_match('/\A@page(?=\s|:|\z)/i', $prelude)) {
-                $declarations = self::pageDeclarations($css, $offset, $strings);
-                $this->readPage(trim(substr($prelude, 5)), $declarations, $media);
+                $this->pendingPages[] = [trim(substr($prelude, 5)), self::pageBlocks($css, $offset), $strings, $media];
                 continue;
             }
             if (!preg_match('/([^{}]*)\}\s*/A', $css, $block, 0, $offset)) {
                 throw new InvalidArgumentException('Invalid CSS rule.');
             }
             $offset += strlen($block[0]);
+
+            if (preg_match('/\A@counter-style\s+(\S+)\z/i', $prelude, $parts)) {
+                $name = CounterStyle::key($parts[1]);
+                $style = Declarations::counterStyle($name, $block[1], $strings);
+                if ($media === MediaMatch::None) {
+                    $this->inactiveStyles[$name] = $style;
+                } else {
+                    $this->counterStyles[$name] = $style;
+                }
+                continue;
+            }
 
             $declarations = Declarations::parse($block[1], strings: $strings);
             $selectors = substr($source, $start, strlen($rule[1]));
@@ -761,15 +775,32 @@ final class Stylesheet
         }
     }
 
-    private static function pageDeclarations(string $css, int &$offset, array $strings): array
+    private function applyPages(): void
     {
-        $declarations = [];
+        // A counter style can be defined after its first use, even in a later <style> element.
+        $allStyles = $this->counterStyles + $this->inactiveStyles;
+        foreach ($this->pendingPages as [$list, $blocks, $strings, $media]) {
+            $styles = $media === MediaMatch::None ? $allStyles : $this->counterStyles;
+            $declarations = [];
+            foreach ($blocks as [$box, $css]) {
+                $parsed = $box === null ? Declarations::parse($css, page: true, strings: $strings)
+                    : Declarations::marginBox($box, $css, $strings, $styles);
+                array_push($declarations, ...$parsed);
+            }
+            $this->readPage($list, $declarations, $media);
+        }
+        $this->pendingPages = $this->counterStyles = $this->inactiveStyles = [];
+    }
+
+    private static function pageBlocks(string $css, int &$offset): array
+    {
+        $blocks = [];
         while (preg_match('/([^{}]*)([{}])\s*/A', $css, $block, 0, $offset)) {
             $offset += strlen($block[0]);
             if ($block[2] === '}') {
-                array_push($declarations, ...Declarations::parse($block[1], page: true, strings: $strings));
+                $blocks[] = [null, $block[1]];
 
-                return $declarations;
+                return $blocks;
             }
             $start = strrpos($block[1], ';');
             $start = $start === false ? 0 : $start + 1;
@@ -780,8 +811,8 @@ final class Stylesheet
                 throw new InvalidArgumentException('The CSS @page rule is invalid.');
             }
             $offset += strlen($inner[0]);
-            array_push($declarations, ...Declarations::parse(substr($block[1], 0, $start), page: true, strings: $strings));
-            array_push($declarations, ...Declarations::marginBox($name, $inner[1], $strings));
+            $blocks[] = [null, substr($block[1], 0, $start)];
+            $blocks[] = [$name, $inner[1]];
         }
 
         throw new InvalidArgumentException('The CSS @page rule is invalid.');

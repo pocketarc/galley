@@ -9,7 +9,7 @@ final readonly class CounterSymbols
     // CSS Counter Styles allows decimal fallback when a representation exceeds 60 code points.
     private const int LIMIT = 60;
 
-    private function __construct(private string $system, private array $symbols) {}
+    private function __construct(private string $system, private array $symbols, private int $first) {}
 
     public static function parse(string $value, array $strings): ?self
     {
@@ -17,26 +17,44 @@ final readonly class CounterSymbols
             return null;
         }
         $system = $match[1] === '' ? 'symbolic' : strtolower($match[1]);
-        if (!in_array($system, ['cyclic', 'fixed', 'symbolic', 'numeric', 'alphabetic'], true)) {
-            return null;
-        }
-        $offset = strlen($match[0]);
+        $symbols = self::parseSymbols(substr($value, strlen($match[0]), -1), $strings, false);
+
+        return $symbols === null ? null : self::create($system, $symbols);
+    }
+
+    public static function parseSymbols(string $value, array $strings, bool $identifiers = true): ?array
+    {
         $symbols = [];
-        while (preg_match('/\x1f(\d+)\x1f\s*/A', $value, $token, 0, $offset)) {
-            if (!isset($strings[$token[1]])) {
+        $offset = 0;
+        while ($offset < strlen($value)) {
+            if (preg_match('/\x1f(\d+)\x1f\s*/A', $value, $token, 0, $offset) && isset($strings[$token[1]])) {
+                $symbols[] = $strings[$token[1]];
+            } elseif ($identifiers && preg_match('/([a-z0-9_-]++)\s*/Ai', $value, $token, 0, $offset)
+                && Declarations::isCustomIdentifier($token[1])) {
+                $symbols[] = $token[1];
+            } else {
                 return null;
             }
-            $symbols[] = $strings[$token[1]];
             $offset += strlen($token[0]);
         }
-        $minimum = $system === 'alphabetic' || $system === 'numeric' ? 2 : 1;
 
-        return $offset === strlen($value) - 1 && count($symbols) >= $minimum ? new self($system, $symbols) : null;
+        return $symbols;
+    }
+
+    public static function create(string $system, array $symbols, int $first = 1): ?self
+    {
+        $minimum = match ($system) {
+            'cyclic', 'fixed', 'symbolic' => 1,
+            'alphabetic', 'numeric' => 2,
+            default => null,
+        };
+
+        return $minimum === null || count($symbols) < $minimum ? null : new self($system, $symbols, $first);
     }
 
     public function matches(self $other): bool
     {
-        return $this->system === $other->system && $this->symbols === $other->symbols;
+        return $this->system === $other->system && $this->symbols === $other->symbols && $this->first === $other->first;
     }
 
     public function format(int $number): string
@@ -48,13 +66,16 @@ final readonly class CounterSymbols
 
             return self::fits($symbol) ? $symbol : strval($number);
         }
+        if ($this->system === 'fixed') {
+            if ($number < $this->first || $number >= $this->first + $base) {
+                return strval($number);
+            }
+            $symbol = $this->symbols[$number - $this->first];
+
+            return self::fits($symbol) ? $symbol : strval($number);
+        }
         if ($this->system !== 'numeric' && $number < 1) {
             return strval($number);
-        }
-        if ($this->system === 'fixed') {
-            $symbol = $this->symbols[$number - 1] ?? null;
-
-            return $symbol !== null && self::fits($symbol) ? $symbol : strval($number);
         }
         if ($this->system === 'symbolic') {
             $symbol = $this->symbols[($number - 1) % $base];
