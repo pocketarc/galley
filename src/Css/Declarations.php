@@ -61,7 +61,7 @@ final class Declarations
     ): array {
         $declarations = [];
         foreach (self::split($css) as $declaration => [$name, $value, $important]) {
-            if ($name !== 'page' && $name !== 'string-set' && !str_starts_with($name, 'counter-')) {
+            if (!in_array($name, ['page', 'string-set', 'bookmark-label'], true) && !str_starts_with($name, 'counter-')) {
                 $value = strtolower($value);
             }
             $defaults = self::textDefaults($name, $value, $page);
@@ -94,7 +94,7 @@ final class Declarations
                 $assignments = GeneratedText::assignments($value, $strings, $styles);
                 $properties = $assignments === null ? [] : [$name => $assignments];
             } elseif (!$page && $name === 'bookmark-label') {
-                $label = GeneratedText::parse($value, $strings);
+                $label = GeneratedText::parse($value, $strings, $styles);
                 $properties = $label === null ? [] : [$name => $label];
             } elseif ($name === 'border' || str_starts_with($name, 'border-')) {
                 $properties = self::borderOrOutline($name, $value, viewport: !$page);

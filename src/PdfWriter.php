@@ -162,7 +162,7 @@ final class PdfWriter
                 continue;
             }
             // Keep each page's body stream so we can free its layout before counter(pages) is known.
-            $deferred[$contentId] = [$pageName, $backgroundLength];
+            $deferred[$contentId] = [$pageId, $pageName, $backgroundLength];
             $objects[$contentId] = $stream;
         }
 
@@ -170,7 +170,7 @@ final class PdfWriter
         $labels = new PdfPageLabels();
         $index = 0;
         $counters = [];
-        foreach ($deferred as $contentId => [$name, $backgroundLength]) {
+        foreach ($deferred as $contentId => [$pageId, $name, $backgroundLength]) {
             $paper = $papers[$index];
             $rules = $flow->marginsFor($name, $index);
             foreach ($rules['reset'] as [$counter, $value]) {
@@ -190,6 +190,7 @@ final class PdfWriter
             $boxes = $rules['boxes'];
             $labels->add($index, $number, $boxes);
             $strings->advance($index, count($papers), $counters);
+            $bookmarks->resolveCounters($pageId, count($papers), $counters);
             $stream = $objects[$contentId];
             if ($boxes !== []) {
                 $margins ??= new MarginLayout($flow->language, $strings);

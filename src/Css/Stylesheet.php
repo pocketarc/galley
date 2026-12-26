@@ -905,6 +905,7 @@ final class Stylesheet
         $properties = $this->styles[$element] ?? [];
         self::cascade($properties, $declarations, $specificity);
         $this->styles[$element] = $properties;
+        $this->needsPageNumbers = $this->needsPageNumbers || ($properties['bookmark-label'][1]->hasCounters ?? false);
         $this->mayHideElements = $this->mayHideElements || ($properties['display'][1] ?? null) === 'none';
     }
 

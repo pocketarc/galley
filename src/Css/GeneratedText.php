@@ -16,12 +16,17 @@ final readonly class GeneratedText
         \)\s*~Aix
         REGEX;
 
-    private function __construct(private array $parts) {}
+    public bool $hasCounters;
 
-    public static function parse(string $value, array $strings): ?self
+    private function __construct(private array $parts)
+    {
+        $this->hasCounters = array_any($parts, static fn ($part) => $part instanceof CounterReference);
+    }
+
+    public static function parse(string $value, array $strings, array $styles = []): ?self
     {
         $offset = 0;
-        $text = self::read($value, $strings, $offset);
+        $text = self::read($value, $strings, $offset, $styles, false);
 
         return $offset === strlen($value) ? $text : null;
     }
@@ -40,7 +45,7 @@ final readonly class GeneratedText
                 return null;
             }
             $offset += strlen($token[0]);
-            $source = self::read($value, $strings, $offset, $styles);
+            $source = self::read($value, $strings, $offset, $styles, true);
             if ($source === null) {
                 return null;
             }
@@ -54,9 +59,8 @@ final readonly class GeneratedText
         return null;
     }
 
-    private static function read(string $value, array $strings, int &$offset, ?array $styles = null): ?self
+    private static function read(string $value, array $strings, int &$offset, array $styles, bool $named): ?self
     {
-        $named = $styles !== null;
         $parts = [];
         while ($offset < strlen($value) && $value[$offset] !== ',') {
             if (preg_match('/\x1f(\d+)\x1f\s*/A', $value, $token, 0, $offset) && isset($strings[$token[1]])) {
@@ -76,7 +80,7 @@ final readonly class GeneratedText
                     default => '',
                 };
                 $parts[] = [strtolower($token[1]), $fallback];
-            } elseif ($styles !== null && ($counter = CounterReference::read($value, $offset, $strings, $styles)) !== null) {
+            } elseif (($counter = CounterReference::read($value, $offset, $strings, $styles)) !== null) {
                 $parts[] = $counter;
                 continue;
             } else {
@@ -137,7 +141,7 @@ final readonly class GeneratedText
         return $parts;
     }
 
-    private static function normalize(string $value, bool $collapse): string
+    public static function normalize(string $value, bool $collapse): string
     {
         $value = str_replace(["\t", "\r", "\n", "\f", "\u{00a0}"], ' ', $value);
         $value = str_replace("\u{200b}", '', $value);

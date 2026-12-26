@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley;
 
+use PocketArc\Galley\Css\CounterReference;
+use PocketArc\Galley\Css\GeneratedText;
 use PocketArc\Galley\Css\TextSource;
 use PocketArc\Galley\Html\Bookmark;
 use PocketArc\Galley\Layout\TextLine;
@@ -11,10 +13,16 @@ use PocketArc\Galley\Layout\TextLine;
 final class PdfOutline
 {
     private array $entries = [];
+    private array $pending = [];
 
     public function add(
         int $structureId, Bookmark $bookmark, int $pageId, float $left, float $top, TextLine $line, string $initial,
     ): void {
+        // Bookmarks target the first line of visible text, even when the heading starts on an earlier page.
+        if (!isset($this->entries[$structureId])
+            && array_any($bookmark->label, static fn ($part) => $part instanceof CounterReference)) {
+            $this->pending[$pageId][] = $structureId;
+        }
         $this->entries[$structureId] ??= [
             'level' => $bookmark->level,
             'open' => $bookmark->open,
@@ -42,6 +50,19 @@ final class PdfOutline
         // without storing the rest of the text.
         $remaining = PdfWriter::MAX_STRING_BYTES + 1 - strlen($entry['label']);
         $entry['label'] .= substr($line->original ?? $line->text, 0, $remaining);
+    }
+
+    public function resolveCounters(int $pageId, int $pages, array $counters): void
+    {
+        foreach ($this->pending[$pageId] ?? [] as $id) {
+            foreach ($this->entries[$id]['parts'] as $key => $part) {
+                if ($part instanceof CounterReference) {
+                    $text = $part->format($counters['page'], $pages, $counters);
+                    $this->entries[$id]['parts'][$key] = GeneratedText::normalize($text, false);
+                }
+            }
+        }
+        unset($this->pending[$pageId]);
     }
 
     public function write(array &$objects): string

@@ -136,6 +136,103 @@ final class BookmarkLabelTest extends TestCase
         Pdf::html('<style>h1 {bookmark-label:attr(title)}</style>'.$html);
     }
 
+    #[TestWith(['string-set-005', '1'])]
+    #[TestWith(['string-set-009', '1 of 1'])]
+    public function testCounterExpressionsFromUpstreamNamedStrings(string $name, string $expected): void
+    {
+        $source = file_get_contents(__DIR__.'/../proof/wpt/css/css-gcpm/'.$name.'.html');
+        self::assertIsString($source);
+        self::assertSame(1, preg_match('/string-set:\s+title\s+([^;]+);/', $source, $expression));
+        $html = '<style>h1 {bookmark-label:'.$expression[1].'}</style><h1>Chapter</h1>';
+        self::assertSame([$expected], self::labels(Pdf::html($html)));
+    }
+
+    public function testPageNumbersNeedNoPrintedCounter(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              h1 {bookmark-label:content() " / p. " counter(page) " of " counter(pages)}
+              h1 + h1 {break-before:page}
+            </style>
+            <h1>North</h1><h1>South</h1><h1>East</h1>
+            HTML;
+        $pdf = Pdf::html($html);
+        self::assertSame(['North / p. 1 of 3', 'South / p. 2 of 3', 'East / p. 3 of 3'], self::labels($pdf));
+        self::assertStringNotContainsString('/PageLabels', $pdf->output());
+        self::assertStringNotContainsString('/Pagination', $pdf->output());
+    }
+
+    public function testCounterValuesFollowTheDestinationEvenAfterAnEmptyLineAndAcrossSheets(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page {size:200px 24px; margin:0; counter-increment:Ticket 2}
+              @page :first {counter-set:page 9}
+              h1 {bookmark-label: content() " / " counter(page) "-" counter(Ticket) " of " counter(pages)}
+            </style>
+            <h1><br>West<br>Coast</h1><h1>East</h1>
+            HTML;
+        $pdf = Pdf::html($html);
+        self::assertCount(4, $pdf->papers);
+        self::assertSame(['West Coast / 10-4 of 4', 'East / 12-8 of 4'], self::labels($pdf));
+        preg_match_all('~(\d+) 0 obj\n<< /Type /Page /Parent ~', $pdf->output(), $ids);
+        preg_match_all('~/Dest \[(\d+) 0 R~', $pdf->output(), $destinations);
+        self::assertSame([$ids[1][1], $ids[1][3]], $destinations[1]);
+    }
+
+    public function testNamedStylesAndRestartsLeaveMarginsAndViewerLabelsAlone(): void
+    {
+        $css = <<<'CSS'
+            @page {
+              counter-increment: Part;
+              @top-left {content:counter(page, lower-roman)}
+            }
+            @page Appendix {counter-set:page 7 Part 12}
+            h2 {page:Appendix}
+            p {bookmark-level:3}
+            CSS;
+        $rules = <<<'CSS'
+            h1, h2, p {
+              bookmark-label: counter(page, Code) " " counters(Part, ".", upper-alpha) " "
+                counter(part) " " attr(data-short,content());
+            }
+            CSS;
+        $body = <<<'HTML'
+            <style>@counter-style Code {system: extends decimal; pad: 3 "0"}</style>
+            <h1>North</h1><p>Coast</p>
+            <h2 data-short="East">Eastern hills</h2>
+            <p style='page:Appendix;bookmark-label:COUNTER(page,Code) " " content(first-letter)'>Valley</p>
+            HTML;
+        $pdf = Pdf::html('<style>'.$css.$rules.'</style>'.$body);
+        $control = Pdf::html('<style>'.$css.'</style>'.$body);
+        self::assertSame(['001 A 0 North', '001 A 0 Coast', '007 L 0 East', '007 V'], self::labels($pdf));
+        foreach (['/^stream\n(.*?)endstream/ms', '~/PageLabels << /Nums .*?] >>~', '~/Dest \[.*?]~'] as $pattern) {
+            preg_match_all($pattern, $control->output(), $expected);
+            preg_match_all($pattern, $pdf->output(), $actual);
+            self::assertNotEmpty($expected[0]);
+            self::assertSame($expected[0], $actual[0]);
+        }
+    }
+
+    public function testCounterSymbolsUseBookmarkWhitespaceAndTheCombinedLengthLimit(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              h1 {bookmark-label:counter(page, symbols(cyclic "\a0 A\200b B\a ")) content()}
+              h2 {bookmark-label:attr(data-code) counter(page, upper-roman)}
+              @page {counter-set:page 8}
+            </style>
+            HTML;
+        $prefix = str_repeat('x', 65532);
+        $pdf = Pdf::html($html.'<h1>Title</h1><h2 data-code="'.$prefix.'">Long</h2>');
+        self::assertSame([' AB Title', $prefix.'...'], self::labels($pdf));
+    }
+
+    #[TestWith(['counter(page, Missing)'])]
+    #[TestWith(['counter(inherit)'])]
+    #[TestWith(['counters(page)'])]
+    #[TestWith(['counter(page, "A")'])]
+    #[TestWith(['counters(page, ".", decimal, decimal)'])]
     #[TestWith(['attr()'])]
     #[TestWith(['attr(1code)'])]
     #[TestWith(['attr(title, invalid)'])]

@@ -147,6 +147,8 @@ Use `h2 { bookmark-label: attr(data-short, content()) }` to set a short bookmark
 
 To put a code before the heading text, use `bookmark-label: attr(data-code) " - " content()`.
 
+Use `h2 { bookmark-label: content() " / p. " counter(page) }` to include the destination page number in the bookmarks panel. If the `Returns` heading starts on page 3, the bookmark label is `Returns / p. 3`. The printed heading is still `Returns`.
+
 Set the paper size with an `@page` rule in a `<style>` element. You can set the page margins and padding in the same rule. To control text wrapping, spacing and page breaks, put the CSS in the `<style>` element or in a block's `style` attribute.
 
 Use `<pre>` to print code in Courier with the spaces and line breaks you typed. By default, Galley throws `InvalidArgumentException` if a line is too wide to fit. To wrap lines after a run of spaces, use `pre { white-space: pre-wrap }`. To wrap after any space, even in the middle of an indent, use `white-space: break-spaces`.

@@ -664,7 +664,7 @@ The following properties apply to `<h1>` through `<h6>` and `<p>`. They follow t
 | Property | Values | Default |
 | --- | --- | --- |
 | `bookmark-level` | `none` omits the entry. An integer from 1 through 2,147,483,647 sets its level. | The heading level, or `none` for a paragraph |
-| [`bookmark-label`](https://www.w3.org/TR/css-content-3/#bookmark-label) | One or more quoted [CSS strings](/reference/html/#css-strings), `content()`, `content(text)`, [`content(first-letter)`](#first-letters) or [`attr()`](#bookmark-labels-from-attributes). | `content(text)` |
+| [`bookmark-label`](https://www.w3.org/TR/css-content-3/#bookmark-label) | One or more quoted [CSS strings](/reference/html/#css-strings), `content()`, `content(text)`, [`content(first-letter)`](#first-letters), [`attr()`](#bookmark-labels-from-attributes) or [page counters](#page-numbers-in-bookmarks). | `content(text)` |
 | `bookmark-state` | `open` shows child entries. `closed` hides them until the reader expands the bookmark. | `open` |
 
 A label or state alone won't create an entry. Galley joins the parts of a label in order without adding spaces. Both `content()` and `content(text)` insert the original text across all pages. In a quoted string or attribute value, Galley replaces each tab, carriage return, line feed, form feed and nonbreaking space with an ordinary space. It omits zero-width spaces. An empty string produces a blank label.
@@ -682,6 +682,19 @@ A label or state alone won't create an entry. Galley joins the parts of a label 
 ```
 
 The bookmarks panel initially shows `Orders` and `North`. Expanding `North` reveals `Total`. The page still shows all four lines, including `Delivery notes` with its `H3` tag.
+
+#### Page numbers in bookmarks
+
+Use `counter(page)` in `bookmark-label` to include the page number at the bookmark destination. Galley uses the sheet with the first visible line of text, even if a blank line at the start of the heading falls on an earlier sheet. `counter(pages)` gives the total number of sheets, including any blank sheets.
+
+```css
+h2 { bookmark-label: content() " / p. " counter(page) " of " counter(pages) }
+@page { @bottom-right { content: counter(page, lower-roman) } }
+```
+
+For a heading `Returns` on the third of five sheets, the bookmark reads `Returns / p. 3 of 5`. The footer and [PDF viewer label](#pdf-page-labels) both read `iii`. Removing the footer leaves the bookmark unchanged.
+
+Both `counter()` and `counters()` accept the same [counter styles](#counter-styles) and [custom page counters](#custom-page-counters) as margin boxes. The bookmark uses the values after the page's resets, increments and assignments. Each counter contributes to the 65,535-character limit on the combined label.
 
 #### Bookmark labels from attributes
 
