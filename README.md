@@ -324,6 +324,8 @@ Use `@page { size: 400px 200px; margin: 20px; max-width: 300px }` to limit the p
 
 With `box-sizing: border-box` in `@page`, the specified width and height include padding and borders. The same applies to minimum and maximum widths and heights. For example, consider `@page { width: 300px; padding: 8px; border: 2px solid; margin: 20px; box-sizing: border-box }`. Subtract 8 pixels of padding and 2 pixels of border on each side from the 300-pixel width. That leaves 280 pixels for text. The two 20-pixel margins bring the sheet width to 340 pixels.
 
+To center a 240 × 120 pixel printable area on a 400 × 200 pixel sheet, use `@page { size: 400px 200px; width: 240px; height: 120px; margin: auto }`. The left and right margins are 80 pixels each. The top and bottom margins are 40 pixels each.
+
 Use `@page :first` to set the size or margins of the first sheet. For example, `@page { size: landscape } @page :first { size: portrait }` makes the first sheet portrait and all subsequent sheets landscape. `$pdf->paper` describes the first sheet. `$pdf->papers` lists all sheets in page order. If you specify a block's width as a percentage, Galley calculates it from the parent's content width on each page.
 
 Use `break-before: page` to start a section on a new page. If your template already uses `page-break-before: always`, you can keep it. Galley treats both declarations as the same property and value in the CSS cascade. You can also use `page-break-after` and `page-break-inside`.
@@ -562,7 +564,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-For 100 of its 212 visual comparisons, Proof uses unmodified test and reference files from Web Platform Tests (WPT).
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 213 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |

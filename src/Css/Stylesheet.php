@@ -504,18 +504,18 @@ final class Stylesheet
         } elseif (($size === 'portrait' && $width > $height) || ($size === 'landscape' && $height > $width)) {
             [$width, $height] = [$height, $width];
         }
-        $top = $this->pixels($font, $page['margin-top'] ?? null, $height) ?? $defaults->marginTopPx;
-        $right = $this->pixels($font, $page['margin-right'] ?? null, $width) ?? $defaults->marginRightPx;
-        $bottom = $this->pixels($font, $page['margin-bottom'] ?? null, $height) ?? $defaults->marginBottomPx;
-        $left = $this->pixels($font, $page['margin-left'] ?? null, $width) ?? $defaults->marginLeftPx;
+        $top = $this->pageMargin($font, $page, 'margin-top', $height, $defaults->marginTopPx);
+        $right = $this->pageMargin($font, $page, 'margin-right', $width, $defaults->marginRightPx);
+        $bottom = $this->pageMargin($font, $page, 'margin-bottom', $height, $defaults->marginBottomPx);
+        $left = $this->pageMargin($font, $page, 'margin-left', $width, $defaults->marginLeftPx);
         $paddingTop = $this->pixels($font, $page['padding-top'] ?? null, $height) ?? $defaults->paddingTopPx;
         $paddingRight = $this->pixels($font, $page['padding-right'] ?? null, $width) ?? $defaults->paddingRightPx;
         $paddingBottom = $this->pixels($font, $page['padding-bottom'] ?? null, $height) ?? $defaults->paddingBottomPx;
         $paddingLeft = $this->pixels($font, $page['padding-left'] ?? null, $width) ?? $defaults->paddingLeftPx;
         [$borderTop, $borderRight, $borderBottom, $borderLeft] = $this->pageBorderWidths($page, $font);
-        $width = $this->sheetLength($font, $page, 'width', $width, $left + $right,
+        [$width, $left, $right] = $this->pageAxis($font, $page, 'width', $width, $left, $right,
             $borderLeft + $paddingLeft + $paddingRight + $borderRight);
-        $height = $this->sheetLength($font, $page, 'height', $height, $top + $bottom,
+        [$height, $top, $bottom] = $this->pageAxis($font, $page, 'height', $height, $top, $bottom,
             $borderTop + $paddingTop + $paddingBottom + $borderBottom);
 
         return new Paper($width, $height, 0, $top, $right, $bottom, $left,
@@ -525,9 +525,15 @@ final class Stylesheet
             orientation: $orientation);
     }
 
-    private function sheetLength(
-        ComputedFont $font, array $page, string $axis, int $size, int $margins, int $paddingAndBorders,
-    ): int {
+    private function pageMargin(ComputedFont $font, array $page, string $edge, int $size, int $default): ?int
+    {
+        return array_key_exists($edge, $page) ? $this->pixels($font, $page[$edge], $size) : $default;
+    }
+
+    private function pageAxis(
+        ComputedFont $font, array $page, string $axis, int $size, ?int $start, ?int $end, int $paddingAndBorders,
+    ): array {
+        $margins = ($start ?? 0) + ($end ?? 0);
         // Percentage margins remain relative to the original sheet size when a size limit applies.
         $outside = $margins + (($page['box-sizing'] ?? 'content-box') === 'border-box' ? 0 : $paddingAndBorders);
         $length = $this->pixels($font, $page[$axis] ?? null, $size) ?? $size - $outside;
@@ -537,7 +543,23 @@ final class Stylesheet
             $length = min($length, $maximum);
         }
 
-        return $outside + ($minimum === null ? $length : max($length, $minimum));
+        $required = $outside + ($minimum === null ? $length : max($length, $minimum));
+        if ($start !== null && $end !== null) {
+            return [$required, $start, $end];
+        }
+
+        $free = max(0, $size - $required);
+        if ($start === null && $end === null) {
+            if ($free % 2 !== 0) {
+                throw new InvalidArgumentException(
+                    'To split the remaining space equally between two automatic page margins, the number of pixels must be even.'
+                    .' Adjust the sheet or content size by one pixel.',
+                );
+            }
+            $free = intdiv($free, 2);
+        }
+
+        return [max($required, $size), $start ?? $free, $end ?? $free];
     }
 
     public function pageName(Element $element): ?string

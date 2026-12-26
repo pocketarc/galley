@@ -48,6 +48,9 @@ final class LogicalPageTest extends TestCase
     {
         $expected = [
             'margin-inline:20%' => ['margin-left' => 40, 'margin-right' => 40],
+            'margin-block-start:auto' => ['margin-top' => null],
+            'margin-block:auto' => ['margin-top' => null, 'margin-bottom' => null],
+            'margin-block:auto auto' => ['margin-top' => null, 'margin-bottom' => null],
             'padding-block-start:0' => ['padding-top' => 0],
             'padding-block-end:10px' => ['padding-bottom' => 10],
             'padding-inline-start:20%' => ['padding-left' => 40],
@@ -57,12 +60,9 @@ final class LogicalPageTest extends TestCase
         ];
         if ($box) {
             $expected += [
-                'margin-block-start:auto' => ['margin-top' => null],
                 'margin-block-end:-10px' => ['margin-bottom' => -10],
                 'margin-inline-start:-20%' => ['margin-left' => -40],
-                'margin-block:auto' => ['margin-top' => null, 'margin-bottom' => null],
                 'margin-block:-10px' => ['margin-top' => -10, 'margin-bottom' => -10],
-                'margin-block:auto auto' => ['margin-top' => null, 'margin-bottom' => null],
                 'margin-inline:-10px auto' => ['margin-left' => -10, 'margin-right' => null],
             ];
         }

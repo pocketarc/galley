@@ -1,0 +1,17 @@
+<!doctype html>
+<style>
+  @page {
+    size: 300px 200px;
+    margin: 48px 60px;
+    border: 2px solid navy;
+    padding: 8px;
+    font: 20px/24px Courier;
+    @top-left { content: "Orders"; }
+    @bottom-right { content: "P" counter(page); }
+  }
+  @page :left { margin: 32px 24px 64px 96px; }
+  body { font: 20px/24px Courier; background: #fc9; }
+  p + p { break-before: page; }
+</style>
+<p>North</p>
+<p>South</p>

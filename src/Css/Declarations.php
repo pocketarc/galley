@@ -879,7 +879,7 @@ final class Declarations
         $declarations = [];
         foreach (self::edgeValues(self::edges($side), $value) as $edge => $token) {
             $name = $property.'-'.$edge;
-            if (!$page && $property === 'margin' && $token === 'auto') {
+            if ($property === 'margin' && $token === 'auto') {
                 $declarations[$name] = null;
                 continue;
             }

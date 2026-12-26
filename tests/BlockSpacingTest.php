@@ -181,9 +181,9 @@ final class BlockSpacingTest extends TestCase
         Pdf::html('<p style="'.$css.'">X</p>', new Paper(100, 80, 0));
     }
 
-    public function testPageMarginsStillRequireLengths(): void
+    public function testPageMarginsRejectNegativeLengthsAlongsideAuto(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        Pdf::html('<style>@page {margin:0 auto}</style>X');
+        Pdf::html('<style>@page {margin:-1px auto}</style>X');
     }
 }

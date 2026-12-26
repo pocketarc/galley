@@ -1482,8 +1482,8 @@ From the sheet edge inward, each side has a margin, a [page border](/reference/h
 | `size` | `ledger` | 11 by 17 inches in portrait. |
 | `size` | One or two positive lengths | One length gives a square. Two give width then height. |
 | [`page-orientation`](/reference/html/#page-rotation) | `upright`, `rotate-left` or `rotate-right` | Turns the entire sheet after layout. |
-| `margin` | One to four lengths | Sets all four page margins. |
-| `margin-top`, `margin-right`, `margin-bottom`, `margin-left` | One length | Sets the margin on that edge. |
+| `margin` | One to four lengths, percentages or `auto` values | Sets all four page margins. |
+| `margin-top`, `margin-right`, `margin-bottom`, `margin-left` | A length, percentage or `auto` | Sets the margin on that edge. |
 | [`border`](/reference/html/#page-borders) | A width, style or color, or any combination in any order | Sets all four page borders. |
 | `padding` | One to four lengths | Sets the padding inside the page borders. Each side defaults to zero on a new `Paper`. |
 | `padding-top`, `padding-right`, `padding-bottom`, `padding-left` | One length | Sets the page padding on that edge. |
@@ -1556,6 +1556,25 @@ The following example combines percentage margins with a percentage width and vi
 ```
 
 The margins are 20 pixels at the top, 20 on the right, 30 at the bottom and 40 on the left. The printable width is half of 400 pixels, so the sheet becomes 260 pixels wide. Its height stays at 200 pixels. The printable area measures 200 by 150 pixels and the yellow block measures 100 by 75 pixels.
+
+### Automatic page margins
+
+Use `auto` on opposite sides to center the page box on the sheet.
+
+```css
+@page {
+  size: 400px 200px;
+  width: 240px;
+  height: 120px;
+  margin: auto;
+}
+```
+
+The left and right margins are 80 pixels each. The top and bottom margins are 40 pixels each. Adding `margin-right: 20px` gives the left margin all 140 remaining pixels. The top and bottom margins stay the same.
+
+Galley starts each automatic margin at zero, then applies the dimensions, size limits, borders and padding. On each axis, one automatic margin takes any space left on the sheet. Two split it equally. If the split would give half a pixel on each side, Galley throws `InvalidArgumentException`. Set one margin explicitly or adjust the size by one pixel.
+
+With `margin: auto` alone, the printable area fills the space inside the padding and all four margins are zero. If the box and fixed margins need more room, the sheet grows and the automatic margins on that axis stay at zero. With two fixed margins, the sheet can also shrink to fit the box.
 
 ### Page box sizing
 
@@ -2159,7 +2178,7 @@ The shorthands `margin-inline`, `margin-block`, `padding-inline` and `padding-bl
 The logical and physical names for each dimension or side share a [cascade](/reference/html/#css-rules). With `padding-inline: 8px 16px; padding-left: 12px`, the left padding becomes 12 pixels and the right stays at 16.
 
 - On `body` and content blocks, Galley rejects `max-block-size`, nonzero top and bottom margins and nonzero percentages for top and bottom padding.
-- In [`@page`](/reference/html/#page-size-and-margins), `inline-size` and `block-size` set the width and height of the [selected page box](/reference/html/#page-box-sizing). Their `min-` and `max-` forms limit those dimensions. Page margins and padding accept nonnegative lengths and percentages.
+- In [`@page`](/reference/html/#page-size-and-margins), `inline-size` and `block-size` set the width and height of the [selected page box](/reference/html/#page-box-sizing). Their `min-` and `max-` forms limit those dimensions. Page margins and padding accept nonnegative lengths and percentages. Page margins also accept [`auto`](/reference/html/#automatic-page-margins).
 - In [margin boxes](/reference/html/#margin-box-dimensions), all six size properties apply. For example, `max-block-size: 1lh` limits the height to one line. The [box sizing rules](/reference/html/#margin-box-size-limits) determine whether that height includes padding and borders. Margins accept `auto` and negative values.
 
 ### Block margins and padding
