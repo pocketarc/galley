@@ -15,13 +15,6 @@ final readonly class MarginContent
         \)\s*~Aix
         REGEX;
 
-    private const string COUNTER = <<<'REGEX'
-        ~counter(s?)\(\s*([a-z0-9_-]++)\s*
-          (?:,\s*\x1f(\d+)\x1f\s*)?
-          (?:,\s*(symbols\([^()]*+\)|[a-z0-9_-]++)\s*)?
-        \)\s*~Aix
-        REGEX;
-
     private function __construct(private array $parts) {}
 
     public static function parse(string $value, array $strings, array $styles = []): ?self
@@ -36,35 +29,21 @@ final readonly class MarginContent
         while ($offset < strlen($value)) {
             if (preg_match('/\x1f(\d+)\x1f\s*/A', $value, $token, 0, $offset)) {
                 $literal .= $strings[$token[1]];
-            } elseif (preg_match(self::NAMED_STRING, $value, $token, 0, $offset)
-                && Declarations::isCustomIdentifier($token[1]) && strtolower($token[1]) !== 'none') {
-                if ($literal !== '') {
-                    $parts[] = $literal;
-                    $literal = '';
-                }
-                $parts[] = ['string' => $token[1], 'position' => strtolower($token[2] ?? 'first')];
-            } elseif (preg_match(self::COUNTER, $value, $token, 0, $offset)) {
-                if ($literal !== '') {
-                    $parts[] = $literal;
-                    $literal = '';
-                }
-                // counters() requires a separator even though Galley has only one value per counter name on each sheet.
-                $plural = $token[1] !== '';
-                $separator = $token[3] ?? '';
-                if (!Declarations::isCounterName($token[2]) || $plural !== ($separator !== '')
-                    || ($plural && !isset($strings[$separator]))) {
-                    throw new InvalidArgumentException('Galley does not support this content in a page margin box.');
-                }
-                $name = $token[4] ?? 'decimal';
-                $named = $styles[CounterStyle::key($name)] ?? null;
-                $style = $named?->withFallbacks($styles) ?? CounterStyle::parse($name)
-                    ?? CounterSymbols::parse($name, $strings)
-                    ?? throw new InvalidArgumentException('Galley does not support this content in a page margin box.');
-                $parts[] = [$token[2], $style];
-            } else {
-                throw new InvalidArgumentException('Galley does not support this content in a page margin box.');
+                $offset += strlen($token[0]);
+                continue;
             }
-            $offset += strlen($token[0]);
+            if ($literal !== '') {
+                $parts[] = $literal;
+                $literal = '';
+            }
+            if (preg_match(self::NAMED_STRING, $value, $token, 0, $offset)
+                && Declarations::isCustomIdentifier($token[1]) && strtolower($token[1]) !== 'none') {
+                $parts[] = ['string' => $token[1], 'position' => strtolower($token[2] ?? 'first')];
+                $offset += strlen($token[0]);
+            } else {
+                $parts[] = CounterReference::read($value, $offset, $strings, $styles)
+                    ?? throw new InvalidArgumentException('Galley does not support this content in a page margin box.');
+            }
         }
         if ($offset === 0) {
             throw new InvalidArgumentException('Galley does not support this content in a page margin box.');
@@ -79,8 +58,8 @@ final readonly class MarginContent
     public function pageStyles(): iterable
     {
         foreach ($this->parts as $part) {
-            if (is_array($part) && ($part[0] ?? null) === 'page') {
-                yield $part[1];
+            if ($part instanceof CounterReference && $part->name === 'page') {
+                yield $part->style;
             }
         }
     }
@@ -93,34 +72,32 @@ final readonly class MarginContent
         foreach ($this->parts as $part) {
             if (is_string($part)) {
                 $text .= $part;
-            } elseif (isset($part['string'])) {
+            } elseif (is_array($part)) {
                 foreach ($strings?->fragments($part['string'], $part['position']) ?? [] as $fragment) {
                     if (str_ends_with($text, ' ')) {
                         $fragment = ltrim($fragment);
                     }
-                    $length += strlen($fragment);
+                    $length += strlen(str_replace("\u{00a0}", '', $fragment));
                     if ($length > $limit) {
                         return null;
                     }
                     $text .= $fragment;
                 }
             } else {
-                [$name, $style] = $part;
-                $text .= $style->format(match ($name) {
-                    'page' => $page,
-                    'pages' => $pages,
-                    default => $counters[$name] ?? 0,
-                });
+                $text .= $part->format($page, $pages, $counters);
             }
         }
 
         return self::normalize($text);
     }
 
+    public static function collapse(string $text): string
+    {
+        return preg_replace('/[ \t\n\r\f]+/', ' ', str_replace("\u{200b}", '', $text));
+    }
+
     public static function normalize(string $text): string
     {
-        $text = preg_replace('/[ \t\n\r\f]+/', ' ', str_replace("\u{200b}", '', $text));
-
-        return str_replace("\u{00a0}", ' ', trim($text));
+        return str_replace("\u{00a0}", ' ', trim(self::collapse($text)));
     }
 }

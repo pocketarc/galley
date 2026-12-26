@@ -184,7 +184,7 @@ final class PdfWriter
             $number = $counters['page'];
             $boxes = $rules['boxes'];
             $labels->add($index, $number, $boxes);
-            $strings->advance($index);
+            $strings->advance($index, count($papers), $counters);
             $stream = $objects[$contentId];
             if ($boxes !== []) {
                 $margins ??= new MarginLayout($flow->language, $strings);

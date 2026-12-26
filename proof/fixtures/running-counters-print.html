@@ -1,0 +1,22 @@
+<!doctype html>
+<link rel="match" href="running-counters-ref.html">
+<style>
+  @page {
+    size: 360px 168px;
+    margin: 40px 20px;
+    font: 16px/20px Courier;
+    counter-increment: Ticket;
+    @top-center { content: string(Title); }
+    @bottom-center { content: counter(page, lower-roman) " / " counter(pages); }
+  }
+  h2 {
+    string-set: Title content() " - " counters(Ticket, ".", Code) " / p. " counter(page);
+  }
+  @counter-style Code { system: extends decimal; pad: 3 "0"; }
+  .one { page: First; }
+  .two { page: Second; }
+  .three { page: Third; }
+</style>
+<h2 class="one">Orders</h2>
+<p class="two">Quantities</p>
+<h2 class="three">Returns</h2>

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Layout;
 
+use PocketArc\Galley\Css\CounterReference;
+use PocketArc\Galley\Css\MarginContent;
+
 final class RunningStrings
 {
     private array $pages = [];
@@ -39,12 +42,18 @@ final class RunningStrings
         }
     }
 
-    public function advance(int $page): void
+    public function advance(int $page, int $pages, array $counters): void
     {
         $this->current = [];
         foreach ($this->pages[$page] ?? [] as [$id, $first, $assignments]) {
-            $text = preg_replace('/\s+/', ' ', $this->texts[$id]['text'] ?? '');
+            $text = MarginContent::collapse($this->texts[$id]['text'] ?? '');
             foreach ($assignments as [$name, $parts]) {
+                // A named string keeps the counter value from the sheet where the element starts.
+                foreach ($parts as $key => $part) {
+                    if ($part instanceof CounterReference) {
+                        $parts[$key] = MarginContent::collapse($part->format($counters['page'], $pages, $counters));
+                    }
+                }
                 $value = [$parts, $text];
                 // `start` keeps the previous value unless the first element on the page sets the string.
                 $this->current[$name] ??= [

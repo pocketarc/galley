@@ -25,6 +25,7 @@ sources:
   - src/Css/ColorDecimal.php
   - src/Css/SrgbGamut.php
   - src/Css/CounterStyle.php
+  - src/Css/CounterReference.php
   - src/Css/CounterSymbols.php
   - src/Css/CounterExtension.php
   - src/Css/MarginContent.php
@@ -1895,9 +1896,23 @@ h2 { string-set: Section content(), Code "Part " attr(data-code) }
 h2.appendix { string-set: none }
 ```
 
-Galley joins quoted strings, [attribute values](#bookmark-labels-from-attributes) and text in order. `content()`, `content(text)` and `contents` use the full original text, including lines that continue on later sheets. The margin box applies its own letter case and spacing. A missing attribute with an explicit `raw-string` type and no fallback invalidates the entire assignment list.
+Galley joins quoted strings, [attribute values](#bookmark-labels-from-attributes), text and [page counters](#page-counters) in order. `content()`, `content(text)` and `contents` use the full original text, including lines that continue on later sheets. The margin box applies its own letter case and spacing. A missing attribute with an explicit `raw-string` type and no fallback invalidates the entire assignment list.
 
 The winning declaration replaces the whole list. `string-set: none` skips the assignment and leaves the previous value in effect. Use `string-set: Section ""` to clear a title.
+
+#### Opening page numbers
+
+In `string-set`, `counter()` and `counters()` save the value from the sheet where the heading or paragraph starts. They accept the same [counter styles](#counter-styles) as page margins. Galley uses the values after the sheet's resets, increments and assignments. `counter(pages)` gives the total number of sheets.
+
+```css
+h2 { string-set: Section content() " / p. " counter(page) }
+@page {
+  @top-left { content: string(Section) }
+  @bottom-right { content: counter(page, lower-roman) }
+}
+```
+
+If a heading reads `Returns` on page 3, the header reads `Returns / p. 3` on both page 3 and page 4, assuming no new heading on page 4. The footer advances from `iii` to `iv`. Only the current page number in the footer sets the [PDF viewer label](#pdf-page-labels).
 
 ### Margin label indentation
 

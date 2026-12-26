@@ -57,6 +57,7 @@ final class Declarations
         string $css,
         bool $page = false,
         array $strings = [],
+        array $styles = [],
     ): array {
         $declarations = [];
         foreach (self::split($css) as $declaration => [$name, $value, $important]) {
@@ -90,7 +91,7 @@ final class Declarations
             } elseif (self::isFont($name)) {
                 $properties = self::fontDeclarations($name, $value, $strings);
             } elseif (!$page && $name === 'string-set') {
-                $assignments = GeneratedText::assignments($value, $strings);
+                $assignments = GeneratedText::assignments($value, $strings, $styles);
                 $properties = $assignments === null ? [] : [$name => $assignments];
             } elseif (!$page && $name === 'bookmark-label') {
                 $label = GeneratedText::parse($value, $strings);

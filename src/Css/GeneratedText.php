@@ -26,7 +26,7 @@ final readonly class GeneratedText
         return $offset === strlen($value) ? $text : null;
     }
 
-    public static function assignments(string $value, array $strings): ?array
+    public static function assignments(string $value, array $strings, array $styles): ?array
     {
         if (strtolower($value) === 'none') {
             return [];
@@ -40,7 +40,7 @@ final readonly class GeneratedText
                 return null;
             }
             $offset += strlen($token[0]);
-            $source = self::read($value, $strings, $offset, named: true);
+            $source = self::read($value, $strings, $offset, $styles);
             if ($source === null) {
                 return null;
             }
@@ -54,8 +54,9 @@ final readonly class GeneratedText
         return null;
     }
 
-    private static function read(string $value, array $strings, int &$offset, bool $named = false): ?self
+    private static function read(string $value, array $strings, int &$offset, ?array $styles = null): ?self
     {
+        $named = $styles !== null;
         $parts = [];
         while ($offset < strlen($value) && $value[$offset] !== ',') {
             if (preg_match('/\x1f(\d+)\x1f\s*/A', $value, $token, 0, $offset) && isset($strings[$token[1]])) {
@@ -75,6 +76,9 @@ final readonly class GeneratedText
                     default => '',
                 };
                 $parts[] = [strtolower($token[1]), $fallback];
+            } elseif ($styles !== null && ($counter = CounterReference::read($value, $offset, $strings, $styles)) !== null) {
+                $parts[] = $counter;
+                continue;
             } else {
                 return null;
             }
