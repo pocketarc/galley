@@ -33,6 +33,7 @@ Set `font-style: italic` or `font-style: oblique` on a heading or any other bloc
 | `<strong>`, `<b>` | Heavier font weight |
 | `<em>`, `<i>`, `<cite>`, `<dfn>`, `<var>` | Italic |
 | `<code>`, `<kbd>`, `<samp>` | Monospace |
+| `<abbr>` | Dotted underline with a `title` attribute. |
 | `<u>`, `<ins>` | Underline |
 | `<s>`, `<del>` | Strikethrough |
 | `<mark>` | Black text on a yellow background |
@@ -67,6 +68,8 @@ To remove the default highlight from `<mark>` and use the parent element's text 
 Use `<small>` for fine print. In `H<sub>2</sub>O`, the 2 is a subscript. In `m<sup>2</sup>`, the 2 is a superscript. All three elements use `font-size: smaller` by default.
 
 To align a subscript or superscript with its parent's baseline, set `vertical-align: baseline`. To raise inline text, set `vertical-align` to a positive length. To lower it, use a negative length.
+
+With `<abbr title="Estimated time of arrival">ETA</abbr>`, Galley prints only ETA with a dotted underline. To remove the underline, omit `title` or use `abbr { text-decoration: none }`.
 
 Galley prints `9 am` for `<time datetime="09:00">9 am</time>` and `$18` for `<data value="18">$18</data>`. You can use `datetime` and `value` in CSS selectors. To print `9 am` in navy, use `time[datetime="09:00"] { color: navy }`.
 
@@ -447,7 +450,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 192 visual comparisons.
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 193 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |

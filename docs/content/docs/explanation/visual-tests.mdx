@@ -8,6 +8,8 @@ sources:
   - proof/run.php
   - proof/Reftest.php
   - proof/Rasterizer.php
+  - proof/fixtures/abbreviation-print.html
+  - proof/fixtures/abbreviation-ref.html
   - proof/fixtures/absolute-lengths-print.html
   - proof/fixtures/absolute-lengths-ref.html
   - proof/fixtures/attribute-selectors-print.html
@@ -539,6 +541,7 @@ sources:
   - src/Pdf.php
   - src/PdfPageLabels.php
   - src/PdfWriter.php
+  - tests/AbbreviationTest.php
   - tests/AbsoluteLengthTest.php
   - tests/AnPlusBTest.php
   - tests/AttributeSelectorTest.php
@@ -972,6 +975,14 @@ In `wavy-overline-print.html`, a heading has a navy [wavy overline](/reference/h
 
 The reference puts `ABCDE` and `FGHIJ` in separate paragraphs and forces the page break between them. Each baseline is 26 pixels from the top of the sheet. The overline ends 15 pixels above the baseline and occupies nine pixels, so its top edge sits two pixels from the top of the sheet. The reference places a wavy underline there with `text-underline-offset: -24px`.
 
+## Why the dots stay navy when the letters turn green
+
+In `abbreviation-print.html`, a 36-pixel heading fits three Courier letters per line. The first sheet has room for one line, so `ASC` prints there and `II` starts the second sheet. A span turns the `C` and the first `I` green. The dotted underline takes its color from the navy [abbreviation](/reference/html/#abbreviations) and starts again on the second sheet.
+
+The reference uses separate paragraphs, an explicit page break and navy dotted lines. Below the heading, only `kg` has an underline. `UTC` has no title and a CSS rule removes the line from `ETA`.
+
+`AbbreviationTest.php` checks the position and width of each underline. It also checks that the PDF has a single heading and one bookmark labeled `ascii`, the original text before capitalization.
+
 ## Why every other letter has an underline
 
 In `dashed-underline-print.html`, each Courier letter occupies six pixels. A [two-pixel dashed underline](/reference/html/#line-thickness-and-underline-offset) has six-pixel dashes and six-pixel gaps. The first dash sits under `A`, the second under `C` and the third under `E`. A green span changes the text color while the navy pattern continues across the line.
@@ -1240,7 +1251,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 192 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 193 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

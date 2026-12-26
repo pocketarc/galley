@@ -489,6 +489,10 @@ final class Stylesheet
             'strong', 'b' => ['font-weight' => [[], 'bolder']],
             'em', 'i', 'cite', 'dfn', 'var', 'address' => ['font-style' => [[], 'italic']],
             'code', 'kbd', 'samp' => ['font-family' => [[], Font::Courier]],
+            'abbr' => $element->hasAttribute('title') ? [
+                'text-decoration-line' => [[], ['underline']],
+                'text-decoration-style' => [[], 'dotted'],
+            ] : [],
             'mark' => ['color' => [[], Color::BLACK], 'background-color' => [[], 'ffff00']],
             'small' => ['font-size' => [[], FontSizeKeyword::Smaller]],
             'sub', 'sup' => [

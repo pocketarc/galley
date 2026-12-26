@@ -67,6 +67,7 @@ sources:
   - src/PdfOutline.php
   - src/PdfPageLabels.php
   - src/PdfWriter.php
+  - tests/AbbreviationTest.php
   - tests/AbsoluteLengthTest.php
   - tests/AnPlusBTest.php
   - tests/AttributeSelectorTest.php
@@ -406,6 +407,12 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 | [Inline text elements](/reference/html/#inline-fonts) | [`lang`](/reference/html/#inline-languages), `style` and [element-specific attributes](/reference/html/#dates-values-and-edits) | Continue the surrounding text without inserting a space. Accept the same properties as `<br>`, plus `font`, its [five properties](/reference/html/#inline-fonts), [`vertical-align`](/reference/html/#inline-vertical-alignment) and [background colors](/reference/html/#inline-backgrounds). |
 | `<br>` | `style` | Ends the current line. Accepts [`color`](/reference/html/#color), [`display`](/reference/html/#display), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`text-transform`](/reference/html/#letter-case), [text decorations](/reference/html/#text-decorations) and the [white space properties](/reference/html/#white-space). |
 | `<wbr>` | `style` | Marks an [optional line break](/reference/html/#optional-line-breaks). Accepts the same properties as `<br>`. |
+
+### Abbreviations
+
+With `<abbr title="Estimated time of arrival">ETA</abbr>`, Galley prints `ETA` with a dotted underline. A heading bookmark also reads `ETA`. The expansion stays in the HTML.
+
+The default underline applies when the `<abbr>` itself has a `title` attribute, even if the value is empty. A title on an ancestor has no effect. Use `abbr[title] { text-decoration-style: solid }` to draw a solid line or `abbr { text-decoration: none }` to remove the default underline.
 
 ### Dates, values and edits
 
@@ -1048,6 +1055,7 @@ Inline text elements accept the [`font` shorthand](/reference/html/#font-shortha
 | `<strong>`, `<b>` | `font-weight: bolder` |
 | `<em>`, `<i>`, `<cite>`, `<dfn>`, `<var>` | `font-style: italic` |
 | `<code>`, `<kbd>`, `<samp>` | `font-family: monospace` |
+| `<abbr>` | [`text-decoration: underline dotted`](/reference/html/#text-decorations) with a `title` attribute, otherwise none |
 | `<u>`, `<ins>` | [`text-decoration-line: underline`](/reference/html/#text-decorations) |
 | `<s>`, `<del>` | [`text-decoration-line: line-through`](/reference/html/#text-decorations) |
 
