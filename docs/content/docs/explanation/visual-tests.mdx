@@ -143,6 +143,8 @@ sources:
   - proof/fixtures/page-text-transform-ref.html
   - proof/fixtures/page-orientation-print.html
   - proof/fixtures/page-orientation-ref.html
+  - proof/fixtures/page-size-limits-print.html
+  - proof/fixtures/page-size-limits-ref.html
   - proof/fixtures/page-numbering-print.html
   - proof/fixtures/page-numbering-ref.html
   - proof/fixtures/pagination-print.html
@@ -378,8 +380,12 @@ sources:
   - proof/wpt/css/css-page/page-size-014-print-ref.html
   - proof/wpt/css/css-sizing/parsing/box-sizing-invalid.html
   - proof/wpt/css/css-sizing/parsing/box-sizing-valid.html
+  - proof/wpt/css/css-sizing/parsing/max-height-invalid.html
+  - proof/wpt/css/css-sizing/parsing/max-height-valid.html
   - proof/wpt/css/css-sizing/parsing/max-width-invalid.html
   - proof/wpt/css/css-sizing/parsing/max-width-valid.html
+  - proof/wpt/css/css-sizing/parsing/min-height-invalid.html
+  - proof/wpt/css/css-sizing/parsing/min-height-valid.html
   - proof/wpt/css/css-sizing/parsing/min-width-invalid.html
   - proof/wpt/css/css-sizing/parsing/min-width-valid.html
   - proof/wpt/css/css-syntax/anb-parsing.html
@@ -673,6 +679,7 @@ sources:
   - tests/PageOrientationTest.php
   - tests/PageOutlineTest.php
   - tests/PagePaddingTest.php
+  - tests/PageSizeLimitTest.php
   - tests/PdfPageLabelsTest.php
   - tests/ReftestTest.php
   - tests/RelationalSelectorTest.php
@@ -1196,6 +1203,14 @@ In `logical-page-print.html`, the [page margins](/reference/html/#page-size-and-
 
 The header asks for 80% of the row, or 144 pixels. [`max-inline-size`](/reference/html/#logical-sizes-margins-and-padding) limits it to 120, including 8 pixels of padding on each side. The reference sets a 104-pixel content width directly. Its physical margins and borders also put the body text and page number at the same coordinates. `LogicalPageTest.php` checks those positions independently.
 
+## Why the first sheet holds one more line
+
+In `page-size-limits-print.html`, the [printable area](/reference/html/#page-size-and-margins) has a maximum width of 50% of 240 pixels and a maximum height of 48 pixels. The first sheet also has a minimum width of 75% and a minimum height of 72 pixels. Both minimums win. At 24 pixels per line, A, B and C fit on the first sheet. D and E fill the second.
+
+The reference fixes the sheet sizes at 220 by 132 and 160 by 108 pixels, including the margins. It forces a break before D and sets the footers to `1/2` and `2/2`. If the width limits changed the text area alone, the shaded rectangles could match while the centered footers landed in different places.
+
+`PageSizeLimitTest.php` checks the sheet dimensions, text and footer positions. It also checks the 35 WPT width declarations and 35 corresponding height declarations in `@page`. Galley accepts 16, rejects 30 invalid declarations and rejects 24 that use unsupported CSS.
+
 ## Why the spacing test changes the sheet width
 
 In `block-spacing-print.html`, a navy block takes 80% of the printable width. [Automatic margins](/reference/html/#block-margins-and-padding) center it. Inside it, a yellow paragraph takes 75% of the navy block's width and leaves 5% on the right. Its automatic left margin gets the remaining 20%.
@@ -1406,7 +1421,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 208 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 209 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Eleven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other six check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors), [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

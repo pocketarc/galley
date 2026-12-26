@@ -187,8 +187,8 @@ final class LogicalPageTest extends TestCase
         self::assertSame([0, -10, 0, 0], $box['margin']);
     }
 
-    #[TestWith(['@page {min-inline-size:20px}'])]
-    #[TestWith(['@page {max-block-size:40px}'])]
+    #[TestWith(['@page {min-inline-size:20vw}'])]
+    #[TestWith(['@page {max-block-size:40vh}'])]
     #[TestWith(['@page {margin-block:-1px}'])]
     #[TestWith(['@page {padding-inline:1vw}'])]
     #[TestWith(['@page {block-size:1vh}'])]

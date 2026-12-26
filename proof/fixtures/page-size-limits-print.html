@@ -1,0 +1,15 @@
+<!doctype html>
+<link rel="match" href="page-size-limits-ref.html">
+<style>
+  @page {
+    size: 240px 160px;
+    margin: 30px 20px;
+    font: 20px/24px Courier;
+    max-width: 50%;
+    max-height: 48px;
+    @bottom-center { content: counter(page) "/" counter(pages); }
+  }
+  @page :first { min-width: 75%; min-height: 72px; }
+  body { font: 20px/24px Courier; background: #fc9; }
+</style>
+<p>A<br>B<br>C<br>D<br>E</p>

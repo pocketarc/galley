@@ -955,7 +955,7 @@ The available relative units depend on where the length appears. Galley measures
 | `@page` size, border widths, outline width and outline offset | Page font size | Page line height | None |
 | [Margin box borders](/reference/html/#margin-box-borders), [outline width and offset](/reference/html/#margin-box-outlines) | Box font size | Box line height | None |
 | [Margin box dimensions](/reference/html/#margin-box-dimensions), [padding](/reference/html/#margin-box-padding) and [margins](/reference/html/#spacing-between-margin-boxes) | Box font size | Box line height | `%` of the margin's width or height between the corners, or of the corner itself |
-| `@page` margins, padding, width and height | Page font size | Page line height | `%` of the [sheet dimension](/reference/html/#page-size-and-margins) |
+| `@page` margins, padding, width, height and size limits | Page font size | Page line height | `%` of the [sheet dimension](/reference/html/#page-size-and-margins) |
 | Block dimensions, spacing and borders | Local font size | Local line height | [Viewport units](/reference/html/#viewport-units) use the first sheet's printable area. [Widths and their limits](/reference/html/#width-limits) and [horizontal margins and padding](/reference/html/#block-margins-and-padding) accept `%` of the parent's content width on the current sheet. |
 | [Text indentation](/reference/html/#text-indentation) | Local font size | Local line height | Viewport units use the first sheet's printable area. Percentages use the block's own content width on the current sheet. |
 | [Letter and word spacing](/reference/html/#letter-and-word-spacing) on elements | Local font size | Local line height | Viewport units use the first sheet's printable area. |
@@ -1487,7 +1487,9 @@ From the sheet edge inward, each side has a margin, a [page border](/reference/h
 | [`border`](/reference/html/#page-borders) | A width, style or color, or any combination in any order | Sets all four page borders. |
 | `padding` | One to four lengths | Sets the padding inside the page borders. Each side defaults to zero on a new `Paper`. |
 | `padding-top`, `padding-right`, `padding-bottom`, `padding-left` | One length | Sets the page padding on that edge. |
-| `width`, `height` | `auto` or a positive length | Sets the printable dimension. `auto` keeps the starting sheet dimension. |
+| `width`, `height` | `auto` or a positive length or percentage | Sets the printable dimension before limits apply. With `auto`, the content takes the space left inside the padding. |
+| `min-width`, `min-height` | `auto` (default) or a nonnegative length or percentage | Sets a lower limit on the printable dimension. `auto` removes the limit. |
+| `max-width`, `max-height` | `none` (default) or a nonnegative length or percentage | Sets an upper limit on the printable dimension. `none` removes the limit. |
 
 You can use [logical sizes, margins and padding](/reference/html/#logical-sizes-margins-and-padding) and [logical borders](/reference/html/#logical-border-widths-styles-and-colors) in `@page`. The same sides apply on left and right pages, even when you rotate the sheet after layout.
 
@@ -1522,18 +1524,20 @@ The `margin` and `padding` shorthands expand to four values in the same order.
 
 Each side cascades separately. An earlier `margin-left: 7px !important` survives a later `margin: 0`. Unspecified margins and padding keep the values on the corresponding edges of the supplied paper, even when the orientation changes.
 
-The paper size and the choice of portrait or landscape cascade together as one `size` value. If `size: letter` wins over `size: legal landscape`, the sheet starts in Letter portrait. Galley calculates percentages once per sheet. Percentages for `width` and the left and right margins and padding use the starting width. Percentages for `height` and the top and bottom margins and padding use the starting height.
+The paper size and the choice of portrait or landscape cascade together as one `size` value. If `size: letter` wins over `size: legal landscape`, the sheet starts in Letter portrait. Galley calculates percentages once per sheet. The starting width determines percentage widths, width limits and horizontal margins and padding. The starting height determines percentage heights, height limits and vertical margins and padding.
 
-By default, the printable area takes the space left after subtracting margins, borders and padding. An explicit `width` or `height` sets that printable dimension directly. Galley adds the margins, borders and padding on both sides to get the final sheet dimension.
+By default, the printable area takes the space left after subtracting margins, borders and padding. An explicit `width` or `height` sets that printable dimension. Galley then applies the maximum followed by the minimum. If the minimum exceeds the maximum, the minimum wins. Galley adds the margins, borders and padding on both sides to get the final sheet dimension.
 
 For example, `@page { size: 400px 200px; margin: 10px; padding: 10% 5% }` gives 20 pixels of padding on each side. The printable area measures 340 by 140 pixels. Adding `width: 50%` sets the printable width to 200 pixels and the sheet width to 260 pixels. The padding stays at 20 pixels.
 
-Changing `size` leaves any explicit `width` or `height` in effect. Setting either property to `auto` restores that starting dimension. For example, these rules give every sheet a printable width of 100 pixels. The first sheet keeps the supplied paper's portrait height. Later sheets have a printable height of 60 pixels.
+Changing `size` leaves any explicit `width` or `height` in effect. Setting either property to `auto` leaves the minimum and maximum in effect. For example, these rules give every sheet a printable width of 100 pixels. The first sheet keeps the supplied paper's portrait height. Later sheets have a printable height of 60 pixels.
 
 ```css
 @page { width: 100px; height: 60px }
 @page :first { size: portrait; height: auto }
 ```
+
+With `@page { size: 400px 200px; margin: 20px; max-width: 75% }`, the printable width starts at 360 pixels. The maximum is 75% of 400 pixels, so the printable width falls to 300 pixels. The sheet measures 340 by 200 pixels. Adding `@page :first { min-width: 320px }` makes the first sheet 360 pixels wide.
 
 The final sheet width and height, including margins, borders and padding, must each be at least 4 CSS pixels and at most 19,200. Galley checks these limits even if the text would fit on a smaller sheet.
 
@@ -2091,7 +2095,7 @@ The shorthands `margin-inline`, `margin-block`, `padding-inline` and `padding-bl
 The logical and physical names for each dimension or side share a [cascade](/reference/html/#css-rules). With `padding-inline: 8px 16px; padding-left: 12px`, the left padding becomes 12 pixels and the right stays at 16.
 
 - On `body` and content blocks, Galley rejects `max-block-size`, nonzero top and bottom margins and nonzero percentages for top and bottom padding.
-- In [`@page`](/reference/html/#page-size-and-margins), `inline-size` and `block-size` set the printable width and height. Page margins and padding accept nonnegative lengths and percentages. Galley rejects minimum and maximum page sizes.
+- In [`@page`](/reference/html/#page-size-and-margins), `inline-size` and `block-size` set the printable width and height. Their `min-` and `max-` forms limit those dimensions. Page margins and padding accept nonnegative lengths and percentages.
 - In [margin boxes](/reference/html/#margin-box-dimensions), all six size properties apply. For example, `max-block-size: 1lh` limits the height to one line. The [box sizing rules](/reference/html/#margin-box-size-limits) determine whether that height includes padding and borders. Margins accept `auto` and negative values.
 
 ### Block margins and padding

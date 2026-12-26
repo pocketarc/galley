@@ -209,8 +209,8 @@ final class Declarations
             return [$name => $parts[1] === 'pages' ? $initial : $amount];
         }
         $name = self::physicalDimension($name);
-        if ($name === 'width' || $name === 'height') {
-            return self::pageDimension($name, $value);
+        if (preg_match('/\A(?:(?:min|max)-)?(?:width|height)\z/', $name)) {
+            return self::pageDimension($name, $value, allowZero: $name !== 'width' && $name !== 'height');
         }
         if (preg_match('/\A(margin|padding)(?:-(.+))?\z/', $name, $parts)) {
             return self::spacing($parts[1], $parts[2] ?? null, $value, page: true);
@@ -230,7 +230,7 @@ final class Declarations
         return [];
     }
 
-    private static function pageDimension(string $name, string $value, bool $allowZero = false): array
+    private static function pageDimension(string $name, string $value, bool $allowZero): array
     {
         if ($value === (str_starts_with($name, 'max-') ? 'none' : 'auto')) {
             return [$name => null];

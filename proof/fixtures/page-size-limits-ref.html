@@ -1,0 +1,17 @@
+<!doctype html>
+<style>
+  @page {
+    size: 160px 108px;
+    margin: 30px 20px;
+    font: 20px/24px Courier;
+    @bottom-center { content: "2/2"; }
+  }
+  @page :first {
+    size: 220px 132px;
+    @bottom-center { content: "1/2"; }
+  }
+  body { font: 20px/24px Courier; background: #fc9; }
+  p + p { break-before: page; }
+</style>
+<p>A<br>B<br>C</p>
+<p>D<br>E</p>
