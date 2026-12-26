@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Layout\InlineBox;
 use PocketArc\Galley\Layout\LineBreaker;
 use PocketArc\Galley\Layout\TextLayout;
 use PocketArc\Galley\Paper;
@@ -143,6 +144,7 @@ final class InlineFontTest extends PaginationTestCase
         $text = 'AA iiiW ZZWiiW a BBBBBBBB c';
         $changes = [0 => Font::Helvetica, 3 => Font::TimesItalic, 5 => Font::Courier, 8 => Font::TimesRoman,
             9 => Font::HelveticaBold, 12 => Font::CourierBold, 17 => Font::TimesBoldItalic, 23 => Font::TimesRoman];
+        $changes = array_map(static fn (Font $face) => new InlineBox($face, 10, 13), $changes);
         foreach ([[false, []], [true, []], [false, [6 => true, 11 => true, 21 => true]]] as [$anywhere, $breaks]) {
             $breaker = new LineBreaker(Font::Courier, 10, wordSpacingPx: -1, letterSpacingPx: 1, anywhere: $anywhere, fonts: $changes);
             foreach ([11, 19, 28, 42, 60, 90] as $width) {
@@ -174,9 +176,6 @@ final class InlineFontTest extends PaginationTestCase
     #[TestWith(['<p style="width:10px"><span style="font-family:Times">W</span></p>'])]
     #[TestWith(['<p style="letter-spacing:-4px"><i style="font-family:Times">X</i></p>'])]
     #[TestWith(['<p style="word-spacing:-5px"><span style="font-family:Times">A B</span></p>'])]
-    #[TestWith(['<strong style="line-height:10px">X</strong>'])]
-    #[TestWith(['<em hidden style="font-size:10px">X</em>'])]
-    #[TestWith(['<b style="font:20px Times">X</b>'])]
     #[TestWith(['<kbd style="display:block">X</kbd>'])]
     #[TestWith(['<br style="font-family:Courier">'])]
     #[TestWith(['<wbr style="font-weight:bold">'])]

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
+use PocketArc\Galley\Html\Markup;
+
 final readonly class TextDecoration
 {
     private const array INITIAL = [
@@ -104,6 +106,11 @@ final readonly class TextDecoration
         }
         // Decorations propagate independently of inheritance (CSS Text Decoration Level 3, §2).
         $active = $parent->active ?? [];
+        if ($active !== [] && !Markup::isInlineText($tag)) {
+            foreach ($active as $index => $line) {
+                $active[$index][4] = $size;
+            }
+        }
         if ($lines === [] && $color === Color::CURRENT && $thickness === 'auto' && $offset === 'auto' && $active === []) {
             return null;
         }
@@ -116,7 +123,7 @@ final readonly class TextDecoration
             if ($line === 'underline' && $offset !== 'auto') {
                 $top = is_array($offset) ? $offset[1] * $offset[0]->resolve(percentOf: $size) : $offset;
             }
-            $active[] = [$line, Color::resolve($color, $style['color']), $top, is_int($width) ? max(1, $width) : null];
+            $active[] = [$line, Color::resolve($color, $style['color']), $top, is_int($width) ? max(1, $width) : null, $size];
         }
 
         return new self($lines, $color, $thickness, $offset, $active);

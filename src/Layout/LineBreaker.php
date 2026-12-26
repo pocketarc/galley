@@ -14,43 +14,41 @@ final readonly class LineBreaker
 {
     public int $lineHeight;
     public int $baseline;
+    public InlineBox $base;
     private ?array $widths;
     private int $minimumAdvance;
     private int $spaceAdvance;
 
     public function __construct(
-        private Font $font,
-        private int $sizePx,
+        Font $font,
+        int $sizePx,
         ?int $lineHeightPx = null,
         private int $wordSpacingPx = 0,
         private int $letterSpacingPx = 0,
         private bool $anywhere = false,
         private array $fonts = [],
     ) {
-        $normalHeight = Length::normalLineHeight($sizePx);
+        $this->lineHeight = $lineHeightPx ?? Length::normalLineHeight($sizePx);
+        $this->base = new InlineBox($font, $sizePx, $this->lineHeight);
+        $this->baseline = $this->base->above;
         // Widths are in thousandths of a CSS pixel so adding gaps requires no rounding of glyph widths.
         $this->widths = GlyphWidths::table($font);
-        $minimum = GlyphWidths::minimum($font);
-        $space = GlyphWidths::advance($font, ' ');
+        $minimum = $sizePx * GlyphWidths::minimum($font);
+        $space = $sizePx * GlyphWidths::advance($font, ' ');
         // A narrower cover font can fit more text, so the estimate must
         // account for every possible break on the next sheet.
-        foreach ($fonts as $face) {
-            $minimum = min($minimum, GlyphWidths::minimum($face));
-            $space = min($space, GlyphWidths::advance($face, ' '));
+        foreach ($fonts as $box) {
+            $minimum = min($minimum, $box->sizePx * GlyphWidths::minimum($box->face));
+            $space = min($space, $box->sizePx * GlyphWidths::advance($box->face, ' '));
         }
-        $this->minimumAdvance = $sizePx * $minimum + 1000 * $letterSpacingPx;
-        $this->spaceAdvance = $sizePx * $space + 1000 * ($wordSpacingPx + $letterSpacingPx);
+        $this->minimumAdvance = $minimum + 1000 * $letterSpacingPx;
+        $this->spaceAdvance = $space + 1000 * ($wordSpacingPx + $letterSpacingPx);
         if ($this->minimumAdvance <= 0) {
             throw new InvalidArgumentException('Increase the letter spacing so every printable character in the font has a positive advance.');
         }
         if ($this->spaceAdvance < 0) {
             throw new InvalidArgumentException('Increase the word spacing or letter spacing to keep the next word from moving backward.');
         }
-        $normalBaseline = intdiv(7 * $sizePx + 4, 8);
-        $this->lineHeight = $lineHeightPx ?? $normalHeight;
-        // To balance the space above and below the text, round the baseline to the nearest pixel,
-        // with ties toward +Y (down the page).
-        $this->baseline = intdiv(2 * $normalBaseline + $this->lineHeight - $normalHeight + 1, 2);
     }
 
     public function advanceIfFits(string $text, int $maxAdvance): ?int
@@ -68,7 +66,7 @@ final readonly class LineBreaker
             return $length > intdiv($limit, $this->minimumAdvance) ? null : $length * $this->minimumAdvance - $trailing;
         }
         $width = 0;
-        $font = $this->font;
+        $font = $this->base;
         for ($i = 0; $i < strlen($text); ++$i) {
             $font = $this->fonts[$i] ?? $font;
             $width += $this->advance($text[$i], $font);
@@ -104,12 +102,12 @@ final readonly class LineBreaker
         return ($width + $this->letterSpacingPx) * 1000;
     }
 
-    private function advance(string $glyph, Font $font): int
+    private function advance(string $glyph, InlineBox $font): int
     {
-        $width = $font === $this->font ? ($this->widths[ord($glyph)] ?? GlyphWidths::COURIER)
-            : GlyphWidths::advance($font, $glyph);
+        $width = $font->face === $this->base->face ? ($this->widths[ord($glyph)] ?? GlyphWidths::COURIER)
+            : GlyphWidths::advance($font->face, $glyph);
 
-        return $width * $this->sizePx + 1000 * ($this->letterSpacingPx + ($glyph === ' ' ? $this->wordSpacingPx : 0));
+        return $width * $font->sizePx + 1000 * ($this->letterSpacingPx + ($glyph === ' ' ? $this->wordSpacingPx : 0));
     }
 
     public function wrap(
@@ -143,7 +141,7 @@ final readonly class LineBreaker
         $limit = $this->limit($width);
         $end = strlen($text);
         $before = [];
-        $font = $this->font;
+        $font = $this->base;
         foreach ($this->fonts as $at => $face) {
             $before[$at] = $font;
             $font = $face;
@@ -217,7 +215,7 @@ final readonly class LineBreaker
     private function measuredLines(string $text, int $first, int $rest, array $breaks): Generator
     {
         $start = 0;
-        $font = $this->font;
+        $font = $this->base;
         do {
             $limit = $start === 0 ? $first : $rest;
             $used = 0;

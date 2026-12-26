@@ -33,6 +33,7 @@ final readonly class TextLine
         public array $languageChanges = [],
         public array $fontChanges = [],
         private array $decorationChanges = [],
+        public array $sizeChanges = [],
     ) {}
 
     public function at(
@@ -45,7 +46,7 @@ final readonly class TextLine
             $this->spaceAfter, $this->color, $this->wordSpacingPx + $extraWordSpacing,
             $this->letterSpacingPx + $extraLetterSpacing, $this->original,
             $this->role, $this->bookmark, $this->language, $this->font, $this->baselineOffsetPx,
-            $this->colorChanges, $this->languageChanges, $this->fontChanges, $this->decorationChanges);
+            $this->colorChanges, $this->languageChanges, $this->fontChanges, $this->decorationChanges, $this->sizeChanges);
     }
 
     public function decorations(): array
@@ -55,33 +56,35 @@ final readonly class TextLine
         }
 
         $font = $this->font;
+        $size = $this->fontSizePx;
         $advance = $spaces = $i = 0;
         $starts = $layers = [];
         // At a line wrap, the space must survive copying without affecting layout.
         foreach ($this->decorationChanges + [strlen($this->text) => []] as $at => $active) {
             for (; $i < $at; ++$i) {
                 $font = $this->fontChanges[$i] ?? $font;
-                $advance += GlyphWidths::advance($font, $this->text[$i]);
+                $size = $this->sizeChanges[$i] ?? $size;
+                $advance += $size * GlyphWidths::advance($font, $this->text[$i]);
                 if ($this->text[$i] === ' ') {
                     ++$spaces;
                 }
             }
-            $x = $this->leftPx + $advance * $this->fontSizePx / 1000
+            $x = $this->leftPx + $advance / 1000
                 + $spaces * $this->wordSpacingPx + $at * $this->letterSpacingPx;
             foreach ($starts as $depth => [$start, $decoration]) {
                 if (($active[$depth] ?? null) === $decoration) {
                     continue;
                 }
-                [$kind, $color, $offset, $thickness] = $decoration;
+                [$kind, $color, $offset, $thickness, $decorationSize] = $decoration;
                 $continues = ($active[$depth][0] ?? null) === $kind;
                 $width = $x - $start - ($continues ? 0 : $this->letterSpacingPx);
                 if ($width > 0) {
                     // All 12 built-in font faces specify an underline thickness of 50 units per 1,000-unit em.
-                    $thickness ??= $this->fontSizePx / 20;
+                    $thickness ??= $decorationSize / 20;
                     $offset ??= match ($kind) {
-                        'overline' => -0.75 * $this->fontSizePx - $thickness,
-                        'line-through' => -0.275 * $this->fontSizePx - $thickness / 2,
-                        default => $this->fontSizePx / 10,
+                        'overline' => -0.75 * $decorationSize - $thickness,
+                        'line-through' => -0.275 * $decorationSize - $thickness / 2,
+                        default => $decorationSize / 10,
                     };
                     $layers[$depth][] = [$kind, new Rectangle($color, $start, $this->baselinePx + $offset, $width, $thickness)];
                 }

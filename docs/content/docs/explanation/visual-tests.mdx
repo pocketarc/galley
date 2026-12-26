@@ -56,6 +56,8 @@ sources:
   - proof/fixtures/helvetica/widths-ref.html
   - proof/fixtures/inline-color-print.html
   - proof/fixtures/inline-color-ref.html
+  - proof/fixtures/inline-font-size-print.html
+  - proof/fixtures/inline-font-size-ref.html
   - proof/fixtures/inline-fonts-print.html
   - proof/fixtures/inline-fonts-ref.html
   - proof/fixtures/justify-print.html
@@ -467,6 +469,7 @@ sources:
   - src/Html/TextRun.php
   - src/Layout/BlockBox.php
   - src/Layout/BlockWidth.php
+  - src/Layout/InlineBox.php
   - src/Layout/InlineText.php
   - src/Layout/LineBreaker.php
   - src/Layout/MarginLayout.php
@@ -511,6 +514,7 @@ sources:
   - tests/HiddenAttributeTest.php
   - tests/HslColorTest.php
   - tests/InlineColorTest.php
+  - tests/InlineFontSizeTest.php
   - tests/InlineFontTest.php
   - tests/InlineLanguageTest.php
   - tests/JustificationTest.php
@@ -874,6 +878,12 @@ In `inline-color-print.html`, the heading prints `INV-` in navy, `2026-012345-` 
 
 The reference puts each part in a separate [top margin box](/reference/html/#margin-boxes). The outer labels each take 48 pixels and the middle one takes 144. A gap at either color change would shift the text in the heading alone. PHPUnit checks that the heading still has one PDF tag and that its bookmark keeps the original lowercase text.
 
+## How two sizes share a baseline
+
+In `inline-font-size-print.html`, the letters `A` and `D` each take six pixels in 10-pixel Courier. Between them, `BC` takes 24 pixels in 20-pixel Courier Bold. The four letters fill the 36-pixel sheet. The larger letters give that line a height of 25 pixels. The six remaining letters fit on the next line at the original size.
+
+The reference puts `A`, `BC` and `D` in separate [page margin boxes](/reference/html/#margin-boxes). Aligning the two smaller labels to the bottom of the margin puts all three baselines 18 pixels from the top of the sheet. This checks [inline sizing](/reference/html/#inline-font-size-and-line-height) independently of paragraph layout. The second line starts below the margin, so the comparison also catches errors in the first line's height.
+
 ## How three fonts fill a line
 
 The first line in `inline-fonts-print.html` fits exactly in 140 pixels. At 20 pixels, the four digits in Times Bold take 40 pixels, `CASE-` in Courier Oblique takes 60 and the four digits in Times Italic take 40. The next ten digits wrap together onto a second line in Times Bold Italic.
@@ -1032,7 +1042,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 172 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 173 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

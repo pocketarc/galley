@@ -656,9 +656,9 @@ final class Stylesheet
                 'text-decoration-line', 'text-decoration-color', 'text-decoration-style',
                 'text-decoration-thickness', 'text-underline-offset' => $display !== null,
                 'bookmark-level', 'bookmark-label', 'bookmark-state' => TextRole::tryFrom($tag) !== null,
-                'font-family', 'font-weight', 'font-style' => $display === 'block' || Markup::isInlineText($tag),
+                'font-family', 'font-weight', 'font-style', 'font-size', 'line-height' => $display === 'block' || Markup::isInlineText($tag),
                 'page', 'text-align-all', 'text-align-last', 'text-justify', 'text-indent',
-                'letter-spacing', 'word-spacing', 'line-break', 'font-size', 'line-height' => $display === 'block',
+                'letter-spacing', 'word-spacing', 'line-break' => $display === 'block',
                 'print-color-adjust' => $tag === 'html',
                 default => $display === 'block' && $tag !== 'html',
             };

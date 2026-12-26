@@ -44,7 +44,11 @@ You can nest inline elements to combine styles.
 
 By default, Galley prints `Enter` in Courier and `confirm all orders` in bold. The word `all` is both bold and italic.
 
-You can set `font-family`, `font-weight` and `font-style` on any of these elements or on `<span>`. All inline text uses the block's font size and line height.
+You can set `font-family`, `font-weight`, `font-style`, `font-size` and `line-height` on any of these elements or on `<span>`. You can also use the `font` shorthand.
+
+In `<p>Fare <strong style="font-size: 150%">$18</strong> per trip</p>`, Galley prints `$18` in a larger bold font. The price shares a baseline with the surrounding text.
+
+Galley calculates the space above and below the baseline separately to fit every element on the line. The block's `line-height` sets the minimum line height, even if all the inline text is smaller.
 
 To determine where to wrap a line, Galley measures each character in its own font. Galley groups the entire paragraph under one paragraph tag in the PDF.
 
@@ -377,7 +381,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of Proof's 172 visual comparisons, 100 use unmodified test and reference files from Web Platform Tests (WPT).
+Of Proof's 173 visual comparisons, 100 use unmodified test and reference files from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
