@@ -137,16 +137,22 @@ final class Stylesheet
     public function pageOutlineFor(string $name, int $index): ?array
     {
         [, , $rules, $font] = $this->pageStyle($name, $index);
-        $style = $rules['outline-style'][1] ?? 'none';
+
+        return $this->outline($rules, $font, $this->pageColor($rules));
+    }
+
+    private function outline(array $rules, ComputedFont $font, string $current, string $prefix = ''): ?array
+    {
+        $style = $rules[$prefix.'outline-style'][1] ?? 'none';
         if ($style === 'none') {
             return null;
         }
-        $width = $this->pixels($font, $rules['outline-width'][1] ?? null) ?? Declarations::MEDIUM_LINE_WIDTH_PX;
+        $width = $this->pixels($font, $rules[$prefix.'outline-width'][1] ?? null) ?? Declarations::MEDIUM_LINE_WIDTH_PX;
         if ($width === 0) {
             return null;
         }
-        $color = Color::resolve($rules['outline-color'][1] ?? null, $this->pageColor($rules));
-        [$offset, $sign] = $rules['outline-offset'][1] ?? [null, 1];
+        $color = Color::resolve($rules[$prefix.'outline-color'][1] ?? null, $current);
+        [$offset, $sign] = $rules[$prefix.'outline-offset'][1] ?? [null, 1];
 
         $distance = $sign * ($this->pixels($font, $offset) ?? 0);
 
@@ -365,6 +371,7 @@ final class Stylesheet
                 'background-color' => $background === Color::CURRENT ? $color : $background,
                 'background-clip' => $rules[$prefix.'background-clip'][1] ?? 'border-box',
                 'box-sizing' => $rules[$prefix.'box-sizing'][1] ?? 'content-box',
+                'outline' => $this->outline($rules, $boxFont, $color, $prefix),
                 'decorations' => $this->marginDecorations($rules, $prefix, $color, $boxFont, $font, $viewport),
             ];
             foreach (['width', 'height', 'min-width', 'max-width', 'min-height', 'max-height'] as $property) {

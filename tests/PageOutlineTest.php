@@ -295,7 +295,7 @@ final class PageOutlineTest extends TestCase
     #[TestWith(['@page {outline-color:#0001}'])]
     #[TestWith(['@page {outline-style:auto}'])]
     #[TestWith(['@page {outline-top-width:4px}'])]
-    #[TestWith(['@page {@top-left {outline:solid}}'])]
+    #[TestWith(['@page {@top-left {outline:hidden}}'])]
     #[TestWith(['p {outline:solid}'])]
     #[TestWith(['html {outline-offset:0}'])]
     public function testUnsupportedOutlinesAreRejectedInInactiveMedia(string $css): void

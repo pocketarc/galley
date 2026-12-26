@@ -116,25 +116,27 @@ final class MarginLayout
                     yield $shape;
                 }
             }
-            if (!isset($lines[$name])) {
-                continue;
+            if (isset($lines[$name])) {
+                $line = $lines[$name];
+                [$insetTop, $insetRight, $insetBottom, $insetLeft] = $insets[$name];
+                $spare = $height - $insetTop - $insetBottom - $box['line-height'];
+                $space = $width - $insetLeft - $insetRight - $advances[$name] / 1000;
+                // Margin labels occupy one line, so text-align-last always applies.
+                $align = $box['text-align'];
+                [$shift, $word, $letter] = $align instanceof TextAlignment
+                    ? $align->offsets($line->text, $space, wraps: false)
+                    : [$align->offset($space), 0, 0];
+                $y = $top + $insetTop + $line->baselinePx + match ($box['vertical-align']) {
+                    'top' => 0,
+                    'middle' => $spare / 2,
+                    'bottom' => $spare,
+                    default => throw new InvalidArgumentException('Galley does not support this declaration in a page margin box.'),
+                };
+                yield $line->at($left + $insetLeft + $shift, $y, $word, $letter);
             }
-            $line = $lines[$name];
-            [$insetTop, $insetRight, $insetBottom, $insetLeft] = $insets[$name];
-            $spare = $height - $insetTop - $insetBottom - $box['line-height'];
-            $space = $width - $insetLeft - $insetRight - $advances[$name] / 1000;
-            // Margin labels occupy one line, so text-align-last always applies.
-            $align = $box['text-align'];
-            [$shift, $word, $letter] = $align instanceof TextAlignment
-                ? $align->offsets($line->text, $space, wraps: false)
-                : [$align->offset($space), 0, 0];
-            $y = $top + $insetTop + $line->baselinePx + match ($box['vertical-align']) {
-                'top' => 0,
-                'middle' => $spare / 2,
-                'bottom' => $spare,
-                default => throw new InvalidArgumentException('Galley does not support this declaration in a page margin box.'),
-            };
-            yield $line->at($left + $insetLeft + $shift, $y, $word, $letter);
+            if (isset($box['outline'])) {
+                yield new Outline($left, $top, $width, $height, ...$box['outline']);
+            }
         }
     }
 

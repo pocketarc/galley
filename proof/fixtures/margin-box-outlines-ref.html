@@ -1,0 +1,21 @@
+<!doctype html>
+<style>
+  @page { size: 200px 120px; margin: 0 20px; }
+  body { font: 20px/24px Courier; }
+  .head { padding: 4px 26px; }
+  .head p {
+    padding: 2px;
+    border: 2px solid navy;
+    background: #fc9;
+    background-clip: content-box;
+    text-align: center;
+  }
+  .body { height: 42px; }
+  .page { margin: 0 44px; border: 6px double maroon; text-align: center; }
+</style>
+<div class="head"><p>Orders</p></div>
+<p class="body">North</p>
+<p class="page">P1</p>
+<div class="head" style="break-before: page"><p>Orders</p></div>
+<p class="body">South</p>
+<p class="page">P2</p>

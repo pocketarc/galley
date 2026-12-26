@@ -9,6 +9,7 @@ use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\BorderSide;
 use PocketArc\Galley\Layout\MarginLayout;
+use PocketArc\Galley\Layout\Outline;
 use PocketArc\Galley\Layout\PatternedLine;
 use PocketArc\Galley\Layout\Rectangle;
 use PocketArc\Galley\Layout\TextLine;
@@ -141,7 +142,8 @@ final class PdfWriter
             }
             $outline = $flow->pageOutlineFor($pageName, $pageIndex);
             if ($outline !== null) {
-                $stream .= self::drawOutline($paper, ...$outline);
+                $stream .= self::drawOutline($paper, new Outline($paper->marginLeftPx, $paper->marginTopPx,
+                    $paper->widthInsideMarginsPx, $paper->heightInsideMarginsPx, ...$outline));
             }
             $parentTree[] = $pageIndex.' ['.implode(' ', $parents).']';
             if (!$needsPageNumbers) {
@@ -174,6 +176,10 @@ final class PdfWriter
                 foreach ($margins->items($paper, $boxes, $number, count($papers)) as $item) {
                     if ($item instanceof Rectangle || $item instanceof BorderSide) {
                         $stream .= self::drawShape($item, $paper);
+                        continue;
+                    }
+                    if ($item instanceof Outline) {
+                        $stream .= self::drawOutline($paper, $item);
                         continue;
                     }
                     [$behind, $strikes] = self::drawDecorations([$item], $paper, $usesWave);
@@ -384,22 +390,22 @@ final class PdfWriter
         ]);
     }
 
-    private static function drawOutline(Paper $paper, string $color, int $width, int $offset, string $style): string
+    private static function drawOutline(Paper $paper, Outline $outline): string
     {
-        if ($offset >= max($paper->marginLeftPx, $paper->marginRightPx, $paper->marginTopPx, $paper->marginBottomPx)) {
-            return '';
-        }
-
+        $width = $outline->thicknessPx;
+        $color = $outline->color;
+        $left = $outline->leftPx;
+        $top = $paper->heightPx - $outline->topPx;
         // A large negative offset can close the gap on just one axis.
-        $x = min(-$offset, $paper->widthInsideMarginsPx / 2);
-        $y = min(-$offset, $paper->heightInsideMarginsPx / 2);
+        $x = min(-$outline->offsetPx, $outline->widthPx / 2);
+        $y = min(-$outline->offsetPx, $outline->heightPx / 2);
         $edge = static fn (int|float $distance) => [
-            max(0, $paper->marginLeftPx + $x - $distance),
-            max(0, $paper->marginBottomPx + $y - $distance),
-            min($paper->widthPx, $paper->widthPx - $paper->marginRightPx - $x + $distance),
-            min($paper->heightPx, $paper->heightPx - $paper->marginTopPx - $y + $distance),
+            max(0, $left + $x - $distance),
+            max(0, $top - $outline->heightPx + $y - $distance),
+            min($paper->widthPx, $left + $outline->widthPx - $x + $distance),
+            min($paper->heightPx, $top - $y + $distance),
         ];
-        if ($style === 'double') {
+        if ($outline->style === 'double') {
             return self::drawFrame($color, $edge($width / 3), $edge(0))
                 .self::drawFrame($color, $edge($width), $edge(2 * $width / 3));
         }
