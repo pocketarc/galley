@@ -45,6 +45,7 @@ sources:
   - src/Html/TextRole.php
   - src/Html/TextRun.php
   - src/Layout/InlineBox.php
+  - src/Layout/InlinePaint.php
   - src/Layout/InlineText.php
   - src/Layout/LineBreaker.php
   - src/Layout/MarginLayout.php
@@ -92,6 +93,7 @@ sources:
   - tests/HiddenAttributeTest.php
   - tests/HslColorTest.php
   - tests/HwbColorTest.php
+  - tests/InlineBackgroundTest.php
   - tests/InlineBaselineTest.php
   - tests/InlineColorTest.php
   - tests/InlineFontSizeTest.php
@@ -298,7 +300,7 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 | `<meta>` | `charset`, `name`, `content` | Sets [document properties](/reference/html/#document-metadata) in the head and prints nothing. The input encoding remains UTF-8. |
 | `<link>` | `rel`, `href` | Accepts `author`, `help`, `match` or `mismatch` as `rel`. Proof uses the last two. The renderer follows no links. |
 | [Content blocks](/reference/html/#content-blocks) | [`lang`](/reference/html/#block-languages), `style` | Start and end a block. Each block can set its own [font family](/reference/html/#block-fonts). An empty block can reserve space without adding a line. |
-| [Inline text elements](/reference/html/#inline-fonts) | [`lang`](/reference/html/#inline-languages), `style` | Continue the surrounding text without inserting a space. Accept the same properties as `<br>`, plus `font`, its [five properties](/reference/html/#inline-fonts) and [`vertical-align`](/reference/html/#inline-vertical-alignment). |
+| [Inline text elements](/reference/html/#inline-fonts) | [`lang`](/reference/html/#inline-languages), `style` | Continue the surrounding text without inserting a space. Accept the same properties as `<br>`, plus `font`, its [five properties](/reference/html/#inline-fonts), [`vertical-align`](/reference/html/#inline-vertical-alignment) and [background colors](/reference/html/#inline-backgrounds). |
 | `<br>` | `style` | Ends the current line. Accepts [`color`](/reference/html/#color), [`display`](/reference/html/#display), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`text-transform`](/reference/html/#letter-case), [text decorations](/reference/html/#text-decorations) and the [white space properties](/reference/html/#white-space). |
 | `<wbr>` | `style` | Marks an [optional line break](/reference/html/#optional-line-breaks). Accepts the same properties as `<br>`. |
 
@@ -838,6 +840,7 @@ Inline text elements accept the [`font` shorthand](/reference/html/#font-shortha
 | Element | Default declaration |
 | --- | --- |
 | `<span>` | None |
+| `<mark>` | `color: black` and `background-color: yellow` |
 | `<small>` | `font-size: smaller` |
 | `<sub>` | `font-size: smaller` and `vertical-align: sub` |
 | `<sup>` | `font-size: smaller` and `vertical-align: super` |
@@ -1762,6 +1765,7 @@ Text defaults to black. After the [cascade](/reference/html/#css-rules), an elem
 | `outline-color`, [`outline`](/reference/html/#page-outlines) | `@page` | One color. Omitting the color in `outline` resets it to `currentColor`. |
 | `background`, `background-color` | `body` | One color. Covers the area inside the page margins, including page padding, even on a page without text. Galley draws the page border over this background. |
 | `background`, `background-color` | [Content blocks](/reference/html/#content-blocks) | One color. Fills the content and padding. The underlying background shows through the margins and any block without a background. |
+| `background`, `background-color` | [Inline text elements](/reference/html/#inline-fonts) | One color. Fills the area behind each [part of the text](/reference/html/#inline-backgrounds). |
 | `border-color`, [`border`](/reference/html/#block-borders) | [`@page`](/reference/html/#page-borders), `body` and [content blocks](/reference/html/#content-blocks) | One color for all sides. Omitting the color in `border` resets it to `currentColor`. |
 | `print-color-adjust` | `html` | `exact`. Galley already prints the specified colors by default. |
 
@@ -1786,6 +1790,23 @@ body { background: white }
 The printable area is white on every sheet. The 24-pixel margins are navy on the first sheet and pale blue on subsequent sheets. Without the `body` rule, the page color also shows behind the text.
 
 When a block spans pages, its background and side borders continue on each page. The top border appears only at the start of the block and the bottom border only at the end. Each line must fit on a page with any padding and borders that accompany it.
+
+### Inline backgrounds
+
+By default, `<mark>` prints black text on yellow. Other [inline text elements](/reference/html/#inline-fonts) have no background by default.
+
+```html
+<style>
+  mark { background: #fce98c; color: navy }
+</style>
+<p>Board at <mark>Gate 4</mark>.</p>
+```
+
+The highlight covers `Gate 4`, including the space. If the words fall on different lines or pages, each word gets its own highlight. The space at the break adds no width.
+
+An inline background is one font size high. Three quarters of that height sits above the element's baseline and one quarter below. At a font size of 20 pixels the highlight extends 15 pixels above the baseline and 5 below. Changing `line-height` can move the baseline but leaves the height of the highlight unchanged.
+
+A nested element can paint its own background over its parent's. A [raised or lowered element](/reference/html/#inline-vertical-alignment) moves its own background with it. Galley draws inline backgrounds behind [text decorations](/reference/html/#text-decorations) and letters. Highlights leave line and page breaks unchanged.
 
 ### RGB functions
 

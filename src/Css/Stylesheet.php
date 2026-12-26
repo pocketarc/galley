@@ -475,6 +475,7 @@ final class Stylesheet
             'strong', 'b' => ['font-weight' => [[], 'bolder']],
             'em', 'i', 'cite', 'dfn', 'var' => ['font-style' => [[], 'italic']],
             'code', 'kbd', 'samp' => ['font-family' => [[], Font::Courier]],
+            'mark' => ['color' => [[], Color::BLACK], 'background-color' => [[], 'ffff00']],
             'small' => ['font-size' => [[], FontSizeKeyword::Smaller]],
             'sub', 'sup' => [
                 'font-size' => [[], FontSizeKeyword::Smaller],
@@ -663,6 +664,7 @@ final class Stylesheet
                 'text-decoration-line', 'text-decoration-color', 'text-decoration-style',
                 'text-decoration-thickness', 'text-underline-offset' => $display !== null,
                 'vertical-align' => Markup::isInlineText($tag),
+                'background-color' => ($display === 'block' && $tag !== 'html') || Markup::isInlineText($tag),
                 'bookmark-level', 'bookmark-label', 'bookmark-state' => TextRole::tryFrom($tag) !== null,
                 'font-family', 'font-weight', 'font-style', 'font-size', 'line-height' => $display === 'block' || Markup::isInlineText($tag),
                 'page', 'text-align-all', 'text-align-last', 'text-justify', 'text-indent',
