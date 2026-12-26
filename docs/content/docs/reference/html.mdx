@@ -769,13 +769,32 @@ Both the heading and the page header read `3. Returns`. The default PDF bookmark
 | Property | Values on the pseudo-element |
 | --- | --- |
 | `content` | One or more [quoted strings](#css-strings) and [`attr()` expressions](#bookmark-labels-from-attributes) in any order. `none` and `normal` each suppress the text. |
-| `display` | `inline` (default) or `none` |
+| `display` | `inline` (default), `inline flow`, `flow inline` or `none` |
+| Text styles | The same [fonts](#inline-fonts), [colors](#color), [backgrounds](#inline-backgrounds), [decorations](#text-decorations), [vertical alignment](#inline-vertical-alignment), [letter case](#letter-case), [white space](#white-space) and wrapping rules as a `span`. |
 
 Galley joins the parts without adding spaces. In this context, `attr()` reads the element's own attribute and accepts a quoted fallback. A missing attribute gives an empty string unless you supply a fallback or specify `raw-string`. With `raw-string` and no fallback, a missing attribute suppresses the entire prefix or suffix. Each side can produce up to 65,535 bytes after expansion.
 
-Generated text follows the element's text styles, wraps with the surrounding text and leaves selectors such as `:empty` unchanged. A hidden element prints neither prefix nor suffix.
+Generated text inherits text styles from its element. Each side has its own [cascade](#css-rules). Selectors such as `:empty` and `:has(span)` see only the source HTML. A hidden element prints neither prefix nor suffix.
 
-In [running titles](#running-headers-and-footers) and [bookmark labels](#pdf-bookmarks), `content(before)` and `content(after)` read just that element's prefix or suffix. They collapse ordinary whitespace and trim it at both ends. An absent or suppressed side gives an empty string. Use `content()` or `content(text)` for the element's original text. Both omit generated text, including any on descendants. [`content(first-letter)`](#first-letters) can take its initial from generated text.
+```css
+h2::before {
+  content: attr(data-code) ". ";
+  font-weight: bold;
+  color: navy;
+  text-transform: uppercase;
+}
+data::after {
+  content: attr(data-unit);
+  vertical-align: super;
+  font-size: smaller;
+}
+```
+
+For `<h2 data-code="a3">Returns</h2>`, the prefix prints as `A3.` in bold navy type. The title keeps its own font and color. For `<data value="120" data-unit="3">120 cm</data>`, Galley raises the final `3` above the baseline.
+
+A generated prefix or suffix can wrap across sheets and affect line height. Even `content: ""` creates an inline box. Use `content: none` or `display: none` to remove the box. Set `string-set` and bookmark properties on the element itself, subject to the usual restrictions on those properties.
+
+In [running titles](#running-headers-and-footers) and [bookmark labels](#pdf-bookmarks), `content(before)` and `content(after)` read just that element's prefix or suffix. They keep the original case (`a3.` in this example), collapse ordinary whitespace and trim it at both ends. An absent or suppressed side gives an empty string. Use `content()` or `content(text)` for the element's original text. Both omit generated text, including any on descendants. [`content(first-letter)`](#first-letters) can take its initial from generated text.
 
 ### Text resets and inheritance
 

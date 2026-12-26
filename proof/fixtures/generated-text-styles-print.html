@@ -1,0 +1,26 @@
+<!doctype html>
+<link rel="match" href="generated-text-styles-ref.html">
+<style>
+  @page {
+    size: 320px 180px;
+    margin: 40px 20px;
+    @top-center { content: string(code); }
+  }
+  h2 { font: 20px/28px Courier; string-set: code content(before); }
+  h2::before {
+    content: attr(data-code) ". ";
+    color: navy;
+    background-color: #cef;
+    font-weight: bold;
+    text-transform: uppercase;
+  }
+  data::after {
+    content: attr(data-unit);
+    font: italic 14px/16px Helvetica;
+    vertical-align: super;
+    color: green;
+    text-decoration: underline;
+  }
+</style>
+<h2 data-code="a3">Returns</h2>
+<p>Box volume: <data value="120" data-unit="3">120 cm</data>.</p>

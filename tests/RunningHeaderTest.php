@@ -91,6 +91,20 @@ final class RunningHeaderTest extends TestCase
         self::assertSame([['Three Orders More/N:Three Orders:End here/N:Three:No.']], $this->margins(Pdf::html($html)));
     }
 
+    public function testGeneratedStylesAffectTheFirstLineAndPreserveTheSourceCaseOfRunningTitles(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page { @top-center { content:string(t) } }
+              span::before {content:"\a code "; text-transform:uppercase; white-space:pre-wrap}
+              span::after {content:" end"; text-transform:uppercase}
+              span {string-set:t "[" content(first-letter) "]" content(before) "/" content() "/" content(after)}
+            </style>
+            <p>Item <span>Three</span></p>
+            HTML;
+        self::assertSame([['[]code/Three/end']], $this->margins(Pdf::html($html)));
+    }
+
     public function testUnprintedElementsHaveNoGeneratedText(): void
     {
         $html = <<<'HTML'

@@ -97,12 +97,12 @@ final readonly class GeneratedText
         return $argument === '' ? TextSource::Text : TextSource::from(strtolower($argument));
     }
 
-    public function expand(Element $element): string
+    public function expand(Element $element): ?string
     {
         $attributes = [];
         $parts = $this->bind($element, $attributes, false, [], raw: true);
         if ($parts === null) {
-            return '';
+            return null;
         }
 
         $text = '';

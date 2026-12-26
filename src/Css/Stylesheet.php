@@ -6,6 +6,7 @@ namespace PocketArc\Galley\Css;
 
 use Dom\Element;
 use Dom\HTMLDocument;
+use Dom\Text;
 use InvalidArgumentException;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\ElementStrings;
@@ -624,10 +625,24 @@ final class Stylesheet
                 if ($content === null || ($rules['display'][1] ?? null) === 'none') {
                     continue;
                 }
+                // An empty string still generates a box that can affect line height.
+                // If the attribute is missing and typed attr() has no fallback, Galley omits the box.
                 $text = $content->expand($element);
-                if ($text !== '') {
-                    $sides[$side] = $text;
+                if ($text === null) {
+                    continue;
                 }
+                unset($rules['content'], $rules['display']);
+                if ($rules === []) {
+                    if ($text !== '') {
+                        $sides[$side] = $text;
+                    }
+                    continue;
+                }
+                // CSS selectors for document elements must never match the generated span.
+                $span = $this->document->createElement('span');
+                $span->textContent = $text;
+                $this->styles[$span] = $rules;
+                $sides[$side] = $span;
             }
             if ($sides !== []) {
                 $this->generated[$element] = $sides;
@@ -647,16 +662,27 @@ final class Stylesheet
 
     private function withGeneratedText(HTMLDocument|Element $parent, array $sides): iterable
     {
-        // Generated text must not affect which elements match selectors such as :empty.
         if (isset($sides['before'])) {
-            yield $this->document->createTextNode($sides['before']);
+            yield $this->generatedNode($sides['before']);
         }
         foreach ($parent->childNodes as $child) {
             yield $child;
         }
         if (isset($sides['after'])) {
-            yield $this->document->createTextNode($sides['after']);
+            yield $this->generatedNode($sides['after']);
         }
+    }
+
+    private function generatedNode(string|Element $side): Text|Element
+    {
+        return is_string($side) ? $this->document->createTextNode($side) : $side;
+    }
+
+    private function generatedLabels(Element $element): array
+    {
+        return array_map(static fn (string|Element $side) => MarginContent::normalize(
+            is_string($side) ? $side : $side->textContent,
+        ), $this->generated[$element] ?? []);
     }
 
     public function pageName(Element $element): ?string
@@ -770,10 +796,10 @@ final class Stylesheet
             } elseif ($name === 'line-height') {
                 $value = $font->lineHeightPx;
             } elseif ($name === 'string-set') {
-                $generated ??= array_map(MarginContent::normalize(...), $this->generated[$element] ?? []);
+                $generated ??= $this->generatedLabels($element);
                 $value = GeneratedText::resolveAssignments($value, $element, $generated);
             } elseif ($value instanceof GeneratedText) {
-                $generated ??= array_map(MarginContent::normalize(...), $this->generated[$element] ?? []);
+                $generated ??= $this->generatedLabels($element);
                 $value = $value->resolve($element, $generated) ?? [TextSource::Text];
             } elseif ($name === 'vertical-align' && is_array($value)) {
                 $value = $value[1] * $font->pixels($value[0], $this->rootFont, $font->lineHeightPx, $paper);
@@ -909,7 +935,10 @@ final class Stylesheet
                         }
                         continue;
                     }
-                    $generated ??= Declarations::pseudo($blocks, $strings);
+                    if ($generated === null) {
+                        $generated = Declarations::parse($blocks, strings: $strings, pseudo: true);
+                        self::validate($generated, null);
+                    }
                     foreach ($selector->elements($this->document) as $element) {
                         $tag = $element->localName;
                         if ($tag !== 'body' && !Markup::isContentBlock($tag) && !Markup::isInlineText($tag)) {
@@ -1004,16 +1033,13 @@ final class Stylesheet
         }
     }
 
-    private function apply(
-        Element $element,
-        array $declarations,
-        array $specificity,
-        MediaMatch $media = MediaMatch::AnySize,
-    ): void {
-        $tag = $element->localName;
+    private static function validate(array $declarations, ?Element $element): void
+    {
+        $tag = $element->localName ?? 'span';
         $display = Markup::defaultDisplay($tag);
         foreach ($declarations as [$property, $value]) {
             $supported = match ($property) {
+                'content' => $element === null,
                 'display' => $display !== null && ($value === 'none' || $value === $display),
                 'writing-mode', 'direction', 'white-space-collapse', 'text-wrap-mode',
                 'overflow-wrap', 'word-break', 'text-transform', 'tab-size', 'color' => $display !== null,
@@ -1022,8 +1048,8 @@ final class Stylesheet
                 'vertical-align' => Markup::isInlineText($tag),
                 'background-color', 'background-clip' => ($display === 'block' && $tag !== 'html') || Markup::isInlineText($tag),
                 'bookmark-level', 'bookmark-label', 'bookmark-state' => TextRole::tryFrom($tag) !== null,
-                'string-set' => ($display === 'block' && $tag !== 'html') || Markup::isInlineText($tag)
-                    || (($tag === 'title' || $tag === 'meta') && $element->parentElement?->localName === 'head'),
+                'string-set' => $element !== null && (($display === 'block' && $tag !== 'html') || Markup::isInlineText($tag)
+                    || (($tag === 'title' || $tag === 'meta') && $element->parentElement?->localName === 'head')),
                 'font-family', 'font-weight', 'font-style', 'font-size', 'line-height' => $display === 'block' || Markup::isInlineText($tag),
                 'page', 'text-align-all', 'text-align-last', 'text-justify', 'text-indent',
                 'letter-spacing', 'word-spacing', 'line-break' => $display === 'block',
@@ -1031,10 +1057,21 @@ final class Stylesheet
                 default => $display === 'block' && $tag !== 'html',
             };
             if (!$supported) {
+                if ($element === null) {
+                    throw new InvalidArgumentException("Galley does not support {$property} on ::before or ::after.");
+                }
                 throw new InvalidArgumentException("Unsupported CSS property on <{$tag}>: {$property}.");
             }
         }
+    }
 
+    private function apply(
+        Element $element,
+        array $declarations,
+        array $specificity,
+        MediaMatch $media = MediaMatch::AnySize,
+    ): void {
+        self::validate($declarations, $element);
         if ($media === MediaMatch::None) {
             return;
         }
