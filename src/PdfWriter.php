@@ -7,6 +7,7 @@ namespace PocketArc\Galley;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Layout\BorderSide;
 use PocketArc\Galley\Layout\MarginLayout;
 use PocketArc\Galley\Layout\Rectangle;
 use PocketArc\Galley\Layout\TextLine;
@@ -85,12 +86,12 @@ final class PdfWriter
                     $paper->widthInsideMarginsPx, $paper->heightInsideMarginsPx), $paper);
             }
             if ($paper->hasBorder()) {
-                $stream .= self::drawPageBorder($paper, $flow->pageBorderColorFor($pageName, $pageIndex));
+                $stream .= self::drawPageBorder($paper, $flow->pageBorderColorsFor($pageName, $pageIndex));
             }
             $paragraphs = [];
             foreach ($page as $item) {
-                if ($item instanceof Rectangle) {
-                    $stream .= self::drawRectangle($item, $paper);
+                if ($item instanceof Rectangle || $item instanceof BorderSide) {
+                    $stream .= self::drawShape($item, $paper);
                 } else {
                     $paragraphs[$item->paragraph][] = $item;
                 }
@@ -350,8 +351,42 @@ final class PdfWriter
         );
     }
 
-    private static function drawPageBorder(Paper $paper, string $color): string
+    private static function drawShape(Rectangle|BorderSide $shape, Paper $paper): string
     {
+        if ($shape instanceof Rectangle) {
+            return self::drawRectangle($shape, $paper);
+        }
+
+        $outer = $shape->outerX * self::POINTS_PER_PX;
+        $inner = $shape->innerX * self::POINTS_PER_PX;
+
+        return sprintf(
+            "/Artifact BMC\nq\n%s%.2F %.2F m %.2F %.2F l %.2F %.2F l %.2F %.2F l h W n\n"
+            ."%.2F %.2F %.2F %.2F re f\nQ\nEMC\n",
+            self::fillColor($shape->color),
+            $outer, ($paper->heightPx - $shape->outerTop) * self::POINTS_PER_PX,
+            $inner, ($paper->heightPx - $shape->innerTop) * self::POINTS_PER_PX,
+            $inner, ($paper->heightPx - $shape->innerBottom) * self::POINTS_PER_PX,
+            $outer, ($paper->heightPx - $shape->outerBottom) * self::POINTS_PER_PX,
+            min($outer, $inner), ($paper->heightPx - $shape->outerBottom) * self::POINTS_PER_PX,
+            abs($outer - $inner), ($shape->outerBottom - $shape->outerTop) * self::POINTS_PER_PX,
+        );
+    }
+
+    private static function drawPageBorder(Paper $paper, array $colors): string
+    {
+        $widths = [$paper->borderTopPx, $paper->borderRightPx, $paper->borderBottomPx, $paper->borderLeftPx];
+        $visible = array_intersect_key($colors, array_filter($widths));
+        if (count(array_unique($visible)) > 1) {
+            $stream = '';
+            foreach (BorderSide::shapes($colors, $widths, $paper->marginLeftPx, $paper->marginTopPx,
+                $paper->widthInsideMarginsPx, $paper->heightInsideMarginsPx) as $shape) {
+                $stream .= self::drawShape($shape, $paper);
+            }
+
+            return $stream;
+        }
+        $color = $visible[array_key_first($visible)];
         $left = $paper->marginLeftPx;
         $bottom = $paper->marginBottomPx;
         $right = $paper->widthPx - $paper->marginRightPx;

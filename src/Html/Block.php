@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Html;
 
 use PocketArc\Galley\Css\Color;
+use PocketArc\Galley\Css\Declarations;
 use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Css\PageBreak;
 use PocketArc\Galley\Css\TextAlignment;
@@ -21,7 +22,7 @@ final readonly class Block
     public int $borderRight;
     public int $borderBottom;
     public int $borderLeft;
-    public ?string $borderColor;
+    public array $borderColors;
     public bool $paints;
     public string $color;
     public ?string $background;
@@ -56,7 +57,8 @@ final readonly class Block
         $this->borderLeft = $style['border-left-width'] ?? 0;
         $this->topInset = $this->borderTop + ($style['padding-top'] ?? 0);
         $this->bottomInset = $this->borderBottom + ($style['padding-bottom'] ?? 0);
-        $this->borderColor = $style['border-color'] ?? null;
+        $this->borderColors = isset($style['border-top-color'])
+            ? array_map(static fn (string $name) => $style[$name], Declarations::BORDER_COLORS) : [];
         $this->color = $style['color'] ?? Color::BLACK;
         $this->background = $style['background-color'] ?? null;
         $this->clipToContent = ($style['background-clip'] ?? null) === 'content-box';

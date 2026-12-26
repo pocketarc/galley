@@ -194,7 +194,7 @@ To draw a line under a paragraph, use `<p style="border: solid navy; border-widt
 
 Use `border-style: solid none` to draw only the top and bottom borders. To hide just the left border, set `border-left-style: none`. Borders with a style of `none` or `hidden` take up no space. You can also set these styles in `@page`.
 
-By default, solid borders are `3px` wide and match the text color. All four sides share one border color. Use `border-color` to change it without changing the border widths or styles.
+By default, solid borders are `3px` wide and match the text color. With `border-color: navy teal`, the top and bottom borders are navy and the left and right borders are teal. Use `border-left-color: red` to change only the color of the left border. You can also set border colors in `@page`.
 
 Use `padding` to set the space inside a block. In `<p style="padding: 7px 12px 11px">Order 17</p>`, Galley leaves 7 pixels above the text, 12 pixels on each side and 11 pixels below it. When a paragraph spans pages, Galley applies top padding only above the first line and bottom padding only below the last. Vertical padding takes up space even if the block is empty.
 
@@ -210,7 +210,7 @@ To center a block, set `margin: 0 auto`. Galley divides the remaining space equa
 
 Galley supports only horizontal, left-to-right layout. To declare this layout explicitly, set `writing-mode: horizontal-tb` and `direction: ltr`.
 
-You can use logical properties to set sizes, margins, padding, border widths and border styles on `body` and its block descendants.
+Use logical properties to set sizes, margins and padding on `body` and its block descendants. You can also set the width, style and color of each border.
 
 | Logical size property | Physical equivalent |
 | --- | --- |
@@ -407,7 +407,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 178 visual comparisons.
+For 100 of its 179 visual comparisons, Proof uses unmodified test and reference files from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

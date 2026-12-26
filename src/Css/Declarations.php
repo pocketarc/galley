@@ -15,6 +15,9 @@ final class Declarations
     public const array BORDER_STYLES = [
         'border-top-style', 'border-right-style', 'border-bottom-style', 'border-left-style',
     ];
+    public const array BORDER_COLORS = [
+        'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color',
+    ];
     private const array LINE_STYLES = ['solid', 'none', 'hidden'];
     public const int MEDIUM_LINE_WIDTH_PX = 3;
     public const array FONT_LONGHANDS = [
@@ -574,22 +577,21 @@ final class Declarations
         return ($width || $name === 'height' || $name === 'min-height') && $length !== null ? [$name => $length] : [];
     }
 
-    private static function sideLengths(string $name, string $value, bool $viewport = false): array
+    private static function sideLengths(string $name, string $value): array
     {
         $values = preg_split('/\s+/', $value, 5);
         if (count($values) > 4) {
             return [];
         }
-        $border = $name === 'border-width';
         $lengths = [];
         foreach ($values as $side) {
-            $length = $border ? self::lineWidth($side, $viewport) : Length::parse($side, percentage: true);
+            $length = Length::parse($side, percentage: true);
             if ($length === null) {
                 return [];
             }
             $lengths[] = $length;
         }
-        $sides = $border ? self::BORDER_WIDTHS : [$name.'-top', $name.'-right', $name.'-bottom', $name.'-left'];
+        $sides = [$name.'-top', $name.'-right', $name.'-bottom', $name.'-left'];
 
         return array_combine($sides, self::expandSides($lengths));
     }
@@ -648,39 +650,33 @@ final class Declarations
 
     private static function borderOrOutline(string $name, string $value, bool $viewport): array
     {
-        if ($viewport && preg_match('/\Aborder-((?:inline|block)(?:-start|-end)?)-(width|style)\z/', $name, $parts)) {
+        if (preg_match('/\Aborder(?:-([a-z-]+))?-(width|style|color)\z/', $name, $parts)) {
+            $side = $parts[1] === '' ? null : $parts[1];
+            if (!$viewport && $side !== null && !in_array($side, ['top', 'right', 'bottom', 'left'], true)) {
+                return [];
+            }
+            $property = $parts[2];
             $declarations = [];
-            foreach (self::edgeValues($parts[1], $value) as $edge => $token) {
-                $parsed = $parts[2] === 'width' ? self::lineWidth($token, $viewport)
-                    : (in_array($token, self::LINE_STYLES, true) ? $token : null);
+            foreach (self::edgeValues($side, $value, $property === 'color') as $edge => $token) {
+                $parsed = match ($property) {
+                    'width' => self::lineWidth($token, $viewport),
+                    'style' => in_array($token, self::LINE_STYLES, true) ? $token : null,
+                    'color' => Color::parse($token),
+                };
                 if ($parsed === null) {
                     return [];
                 }
-                $declarations['border-'.$edge.'-'.$parts[2]] = $parsed;
+                $declarations['border-'.$edge.'-'.$property] = $parsed;
             }
 
             return $declarations;
         }
-        if ($name === 'border-width') {
-            return self::sideLengths($name, $value, $viewport);
-        }
-        if ($name === 'border-style') {
-            $styles = preg_split('/\s+/', $value, 5);
-            if (count($styles) > 4 || array_diff($styles, self::LINE_STYLES) !== []) {
-                return [];
-            }
-
-            return array_combine(self::BORDER_STYLES, self::expandSides($styles));
-        }
-        if (in_array($name, self::BORDER_STYLES, true)) {
-            return in_array($value, self::LINE_STYLES, true) ? [$name => $value] : [];
-        }
         if ($name !== 'border' && $name !== 'outline') {
             $parsed = match ($name) {
                 'outline-style' => in_array($value, ['solid', 'none'], true) ? $value : null,
-                'border-color', 'outline-color' => Color::parse($value),
+                'outline-color' => Color::parse($value),
                 'outline-width' => self::lineWidth($value, $viewport),
-                default => in_array($name, self::BORDER_WIDTHS, true) ? self::lineWidth($value, $viewport) : null,
+                default => null,
             };
 
             return $parsed === null ? [] : [$name => $parsed];
@@ -706,10 +702,11 @@ final class Declarations
 
         $widths = $name === 'border' ? self::BORDER_WIDTHS : ['outline-width'];
         $styles = $name === 'border' ? self::BORDER_STYLES : ['outline-style'];
+        $colors = $name === 'border' ? self::BORDER_COLORS : ['outline-color'];
 
         return array_fill_keys($widths, $width ?? self::lineWidth('medium', $viewport))
             + array_fill_keys($styles, $style ?? 'none')
-            + [$name.'-color' => $color ?? Color::CURRENT];
+            + array_fill_keys($colors, $color ?? Color::CURRENT);
     }
 
     private static function alignment(string $name, string $value): array
@@ -735,7 +732,7 @@ final class Declarations
         return $name === 'text-align' ? ['text-align-all' => $align, 'text-align-last' => TextAlign::Auto] : [$name => $align];
     }
 
-    private static function edgeValues(?string $side, string $value): array
+    private static function edgeValues(?string $side, string $value, bool $colors = false): array
     {
         $edges = match ($side) {
             null => ['top', 'right', 'bottom', 'left'],
@@ -747,8 +744,11 @@ final class Declarations
             'bottom', 'block-end' => ['bottom'],
             default => [],
         };
-        $values = preg_split('/\s+/', $value, count($edges) + 1);
-        if (count($values) > count($edges)) {
+        if ($edges === []) {
+            return [];
+        }
+        $values = $colors ? self::paintParts($value, count($edges)) : preg_split('/\s+/', $value, count($edges) + 1);
+        if (!$values || count($values) > count($edges)) {
             return [];
         }
 

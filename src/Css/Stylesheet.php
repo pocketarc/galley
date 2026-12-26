@@ -111,11 +111,14 @@ final class Stylesheet
         return $background === Color::CURRENT ? $this->pageColor($rules) : $background;
     }
 
-    public function pageBorderColorFor(string $name, int $index): string
+    public function pageBorderColorsFor(string $name, int $index): array
     {
         [, , $rules] = $this->pageStyle($name, $index);
 
-        return Color::resolve($rules['border-color'][1] ?? null, $this->pageColor($rules));
+        $current = $this->pageColor($rules);
+
+        return array_map(static fn (string $name) => Color::resolve($rules[$name][1] ?? null, $current),
+            Declarations::BORDER_COLORS);
     }
 
     public function pageOutlineFor(string $name, int $index): ?array
@@ -540,7 +543,9 @@ final class Stylesheet
             $properties['background-color'] = $properties['color'];
         }
         if ($solid) {
-            $properties['border-color'] = Color::resolve($properties['border-color'] ?? null, $properties['color']);
+            foreach (Declarations::BORDER_COLORS as $name) {
+                $properties[$name] = Color::resolve($properties[$name] ?? null, $properties['color']);
+            }
         }
 
         return $properties;
