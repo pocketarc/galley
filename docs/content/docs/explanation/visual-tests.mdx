@@ -112,6 +112,8 @@ sources:
   - proof/fixtures/margin-box-margins-ref.html
   - proof/fixtures/margin-box-padding-print.html
   - proof/fixtures/margin-box-padding-ref.html
+  - proof/fixtures/margin-box-size-limits-print.html
+  - proof/fixtures/margin-box-size-limits-ref.html
   - proof/fixtures/margin-positions-print.html
   - proof/fixtures/margin-positions-ref.html
   - proof/fixtures/nonbreaking-space-print.html
@@ -631,6 +633,7 @@ sources:
   - tests/MarginBoxDimensionTest.php
   - tests/MarginBoxMarginTest.php
   - tests/MarginBoxPaddingTest.php
+  - tests/MarginBoxSizeLimitTest.php
   - tests/MarginBoxTest.php
   - tests/MediaConditionTest.php
   - tests/MediaFeatureTest.php
@@ -1102,7 +1105,7 @@ The first paragraph has a fixed height of 35 pixels. The second has a minimum he
 
 The reference uses the default `content-box` and sets the content widths to 120 and 270 pixels. It also sets the content heights to 25 and 45 pixels. A mistake in how Galley subtracts the borders or padding in the test would change the result even if the text still fit on one line.
 
-Separately, `BoxSizingTest.php` checks the text positions, borders and yellow background. It also takes two valid keywords and seven invalid values from the [Web Platform Tests for CSS sizing](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-sizing/parsing) and passes them to Galley's CSS parser.
+Separately, `BoxSizingTest.php` checks the text positions, borders and yellow background. It also takes two valid keywords and seven invalid values from the [Web Platform Tests for CSS sizing](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-sizing/parsing) and checks how Galley parses them on ordinary elements and in page margin boxes.
 
 ## Why the cover fits seven letters
 
@@ -1316,6 +1319,12 @@ In `margin-box-dimensions-print.html`, the [centered title](/reference/html/#mar
 
 At the bottom right, the page number sits in a yellow box three Courier digits wide and one line high. The reference leaves 36 pixels between fixed left and right margins. `MarginBoxDimensionTest.php` checks the title, body text and footer on both sheets.
 
+## How a maximum and a minimum change the page labels
+
+In `margin-box-size-limits-print.html`, the header would fill the 200-pixel row. A [maximum width](/reference/html/#margin-box-size-limits) of 60% brings it down to 120 pixels. The reference leaves 40 pixels of space on each side. If Galley added the padding and border outside the limit, the header would extend another 10 pixels on each side.
+
+The footer starts one Courier digit wide. Its minimum expands it to four digits, or 48 pixels. A maximum height of one line reduces its height from 50 to 24 pixels. The reference uses a paragraph with fixed margins. `MarginBoxSizeLimitTest.php` checks the colored rectangles and the text on both sheets.
+
 ## Why the header has a 12-pixel gap
 
 In `margin-box-margins-print.html`, the navy box needs 24 pixels for padding and 6 for its right margin. The yellow box needs 48 pixels for `Code` and 6 on each side. The two boxes divide the 180-pixel row into 60 and 120 pixels. The [margins](/reference/html/#spacing-between-margin-boxes) stay clear, so the navy ends 6 pixels before the division and the yellow starts 6 pixels after it.
@@ -1344,7 +1353,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 202 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 203 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Eleven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other six check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors), [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

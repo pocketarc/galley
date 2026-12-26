@@ -11,19 +11,32 @@ final readonly class MarginDimension
     private int $required;
     private ?int $borderBoxPx;
     private ?int $outerPx;
+    private ?int $minimumOuterPx;
+    private ?int $maximumOuterPx;
 
     public function __construct(
         ?int $contentPx,
-        int $measuredThousandths,
-        int $insetsPx,
+        private int $measuredThousandths,
+        private int $insetsPx,
         private ?int $beforePx,
         private ?int $afterPx,
         string $error,
+        ?int $minimumPx = null,
+        ?int $maximumPx = null,
     ) {
-        if ($contentPx !== null && $contentPx * 1000 < $measuredThousandths) {
+        if ($maximumPx !== null) {
+            $maximumPx = max($minimumPx ?? 0, $maximumPx);
+        }
+        if ($contentPx !== null) {
+            $contentPx = max($minimumPx ?? 0, min($maximumPx ?? $contentPx, $contentPx));
+        }
+        $limit = $contentPx ?? $maximumPx;
+        if ($limit !== null && $limit * 1000 < $measuredThousandths) {
             throw new InvalidArgumentException($error);
         }
         $margins = ($beforePx ?? 0) + ($afterPx ?? 0);
+        $this->minimumOuterPx = $minimumPx === null || $contentPx !== null ? null : $minimumPx + $insetsPx + $margins;
+        $this->maximumOuterPx = $maximumPx === null || $contentPx !== null ? null : $maximumPx + $insetsPx + $margins;
         $this->borderBoxPx = $contentPx === null ? null : $contentPx + $insetsPx;
         $this->outerPx = $contentPx === null ? null : $contentPx + $insetsPx + $margins;
         $this->required = ($contentPx === null ? $measuredThousandths : $contentPx * 1000) + ($insetsPx + $margins) * 1000;
@@ -34,6 +47,11 @@ final readonly class MarginDimension
         $before = $this->beforePx;
         $after = $this->afterPx;
         if ($this->borderBoxPx === null) {
+            // Margins calculated for an automatic size may no longer apply once a minimum or maximum fixes that size.
+            $outer = max($this->minimumOuterPx ?? 0, min($this->maximumOuterPx ?? $available, $available));
+            if ($outer !== $available) {
+                return $this->fixed($outer, $error)->across($origin, $available, $startsAtSheetEdge, $error);
+            }
             if ($this->required > $available * 1000) {
                 throw new InvalidArgumentException($error);
             }
@@ -57,10 +75,61 @@ final readonly class MarginDimension
 
     public static function along(array $dimensions, array $names, int $origin, int $available, string $error): array
     {
-        [$a, $b, $c] = $names;
-        $first = $dimensions[$a] ?? null;
-        $middle = $dimensions[$b] ?? null;
-        $last = $dimensions[$c] ?? null;
+        $boxes = [];
+        foreach ($names as $i => $name) {
+            if (isset($dimensions[$name])) {
+                $boxes[$i] = $dimensions[$name];
+            }
+        }
+        if ($boxes === []) {
+            return [];
+        }
+        do {
+            // Each minimum can leave an adjacent box too little room to reach its maximum, so the maximums need recalculating.
+            $sizes = self::applyMaximums($boxes, $available, $error);
+            $changed = false;
+            foreach ($boxes as $i => $box) {
+                if ($box->minimumOuterPx !== null && $sizes[$i] < $box->minimumOuterPx) {
+                    $boxes[$i] = $box->fixed($box->minimumOuterPx, $error);
+                    $changed = true;
+                }
+            }
+        } while ($changed);
+
+        $offsets = [0, ($available - $sizes[1]) / 2, $available - $sizes[2]];
+        $bounds = [];
+        foreach ($boxes as $i => $box) {
+            $bounds[$names[$i]] = $box->bounds($origin + $offsets[$i], $sizes[$i]);
+        }
+
+        return $bounds;
+    }
+
+    private static function applyMaximums(array $boxes, int $available, string $error): array
+    {
+        do {
+            $sizes = self::sizes($boxes[0] ?? null, $boxes[1] ?? null, $boxes[2] ?? null, $available, $error);
+            $changed = false;
+            foreach ($boxes as $i => $box) {
+                if ($box->maximumOuterPx !== null && $sizes[$i] > $box->maximumOuterPx) {
+                    $boxes[$i] = $box->fixed($box->maximumOuterPx, $error);
+                    $changed = true;
+                }
+            }
+        } while ($changed);
+
+        return $sizes;
+    }
+
+    private function fixed(int $outer, string $error): self
+    {
+        $content = $outer - $this->insetsPx - ($this->beforePx ?? 0) - ($this->afterPx ?? 0);
+
+        return new self($content, $this->measuredThousandths, $this->insetsPx, $this->beforePx, $this->afterPx, $error);
+    }
+
+    private static function sizes(?self $first, ?self $middle, ?self $last, int $available, string $error): array
+    {
         $left = $first->required ?? 0;
         $right = $last->required ?? 0;
         // An empty label still requires a centered middle box.
@@ -86,18 +155,7 @@ final readonly class MarginDimension
             $end = $last->outerPx ?? ($available - $center) / 2;
         }
 
-        $bounds = [];
-        if ($first !== null) {
-            $bounds[$a] = $first->bounds($origin, $start);
-        }
-        if ($middle !== null) {
-            $bounds[$b] = $middle->bounds($origin + ($available - $center) / 2, $center);
-        }
-        if ($last !== null) {
-            $bounds[$c] = $last->bounds($origin + $available - $end, $end);
-        }
-
-        return $bounds;
+        return [$start, $center, $end];
     }
 
     private function share(?self $side, int $available): int|float

@@ -362,8 +362,9 @@ final class Stylesheet
                 'color' => $color,
                 'background-color' => $background === Color::CURRENT ? $color : $background,
                 'background-clip' => $rules[$prefix.'background-clip'][1] ?? 'border-box',
+                'box-sizing' => $rules[$prefix.'box-sizing'][1] ?? 'content-box',
             ];
-            foreach (['width', 'height'] as $property) {
+            foreach (['width', 'height', 'min-width', 'max-width', 'min-height', 'max-height'] as $property) {
                 $boxes[$box][$property] = $this->boxLength($boxFont, $rules[$prefix.$property][1] ?? null);
             }
             foreach (['top', 'right', 'bottom', 'left'] as $i => $side) {

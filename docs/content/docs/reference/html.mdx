@@ -130,6 +130,7 @@ sources:
   - tests/MarginBoxDimensionTest.php
   - tests/MarginBoxMarginTest.php
   - tests/MarginBoxPaddingTest.php
+  - tests/MarginBoxSizeLimitTest.php
   - tests/MarginBoxTest.php
   - tests/MediaConditionTest.php
   - tests/MediaFeatureTest.php
@@ -1704,7 +1705,10 @@ Each box accepts only the properties in this table. You can use `initial`, `inhe
 | [`font-weight`](/reference/html/#font-weight) | A number from 1 to 1000, `normal`, `bold`, `bolder` or `lighter` | Page weight |
 | [`letter-spacing`](/reference/html/#letter-and-word-spacing) | `normal` or one signed length | Inherited from the page |
 | [`line-height`](/reference/html/#font-size-and-line-height-in-page-margins) | `normal`, positive number, length or percentage | Inherited from the page |
-| [`width`, `height`](/reference/html/#margin-box-dimensions) | One nonnegative length, a percentage or `auto` for the content area | `auto` |
+| [`box-sizing`](/reference/html/#margin-box-size-limits) | `content-box` or `border-box` | `content-box` |
+| [`width`, `height`](/reference/html/#margin-box-dimensions) | One nonnegative length, a percentage or `auto` | `auto` |
+| [`min-width`, `min-height`](/reference/html/#margin-box-size-limits) | One nonnegative length, a percentage or `auto` | `auto` |
+| [`max-width`, `max-height`](/reference/html/#margin-box-size-limits) | One nonnegative length, a percentage or `none` | `none` |
 | [`margin`](/reference/html/#spacing-between-margin-boxes) | One to four lengths, percentages or `auto`, or one value per physical side with `margin-top`, `margin-right`, `margin-bottom` and `margin-left` | `0` on every side |
 | [`padding`](/reference/html/#margin-box-padding) | One to four lengths or percentages, or one value per physical side with `padding-top`, `padding-right`, `padding-bottom` and `padding-left` | `0` on every side |
 | [`text-align`](/reference/html/#text-alignment) | `left`, `start`, `center`, `right` or `end` within the padded area | See the table above |
@@ -1726,7 +1730,7 @@ Galley omits the box if no `content` declaration applies or the winning value is
 
 ### Margin box dimensions
 
-Set `width` and `height` to size the content area. Galley adds padding and borders on the outside. Each dimension accepts `auto`, a nonnegative length or a percentage. Font units use the box's own font. Percentages use the same [dimensions as padding](/reference/html/#margin-box-padding) on the current sheet. Galley rejects viewport units, fractional pixel lengths and sizing keywords such as `fit-content`.
+By default, `width` and `height` set the size of the content area. Galley adds padding and borders on the outside. Use [`box-sizing: border-box`](/reference/html/#margin-box-size-limits) to include both in the dimensions. Each dimension accepts `auto`, a nonnegative length or a percentage. Font units use the box's own font. Percentages use the same [dimensions as padding](/reference/html/#margin-box-padding) on the current sheet. Galley rejects viewport units, fractional pixel lengths and sizing keywords such as `fit-content`.
 
 ```css
 @page {
@@ -1756,6 +1760,32 @@ Across a row, `height: auto` fills the row after subtracting margins, borders an
 | Neither `auto` | Galley keeps the margin on the side facing the page area and adjusts the one nearest the sheet edge. |
 
 The box must fit the available space. Text must fit the content area on one line. For a horizontal rule without text, use `content: ""; height: 0; border-bottom: 1px solid` in a header.
+
+### Margin box size limits
+
+Use `min-width`, `max-width`, `min-height` and `max-height` to limit the size of a page label. They accept the same lengths and percentages as [width and height](/reference/html/#margin-box-dimensions). Set a minimum to `auto` or a maximum to `none` to remove that limit. When the minimum exceeds the maximum, the minimum wins.
+
+```css
+@page {
+  size: 240px 160px;
+  margin: 50px 20px;
+  @top-center {
+    content: "Orders";
+    box-sizing: border-box;
+    max-width: 60%;
+    max-height: 28px;
+    margin: auto;
+    padding: 0 8px;
+    border: 2px solid navy;
+  }
+}
+```
+
+The row is 200 pixels wide. The 60% limit gives the header 120 pixels including its padding and border. That leaves 100 pixels for the text. The height limit leaves 24 pixels for one line. With the default `content-box`, the same limits would allow 120 by 28 pixels for the text alone.
+
+Each box has its own `box-sizing`. Margins sit outside either box. With `border-box`, padding and borders keep their full sizes even if they exceed the specified dimensions. The content area can shrink to zero for an empty label. Galley throws `InvalidArgumentException` if the text or the box no longer fits.
+
+When a box reaches a limit, Galley [divides the space](/reference/html/#alignment-and-overflow) again. For example, two equal labels would each get 100 pixels in a 200-pixel row. If the left label has a maximum width of 70 pixels, the right label gets the other 130. If the right label also has a minimum width of 150 pixels, the left gets 50. This example assumes no margins, padding or borders.
 
 ### Spacing between margin boxes
 

@@ -223,7 +223,7 @@ final class Declarations
 
     private static function pageDimension(string $name, string $value, bool $allowZero = false): array
     {
-        if ($value === 'auto') {
+        if ($value === (str_starts_with($name, 'max-') ? 'none' : 'auto')) {
             return [$name => null];
         }
         $length = Length::parse($value, percentage: true);
@@ -275,7 +275,9 @@ final class Declarations
                 $properties = self::borderOrOutline($name, strtolower($value), viewport: false);
             } elseif (preg_match('/\A(margin|padding)(?:-(.+))?\z/', $name, $parts)) {
                 $properties = self::spacing($parts[1], $parts[2] ?? null, strtolower($value), marginBox: true);
-            } elseif ($name === 'width' || $name === 'height') {
+            } elseif ($name === 'box-sizing') {
+                $properties = self::element($name, strtolower($value));
+            } elseif (preg_match('/\A(?:(?:min|max)-)?(?:width|height)\z/', $name)) {
                 $properties = self::pageDimension($name, strtolower($value), allowZero: true);
             } elseif ($name === 'content') {
                 $properties = [$name => MarginContent::parse($value, $strings)];
