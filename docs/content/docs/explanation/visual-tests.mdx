@@ -104,6 +104,8 @@ sources:
   - proof/fixtures/logical-box-ref.html
   - proof/fixtures/logical-selectors-print.html
   - proof/fixtures/logical-selectors-ref.html
+  - proof/fixtures/margin-box-borders-print.html
+  - proof/fixtures/margin-box-borders-ref.html
   - proof/fixtures/margin-box-padding-print.html
   - proof/fixtures/margin-box-padding-ref.html
   - proof/fixtures/margin-positions-print.html
@@ -614,6 +616,7 @@ sources:
   - tests/LogicalSelectorTest.php
   - tests/LogicalSelectorWptTest.php
   - tests/MarginBackgroundTest.php
+  - tests/MarginBoxBorderTest.php
   - tests/MarginBoxPaddingTest.php
   - tests/MarginBoxTest.php
   - tests/MediaConditionTest.php
@@ -1288,6 +1291,12 @@ The sheet has room for exactly three lines. Hiding a `<br>` keeps `2 books` toge
 
 `DisplayTest.php` also checks the three paragraph tags and the text in the PDF. It reads 163 [CSS Display cases from WPT](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-display/parsing) separately. The parser accepts eight values and rejects 55 invalid values and 100 valid ones outside Galley's supported set.
 
+## Why the gap between the lines is pale blue
+
+The header in `margin-box-borders-print.html` has a 6-pixel [double border](/reference/html/#margin-box-borders) below the title. The pale blue background extends behind both navy lines. The reference stacks three 2-pixel blocks under an ordinary paragraph. The middle block is pale blue, so a white gap would fail the comparison.
+
+The footer uses `background-clip: padding-box`. Its peach background stops above the transparent bottom border, leaving the last six pixels of the sheet white. The reference leaves that space empty. `MarginBoxBorderTest.php` checks both sheets and the positions of the body text, header and page number.
+
 ## Why an empty box takes a third of the header
 
 In `margin-box-padding-print.html`, the left header has no text. Its [padding](/reference/html/#margin-box-padding) is one Courier digit on each side, or 24 pixels in total. The right header needs 36 pixels for `ABC` and 12 for padding. The two boxes split 180 pixels in the ratio of 24 to 48. The reference uses a 60-pixel navy border on a yellow paragraph to mark the same division.
@@ -1310,7 +1319,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 199 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 200 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Eleven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other six check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors), [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

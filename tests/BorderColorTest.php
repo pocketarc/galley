@@ -153,7 +153,7 @@ final class BorderColorTest extends PaginationTestCase
 
     #[TestWith(['@page {border-top-color:red blue}'])]
     #[TestWith(['@page {border-inline-color:red}'])]
-    #[TestWith(['@page {@top-left {border-right-color:red}}'])]
+    #[TestWith(['@page {@top-left {border-right-color:red blue}}'])]
     #[TestWith(['p {border-color:#fff garbage}'])]
     #[TestWith(['p {border-color:blue rgba(0 0 0 / .5)}'])]
     #[TestWith(['p {border-block-color:transparent transparent transparent}'])]

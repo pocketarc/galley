@@ -124,6 +124,7 @@ sources:
   - tests/LogicalSelectorTest.php
   - tests/LogicalSelectorWptTest.php
   - tests/MarginBackgroundTest.php
+  - tests/MarginBoxBorderTest.php
   - tests/MarginBoxCssTest.php
   - tests/MarginBoxPaddingTest.php
   - tests/MarginBoxTest.php
@@ -1689,7 +1690,8 @@ Each box accepts only the properties in this table. You can use `initial`, `inhe
 | Property | Values | Default |
 | --- | --- | --- |
 | `background`, `background-color` | A [background color](/reference/html/#color) for the whole box | `transparent` |
-| `background-clip` | `border-box` and `padding-box` include the padding. `content-box` leaves it clear. | `border-box` |
+| `background-clip` | `border-box` includes the border and padding. `padding-box` excludes the border. `content-box` excludes both. | `border-box` |
+| [Physical border properties](/reference/html/#margin-box-borders) | `border`, `border-width`, `border-style`, `border-color` and their per-side forms | `medium none currentColor` |
 | `content` | One or more quoted strings or [counters](/reference/html/#page-counters) in any order, or the single keyword `none` or `normal` | No box |
 | `color` | One [color](/reference/html/#color) | The text color of `@page` |
 | [`font`](/reference/html/#font-shorthand) | Size and family, with optional style, weight and line height | Inherits each property from the page |
@@ -1733,9 +1735,27 @@ For example, on a 240-pixel sheet with 30-pixel side margins, `@top-right { cont
 
 Font units such as `em`, `ch` and `lh` use the box's own [font and line height](/reference/html/#page-fonts). The box does not inherit padding from `@page`. Changing its padding leaves the body text and page breaks in place.
 
+### Margin box borders
+
+Use a border on the bottom of a header or the top of a footer to separate it from the body. The line spans the width of the box. For a line without text, use `content: ""`. With `content: none`, the border disappears with the box.
+
+```css
+@page {
+  margin: 40px 20px;
+  @top-center { content: "Orders"; border-bottom: 6px double navy }
+  @bottom-right { content: counter(page); border-top: 1px solid }
+}
+```
+
+Margin boxes accept the [physical border properties](/reference/html/#block-borders) and the same width units as [page borders](/reference/html/#page-borders). Font units use the margin box's font. A box starts with no visible border, even on a sheet with a page border. If you specify only `border-style: solid`, Galley draws a 3-pixel border in the box's text color.
+
+Both `solid` and `double` take up the specified width, even with a transparent color. The styles `none` and `hidden` free that space. The border and [padding](/reference/html/#margin-box-padding) must fit alongside the text. The page margins and body dimensions stay the same.
+
 ### Margin box backgrounds
 
-By default, a background fills the [space allocated to the box](/reference/html/#alignment-and-overflow), including the padding. With `background-clip: content-box`, the padding stays clear. For example, the following header spans the top margin between the corners. On the first sheet the navy band is blank. On later sheets it contains the title.
+By default, a background fills the [space allocated to the box](/reference/html/#alignment-and-overflow), including the padding and border. This lets the box's color show through a transparent border or the gap in a double border. With `background-clip: padding-box`, the background stops at the inner edge of the border. With `background-clip: content-box`, the padding stays clear too.
+
+The following header spans the top margin between the corners. On the first sheet the navy band is blank. On later sheets it contains the title.
 
 ```css
 @page {
@@ -1748,7 +1768,7 @@ By default, a background fills the [space allocated to the box](/reference/html/
 
 Use `content: none` to remove the entire box. To keep the title and clear the background, set `background: none` or `background-color: transparent` and choose a text color that contrasts with the page. A box starts with a transparent background. In its background, `currentColor` uses the box's final text color.
 
-Galley paints margin boxes clockwise from the top left corner, after the page outline. Each background goes behind its own label. Changing the color leaves the box size and page breaks unchanged.
+Galley paints margin boxes clockwise from the top left corner, after the page outline. Each box's background goes behind its border and label. Changing the color leaves the box size and page breaks unchanged.
 
 ### CSS strings
 
@@ -1819,18 +1839,18 @@ In a document with printed page numbers, a sheet without `counter(page)` gets an
 
 ## Alignment and overflow
 
-Galley formats the counters and applies `text-transform` on each sheet before measuring each label in its [margin box’s font](/reference/html/#page-fonts). Each visible label needs one full [line height](/reference/html/#font-size-and-line-height-in-page-margins), or 20 pixels with the default settings. Galley adds the left and right [padding](/reference/html/#margin-box-padding) to the measured text width and the top and bottom padding to the line height. An empty label needs only its padding. Galley aligns the text within the space left after padding.
+Galley formats the counters and applies `text-transform` on each sheet before measuring each label in its [margin box’s font](/reference/html/#page-fonts). Each visible label needs one full [line height](/reference/html/#font-size-and-line-height-in-page-margins), or 20 pixels with the default settings. The outer width includes the text, [padding](/reference/html/#margin-box-padding) and [borders](/reference/html/#margin-box-borders) on the left and right. The outer height includes the line height, padding and borders above and below. An empty label needs only its padding and borders. Galley aligns the text in the remaining space.
 
 Each corner box has the width of its side margin and the height of its top or bottom margin. For example, with `margin: 24px 36px`, each corner measures 36 by 24 pixels.
 
 The top and bottom rows each span the full width between the corners. Each row has the height of its margin. On a fixed sheet, adding a page border or padding moves the body text inward and leaves the margin boxes in place.
 
-- Without a center box, the left and right boxes share the row in proportion to their padded widths. Both labels and their padding must fit.
-- With a center box, both sides get equal space. The required width is the padded center width plus twice the wider side's padded width. Galley divides the row in those proportions so the center box stays centered. Even `content: ""` in the center limits each side to at most half the row. With `content: none`, the two sides can use unequal widths.
+- Without a center box, the left and right boxes share the row in proportion to their outer widths. Both boxes must fit.
+- With a center box, both sides get equal space. The required width is the center box's outer width plus twice the larger of the two outer widths on either side. Galley divides the row in those proportions so the center box stays centered. Even `content: ""` in the center limits each side to at most half the row. With `content: none`, the two sides can use unequal widths.
 
-The boxes in each side margin share the full height between the corners. Each label and its padding must fit the width of that margin. Without a middle box, the top and bottom boxes share the height in proportion to their padded heights. With a middle box, the required height is the padded middle height plus twice the larger of the two padded end heights. The end boxes get equal shares so the middle box stays centered. An empty middle box limits each end to at most half the height.
+The boxes in each side margin share the full height between the corners. Each box must fit the width of that margin. Without a middle box, the top and bottom boxes share the height in proportion to their outer heights. With a middle box, the required height is its outer height plus twice the larger of the two end boxes' outer heights. The end boxes get equal shares so the middle box stays centered. An empty middle box limits each end to at most half the height.
 
-When every box on an edge has an empty label and zero padding, one box fills the edge by itself. Two end boxes split it in half. With a center or middle box and at least one end box, each position gets one third. An absent box leaves its share clear. A [nonbreaking space](/reference/html/#css-strings) has a width and a line height, so its box counts as a box with text.
+When every box on an edge has an empty label, zero padding and no borders, one box fills the edge by itself. Two end boxes split it in half. With a center or middle box and at least one end box, each position gets one third. An absent box leaves its share clear. A [nonbreaking space](/reference/html/#css-strings) has a width and a line height, so its box counts as a box with text.
 
 If a label would overflow on any sheet, `Pdf::html()` throws `InvalidArgumentException`. For example, a side margin that fits page number `9` may be too narrow for `10`. Labels never wrap or move body text onto another sheet.
 
@@ -2148,14 +2168,14 @@ Text defaults to black. After the [cascade](/reference/html/#css-rules), an elem
 | `color` | `@page` and individual [margin boxes](/reference/html/#margin-boxes) | One color. Sets the text color of margin labels. |
 | `background`, `background-color` | `@page` | One color. Fills the entire sheet, including the margins, behind the document and margin labels. |
 | `background`, `background-color` | [Margin boxes](/reference/html/#margin-box-backgrounds) | One color. Fills the whole box behind its label by default. |
-| `background-clip` | [Margin boxes](/reference/html/#margin-box-backgrounds) | `border-box` and `padding-box` cover the entire box. `content-box` excludes the padding. |
+| `background-clip` | [Margin boxes](/reference/html/#margin-box-backgrounds) | `border-box` covers the entire box. `padding-box` excludes the border. `content-box` excludes the padding and border. |
 | `background-clip` | `@page` | `border-box`, `padding-box` or `content-box`. The page background covers the full sheet with all three values. |
 | `outline-color`, [`outline`](/reference/html/#page-outlines) | `@page` | One color. Omitting the color in `outline` resets it to `currentColor`. |
 | `background`, `background-color` | `body` | One color. Covers the area inside the page margins, including page padding, even on a page without text. Galley draws the page border over this background. |
 | `background`, `background-color` | [Content blocks](/reference/html/#content-blocks) | One color. Fills the content and padding by default. The underlying background shows through the margins and any block without a background. |
 | [`background-clip`](/reference/html/#background-clipping) | `body`, [content blocks](/reference/html/#content-blocks) and [inline text elements](/reference/html/#inline-fonts) | `border-box`, `padding-box` or `content-box`. Only a content block with padding shows a difference. |
 | `background`, `background-color` | [Inline text elements](/reference/html/#inline-fonts) | One color. Fills the area behind each [part of the text](/reference/html/#inline-backgrounds). |
-| `border-color`, [`border`](/reference/html/#block-borders) | [`@page`](/reference/html/#page-borders), `body` and [content blocks](/reference/html/#content-blocks) | `border-color` takes one to four colors. `border` sets one color for all sides and resets it to `currentColor` if omitted. |
+| `border-color`, [`border`](/reference/html/#block-borders) | [`@page`](/reference/html/#page-borders), [margin boxes](/reference/html/#margin-box-borders), `body` and [content blocks](/reference/html/#content-blocks) | `border-color` takes one to four colors. `border` sets one color for all sides and resets it to `currentColor` if omitted. |
 | `print-color-adjust` | `html` | `exact`. Galley already prints the specified colors by default. |
 
 ```html

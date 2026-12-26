@@ -321,6 +321,8 @@ To print a white heading on a navy band between the two top corners, use `@page 
 
 To leave 8 pixels between the page number and the right edge of its margin box, use `@page { @bottom-right { content: counter(page); padding-right: 8px } }`. By default, the background covers the padding. To limit the background to the content area, set `background-clip: content-box`.
 
+To draw a navy line below a running header, use `@page { @top-center { content: "Orders"; border-bottom: 2px solid navy } }`. If `@top-center` is the only box in the top row, the line spans the space between the corner boxes. For a line without header text, set `content: ""`.
+
 Set `font-family`, `font-weight` or `font-style` in `@page` for all margin labels on a page. To change one label, override any of these properties in its margin box. In this example, Galley prints the title "Orders" in Helvetica and the page number in bold Helvetica. The body font stays the same.
 
 ```css
@@ -462,7 +464,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 199 visual comparisons.
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 200 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |

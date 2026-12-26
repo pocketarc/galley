@@ -12,7 +12,7 @@ final readonly class BorderSide
     private function __construct(public Rectangle $bounds, public array $corners) {}
 
     public static function shapes(
-        array $colors, array $widths, int|float $x, int $y, int $width, int $height, array $styles = [],
+        array $colors, array $widths, int|float $x, int|float $y, int|float $width, int|float $height, array $styles = [],
     ): Generator {
         $solid = $colors;
         foreach ($styles as $index => $style) {

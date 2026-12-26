@@ -254,7 +254,7 @@ final class BorderWidthTest extends TestCase
     #[TestWith(['html {border-color:navy}'])]
     #[TestWith(['span {border-right-width:0}'])]
     #[TestWith(['@page {border-style:dashed}'])]
-    #[TestWith(['@page {@top-left {border-width:1px}}'])]
+    #[TestWith(['@page {@top-left {border-width:1vw}}'])]
     public function testUnsupportedPropertiesAndValuesFailEvenInInactiveRules(string $css): void
     {
         $this->expectException(InvalidArgumentException::class);

@@ -148,7 +148,7 @@ final class BorderShorthandTest extends PaginationTestCase
     #[TestWith(['@page {border-block-end:1px solid}'])]
     #[TestWith(['@page {border-left:1vw solid}'])]
     #[TestWith(['@page {outline-left:solid}'])]
-    #[TestWith(['@page {@top-left {border-right:solid}}'])]
+    #[TestWith(['@page {@top-left {border-right:solid dotted}}'])]
     public function testInvalidShorthandsFailEvenInInactiveRules(string $rule): void
     {
         $this->expectException(InvalidArgumentException::class);

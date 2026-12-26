@@ -363,9 +363,16 @@ final class Stylesheet
                 'background-color' => $background === Color::CURRENT ? $color : $background,
                 'background-clip' => $rules[$prefix.'background-clip'][1] ?? 'border-box',
             ];
-            foreach (['top', 'right', 'bottom', 'left'] as $side) {
+            foreach (['top', 'right', 'bottom', 'left'] as $i => $side) {
                 $padding = $rules[$prefix.'padding-'.$side][1] ?? null;
                 $boxes[$box]['padding'][] = $padding?->isPercentage() ? $padding : ($this->pixels($boxFont, $padding) ?? 0);
+                $style = $rules[$prefix.Declarations::BORDER_STYLES[$i]][1] ?? 'none';
+                $boxes[$box]['border-style'][] = $style;
+                $boxes[$box]['border-color'][] = Color::resolve($rules[$prefix.Declarations::BORDER_COLORS[$i]][1] ?? null, $color);
+                $boxes[$box]['border-width'][] = self::reservesBorderWidth($style)
+                    ? ($this->pixels($boxFont, $rules[$prefix.Declarations::BORDER_WIDTHS[$i]][1] ?? null)
+                        ?? Declarations::MEDIUM_LINE_WIDTH_PX)
+                    : 0;
             }
             foreach ($spacing as $property => $inherited) {
                 // Inherited lengths use the font metrics of the element or page

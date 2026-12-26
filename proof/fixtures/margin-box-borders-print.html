@@ -1,0 +1,26 @@
+<!doctype html>
+<link rel="match" href="margin-box-borders-ref.html">
+<style>
+  @page {
+    size: 220px 105px;
+    margin: 40px 20px;
+    font: 20px/25px Courier;
+    @top-center {
+      content: "Orders";
+      color: navy;
+      background: #cff;
+      padding-top: 9px;
+      border-bottom: 6px double;
+    }
+    @bottom-right {
+      content: "P" counter(page);
+      padding: 6px 1ch 0 0;
+      background: #fec padding-box;
+      border-top: 3px solid navy;
+      border-bottom: 6px solid transparent;
+    }
+  }
+  body { font: 20px/25px Courier; }
+</style>
+<p>North</p>
+<p>South</p>
