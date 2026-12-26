@@ -38,7 +38,7 @@ final class Markup
     {
         return TextRole::tryFrom($tag) !== null || in_array($tag, [
             'div', 'main', 'article', 'section', 'aside', 'nav', 'header', 'footer', 'hgroup', 'search',
-            'address', 'blockquote', 'figure', 'figcaption', 'dl', 'dt', 'dd', 'pre',
+            'address', 'blockquote', 'figure', 'figcaption', 'dl', 'dt', 'dd', 'pre', 'hr',
         ], true);
     }
 
@@ -106,7 +106,7 @@ final class Markup
                 $offset = self::attributes($html, $offset, $tag, $allowed);
             }
 
-            $void = in_array($tag, ['br', 'wbr', 'link', 'meta'], true);
+            $void = in_array($tag, ['br', 'wbr', 'hr', 'link', 'meta'], true);
             if (!preg_match('~[ \t\n\f\r]*(/?)>~A', $html, $end, 0, $offset)
                 || ($closing && $void) || (!$void && $end[1] === '/')) {
                 throw new InvalidArgumentException('Invalid HTML markup.');

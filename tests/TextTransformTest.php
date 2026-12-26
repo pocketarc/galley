@@ -181,7 +181,7 @@ final class TextTransformTest extends TestCase
             'Order 17ORDERSPaidPAGE I OF IIPaidordersPaidpage ii of ii',
             'Order 17ordersPaidpage i of iiPaidordersPaidpage ii of ii',
         ], $this->pdfText($bytes));
-        self::assertStringContainsString('94.97 4.50 Tm', $bytes);
+        self::assertStringContainsString('94.968000 4.50 Tm', $bytes);
         self::assertStringContainsString('107.64 4.50 Tm', $bytes);
     }
 

@@ -522,14 +522,21 @@ final class PdfWriter
         );
     }
 
+    private static function points(int|float $pixels): string
+    {
+        $points = round($pixels * self::POINTS_PER_PX, 6);
+
+        return sprintf($points === round($points, 2) ? '%.2F' : '%.6F', $points);
+    }
+
     private static function drawShape(Rectangle|BorderSide $shape, Paper $paper): string
     {
         $clip = '';
         if ($shape instanceof BorderSide) {
             // When filling a polygon directly, Poppler can shade a pixel just outside a straight edge.
             foreach ($shape->corners as $index => [$x, $y]) {
-                $clip .= sprintf('%.2F %.2F %s ', $x * self::POINTS_PER_PX,
-                    ($paper->heightPx - $y) * self::POINTS_PER_PX, $index === 0 ? 'm' : 'l');
+                $clip .= sprintf('%s %s %s ', self::points($x),
+                    self::points($paper->heightPx - $y), $index === 0 ? 'm' : 'l');
             }
             $clip .= "h W n\n";
             $rectangle = $shape->bounds;
@@ -538,12 +545,12 @@ final class PdfWriter
         }
 
         return sprintf(
-            "/Artifact BMC\nq\n%s%s%.2F %.2F %.2F %.2F re f\nQ\nEMC\n",
+            "/Artifact BMC\nq\n%s%s%s %s %s %s re f\nQ\nEMC\n",
             self::colorOperator($rectangle->color), $clip,
-            $rectangle->leftPx * self::POINTS_PER_PX,
-            ($paper->heightPx - $rectangle->topPx - $rectangle->heightPx) * self::POINTS_PER_PX,
-            $rectangle->widthPx * self::POINTS_PER_PX,
-            $rectangle->heightPx * self::POINTS_PER_PX,
+            self::points($rectangle->leftPx),
+            self::points($paper->heightPx - $rectangle->topPx - $rectangle->heightPx),
+            self::points($rectangle->widthPx),
+            self::points($rectangle->heightPx),
         );
     }
 
@@ -551,11 +558,11 @@ final class PdfWriter
     {
         $fontId = $fontIds[$line->font->value] ??= 2 * count($fontIds) + 1;
         $stream = sprintf(
-            '/F%d %.2F Tf 1 0 0 1 %.2F %.2F Tm ',
+            '/F%d %.2F Tf 1 0 0 1 %s %s Tm ',
             $fontId,
             $line->fontSizePx * self::POINTS_PER_PX,
-            $line->leftPx * self::POINTS_PER_PX,
-            ($paper->heightPx - $line->baselinePx) * self::POINTS_PER_PX,
+            self::points($line->leftPx),
+            self::points($paper->heightPx - $line->baselinePx),
         );
         if ($line->wordSpacingPx !== 0.0) {
             $stream .= sprintf('%.6F Tw ', $line->wordSpacingPx * self::POINTS_PER_PX);

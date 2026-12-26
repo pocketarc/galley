@@ -124,8 +124,8 @@ final class BlockSpacingTest extends TestCase
         self::assertContainsEquals(new Rectangle('ffff00', 20.5, 0, 60, 20), $page);
         self::assertSame([20.5, 20.5], array_column($page, 'leftPx'));
         $pdf = Pdf::html($html, $paper)->output();
-        self::assertStringContainsString('15.38 15.00 45.00 15.00 re f', $pdf);
-        self::assertStringContainsString('1 0 0 1 15.38 19.50 Tm', $pdf);
+        self::assertStringContainsString('15.375000 15.00 45.00 15.00 re f', $pdf);
+        self::assertStringContainsString('1 0 0 1 15.375000 19.50 Tm', $pdf);
     }
 
     public function testPageMarginsShiftTheSameCenteredBlockOnEqualPrintableWidths(): void

@@ -101,6 +101,7 @@ sources:
   - tests/FunctionalColorParsingTest.php
   - tests/HeadingSelectorTest.php
   - tests/HeadingTest.php
+  - tests/HorizontalRuleTest.php
   - tests/HelveticaTest.php
   - tests/HiddenAttributeTest.php
   - tests/HslColorTest.php
@@ -465,7 +466,7 @@ The PDF keeps one paragraph tag. Galley marks the Dutch word with a [`/Span` seq
 
 ### Content blocks
 
-Galley supports `<p>`, `<div>`, [`<pre>`](/reference/html/#preformatted-text), [`<h1>` through `<h6>`](/reference/html/#headings), `<main>`, `<article>`, `<section>`, `<aside>`, `<nav>`, `<header>`, `<footer>`, `<hgroup>`, `<search>`, `<address>`, `<blockquote>`, `<figure>`, `<figcaption>`, [`<dl>`, `<dt>` and `<dd>`](/reference/html/#description-lists) as content blocks. They all accept the same [layout properties](/reference/html/#block-layout) as `<div>`. Galley adds no section or landmark tags to the PDF.
+Galley supports `<p>`, `<div>`, [`<pre>`](/reference/html/#preformatted-text), [`<hr>`](/reference/html/#horizontal-rules), [`<h1>` through `<h6>`](/reference/html/#headings), `<main>`, `<article>`, `<section>`, `<aside>`, `<nav>`, `<header>`, `<footer>`, `<hgroup>`, `<search>`, `<address>`, `<blockquote>`, `<figure>`, `<figcaption>`, [`<dl>`, `<dt>` and `<dd>`](/reference/html/#description-lists) as content blocks. They all accept the same [layout properties](/reference/html/#block-layout) as `<div>`. Galley adds no section or landmark tags to the PDF.
 
 CSS selectors use the HTML element names. For example, `article + article { break-before: page }` starts a new page between adjacent articles. The selector `section:nth-of-type(2)` matches the second `<section>` under each parent, even if an `<aside>` comes between the two sections.
 
@@ -484,6 +485,25 @@ The [`<pre>` element](https://html.spec.whatwg.org/multipage/grouping-content.ht
 ```
 
 The HTML parser drops one newline immediately after the opening tag. The example prints three lines in Courier. The first and last lines start two spaces in, and the middle line starts four spaces in. Applying `white-space: pre` to a `<div>` keeps the initial newline.
+
+### Horizontal rules
+
+Use [`<hr>`](https://html.spec.whatwg.org/multipage/grouping-content.html#the-hr-element) between paragraphs to mark a change of topic. It takes no content or closing tag. Galley accepts both `<hr>` and `<hr />`. Use CSS for styling. Galley rejects the legacy attributes `align`, `color`, `noshade`, `size` and `width`.
+
+By default, the rule fills the available width. It has a solid 1-pixel border on each side, a gray `color`, automatic left and right margins and zero vertical margins. The top and bottom borders touch, forming a line two pixels thick.
+
+```html
+<style>
+  hr { width: 50%; border: 0; border-top: 2px solid navy }
+</style>
+<p>Departures</p>
+<hr>
+<p>Arrivals</p>
+```
+
+The example clears all four borders and adds a single top border. The automatic margins center the line. In a 160-pixel block the line measures 80 pixels and leaves 40 pixels on each side. To keep the rule with the next paragraph when both fit on a sheet, set `break-after: avoid`.
+
+A rule uses [block layout](/reference/html/#block-layout). It adds no text, paragraph tag or bookmark to the PDF. Use `display: none` to remove the rule and its space. Use `border-color: transparent` to keep the space.
 
 ### Description lists
 
@@ -1757,7 +1777,7 @@ Galley rejects `max-block-size`, nonzero top and bottom margins and nonzero perc
 
 ### Block margins and padding
 
-Each side [cascades](/reference/html/#css-rules) independently. Margins and padding default to zero except for the 40-pixel left margin on [descriptions](/reference/html/#description-lists) (`<dd>`). Children inherit neither margins nor padding. The `margin` and `padding` shorthands use the same order as [page margins](/reference/html/#page-size-and-margins). One value sets all sides. Two set top and bottom, then left and right. Three set top, both sides and bottom. Four set top, right, bottom and left.
+Each side [cascades](/reference/html/#css-rules) independently. Margins and padding default to zero with two exceptions. [Descriptions](/reference/html/#description-lists) have a 40-pixel left margin. [Horizontal rules](/reference/html/#horizontal-rules) have automatic left and right margins. Children inherit neither margins nor padding. The `margin` and `padding` shorthands use the same order as [page margins](/reference/html/#page-size-and-margins). One value sets all sides. Two set top and bottom, then left and right. Three set top, both sides and bottom. Four set top, right, bottom and left.
 
 For example, `padding: 0 10% 0 5%` puts 10% on the right and 5% on the left. Both percentages use the parent's content width on the current sheet, even if the block itself is narrower. For `body`, use the sheet's printable width. Each percentage must give a whole number of pixels. Galley rejects negative spacing and `auto` padding.
 
@@ -1773,7 +1793,7 @@ In a 200-pixel parent the paragraph fills the width. In a 300-pixel parent it st
 
 ### Block borders
 
-On `body` and each [content block](/reference/html/#content-blocks), you can set the width, style and [color](/reference/html/#color) of each border separately. Children inherit none of the border properties.
+On `body` and each [content block](/reference/html/#content-blocks), you can set the width, style and [color](/reference/html/#color) of each border separately. Children inherit none of the border properties. [Horizontal rules](/reference/html/#horizontal-rules) start with 1-pixel solid borders on all four sides.
 
 | Property | Values | Effect |
 | --- | --- | --- |

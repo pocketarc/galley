@@ -30,8 +30,8 @@ final class PageFontTest extends PaginationTestCase
         self::assertSame(['Courier', 'Times-BoldItalic', 'Helvetica', 'Courier-BoldOblique'], $fonts[1]);
         self::assertSame(6, substr_count($bytes, '/Type /Pagination'));
         foreach ([
-            [3, '15.00 49.50', 'Orders'], [5, '140.99 49.50', 'Paid'], [7, '121.80 4.50', 'Page 1'],
-            [7, '18.00 49.50', 'Orders'], [5, '173.99 49.50', 'Paid'], [7, '154.80 4.50', 'Page 2'],
+            [3, '15.00 49.50', 'Orders'], [5, '140.988000 49.50', 'Paid'], [7, '121.80 4.50', 'Page 1'],
+            [7, '18.00 49.50', 'Orders'], [5, '173.988000 49.50', 'Paid'], [7, '154.80 4.50', 'Page 2'],
         ] as [$font, $position, $text]) {
             self::assertStringContainsString("/F{$font} 12.00 Tf 1 0 0 1 {$position} Tm <".bin2hex($text).'> Tj', $bytes);
         }

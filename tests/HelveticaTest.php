@@ -90,7 +90,7 @@ final class HelveticaTest extends TestCase
         self::assertStringContainsString('/ToUnicode ', $pdf->output());
         preg_match_all('/^stream\n(.*?)endstream$/ms', $pdf->output(), $streams);
         foreach (['1', '2'] as $index => $number) {
-            self::assertStringContainsString('68.33 4.50 Tm <'.bin2hex($number).'> Tj', $streams[1][$index]);
+            self::assertStringContainsString('68.328000 4.50 Tm <'.bin2hex($number).'> Tj', $streams[1][$index]);
         }
     }
 

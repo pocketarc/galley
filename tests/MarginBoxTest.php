@@ -151,7 +151,7 @@ final class MarginBoxTest extends TestCase
         $html = '<style>:root { font-size:20px } @page { size:200px 120px; margin:31px 10px;'
             .'@top-right { content:"Wi" } @bottom-center { content:"Wi" } }</style>Body';
         $this->assertMargins(Pdf::html($html, font: Font::TimesRoman), [[
-            ['124.17 74.25', 'Wi'], ['65.84 7.50', 'Wi'],
+            ['124.17 74.25', 'Wi'], ['65.835000 7.50', 'Wi'],
         ]], '15.00');
     }
 
