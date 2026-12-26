@@ -82,6 +82,13 @@ final class Declarations
             } elseif (!$page && $name === 'bookmark-label') {
                 $properties = self::bookmarkLabel($value, $strings);
             } elseif ($name === 'border' || str_starts_with($name, 'border-')) {
+                if ($value === 'initial' || $value === 'unset') {
+                    $value = match (true) {
+                        str_ends_with($name, '-width') => 'medium',
+                        str_ends_with($name, '-color') => Color::CURRENT,
+                        default => 'none',
+                    };
+                }
                 $properties = self::borderOrOutline($name, $value, viewport: !$page);
             } elseif ($name === 'background') {
                 $properties = self::background($value);
