@@ -58,6 +58,8 @@ final class Stylesheet
     private SplObjectStorage $generated;
     private bool $mayHideElements;
     private bool $hasElementCounters = false;
+    // Quotation depth follows document order even when a quotation spans paragraphs.
+    private int $quoteDepth = 0;
     private readonly bool $mayHavePageBorder;
 
     public function __construct(
@@ -617,17 +619,18 @@ final class Stylesheet
     {
         $this->generated = new SplObjectStorage();
         $root = $this->document->documentElement;
-        if ($root === null || (count($pseudo) === 0 && (!$this->hasElementCounters || !$this->needsPageNumbers))) {
+        if ($root === null || (count($pseudo) === 0 && (!$this->hasElementCounters || !$this->needsPageNumbers)
+            && $this->document->querySelector('q') === null)) {
             return;
         }
 
         // Pagination can process the same element more than once.
         // Resolve counters once in document order before measuring lines.
-        $this->generateSubtree($root, $pseudo, new ElementCounters(), 0);
+        $this->generateSubtree($root, $pseudo, new ElementCounters(), 0, QuoteMark::DEFAULT_PAIRS);
     }
 
     private function generateSubtree(
-        Element $element, SplObjectStorage $pseudo, ElementCounters $counters, int $depth,
+        Element $element, SplObjectStorage $pseudo, ElementCounters $counters, int $depth, array $quotes,
     ): bool {
         $hidden = $this->hidesSubtree($element);
         $properties = $this->styles[$element] ?? [];
@@ -647,19 +650,25 @@ final class Stylesheet
         if ($hidden) {
             return false;
         }
+        $quotes = $properties['quotes'][1] ?? $quotes;
         $rules = $pseudo[$element] ?? [];
+        if ($element->localName === 'q') {
+            // Authors can style a quotation mark without overriding its default content.
+            $rules['before']['content'] ??= [[], GeneratedText::quotation(QuoteMark::Open)];
+            $rules['after']['content'] ??= [[], GeneratedText::quotation(QuoteMark::Close)];
+        }
         $sides = [];
         if (isset($rules['before'])) {
-            $sides['before'] = $this->generateSide($element, $rules['before'], $counters, $depth + 1);
+            $sides['before'] = $this->generateSide($element, $rules['before'], $counters, $depth + 1, $quotes);
         }
         $hasGeneratedChild = false;
         for ($child = $element->firstElementChild; $child !== null; $child = $child->nextElementSibling) {
-            if ($this->generateSubtree($child, $pseudo, $counters, $depth + 1)) {
+            if ($this->generateSubtree($child, $pseudo, $counters, $depth + 1, $quotes)) {
                 $hasGeneratedChild = true;
             }
         }
         if (isset($rules['after'])) {
-            $sides['after'] = $this->generateSide($element, $rules['after'], $counters, $depth + 1);
+            $sides['after'] = $this->generateSide($element, $rules['after'], $counters, $depth + 1, $quotes);
         }
         $counters->leave($depth + 1);
 
@@ -675,17 +684,18 @@ final class Stylesheet
     }
 
     private function generateSide(
-        Element $element, array $rules, ElementCounters $counters, int $depth,
+        Element $element, array $rules, ElementCounters $counters, int $depth, array $quotes,
     ): string|Element|null {
         $content = $rules['content'][1] ?? null;
         if ($content === null || ($rules['display'][1] ?? null) === 'none') {
             return null;
         }
-        $text = $content->expand($element, $counters, $rules, $depth);
+        $text = $content->expand($element, $counters, $rules, $depth, $rules['quotes'][1] ?? $quotes, $this->quoteDepth);
         if ($text === null) {
             return null;
         }
-        unset($rules['content'], $rules['display'], $rules['counter-reset'], $rules['counter-increment'], $rules['counter-set']);
+        unset($rules['content'], $rules['display'], $rules['quotes'],
+            $rules['counter-reset'], $rules['counter-increment'], $rules['counter-set']);
         if ($rules === []) {
             return $text === '' ? null : $text;
         }
@@ -1084,7 +1094,7 @@ final class Stylesheet
         foreach ($declarations as [$property, $value]) {
             $supported = match ($property) {
                 'content' => $element === null,
-                'counter-reset', 'counter-increment', 'counter-set' => $display === 'block' || $display === 'inline',
+                'quotes', 'counter-reset', 'counter-increment', 'counter-set' => $display === 'block' || $display === 'inline',
                 'display' => $display !== null && ($value === 'none' || $value === $display),
                 'writing-mode', 'direction', 'white-space-collapse', 'text-wrap-mode',
                 'overflow-wrap', 'word-break', 'text-transform', 'tab-size', 'color' => $display !== null,

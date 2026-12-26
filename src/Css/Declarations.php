@@ -70,6 +70,13 @@ final class Declarations
                 $properties = $defaults;
             } elseif (in_array($name, ['counter-reset', 'counter-increment', 'counter-set'], true)) {
                 $properties = [$name => self::counters($value, $name === 'counter-increment', $page)];
+            } elseif (!$page && $name === 'quotes') {
+                $properties = match ($value) {
+                    'inherit', 'unset', 'match-parent' => [$name => null],
+                    'initial', 'auto' => [$name => QuoteMark::DEFAULT_PAIRS],
+                    'none' => [$name => []],
+                    default => self::quotes($value, $strings),
+                };
             } elseif ($pseudo && $name === 'content') {
                 $content = in_array(strtolower($value), ['normal', 'none'], true) ? null
                     : (GeneratedText::parse($value, $strings, $styles, pseudo: true)
@@ -123,6 +130,22 @@ final class Declarations
         }
 
         return $declarations;
+    }
+
+    private static function quotes(string $value, array $strings): array
+    {
+        $pairs = [];
+        $offset = 0;
+        while ($offset < strlen($value)) {
+            if (!preg_match('/\x1f(\d+)\x1f\s*\x1f(\d+)\x1f\s*/A', $value, $pair, 0, $offset)
+                || !isset($strings[$pair[1]], $strings[$pair[2]])) {
+                return [];
+            }
+            $pairs[] = [$strings[$pair[1]], $strings[$pair[2]]];
+            $offset += strlen($pair[0]);
+        }
+
+        return $pairs === [] ? [] : ['quotes' => $pairs];
     }
 
     private static function expandSides(array $values): array

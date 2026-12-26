@@ -17,6 +17,7 @@ sources:
   - src/Css/Stylesheet.php
   - src/Css/Tokenizer.php
   - src/Css/GeneratedText.php
+  - src/Css/QuoteMark.php
   - src/Css/TextSource.php
   - src/Css/FirstLetter.php
   - src/Css/ComputedFont.php
@@ -127,6 +128,7 @@ sources:
   - tests/InlineColorTest.php
   - tests/InlineFontSizeTest.php
   - tests/InlineFontTest.php
+  - tests/InlineQuoteTest.php
   - tests/InlineLanguageTest.php
   - tests/JustificationTest.php
   - tests/LineBreakTest.php
@@ -477,7 +479,7 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 
 | Element | Additional attributes | Effect |
 | --- | --- | --- |
-| `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`display`](/reference/html/#display), [`font`](/reference/html/#font-shorthand), [`font-family`](/reference/html/#root-font-family), [`font-size`](/reference/html/#root-font-size), [`font-style`](/reference/html/#font-style), [`font-weight`](/reference/html/#font-weight), [`line-break`](/reference/html/#wrapping-between-characters), [`line-height`](/reference/html/#root-line-height), [`overflow-wrap`](/reference/html/#long-words), [`word-break`](#breaks-within-words), `page`, `print-color-adjust`, [`text-transform`](/reference/html/#letter-case), [letter and word spacing](/reference/html/#letter-and-word-spacing), [text decorations](/reference/html/#text-decorations), [text indentation](/reference/html/#text-indentation), the [white space properties](/reference/html/#white-space) and the [text alignment properties](/reference/html/#text-alignment). |
+| `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), [element counters](#element-counters), [`quotes`](#inline-quotations), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`display`](/reference/html/#display), [`font`](/reference/html/#font-shorthand), [`font-family`](/reference/html/#root-font-family), [`font-size`](/reference/html/#root-font-size), [`font-style`](/reference/html/#font-style), [`font-weight`](/reference/html/#font-weight), [`line-break`](/reference/html/#wrapping-between-characters), [`line-height`](/reference/html/#root-line-height), [`overflow-wrap`](/reference/html/#long-words), [`word-break`](#breaks-within-words), `page`, `print-color-adjust`, [`text-transform`](/reference/html/#letter-case), [letter and word spacing](/reference/html/#letter-and-word-spacing), [text decorations](/reference/html/#text-decorations), [text indentation](/reference/html/#text-indentation), the [white space properties](/reference/html/#white-space) and the [text alignment properties](/reference/html/#text-alignment). |
 | `<head>` | None | Groups document metadata. |
 | `<body>` | [`lang`](/reference/html/#block-languages), `style` | Contains the page content. Its background covers the area inside the page margins, including any page padding. |
 | `<title>` | None | Sets the PDF title. A stylesheet can also use the title in [page margins](#document-metadata-in-page-margins). |
@@ -486,7 +488,7 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 | `<link>` | `rel`, `href` | Accepts `author`, `help`, `match` or `mismatch` as `rel`. Proof uses the last two. The renderer follows no links. |
 | [Content blocks](/reference/html/#content-blocks) | [`lang`](/reference/html/#block-languages), `style` and, on `<blockquote>`, `cite` | Start and end a block. Each block can set its own [font family](/reference/html/#block-fonts). An empty block can reserve space without adding a line. |
 | [Inline text elements](/reference/html/#inline-fonts) | [`lang`](/reference/html/#inline-languages), `style` and [element-specific attributes](/reference/html/#dates-values-and-edits) | Continue the surrounding text without inserting a space. Accept the same properties as `<br>`, plus [`word-break`](#breaks-within-words), [`overflow-wrap`](#long-words), `font`, its [five properties](/reference/html/#inline-fonts), [`vertical-align`](/reference/html/#inline-vertical-alignment), [background colors](/reference/html/#inline-backgrounds) and [`string-set`](#inline-values-in-page-margins). |
-| `<br>` | `style` | Ends the current line. Accepts [`color`](/reference/html/#color), [`display`](/reference/html/#display), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`text-transform`](/reference/html/#letter-case), [text decorations](/reference/html/#text-decorations) and the [white space properties](/reference/html/#white-space). |
+| `<br>` | `style` | Ends the current line. Accepts [`color`](/reference/html/#color), [element counters](#element-counters), [`quotes`](#inline-quotations), [`display`](/reference/html/#display), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`text-transform`](/reference/html/#letter-case), [text decorations](/reference/html/#text-decorations) and the [white space properties](/reference/html/#white-space). |
 | `<wbr>` | `style` | Marks an [optional line break](/reference/html/#optional-line-breaks). Accepts the same properties as `<br>`. |
 
 ### Abbreviations
@@ -505,6 +507,7 @@ These [inline elements](/reference/html/#inline-fonts) print the text between th
 | `<data>` | `value` | A machine-readable value for the label |
 | `<ins>`, `<del>` | `datetime` | When the text changed |
 | `<ins>`, `<del>` | `cite` | A source for the change |
+| [`<q>`](#inline-quotations) | `cite` | A source for the quotation |
 
 ```html
 <style>
@@ -774,7 +777,8 @@ Both the heading and the page header read `3. Returns`. The default PDF bookmark
 
 | Property | Values on the pseudo-element |
 | --- | --- |
-| `content` | One or more [quoted strings](#css-strings), [`attr()` expressions](#bookmark-labels-from-attributes) or [element counters](#element-counters) in any order. `none` and `normal` each suppress the text. |
+| `content` | One or more [quoted strings](#css-strings), [`attr()` expressions](#bookmark-labels-from-attributes), [quotation marks](#inline-quotations) or [element counters](#element-counters) in any order. `none` and `normal` each suppress the text. |
+| [`quotes`](#inline-quotations) | `auto`, `none`, `match-parent`, one or more pairs of quoted strings, `inherit`, `initial` or `unset` |
 | [Counters](#element-counters) | `counter-reset`, `counter-increment` and `counter-set` |
 | `display` | `inline` (default), `inline flow`, `flow inline` or `none` |
 | Text styles | The same [fonts](#inline-fonts), [colors](#color), [backgrounds](#inline-backgrounds), [decorations](#text-decorations), [vertical alignment](#inline-vertical-alignment), [letter case](#letter-case), [white space](#white-space) and wrapping rules as a `span`. |
@@ -802,6 +806,34 @@ For `<h2 data-code="a3">Returns</h2>`, the prefix prints as `A3.` in bold navy t
 A generated prefix or suffix can wrap across sheets and affect line height. Even `content: ""` creates an inline box. Use `content: none` or `display: none` to remove the box. Set `string-set` and bookmark properties on the element itself, subject to the usual restrictions on those properties.
 
 In [running titles](#running-headers-and-footers) and [bookmark labels](#pdf-bookmarks), `content(before)` and `content(after)` read just that element's prefix or suffix. They keep the original case (`a3.` in this example), collapse ordinary whitespace and trim it at both ends. An absent or suppressed side gives an empty string. Use `content()` or `content(text)` for the element's original text. Both omit generated text, including any on descendants. [`content(first-letter)`](#first-letters) can take its initial from generated text.
+
+### Inline quotations
+
+Use `<q>` to enclose inline text in quotation marks. Galley supplies `content: open-quote` on `q::before` and `content: close-quote` on `q::after`. You can style each mark separately. The optional `cite` attribute supplies a string to [selectors](#attribute-selectors) and `attr()`. Galley never fetches the source.
+
+```html
+<style>
+  body { quotes: "[" "]" "(" ")" }
+  q::before, q::after { color: navy }
+  q[cite]::after { content: close-quote " " attr(cite) }
+</style>
+<p>Read <q cite="A3">Orders <q>and returns</q></q>.</p>
+```
+
+The paragraph reads `Read [Orders (and returns)] A3.` The brackets, parentheses and source code print in navy. The words keep their original color.
+
+The [`quotes` property](https://www.w3.org/TR/css-content-3/#quotes) inherits. You can set it on `html`, `body`, [content blocks](#content-blocks), [inline text elements](#inline-fonts), `br`, `wbr`, `::before` and `::after`.
+
+| Value | Effect |
+| --- | --- |
+| `auto` (default), `initial` | Use straight double quotes at the outermost level and straight single quotes at deeper levels. Galley uses these ASCII marks for every language. |
+| One or more pairs of [CSS strings](#css-strings) | Each pair gives the opening and closing marks for one level. Deeper levels repeat the last pair. |
+| `none` | Hide the marks and keep tracking the nesting level. |
+| `match-parent`, `inherit`, `unset` | Use the parent's marks. On the root element, use the default marks. |
+
+In [generated text](#generated-text), `open-quote` prints the opening mark and enters the next level. `close-quote` returns to the previous level and prints its closing mark. `no-open-quote` and `no-close-quote` change the level without printing a mark. Galley ignores a closing keyword when no quotation is open.
+
+Nesting follows the order of the generated text, even across paragraphs and page breaks. A hidden element or a pseudo-element with `display: none`, `content: none` or `content: normal` leaves the level unchanged. Default bookmark labels and `content()` omit the generated marks.
 
 ### Element counters
 
@@ -1285,6 +1317,7 @@ Inline text elements accept the [`font` shorthand](/reference/html/#font-shortha
 | Element | Default declaration |
 | --- | --- |
 | `<span>`, `<time>`, `<data>` | None |
+| [`<q>`](#inline-quotations) | `content: open-quote` on `::before` and `content: close-quote` on `::after` |
 | `<mark>` | `color: black` and `background-color: yellow` |
 | `<small>` | `font-size: smaller` |
 | `<sub>` | `font-size: smaller` and `vertical-align: sub` |

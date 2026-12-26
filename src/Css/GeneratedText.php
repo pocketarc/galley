@@ -23,6 +23,11 @@ final readonly class GeneratedText
         $this->hasCounters = array_any($parts, static fn ($part) => $part instanceof CounterReference);
     }
 
+    public static function quotation(QuoteMark $mark): self
+    {
+        return new self([$mark]);
+    }
+
     public static function parse(string $value, array $strings, array $styles = [], bool $pseudo = false): ?self
     {
         $offset = 0;
@@ -66,6 +71,8 @@ final readonly class GeneratedText
         while ($offset < strlen($value) && $value[$offset] !== ',') {
             if (preg_match('/\x1f(\d+)\x1f\s*/A', $value, $token, 0, $offset) && isset($strings[$token[1]])) {
                 $parts[] = $pseudo ? $strings[$token[1]] : self::normalize($strings[$token[1]], $named);
+            } elseif ($pseudo && preg_match('/((?:no-)?(?:open|close)-quote)(?![a-z0-9_-])\s*/Ai', $value, $token, 0, $offset)) {
+                $parts[] = QuoteMark::from(strtolower($token[1]));
             } elseif (!$pseudo && (preg_match('/content\(\s*(?:(text|first-letter|before|after)\s*)?\)\s*/Ai', $value, $token, 0, $offset)
                 || ($named && preg_match('/contents(?![a-z0-9_-])\s*/Ai', $value, $token, 0, $offset)))) {
                 $parts[] = self::source($token[1] ?? '');
@@ -116,8 +123,9 @@ final readonly class GeneratedText
         return new self($parts);
     }
 
-    public function expand(Element $element, ElementCounters $counters, array $rules, int $depth): ?string
-    {
+    public function expand(
+        Element $element, ElementCounters $counters, array $rules, int $depth, array $quotes, int &$quoteDepth,
+    ): ?string {
         $attributes = [];
         $parts = $this->bind($element, $attributes, false, [], raw: true);
         if ($parts === null) {
@@ -129,7 +137,11 @@ final readonly class GeneratedText
         $counters->apply($rules, $depth);
         $text = '';
         foreach ($parts as $part) {
-            $fragments = $part instanceof CounterReference ? $counters->read($part, $depth)->fragments() : [$part];
+            $fragments = match (true) {
+                $part instanceof CounterReference => $counters->read($part, $depth)->fragments(),
+                $part instanceof QuoteMark => [$part->insert($quotes, $quoteDepth)],
+                default => [$part],
+            };
             foreach ($fragments as $fragment) {
                 if (strlen($text) + strlen($fragment) > 65535) {
                     throw new InvalidArgumentException('Generated text cannot exceed 65,535 bytes per pseudo-element.');

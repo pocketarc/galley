@@ -1,0 +1,13 @@
+<!doctype html>
+<link rel="match" href="inline-quotes-ref.html">
+<style>
+  @page { size: 320px 122px; margin: 32px 16px; }
+  body { quotes: "[" "]" "(" ")"; }
+  p:first-child::before { content: open-quote; }
+  p + p { break-before: page; }
+  p + p::after { content: close-quote; }
+  q::before, q::after { color: navy; }
+  q[cite]::after { content: close-quote " " attr(cite); }
+</style>
+<p>Read <q>Orders</q> first.</p>
+<p>Then <q cite="A3">Returns</q>.</p>

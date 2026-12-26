@@ -41,6 +41,7 @@ $suites = [
     'Local fixtures' => ['fixtures/*-print.html', Font::Courier, null],
     'Helvetica fixtures' => ['fixtures/helvetica/*-print.html', Font::Helvetica, null],
     'Web Platform Tests' => ['wpt/css/css-page/*-print.html', Font::TimesRoman, null],
+    'CSS Generated Content Web Platform Tests' => ['wpt/css/css-content/quotes-003.html', Font::TimesRoman, null],
     'CSS Lists and Counters Web Platform Tests' => [
         'wpt/css/css-lists/counters-scope-[0-9][0-9][0-9].html', Font::TimesRoman, null,
     ],
