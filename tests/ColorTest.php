@@ -149,11 +149,14 @@ final class ColorTest extends TestCase
     public static function invalidDeclarations(): iterable
     {
         foreach (['#12', '#xyz', '#1230', '#123e', '#12345', '#123456f', '#123456fe', '#123456fff',
-            '123456', 'light blue', 'notacolor', 'transparent', 'current-color', 'rgb(0, 0)'] as $value) {
+            '123456', 'light blue', 'notacolor', 'current-color', 'rgb(0, 0)'] as $value) {
             yield ['color: '.$value];
             yield ['background-color: '.$value];
             yield ['border: solid 2px '.$value];
         }
+        yield ['color: transparent'];
+        yield ['border: solid 2px transparent'];
+        yield ['background-color: none'];
         yield ['margin-top: 1px'];
         yield ['margin-bottom: 1em'];
     }
