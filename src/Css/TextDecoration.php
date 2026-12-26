@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
+use PocketArc\Galley\Layout\InlinePaint;
+
 final readonly class TextDecoration
 {
     private const array INITIAL = [
@@ -108,11 +110,17 @@ final readonly class TextDecoration
             $offset = $parent->offset ?? 'auto';
         }
         // Decorations propagate independently of inheritance (CSS Text Decoration Level 3, §2).
-        $active = $parent->active ?? [];
-        if ($active !== [] && $rise === null) {
-            foreach ($active as $index => $line) {
-                $active[$index][4] = $size;
-                $active[$index][5] = 0;
+        $active = [];
+        if ($rise === null) {
+            foreach ($parent->active ?? [] as $paint) {
+                if ($paint->kind !== 'background') {
+                    $active[] = $paint->inBlock($size);
+                }
+            }
+        } else {
+            $active = $parent->active ?? [];
+            if (isset($style['background-color'])) {
+                $active[] = new InlinePaint('background', $style['background-color'], $size, $rise);
             }
         }
         if ($lines === [] && $color === Color::CURRENT && $thickness === 'auto' && $offset === 'auto' && $active === []) {
@@ -127,8 +135,8 @@ final readonly class TextDecoration
             if ($line === 'underline' && $offset !== 'auto') {
                 $top = is_array($offset) ? $offset[1] * $offset[0]->resolve(percentOf: $size) : $offset;
             }
-            $active[] = [$line, Color::resolve($color, $style['color']), $top,
-                is_int($width) ? max(1, $width) : null, $size, $rise ?? 0];
+            $active[] = new InlinePaint($line, Color::resolve($color, $style['color']), $size, $rise ?? 0,
+                $top, is_int($width) ? max(1, $width) : null);
         }
 
         return new self($lines, $color, $thickness, $offset, $active);

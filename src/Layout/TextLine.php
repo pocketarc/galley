@@ -74,22 +74,13 @@ final readonly class TextLine
             $x = $this->leftPx + $advance / 1000
                 + $spaces * $this->wordSpacingPx + $at * $this->letterSpacingPx;
             foreach ($starts as $depth => [$start, $decoration]) {
-                if (($active[$depth] ?? null) === $decoration) {
+                if ($decoration->matches($active[$depth] ?? null)) {
                     continue;
                 }
-                [$kind, $color, $offset, $thickness, $decorationSize, $rise] = $decoration;
-                $continues = ($active[$depth][0] ?? null) === $kind;
+                $continues = ($active[$depth]->kind ?? null) === $decoration->kind;
                 $width = $x - $start - ($continues ? 0 : $this->letterSpacingPx);
                 if ($width > 0) {
-                    // All 12 built-in font faces specify an underline thickness of 50 units per 1,000-unit em.
-                    $thickness ??= $decorationSize / 20;
-                    $offset ??= match ($kind) {
-                        'overline' => -0.75 * $decorationSize - $thickness,
-                        'line-through' => -0.275 * $decorationSize - $thickness / 2,
-                        default => $decorationSize / 10,
-                    };
-                    $top = $this->baselinePx - $rise + $offset;
-                    $layers[$depth][] = [$kind, new Rectangle($color, $start, $top, $width, $thickness)];
+                    $layers[$depth][] = [$decoration->kind, $decoration->rectangle($start, $width, $this->baselinePx)];
                 }
                 unset($starts[$depth]);
             }

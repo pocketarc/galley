@@ -117,11 +117,14 @@ final class PdfWriter
                 $parts[$id]['fragments'][] = "<< /Type /MCR /Pg {$pageId} 0 R /MCID {$mcid} >>";
                 // CSS Text Decoration Level 3 §5.1 places underlines and overlines
                 // behind glyphs and strikethroughs in front.
-                $overlines = $strikes = '';
+                $underlines = $overlines = $strikes = '';
                 foreach ($lines as $line) {
                     $decorations = $line->decorations();
-                    foreach ($decorations['underline'] ?? [] as $rectangle) {
+                    foreach ($decorations['background'] ?? [] as $rectangle) {
                         $stream .= self::drawRectangle($rectangle, $paper);
+                    }
+                    foreach ($decorations['underline'] ?? [] as $rectangle) {
+                        $underlines .= self::drawRectangle($rectangle, $paper);
                     }
                     foreach ($decorations['overline'] ?? [] as $rectangle) {
                         $overlines .= self::drawRectangle($rectangle, $paper);
@@ -130,7 +133,7 @@ final class PdfWriter
                         $strikes .= self::drawRectangle($rectangle, $paper);
                     }
                 }
-                $stream .= $overlines."/{$role} << /MCID {$mcid} >> BDC\nBT\n";
+                $stream .= $underlines.$overlines."/{$role} << /MCID {$mcid} >> BDC\nBT\n";
                 foreach ($lines as $line) {
                     if ($bookmark !== null && $line->text !== '') {
                         // A heading's bookmark must stay at the top of its first line as the baseline shifts with font size and line height.
