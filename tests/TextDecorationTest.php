@@ -79,7 +79,7 @@ final class TextDecorationTest extends TestCase
         foreach ($cases as $source => $values) {
             foreach ($values as $style) {
                 $html = '<p><u style="text-decoration-style:'.$style.'">A</u></p>';
-                if ($source === 'text-decoration-style-invalid.html' || $style === 'wavy') {
+                if ($source === 'text-decoration-style-invalid.html') {
                     try {
                         Pdf::html($html);
                         self::fail($style);
@@ -91,7 +91,7 @@ final class TextDecorationTest extends TestCase
                 [[$line]] = $this->pages($html);
                 $strokes = $line->decorations()['underline'];
                 self::assertCount($style === 'double' ? 2 : 1, $strokes);
-                if ($style === 'dashed' || $style === 'dotted') {
+                if (in_array($style, ['dashed', 'dotted', 'wavy'], true)) {
                     self::assertInstanceOf(PatternedLine::class, $strokes[0]);
                     self::assertSame($style, $strokes[0]->style);
                 } else {
@@ -150,6 +150,55 @@ final class TextDecorationTest extends TestCase
         $pdf = Pdf::html($html)->output();
         self::assertSame(1, substr_count($pdf, ' l S'));
         self::assertSame(1, substr_count($pdf, '1 J [0 0.750000] 0 d'));
+    }
+
+    public function testWavesSpanColorChangesAndRestartAtThePageBreak(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/wavy-overline-print.html');
+        self::assertIsString($html);
+        $pages = $this->pages($html);
+        self::assertCount(2, $pages);
+        foreach (['ABCDE', 'FGHIJ'] as $index => $text) {
+            self::assertSame([$text], array_column($pages[$index], 'text'));
+            self::assertSame(26, $pages[$index][0]->baselinePx);
+            self::assertEquals([
+                'overline' => [new PatternedLine(new Rectangle('000080', 0, 2, 60, 9), 'wavy')],
+            ], $pages[$index][0]->decorations());
+        }
+
+        $pdf = Pdf::html($html)->output();
+        self::assertSame(1, substr_count($pdf, '/Subtype /Form'));
+        self::assertSame(1, substr_count($pdf, '/S /H2 '));
+        self::assertStringContainsString('/Title <'.bin2hex('ABCDEFGHIJ').'>', $pdf);
+        self::assertSame(2, substr_count($pdf, "0.000000 0.000000 0.501961 RG\n2.250000 0 0 2.250000 0.000000 21.750000 cm\n/Wave Do"));
+        self::assertStringContainsString('1 2.5 2 .5 3 .5 c 4 .5 5 2.5 6 2.5 c', $pdf);
+    }
+
+    public function testShortWavesStopAtTheEdgeOfTheTextAndStrikesStayCentered(): void
+    {
+        $html = '<style>@page {size:100px 60px; margin:0} p {font:10px/20px Courier; text-decoration-style:wavy}'
+            .'u {text-decoration-style:inherit; text-decoration-thickness:4px}'
+            .'del {text-decoration:line-through red wavy}</style><p>A<u>B</u><del>C</del></p>';
+        [[$line]] = $this->pages($html);
+        self::assertEquals([
+            'underline' => [new PatternedLine(new Rectangle('000000', 6, 14, 6, 12), 'wavy')],
+            'line-through' => [new PatternedLine(new Rectangle('ff0000', 12, 9.5, 6, 1.5), 'wavy')],
+        ], $line->decorations());
+        $pdf = Pdf::html($html)->output();
+        self::assertStringContainsString('4.500000 25.500000 4.500000 9.000000 re W n', $pdf);
+        self::assertMatchesRegularExpression('~/Wave Do.*?BT.*?ET.*?1.000000 0.000000 0.000000 RG.*?/Wave Do~s', $pdf);
+    }
+
+    public function testLongWavyLinesReuseTheSameDrawing(): void
+    {
+        $html = '<style>@page {size:18000px 80px; margin:0} p {font:10px Courier;'
+            .'text-decoration:underline wavy}</style><p>'.str_repeat('A', 3000).'</p>';
+        $plain = Pdf::html(str_replace('underline wavy', 'underline', $html))->output();
+        self::assertStringNotContainsString('/XObject', $plain);
+        $pdf = Pdf::html($html)->output();
+        self::assertSame(375, substr_count($pdf, '/Wave Do'));
+        self::assertSame(1, substr_count($pdf, '/Subtype /Form'));
+        self::assertLessThan(12000, strlen($pdf) - strlen($plain));
     }
 
     public function testTheHeadingKeepsBothLinesAcrossThePageBreak(): void
@@ -343,7 +392,7 @@ final class TextDecorationTest extends TestCase
     #[TestWith(['text-decoration:underline auto auto'])]
     #[TestWith(['text-decoration:underline none'])]
     #[TestWith(['text-decoration:inherit red'])]
-    #[TestWith(['text-decoration:underline wavy'])]
+    #[TestWith(['text-decoration:underline wavy dashed'])]
     #[TestWith(['text-decoration-line:solid'])]
     #[TestWith(['text-decoration-color:underline'])]
     #[TestWith(['text-decoration-style:double solid'])]

@@ -296,7 +296,7 @@ Galley measures the displayed letters when it wraps and aligns a line. The PDF r
 
 ## Text decorations
 
-Use [`text-decoration`](https://www.w3.org/TR/css-text-decor-3/#line-decoration) on an element to draw solid, double, dashed or dotted lines across its text. Each line follows the text through font changes, wrapping and page breaks. Decorations leave the line height, page count, PDF tags and copied text unchanged.
+Use [`text-decoration`](https://www.w3.org/TR/css-text-decor-3/#line-decoration) on an element to draw solid, double, dashed, dotted or wavy lines across its text. Each line follows the text through font changes, wrapping and page breaks. Decorations leave the line height, page count, PDF tags and copied text unchanged.
 
 ```html
 <style>
@@ -312,7 +312,7 @@ The old price has a maroon line through it. The new price has a navy underline. 
 | --- | --- | --- |
 | `text-decoration-line` | `none` or any combination of `underline`, `overline`, `line-through` and `blink`, each at most once. `blink` has no effect in print. | `none` |
 | `text-decoration-color` | One [color](/reference/html/#color) | `currentColor` |
-| `text-decoration-style` | `solid`, `double`, `dashed` or `dotted` | `solid` |
+| `text-decoration-style` | `solid`, `double`, `dashed`, `dotted` or `wavy` | `solid` |
 | `text-decoration-thickness` | `auto`, `from-font`, a nonnegative length or a nonnegative percentage of the font size | `auto` |
 
 The shorthand accepts these four components in any order. Keep the line names together, as in `text-decoration: navy underline overline`. Omitted components return to their initial values. For example, `text-decoration: red` removes the element's own lines. Use `text-decoration-color: red` to change their color alone.
@@ -337,6 +337,8 @@ The paragraph inherits `20%` and draws a two-pixel underline six pixels below it
 With `dashed`, each dash and each gap measures three times the thickness. The pattern starts with a dash on each line of text. The final dash stops at the end of the text if it would extend past it.
 
 With `dotted`, the thickness sets the diameter of each dot. Galley centers the row of dots and leaves one diameter between them. If the text is narrower than one dot, Galley reduces the diameter to the width of the text.
+
+With `wavy`, the distance between peaks is six times the stroke thickness. The whole wave is three times as tall as the stroke is thick. For example, `text-decoration: underline wavy 2px` draws a wave 6 pixels tall with peaks 12 pixels apart. The underline offset sets the top of the wave. Each new line of text starts at a peak.
 
 With `double`, the thickness applies to each stroke. Galley leaves a gap of the same thickness between them. For example, `text-decoration: underline double 2px` with `text-underline-offset: 3px` draws the first line from 3 to 5 pixels below the baseline and the second from 7 to 9 pixels below it. The decoration takes up no layout space. Increase the line height if the lower stroke touches the next line of text.
 

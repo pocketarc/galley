@@ -31,7 +31,8 @@ final readonly class InlinePaint
     public function shapes(int|float $left, int|float $width, int|float $baseline): array
     {
         // All 12 built-in font faces specify an underline thickness of 50 units per 1,000-unit em.
-        $height = $this->kind === 'background' ? $this->size : ($this->thickness ?? $this->size / 20);
+        $stroke = $this->kind === 'background' ? $this->size : ($this->thickness ?? $this->size / 20);
+        $height = $this->style === 'double' || $this->style === 'wavy' ? 3 * $stroke : $stroke;
         $offset = $this->offset ?? match ($this->kind) {
             'background' => -0.75 * $this->size,
             'overline' => -0.75 * $this->size - $height,
@@ -46,15 +47,9 @@ final readonly class InlinePaint
             return [$this->style === 'solid' ? $bounds : new PatternedLine($bounds, $this->style)];
         }
 
-        $top -= match ($this->kind) {
-            'overline' => 2 * $height,
-            'line-through' => $height,
-            default => 0,
-        };
-
         return [
-            new Rectangle($this->color, $left, $top, $width, $height),
-            new Rectangle($this->color, $left, $top + 2 * $height, $width, $height),
+            new Rectangle($this->color, $left, $top, $width, $stroke),
+            new Rectangle($this->color, $left, $top + 2 * $stroke, $width, $stroke),
         ];
     }
 }

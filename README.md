@@ -80,6 +80,8 @@ To double-underline a total, use `.total { text-decoration: underline double 1px
 
 Use `text-decoration: underline dashed 2px` for a dashed underline. Each dash is six pixels long, with six pixels between dashes. Use `text-decoration: underline dotted 2px` for round dots two pixels in diameter.
 
+Use `text-decoration: underline wavy 2px` to draw a wavy underline. The stroke is 2 pixels thick and the peaks are 12 pixels apart.
+
 To remove the default underline from inserted text, use `ins { text-decoration: none }`. You can remove a decoration only on the element where it starts.
 
 This CSS draws a navy underline 2 pixels thick and 4 pixels below the baseline.
@@ -431,7 +433,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 186 visual comparisons.
+For 100 of its 187 visual comparisons, Proof uses unmodified test and reference files from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

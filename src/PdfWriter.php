@@ -17,6 +17,7 @@ use RuntimeException;
 final class PdfWriter
 {
     private const float POINTS_PER_PX = 72 / 96;
+    private const int WAVE_WIDTH = 96;
 
     // Acrobat limits strings to 65,535 decoded bytes (PDF Reference 1.4, Table C.1).
     public const int MAX_STRING_BYTES = 65535;
@@ -59,6 +60,7 @@ final class PdfWriter
         // with a case mapping that restores the original text on extraction.
         $fontIds = [$font->value => 1];
         $mapped = [];
+        $usesWave = false;
         $pageNames = [];
         foreach ($pages as [$paper, $page, $pageName]) {
             $pageIndex = count($kids);
@@ -130,13 +132,13 @@ final class PdfWriter
                         $stream .= self::drawShape($rectangle, $paper);
                     }
                     foreach ($decorations['underline'] ?? [] as $rectangle) {
-                        $underlines .= self::drawShape($rectangle, $paper);
+                        $underlines .= self::drawDecoration($rectangle, $paper, $usesWave);
                     }
                     foreach ($decorations['overline'] ?? [] as $rectangle) {
-                        $overlines .= self::drawShape($rectangle, $paper);
+                        $overlines .= self::drawDecoration($rectangle, $paper, $usesWave);
                     }
                     foreach ($decorations['line-through'] ?? [] as $rectangle) {
-                        $strikes .= self::drawShape($rectangle, $paper);
+                        $strikes .= self::drawDecoration($rectangle, $paper, $usesWave);
                     }
                 }
                 $stream .= $underlines.$overlines."/{$role} << /MCID {$mcid} >> BDC\nBT\n";
@@ -197,8 +199,13 @@ final class PdfWriter
         unset($pageNames);
 
         $fonts = self::fontResources($objects, $fontIds, $mapped);
+        $forms = '';
+        if ($usesWave) {
+            $objects[] = self::waveForm();
+            $forms = ' /XObject << /Wave '.count($objects).' 0 R >>';
+        }
         $objects[2] = '<< /Type /Pages /Count '.count($kids).' /Kids ['.implode(' ', $kids).']'
-            ." /MediaBox {$mediaBox} /Resources << /Font << {$fonts} >> >> >>";
+            ." /MediaBox {$mediaBox} /Resources << /Font << {$fonts} >>{$forms} >> >>";
         $objects[5] = '<< /Type /StructElem /S /Document /P 4 0 R /K ['.self::documentKids($objects, $parts).'] >>';
         $objects[6] = self::numberTree($objects, $parentTree);
         $ranges = $labels->ranges();
@@ -436,9 +443,54 @@ final class PdfWriter
         return $stream."Q\nEMC\n";
     }
 
-    private static function drawPattern(PatternedLine $line, Paper $paper): string
+    private static function waveForm(): string
     {
+        $width = self::WAVE_WIDTH;
+        $path = "1 w -3 .5 m -2 .5 -1 2.5 0 2.5 c\n";
+        // Adjacent copies of the wave meet smoothly when the tangents at both ends are horizontal.
+        for ($x = 0; $x < $width; $x += 6) {
+            $path .= sprintf("%d 2.5 %d .5 %d .5 c %d .5 %d 2.5 %d 2.5 c\n",
+                $x + 1, $x + 2, $x + 3, $x + 4, $x + 5, $x + 6);
+        }
+        $path .= sprintf("%d 2.5 %d .5 %d .5 c S\n", $width + 1, $width + 2, $width + 3);
+
+        // Without a slight overlap at every sixteenth peak, antialiasing can leave a gap between copies of the wave.
+        return "<< /Type /XObject /Subtype /Form /BBox [-.25 0 {$width}.25 3] /Resources << >> /Length "
+            .strlen($path)." >>\nstream\n{$path}endstream";
+    }
+
+    private static function drawWave(Rectangle $bounds, Paper $paper): string
+    {
+        $stroke = $bounds->heightPx / 3;
+        $unit = $stroke * self::POINTS_PER_PX;
+        $bottom = $paper->heightPx - $bounds->topPx - $bounds->heightPx;
+        $stream = sprintf(
+            "/Artifact BMC\nq\n%.6F %.6F %.6F %.6F re W n\n%s%.6F 0 0 %.6F %.6F %.6F cm\n/Wave Do\n",
+            $bounds->leftPx * self::POINTS_PER_PX, $bottom * self::POINTS_PER_PX,
+            $bounds->widthPx * self::POINTS_PER_PX, $bounds->heightPx * self::POINTS_PER_PX,
+            self::colorOperator($bounds->color, stroke: true), $unit, $unit,
+            $bounds->leftPx * self::POINTS_PER_PX, $bottom * self::POINTS_PER_PX,
+        );
+        $width = self::WAVE_WIDTH;
+        for ($x = $width; $x * $stroke < $bounds->widthPx; $x += $width) {
+            $stream .= "1 0 0 1 {$width} 0 cm\n/Wave Do\n";
+        }
+
+        return $stream."Q\nEMC\n";
+    }
+
+    private static function drawDecoration(Rectangle|PatternedLine $line, Paper $paper, bool &$usesWave): string
+    {
+        if ($line instanceof Rectangle) {
+            return self::drawShape($line, $paper);
+        }
         $bounds = $line->bounds;
+        if ($line->style === 'wavy') {
+            $usesWave = true;
+
+            return self::drawWave($bounds, $paper);
+        }
+
         $x = $bounds->leftPx;
         $end = $x + $bounds->widthPx;
         $thickness = $bounds->heightPx;
@@ -464,11 +516,8 @@ final class PdfWriter
         );
     }
 
-    private static function drawShape(Rectangle|BorderSide|PatternedLine $shape, Paper $paper): string
+    private static function drawShape(Rectangle|BorderSide $shape, Paper $paper): string
     {
-        if ($shape instanceof PatternedLine) {
-            return self::drawPattern($shape, $paper);
-        }
         $clip = '';
         if ($shape instanceof BorderSide) {
             // When filling a polygon directly, Poppler can shade a pixel just outside a straight edge.

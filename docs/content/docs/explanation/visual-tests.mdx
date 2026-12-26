@@ -34,6 +34,8 @@ sources:
   - proof/fixtures/combinators-ref.html
   - proof/fixtures/dashed-underline-print.html
   - proof/fixtures/dashed-underline-ref.html
+  - proof/fixtures/wavy-overline-print.html
+  - proof/fixtures/wavy-overline-ref.html
   - proof/fixtures/decoration-metrics-print.html
   - proof/fixtures/decoration-metrics-ref.html
   - proof/fixtures/double-decoration-print.html
@@ -917,11 +919,17 @@ In `text-decoration-print.html`, a heading has a navy [underline and overline](/
 
 Each letter takes 12 pixels in 20-pixel Courier. Five fit across the 60-pixel sheet, so the page break falls between the green letters `E` and `F`. The reference places one paragraph on each sheet. The top and bottom borders of each paragraph draw the two lines independently of the text decoration code. A two-pixel page margin puts the top border two pixels from the edge. Two pixels of padding and a 15-pixel line box put the bottom border 20 pixels from the same edge.
 
-`TextDecorationTest.php` checks the position and color of both lines and the single bookmark for all ten letters. It also reads 108 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor/parsing). Galley accepts 65 of the 67 valid `text-decoration-line` examples, 16 of the 17 valid shorthand examples and four of the five valid styles. The others use spelling or grammar marks, a partially transparent color or a wavy line. Galley rejects all 19 invalid examples.
+`TextDecorationTest.php` checks the position and color of both lines and the single bookmark for all ten letters. It also reads 108 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor/parsing). Galley accepts 65 of the 67 valid `text-decoration-line` examples, 16 of the 17 valid shorthand examples and all five valid styles. The other examples use spelling or grammar marks or a partially transparent color. Galley rejects all 19 invalid examples.
 
 In `double-decoration-print.html`, each half of the heading has a [double overline and underline](/reference/html/#line-thickness-and-underline-offset). The overline strokes start 6 and 8 pixels from the top of each page. The underline strokes start 26 and 28 pixels from the top. A bold green span crosses the page break. All four strokes stay navy.
 
 The reference places each half of the heading in a paragraph inside a block. Both the paragraph and the block have solid top and bottom borders one pixel thick. One pixel of padding separates the borders. The reference forces the break between blocks, so the images also check where the heading wraps.
+
+## Where the wave starts on the second page
+
+In `wavy-overline-print.html`, a heading has a navy [wavy overline](/reference/html/#line-thickness-and-underline-offset) with a three-pixel stroke. The peaks are 18 pixels apart. Each line holds five letters across 60 pixels, so the first page ends partway through a wave. A fresh peak sits above `F` on the second page. The change to green text inside the heading leaves the wave intact.
+
+The reference puts `ABCDE` and `FGHIJ` in separate paragraphs and forces the page break between them. Each baseline is 26 pixels from the top of the sheet. The overline ends 15 pixels above the baseline and occupies nine pixels, so its top edge sits two pixels from the top of the sheet. The reference places a wavy underline there with `text-underline-offset: -24px`.
 
 ## Why every other letter has an underline
 
@@ -1175,7 +1183,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 186 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 187 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

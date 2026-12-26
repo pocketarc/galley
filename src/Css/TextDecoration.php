@@ -54,7 +54,7 @@ final readonly class TextDecoration
                 $properties[$property] = $part === 'none' ? [] : array_keys($lines);
             } else {
                 [$property, $parsed] = match ($part) {
-                    'solid', 'double', 'dashed', 'dotted' => ['text-decoration-style', $part],
+                    'solid', 'double', 'dashed', 'dotted', 'wavy' => ['text-decoration-style', $part],
                     'auto', 'from-font' => ['text-decoration-thickness', $part],
                     default => self::colorOrThickness($part),
                 };
