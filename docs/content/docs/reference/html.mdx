@@ -92,6 +92,7 @@ sources:
   - tests/HiddenAttributeTest.php
   - tests/HslColorTest.php
   - tests/HwbColorTest.php
+  - tests/InlineBaselineTest.php
   - tests/InlineColorTest.php
   - tests/InlineFontSizeTest.php
   - tests/InlineFontTest.php
@@ -297,7 +298,7 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 | `<meta>` | `charset`, `name`, `content` | Sets [document properties](/reference/html/#document-metadata) in the head and prints nothing. The input encoding remains UTF-8. |
 | `<link>` | `rel`, `href` | Accepts `author`, `help`, `match` or `mismatch` as `rel`. Proof uses the last two. The renderer follows no links. |
 | [Content blocks](/reference/html/#content-blocks) | [`lang`](/reference/html/#block-languages), `style` | Start and end a block. Each block can set its own [font family](/reference/html/#block-fonts). An empty block can reserve space without adding a line. |
-| [Inline text elements](/reference/html/#inline-fonts) | [`lang`](/reference/html/#inline-languages), `style` | Continue the surrounding text without inserting a space. Accept the same properties as `<br>`, plus `font` and its [five properties](/reference/html/#inline-fonts). |
+| [Inline text elements](/reference/html/#inline-fonts) | [`lang`](/reference/html/#inline-languages), `style` | Continue the surrounding text without inserting a space. Accept the same properties as `<br>`, plus `font`, its [five properties](/reference/html/#inline-fonts) and [`vertical-align`](/reference/html/#inline-vertical-alignment). |
 | `<br>` | `style` | Ends the current line. Accepts [`color`](/reference/html/#color), [`display`](/reference/html/#display), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`text-transform`](/reference/html/#letter-case), [text decorations](/reference/html/#text-decorations) and the [white space properties](/reference/html/#white-space). |
 | `<wbr>` | `style` | Marks an [optional line break](/reference/html/#optional-line-breaks). Accepts the same properties as `<br>`. |
 
@@ -666,7 +667,7 @@ The list can contain [combinators](/reference/html/#combinators) and other filte
 
 ## Lengths
 
-Lengths take an integer or decimal followed immediately by a unit. Only zero can omit the unit. Lengths must resolve to whole CSS pixels. The usual range is 0 through 19,200 (`200in`). [`outline-offset`](/reference/html/#page-outlines), [`text-indent`](/reference/html/#text-indentation) and [media query](/reference/html/#media-queries) lengths accept a leading `+` or `-` and can go as low as `-19200px`. [Letter and word spacing](/reference/html/#letter-and-word-spacing) also accept signs. The lower limits depend on the font.
+Lengths take an integer or decimal followed immediately by a unit. Only zero can omit the unit. Lengths must resolve to whole CSS pixels. The usual range is 0 through 19,200 (`200in`). [`outline-offset`](/reference/html/#page-outlines), [`vertical-align`](/reference/html/#inline-vertical-alignment), [`text-indent`](/reference/html/#text-indentation) and [media query](/reference/html/#media-queries) lengths accept a leading `+` or `-` and can go as low as `-19200px`. [Letter and word spacing](/reference/html/#letter-and-word-spacing) also accept signs. The lower limits depend on the font.
 
 Galley accepts all seven absolute units wherever a length is allowed. Unit names are case-insensitive. At 96 CSS pixels per inch, `1in`, `2.54cm`, `25.4mm`, `101.6Q`, `72pt` and `6pc` all equal `96px`.
 
@@ -837,6 +838,9 @@ Inline text elements accept the [`font` shorthand](/reference/html/#font-shortha
 | Element | Default declaration |
 | --- | --- |
 | `<span>` | None |
+| `<small>` | `font-size: smaller` |
+| `<sub>` | `font-size: smaller` and `vertical-align: sub` |
+| `<sup>` | `font-size: smaller` and `vertical-align: super` |
 | `<strong>`, `<b>` | `font-weight: bolder` |
 | `<em>`, `<i>`, `<cite>`, `<dfn>`, `<var>` | `font-style: italic` |
 | `<code>`, `<kbd>`, `<samp>` | `font-family: monospace` |
@@ -863,9 +867,34 @@ Each inline element uses its parent's font size to resolve percentages in `font-
 <p style="font: 16px/1.5 serif">Fare <strong style="font-size: 150%">$18</strong> per trip</p>
 ```
 
-The price uses a 24-pixel font and a 36-pixel line height. The rest of the paragraph uses a 16-pixel font and a 24-pixel line height. The text shares a baseline. Each line needs enough room for the greatest distance above the baseline and the greatest distance below it. The block and every inline element on that line contribute to both measurements. Even an empty span can increase the height of a line that contains text.
+The price uses a 24-pixel font and a 36-pixel line height. The rest of the paragraph uses a 16-pixel font and a 24-pixel line height. By default, the text shares a baseline. Each line needs enough room for the greatest distance above the baseline and the greatest distance below it. The block and every inline element on that line contribute to both measurements. Even an empty span can increase the height of a line that contains text.
 
 Here the line with the price takes 36 pixels. A line with only ordinary text takes 24 pixels. Changing the size of the price can affect both [wrapping](/reference/html/#wrapping-between-characters) and page breaks.
+
+### Inline vertical alignment
+
+`vertical-align` sets the position of inline text relative to its parent's baseline. It leaves the font size unchanged. A shift can increase the line height and move a line to the next sheet.
+
+| Value | Position |
+| --- | --- |
+| `baseline` | On the parent's baseline. This is the initial value. |
+| `super` | Up by one third of the parent's font size, rounded to the nearest pixel. |
+| `sub` | Down by one fifth of the parent's font size, rounded to the nearest pixel. |
+| Signed length | Up for positive values and down for negative values. Zero leaves the baseline unchanged. |
+| Signed percentage | As for lengths, measured against the element's own `line-height`. |
+
+Lengths and percentages must resolve to whole pixels. For example, `vertical-align: 25%` raises text with a 32-pixel line height by 8 pixels.
+
+```html
+<p style="font: 30px monospace">H<sub>2</sub>O</p>
+<p style="font: 30px monospace">Area in m<sup>2</sup></p>
+```
+
+Both digits use a [smaller font](/reference/html/#font-size-keywords) of 25 pixels. The first digit sits 6 pixels below the paragraph's baseline. The second sits 10 pixels above it.
+
+Nested shifts add up. A child with `vertical-align: baseline` stays level with its parent, even if the parent is a superscript. The property does not inherit by default. Both `initial` and `unset` select `baseline`. With `inherit`, the child applies the parent's computed shift again. It uses the same pixel distance for a length or percentage and recalculates `sub` or `super` from its parent's font size.
+
+The values `top`, `middle` and `bottom` apply only in [page margin boxes](/reference/html/#margin-boxes).
 
 ## Block font size and line height
 

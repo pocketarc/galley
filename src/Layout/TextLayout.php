@@ -994,13 +994,13 @@ final class TextLayout
         $top = $this->cursor;
         $breaker = $parent->breaker ?? $this->breaker;
         $base = $breaker->base;
-        [$color, $colors, $languages, $font, $faces, $decorations, $sizes, $above, $below] = $styles
-            ?? [$parent->color ?? Color::BLACK, [], [], $base, [], [], [], $base->above, $base->below];
+        [$color, $colors, $languages, $font, $faces, $decorations, $sizes, $rises, $above, $below] = $styles
+            ?? [$parent->color ?? Color::BLACK, [], [], $base, [], [], [], [], $base->above, $base->below];
         $this->cursor += $above + $below;
         $line = new TextLine($text, $left, $top + $above, $font->sizePx,
             $this->paragraph, $spaceAfter, $color, $wordSpacing, $letterSpacing, $original,
             $parent->role ?? TextRole::P, $parent?->bookmark, $parent?->language,
-            $font->face, $above, $colors, $languages, $faces, $decorations, $sizes);
+            $font->face, $above, $colors, $languages, $faces, $decorations, $sizes, $rises);
 
         return $this->advance(new Row($top, $this->cursor, $this->paper, $this->pageName,
             $this->takeBreak(), $this->boxes, $line, $error, $constraint));

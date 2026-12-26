@@ -138,6 +138,7 @@ final class InlineText
         $above = max($this->baseFont->above, $firstFont->above);
         $below = max($this->baseFont->below, $firstFont->below);
         $fonts = $sizes = [];
+        $rises = $firstFont->rise === 0 ? [] : [0 => $firstFont->rise];
         while (($at = key($this->fonts)) !== null && $at < $offset + $length) {
             $next = $this->fonts[$at];
             $above = max($above, $next->above);
@@ -147,6 +148,9 @@ final class InlineText
             }
             if ($next->sizePx !== $this->activeFont->sizePx) {
                 $sizes[$at - $offset] = $next->sizePx;
+            }
+            if ($next->rise !== $this->activeFont->rise) {
+                $rises[$at - $offset] = $next->rise;
             }
             $this->activeFont = $next;
             next($this->fonts);
@@ -181,6 +185,6 @@ final class InlineText
             next($this->styles);
         }
 
-        return [$first, $colors, $languages, $firstFont, $fonts, $decorations, $sizes, $above, $below];
+        return [$first, $colors, $languages, $firstFont, $fonts, $decorations, $sizes, $rises, $above, $below];
     }
 }
