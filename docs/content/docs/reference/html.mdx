@@ -122,6 +122,7 @@ sources:
   - tests/LineHeightUnitTest.php
   - tests/LogicalBorderTest.php
   - tests/LogicalBoxTest.php
+  - tests/LogicalPageTest.php
   - tests/LanguageSelectorTest.php
   - tests/LogicalSelectorTest.php
   - tests/LogicalSelectorWptTest.php
@@ -1488,6 +1489,22 @@ From the sheet edge inward, each side has a margin, a [page border](/reference/h
 | `padding-top`, `padding-right`, `padding-bottom`, `padding-left` | One length | Sets the page padding on that edge. |
 | `width`, `height` | `auto` or a positive length | Sets the printable dimension. `auto` keeps the starting sheet dimension. |
 
+You can use [logical sizes, margins and padding](/reference/html/#logical-sizes-margins-and-padding) and [logical borders](/reference/html/#logical-border-widths-styles-and-colors) in `@page`. The same sides apply on left and right pages, even when you rotate the sheet after layout.
+
+```css
+@page {
+  margin-inline: 24px 40px;
+  margin-block: 36px;
+  @top-center {
+    content: "Orders";
+    border-block-end: 2px solid navy;
+  }
+}
+@page :left { margin-inline: 40px 24px }
+```
+
+The first page has a 24-pixel left margin and a 40-pixel right margin. The margins swap on left pages. All pages have 36 pixels above and below the content and a navy line under the header.
+
 The three paper sizes default to portrait. Each accepts `portrait` or `landscape` before or after the size name. Both `size: legal landscape` and `size: landscape legal` give a starting width of 14 inches and a height of 8.5 inches.
 
 Size keywords are case-insensitive. In `@page letter { size: legal }`, `letter` is a case-sensitive [page selector](/reference/html/#page-selectors). The rule sets the paper size to Legal only for sheets named `letter`.
@@ -1595,7 +1612,7 @@ With the default US Letter paper, the width query matches. Each sheet measures 4
 
 Use `@page` to draw a border on every matching sheet. A border on `body` follows the [block across page breaks](/explanation/pagination/#where-the-background-and-borders-end). Its top edge appears once at the start of the body and its bottom edge once at the end.
 
-Page borders accept the [physical border properties](/reference/html/#block-borders), including separate widths, styles and colors for each side. Galley rejects percentages and viewport units for page border widths. The default color is `currentColor`, which uses the [page's text color](/reference/html/#margin-boxes).
+Page borders accept [physical](/reference/html/#block-borders) and [logical](/reference/html/#logical-border-widths-styles-and-colors) properties, including separate widths, styles and colors for each side. Galley rejects percentages and viewport units for page border widths. The default color is `currentColor`, which uses the [page's text color](/reference/html/#margin-boxes).
 
 With the default paper, a width alone draws nothing. Use `border-style: solid` for a 3-pixel line or specify the width in `border`. A [Paper with border widths](/reference/php/#css-overrides) supplies its own defaults. Setting `border-style: none` removes all four borders and frees the space they occupied.
 
@@ -1696,13 +1713,13 @@ The first word in the name identifies the margin. For example, `@top-left` sits 
 | `@top-left-corner`, `@bottom-left-corner` | `right` | `middle` |
 | `@top-right-corner`, `@bottom-right-corner` | `left` | `middle` |
 
-Each box accepts only the properties in this table. You can use `initial`, `inherit` and `unset` with the [font properties](/reference/html/#font-resets-and-inheritance) and with [text color, case, spacing and alignment](/reference/html/#text-resets-and-inheritance).
+Each box accepts the properties in this table and their [logical equivalents](/reference/html/#logical-sizes-margins-and-padding). You can use `initial`, `inherit` and `unset` with the [font properties](/reference/html/#font-resets-and-inheritance) and with [text color, case, spacing and alignment](/reference/html/#text-resets-and-inheritance).
 
 | Property | Values | Default |
 | --- | --- | --- |
 | `background`, `background-color` | A [background color](/reference/html/#color) for the whole box | `transparent` |
 | `background-clip` | `border-box` includes the border and padding. `padding-box` excludes the border. `content-box` excludes both. | `border-box` |
-| [Physical border properties](/reference/html/#margin-box-borders) | `border`, `border-width`, `border-style`, `border-color` and their per-side forms | `medium none currentColor` |
+| [Border properties](/reference/html/#margin-box-borders) | `border`, `border-width`, `border-style`, `border-color` and their per-side forms | `medium none currentColor` |
 | `content` | One or more quoted strings or [counters](/reference/html/#page-counters) in any order, or the single keyword `none` or `normal` | No box |
 | `color` | One [color](/reference/html/#color) | The text color of `@page` |
 | [`font`](/reference/html/#font-shorthand) | Size and family, with optional style, weight and line height | Inherits each property from the page |
@@ -1838,7 +1855,7 @@ Use `margin` to leave a gap outside a label's border and background. Adjacent ma
 
 The outer `margin` reserves space for all the page labels. The inner declarations use part of that space. They leave the page dimensions, body text and page breaks unchanged.
 
-The shorthand follows the [page margin order](/reference/html/#page-size-and-margins). Each side accepts a length, a percentage or `auto`. Lengths and percentages can be positive, zero or negative. With automatic box dimensions, `auto` gives zero on that side. Percentages use the same [widths and heights as padding](/reference/html/#margin-box-padding). Font units use the box's font. Galley rejects fractional pixel results, viewport units and logical margin properties.
+The shorthand follows the [page margin order](/reference/html/#page-size-and-margins). Each side accepts a length, a percentage or `auto`. Lengths and percentages can be positive, zero or negative. With automatic box dimensions, `auto` gives zero on that side. Percentages use the same [widths and heights as padding](/reference/html/#margin-box-padding). Font units use the box's font. Galley rejects fractional pixel results and viewport units.
 
 A negative margin lets a box reach into the space of a neighbor or into the document. For example, this header fills both corners as well as the space between them.
 
@@ -1860,7 +1877,7 @@ Galley checks the final border box against the sheet edges. The text must still 
 
 ### Margin box padding
 
-Use `padding` to leave space around a label. The shorthand follows the [page padding order](/reference/html/#page-size-and-margins). A longhand such as `padding-right` changes one side. Each value must resolve to a nonnegative whole number of pixels. Galley rejects `auto`, viewport units and logical padding properties in margin boxes.
+Use `padding` to leave space around a label. The shorthand follows the [page padding order](/reference/html/#page-size-and-margins). A longhand such as `padding-right` changes one side. Each value must resolve to a nonnegative whole number of pixels. Galley rejects `auto` and viewport units for padding in margin boxes.
 
 Percentage padding uses the dimensions of the [containing block](https://www.w3.org/TR/css-page-3/#margin-dimension) on the current sheet. Galley calculates percentages before it [shares the space among neighboring boxes](/reference/html/#alignment-and-overflow).
 
@@ -1886,7 +1903,7 @@ Use a border on the bottom of a header or the top of a footer to separate it fro
 }
 ```
 
-Margin boxes accept the [physical border properties](/reference/html/#block-borders) and the same width units as [page borders](/reference/html/#page-borders). Font units use the margin box's font. A box starts with no visible border, even on a sheet with a page border. If you specify only `border-style: solid`, Galley draws a 3-pixel border in the box's text color.
+Margin boxes accept the same physical and logical properties and width units as [page borders](/reference/html/#page-borders). Font units use the margin box's font. A box starts with no visible border, even on a sheet with a page border. If you specify only `border-style: solid`, Galley draws a 3-pixel border in the box's text color.
 
 Both `solid` and `double` take up the specified width, even with a transparent color. The styles `none` and `hidden` free that space. The border and [padding](/reference/html/#margin-box-padding) must fit alongside the text. The page margins and body dimensions stay the same.
 
@@ -2058,12 +2075,12 @@ The properties in this table apply to `body` and [content blocks](/reference/htm
 
 ### Logical sizes, margins and padding
 
-In Galley's [writing mode](/reference/html/#writing-mode-and-direction), the inline axis runs from left to right and the block axis runs from top to bottom. Each logical property accepts the same values as its physical equivalent in the table above.
+In Galley's [writing mode](/reference/html/#writing-mode-and-direction), the inline axis runs from left to right and the block axis runs from top to bottom. Each logical property accepts the same values as its physical equivalent wherever that equivalent applies.
 
 | Logical property | Physical equivalent |
 | --- | --- |
 | `inline-size`, `min-inline-size`, `max-inline-size` | `width`, `min-width`, `max-width` |
-| `block-size`, `min-block-size` | `height`, `min-height` |
+| `block-size`, `min-block-size`, `max-block-size` | `height`, `min-height`, `max-height` |
 | `margin-inline-start`, `margin-inline-end` | `margin-left`, `margin-right` |
 | `padding-inline-start`, `padding-inline-end` | `padding-left`, `padding-right` |
 | `margin-block-start`, `margin-block-end` | `margin-top`, `margin-bottom` |
@@ -2073,7 +2090,9 @@ The shorthands `margin-inline`, `margin-block`, `padding-inline` and `padding-bl
 
 The logical and physical names for each dimension or side share a [cascade](/reference/html/#css-rules). With `padding-inline: 8px 16px; padding-left: 12px`, the left padding becomes 12 pixels and the right stays at 16.
 
-Galley rejects `max-block-size`, nonzero top and bottom margins and nonzero percentages for top and bottom padding. Logical sizes, margins and padding apply only to `body` and content blocks. Use physical properties in [`@page`](/reference/html/#page-size-and-margins).
+- On `body` and content blocks, Galley rejects `max-block-size`, nonzero top and bottom margins and nonzero percentages for top and bottom padding.
+- In [`@page`](/reference/html/#page-size-and-margins), `inline-size` and `block-size` set the printable width and height. Page margins and padding accept nonnegative lengths and percentages. Galley rejects minimum and maximum page sizes.
+- In [margin boxes](/reference/html/#margin-box-dimensions), all six size properties apply. For example, `max-block-size: 1lh` limits the height to one line. The [box sizing rules](/reference/html/#margin-box-size-limits) determine whether that height includes padding and borders. Margins accept `auto` and negative values.
 
 ### Block margins and padding
 
@@ -2133,7 +2152,7 @@ If adjacent borders have different colors, they meet along the diagonal from the
 
 #### Logical border widths, styles and colors
 
-On `body` and [content blocks](/reference/html/#content-blocks), the [writing mode](/reference/html/#writing-mode-and-direction) determines which edges each property sets. In `@page`, use [physical border properties](/reference/html/#page-borders).
+The [writing mode](/reference/html/#writing-mode-and-direction) determines which edges each property sets. The same mapping applies to `body`, [content blocks](/reference/html/#content-blocks), [pages](/reference/html/#page-borders) and [margin boxes](/reference/html/#margin-box-borders).
 
 | Property | Start | End |
 | --- | --- | --- |

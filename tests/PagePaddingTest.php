@@ -187,7 +187,7 @@ final class PagePaddingTest extends TestCase
     #[TestWith(['padding-top:0.1%'])]
     #[TestWith(['padding-bottom:81px'])]
     #[TestWith(['width:19180px; padding-left:1px'])]
-    #[TestWith(['padding-inline:10px'])]
+    #[TestWith(['padding-inline:10px 0 1px'])]
     #[TestWith(['@top-left {padding:-1px}'])]
     public function testInvalidPagePaddingIsRejected(string $declaration): void
     {

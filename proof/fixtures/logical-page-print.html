@@ -1,0 +1,41 @@
+<!doctype html>
+<link rel="match" href="logical-page-ref.html">
+<style>
+  @page {
+    size: 240px 160px;
+    margin-inline: 20px 40px;
+    margin-block: 44px 36px;
+    padding-inline: 6px 10px;
+    padding-block: 4px 8px;
+    border-inline: 2px solid blue;
+    border-block-start: 4px solid navy;
+    font: 20px/24px Courier;
+    @top-center {
+      content: "Orders";
+      box-sizing: border-box;
+      inline-size: 80%;
+      max-inline-size: 120px;
+      block-size: 20px;
+      min-block-size: 28px;
+      padding-inline: 8px;
+      margin: auto;
+      border-block-end: 4px solid navy;
+      background: #fc9;
+    }
+    @bottom-right {
+      content: "P" counter(page);
+      inline-size: 2ch;
+      min-inline-size: 3ch;
+      max-block-size: 1lh;
+      margin-block: auto;
+      padding-inline-end: 6px;
+      border-inline-start: 2px solid green;
+      background: yellow;
+    }
+  }
+  @page :left { margin-inline-start: 40px; margin-right: 20px; }
+  body { font: 20px/24px Courier; }
+  p + p { break-before: page; }
+</style>
+<p>North</p>
+<p>South</p>

@@ -153,9 +153,9 @@ final class LogicalBoxTest extends PaginationTestCase
     #[TestWith(['p {padding-inline-left:1px}'])]
     #[TestWith(['p {direction:rtl}'])]
     #[TestWith(['@media screen {p {writing-mode:vertical-lr}}'])]
-    #[TestWith(['@page {margin-inline:10px}'])]
-    #[TestWith(['@page {inline-size:100px}'])]
-    #[TestWith(['@page {@top-left {padding-block:0}}'])]
+    #[TestWith(['@page {margin-inline:auto}'])]
+    #[TestWith(['@page {inline-size:0}'])]
+    #[TestWith(['@page {@top-left {padding-block:auto}}'])]
     public function testUnsupportedNamesValuesAndContextsFail(string $css): void
     {
         $this->expectException(InvalidArgumentException::class);

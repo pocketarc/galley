@@ -208,16 +208,12 @@ final class Declarations
 
             return [$name => $parts[1] === 'pages' ? $initial : $amount];
         }
+        $name = self::physicalDimension($name);
         if ($name === 'width' || $name === 'height') {
             return self::pageDimension($name, $value);
         }
-        if (preg_match('/\A(margin|padding)-(top|right|bottom|left)\z/', $name)) {
-            $length = Length::parse($value, percentage: true);
-
-            return $length === null ? [] : [$name => $length];
-        }
-        if ($name === 'margin' || $name === 'padding') {
-            return self::sideLengths($name, $value);
+        if (preg_match('/\A(margin|padding)(?:-(.+))?\z/', $name, $parts)) {
+            return self::spacing($parts[1], $parts[2] ?? null, $value, page: true);
         }
         if ($name === 'page-orientation') {
             $orientation = match ($value) {
@@ -277,6 +273,7 @@ final class Declarations
     {
         $declarations = [];
         foreach (self::split($css) as [$name, $value, $important]) {
+            $name = self::physicalDimension($name);
             $defaults = self::textDefaults($name, strtolower($value), page: true, margin: true);
             if ($defaults !== null) {
                 $properties = $defaults;
@@ -517,15 +514,7 @@ final class Declarations
             return [$name => $value];
         }
 
-        // Mapping logical properties during parsing assumes every element uses horizontal-tb and ltr.
-        $name = match ($name) {
-            'inline-size' => 'width',
-            'min-inline-size' => 'min-width',
-            'max-inline-size' => 'max-width',
-            'block-size' => 'height',
-            'min-block-size' => 'min-height',
-            default => $name,
-        };
+        $name = self::physicalDimension($name);
         if ($name === 'page' && self::isPageName($value)) {
             return [$name => strtolower($value) === 'auto' ? null : $value];
         }
@@ -640,23 +629,18 @@ final class Declarations
         return ($width || $name === 'height' || $name === 'min-height') && $length !== null ? [$name => $length] : [];
     }
 
-    private static function sideLengths(string $name, string $value): array
+    private static function physicalDimension(string $name): string
     {
-        $values = preg_split('/\s+/', $value, 5);
-        if (count($values) > 4) {
-            return [];
-        }
-        $lengths = [];
-        foreach ($values as $side) {
-            $length = Length::parse($side, percentage: true);
-            if ($length === null) {
-                return [];
-            }
-            $lengths[] = $length;
-        }
-        $sides = [$name.'-top', $name.'-right', $name.'-bottom', $name.'-left'];
-
-        return array_combine($sides, self::expandSides($lengths));
+        // Mapping logical properties during parsing assumes every element uses horizontal-tb and ltr.
+        return match ($name) {
+            'inline-size' => 'width',
+            'min-inline-size' => 'min-width',
+            'max-inline-size' => 'max-width',
+            'block-size' => 'height',
+            'min-block-size' => 'min-height',
+            'max-block-size' => 'max-height',
+            default => $name,
+        };
     }
 
     private static function lineWidth(string $value, bool $viewport): ?Length
@@ -730,7 +714,7 @@ final class Declarations
         }
         if (preg_match('/\Aborder(?:-([a-z-]+))?-(width|style|color)\z/', $name, $parts)) {
             $side = $parts[1] === '' ? null : $parts[1];
-            $edges = self::edges($side, logical: $viewport);
+            $edges = self::edges($side);
             $property = $parts[2];
             $declarations = [];
             foreach (self::edgeValues($edges, $value, $property === 'color') as $edge => $token) {
@@ -760,7 +744,7 @@ final class Declarations
 
         $prefixes = ['outline'];
         if ($name !== 'outline') {
-            $edges = self::edges($name === 'border' ? null : substr($name, 7), logical: $viewport);
+            $edges = self::edges($name === 'border' ? null : substr($name, 7));
             if ($edges === []) {
                 return [];
             }
@@ -826,7 +810,7 @@ final class Declarations
         return $name === 'text-align' ? ['text-align-all' => $align, 'text-align-last' => TextAlign::Auto] : [$name => $align];
     }
 
-    private static function edges(?string $side, bool $logical = true): array
+    private static function edges(?string $side): array
     {
         $physical = ['top', 'right', 'bottom', 'left'];
         if ($side === null) {
@@ -836,7 +820,7 @@ final class Declarations
             return [$side];
         }
 
-        return !$logical ? [] : match ($side) {
+        return match ($side) {
             'inline' => ['left', 'right'],
             'block' => ['top', 'bottom'],
             'inline-start' => ['left'],
@@ -860,22 +844,23 @@ final class Declarations
         return array_combine($edges, array_slice(self::expandSides($values), 0, count($edges)));
     }
 
-    private static function spacing(string $property, ?string $side, string $value, bool $marginBox = false): array
-    {
+    private static function spacing(
+        string $property, ?string $side, string $value, bool $marginBox = false, bool $page = false,
+    ): array {
         $declarations = [];
-        foreach (self::edgeValues(self::edges($side, logical: !$marginBox), $value) as $edge => $token) {
+        foreach (self::edgeValues(self::edges($side), $value) as $edge => $token) {
             $name = $property.'-'.$edge;
-            if ($property === 'margin' && $token === 'auto') {
+            if (!$page && $property === 'margin' && $token === 'auto') {
                 $declarations[$name] = null;
                 continue;
             }
-            $length = Length::parse($token, percentage: true, viewport: !$marginBox,
+            $length = Length::parse($token, percentage: true, viewport: !$page && !$marginBox,
                 signed: $marginBox && $property === 'margin');
             if ($length === null) {
                 return [];
             }
             $vertical = $edge === 'top' || $edge === 'bottom';
-            if (!$marginBox && $vertical && !$length->isZero() && ($property === 'margin' || $length->isPercentage())) {
+            if (!$page && !$marginBox && $vertical && !$length->isZero() && ($property === 'margin' || $length->isPercentage())) {
                 return [];
             }
             $declarations[$name] = $length;

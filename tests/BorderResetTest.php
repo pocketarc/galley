@@ -86,8 +86,8 @@ final class BorderResetTest extends PaginationTestCase
     #[TestWith(['p {border-north:initial}'])]
     #[TestWith(['p {border-image:unset}'])]
     #[TestWith(['span {border:unset}'])]
-    #[TestWith(['@page {border-block:initial}'])]
-    #[TestWith(['@page {border-inline-end-color:unset}'])]
+    #[TestWith(['@page {border-block:initial solid}'])]
+    #[TestWith(['@page {border-inline-end-color:unset red}'])]
     public function testResetKeywordsDoNotBypassPropertyOrValueChecks(string $rule): void
     {
         $this->expectException(InvalidArgumentException::class);
