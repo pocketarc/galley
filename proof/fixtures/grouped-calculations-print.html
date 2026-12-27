@@ -1,0 +1,15 @@
+<!doctype html>
+<link rel="match" href="grouped-calculations-ref.html">
+<style>
+  html { font: calc(2 * min(10px, 1em))/calc(max(1, 1.5) - .25) Courier }
+  @page { size: calc(2 * (140px + 30px)) 90px; margin: 20px }
+  @page :first { size: calc(min(16em, 260px) - 20px) 90px }
+  p {
+    background: yellow;
+    width: calc((min(100%, 240px) - 20px) / 2);
+    margin-left: calc(2 * max(5%, 8px));
+  }
+  p + p { break-before: page }
+</style>
+<p>Box blue</p>
+<p>Box blue</p>

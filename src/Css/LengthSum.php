@@ -10,138 +10,40 @@ use PocketArc\Galley\Paper;
 
 final readonly class LengthSum implements LengthCalculation
 {
-    public const int MAX_TERMS = 32;
+    public bool $hasPercentage;
 
-    private function __construct(
-        private array $terms,
-        public bool $hasPercentage,
-    ) {}
-
-    public static function parse(string $value, bool $viewport, bool $percentage = true): ?self
+    private function __construct(private array $terms, private ?LengthScale $scale = null)
     {
-        if (!$percentage && str_contains($value, '%')) {
-            return null;
-        }
-        if (!str_starts_with($value, 'calc(') || !str_ends_with($value, ')')) {
-            $length = Length::parse($value, percentage: true, viewport: $viewport, signed: true);
-
-            return $length === null ? null : new self([[1, $length]], $length->isPercentage() && !$length->isZero());
-        }
-
-        $remaining = self::MAX_TERMS;
-
-        return self::expression(substr($value, 5, -1), $viewport, $remaining);
+        $this->hasPercentage = array_any($terms, static fn (array $term) => $term[1] instanceof Length
+            ? $term[1]->isPercentage() && !$term[1]->isZero() : $term[1]->hasPercentage);
     }
 
-    public static function expression(string $expression, bool $viewport, int &$remaining): ?self
+    public static function literal(string $value, bool $viewport): ?self
     {
-        $groups = self::groups($expression, $remaining);
-        if ($groups === null) {
-            return null;
-        }
-        $terms = [];
-        $hasPercentage = false;
-        foreach ($groups as [$sign, $parts]) {
-            if (count($parts) === 1) {
-                $value = trim($parts[0]);
-                // In `calc()`, a unitless zero is a number and cannot be added to a length.
-                if (in_array($value, ['0', '+0', '-0'], true)) {
-                    return null;
-                }
-                $term = Length::parse($value, percentage: true, viewport: $viewport, signed: true);
-            } else {
-                $product = self::product($parts);
-                if ($product === null || $product[1] === null) {
-                    return null;
-                }
-                $term = Length::product($product[0], $product[1], $viewport);
-            }
-            if ($term === null) {
-                return null;
-            }
-            $terms[] = [$sign, $term];
-            $hasPercentage = $hasPercentage || ($term->isPercentage() && !$term->isZero());
-        }
+        $length = Length::parse($value, percentage: true, viewport: $viewport, signed: true);
 
-        return new self($terms, $hasPercentage);
+        return $length === null ? null : self::single($length);
     }
 
-    public static function number(string $expression, int &$remaining): ?LengthScale
+    public static function single(Length $length): self
     {
-        $groups = self::groups($expression, $remaining);
-        if ($groups === null) {
-            return null;
-        }
-        $number = new LengthScale(0);
-        foreach ($groups as [$sign, $parts]) {
-            $product = self::product($parts);
-            if ($product === null || $product[1] !== null) {
-                return null;
-            }
-            $number = $number->plus($product[0], $sign);
-            if ($number === null) {
-                return null;
-            }
-        }
-
-        return $number;
+        return new self([[1, $length]]);
     }
 
-    private static function groups(string $value, int &$remaining): ?array
+    public static function fromTerms(array $terms): LengthCalculation
     {
-        $expression = trim($value);
-        // CSS requires whitespace on both sides of binary `+` and `-` operators. Comments do not satisfy that requirement.
-        if (preg_match('/\S\x0b++[+-](?=\s)|(?<=\s)[+-]\x0b++\S/', $expression)) {
-            return null;
-        }
-        $parts = preg_split('~([*/]|(?<=\s)[+-](?=\s))~', $expression, self::MAX_TERMS + 1, PREG_SPLIT_DELIM_CAPTURE);
-        if ($parts === false || count($parts) > 2 * $remaining - 1) {
-            return null;
-        }
-        $remaining -= intdiv(count($parts) + 1, 2);
-        $groups = [];
-        $sign = 1;
-        $start = 0;
-        for ($i = 1; $i <= count($parts); $i += 2) {
-            $operator = $parts[$i] ?? null;
-            if ($operator === '*' || $operator === '/') {
-                continue;
-            }
-            $groups[] = [$sign, array_slice($parts, $start, $i - $start)];
-            $sign = $operator === '-' ? -1 : 1;
-            $start = $i + 1;
-        }
-
-        return $groups;
+        return count($terms) === 1 ? $terms[0][1] : new self($terms);
     }
 
-    private static function product(array $parts): ?array
+    public static function scaled(LengthCalculation $value, LengthScale $scale): LengthCalculation
     {
-        $unit = null;
-        $scale = new LengthScale();
-        for ($i = 0; $i < count($parts); $i += 2) {
-            $divide = ($parts[$i - 1] ?? '*') === '/';
-            if (!preg_match('/\A([+-]?)(\d++|\d*+\.\d++)([a-z]++|%)?\z/', trim($parts[$i]), $matches)) {
-                return null;
-            }
-            if (isset($matches[3])) {
-                if ($unit !== null || $divide) {
-                    return null;
-                }
-                $unit = $matches[3];
-            }
-            $scale = $scale->by($matches[2], $matches[1] === '-', $divide);
-            if ($scale === null) {
-                return null;
-            }
-        }
-
-        return [$scale, $unit];
+        return $scale->numerator === $scale->denominator && $scale->sign === 1 ? $value : new self([[1, $value]], $scale);
     }
 
     public function containsPercentage(): bool
     {
-        return $this->hasPercentage || array_any($this->terms, static fn (array $term) => $term[1]->isPercentage());
+        return array_any($this->terms, static fn (array $term) => $term[1] instanceof Length
+            ? $term[1]->isPercentage() : $term[1]->containsPercentage());
     }
 
     public function usesPageFont(): bool
@@ -158,25 +60,47 @@ final readonly class LengthSum implements LengthCalculation
     {
         // Resolve font and viewport lengths against the declaring element.
         // Resolve percentages against the box dimensions or the decorated text's font size.
-        return new ComputedSum($this, $this->pixels($font, $root, null, $viewport));
+        $fixed = 0;
+        $pending = [];
+        foreach ($this->terms as [$sign, $term]) {
+            if ($term instanceof Length && $term->isPercentage()) {
+                $pending[] = [$sign, $term];
+            } elseif ($term instanceof LengthCalculation && $term->hasPercentage) {
+                $pending[] = [$sign, $term->compute($font, $root, $viewport)];
+            } else {
+                $fixed += $sign * ($term instanceof Length
+                    ? $font->pixels($term, $root, null, $viewport)
+                    : $term->pixels($font, $root, null, $viewport));
+            }
+        }
+
+        return $pending === []
+            ? new ComputedSum(self::checked($fixed, $this->scale))
+            : new ComputedSum($fixed, $pending, $this->scale);
     }
 
     public function pixels(ComputedFont $font, ComputedFont $root, ?int $percentOf, ?Paper $viewport): int
     {
         $total = 0;
         foreach ($this->terms as [$sign, $term]) {
-            if ($percentOf !== null || !$term->isPercentage()) {
+            if ($term instanceof LengthCalculation) {
+                $total += $sign * $term->pixels($font, $root, $percentOf, $viewport);
+            } elseif ($percentOf !== null || !$term->isPercentage()) {
                 $total += $sign * $font->pixels($term, $root, $percentOf, $viewport);
             }
         }
 
-        return $percentOf === null && $this->hasPercentage ? $total : self::checked($total);
+        return self::checked($total, $this->scale, $percentOf === null && $this->hasPercentage);
     }
 
     public function fontPixels(int $size, Font $face, int $lineHeight, ?ComputedFont $root): int
     {
         $total = 0;
         foreach ($this->terms as [$sign, $term]) {
+            if ($term instanceof LengthCalculation) {
+                $total += $sign * $term->fontPixels($size, $face, $lineHeight, $root);
+                continue;
+            }
             $total += $sign * $term->resolve(
                 $size,
                 percentOf: $size,
@@ -188,33 +112,19 @@ final readonly class LengthSum implements LengthCalculation
             );
         }
 
-        return self::checked($total);
+        return self::checked($total, $this->scale);
     }
 
-    public function percentageKeys(): iterable
+    public static function checked(int $total, ?LengthScale $scale, bool $intrinsic = false): int
     {
-        foreach ($this->terms as [$sign, $term]) {
-            if ($term->isPercentage()) {
-                yield $sign;
-                yield $term->key();
+        if ($scale !== null) {
+            $result = $scale->multiply(abs($total), 1, $total < 0);
+            if ($result === null || $result->denominator !== 1) {
+                throw new InvalidArgumentException(Length::PIXEL_ERROR);
             }
+            $total = $result->sign * $result->numerator;
         }
-    }
-
-    public function withPercentages(int $fixed, int $numerator, int $denominator): int
-    {
-        foreach ($this->terms as [$sign, $term]) {
-            if ($term->isPercentage()) {
-                $fixed += $sign * $term->percentageOf($numerator, $denominator);
-            }
-        }
-
-        return self::checked($fixed);
-    }
-
-    private static function checked(int $total): int
-    {
-        if (abs($total) > Length::MAX_PIXELS) {
+        if ((!$intrinsic || $scale !== null) && abs($total) > Length::MAX_PIXELS) {
             throw new InvalidArgumentException('The calculation must stay between -19200 and 19200 pixels.');
         }
 

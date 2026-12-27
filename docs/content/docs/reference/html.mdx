@@ -41,6 +41,7 @@ sources:
   - src/Css/CounterExtension.php
   - src/Css/MarginContent.php
   - src/Css/Length.php
+  - src/Css/CalculationParser.php
   - src/Css/LengthCalculation.php
   - src/Css/LengthComparison.php
   - src/Css/MediaFeature.php
@@ -3239,7 +3240,7 @@ Use [`min()`, `max()` and `clamp()`](https://www.w3.org/TR/css-values-4/#comp-fu
 
 `min()` and `max()` take one or more comma-separated arguments. `clamp()` takes three. If the minimum exceeds the maximum, the minimum wins. Use `none` to omit either bound. For example, `clamp(none, 75%, 180px)` has the same effect as `min(75%, 180px)`.
 
-Each argument can be a length, a percentage, an [arithmetic expression](#calculations-for-text) or another complete function. For `line-height` and `tab-size`, you can also compare unitless numbers. All the arguments in a numeric comparison must be numbers, apart from `none` for an omitted bound. For example, `min(280px, max(120px, 75%))` works. Galley accepts up to 32 numeric terms in total and 32 levels of nesting. It rejects arithmetic around a function, such as `calc(min(100%, 280px) - 2em)`.
+Each argument can be a length, a percentage, an [arithmetic expression](#calculations-for-text) or another complete function. For `line-height` and `tab-size`, you can also compare unitless numbers. All the arguments in a numeric comparison must be numbers, apart from `none` for an omitted bound. For example, `min(280px, max(120px, 75%))` works. Galley accepts up to 32 numeric terms in total and 32 levels of nesting. Each pair of grouping parentheses and each function counts as one level. Use parentheses inside a function to change the order of operations.
 
 Border and outline widths, outline offsets and clipping offsets accept lengths only. A negative result sets a width to zero and moves an offset inward. Every length or percentage argument must resolve to whole pixels, even when another argument determines the size. A percentage in any argument makes a block's height depend on its [parent's height](#height-limits). Page and margin box dimensions exclude viewport units.
 
@@ -3448,7 +3449,11 @@ Galley compares numbers as exact fractions before applying the winning value to 
 
 In a length or percentage calculation, each product or quotient needs exactly one length or percentage. Its value and the final sum must each resolve to whole pixels from −19,200 through 19,200. For example, `calc(.5px * 2)` gives one pixel. Galley rejects `calc(1px / 2 + 1px / 2)` because each part gives half a pixel.
 
-Galley stores factors as integer fractions. On 64-bit PHP, factors can have up to 18 decimal places after trailing zeros are removed. The digits of each factor and the numerator and denominator after each step must fit in a PHP integer. You can nest [comparison functions](#size-comparisons) and use arithmetic inside their arguments. Galley rejects parentheses for grouping and arithmetic around a function.
+Galley stores factors as integer fractions. On 64-bit PHP, factors can have up to 18 decimal places after trailing zeros are removed. The digits of each factor and the numerator and denominator after each step must fit in a PHP integer. You can use [comparison functions](#size-comparisons) as operands and group terms with parentheses inside a function.
+
+For example, `width: calc((min(100%, 240px) - 20px) / 2)` takes the smaller of the parent width and 240 pixels. It subtracts 20 pixels, then halves the result. In a 200-pixel column this gives 90 pixels. Without the inner parentheses, `calc(min(100%, 240px) - 20px / 2)` divides only the 20 pixels by two and gives 190 pixels.
+
+Only a number can divide another value. For example, `calc(1em / max(1, 2))` halves the font size. Galley rejects `calc(1em / 1px)` and division by a number that evaluates to zero. A grouped length must resolve to whole pixels before an outer operation uses it.
 
 | Example | How Galley resolves the comparison |
 | --- | --- |

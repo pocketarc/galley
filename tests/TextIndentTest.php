@@ -280,7 +280,7 @@ final class TextIndentTest extends TestCase
     #[TestWith(['each-line calc(10% + 1px) each-line'])]
     #[TestWith(['calc(10% + 1px) calc(2em)'])]
     #[TestWith(['calc(20% + 1px'])]
-    #[TestWith(['calc(1px + (10% - 2px))'])]
+    #[TestWith(['calc(1px + (10% - 2px)'])]
     public function testInvalidIndentCalculations(string $value): void
     {
         $this->expectException(InvalidArgumentException::class);

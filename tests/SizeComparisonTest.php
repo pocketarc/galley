@@ -21,8 +21,8 @@ use PocketArc\Galley\Pdf;
 
 final class SizeComparisonTest extends TestCase
 {
-    #[TestWith(['minmax', 80, 50])]
-    #[TestWith(['clamp', 24, 18])]
+    #[TestWith(['minmax', 80, 56])]
+    #[TestWith(['clamp', 24, 22])]
     public function testUpstreamLengthComparisons(string $kind, int $count, int $supported): void
     {
         $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-values/'.$kind.'-length-computed.html');
@@ -37,7 +37,7 @@ final class SizeComparisonTest extends TestCase
             $font = $root->child(['font-size' => [[], Length::parse($size)]], $root);
             $strings = [];
             $css = Tokenizer::prepare('height:'.$value, $strings);
-            if (str_starts_with($value, 'calc(') || str_contains($value, '/ 1rem')) {
+            if (!str_ends_with($value, ')') || str_contains($value, '/ 1rem')) {
                 $this->assertInvalid($css);
                 continue;
             }
@@ -63,16 +63,59 @@ final class SizeComparisonTest extends TestCase
         self::assertSame($supported, $matched);
     }
 
-    #[TestWith(['minmax', 48])]
-    #[TestWith(['clamp', 23])]
+    #[TestWith(['minmax-length-percent', 50, 40])]
+    #[TestWith(['minmax-percentage', 14, 14])]
+    public function testPercentageProductsUseOnlyTheFinalBoxWidth(string $kind, int $count, int $supported): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-values/'.$kind.'-computed.html');
+        self::assertIsString($html);
+        preg_match_all("/^test_math_used\\('([^']+)', '([^']+)'(.*)/m", $html, $cases, PREG_SET_ORDER);
+        self::assertCount($count, $cases);
+        $root = ComputedFont::root([], Font::Courier);
+        $font = $root->child(['font-size' => [[], Length::parse('20px')]], $root);
+        $paper = new Paper(400, 200, 0);
+        $matched = 0;
+        foreach ($cases as [, $value, $expected, $detail]) {
+            $width = str_contains($detail, 'width=100px') ? 100 : 400;
+            if (preg_match('/1(cm|mm|Q|pt|ex)\b/', $value)) {
+                try {
+                    [[, $length]] = Declarations::parse('margin-left:'.$value);
+                    $length->compute($font, $root, $paper)->pixels($width);
+                    self::fail($value);
+                } catch (InvalidArgumentException $error) {
+                    self::assertStringContainsString('whole number of pixels', $error->getMessage());
+                }
+                continue;
+            }
+            [[, $length]] = Declarations::parse('margin-left:'.$value);
+            self::assertInstanceOf(LengthCalculation::class, $length);
+            $extra = 0;
+            if (preg_match('/^calc\((\w+) \+ 1%\)$/', $expected, $parts)) {
+                $expected = $parts[1];
+                $extra = intdiv($width, 100);
+            }
+            $reference = Length::parse($expected, percentage: true, viewport: true, signed: true);
+            self::assertInstanceOf(Length::class, $reference);
+            $pixels = $font->pixels($reference, $root, $width, $paper) + $extra;
+            self::assertSame($pixels, $length->pixels($font, $root, $width, $paper), $value);
+            self::assertSame($pixels, $length->compute($font, $root, $paper)->pixels($width), $value);
+            ++$matched;
+        }
+        self::assertSame($supported, $matched);
+    }
+
+    #[TestWith(['minmax-length-percent', 20])]
+    #[TestWith(['minmax-percentage', 48])]
+    #[TestWith(['minmax-length', 48])]
+    #[TestWith(['clamp-length', 23])]
     public function testInvalidUpstreamComparisons(string $kind, int $count): void
     {
-        $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-values/'.$kind.'-length-invalid.html');
+        $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-values/'.$kind.'-invalid.html');
         self::assertIsString($html);
-        preg_match_all("/^test_invalid_length\\('([^']+)'\\);/m", $html, $cases);
+        preg_match_all("/^test_invalid_(?:length|length_percent|percentage)\\('([^']+)'\\);/m", $html, $cases);
         self::assertCount($count, $cases[1]);
         foreach ($cases[1] as $value) {
-            if (str_contains($value, '0%') && $kind === 'minmax') {
+            if (str_contains($value, '0%') && $kind === 'minmax-length') {
                 [[, $length]] = Declarations::parse('height:'.$value);
                 self::assertTrue($length->containsPercentage(), $value);
                 continue;
@@ -103,6 +146,85 @@ final class SizeComparisonTest extends TestCase
         $paper = new Paper(200, 100, 0);
         $html = static fn (string $width) => '<p style="font:20px/24px Courier; background:red; inline-size:'.$width.'">A</p>';
         self::assertSame(Pdf::html($html($expected.'px'), $paper)->output(), Pdf::html($html($value), $paper)->output());
+    }
+
+    public function testGroupedCalculationsFollowEachSheetsContentWidth(): void
+    {
+        $path = __DIR__.'/../proof/fixtures/grouped-calculations-';
+        $html = file_get_contents($path.'print.html');
+        $reference = file_get_contents($path.'ref.html');
+        self::assertIsString($html);
+        self::assertIsString($reference);
+        [$a, $b] = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertSame(['Box', 'blue'], array_column($a, 'text'));
+        self::assertSame(['Box blue'], array_column($b, 'text'));
+        self::assertContainsEquals(new Rectangle('ffff00', 40, 20, 90, 50), $a);
+        self::assertContainsEquals(new Rectangle('ffff00', 50, 20, 110, 25), $b);
+        self::assertSame(Pdf::html($reference)->output(), Pdf::html($html)->output());
+    }
+
+    #[TestWith(['max(10px, (2em))', 40])]
+    #[TestWith(['min(120px, max(1em, 2px) + 3px)', 23])]
+    #[TestWith(['calc(1px + (10% - 2px))', 19])]
+    #[TestWith(['calc((80% - min(1em, 50px)) / (1 + 1))', 70])]
+    #[TestWith(['calc((10px + 1em) * (3 / 2) - 5px)', 40])]
+    #[TestWith(['calc(max(2, 3) * (25% - 10px) / 4)', 30])]
+    #[TestWith(['calc(3 * min(50%, 60px) / 2 / 3)', 30])]
+    #[TestWith(['calc(120px / (6 / 3) * .5)', 30])]
+    #[TestWith(['calc(calc(75%) - (1em + (5% - 2px)))', 122])]
+    #[TestWith(['calc(100% - (1em + 8px) * -2)', 256])]
+    #[TestWith(['calc(50% /**/+/**/ 10px)', 110])]
+    public function testGroupedNumbersAndLengthsRespectPrecedence(string $value, int $expected): void
+    {
+        $root = ComputedFont::root([], Font::Courier);
+        $font = $root->child(['font-size' => [[], Length::parse('20px')]], $root);
+        $strings = [];
+        [[, $length]] = Declarations::parse(Tokenizer::prepare('width:'.$value, $strings));
+        self::assertInstanceOf(LengthCalculation::class, $length);
+        self::assertSame($expected, $length->pixels($font, $root, 200, null));
+        self::assertSame($expected, $length->compute($font, $root, null)->pixels(200));
+    }
+
+    #[TestWith(['(20px)'])]
+    #[TestWith(['calc(())'])]
+    #[TestWith(['calc(2 * (1px, 2px))'])]
+    #[TestWith(['calc(1px / (2 - 2))'])]
+    #[TestWith(['calc(min(1px, 2px) * max(2px, 4px))'])]
+    #[TestWith(['calc(1px / max(1em, 1px))'])]
+    #[TestWith(['calc(2 * min(10%, 1px) + 0)'])]
+    #[TestWith(['calc(1px + min(1, 2))'])]
+    #[TestWith(['calc(1px + (2px + 3px)/**/- 4px)'])]
+    #[TestWith(['calc(1px +/**/(2px + 3px))'])]
+    #[TestWith(['calc(1px * (2 + 3) 4)'])]
+    #[TestWith(['calc(1px * (2 - 3) + )'])]
+    #[TestWith(['calc(1px + -(1px))'])]
+    #[TestWith(['calc(max(10%, 20px) / 2'])]
+    public function testInvalidNestedCalculations(string $value): void
+    {
+        $strings = [];
+        $this->assertInvalid(Tokenizer::prepare('width:'.$value, $strings));
+    }
+
+    public function testTheTermLimitIncludesParenthesizedOperands(): void
+    {
+        $open = str_repeat('(', 31);
+        $close = str_repeat(')', 31);
+        $sum = str_repeat('1px + ', 30).'min(1px, 2px)';
+        [[, $length]] = Declarations::parse('width:calc('.$open.'1px'.$close.')');
+        self::assertInstanceOf(LengthCalculation::class, $length);
+        [[, $length]] = Declarations::parse('width:calc(('.$sum.'))');
+        self::assertInstanceOf(LengthCalculation::class, $length);
+        $this->assertInvalid('width:calc(('.$open.'1px'.$close.'))');
+        $this->assertInvalid('width:calc(('.$sum.') * 2)');
+    }
+
+    #[TestWith(['calc(min(100%, 51px) / 2)'])]
+    #[TestWith(['calc((1em + 1px) / 2)'])]
+    public function testProductsOfNestedLengthsMustResolveToWholePixels(string $width): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('whole number of pixels');
+        Pdf::html('<p style="width:'.$width.'">A</p>');
     }
 
     public function testComparisonLimits(): void
@@ -162,10 +284,10 @@ final class SizeComparisonTest extends TestCase
     #[TestWith(['p {min-width:min(1em +/**/5%, 3px)}'])]
     #[TestWith(['p {width:min(2px, max(20px, 2em)}'])]
     #[TestWith(['p {width:min(1em) max(2em)}'])]
-    #[TestWith(['p {width:max(10px, (2em))}'])]
+    #[TestWith(['p {width:max(10px, (2em, 4px))}'])]
     #[TestWith(['p {width:clamp(1px, max(2em, none), none)}'])]
     #[TestWith(['p {width:min(1px, calc(2px, 3px))}'])]
-    #[TestWith(['p {width:min(2px, max(1em, 2px) + 3px)}'])]
+    #[TestWith(['p {width:min(2px, max(1em, 2px) +3px)}'])]
     public function testUnsupportedSizeComparisons(string $rule): void
     {
         $this->expectException(InvalidArgumentException::class);
