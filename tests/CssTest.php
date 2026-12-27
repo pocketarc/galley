@@ -21,6 +21,12 @@ final class CssTest extends TestCase
         $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-page/basic-pagination-'.$name.'.html');
         self::assertIsString($html);
         $pdf = Pdf::html($html);
+        if (str_ends_with($name, '-print')) {
+            $fallbacks = preg_replace('/(break-before|break-after):\s*([a-z]+);/', '$1:var(--missing,$2);', $html, count: $count);
+            self::assertGreaterThan(0, $count);
+            self::assertIsString($fallbacks);
+            self::assertSame($pdf->output(), Pdf::html($fallbacks)->output());
+        }
         self::assertEquals(new Paper(293, 293, $name === '003-print-ref' ? 0 : 5), $pdf->paper);
         self::assertStringContainsString('/MediaBox [0 0 219.75 219.75]', $pdf->output());
         preg_match_all('/^stream\n(.*?)endstream$/ms', $pdf->output(), $streams);

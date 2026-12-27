@@ -65,5 +65,12 @@ final class NamedPageProofTest extends TestCase
         }
         self::assertSame($expected, $pages);
         self::assertCount(count($expected), $pdf->papers);
+        if (!str_ends_with($name, '-ref')) {
+            $variables = preg_replace('/([{";]\s*)(page|break-before|break-after):\s*([a-z]+)(?=[";])/',
+                '$1--sheet-$2:$3;$2:var(--sheet-$2)', $html, count: $count);
+            self::assertGreaterThan(0, $count);
+            self::assertIsString($variables);
+            self::assertSame($pdf->output(), Pdf::html($variables, new Paper(480, 288, 48), Font::TimesRoman)->output());
+        }
     }
 }

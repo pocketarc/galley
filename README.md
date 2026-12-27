@@ -585,6 +585,8 @@ To center a 240 × 120 pixel printable area on a 400 × 200 pixel sheet, use `@p
 
 Use `@page :first` to set the size or margins of the first sheet. For example, `@page { size: landscape } @page :first { size: portrait }` makes the first sheet portrait and all subsequent sheets landscape. `$pdf->paper` describes the first sheet. `$pdf->papers` lists all sheets in page order. If you specify a block's width as a percentage, Galley calculates it from the parent's content width on each page.
 
+Set `:root { --sheet: Notes; --keep: avoid }` and `@page Notes { size: letter landscape }`. With `section { page: var(--sheet) }` and `figure { break-inside: var(--keep) }`, sections use landscape Letter sheets. In Galley, each figure stays together when it fits on one sheet.
+
 Use `break-before: page` to start a section on a new page. If your template already uses `page-break-before: always`, you can keep it. Galley treats both declarations as the same property and value in the CSS cascade. You can also use `page-break-after` and `page-break-inside`.
 
 To print an appendix in landscape, add `@page appendix { size: landscape }` and `.appendix { page: appendix }` to your stylesheet. Wrap the appendix in `<div class="appendix">`. Galley starts a new sheet when the page name changes. The first paragraph after the appendix uses the surrounding page style again. Page names are case-sensitive.
@@ -918,7 +920,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of 595 visual comparisons, 351 use unchanged test and reference pairs from Web Platform Tests (WPT).
+Of 596 visual comparisons, 351 are based on unchanged test and reference pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
