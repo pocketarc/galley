@@ -607,6 +607,8 @@ final class TextSpacingTest extends TestCase
     #[TestWith(['1px * 2 +3px'])]
     #[TestWith(['1px*2/**/+ 3px'])]
     #[TestWith(['1px*2 +/**/3px'])]
+    #[TestWith(['1px +/**/.5em'])]
+    #[TestWith(['1px -/**/.5em'])]
     #[TestWith(['1px * - 1'])]
     #[TestWith(['1px / 2'])]
     #[TestWith(['2 * 19200px'])]

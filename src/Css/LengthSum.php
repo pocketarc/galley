@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Css;
 
 use InvalidArgumentException;
+use PocketArc\Galley\Font;
 use PocketArc\Galley\Paper;
 
 final readonly class LengthSum
@@ -74,32 +75,31 @@ final readonly class LengthSum
         return new self($terms, $hasPercentage);
     }
 
-    public static function tabSize(string $value): self|Length|null
+    public static function lengthOrNumber(string $value, bool $viewport, bool $percentage): self|Length|null
     {
-        if (!str_starts_with($value, 'calc(') || !str_ends_with($value, ')') || str_contains($value, '%')) {
+        if (!str_starts_with($value, 'calc(') || !str_ends_with($value, ')')) {
             return null;
         }
-        if (preg_match('/[a-z]/', substr($value, 5, -1))) {
-            return self::parse($value, viewport: true);
+        if (preg_match('/[a-z%]/', substr($value, 5, -1))) {
+            return self::parse($value, $viewport, $percentage);
         }
         $groups = self::groups($value);
         if ($groups === null) {
             return null;
         }
-        // Keep fractions exact until the width of a space is computed from the block font and spacing.
-        $spaces = new LengthScale(0);
+        $number = new LengthScale(0);
         foreach ($groups as [$sign, $parts]) {
             $product = self::product($parts);
             if ($product === null) {
                 return null;
             }
-            $spaces = $spaces->plus($product[0], $sign);
-            if ($spaces === null) {
+            $number = $number->plus($product[0], $sign);
+            if ($number === null) {
                 return null;
             }
         }
 
-        return Length::spaces($spaces);
+        return Length::multiplier($number);
     }
 
     private static function groups(string $value): ?array
@@ -163,6 +163,24 @@ final readonly class LengthSum
         }
 
         return $percentOf === null && $this->hasPercentage ? $total : self::checked($total);
+    }
+
+    public function fontPixels(int $size, Font $face, int $lineHeight, ?ComputedFont $root): int
+    {
+        $total = 0;
+        foreach ($this->terms as [$sign, $term]) {
+            $total += $sign * $term->resolve(
+                $size,
+                percentOf: $size,
+                lineHeightPx: $lineHeight,
+                font: $face,
+                rootFont: $root?->face,
+                rootFontSizePx: $root?->sizePx,
+                rootLineHeightPx: $root?->lineHeightPx,
+            );
+        }
+
+        return self::checked($total);
     }
 
     public function withPercentages(int $fixed, int $numerator, int $denominator): int

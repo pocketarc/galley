@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
+use InvalidArgumentException;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Paper;
 
@@ -18,10 +19,16 @@ final readonly class ComputedFont
         public string $style,
         public string $weight,
         public int $sizePx,
-        Length|int|string $height,
+        Length|LengthSum|int|string $height,
         ?self $parent = null,
         ?self $root = null,
     ) {
+        Length::checkFontSize($sizePx);
+        if ($height instanceof LengthSum) {
+            $height = $height->fontPixels(
+                $sizePx, $face, $parent->lineHeightPx ?? Length::normalLineHeight(Length::INITIAL_FONT_SIZE), $root,
+            );
+        }
         $this->lineHeightPx = match (true) {
             $height instanceof Length => $height->resolve(
                 $sizePx,
@@ -35,15 +42,23 @@ final readonly class ComputedFont
             is_int($height) => $height,
             default => Length::normalLineHeight($sizePx),
         };
-        // Children inherit a unitless line height as a multiplier and a length or percentage as the parent's computed pixel value.
+        if ($this->lineHeightPx < 1) {
+            throw new InvalidArgumentException('Line-height values must be between 1 and 19200 pixels.');
+        }
+        // A unitless `line-height` value remains a multiplier when inherited. Length and percentage values are inherited as computed pixel values.
         $this->inheritedHeight = $height instanceof Length && !$height->isNumber() ? $this->lineHeightPx : $height;
     }
 
     public static function root(array $style, Font $initial): self
     {
         [$face, $slant, $weight, $size, $height] = self::resolve($style, $initial);
-        $sizePx = $size instanceof FontSizeKeyword ? $size->pixels(Length::INITIAL_FONT_SIZE)
-            : $size?->resolve(percentOf: Length::INITIAL_FONT_SIZE, font: $initial) ?? Length::INITIAL_FONT_SIZE;
+        $base = Length::INITIAL_FONT_SIZE;
+        $sizePx = match (true) {
+            $size === null => $base,
+            $size instanceof FontSizeKeyword => $size->pixels($base),
+            $size instanceof LengthSum => $size->fontPixels($base, $initial, Length::normalLineHeight($base), null),
+            default => $size->resolve(percentOf: $base, font: $initial),
+        };
 
         return new self($initial, $face, $slant, $weight, $sizePx, $height);
     }
@@ -55,6 +70,7 @@ final readonly class ComputedFont
         $sizePx = match (true) {
             $size === null => $this->sizePx,
             $size instanceof FontSizeKeyword => $size->pixels($this->sizePx),
+            $size instanceof LengthSum => $size->pixels($this, $root, $this->sizePx, null),
             default => $this->pixels($size, $root, $this->sizePx),
         };
         if ($face === $this->face && $slant === $this->style && $weight === $this->weight

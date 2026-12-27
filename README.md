@@ -602,6 +602,8 @@ Use `ex` for the current font's x-height and `cap` for the height of its capital
 
 Set `:root { line-height: 1.5 }` to adjust line spacing for body text and page labels. At the default font size of 16 pixels, the line height is 24 pixels. At that font size, `150%`, `1.5em` and `24px` give you the same spacing. An explicit line height must resolve to a positive whole number of pixels. Use `normal` for the default line height. Galley multiplies the font size by 1.25 and rounds the result up to a whole pixel.
 
+With a parent font size of 20 pixels, `font: calc(50% + 2px)/calc(100% + 4px) Courier` sets a 12-pixel font size and a 16-pixel line height. Children inherit the 16-pixel line height. To scale line height with each child's font size, use a unitless number such as `line-height: calc(3 / 2)`.
+
 Use `lh` and `rlh` to specify block sizes and page margins in lines of text. One `lh` is the element's line height. One `rlh` is the root element's line height. When both are 24 pixels, `min-height: 3lh` gives the block a minimum height of 72 pixels. With `@page { margin: 1rlh }`, each page has a 24-pixel margin on every side. In media queries, Galley uses the initial line height of 20 pixels for both units. Galley uses the same value for both units in the root element's `font-size` and `line-height` properties.
 
 For block dimensions, `100vw` and `100vi` equal the first sheet's printable width. `100vh` and `100vb` equal its printable height. Use `50vmin` for half the shorter side of the printable area and `50vmax` for half the longer side. These lengths stay the same even if a later sheet has a different size. In print, the small, large and dynamic variants of each viewport unit equal the base unit. For example, `svh`, `lvh` and `dvh` all equal `vh`.
@@ -689,7 +691,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of the 268 visual comparisons, 114 use unmodified Web Platform Tests (WPT) test and reference files.
+Of the 269 visual comparisons, 114 use unmodified test and reference files from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
@@ -767,7 +769,7 @@ PHPUnit checks that the default `<hr>` styles match the WPT reference for `displ
 
 The PHPUnit tests check how Galley parses heading selectors in all 28 [WPT examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/parsing/parse-heading.html). They use two more WPT files to check which elements each selector matches.
 
-The PHPUnit tests include 29 parsing examples and 25 computed values from the [WPT overflow tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-overflow/parsing). For these overflow properties, the 14 valid examples that use `calc()` are rejected.
+The PHPUnit tests include 29 parsing examples and 25 computed values from the [WPT overflow tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-overflow/parsing). Galley accepts all 48 valid examples, including 14 calculations, and rejects all six invalid declarations.
 
 The 7 additional comparisons pair WPT test files with local references. The remaining pairs are entirely local. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
 

@@ -51,7 +51,10 @@ final class Declarations
 
             $name = strtolower($parts[1]);
             $value = trim($parts[2]);
-            if (!in_array($name, ['word-spacing', 'letter-spacing', 'text-indent', 'tab-size', 'overflow-clip-margin'], true)) {
+            if (!in_array($name, [
+                'word-spacing', 'letter-spacing', 'text-indent', 'tab-size', 'overflow-clip-margin',
+                'font-size', 'line-height', 'font',
+            ], true)) {
                 $value = str_replace("\v", ' ', $value);
             }
             yield str_replace("\v", ' ', $declaration) => [$name, $value, isset($parts[3])];
@@ -605,7 +608,7 @@ final class Declarations
         // Before the font size, each `normal` can fill one unset slot for
         // style, variant, weight or width.
         for ($i = 0; $i <= 4; ++$i) {
-            if (!preg_match('~\G([a-z][a-z0-9_-]*+|[^\s/\x1f%]++%?)\s*~', $value, $match, 0, $offset)) {
+            if (!preg_match('~\G(calc\([^()]*+\)|[a-z][a-z0-9_-]*+|[^\s/\x1f%]++%?)\s*~', $value, $match, 0, $offset)) {
                 break;
             }
             $offset += strlen($match[0]);
@@ -627,7 +630,7 @@ final class Declarations
             }
             $height = 'normal';
             if (($value[$offset] ?? '') === '/') {
-                if (!preg_match('~\G/\s*([^\s/\x1f%]++%?)\s*~', $value, $match, 0, $offset)) {
+                if (!preg_match('~\G/\s*(calc\([^()]*+\)|[^\s/\x1f%]++%?)\s*~', $value, $match, 0, $offset)) {
                     break;
                 }
                 $height = self::fontProperty('line-height', $match[1], $strings);
@@ -649,7 +652,7 @@ final class Declarations
         throw new InvalidArgumentException('Unsupported CSS font shorthand.');
     }
 
-    private static function fontProperty(string $name, string $value, array $strings): Font|FontSizeKeyword|string|Length|null
+    private static function fontProperty(string $name, string $value, array $strings): Font|FontSizeKeyword|string|Length|LengthSum|null
     {
         if ($name === 'font-size' || $name === 'line-height') {
             if ($name === 'font-size' && ($keyword = FontSizeKeyword::tryFrom($value)) !== null) {
@@ -657,6 +660,11 @@ final class Declarations
             }
             if ($name === 'line-height' && $value === 'normal') {
                 return $value;
+            }
+            if (str_starts_with($value, 'calc(')) {
+                return $name === 'font-size'
+                    ? LengthSum::parse($value, viewport: false)
+                    : LengthSum::lengthOrNumber($value, viewport: false, percentage: true);
             }
             $length = Length::parse($value, percentage: true, unitless: $name === 'line-height');
 
@@ -827,7 +835,7 @@ final class Declarations
         }
         if ($name === 'tab-size') {
             if (str_starts_with($value, 'calc(')) {
-                $size = LengthSum::tabSize($value);
+                $size = LengthSum::lengthOrNumber($value, viewport: true, percentage: false);
 
                 return $size === null ? [] : [$name => $size];
             }

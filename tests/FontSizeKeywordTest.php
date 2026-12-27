@@ -44,6 +44,14 @@ final class FontSizeKeywordTest extends PaginationTestCase
         self::assertSame($expected, $pages[0][0]->fontSizePx);
     }
 
+    public function testTheUpstreamFontSizeCalculationWithALargeParent(): void
+    {
+        $examples = iterator_to_array(self::upstreamSizes());
+        [$value] = $examples['calc(30% - 40px)'];
+        $pages = $this->pages('<p>Text</p>', 'body {font-size:200px} p {font-size:'.$value.'}', '');
+        self::assertSame(20, $pages[0][0]->fontSizePx);
+    }
+
     public function testAbsoluteKeywordsAndRelativeStepsFitTheSheetExactly(): void
     {
         $html = file_get_contents(__DIR__.'/../proof/fixtures/font-size-keywords-print.html');

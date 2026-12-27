@@ -14,6 +14,119 @@ use PocketArc\Galley\Pdf;
 
 final class FontShorthandTest extends PaginationTestCase
 {
+    public function testCalculatedTypeMatchesExplicitSizesAndPageBreaks(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/calculated-fonts-print.html');
+        self::assertIsString($html);
+        $flow = Flow::read($html, new Paper());
+        self::assertSame([20, 30], [$flow->fontSizePx, $flow->lineHeightPx]);
+        $pages = iterator_to_array(TextLayout::pages($flow));
+        self::assertSame([
+            [['Paper and ink pads', 20, 38], ['Cards', 20, 54], ['Envelopes', 20, 70], ['Labels', 20, 86]],
+            [['Stamps', 20, 38], ['Order 17', 20, 58]],
+        ], $this->lines($pages));
+        self::assertSame([12, 12, 12, 12, 12, 16], array_column(array_merge(...$pages), 'fontSizePx'));
+        foreach ([0, 1] as $page) {
+            $labels = $flow->marginsFor('', $page)['boxes'];
+            self::assertSame([16, 12], array_column($labels, 'font-size'));
+            self::assertSame([20, 16], array_column($labels, 'line-height'));
+        }
+        $explicit = str_replace(['calc(100% + 4px)/calc(3 / 2)', 'calc(50% + 6px)/calc(1em + 4px)',
+            'calc(1em - 4px)/calc(4 / 3)', 'calc(50% + 2px)/calc(100% + 4px)', 'calc(1rem - 4px)'],
+            ['20px/1.5', '16px/20px', '12px/16px', '12px/16px', '16px'], $html);
+        self::assertSame(Pdf::html($explicit)->output(), Pdf::html($html)->output());
+    }
+
+    #[TestWith(['calc(3 / 2)', 15])]
+    #[TestWith(['calc(1/3 + 2/3 + .5)', 15])]
+    #[TestWith(['calc(100% + 10px)', 30])]
+    #[TestWith(['calc(1em + 50%)', 30])]
+    #[TestWith(['calc(1lh + 10px)', 30])]
+    public function testAChildInheritsTheMultiplierOrTheComputedHeight(string $height, int $expected): void
+    {
+        $css = 'html {font:20px/'.$height.' Courier} p {font-size:calc(50%)}';
+        [[$a, $b]] = $this->pages('<p>A<br>B</p>', $css, '@page {margin:0}');
+        self::assertSame(10, $a->fontSizePx);
+        self::assertSame($expected, $b->baselinePx - $a->baselinePx);
+    }
+
+    public function testTheRootUsesTheInitialFontAndLineHeight(): void
+    {
+        $html = '<html style="font:calc(2ch + .2rlh)/calc(1lh + 1ch) Courier">A';
+        $flow = Flow::read($html, new Paper(), Font::TimesRoman);
+        self::assertSame([20, 32], [$flow->fontSizePx, $flow->lineHeightPx]);
+    }
+
+    public function testFontSizeUsesTheParentAndLineHeightUsesTheNewSize(): void
+    {
+        $css = 'body {font:20px/30px Courier} p {font:italic calc(1ch + 8px)/calc(1lh - 1ch) Times}';
+        [[$a, $b]] = $this->pages('<p>A<br>B</p>', $css, '@page {margin:0}');
+        self::assertSame(Font::TimesItalic, $a->font);
+        self::assertSame(20, $a->fontSizePx);
+        self::assertSame(20, $b->baselinePx - $a->baselinePx);
+    }
+
+    public function testCalculatedPageAndLabelFontsUseTheirOwnParents(): void
+    {
+        $css = '<style>html {font:20px/30px Courier} @page {size:12em 8lh; margin:1lh;'
+            .'font-size:calc(50% + 6px);line-height:calc(1lh - 10px);'
+            .'@top-left {content:"A"; font-size:calc(50% + 2px);line-height:calc(1lh - 2px)}}'
+            .'@page :first {font-size:calc(1rem + 4px);line-height:calc(1em + 4px)}</style>';
+        $flow = Flow::read($css.'A', new Paper());
+        foreach ([[288, 224, 14, 26], [192, 160, 10, 18]] as $index => [$width, $height, $size, $leading]) {
+            $paper = $flow->paperFor('', $index);
+            self::assertSame([$width, $height], [$paper->widthPx, $paper->heightPx]);
+            $label = $flow->marginsFor('', $index)['boxes']['top-left'];
+            self::assertSame([$size, $leading], [$label['font-size'], $label['line-height']]);
+        }
+    }
+
+    public function testTheShorthandResetsAnEarlierLineHeight(): void
+    {
+        $css = 'p {line-height:40px;font:calc(1em + 4px) Courier}';
+        [[$a, $b]] = $this->pages('<p>A<br>B</p>', $css, '@page {margin:0}');
+        self::assertSame(25, $b->baselinePx - $a->baselinePx);
+    }
+
+    public function testTheSameCalculationUsesEachBlocksFont(): void
+    {
+        $html = '<style>body {font:20px/30px Courier} section {font:10px/20px Times}'
+            .'span {font-size:calc(1ch + 4px);line-height:calc(1lh - 2px)}</style>'
+            .'<p>A<span>B</span></p><section>C<span>D</span></section>';
+        $fixed = str_replace('span {font-size:calc(1ch + 4px);line-height:calc(1lh - 2px)}',
+            'p span {font-size:16px;line-height:28px} section span {font-size:9px;line-height:18px}', $html);
+        self::assertSame(Pdf::html($fixed)->output(), Pdf::html($html)->output());
+    }
+
+    #[TestWith(['font-size:calc(4 * 3)'])]
+    #[TestWith(['font-size:calc(1vh + 2px)'])]
+    #[TestWith(['line-height:calc(1.5 + 0px)'])]
+    #[TestWith(['line-height:calc(2vw / 2)'])]
+    #[TestWith(['font:calc(1em/**/+ 2px)/1.5 Courier'])]
+    #[TestWith(['font:16px/calc(1 +/**/.5) Courier'])]
+    #[TestWith(['font:16px/calc(3 / 0) Courier'])]
+    #[TestWith(['font:calc(16px / 2) / calc(100% + 4px)'])]
+    public function testInvalidCalculationsInFontDeclarations(string $css): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style media="screen">p {'.$css.'}</style>X');
+    }
+
+    #[TestWith(['font-size:calc(1em - 16px)'])]
+    #[TestWith(['font-size:calc(10% + 1px)'])]
+    #[TestWith(['font-size:calc(1px - 2px)'])]
+    #[TestWith(['font-size:calc(19200px + 1px)'])]
+    #[TestWith(['line-height:calc(1.5 - 1.5)'])]
+    #[TestWith(['line-height:calc(1 - 2)'])]
+    #[TestWith(['line-height:calc(1em - 20px)'])]
+    #[TestWith(['line-height:calc(4 / 3)'])]
+    #[TestWith(['line-height:calc(19200px + 1px)'])]
+    public function testTheFontSizeAndLineHeightMustResolveToPositiveWholePixels(string $css): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<p style="'.$css.'">A</p>');
+    }
+
     public function testPageAndBlockFontsResetOmittedPropertiesIndependently(): void
     {
         $html = file_get_contents(__DIR__.'/../proof/fixtures/font-shorthand-print.html');
@@ -32,6 +145,9 @@ final class FontShorthandTest extends PaginationTestCase
     }
 
     #[TestWith(['16px serif', Font::TimesRoman, 20])]
+    #[TestWith(['calc(2em / 2)/calc(5 / 4) serif', Font::TimesRoman, 20])]
+    #[TestWith(['16px/calc(1 +/**/ .25) serif', Font::TimesRoman, 20])]
+    #[TestWith(['BoLd/**/CALC(50% + 8px) / CALC(100% + 4px) Helvetica', Font::HelveticaBold, 20])]
     #[TestWith(['100%serif', Font::TimesRoman, 20])]
     #[TestWith(['12pt"Times Roman"', Font::TimesRoman, 20])]
     #[TestWith(['ITalic bOld 1em/1.5 "A/B, C", sans-serif', Font::HelveticaBoldOblique, 24])]

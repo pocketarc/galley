@@ -80,6 +80,8 @@ sources:
   - proof/fixtures/font-defaults-ref.html
   - proof/fixtures/font-shorthand-print.html
   - proof/fixtures/font-shorthand-ref.html
+  - proof/fixtures/calculated-fonts-print.html
+  - proof/fixtures/calculated-fonts-ref.html
   - proof/fixtures/font-size-keywords-print.html
   - proof/fixtures/font-size-keywords-ref.html
   - proof/fixtures/font-weight-print.html
@@ -1156,6 +1158,14 @@ If the paragraph kept the root's line height multiplier, the two rows of digits 
 
 The header inherits bold Helvetica from the page. The footer sets its own shorthand. Its page number prints in regular Courier.
 
+## How calculated line heights fill two sheets
+
+In `calculated-fonts-print.html`, the [font shorthand](/reference/html/#font-shorthand) sets the section's size to half the 20-pixel root size plus 2 pixels. The line height adds 4 pixels to that new size. In 12-pixel Courier, `Paper and ink pads` fits across the 144-pixel column and `Cards` starts the next line.
+
+Four 16-pixel lines fill the 64 pixels available on the first sheet. The second starts with `Stamps`, followed by `Order 17`. The footer inherits the root's multiplier of 1.5, so its 16-pixel type takes a 24-pixel line.
+
+The reference fixes the font sizes and line heights in pixels and forces both breaks. It also sets the header to 16 pixels and the page number to 12 pixels. In the test, the header inherits the page font size and the number subtracts 4 pixels from it.
+
 ## Which font a reset restores
 
 In `font-defaults-print.html`, the first page [inherits its font](/reference/html/#font-resets-and-inheritance) from the root. The header uses `font: unset` to take the same bold italic Times face from the page. The heading inherits from the body instead, so it prints in bold Helvetica. The stock code and page number both use `font: initial`, which restores regular 16-pixel Courier.
@@ -1168,7 +1178,7 @@ In `font-size-keywords-print.html`, the body uses 20-pixel text. The [relative s
 
 The heading takes 30 pixels, the two rows of digits take 44 and the footer takes 17. Together they fill the 91 pixels between the page margins. The reference sets all sizes in pixels and breaks the code with a `<br>`. PHPUnit shortens the sheet by one pixel and checks that only the footer moves to the next page.
 
-PHPUnit also checks the [WPT font size examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-fonts/parsing). Galley accepts all ten keywords, `10px` and `20%`. It rejects the example with `calc()` and all four invalid values.
+PHPUnit also checks the [WPT font size examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-fonts/parsing). Galley accepts all ten keywords, `10px` and `20%`. With a 200-pixel parent font, `calc(30% - 40px)` gives 20 pixels. With a 25-pixel parent font, the result falls below zero. Galley rejects that size and all four invalid values.
 
 ## How changing fonts affects line breaks
 
@@ -1246,7 +1256,7 @@ In `root-line-height-print.html`, [`line-height: 1.5`](/reference/html/#root-lin
 
 The reference keeps the normal 20-pixel lines and adds two pixels of padding above and below each item. That puts the text on the same baselines without using `line-height`. It also forces the break before the second header and prints the labels as ordinary text. A misplaced label or a sixth item on the first page changes the image.
 
-Separately, `RootLineHeightTest.php` reads 31 examples from the [WPT line-height tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-inline/parsing). It applies the values to the root element and checks the resulting line height or the expected error. Galley rejects all eight invalid examples. It also rejects some valid CSS, including zero heights, fractional pixel results and `calc()` expressions.
+Separately, `RootLineHeightTest.php` reads 31 examples from the [WPT line-height tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-inline/parsing). It applies the values to the root element and checks the resulting line height or the expected error. Galley rejects all eight invalid examples. The calculation `calc(200% + 10px)` gives 42 pixels at a font size of 16 pixels and 90 pixels at 40 pixels. At 40 pixels, `calc(10px + 0.5em)` gives 30 pixels. Galley rejects zero heights, fractional pixel results and calculations that use `sign()` and container units.
 
 ## Why the invoice stays in place
 
@@ -1986,7 +1996,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 268 comparisons. In 114 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 269 comparisons. In 114 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
