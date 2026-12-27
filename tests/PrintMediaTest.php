@@ -55,6 +55,27 @@ final class PrintMediaTest extends TestCase
         yield ['003', new Paper(300, 100, 25), '18.75 45.75'];
     }
 
+    public function testDeprecatedMediaTypesLeaveTheUpstreamSquareGreen(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/wpt/css/mediaqueries/mq-deprecated-001.html');
+        self::assertIsString($html);
+        $pdf = Pdf::html($html)->output();
+        self::assertStringContainsString("0.000000 0.501961 0.000000 rg\n36.00 666.00 75.00 75.00 re f", $pdf);
+        self::assertStringNotContainsString('1.000000 0.000000 0.000000 rg', $pdf);
+    }
+
+    public function testUnknownMediaTypesInUpstreamQueryLists(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/wpt/css/mediaqueries/test_media_queries.html');
+        self::assertIsString($html);
+        preg_match_all('/should_apply\("(all,badmedium|badmedium,all)"\);/', $html, $cases);
+        self::assertCount(2, $cases[1]);
+        foreach ($cases[1] as $query) {
+            $style = '<style>@media '.$query.' { @page { margin: 0 } }</style>';
+            self::assertSame(0, Pdf::html($style.'Text')->paper->marginPx, $query);
+        }
+    }
+
     #[DataProvider('queries')]
     public function testQueriesMatchTheFullSheetIncludingMargins(string $query, bool $matches): void
     {
@@ -75,6 +96,19 @@ final class PrintMediaTest extends TestCase
         yield ['ALL', true];
         yield ['not screen', true];
         yield ['only screen', false];
+        foreach (['tty', 'tv', 'projection', 'handheld', 'braille', 'embossed', 'aural', 'speech',
+            'badmedium', 'print-2', 'screen1', '-vendor', '--custom', '_test'] as $type) {
+            yield [$type, false];
+            yield ['ONLY '.strtoupper($type), false];
+            yield ['not '.$type, true];
+            yield [$type.' and (width: 5in)', false];
+            yield ['not '.$type.' and (width: 5in)', true];
+            yield ['not '.$type.' and (width: 0)', true];
+            yield [$type.', print', true];
+            yield ['screen, '.$type, false];
+        }
+        yield ['handheld/**/and/**/(width:5in), only print', true];
+        yield ['not/**/speech and ((height) or (width))', true];
         yield ['not print and (min-width: 481px)', true];
         yield ['screen, print and (orientation: landscape)', true];
         yield ['screen, (orientation: portrait)', false];
@@ -127,6 +161,11 @@ final class PrintMediaTest extends TestCase
         yield ['(width: 8.5in), print', new Paper(384, 384, 0)];
         yield ['screen, (width: 8.5in)', new Paper(816, 1056, 0)];
         yield ['(width: 8.5in), screen', new Paper(816, 1056, 0)];
+        yield ['tty, (width: 8.5in)', new Paper(816, 1056, 0)];
+        yield ['(width: 8.5in), projection', new Paper(816, 1056, 0)];
+        yield ['not speech and (width: 0)', new Paper(816, 1056, 0)];
+        yield ['not speech, (width: 8.5in)', new Paper(384, 384, 0)];
+        yield ['print, unknown', new Paper(384, 384, 0)];
     }
 
     public function testPaperDependentRulesCanSetMarginsButCannotResizeTheSheet(): void
@@ -166,6 +205,14 @@ final class PrintMediaTest extends TestCase
         yield ['<style>@media screen { p > + div { margin: 0 } }</style>'];
         yield ['<style>@media screen { @page { size: 1vw } }</style>'];
         yield ['<style>@media print, (unknown) { }</style>'];
+        foreach (['and', 'or', 'not', 'only', 'layer', 'NOT only', 'only Layer', 'not and and (width)',
+            '9pin', '-2d', '-', 'pri/**/nt', 'tv screen', 'tv and', 'speech or (width)', 'tty and (width: 1%)',
+            'projection and (unknown)', 'unknown and (color: blue)', 'not print and (width) or (height)'] as $query) {
+            yield ['<style>@media print, '.$query.' { }</style>'];
+            yield ['<style media="'.$query.'"></style>'];
+        }
+        yield ['<style>@media speech { p { display: grid } }</style>'];
+        yield ['<style media="unknown">@media print { @page {size: 1vw} }</style>'];
         yield ['<style>@media screen and (width: 1%) { }</style>'];
         yield ['<style>@media print and(width: 5in) { }</style>'];
         yield ['<style>@media print and screen { }</style>'];

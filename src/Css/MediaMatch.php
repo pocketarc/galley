@@ -47,10 +47,15 @@ enum MediaMatch
         $offset = 0;
         $matches = true;
         $negate = false;
-        if (preg_match('/\A(?:(not|only)\s+)?(print|all|screen)(?:\s+and\s+|\z)/', $query, $type)) {
+        if (preg_match('/\A(?:(not|only)\s+)?((?:-?[a-z_]|--)[a-z0-9_-]*+)(?:\s+and\s+|\z)/', $query, $type)) {
+            if (in_array($type[2], ['only', 'not', 'and', 'or', 'layer'], true)) {
+                throw new InvalidArgumentException("Unsupported CSS media query: {$query}.");
+            }
             // Before a media type, `not` negates the whole query, including its condition.
             $negate = $type[1] === 'not';
-            $matches = $type[2] !== 'screen';
+            // Unknown CSS media types are valid and evaluate false, so a later `print` alternative in the same
+            // query can still match.
+            $matches = $type[2] === 'print' || $type[2] === 'all';
             $offset = strlen($type[0]);
             if ($offset === strlen($query)) {
                 return $matches !== $negate ? self::AnySize : self::None;
