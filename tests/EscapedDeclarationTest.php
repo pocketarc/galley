@@ -104,6 +104,98 @@ final class EscapedDeclarationTest extends TestCase
             Pdf::html('<style>'.$css.'</style><p>X</p>')->output());
     }
 
+    public function testEscapedKeywordsSetPageHeadersAndAlignOrderItems(): void
+    {
+        $base = __DIR__.'/../proof/fixtures/escaped-keywords-';
+        $html = file_get_contents($base.'print.html');
+        $reference = file_get_contents($base.'ref.html');
+        self::assertIsString($html);
+        self::assertIsString($reference);
+        $pdf = Pdf::html($html);
+        self::assertCount(2, $pdf->papers);
+        $output = $pdf->output();
+        self::assertSame(Pdf::html($reference)->output(), $output);
+        foreach (['Order 17', 'Packing list'] as $label) {
+            self::assertStringContainsString('<'.bin2hex($label).'> Tj', $output);
+        }
+        [$first, $second] = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertSame(['Apples', 91.2], [$first[0]->text, $first[0]->leftPx]);
+        self::assertSame(['Pears', 176], [$second[0]->text, $second[0]->leftPx]);
+    }
+
+    #[TestWith(['display:n\6f ne', 'display:none'])]
+    #[TestWith(['display:bl\6f ck fl\6f w', 'display:block flow'])]
+    #[TestWith(['white-space:p\72 e-line', 'white-space:pre-line'])]
+    #[TestWith(['text-transform:UPP\45 RCASE', 'text-transform:uppercase'])]
+    #[TestWith(['break-inside:\61 void', 'break-inside:avoid'])]
+    #[TestWith(['padding:in\69 tial', 'padding:initial'])]
+    #[TestWith(['text-align:c\65 nter', 'text-align:center'])]
+    #[TestWith(['word-break:break-\61 ll', 'word-break:break-all'])]
+    #[TestWith(['font-weight:b\6f ld', 'font-weight:bold'])]
+    #[TestWith(['font-style:i\74 alic', 'font-style:italic'])]
+    #[TestWith(['line-height:n\6f rmal', 'line-height:normal'])]
+    #[TestWith(['direction:l\74 r', 'direction:ltr'])]
+    #[TestWith(['writing-mode:horizontal-\74 b', 'writing-mode:horizontal-tb'])]
+    #[TestWith(['text-wrap:n\6f wrap', 'text-wrap:nowrap'])]
+    #[TestWith(['box-sizing:border-b\6f x', 'box-sizing:border-box'])]
+    #[TestWith(['hyphens:m\61 nual', 'hyphens:manual'])]
+    #[TestWith(['margin-left:\61 uto', 'margin-left:auto'])]
+    #[TestWith(['quotes:n\6f ne', 'quotes:none'])]
+    #[TestWith(['font:it\61 lic b\6f ld 16px Courier', 'font:italic bold 16px Courier'])]
+    #[TestWith(['color:in\68 erit', 'color:inherit'])]
+    #[TestWith(['text-align:\75 nset', 'text-align:unset'])]
+    #[TestWith(['text-align:var(--place, r\69 ght)', 'text-align:right'])]
+    public function testEscapedKeywordsMatchPlainInlineValues(string $escaped, string $plain): void
+    {
+        $body = '<div style="color:navy;text-align:center"><p style="%s">Item 17</p></div>';
+        self::assertSame(Pdf::html(sprintf($body, $plain))->output(), Pdf::html(sprintf($body, $escaped))->output());
+    }
+
+    public function testEscapedKeywordsPreservePageNamesAndSpecificity(): void
+    {
+        $css = '@page Report\3a A:\46 IRST:\72 ight { margin-left: 32px }'
+            .'@page Report\3a A:first { margin-left: 48px }'
+            .'@page report\3a A:first:right { margin-left: 64px }'
+            .'p { page: Report\:A }';
+        [$lines] = iterator_to_array(TextLayout::pages(Flow::read('<style>'.$css.'</style><p>Check</p>', new Paper())));
+        self::assertSame(32, $lines[0]->leftPx);
+    }
+
+    #[TestWith(['display:n\6f  ne'])]
+    #[TestWith(['display:n\6f/**/ne'])]
+    #[TestWith(['display:block\20 flow'])]
+    #[TestWith(['display:n\6f ne\3b color:red'])]
+    #[TestWith(['font-weight:\37 00'])]
+    #[TestWith(['display:\67 rid'])]
+    #[TestWith(['display:inl\69 ne\2c block'])]
+    #[TestWith(['text-align:\63 enter\21 important'])]
+    public function testEscapesCannotCreateSyntaxOrUnsupportedValues(string $value): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<p style="'.$value.'">X</p>');
+    }
+
+    #[TestWith([':\66  irst'])]
+    #[TestWith([':f\69/**/rst'])]
+    #[TestWith([':\62 ogus'])]
+    #[TestWith(['::\6c eft'])]
+    #[TestWith([':le\66 t\3a right'])]
+    #[TestWith([':\66 irst x'])]
+    public function testInvalidEscapedPageSelectorsAreRejected(string $selector): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unsupported CSS selector: '.$selector.'.');
+        Pdf::html('<style>@page '.$selector.' { margin: 15px }</style>X');
+    }
+
+    public function testFeatureQueriesRecognizeEscapedKeywords(): void
+    {
+        $css = '@supports (display: bl\6f ck) and (break-before: p\61 ge) {p{color:green}}'
+            .'@supports (display: \67 rid) {p{color:red}}';
+        self::assertSame(Pdf::html('<p style="color:green">X</p>')->output(),
+            Pdf::html('<style>'.$css.'</style><p>X</p>')->output());
+    }
+
     public function testEscapedUnitsSetSheetSizeColorAndIndentation(): void
     {
         $base = __DIR__.'/../proof/fixtures/escaped-units-';

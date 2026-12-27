@@ -1356,6 +1356,20 @@ The HTML parser decodes character references before Galley reads the value. CSS 
 
 The names of these at-rules and [page margin boxes](#margin-boxes) accept [CSS escapes](https://www.w3.org/TR/css-syntax-3/#escaping). Place the `@` directly before the name. A space or comment after the `@` separates it from the name.
 
+[Property keywords](https://www.w3.org/TR/css-values-4/#keywords) and [page pseudo-classes](#page-selectors) accept the same escapes. Write the colon before a page pseudo-class literally. An [escaped colon in a page name](#named-pages) belongs to the name.
+
+```html
+<style>
+  @page { margin: 32px }
+  @page :\66 irst { @top-left { content: "Order 17" } }
+  p + p { break-before: p\61 ge }
+</style>
+<p>Apples</p>
+<p>Pears</p>
+```
+
+The escape `\66` supplies the `f` in `:first`, so the header appears only on the first sheet. The escape `\61` supplies the `a` in `page`, so `Pears` starts a new sheet. The space after each hexadecimal escape ends the escape. A second space would split the keyword.
+
 You can omit `type` on `<style>`. Galley also accepts an empty value or `text/css` in any combination of uppercase and lowercase ASCII letters. For example, `<style type="TEXT/CSS" media="print">` applies the same CSS as `<style media="print">`. Galley checks the [type value](https://html.spec.whatwg.org/multipage/semantics.html#update-a-style-block) after HTML character references expand. It rejects other values, including `text/css; charset=utf-8` and `text/css` with leading or trailing spaces, even when the media query doesn't match.
 
 ```html

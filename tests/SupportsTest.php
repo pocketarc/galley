@@ -51,6 +51,19 @@ final class SupportsTest extends PaginationTestCase
         $this->assertEscapedStylesheets($pattern, '/(?<=\d)(px|pt|em|rem|in|mm|cm|vw|vh)\b/i', $expected);
     }
 
+    #[TestWith(['css-page/*-print.html', 27])]
+    #[TestWith(['css-page/margin-boxes/dimensions-00[12]-print.html', 2])]
+    #[TestWith(['css-variables/variable-declaration-[0-9][0-9].html', 8])]
+    #[TestWith(['css-variables/variable-reference-[0-9][0-9].html', 1])]
+    #[TestWith(['css-logical/cascading-[0-9][0-9][0-9].html', 1])]
+    #[TestWith(['css-text/text-align/*-[0-9][0-9][0-9].html', 1])]
+    #[TestWith(['../html/editing/the-hidden-attribute/hidden-1[a-z].html', 3])]
+    public function testEscapedKeywordsMatchUpstreamStylesheets(string $pattern, int $expected): void
+    {
+        $names = '/:\s*\K(?:first|left|right|page|avoid|exact|none|block|initial|inherit|unset|horizontal-tb|ltr|start)(?=[\s:{};,])/i';
+        $this->assertEscapedStylesheets($pattern, $names, $expected);
+    }
+
     private function assertEscapedStylesheets(string $pattern, string $names, int $expected): void
     {
         $paths = glob(__DIR__.'/../proof/wpt/css/'.$pattern);
