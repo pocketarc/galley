@@ -1,0 +1,15 @@
+<!doctype html>
+<link rel="match" href="escaped-functions-ref.html">
+<style>
+  :root { --gap: 4px; --step: 8px }
+  @page {
+    size: 200px 100px;
+    margin: 30px 16px;
+    @bottom-right { content: "Page "c\6f unter(page) }
+  }
+  p { padding-left: c\61 lc(v\61 r(--gap) + m\61 x(2px, v\61 r(--step))) }
+  p::before { content: \61 ttr(data-id) ". " }
+  p + p { break-before: page; --step: 12px }
+</style>
+<p data-id="17">Apples</p>
+<p data-id="21">Pears</p>

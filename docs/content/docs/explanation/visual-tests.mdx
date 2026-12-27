@@ -80,6 +80,8 @@ sources:
   - proof/fixtures/dashed-underline-ref.html
   - proof/fixtures/wavy-overline-print.html
   - proof/fixtures/wavy-overline-ref.html
+  - proof/fixtures/escaped-functions-print.html
+  - proof/fixtures/escaped-functions-ref.html
   - proof/fixtures/escaped-declarations-print.html
   - proof/fixtures/escaped-declarations-ref.html
   - proof/fixtures/escaped-color-names-print.html
@@ -3227,6 +3229,16 @@ The sheet measures 220 by 110 pixels and has 32-pixel margins. The top left marg
 
 PHPUnit also reads six [custom property names](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/cssom/variable-names.html) from WPT. One contains a semicolon. Galley must keep it in the name. In copies of the 40 [variable declaration tests](#why-the-variable-tests-share-one-green-paragraph), PHPUnit replaces `color` and `!important` with escaped spellings and compares each PDF with the original.
 
+## How escaped functions position the item numbers
+
+In `escaped-functions-print.html`, each paragraph takes its item number from a `data-id` attribute. The [escaped function names](/reference/html/#css-rules) stand for `attr()`, `calc()`, `var()`, `max()` and `counter()`. The reference puts the numbers in the text, sets the padding directly and uses the plain spelling of `counter()` in the footer.
+
+Both sheets have a 16-pixel left margin. The first paragraph adds 4 pixels to the larger of 2 and 8 pixels. With that padding, `17. Apples` starts 28 pixels from the left edge of the sheet. On the second sheet, the paragraph sets `--step` to 12 pixels, so `21. Pears` starts at 32 pixels.
+
+The footers read `Page 1` and `Page 2`. The function follows a quoted string with no space between the closing quote and the function name. The space after `Page` belongs to the string.
+
+`EscapedDeclarationTest.php` also substitutes `v\61 r(` for each `var(` in copies of the 64 [CSS Custom Properties tests](#why-the-variable-tests-share-one-green-paragraph). Each PDF must match the one from the original input.
+
 ## Why South starts on page two
 
 In `heading-selectors-print.html`, all five lines fit on one sheet. The rule [`:heading(2).next`](/reference/html/#heading-selectors) starts a new sheet at `South`. Its bookmark has level 4, but the HTML element is an `<h2>`. Matching by bookmark level would leave the whole report on page one.
@@ -3331,7 +3343,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 607 comparisons. In 356 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 608 comparisons. In 356 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

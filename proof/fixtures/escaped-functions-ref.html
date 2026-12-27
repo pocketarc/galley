@@ -1,0 +1,12 @@
+<!doctype html>
+<style>
+  @page {
+    size: 200px 100px;
+    margin: 30px 16px;
+    @bottom-right { content: "Page " counter(page) }
+  }
+  p { padding-left: 12px }
+  p + p { break-before: page; padding-left: 16px }
+</style>
+<p>17. Apples</p>
+<p>21. Pears</p>
