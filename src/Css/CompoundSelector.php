@@ -26,7 +26,8 @@ final readonly class CompoundSelector
     public function query(): ?string
     {
         if ($this->requiredPrefixes !== [0] || $this->positions !== [] || $this->attributes !== [] || $this->conditions !== []
-            || $this->allowedTags !== null || $this->empty || $this->withoutNamespace) {
+            || $this->allowedTags !== null || $this->empty || $this->withoutNamespace
+            || preg_match('/[^\x00-\x7f]/', $this->tag)) {
             return null;
         }
 

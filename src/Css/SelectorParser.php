@@ -6,7 +6,6 @@ namespace PocketArc\Galley\Css;
 
 use InvalidArgumentException;
 use OverflowException;
-use PocketArc\Galley\Html\Markup;
 use PocketArc\Galley\Html\TextRole;
 
 final class SelectorParser
@@ -14,6 +13,15 @@ final class SelectorParser
     // Deeply nested functions can exhaust small PHP stacks during parsing or matching.
     private const int MAX_NESTING = 64;
     private const string NTH = '/:nth-((?:last-)?(?:child|of-type))\(([^()]*?)(\)|\sof(?![a-z0-9_-]))/Ai';
+
+    // CSS Syntax excludes nonbreaking spaces and bidirectional override characters from identifier code
+    // points.
+    private const string NAME_START = 'a-zA-Z_\x{b7}\x{c0}-\x{d6}\x{d8}-\x{f6}\x{f8}-\x{37d}\x{37f}-\x{1fff}'
+        .'\x{200c}\x{200d}\x{203f}\x{2040}\x{2070}-\x{218f}\x{2c00}-\x{2fef}\x{3001}-\x{d7ff}'
+        .'\x{f900}-\x{fdcf}\x{fdf0}-\x{fffd}\x{10000}-\x{10ffff}';
+    private const string IDENTIFIER = '(?:-?['.self::NAME_START.']|--)['.self::NAME_START.'0-9-]*+';
+    private const string TYPE = '/(?:(?:\*\x0b*+)?\|\x0b*+)?('.self::IDENTIFIER.'|\*)/Au';
+    private const string CLASS_OR_ID = '/[.#]'.self::IDENTIFIER.'/Au';
 
     private int $offset = 0;
     private int $nextPrefix = 0;
@@ -157,13 +165,10 @@ final class SelectorParser
         $tag = '';
         // A space before `|p` starts a descendant selector. A space after the bar is invalid.
         $withoutNamespace = false;
-        if (preg_match('/(?:(?:\*\x0b*+)?\|\x0b*+)?([a-z][a-z0-9_-]*+|\*)/Ai', $selector, $type, 0, $this->offset)) {
+        if (preg_match(self::TYPE, $selector, $type, 0, $this->offset)) {
             $withoutNamespace = $type[0][0] === '|';
             if ($type[1] !== '*') {
                 $tag = $type[1];
-                if (Markup::defaultDisplay(strtolower($tag)) === null) {
-                    throw Selector::unsupported($selector, $this->strings);
-                }
                 ++$specificity[3];
             }
             $this->offset += strlen($type[0]);
@@ -206,8 +211,14 @@ final class SelectorParser
                 }
                 continue;
             }
-            if (preg_match('/[.#][a-z_][a-z0-9_-]*/Ai', $selector, $token, 0, $this->offset)) {
-                $qualifiers .= $token[0];
+            if (preg_match(self::CLASS_OR_ID, $selector, $token, 0, $this->offset)) {
+                // Some PHP 8.5 DOM builds reject valid non-ASCII selectors such as `.é`, so Galley matches
+                // non-ASCII names directly.
+                if (preg_match('/[^\x00-\x7f]/', $token[0])) {
+                    $attributes[] = AttributeSelector::qualifier($token[0]);
+                } else {
+                    $qualifiers .= $token[0];
+                }
                 ++$specificity[$token[0][0] === '#' ? 1 : 2];
             } elseif (preg_match('/:(?:root|scope)/Ai', $selector, $token, 0, $this->offset)) {
                 // A document stylesheet has no separate scoping root.

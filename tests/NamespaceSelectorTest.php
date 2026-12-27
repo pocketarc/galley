@@ -15,6 +15,7 @@ use PocketArc\Galley\Pdf;
 
 final class NamespaceSelectorTest extends TestCase
 {
+    #[TestWith(['*|unknown', []])]
     #[TestWith(['*|p', ['a', 'b', 'c', 'd']])]
     #[TestWith(['*|P', ['a', 'e', 'f']])]
     #[TestWith(['*|P[id]', ['a', 'e', 'f']])]
@@ -102,7 +103,6 @@ final class NamespaceSelectorTest extends TestCase
     #[TestWith(['*|#x'])]
     #[TestWith(['*|p|p'])]
     #[TestWith(['html|p'])]
-    #[TestWith(['*|unknown'])]
     #[TestWith([':has(> html|*)'])]
     public function testInvalidNamespaceSelectorsAreRejected(string $source): void
     {

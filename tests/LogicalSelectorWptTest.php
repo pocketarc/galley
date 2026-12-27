@@ -92,7 +92,7 @@ final class LogicalSelectorWptTest extends TestCase
                 continue;
             }
             foreach ([':is', ':where'] as $name) {
-                $source = strtr($pattern, ['{}' => $name, 'bar' => 'p']);
+                $source = str_replace('{}', $name, $pattern);
                 Selector::parse($source);
                 $style = '<style>@supports selector('.$source.') { @page {margin: 0} }</style>';
                 self::assertSame($strict === 'true' ? 0 : 48, Pdf::html($style.'X')->paper->marginPx, $source);

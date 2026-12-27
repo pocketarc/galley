@@ -954,6 +954,7 @@ sources:
   - proof/wpt/css/css-sizing/parsing/width-invalid.html
   - proof/wpt/css/css-sizing/parsing/width-valid.html
   - proof/wpt/css/css-syntax/anb-parsing.html
+  - proof/wpt/css/css-syntax/non-ascii-codepoints.html
   - proof/wpt/css/css-text-decor/parsing/text-decoration-invalid.html
   - proof/wpt/css/css-text-decor/parsing/text-decoration-line-invalid.html
   - proof/wpt/css/css-text-decor/parsing/text-decoration-line-valid.html
@@ -1085,10 +1086,12 @@ sources:
   - proof/wpt/css/selectors/parsing/parse-anplusb.html
   - proof/wpt/css/selectors/parsing/parse-attribute.html
   - proof/wpt/css/selectors/parsing/parse-child.html
+  - proof/wpt/css/selectors/parsing/parse-class.html
   - proof/wpt/css/selectors/parsing/parse-descendant.html
   - proof/wpt/css/selectors/parsing/parse-has.html
   - proof/wpt/css/selectors/parsing/parse-heading.html
   - proof/wpt/css/selectors/parsing/parse-focus-visible.html
+  - proof/wpt/css/selectors/parsing/parse-id.html
   - proof/wpt/css/selectors/parsing/parse-is.html
   - proof/wpt/css/selectors/parsing/parse-is-where.html
   - proof/wpt/css/selectors/parsing/parse-not.html
@@ -2665,7 +2668,7 @@ Separately, `LogicalSelectorWptTest.php` reads 38 selectors from the [WPT parsin
 
 The [basic matching test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/is-where-basic.html) supplies 15 selectors and the IDs they should match inside `main`. The [error recovery test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/is-where-error-recovery.html) supplies four lists for each function. An unsupported entry on its own matches nothing. Each of the other three lists still matches `#test-div`.
 
-PHPUnit also checks 15 [parsing examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/parsing/parse-is-where.html) with both functions. It replaces the type `bar` with `p` and omits Shadow DOM examples. The examples work in selectors, but only those with fully supported arguments pass [selector feature queries](/reference/html/#feature-queries). An unmatched bracket still invalidates the selector. A separate WPT example checks that text still prints after invalid namespace selectors inside both functions.
+PHPUnit also checks 15 [parsing examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/parsing/parse-is-where.html) with both functions. It uses the original type names and omits Shadow DOM examples. The examples work in selectors, but only those with fully supported arguments pass [selector feature queries](/reference/html/#feature-queries). An unmatched bracket still invalidates the selector. A separate WPT example checks that text still prints after invalid namespace selectors inside both functions.
 
 Two more WPT files test which declaration wins. For [`:is()`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/is-specificity.html), PHPUnit checks all three results in the original file. The target is 30 pixels wide and 20 pixels high, with a font size of 10 pixels. For [`:not()`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/not-specificity.html), it substitutes `article` for `li` and uses green and red text in place of custom properties to check eight pairs of competing rules. Both tests run outside Proof.
 
@@ -2785,15 +2788,17 @@ In `filtered-siblings-print.html`, four items count toward the alternating backg
 
 All five visible lines would fit on one sheet. The third item, `Ink`, starts a new sheet because a separate rule counts the same four items and forces a page break before the third. `Pens` keeps position four, so it gets the same pale background as `Paper`. Counting back from the end skips the final draft and makes `Pens` navy.
 
-The reference sets both backgrounds, the page break and the text color directly. `FilteredSiblingTest.php` checks the lines and background positions on each sheet. It also checks which paragraphs match four [WPT selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) with compound or nested filters. In [another WPT file](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/nth-of-invalid.html), Galley rejects 21 invalid selectors and one valid selector that uses the unsupported element name `even`.
+The reference sets both backgrounds, the page break and the text color directly. `FilteredSiblingTest.php` checks the lines and background positions on each sheet. It also checks which paragraphs match four [WPT selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) with compound or nested filters. In [another WPT file](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/nth-of-invalid.html), Galley rejects 21 invalid selectors. The remaining selector, `div:nth-last-child(even of even)`, is valid. The second `even` names an element. No `div` matches that filter.
 
 ## Why the gap before Ink stays
 
 The four lines in `document-selectors-print.html` take 80 pixels. The printable area is 88 pixels high. Each of the three notes has 8 pixels of top padding, so the list fits on one sheet only if at least two notes lose their padding.
 
-The first note has no children. The second contains indentation and a comment. Both match [`p.note:empty`](/reference/html/#document-root-and-empty-elements), which hides them. They still count as siblings, so the rule `.note:empty + p` turns `Books` and `Paper` green.
+The first note has no children. The second contains indentation and a comment. Both match [`p.note:empty`](/reference/html/#document-root-and-empty-elements), which hides them. They still count as siblings, so `.note:empty + p:is(.café, #--paper)` turns `Books` and `Paper` green. The first paragraph matches by class and the second by ID.
 
-The third note contains a hidden span. It keeps its padding, and `Ink` inherits navy from `html:root.orders`. The reference puts the 8 pixels of padding on `Ink` itself. If Galley hid all three notes, the list would still fit on one sheet, but the last line would move up and change color.
+The third note contains a hidden span. It keeps its padding, and `Ink` inherits navy from `html:root.-orders`. The same rule lists `img`, which matches nothing in the document. The reference puts the 8 pixels of padding on `Ink` itself. If Galley hid all three notes, the list would still fit on one sheet, but the last line would move up and change color.
+
+PHPUnit checks four class selectors and three ID selectors from the [WPT parsing tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/parsing). It reads the 13 entries in the [WPT table of non-ASCII code points](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-syntax/non-ascii-codepoints.html) as text. It checks characters inside and outside those ranges in selectors. The browser test uses animation names.
 
 `DocumentSelectorTest.php` also checks which elements match in two WPT documents. The [scope selector](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/scope-without-scoping.html) reaches the `div` through `body`. The [sibling selector](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/root-siblings.html) can't reach it because the root has no preceding element sibling. The test checks both PDFs for a single green square 100 CSS pixels wide and tall.
 

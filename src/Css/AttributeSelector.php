@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Css;
 
 use Dom\Element;
+use Dom\HTMLDocument;
 use LogicException;
 
 final readonly class AttributeSelector
@@ -36,7 +37,15 @@ final readonly class AttributeSelector
         private ?string $operator,
         private string $value,
         private bool $insensitive,
+        private bool $foldInQuirksMode = false,
     ) {}
+
+    public static function qualifier(string $token): self
+    {
+        $id = $token[0] === '#';
+
+        return new self($id ? 'id' : 'class', $id ? '=' : '~=', substr($token, 1), false, foldInQuirksMode: true);
+    }
 
     public static function presence(string $name): self
     {
@@ -71,11 +80,14 @@ final readonly class AttributeSelector
         if ($actual === null || $this->operator === null) {
             return $actual !== null;
         }
+        $value = $this->value;
         if ($this->insensitive) {
             $actual = strtolower($actual);
+        } elseif ($this->foldInQuirksMode && $element->ownerDocument instanceof HTMLDocument
+            && $element->ownerDocument->doctype === null) {
+            $actual = strtolower($actual);
+            $value = strtolower($value);
         }
-
-        $value = $this->value;
 
         return match ($this->operator) {
             '=' => $actual === $value,

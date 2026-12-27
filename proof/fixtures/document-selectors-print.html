@@ -1,20 +1,20 @@
 <!doctype html>
-<html class="orders">
+<html class="-orders">
 <link rel="match" href="document-selectors-ref.html">
 <style>
   @page { size: 160px 108px; margin: 10px; }
-  html:root.orders { color: navy; }
+  img, html:root.-orders { color: navy; }
   :scope > body > .note { padding-top: 8px; }
   p.note:empty { display: none; }
-  .note:empty + p { color: green; }
+  .note:empty + p:is(.café, #--paper) { color: green; }
 </style>
 <h1>Orders</h1>
 <p class="note"></p>
-<p>Books</p>
+<p class="café">Books</p>
 <p class="note">
   <!-- -->
 </p>
-<p>Paper</p>
+<p id="--paper">Paper</p>
 <p class="note"><span hidden></span></p>
 <p>Ink</p>
 </html>
