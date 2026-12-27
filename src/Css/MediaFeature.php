@@ -33,18 +33,19 @@ final readonly class MediaFeature
         };
     }
 
-    public static function evaluate(string $term, Paper $paper, Font $font): self
+    public static function evaluate(string $term, Paper $paper, Font $font, ?string $source = null): self
     {
         $expression = trim(substr($term, 1, -1));
+        $source ??= $term;
         if (preg_match('/\A(?:(min|max)-)?([a-z-]++)(?:\s*:\s*(.+))?\z/s', $expression, $parts)) {
             $name = self::featureName($parts[2]);
             $value = $parts[3] ?? null;
             if ($parts[1] === '' && !in_array($name, self::RANGES, true)) {
-                return new self($name, self::discrete($name, $value, $paper, $font, $term));
+                return new self($name, self::discrete($name, $value, $paper, $font, $source));
             }
             if ($value === null) {
                 if ($parts[1] !== '') {
-                    throw new InvalidArgumentException("Unsupported CSS media query: {$term}.");
+                    throw new InvalidArgumentException("Unsupported CSS media query: {$source}.");
                 }
 
                 return new self($name, (self::INTEGERS[$name] ?? 1) !== 0);
@@ -55,7 +56,7 @@ final readonly class MediaFeature
                 default => '=',
             };
 
-            return new self($name, self::matches(self::compare($name, $value, $paper, $font, $term), $operator));
+            return new self($name, self::matches(self::compare($name, $value, $paper, $font, $source), $operator));
         }
 
         $parts = array_map('trim', preg_split('/([<>]=?|=)/', $expression, 4, PREG_SPLIT_DELIM_CAPTURE));
@@ -64,7 +65,7 @@ final readonly class MediaFeature
             $feature = self::featureName($left);
             $reversed = !in_array($feature, self::RANGES, true);
             [$name, $value] = $reversed ? [self::featureName($right), $left] : [$feature, $right];
-            $comparison = self::compare($name, $value, $paper, $font, $term);
+            $comparison = self::compare($name, $value, $paper, $font, $source);
 
             return new self($name, self::matches($reversed ? -$comparison : $comparison, $operator));
         }
@@ -72,13 +73,13 @@ final readonly class MediaFeature
             [$left, $first, $name, $second, $right] = $parts;
             $name = self::featureName($name);
             // A false first comparison can still hide a syntax error in the second.
-            $before = -self::compare($name, $left, $paper, $font, $term);
-            $after = self::compare($name, $right, $paper, $font, $term);
+            $before = -self::compare($name, $left, $paper, $font, $source);
+            $after = self::compare($name, $right, $paper, $font, $source);
 
             return new self($name, self::matches($before, $first) && self::matches($after, $second));
         }
 
-        throw new InvalidArgumentException("Unsupported CSS media query: {$term}.");
+        throw new InvalidArgumentException("Unsupported CSS media query: {$source}.");
     }
 
     private static function discrete(string $name, ?string $value, Paper $paper, Font $font, string $term): bool

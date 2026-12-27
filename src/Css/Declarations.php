@@ -82,7 +82,8 @@ final class Declarations
             if ($important) {
                 if ($declaration === '' || !preg_match(self::PRIORITY, $css, $priority, 0, $end)
                     || strtolower(Tokenizer::identifierValue($priority[1], $strings)) !== 'important') {
-                    throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}.");
+                    $boundary = Tokenizer::declarationBoundary($css, ';', $end) ?? strlen($css);
+                    throw Tokenizer::unsupportedDeclaration(trim(substr($css, $offset, $boundary - $offset)), $strings);
                 }
                 $offset = $end + strlen($priority[0]);
             } else {
@@ -92,7 +93,7 @@ final class Declarations
                 continue;
             }
             if (!preg_match(self::DECLARATION, $declaration, $parts)) {
-                throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}.");
+                throw Tokenizer::unsupportedDeclaration($declaration, $strings);
             }
 
             $name = Tokenizer::identifierValue($parts[1], $strings);
@@ -101,14 +102,14 @@ final class Declarations
             if (!$custom) {
                 $name = strtolower($name);
                 if ($value === '' || !preg_match('/\A[a-z-]+\z/', $name)) {
-                    throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}.");
+                    throw Tokenizer::unsupportedDeclaration($declaration, $strings);
                 }
             }
             if (str_contains($value, "\x1e")) {
                 $value = Tokenizer::dimensionUnits($value, $strings);
                 $value = preg_replace_callback('~(*UTF)'.self::VALUE_KEYWORD.'|'.self::FUNCTION_NAME.'~',
                     static fn (array $token) => Tokenizer::keyword($token[0], $strings), $value)
-                    ?? throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}.");
+                    ?? throw Tokenizer::unsupportedDeclaration($declaration, $strings);
             }
             // Characters in selectors and font-family names do not need glyphs in the PDF fonts.
             if (!$custom && $name !== 'font' && $name !== 'font-family') {
@@ -126,7 +127,7 @@ final class Declarations
             ], true)) {
                 $value = Color::normalizeComments($value);
             }
-            yield str_replace("\v", ' ', $declaration) => [$name, $value, $important];
+            yield $declaration => [$name, $value, $important];
         }
     }
 
@@ -176,7 +177,7 @@ final class Declarations
                     'normal', 'initial', 'unset' => 'normal',
                     'none' => null,
                     default => GeneratedText::parse($value, $strings, $styles, pseudo: true)
-                        ?? throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}."),
+                        ?? throw Tokenizer::unsupportedDeclaration($declaration, $strings),
                 };
                 $properties = [$name => $content];
             } elseif ($name === 'display') {
@@ -236,7 +237,7 @@ final class Declarations
                 $properties = $page ? self::page($name, $value) : self::element($name, $value);
             }
             if ($properties === []) {
-                throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}.");
+                throw Tokenizer::unsupportedDeclaration($declaration, $strings);
             }
             foreach ($properties as $property => $parsed) {
                 $declarations[] = [$property, $parsed, $important];
@@ -252,30 +253,30 @@ final class Declarations
     ): ?array {
         if (str_starts_with($name, '--')) {
             if ($name === '--') {
-                throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}.");
+                throw Tokenizer::unsupportedDeclaration($declaration, $strings);
             }
 
             return [$name => match (strtolower($value)) {
                 'initial' => 'initial',
                 'inherit', 'unset', 'revert', 'revert-layer' => 'inherit',
-                default => VariableValue::parse($name, $value, $strings),
+                default => VariableValue::parse($name, $value, $strings, declaration: $declaration),
             }];
         }
         if (stripos($value, 'var(') === false) {
             return null;
         }
         if ($name === 'content' && ($pseudo || $marginBox)) {
-            return [$name => VariableValue::parse($name, $value, $strings)];
+            return [$name => VariableValue::parse($name, $value, $strings, declaration: $declaration)];
         }
 
-        $pending = VariableValue::parse($name, $value, $strings);
+        $pending = VariableValue::parse($name, $value, $strings, declaration: $declaration);
         if ($marginBox) {
             $defaults = self::marginBox(null, $name.':initial', []);
         } else {
             try {
                 $defaults = self::parse($name.':initial', $page);
             } catch (InvalidArgumentException $error) {
-                throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}.", previous: $error);
+                throw Tokenizer::unsupportedDeclaration($declaration, $strings, $error);
             }
         }
 

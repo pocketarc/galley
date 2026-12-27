@@ -29,6 +29,119 @@ final class EscapedDeclarationTest extends TestCase
         self::assertSame(Pdf::html('<p style="color:green">X</p>')->output(), Pdf::html($html)->output());
     }
 
+    #[TestWith(['p', 'd\69 splay:\67 rid'])]
+    #[TestWith(['p', '\63 olor\:green'])]
+    #[TestWith(['p', '\63 olor:'])]
+    #[TestWith(['p', 'display:n\6f/**/ne'])]
+    #[TestWith(['p', 'display:"Grid / Test"'])]
+    #[TestWith(['p', 'display:"a;b"'])]
+    #[TestWith(['p', 'color:var(--ink, var(b\61 d,"x"))'])]
+    #[TestWith(['p', '--bad: var(--good, var("x"))'])]
+    #[TestWith(['p::before', 'content:"Apples" b\61 d()'])]
+    #[TestWith(['@page', 'siz\65 :A2'])]
+    public function testDeclarationErrorsShowEscapesAndQuotedStrings(string $selector, string $rule): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unsupported CSS declaration: '.$rule.'.');
+        Pdf::html('<style media="screen">'.$selector.'{'.$rule.';color:navy}</style><p>X</p>');
+    }
+
+    public function testInlineErrorsKeepTheOriginalDeclaration(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unsupported CSS declaration: d\69 splay:"Order \"17\"".');
+        Pdf::html('<p style="d\69 splay:&quot;Order \22 17\22 &quot;">X</p>');
+    }
+
+    #[TestWith(['!\69  mportant'])]
+    #[TestWith(['!im/**/portant'])]
+    #[TestWith(['!bad("a;b")'])]
+    #[TestWith(['!important\3b display:none'])]
+    #[TestWith(['!important !important'])]
+    public function testPriorityErrorsStopAtTheNextDeclaration(string $priority): void
+    {
+        try {
+            Pdf::html('<style>p{display:block; color:green '.$priority.'; width:100px}</style>X');
+            self::fail($priority);
+        } catch (InvalidArgumentException $error) {
+            self::assertSame('Unsupported CSS declaration: color:green '.$priority.'.', $error->getMessage());
+        }
+    }
+
+    #[TestWith(['(\77 idth: 2\31 0mm)'])]
+    #[TestWith(['(width: "one,two")'])]
+    #[TestWith(['(width: m\61 x(1px, 100%))'])]
+    #[TestWith(['(width: 1px\, 2px)'])]
+    #[TestWith(['(height: 1\70 x) and (w\69 dth: 2%)'])]
+    public function testMediaErrorsIdentifyTheInvalidQueryInAList(string $query): void
+    {
+        foreach (['<style>@media print, '.$query.', screen {}</style>',
+            '<style media="print, '.htmlspecialchars($query).', screen"></style>'] as $html) {
+            try {
+                Pdf::html($html);
+                self::fail($query);
+            } catch (InvalidArgumentException $error) {
+                self::assertSame('Unsupported CSS media query: '.$query.'.', $error->getMessage());
+            }
+        }
+    }
+
+    public function testMediaErrorsPreserveTheCaseAndSpellingOfEscapes(): void
+    {
+        $query = 'Print and (H\45 IGHT: 20\41 BC)';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unsupported CSS media query: '.$query.'.');
+        Pdf::html('<style>@media '.$query.' {}</style>');
+    }
+
+    public function testStringsAndEscapesKeepTheirIndicesAcrossStyleElements(): void
+    {
+        $strings = [];
+        $value = '"'.str_repeat('A', 32769).'"';
+        $source = Tokenizer::prepare($value, $strings);
+        self::assertSame($value.' "..."', Tokenizer::diagnostic($source.' '.$source, $strings));
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unsupported CSS declaration: displ\61 y:"Third".');
+        Pdf::html('<style>p{--order:"Start";--prior:"Two"}</style><p style="displ\61 y:&quot;Third&quot;">X</p>');
+    }
+
+    #[TestWith(['"\1e 123\1f "', '"\u001e123\u001f"'])]
+    #[TestWith(["a\\\x1e".'b', 'a\1e b'])]
+    #[TestWith(["a\\\x1f".'b', 'a\1f b'])]
+    #[TestWith(["a\\\v".'b', 'a\b b'])]
+    public function testQuotedControlsCannotAddParserMarkersToErrors(string $value, string $shown): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unsupported CSS media query: (width: '.$shown.').');
+        Pdf::html('<style>@media (width: '.$value.') {}</style>');
+    }
+
+    public function testMediaCalculationsKeepTheirSpecificErrors(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Each CSS length must resolve to a whole number of pixels');
+        Pdf::html('<style>@media (\77 idth:calc(19201px)) {}</style>');
+    }
+
+    public function testEscapedPunctuationDoesNotSplitAQueryOrDeclaration(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unsupported CSS declaration: color:red\;display:none.');
+        Pdf::html('<style>@media screen\,print {p{color:red\;display:none; width:0}}</style>');
+    }
+
+    public function testInvalidDeclarationsKeepTheOriginalVariableError(): void
+    {
+        try {
+            Pdf::html('<style>p{p\6f sition:var(--x)}</style>');
+            self::fail('position');
+        } catch (InvalidArgumentException $error) {
+            self::assertSame('Unsupported CSS declaration: p\6f sition:var(--x).', $error->getMessage());
+            self::assertSame('Unsupported CSS declaration: position:initial.', $error->getPrevious()?->getMessage());
+        }
+    }
+
     public function testEscapedAndUnescapedNamesMatchOnPagesAndElements(): void
     {
         $base = __DIR__.'/../proof/fixtures/escaped-declarations-';

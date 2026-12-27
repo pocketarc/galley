@@ -26,19 +26,18 @@ enum MediaMatch
             return self::AnySize;
         }
 
-        // Decode escapes only when they form whole keywords. Escaped punctuation and digits must not become
-        // query operators, list separators or numeric values.
-        if (str_contains($list, "\x1e")) {
-            $list = Tokenizer::dimensionUnits($list, $strings);
-            $list = preg_replace_callback(self::KEYWORD,
-                static fn (array $token) => Tokenizer::keyword($token[0], $strings), $list)
-                ?? throw new InvalidArgumentException("Unsupported CSS media query: {$list}.");
-        }
-
         $result = self::None;
         // Commas inside math functions separate arguments, while commas outside the condition start a new query.
-        foreach (Tokenizer::splitList(strtolower($list), ',') as $query) {
-            $match = self::query($query, $paper, $font);
+        foreach (Tokenizer::splitList($list, ',') as $query) {
+            // Preserve the original query because decoding its keywords and units changes their spelling.
+            $source = Tokenizer::diagnostic($query, $strings);
+            if (str_contains($query, "\x1e")) {
+                $query = Tokenizer::dimensionUnits($query, $strings);
+                $query = preg_replace_callback(self::KEYWORD,
+                    static fn (array $token) => Tokenizer::keyword($token[0], $strings), $query)
+                    ?? throw new InvalidArgumentException("Unsupported CSS media query: {$source}.");
+            }
+            $match = self::query(strtolower($query), $paper, $font, $source);
             if ($match !== self::None && $result !== self::AnySize) {
                 $result = $match;
             }
@@ -56,14 +55,14 @@ enum MediaMatch
         return $outer === self::BySize ? self::BySize : $this;
     }
 
-    private static function query(string $query, Paper $paper, Font $font): self
+    private static function query(string $query, Paper $paper, Font $font, string $source): self
     {
         $offset = 0;
         $matches = true;
         $negate = false;
         if (preg_match(self::TYPE, $query, $type)) {
             if (in_array($type[2], ['only', 'not', 'and', 'or', 'layer'], true)) {
-                throw new InvalidArgumentException("Unsupported CSS media query: {$query}.");
+                throw new InvalidArgumentException("Unsupported CSS media query: {$source}.");
             }
             // Before a media type, `not` negates the whole query, including its condition.
             $negate = $type[1] === 'not';
@@ -75,12 +74,12 @@ enum MediaMatch
                 return $matches !== $negate ? self::AnySize : self::None;
             }
         }
-        [$condition, $scope] = self::condition($query, $offset, $paper, $font);
+        [$condition, $scope] = self::condition($query, $offset, $paper, $font, $source);
 
         return ($matches && $condition) !== $negate ? $scope : self::None;
     }
 
-    private static function condition(string $query, int $offset, Paper $paper, Font $font): array
+    private static function condition(string $query, int $offset, Paper $paper, Font $font, string $source): array
     {
         $typed = $offset > 0;
         $scope = self::AnySize;
@@ -93,7 +92,7 @@ enum MediaMatch
             }
             $opening = $offset;
             if (!preg_match('/\(\s*/A', $query, $token, 0, $offset)) {
-                throw new InvalidArgumentException("Unsupported CSS media query: {$query}.");
+                throw new InvalidArgumentException("Unsupported CSS media query: {$source}.");
             }
             $offset += strlen($token[0]);
             if (preg_match('/(?:\(|not\s+)/A', $query, $token, 0, $offset)) {
@@ -104,8 +103,8 @@ enum MediaMatch
 
             // Skip nested functions in one pass because repeatedly scanning nested groups would make the cost grow quadratically.
             $end = Tokenizer::functionEnd($query, $opening)
-                ?? throw new InvalidArgumentException("Unsupported CSS media query: {$query}.");
-            $feature = MediaFeature::evaluate(substr($query, $opening, $end - $opening), $paper, $font);
+                ?? throw new InvalidArgumentException("Unsupported CSS media query: {$source}.");
+            $feature = MediaFeature::evaluate(substr($query, $opening, $end - $opening), $paper, $font, $source);
             $offset = $end + strspn($query, " \t\r\n\f\v", $end);
             // A size test inside a negated group still makes the query's page rules size-dependent.
             if ($feature->bySize) {
@@ -128,7 +127,7 @@ enum MediaMatch
             if (!preg_match('/(and|or)\s+/A', $query, $token, 0, $offset)
                 || ($operator !== null && $operator !== $token[1])
                 || ($typed && $parents === [] && $token[1] === 'or')) {
-                throw new InvalidArgumentException("Unsupported CSS media query: {$query}.");
+                throw new InvalidArgumentException("Unsupported CSS media query: {$source}.");
             }
             $left = $value;
             $operator = $token[1];
