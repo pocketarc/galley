@@ -350,8 +350,8 @@ final class Declarations
         if ($value === (str_starts_with($name, 'max-') ? 'none' : 'auto')) {
             return [$name => null];
         }
-        if (str_starts_with($value, 'calc(')) {
-            $length = LengthSum::parse($value, $viewport);
+        if (str_contains($value, '(')) {
+            $length = LengthComparison::parse($value, $viewport);
 
             return $length === null ? [] : [$name => $length];
         }

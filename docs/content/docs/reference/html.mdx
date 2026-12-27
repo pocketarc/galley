@@ -22,6 +22,8 @@ sources:
   - src/Css/FirstLetter.php
   - src/Css/ComputedFont.php
   - src/Css/ComputedLength.php
+  - src/Css/ComputedSum.php
+  - src/Css/ComputedComparison.php
   - src/Css/Declarations.php
   - src/Css/FontSizeKeyword.php
   - src/Css/FontWeight.php
@@ -39,6 +41,8 @@ sources:
   - src/Css/CounterExtension.php
   - src/Css/MarginContent.php
   - src/Css/Length.php
+  - src/Css/LengthCalculation.php
+  - src/Css/LengthComparison.php
   - src/Css/MediaFeature.php
   - src/Css/MediaMatch.php
   - src/Css/PageBreak.php
@@ -211,6 +215,7 @@ sources:
   - tests/RgbColorTest.php
   - tests/RootLineHeightTest.php
   - tests/RootSizingTest.php
+  - tests/SizeComparisonTest.php
   - tests/DescriptionListTest.php
   - tests/OrderedListTest.php
   - tests/BulletedListTest.php
@@ -2088,7 +2093,7 @@ Page margins and padding accept [calculations](#calculations-for-text) with leng
 
 `em` uses the page font size. Galley rejects viewport units in page margins and padding. A negative padding result becomes zero. A negative page margin raises an `InvalidArgumentException`.
 
-Both page dimensions and all four size limits accept `calc()`. On a 400-pixel sheet with a 20-pixel page font, `width: calc(80% - 2em)` gives 280 pixels before limits apply. Adding `max-width: calc(50% + 2em)` limits that width to 240 pixels. With `margin: 20px auto`, the side margins take 80 pixels each. On a 200-pixel-tall sheet, `height: calc(80% - 20px)` sets the height to 140 pixels. Without padding or borders, `margin-block: auto` leaves 30 pixels at each end. The calculation can include percentages and lengths other than viewport units.
+Both page dimensions and all four size limits accept `calc()` and [comparison functions](#size-comparisons). On a 400-pixel sheet with a 20-pixel page font, `width: calc(80% - 2em)` gives 280 pixels before limits apply. Adding `max-width: calc(50% + 2em)` limits that width to 240 pixels. With `margin: 20px auto`, the side margins take 80 pixels each. On a 200-pixel-tall sheet, `height: calc(80% - 20px)` sets the height to 140 pixels. Without padding or borders, `margin-block: auto` leaves 30 pixels at each end. The calculation can include percentages and lengths other than viewport units.
 
 By default, the printable area takes the space left after subtracting margins, borders and padding. With `content-box`, an explicit `width` or `height` sets that printable dimension. Galley then applies the maximum followed by the minimum. If the minimum exceeds the maximum, the minimum wins. Galley adds the space outside the selected box to get the final sheet dimension.
 
@@ -2605,7 +2610,7 @@ The label gets its own line settings. A decoration on `html` or `body` stays in 
 
 ### Margin box dimensions
 
-By default, `width` and `height` set the size of the content area. Galley adds padding and borders on the outside. Use [`box-sizing: border-box`](/reference/html/#margin-box-size-limits) to include both in the dimensions. Each dimension accepts `auto`, a nonnegative length, a percentage or a [calculation](#calculations-for-text). Font units use the box's own font. Percentages use the same [dimensions as padding](/reference/html/#margin-box-padding) on the current sheet. Galley rejects viewport units, fractional pixel lengths and sizing keywords such as `fit-content`.
+By default, `width` and `height` set the size of the content area. Galley adds padding and borders on the outside. Use [`box-sizing: border-box`](/reference/html/#margin-box-size-limits) to include both in the dimensions. Each dimension accepts `auto`, a nonnegative length, a percentage, a [calculation](#calculations-for-text) or a [comparison](#size-comparisons). Font units use the box's own font. Percentages use the same [dimensions as padding](/reference/html/#margin-box-padding) on the current sheet. Galley rejects viewport units, fractional pixel lengths and sizing keywords such as `fit-content`.
 
 For example, with a 20-pixel box font, `width: calc(50% + .5em)` gives a 110-pixel header when the gap between the corners is 200 pixels. In a 40-pixel corner the same calculation gives 30 pixels. The same percentage bases apply to `min-width` and `max-width`. In a 30-pixel top margin, `height: calc(100% - 6px)` gives a 24-pixel header. In a side column, the same percentage uses the full height between the top and bottom margins.
 
@@ -3213,6 +3218,22 @@ p {
 Logical and physical properties for the same edge share a [cascade](/reference/html/#css-rules). The last declaration changes the left border to 6 pixels. The right border stays at 1 pixel.
 
 The shorthands `border-inline` and `border-block` take one combination of width, style and color and apply it to both ends of the axis. For example, `border-block: 2px solid navy` draws a navy line above and below the block. A later `border-block-start: none` removes the top line. The other single-edge shorthands are `border-block-end`, `border-inline-start` and `border-inline-end`.
+
+### Size comparisons
+
+Use [`min()`, `max()` and `clamp()`](https://www.w3.org/TR/css-values-4/#comp-func) on `width`, `height`, their minimum and maximum limits and the corresponding [logical properties](#logical-sizes-margins-and-padding). They apply to blocks, pages and margin boxes.
+
+| Declaration | Result |
+| --- | --- |
+| `width: min(100% - 2em, 280px)` | Subtract two font sizes from the available width and cap the result at 280 pixels. |
+| `height: max(2lh, 40px)` | Allow at least 40 pixels for two lines. |
+| `inline-size: clamp(120px, 75%, 180px)` | Take three quarters of the parent width, with a minimum of 120 pixels and a maximum of 180. |
+
+`min()` and `max()` take one or more comma-separated arguments. `clamp()` takes three. If the minimum exceeds the maximum, the minimum wins. Use `none` to omit either bound. For example, `clamp(none, 75%, 180px)` has the same effect as `min(75%, 180px)`.
+
+Each argument can be a length, a percentage, an [arithmetic expression](#calculations-for-text) or another complete function. For example, `min(280px, max(120px, 75%))` works. Galley accepts up to 32 numeric terms in total and 32 levels of nesting. It rejects arithmetic around a function, such as `calc(min(100%, 280px) - 2em)`.
+
+Every argument must resolve to whole pixels, even when another argument determines the size. A percentage in any argument makes a block's height depend on its [parent's height](#height-limits). Page and margin box dimensions exclude viewport units.
 
 ### Width limits
 

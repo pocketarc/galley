@@ -106,6 +106,9 @@ final class BlockWidthTest extends TestCase
         self::assertSame(1, substr_count(Pdf::html($html)->output(), '/S /P '));
     }
 
+    #[TestWith(['min-inline-size:max(40%, 5em); width:20px', 80])]
+    #[TestWith(['max-width:min(60%, 5em); width:90%', 80])]
+    #[TestWith(['box-sizing:border-box; width:clamp(40%, 100%, 120px)', 104])]
     #[TestWith(['inline-size:calc(50% - 1em)', 84])]
     #[TestWith(['box-sizing:border-box; width:calc(50% + 1rem)', 100])]
     #[TestWith(['width:calc(10vw + 2ch / 1.2)', 38])]
@@ -163,6 +166,9 @@ final class BlockWidthTest extends TestCase
         self::assertCount(2, Pdf::html($html)->papers);
     }
 
+    #[TestWith(['width:min(10%, 20px)', 'width:max(10%, 20px)'])]
+    #[TestWith(['width:max(110%, 20px)', 'width:min(110%, 20px)'])]
+    #[TestWith(['width:min(5px, max(10%, 20px))', 'width:min(20px, max(10%, 20px))'])]
     #[TestWith(['width:calc(30px - 50%)', 'width:calc(30px - 40%)'])]
     #[TestWith(['min-inline-size:calc(100% + 1px)', 'min-width:calc(100% + 0px)'])]
     #[TestWith(['max-width:calc(15px - 20%)', 'max-width:calc(15px + 20%)'])]

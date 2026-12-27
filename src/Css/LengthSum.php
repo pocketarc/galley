@@ -8,9 +8,9 @@ use InvalidArgumentException;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Paper;
 
-final readonly class LengthSum
+final readonly class LengthSum implements LengthCalculation
 {
-    private const int MAX_TERMS = 32;
+    public const int MAX_TERMS = 32;
 
     private function __construct(
         private array $terms,
@@ -44,13 +44,24 @@ final readonly class LengthSum
             return $length === null ? null : new self([[1, $length]], $length->isPercentage() && !$length->isZero());
         }
 
-        $groups = self::groups($value);
+        $remaining = self::MAX_TERMS;
+
+        return self::expression(substr($value, 5, -1), $viewport, $remaining);
+    }
+
+    public static function expression(string $expression, bool $viewport, int &$remaining): ?self
+    {
+        $groups = self::groups($expression);
         if ($groups === null) {
             return null;
         }
         $terms = [];
         $hasPercentage = false;
         foreach ($groups as [$sign, $parts]) {
+            $remaining -= intdiv(count($parts) + 1, 2);
+            if ($remaining < 0) {
+                return null;
+            }
             if (count($parts) === 1) {
                 $value = trim($parts[0]);
                 // In `calc()`, a unitless zero is a number and cannot be added to a length.
@@ -83,7 +94,7 @@ final readonly class LengthSum
         if (preg_match('/[a-z%]/', substr($value, 5, -1))) {
             return self::parse($value, $viewport, $percentage);
         }
-        $groups = self::groups($value);
+        $groups = self::groups(substr($value, 5, -1));
         if ($groups === null) {
             return null;
         }
@@ -104,7 +115,7 @@ final readonly class LengthSum
 
     private static function groups(string $value): ?array
     {
-        $expression = trim(substr($value, 5, -1));
+        $expression = trim($value);
         // CSS requires whitespace on both sides of binary `+` and `-` operators. Comments do not satisfy that requirement.
         if (preg_match('/\S\x0b++[+-](?=\s)|(?<=\s)[+-]\x0b++\S/', $expression)) {
             return null;
@@ -166,6 +177,13 @@ final readonly class LengthSum
     public function usesViewport(): bool
     {
         return array_any($this->terms, static fn (array $term) => $term[1]->usesViewport());
+    }
+
+    public function compute(ComputedFont $font, ComputedFont $root, ?Paper $viewport): ComputedLength
+    {
+        // Resolve font and viewport lengths against the declaring element.
+        // Resolve percentages against the box dimensions or the decorated text's font size.
+        return new ComputedSum($this, $this->pixels($font, $root, null, $viewport));
     }
 
     public function pixels(ComputedFont $font, ComputedFont $root, ?int $percentOf, ?Paper $viewport): int

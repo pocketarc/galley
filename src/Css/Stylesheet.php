@@ -416,7 +416,7 @@ final class Stylesheet
             $named = $named || $byName;
             $firstOnly = $firstOnly || $firstCount > 0;
             $bySide = $bySide || $sideCount > 0;
-            $usesFont = $usesFont || (($value instanceof Length || $value instanceof LengthSum) && $value->usesPageFont())
+            $usesFont = $usesFont || (($value instanceof Length || $value instanceof LengthCalculation) && $value->usesPageFont())
                 || ($property === 'size' && is_array($value) && ($value[0]->usesPageFont() || $value[1]->usesPageFont()));
         }
 
@@ -528,7 +528,7 @@ final class Stylesheet
         foreach (['text-decoration-color', 'text-decoration-style', 'text-decoration-thickness'] as $property) {
             $value = $rules[$prefix.$property][1] ?? null;
             $style[$property] = $value instanceof LengthSum
-                ? new ComputedLength($value, $font, $this->rootFont, $viewport) : $value;
+                ? $value->compute($font, $this->rootFont, $viewport) : $value;
         }
         if (in_array('underline', $lines, true)) {
             $offset = $rules[$prefix.'text-underline-offset'][1] ?? 'inherit';
@@ -542,25 +542,25 @@ final class Stylesheet
                 $source = $this->rootFont;
             }
             $style['text-underline-offset'] = $offset instanceof LengthSum
-                ? new ComputedLength($offset, $source, $this->rootFont, $viewport) : $offset;
+                ? $offset->compute($source, $this->rootFont, $viewport) : $offset;
         }
 
         return TextDecoration::forElement($prefix, $style, $font->sizePx, null)->active ?? [];
     }
 
-    private function boxLength(ComputedFont $font, Length|LengthSum|null $length): Length|ComputedLength|int|null
+    private function boxLength(ComputedFont $font, Length|LengthCalculation|null $length): Length|ComputedLength|int|null
     {
-        if ($length instanceof LengthSum) {
-            return new ComputedLength($length, $font, $this->rootFont, null);
+        if ($length instanceof LengthCalculation) {
+            return $length->compute($font, $this->rootFont, null);
         }
 
         return $length?->isPercentage() ? $length : $this->pixels($font, $length);
     }
 
     private function pixels(
-        ComputedFont $font, Length|LengthSum|null $length, ?int $percentOf = null, ?Paper $viewport = null,
+        ComputedFont $font, Length|LengthCalculation|null $length, ?int $percentOf = null, ?Paper $viewport = null,
     ): ?int {
-        if ($length instanceof LengthSum) {
+        if ($length instanceof LengthCalculation) {
             return $length->pixels($font, $this->rootFont, $percentOf, $viewport);
         }
 
@@ -932,16 +932,16 @@ final class Stylesheet
         return $this->styles[$element]['marker'][1][2] ?? false;
     }
 
-    private static function percentageHeight(Length|LengthSum $height): bool
+    private static function percentageHeight(Length|LengthCalculation $height): bool
     {
         // A zero percentage still makes a calculated height depend on the containing block's height.
-        return $height instanceof LengthSum ? $height->containsPercentage() : $height->isPercentage();
+        return $height instanceof LengthCalculation ? $height->containsPercentage() : $height->isPercentage();
     }
 
-    private function computedHeight(Length|LengthSum $height, ComputedFont $font, ?Paper $viewport): Length|ComputedLength|int
+    private function computedHeight(Length|LengthCalculation $height, ComputedFont $font, ?Paper $viewport): Length|ComputedLength|int
     {
         if (self::percentageHeight($height)) {
-            return $height instanceof LengthSum ? new ComputedLength($height, $font, $this->rootFont, $viewport) : $height;
+            return $height instanceof LengthCalculation ? $height->compute($font, $this->rootFont, $viewport) : $height;
         }
 
         return max(0, $this->pixels($font, $height, viewport: $viewport) ?? 0);
@@ -1037,7 +1037,7 @@ final class Stylesheet
     }
 
     private function positiveHeight(
-        Length|LengthSum|null $length, ComputedFont $font, ?Closure $parentHeight, string $pageName,
+        Length|LengthCalculation|null $length, ComputedFont $font, ?Closure $parentHeight, string $pageName,
     ): ?bool {
         if ($length === null) {
             return null;
@@ -1122,10 +1122,10 @@ final class Stylesheet
             } elseif ($name === 'overflow-clip-margin') {
                 [$edge, $length] = $value;
                 $value = [$edge, $length?->pixels($font, $this->rootFont, null, $paper) ?? 0];
-            } elseif ($value instanceof LengthSum && (str_starts_with($name, 'padding-')
+            } elseif ($value instanceof LengthCalculation && (str_starts_with($name, 'padding-')
                 || str_starts_with($name, 'margin-') || in_array($name, ['width', 'min-width', 'max-width'], true))) {
                 if ($value->hasPercentage) {
-                    $value = new ComputedLength($value, $font, $this->rootFont, $paper);
+                    $value = $value->compute($font, $this->rootFont, $paper);
                 } else {
                     $pixels = $value->pixels($font, $this->rootFont, null, $paper);
                     $value = str_starts_with($name, 'margin-') ? Length::nonnegativeMargin($pixels) : max(0, $pixels);
@@ -1133,14 +1133,14 @@ final class Stylesheet
             } elseif ($name === 'vertical-align' && $value instanceof LengthSum) {
                 $value = $value->pixels($font, $this->rootFont, $font->lineHeightPx, $paper);
             } elseif (($name === 'text-underline-offset' || $name === 'text-decoration-thickness') && $value instanceof LengthSum) {
-                $value = new ComputedLength($value, $font, $this->rootFont, $paper);
+                $value = $value->compute($font, $this->rootFont, $paper);
             } elseif ($name === 'tab-size' && $value instanceof LengthSum) {
                 // A negative calculation is clamped to zero by CSS. A negative literal is invalid.
                 $value = max(0, $value->pixels($font, $this->rootFont, null, $paper));
             } elseif ($name === 'tab-size' && $value instanceof Length && $value->isNumber()) {
                 $properties[$name] = $value;
                 continue;
-            } elseif (($value instanceof Length || $value instanceof LengthSum)
+            } elseif (($value instanceof Length || $value instanceof LengthCalculation)
                 && in_array($name, ['height', 'min-height', 'max-height'], true)) {
                 $value = $this->computedHeight($value, $font, $paper);
             } elseif ($value instanceof Length && $value->isZero()) {

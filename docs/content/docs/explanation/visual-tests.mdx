@@ -154,6 +154,8 @@ sources:
   - proof/fixtures/calculated-page-size-ref.html
   - proof/fixtures/calculated-widths-print.html
   - proof/fixtures/calculated-widths-ref.html
+  - proof/fixtures/size-comparisons-print.html
+  - proof/fixtures/size-comparisons-ref.html
   - proof/fixtures/calculated-outlines-print.html
   - proof/fixtures/calculated-outlines-ref.html
   - proof/fixtures/margin-box-outlines-print.html
@@ -697,6 +699,10 @@ sources:
   - proof/wpt/css/css-ui/parsing/outline-width-invalid.html
   - proof/wpt/css/css-ui/parsing/outline-width-valid.html
   - proof/wpt/css/css-values/ch-unit-001.html
+  - proof/wpt/css/css-values/minmax-length-computed.html
+  - proof/wpt/css/css-values/clamp-length-computed.html
+  - proof/wpt/css/css-values/minmax-length-invalid.html
+  - proof/wpt/css/css-values/clamp-length-invalid.html
   - proof/wpt/css/css-values/lh-rlh-on-root-001.html
   - proof/wpt/css/css-values/lh-unit-003.html
   - proof/wpt/css/css-values/line-break-ch-unit.html
@@ -792,11 +798,15 @@ sources:
   - src/Css/CounterExtension.php
   - src/Css/ComputedFont.php
   - src/Css/ComputedLength.php
+  - src/Css/ComputedSum.php
+  - src/Css/ComputedComparison.php
   - src/Css/Declarations.php
   - src/Css/FontSizeKeyword.php
   - src/Css/FontWeight.php
   - src/Css/LanguageSelector.php
   - src/Css/Length.php
+  - src/Css/LengthCalculation.php
+  - src/Css/LengthComparison.php
   - src/Css/MarginContent.php
   - src/Css/GeneratedText.php
   - src/Css/QuoteMark.php
@@ -979,6 +989,7 @@ sources:
   - tests/RgbColorTest.php
   - tests/RootLineHeightTest.php
   - tests/RootSizingTest.php
+  - tests/SizeComparisonTest.php
   - tests/DescriptionListTest.php
   - tests/OrderedListTest.php
   - tests/BulletedListTest.php
@@ -1782,6 +1793,14 @@ The minimum of `calc(50% + 48px)` widens the first line. The maximum of `calc(75
 
 The header takes half the distance between the corners plus 20 pixels. Its navy background grows from 100 to 140 pixels wide. Separately, `MarginBoxSizeLimitTest.php` uses a 200-pixel row and the 40-pixel font from the WPT computed value tests. It checks five minimum widths and six maximum widths, including a calculation that gives zero. It skips the twelve cases that depend on intrinsic sizing.
 
+### Why the same paragraph uses both limits
+
+In `size-comparisons-print.html`, the paragraph uses [`clamp(120px, 75%, 180px)`](/reference/html/#size-comparisons). On the first sheet, 75% of 140 pixels is 105 pixels. The lower limit raises the width to 120 pixels, just enough for `Order 1042`. The next sheet has 280 pixels of printable width. Three quarters of that is 210 pixels, so the upper limit brings the width down to 180.
+
+The reference puts `ready to ship` on a new sheet and fixes both paragraph widths. The words would also fit in 210 pixels. The yellow background shows whether Galley applied the upper limit. Above the paragraph, a navy header takes the greater of half the printable width and 100 pixels. Its width changes from 100 to 140 pixels.
+
+`SizeComparisonTest.php` also uses 104 length expressions from the [WPT comparison tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values). It checks 68 results against the expected lengths. Twenty expressions require fractional pixels and 16 use arithmetic around functions or division by lengths. Galley rejects those 36. Of 71 invalid examples for properties that take lengths, four include `0%` in a form that a height accepts. The other 67 fail for heights too.
+
 ## How a paragraph stays centered across a page break
 
 In `logical-box-print.html`, [`margin-inline: auto`](/reference/html/#logical-sizes-margins-and-padding) centers a shaded paragraph on two sheets. The 200-pixel first sheet leaves 40 pixels on each side of the paragraph's 120-pixel minimum width. The 440-pixel second sheet leaves 124 pixels on each side of its 192-pixel maximum width.
@@ -2122,7 +2141,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 279 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 280 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -2431,7 +2450,7 @@ The [WPT print input](https://github.com/web-platform-tests/wpt/blob/d581171fe9a
 
 The [upstream reference](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values/viewport-units-001-print-ref.html) sets `width: 100%` and `height: 100%` on the root element. Both percentages use the printable area. The root's one-pixel border leaves 382 by 190 pixels for content. If Galley adds the border outside the box, it no longer fits on one sheet.
 
-`ViewportUnitTest.php` checks the four border positions and verifies that the sentence prints once on a single page. Separately, it reads all 24 units from the [WPT parsing test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values/viewport-units-parsing.html) and checks 28 simple lengths and four calculations from the [computed height test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values/viewport-units-compute.html) against a 200 by 100 pixel printable area. For example, `calc(1dvw + 10%)` adds 2 pixels from the viewport width to 10 pixels from the parent height. Galley rejects the two examples that use `min()` and `max()`.
+`ViewportUnitTest.php` checks the four border positions and verifies that the sentence prints once on a single page. Separately, it reads all 24 units from the [WPT parsing test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values/viewport-units-parsing.html) and checks 28 simple lengths and six calculations from the [computed height test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values/viewport-units-compute.html) against a 200 by 100 pixel printable area. For example, `calc(1dvw + 10%)` adds 2 pixels from the viewport width to 10 pixels from the parent height. The comparison `max(1svw, 1svh)` gives 2 pixels and `min(1lvw, 1lvh)` gives 1 pixel.
 
 ## Why a hidden paragraph can still print
 
