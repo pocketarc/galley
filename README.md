@@ -401,6 +401,8 @@ To center a block, set `margin: 0 auto`. Galley divides the remaining space equa
 
 Galley supports horizontal, left-to-right layout only. Use `<html dir="ltr">` to set the direction in HTML. Use `dir="auto"` when the direction resolves to left to right. In CSS, `p:dir(ltr)` matches paragraphs with left-to-right HTML direction, including inherited direction. The selector `p[dir=ltr]` matches only paragraphs with their own `dir=ltr` attribute. The CSS defaults are `writing-mode: horizontal-tb` and `direction: ltr`.
 
+Use `<bdi>` to keep a code or name from setting the surrounding text direction. The default direction for `<bdi>` is `dir="auto"`. `<bdo>` must have `dir="ltr"` in Galley.
+
 Use logical properties to set sizes, margins and padding on `html`, `body` and their block descendants. You can also set the width, style and color of each border.
 
 | Logical size property | Physical equivalent |
@@ -790,7 +792,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 316 visual comparisons include 116 unchanged pairs from Web Platform Tests (WPT).
+Of the 317 visual comparisons, 116 are unchanged pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
@@ -861,7 +863,7 @@ Eight [CSS Selectors tests](https://github.com/web-platform-tests/wpt/tree/d5811
 - In five tests, `:lang()` matches individual spans and turns their text from red to green.
 - In two tests, `:lang()` doesn't match, so the text stays green.
 
-The ninth CSS Selectors test covers whitespace around the argument to `:dir()`. All three squares must turn green. PHPUnit runs 29 selector queries and 22 automatic direction cases from two additional WPT files without JavaScript.
+The ninth CSS Selectors test covers whitespace around the argument to `:dir()`. All three squares must turn green. PHPUnit runs 29 selector queries and 22 automatic direction cases from two additional WPT files without JavaScript. PHPUnit also checks 26 WPT `:dir()` assertions for `<bdi>` with changes to its text and `dir` attribute.
 
 PHPUnit runs all three assertions from the WPT [specificity test for `:is()`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/is-specificity.html). It checks that the target element is 30 pixels wide and 20 pixels high and has a font size of 10 pixels.
 

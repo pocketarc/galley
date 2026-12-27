@@ -26,7 +26,11 @@ final class Direction
         }
         $value = strtolower($element->getAttribute('dir') ?? '');
 
-        return in_array($value, ['ltr', 'rtl', 'auto'], true) ? $value : null;
+        if (in_array($value, ['ltr', 'rtl', 'auto'], true)) {
+            return $value;
+        }
+
+        return $element->localName === 'bdi' ? 'auto' : null;
     }
 
     private static function firstStrong(Element $element): ?string
@@ -38,7 +42,7 @@ final class Direction
                     return isset($match[1]) ? 'ltr' : 'rtl';
                 }
             } elseif ($node instanceof Element && self::declared($node) === null
-                && !in_array($node->localName, ['bdi', 'script', 'style', 'textarea'], true)) {
+                && !in_array($node->localName, ['script', 'style', 'textarea'], true)) {
                 $direction = self::firstStrong($node);
                 if ($direction !== null) {
                     return $direction;

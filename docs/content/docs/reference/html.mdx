@@ -164,6 +164,7 @@ sources:
   - tests/InlineBackgroundTest.php
   - tests/InlineBaselineTest.php
   - tests/InlineColorTest.php
+  - tests/InlineDirectionTest.php
   - tests/InlineFontSizeTest.php
   - tests/InlineFontTest.php
   - tests/InlineQuoteTest.php
@@ -719,7 +720,7 @@ Explicit lengths and percentages must resolve to [whole CSS pixels](/reference/h
 
 ## Elements and attributes
 
-Every supported element also accepts `id`, `class`, `title`, `data-*`, [`dir`](#writing-mode-and-direction) and [`hidden`](/reference/html/#display). The `title` attribute does not set the PDF title. Galley accepts `<!doctype html>` and ordinary HTML comments.
+Every supported element also accepts `id`, `class`, `title`, `data-*`, [`dir`](#writing-mode-and-direction) and [`hidden`](/reference/html/#display). The `<bdo>` element requires `dir="ltr"`. The `title` attribute does not set the PDF title. Galley accepts `<!doctype html>` and ordinary HTML comments.
 
 An [attribute selector](/reference/html/#attribute-selectors) can match a supported attribute only if its name is an unescaped ASCII identifier. For example, Galley accepts `data-order.id` and `data-order:id` in HTML but rejects both names in selectors, even if you escape the punctuation. Use `data-order-id` to match the attribute with `[data-order-id]`.
 
@@ -2054,7 +2055,7 @@ Inline text elements accept the [`font` shorthand](/reference/html/#font-shortha
 
 | Element | Default declaration |
 | --- | --- |
-| `<span>`, `<time>`, `<data>` | None |
+| `<span>`, `<time>`, `<data>`, [`<bdi>` and `<bdo>`](#writing-mode-and-direction) | None |
 | [`<q>`](#inline-quotations) | `content: open-quote` on `::before` and `content: close-quote` on `::after` |
 | `<mark>` | `color: black` and `background-color: yellow` |
 | `<small>` | `font-size: smaller` |
@@ -3504,9 +3505,22 @@ If a label would overflow on any sheet, `Pdf::html()` throws `InvalidArgumentExc
 
 Galley lays out each line from left to right and stacks lines from top to bottom. The only supported values are `direction: ltr` and `writing-mode: horizontal-tb`. Both are defaults. You can declare them on `html`, `body`, [content blocks](/reference/html/#content-blocks), [inline text elements](/reference/html/#inline-fonts), `br` and `wbr`.
 
-The HTML [`dir` attribute](https://html.spec.whatwg.org/multipage/dom.html#the-dir-attribute) accepts `ltr` or `auto` on any supported element. Values ignore ASCII case. Without the attribute, an element inherits its parent's direction. The document defaults to left to right.
+The HTML [`dir` attribute](https://html.spec.whatwg.org/multipage/dom.html#the-dir-attribute) accepts `ltr` or `auto` on every supported element except `<bdo>`. Values ignore ASCII case. The document defaults to left to right. Most elements inherit their parent's direction when you omit `dir`.
 
-With `auto`, the first character with a strong direction determines the result. Digits at the start of `123 A` leave the choice to `A`. Galley skips descendant `style` elements and descendants that set their own direction. If it finds no strong character, it uses left to right.
+With `auto`, the first character with a strong direction determines the result. Digits at the start of `123 A` leave the choice to `A`. Galley skips `style` and `bdi` descendants and any descendant with its own `dir` attribute. If it finds no strong character, it uses left to right.
+
+Two [inline elements](#inline-fonts) handle direction differently.
+
+| Element | Accepted values | When you omit `dir` |
+| --- | --- | --- |
+| [`<bdi>`](https://html.spec.whatwg.org/multipage/text-level-semantics.html#the-bdi-element) | `auto`, `ltr` | Determines its own direction as if you had set `dir="auto"`. |
+| [`<bdo>`](https://html.spec.whatwg.org/multipage/text-level-semantics.html#the-bdo-element) | `ltr` | Galley throws `InvalidArgumentException`, even when the parent has `dir="ltr"`. |
+
+```html
+<p dir="auto"><bdi>AB-12</bdi> Gate <bdo dir="ltr">12</bdo></p>
+```
+
+The paragraph uses the `G` in `Gate` to determine its direction. The code `AB-12` has its own direction and matches `bdi:dir(ltr)`. It has no `dir` attribute, so `bdi[dir=auto]` skips it.
 
 Galley rejects `dir="rtl"`, automatic direction that resolves to right to left, and invalid values. These checks also apply to hidden elements. Use [`:dir()`](#direction-selectors) to match the resulting direction in CSS.
 
