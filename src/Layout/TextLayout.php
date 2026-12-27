@@ -1089,8 +1089,8 @@ final class TextLayout
         $width = $parent->contentWidth ?? $paper->printableWidthPx;
         $alignment = $parent->alignment ?? $this->flow->rootAlignment;
         $font = $alignment->font;
-        // A negative indent can move text left of the block up to the printable edge.
-        $constraint = $this->sheetIndex === 0 && !$alignment->indent?->negative ? $parent?->constraint : null;
+        // If the calculation can become negative on the next sheet, the current block width cannot bound how many characters fit there.
+        $constraint = $this->sheetIndex === 0 && !$alignment->indent?->mayBeNegative ? $parent?->constraint : null;
         $inside = $firstInBlock ? $parent?->insideMarker : null;
         // Line breaks in the displayed text map back to the original
         // by byte offset because ASCII case changes preserve byte length.
@@ -1101,7 +1101,9 @@ final class TextLayout
             $firstIndent = $restIndent = 0;
             if ($alignment->indent !== null && ($text !== '' || $inside !== null)) {
                 $root = $this->flow->rootAlignment->font;
-                $pixels = ($alignment->indentFont ?? $root)->pixels($alignment->indent->length, $root, $width, $this->flow->paper);
+                $pixels = $alignment->indent->length->pixels(
+                    $alignment->indentFont ?? $root, $root, $width, $this->flow->paper,
+                );
                 [$firstIndent, $restIndent] = $alignment->indent->offsets($pixels, $firstInBlock, $continuation);
             }
             $word = $this->spacing($alignment->wordSpacing, $font->sizePx);

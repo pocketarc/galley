@@ -51,7 +51,7 @@ final class Declarations
 
             $name = strtolower($parts[1]);
             $value = trim($parts[2]);
-            if ($name !== 'word-spacing' && $name !== 'letter-spacing') {
+            if (!in_array($name, ['word-spacing', 'letter-spacing', 'text-indent'], true)) {
                 $value = str_replace("\v", ' ', $value);
             }
             yield str_replace("\v", ' ', $declaration) => [$name, $value, isset($parts[3])];

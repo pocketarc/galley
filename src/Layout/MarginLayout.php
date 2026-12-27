@@ -80,8 +80,9 @@ final class MarginLayout
             $advance = $breaker->advanceIfFits($text, $paper->widthPx * 1000)
                 ?? throw new InvalidArgumentException(self::WIDTH_ERROR);
             $advances[$name] = max(0, $advance);
-            // Percentage indents count as zero during intrinsic sizing because the final box width is still unknown.
-            $measured = $text === '' ? 0 : max(0, $advances[$name] + $box['text-indent'] * 1000);
+            // A percentage contributes zero to the intrinsic width, so use only the fixed part of the indent when dividing space between labels.
+            $indent = $box['text-align']->indent?->offsets($box['text-indent'], true, false)[0] ?? 0;
+            $measured = $text === '' ? 0 : max(0, $advances[$name] + $indent * 1000);
             $x = self::dimension($box, 'width', $width, $insets[$name], $measured);
             $y = self::dimension($box, 'height', $height, $insets[$name], $text === '' ? 0 : $box['line-height'] * 1000);
             if (isset($columns[$column])) {
@@ -148,8 +149,11 @@ final class MarginLayout
                 $content = $numerator - ($insetLeft + $insetRight) * $scale;
                 $indent = $box['text-indent'];
                 $rule = $box['text-align']->indent;
-                if ($rule !== null && $rule->length->isPercentage()) {
-                    $indent = $rule->offsets($rule->length->percentageOf($content, $scale), true, false)[0];
+                if ($rule !== null) {
+                    if ($rule->length->hasPercentage) {
+                        $indent = $rule->length->withPercentages($indent, $content, $scale);
+                    }
+                    $indent = $rule->offsets($indent, true, false)[0];
                 }
                 $remaining = ($content - $indent * $scale) * 1000 - $advances[$name] * $scale;
                 if ($remaining < 0) {

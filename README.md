@@ -252,6 +252,8 @@ Use `p:lang(fr) { color: navy }` to style French paragraphs. This includes parag
 
 Use `p { text-indent: 2em }` to indent the first line of each paragraph by two ems. If you separate list entries with `<br>`, use `text-indent: 2em hanging each-line`. The first line of each entry starts at the left edge. Wrapped lines start two ems farther in.
 
+Use `text-indent: calc(10% + 1ch)` to add one digit's width to 10 percent of the block's content width. In 20-pixel Courier, the indent is 24 pixels on a 120-pixel line and 30 pixels on a 180-pixel line. Add `hanging` to apply the indent to wrapped lines instead of the first line.
+
 On a heading, `letter-spacing: 2px` adds two pixels between adjacent characters. `word-spacing: 4px` adds another four pixels to each space between words. Galley accounts for both settings when wrapping text. To restore the font's usual letter or word spacing on a child block, set the corresponding property to `normal`.
 
 Set `letter-spacing: 10%` to add two pixels between letters at a font size of 20 pixels. At 10 pixels, the same rule adds one pixel. At a boundary between 20-pixel and 10-pixel text, the gap is 1.5 pixels. `word-spacing` also accepts percentages. Each percentage must resolve to a whole number of pixels for every font size that uses it.
@@ -681,7 +683,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of the 264 visual comparisons, 114 use unmodified test and reference files from Web Platform Tests (WPT).
+Of the 265 visual comparisons, 114 use unmodified test and reference files from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
@@ -727,7 +729,7 @@ PHPUnit checks the same 101 [WPT parsing examples](https://github.com/web-platfo
 
 Proof compares a two-page sample with a reference that uses block borders at the same positions as the underline and overline.
 
-PHPUnit checks 21 more [CSS Text parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing) for `text-indent`. It also uses Courier to test all eight combinations of line breaks and indentation in the [WPT indentation test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-indent/text-indent-each-line-hanging.html).
+For `text-indent`, PHPUnit runs all 14 valid and seven invalid [CSS Text parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing) in paragraphs, page rules, and margin boxes. It also uses Courier to test all eight combinations of line breaks and indentation in the [WPT indentation test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-indent/text-indent-each-line-hanging.html).
 
 PHPUnit checks how Galley parses `letter-spacing` and `word-spacing` using 25 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing). In Galley, all 18 valid examples are accepted, and all seven invalid examples are rejected.
 

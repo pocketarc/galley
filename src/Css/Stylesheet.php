@@ -458,10 +458,9 @@ final class Stylesheet
                 'text-align' => $boxAlignment,
                 'word-spacing' => $boxAlignment->wordSpacing?->pixels($this->rootFont, $boxFont->sizePx, $viewport) ?? 0,
                 'letter-spacing' => $boxAlignment->letterSpacing?->pixels($this->rootFont, $boxFont->sizePx, $viewport) ?? 0,
-                'text-indent' => $indent === null || $indent->length->isPercentage() ? 0
-                    : $indent->offsets(($boxAlignment->indentFont ?? $this->rootFont)->pixels(
-                        $indent->length, $this->rootFont, viewport: $viewport,
-                    ), true, false)[0],
+                'text-indent' => $indent?->length->pixels(
+                    $boxAlignment->indentFont ?? $this->rootFont, $this->rootFont, null, $viewport,
+                ) ?? 0,
                 'text-transform' => $rules[$prefix.'text-transform'][1] ?? $transform,
                 'vertical-align' => $rules[$prefix.'vertical-align'][1] ?? $vertical,
                 'color' => $color,

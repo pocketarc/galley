@@ -248,6 +248,8 @@ sources:
   - proof/fixtures/text-defaults-ref.html
   - proof/fixtures/text-indent-print.html
   - proof/fixtures/text-indent-ref.html
+  - proof/fixtures/calculated-indent-print.html
+  - proof/fixtures/calculated-indent-ref.html
   - proof/fixtures/text-spacing-print.html
   - proof/fixtures/text-spacing-ref.html
   - proof/fixtures/calculated-spacing-print.html
@@ -748,6 +750,7 @@ sources:
   - src/Css/TextAlign.php
   - src/Css/TextAlignment.php
   - src/Css/TextDecoration.php
+  - src/Css/LengthSum.php
   - src/Css/TextIndent.php
   - src/Css/TextSpacing.php
   - src/Css/TextTransform.php
@@ -1292,7 +1295,11 @@ The second sheet holds 15 characters per line. The rest of the paragraph, `17 pa
 
 The next paragraph uses `20% hanging each-line`. Only `Ink` wraps. It moves right by 36 pixels, a fifth of the 180 pixels available on the second sheet. `Paid` follows a `<br>` and starts at the margin. The reference uses separate paragraphs, a page break and 36 pixels of left padding on `Order` and `Ink`.
 
-`TextIndentTest.php` also checks eight supported values, six unsupported `calc()` expressions and seven invalid values from the [WPT parsing tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing). In the [eight examples with line breaks](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-indent/text-indent-each-line-hanging.html), PHPUnit uses eight Courier columns and a four-column indent in place of the Ahem font. It checks that every word marked in blue in the original starts in the fifth column and every other word in the first.
+In `calculated-indent-print.html`, the first paragraph uses `calc(10% + 1ch) each-line`. On the first sheet, 10% of 120 pixels and the width of one Courier digit give a 24-pixel indent. That leaves exactly eight characters for `Order 17`. The rest of the sentence wraps to the next sheet and starts at the margin.
+
+After a `<br>`, the indent applies again. The second sheet has 180 pixels available, so `Receipt` starts 30 pixels in. The second paragraph uses `calc(25% - 15px) hanging each-line`. The wrapped word `Ink` moves 30 pixels, and `Paid` follows a forced break at the margin. The reference sets the offsets with padding.
+
+`TextIndentTest.php` and `PageLabelIndentationTest.php` check all 14 valid and seven invalid values from the [WPT parsing tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing). In the [eight examples with line breaks](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-indent/text-indent-each-line-hanging.html), PHPUnit uses eight Courier columns and a four-column indent in place of the Ahem font. It checks that every word marked in blue in the original starts in the fifth column and every other word in the first.
 
 Two more WPT inputs check where indentation starts again. The [first-line examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-indent/text-indent-length-002.html) include a newline in a span with `white-space: pre`. The test uses that span unchanged. The [block examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-indent/text-indent-each-line-after-block-level-box.html) check the text after a child block, both directly inside a `div` and inside a `span`.
 
@@ -1958,7 +1965,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 264 comparisons. In 114 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 265 comparisons. In 114 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

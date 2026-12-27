@@ -7,8 +7,8 @@ namespace PocketArc\Galley\Css;
 final readonly class TextIndent
 {
     private function __construct(
-        public Length $length,
-        public bool $negative,
+        public LengthSum $length,
+        public bool $mayBeNegative,
         private bool $hanging,
         private bool $eachLine,
     ) {}
@@ -16,16 +16,21 @@ final readonly class TextIndent
     public static function parse(string $value, bool $viewport = true): ?self
     {
         $length = null;
-        $negative = $hanging = $eachLine = false;
-        foreach (preg_split('/\s+/', $value, 4) as $token) {
+        $mayBeNegative = $hanging = $eachLine = false;
+        $offset = 0;
+        while ($offset < strlen($value)) {
+            if (!preg_match('/\G(calc\([^()]*+\)|\S++)(?:\s++|\z)/', $value, $matches, 0, $offset)) {
+                return null;
+            }
+            $offset += strlen($matches[0]);
+            $token = $matches[1];
             if ($token === 'hanging' && !$hanging) {
                 $hanging = true;
             } elseif ($token === 'each-line' && !$eachLine) {
                 $eachLine = true;
             } elseif ($length === null) {
-                $negative = str_starts_with($token, '-');
-                $number = $negative || str_starts_with($token, '+') ? substr($token, 1) : $token;
-                $length = Length::parse($number, percentage: true, viewport: $viewport);
+                $mayBeNegative = str_starts_with($token, '-') || str_starts_with($token, 'calc(');
+                $length = LengthSum::parse($token, $viewport);
                 if ($length === null) {
                     return null;
                 }
@@ -34,12 +39,11 @@ final readonly class TextIndent
             }
         }
 
-        return $length === null ? null : new self($length, $negative, $hanging, $eachLine);
+        return $length === null ? null : new self($length, $mayBeNegative, $hanging, $eachLine);
     }
 
-    public function offsets(int $pixels, bool $firstInBlock, bool $continuation): array
+    public function offsets(int $indent, bool $firstInBlock, bool $continuation): array
     {
-        $indent = $this->negative ? -$pixels : $pixels;
         $start = $firstInBlock || ($this->eachLine && !$continuation);
 
         return [$start !== $this->hanging ? $indent : 0, $this->hanging ? $indent : 0];
