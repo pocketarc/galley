@@ -9,7 +9,7 @@ use PocketArc\Galley\WinAnsi;
 
 final class Tokenizer
 {
-    private const string STRING_ERROR = 'CSS strings can contain printable ASCII, €, £, ¥, ¢, ¤, whitespace, nonbreaking spaces, zero-width spaces, or soft hyphens.';
+    private const string STRING_ERROR = 'The CSS string contains a character outside Galley\'s supported text range.';
 
     public static function components(string $value, int $limit, bool $paint = false): ?array
     {
@@ -147,6 +147,20 @@ final class Tokenizer
                     0x00a5 => '¥',
                     0x00ad => "\u{00ad}",
                     0x200b => "\u{200b}",
+                    0x00ab => '«',
+                    0x00bb => '»',
+                    0x2013 => '–',
+                    0x2014 => '—',
+                    0x2018 => '‘',
+                    0x2019 => '’',
+                    0x201a => '‚',
+                    0x201c => '“',
+                    0x201d => '”',
+                    0x201e => '„',
+                    0x2022 => '•',
+                    0x2026 => '…',
+                    0x2039 => '‹',
+                    0x203a => '›',
                     0x20ac => '€',
                     default => $code <= 127 ? chr($code) : throw new InvalidArgumentException(self::STRING_ERROR),
                 };

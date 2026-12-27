@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Pdf;
+use PocketArc\Galley\WinAnsi;
 
 final class FirstLetterContentTest extends TestCase
 {
@@ -17,9 +18,9 @@ final class FirstLetterContentTest extends TestCase
         self::assertCount($pages, $pdf->papers);
         $bytes = $pdf->output();
         self::assertSame(1, preg_match('~/Title <([0-9a-f]*)> /Parent ~', $bytes, $bookmark));
-        self::assertSame($expected, hex2bin($bookmark[1]));
+        self::assertSame(WinAnsi::pdfText($expected), hex2bin($bookmark[1]));
         preg_match_all('~/Artifact << /Type /Pagination >> BDC\nBT\n.*?<([0-9a-f]+)> Tj~s', $bytes, $printed);
-        self::assertSame(array_fill(0, $pages, '['.$expected.']'), array_map(hex2bin(...), $printed[1]));
+        self::assertSame(array_fill(0, $pages, '['.WinAnsi::encode($expected).']'), array_map(hex2bin(...), $printed[1]));
         preg_match_all('~(\d+) 0 obj\n<< /Type /Page /Parent ~', $bytes, $ids);
         self::assertCount($pages, $ids[1]);
         self::assertStringContainsString('/Dest ['.$ids[1][$destination - 1].' 0 R /XYZ', $bytes);
@@ -82,7 +83,7 @@ final class FirstLetterContentTest extends TestCase
         self::assertCount(8, $categories);
         $count = 0;
         foreach ($categories as [, $category, $values]) {
-            preg_match_all("/'([ -~]|\u{00a0})'/u", $values, $symbols);
+            preg_match_all("/'([ -~«»‘’“”–]|\u{00a0})'/u", $values, $symbols);
             foreach ($symbols[1] as $symbol) {
                 if ($category === 'Zs') {
                     $examples[] = ['"'.$symbol.'Test', '" T'];
@@ -94,7 +95,7 @@ final class FirstLetterContentTest extends TestCase
                 ++$count;
             }
         }
-        self::assertSame(13, $count);
+        self::assertSame(20, $count);
 
         return $examples;
     }

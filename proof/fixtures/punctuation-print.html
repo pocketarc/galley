@@ -1,0 +1,13 @@
+<!doctype html>
+<link rel="match" href="punctuation-ref.html">
+<style>
+  @page { size: 308px 220px; margin: 32px 28px; @top-left { content: string(Title); } }
+  body { font: 20px/25px Courier; quotes: "“" "”" "‘" "’"; }
+  h2 { string-set: Title content(); }
+  p { text-transform: capitalize; }
+  div::after { content: " \2022  1\2013 3 \2014  \2026"; }
+</style>
+<h2>&laquo;Rates&raquo;</h2>
+<q>one <q>two</q></q>
+<p>today<span>&rsquo;</span>s</p>
+<div>Fees</div>

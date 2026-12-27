@@ -110,6 +110,8 @@ sources:
   - proof/fixtures/headings-ref.html
   - proof/fixtures/horizontal-rule-print.html
   - proof/fixtures/horizontal-rule-ref.html
+  - proof/fixtures/punctuation-print.html
+  - proof/fixtures/punctuation-ref.html
   - proof/fixtures/currency-print.html
   - proof/fixtures/currency-ref.html
   - proof/fixtures/helvetica/widths-print.html
@@ -1035,6 +1037,7 @@ sources:
   - tests/HorizontalRuleTest.php
   - tests/HelveticaTest.php
   - tests/CurrencyTest.php
+  - tests/PunctuationTest.php
   - tests/HiddenAttributeTest.php
   - tests/HslColorTest.php
   - tests/InkClippingTest.php
@@ -1240,7 +1243,7 @@ The reference spells out all six labels. The footers count from `i / 3` to `iii 
 
 In `first-letter-content-print.html`, the range on the first sheet reads `A - O`. The Dutch heading IJssel on the second sheet contributes both letters in `IJ`. On the third, [the first letter](/reference/html/#first-letters) of `(P)ears` includes both parentheses, while the hyphen after the `Z` in `Z-star` stays out of the header. The reference prints all three ranges as literal strings.
 
-`FirstLetterContentTest.php` takes the ASCII punctuation, ordinary space and nonbreaking space from the [WPT punctuation examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-pseudo/first-letter-punctuation-and-space.html). It checks the selected text directly in the PDF bookmark and page margin. The upstream test measures the remaining letters after shrinking the initial to zero.
+`FirstLetterContentTest.php` takes the ASCII punctuation, curly quotes, double guillemets, en dash, ordinary space and nonbreaking space from the [WPT punctuation examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-pseudo/first-letter-punctuation-and-space.html). It checks the selected text directly in the PDF bookmark and page margin. The upstream test measures the remaining letters after shrinking the initial to zero.
 
 ## How a heading takes over from the document title
 
@@ -1473,6 +1476,14 @@ In `calculated-weights-print.html`, the first and last paragraphs calculate a we
 PHPUnit checks nine more [weight calculations from WPT](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-fonts/parsing). Four check valid declarations and five check computed weights. The two remaining calculations use container units, which Galley rejects.
 
 PHPUnit checks all 38 [relative weight examples from WPT](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-fonts/parsing/font-weight-computed.html). Each example checks the numeric weight and the face Galley uses to lay out the text.
+
+## Why the apostrophe stays inside the word
+
+In `punctuation-print.html`, a span holds the apostrophe in `today’s`. With `text-transform: capitalize`, the result should be `Today’s`. Treating the end of the span as a word boundary would also capitalize the final `s`.
+
+The reference capitalizes only the first letter. It spells out the nested [quotation marks](/reference/html/#typographic-punctuation) and the line `Fees • 1–3 — …`. The test generates those characters with `quotes` and CSS escapes.
+
+`PunctuationTest.php` checks the widths in each font and the codes for page text, bookmarks and page labels. It also checks that a quote before a Dutch `IJ` leaves both letters in the [initial](/reference/html/#first-letters) when both use Dutch.
 
 ## Why the euro price fits on one line
 
@@ -2412,7 +2423,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 309 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 310 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

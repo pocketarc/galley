@@ -298,7 +298,7 @@ final readonly class Flow implements IteratorAggregate
             if ($node instanceof Text) {
                 $text = $node->data;
                 if (preg_match(WinAnsi::UNSUPPORTED_TEXT, $text) !== 0) {
-                    throw new InvalidArgumentException('Body text contains an unsupported character. Use printable ASCII, €, £, ¥, ¢, ¤, whitespace, nonbreaking spaces, zero-width spaces, or soft hyphens.');
+                    throw new InvalidArgumentException('Body text contains a character outside Galley\'s supported text range.');
                 }
 
                 $noWrap = $wrapping->noWrap ?? false;
@@ -311,7 +311,7 @@ final readonly class Flow implements IteratorAggregate
                         ? $match[0][1] : strlen($text);
                     if ($end > $start) {
                         $empty = false;
-                        $part = substr($text, $start, $end - $start);
+                        $part = WinAnsi::encode(substr($text, $start, $end - $start));
                         yield $inline === null && $inlineLanguage === null && $transform === TextTransform::None && $decoration === null
                             && $wrapping === null && $spaces === SpaceMode::Collapse
                             ? $part : new TextRun($part, $transform, $color, $inlineLanguage,
@@ -397,7 +397,7 @@ final readonly class Flow implements IteratorAggregate
                         $label = $childCollapse === 'collapse' ? $node->textContent : explode("\n", $node->textContent, 2)[0];
                         if (MarginContent::normalize($label) !== '') {
                             $pattern = str_replace(' ', "\u{00a0}", $style['leader']);
-                            yield new TextRun($pattern, $style['text-transform'] ?? $transform, $style['color'],
+                            yield new TextRun(WinAnsi::encode($pattern), $style['text-transform'] ?? $transform, $style['color'],
                                 $language, $box, $childDecoration->active ?? [], $childWrapping, leader: true);
                         }
                     }
