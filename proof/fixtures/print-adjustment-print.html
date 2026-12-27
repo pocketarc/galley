@@ -1,0 +1,17 @@
+<!doctype html>
+<link rel="match" href="print-adjustment-ref.html">
+<style>
+  @page { size: 288px 144px; margin: 24px; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font: 20px/24px Courier; }
+  p { color-adjust: economy; padding: 8px; }
+  span { forced-color-adjust: none; }
+  @supports (print-color-adjust: economy) and (color-adjust: exact) {
+    p { background: navy; color: white; }
+  }
+  @supports (forced-color-adjust: preserve-parent-color) {
+    span { background: yellow; color: black; }
+  }
+  @media (forced-colors: active) { p { display: none; } }
+</style>
+<p>Order 17 <span>Paid</span></p>
