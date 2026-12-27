@@ -398,7 +398,7 @@ final readonly class Flow implements IteratorAggregate
                 $font = $childAlignment->font;
                 $box = $inlineChild ? InlineBox::forChild($font, $alignment->font, $inline,
                     $style['alignment-baseline'] ?? 'baseline', $style['baseline-shift'] ?? 0) : null;
-                $childDecoration = TextDecoration::forElement($tag, $style, $font->sizePx, $decoration, $box?->rise);
+                $childDecoration = TextDecoration::forElement($tag, $style, $font->sizePx, $decoration, $box);
                 $empty = false;
                 $language = $this->languages[$node] ?? $inlineLanguage;
                 if ($inlineChild) {

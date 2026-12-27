@@ -14,8 +14,8 @@ use PocketArc\Galley\Pdf;
 
 final class InlineBaselineTest extends PaginationTestCase
 {
-    #[TestWith(['valid', 30, 27])]
-    #[TestWith(['computed', 23, 20])]
+    #[TestWith(['valid', 30, 30])]
+    #[TestWith(['computed', 23, 23])]
     #[TestWith(['invalid', 9, 0])]
     public function testUpstreamVerticalAlignValues(string $kind, int $count, int $supported): void
     {
@@ -26,7 +26,7 @@ final class InlineBaselineTest extends PaginationTestCase
         $accepted = 0;
         foreach ($cases[1] as $value) {
             $css = 'body {font:30px Courier} span {font:40px/50px Courier; vertical-align:'.$value.'}';
-            $expected = match ($value) {
+            $expected = $kind === 'invalid' ? null : match ($value) {
                 'baseline', '0', '0px', 'baseline 0', '0px baseline', 'first', 'last',
                 'first baseline', 'alphabetic', 'calc(20% - 10px)' => 0,
                 '-10px', 'calc(10px - 0.5em)' => -10,
@@ -39,7 +39,10 @@ final class InlineBaselineTest extends PaginationTestCase
                 'text-top' => -8,
                 'text-bottom', 'ideographic' => 3,
                 'central', 'mathematical', 'text-top first 10%' => -3,
-                default => null,
+                'top' => -9,
+                'center' => -3,
+                'bottom' => 3,
+                default => self::fail($value),
             };
             if ($expected === null) {
                 try {
@@ -222,7 +225,6 @@ final class InlineBaselineTest extends PaginationTestCase
     }
 
     #[TestWith(['<span style="vertical-align:1.5px">X</span>'])]
-    #[TestWith(['<span style="vertical-align:top">X</span>'])]
     #[TestWith(['<span style="vertical-align:1">X</span>'])]
     #[TestWith(['<p style="vertical-align:sub">X</p>'])]
     #[TestWith(['<br style="vertical-align:baseline">'])]

@@ -110,8 +110,7 @@ final class InlineText
     private function strut(InlineBox $box): void
     {
         $at = strlen($this->text);
-        [$above, $below] = $this->struts[$at] ?? [$this->baseFont->above, $this->baseFont->below];
-        $this->struts[$at] = [max($above, $box->above), max($below, $box->below)];
+        $this->struts[$at][] = $box;
     }
 
     public function append(string|TextRun|InlineBox $part): void
@@ -124,7 +123,7 @@ final class InlineText
             return;
         }
         $font = $part instanceof InlineBox ? $part : ($part->box ?? $this->baseFont);
-        if ($font->above > $this->baseFont->above || $font->below > $this->baseFont->below) {
+        if ($font->subtree !== null || $font->above > $this->baseFont->above || $font->below > $this->baseFont->below) {
             $this->variableHeight = true;
             if ($part instanceof InlineBox) {
                 $this->strut($font);
@@ -189,7 +188,9 @@ final class InlineText
         }
         $this->pendingBreak = false;
         $previousFont = $this->fonts === [] ? $this->baseFont : $this->fonts[array_key_last($this->fonts)];
-        if ($font != $previousFont) {
+        // Measure each span separately because descendants can have different heights even when the spans
+        // share a style.
+        if ($font->subtree !== $previousFont->subtree || $font != $previousFont) {
             $this->fonts[$offset] = $font;
         }
         $color = is_string($part) ? $this->baseColor : $part->color;
@@ -274,30 +275,23 @@ final class InlineText
             next($this->fonts);
         }
         $firstFont = $this->activeFont;
-        $above = max($this->baseFont->above, $firstFont->above);
-        $below = max($this->baseFont->below, $firstFont->below);
+        $boxes = [$firstFont];
         $fonts = $sizes = [];
-        $rises = $firstFont->rise === 0 ? [] : [0 => $firstFont->rise];
         while (($at = key($this->fonts)) !== null && $at < $offset + $length) {
             $next = $this->fonts[$at];
-            $above = max($above, $next->above);
-            $below = max($below, $next->below);
+            $boxes[$at - $offset] = $next;
             if ($next->face !== $this->activeFont->face) {
                 $fonts[$at - $offset] = $next->face;
             }
             if ($next->sizePx !== $this->activeFont->sizePx) {
                 $sizes[$at - $offset] = $next->sizePx;
             }
-            if ($next->rise !== $this->activeFont->rise) {
-                $rises[$at - $offset] = $next->rise;
-            }
             $this->activeFont = $next;
             next($this->fonts);
         }
+        $struts = [];
         while (($at = key($this->struts)) !== null && ($last || $at <= $offset + $length)) {
-            [$top, $bottom] = $this->struts[$at];
-            $above = max($above, $top);
-            $below = max($below, $bottom);
+            array_push($struts, ...$this->struts[$at]);
             next($this->struts);
         }
         while (($at = key($this->styles)) !== null && $at <= $offset) {
@@ -326,16 +320,12 @@ final class InlineText
 
         if ($hyphen !== null) {
             $box = $hyphen->box ?? $this->baseFont;
-            $above = max($above, $box->above);
-            $below = max($below, $box->below);
+            $boxes[$length] = $box;
             if ($box->face !== $this->activeFont->face) {
                 $fonts[$length] = $box->face;
             }
             if ($box->sizePx !== $this->activeFont->sizePx) {
                 $sizes[$length] = $box->sizePx;
-            }
-            if ($box->rise !== $this->activeFont->rise) {
-                $rises[$length] = $box->rise;
             }
             if ($hyphen->color !== $this->activeColor) {
                 $colors[$length] = $hyphen->color;
@@ -352,6 +342,6 @@ final class InlineText
             }
         }
 
-        return [$first, $colors, $languages, $firstFont, $fonts, $decorations, $sizes, $rises, $above, $below];
+        return [$first, $colors, $languages, $firstFont, $fonts, $decorations, $sizes, $boxes, $struts];
     }
 }

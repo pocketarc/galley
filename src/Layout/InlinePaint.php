@@ -10,11 +10,22 @@ final readonly class InlinePaint
         public string $kind,
         private string $color,
         private int $size,
-        private int $rise = 0,
+        private int|float $rise = 0,
         private ?int $offset = null,
         private ?int $thickness = null,
         private string $style = 'solid',
+        private ?AlignedSubtree $subtree = null,
     ) {}
+
+    public function onLine(array $shifts): self
+    {
+        if ($this->subtree === null) {
+            return $this;
+        }
+
+        return new self($this->kind, $this->color, $this->size, $this->rise + $shifts[spl_object_id($this->subtree)],
+            $this->offset, $this->thickness, $this->style);
+    }
 
     public function matches(?self $other): bool
     {
