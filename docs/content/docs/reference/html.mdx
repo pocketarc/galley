@@ -262,6 +262,7 @@ sources:
   - tests/PdfTest.php
   - tests/PrintMediaTest.php
   - tests/RelationalSelectorTest.php
+  - tests/EscapedColorTest.php
   - tests/RgbColorTest.php
   - tests/RootLineHeightTest.php
   - tests/RootSizingTest.php
@@ -4364,6 +4365,10 @@ When a line has no gaps to expand or `text-justify` is `none`, Galley uses `text
 Text, [text decorations](/reference/html/#text-decorations), backgrounds, borders and [outlines](/reference/html/#page-outlines) accept all 148 opaque [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), [system colors](#system-colors), hexadecimal values, [RGB functions](/reference/html/#rgb-functions), [HSL functions](/reference/html/#hsl-functions), [`hwb()`](/reference/html/#hwb-colors), [`lab()` and `oklab()`](#lab-and-oklab-colors), [`lch()` and `oklch()`](#lch-and-oklch-colors), [`color(srgb …)` and `color(srgb-linear …)`](#srgb-coordinates), [Display P3 and linear Display P3](#display-p3-coordinates), [A98 RGB, ProPhoto RGB and Rec. 2020](#a98-rgb-prophoto-rgb-and-rec-2020), [XYZ](#xyz-coordinates), [`light-dark()`](#print-color-scheme), [`contrast-color()`](#contrasting-colors), [`color-mix()`](#mixing-colors) and the keyword `currentColor`. Color names, function names, hexadecimal digits and keywords are case-insensitive.
 
 For full opacity, omit [alpha](https://www.w3.org/TR/css-color-4/#alpha-syntax) or supply a number of at least `1` or a percentage of at least `100%`. Text must be opaque, including text in margin boxes.
+
+Color names, function names and color space names accept [CSS escapes](#css-rules). For example, `r\gb(0 51 102)` and `r\67 b(0 51 102)` both give `#003366`. The space ends the hexadecimal escape for `g`. Without it, the escape would include the `b`. You can also use six digits, as in `r\000067b(0 51 102)`.
+
+An escape belongs to a name. Write channel numbers and separators directly. For example, `rgb(\31  2 3)` is invalid because `\31` gives the name `1` where the function requires a number, a percentage or `none`.
 
 Backgrounds, borders, text decorations and outlines also accept fully transparent colors. Use `transparent` or set alpha to zero, as in `rgb(0 0 0 / 0%)`. Negative alpha values count as zero. With space-separated channels, an explicit `none` after the slash also counts as zero. [Backgrounds](#partially-transparent-backgrounds), [borders](#block-borders), [outlines](#page-outlines) and [text decorations](#partially-transparent-lines) accept partial opacity. Galley rejects `none` in comma-separated functions.
 

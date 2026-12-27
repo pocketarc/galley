@@ -47,6 +47,9 @@ final class Declarations
     private const array BACKGROUND_PROPERTIES = ['background', 'background-color', 'background-clip'];
     private const array VISUAL_BOXES = ['border-box', 'padding-box', 'content-box'];
 
+    private const string PAINT_KEYWORD = '~(*UTF)(?:\A|(?<=[\s(),/%*+]))'.Tokenizer::ESCAPABLE_IDENTIFIER
+        .'(?=[\s(),/#%*+]|\z)~';
+
     private const string REVERSED_COUNTER = '/(*UTF)reversed\(\s*('.Tokenizer::ESCAPABLE_IDENTIFIER.')\s*\)\s*/Air';
     private const string DESCRIPTOR_PART = '/(*UTF)\A(?:\x1f\d++\x1f|[+-]?\d++(?=\s|[+\x1f]|-\d)|'
         .Tokenizer::ESCAPABLE_IDENTIFIER.'(?=\s|\+))/';
@@ -70,6 +73,12 @@ final class Declarations
 
             $name = strtolower($parts[1]);
             $value = trim($parts[2]);
+            if (str_contains($value, "\x1e")
+                && preg_match('/\A(?:color|background|border|outline|text-decoration)(?:-|\z)/', $name)) {
+                $value = preg_replace_callback(self::PAINT_KEYWORD,
+                    static fn (array $token) => Tokenizer::keyword($token[0], $strings), $value)
+                    ?? throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}.");
+            }
             // Characters in selectors and font-family names do not need glyphs in the PDF fonts.
             if ($name !== 'font' && $name !== 'font-family') {
                 Tokenizer::checkStrings($value, $strings);
