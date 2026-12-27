@@ -9,6 +9,7 @@ use InvalidArgumentException;
 
 final class Markup
 {
+    private const string DIRECTION_ERROR = 'Galley supports only left-to-right text. Use dir="ltr" or dir="auto" with left-to-right text.';
     private const array TEXT_ATTRIBUTES = ['lang', 'style'];
 
     private const array ATTRIBUTES = [
@@ -79,7 +80,14 @@ final class Markup
         }
         self::validate($html);
 
-        return HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8');
+        $document = HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8');
+        foreach ($document->querySelectorAll('[dir=auto i]') as $element) {
+            if (Direction::of($element, 'ltr') !== 'ltr') {
+                throw new InvalidArgumentException(self::DIRECTION_ERROR);
+            }
+        }
+
+        return $document;
     }
 
     public static function validate(string $html): void
@@ -148,11 +156,17 @@ final class Markup
                 throw new InvalidArgumentException("Duplicate HTML attribute: {$name}.");
             }
             if (!in_array($name, $allowed, true)
-                && !in_array($name, ['id', 'class', 'title', 'hidden'], true) && !str_starts_with($name, 'data-')) {
+                && !in_array($name, ['id', 'class', 'title', 'dir', 'hidden'], true) && !str_starts_with($name, 'data-')) {
                 throw new InvalidArgumentException("Unsupported HTML attribute: {$name} on <{$tag}>.");
             }
-            if ($name === 'hidden' && isset($attribute[2])) {
-                self::validateHidden($attribute[2]);
+            if ($name === 'dir' || $name === 'hidden') {
+                $value = strtolower(self::attributeValue($attribute[2] ?? ''));
+                if ($name === 'dir' && !in_array($value, ['ltr', 'auto'], true)) {
+                    throw new InvalidArgumentException(self::DIRECTION_ERROR);
+                }
+                if ($name === 'hidden' && $value === 'until-found') {
+                    throw new InvalidArgumentException('Unsupported HTML attribute value: hidden="until-found".');
+                }
             }
             $seen[$name] = true;
             $offset += strlen($attribute[0]);
@@ -161,7 +175,7 @@ final class Markup
         return $offset;
     }
 
-    private static function validateHidden(string $value): void
+    private static function attributeValue(string $value): string
     {
         if (str_contains($value, '&')) {
             // The HTML parser accepts numeric character references without the semicolon required by html_entity_decode().
@@ -169,8 +183,7 @@ final class Markup
                 ?? throw new InvalidArgumentException('Invalid HTML markup.');
             $value = html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
         }
-        if (strcasecmp($value, 'until-found') === 0) {
-            throw new InvalidArgumentException('Unsupported HTML attribute value: hidden="until-found".');
-        }
+
+        return $value;
     }
 }

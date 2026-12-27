@@ -64,6 +64,7 @@ sources:
   - src/Html/Block.php
   - src/Html/Bookmark.php
   - src/Html/BreakType.php
+  - src/Html/Direction.php
   - src/Html/Language.php
   - src/Html/ListHints.php
   - src/Html/ListMarker.php
@@ -173,6 +174,7 @@ sources:
   - tests/LogicalBorderTest.php
   - tests/LogicalBoxTest.php
   - tests/LogicalPageTest.php
+  - tests/DirectionSelectorTest.php
   - tests/LanguageSelectorTest.php
   - tests/LogicalSelectorTest.php
   - tests/LogicalSelectorWptTest.php
@@ -717,7 +719,7 @@ Explicit lengths and percentages must resolve to [whole CSS pixels](/reference/h
 
 ## Elements and attributes
 
-Every supported element also accepts `id`, `class`, `title`, `data-*` and [`hidden`](/reference/html/#display). The `title` attribute does not set the PDF title. Galley accepts `<!doctype html>` and ordinary HTML comments.
+Every supported element also accepts `id`, `class`, `title`, `data-*`, [`dir`](#writing-mode-and-direction) and [`hidden`](/reference/html/#display). The `title` attribute does not set the PDF title. Galley accepts `<!doctype html>` and ordinary HTML comments.
 
 An [attribute selector](/reference/html/#attribute-selectors) can match a supported attribute only if its name is an unescaped ASCII identifier. For example, Galley accepts `data-order.id` and `data-order:id` in HTML but rejects both names in selectors, even if you escape the punctuation. Use `data-order-id` to match the attribute with `[data-order-id]`.
 
@@ -1736,13 +1738,33 @@ Galley rejects a `:has()` inside another `:has()`, even through a logical pseudo
 | `[data-order$="-18"]` | A value ending in `-18` |
 | `[title*="copy"]` | A value containing `copy` anywhere |
 
-Attribute names ignore ASCII case. Values are case-sensitive by default except for `charset`, `lang`, `media` and `rel` among the [supported attributes](/reference/html/#elements-and-attributes). Use `i` to ignore ASCII case or `s` to require an exact case match. For example, `[lang="en-GB" s]` excludes `en-gb`.
+Attribute names ignore ASCII case. Values are case-sensitive by default except for `charset`, `dir`, `hreflang`, `lang`, `media`, `rel`, `target` and `type` among the [supported attributes](/reference/html/#elements-and-attributes). Use `i` to ignore ASCII case or `s` to require an exact case match. For example, `[lang="en-GB" s]` excludes `en-gb`.
 
 Attribute names and unquoted values use unescaped ASCII identifiers. Start with a letter or underscore, optionally preceded by a hyphen, or with two hyphens. The rest can contain letters, digits, underscores and hyphens. Quote values such as `"18"` or `"office copy"`. Quoted values follow the [CSS string rules](/reference/html/#css-strings). Galley expands character references in HTML, so `[title="A & B"]` matches `title="A &amp; B"`.
 
 `[title=""]` matches an empty title. A missing attribute never matches. An empty search value never matches with `~=`, `^=`, `$=` or `*=`. A search value containing ASCII whitespace never matches with `~=`. Nonbreaking and zero-width spaces are part of the word. For example, `[title~="Box\A0 1"]` matches `title="Box&nbsp;1"`, while `[title~="Box"]` misses it.
 
 Galley's HTML attributes have no namespace, so `[title]`, `[|title]` and `[*|title]` match the same elements. Galley rejects named namespace prefixes.
+
+### Direction selectors
+
+[`:dir(ltr)`](https://www.w3.org/TR/selectors-4/#the-dir-pseudo) matches elements whose [HTML direction](#writing-mode-and-direction) is left to right. This includes the document default and inherited values. The CSS `direction` property has no effect on the match.
+
+```html
+<html dir="ltr">
+<style>
+  p:dir(ltr) { color: navy }
+  p[dir=ltr] { text-decoration: underline }
+</style>
+<p>Order</p>
+<p dir="LTR">Gate</p>
+<p dir="auto">123 A</p>
+</html>
+```
+
+All three paragraphs print in navy. Only `Gate` has its own `dir` attribute set to `ltr`, so only that word has an underline.
+
+Galley accepts one unquoted ASCII identifier, ignores ASCII case and allows whitespace around the argument. The selector has the specificity of one class. `:dir(rtl)` matches no element in a document Galley can print. Other identifiers, including `:dir(auto)`, match nothing. Use `[dir=auto]` to select the attribute itself.
 
 ### Language selectors
 
@@ -3481,6 +3503,12 @@ If a label would overflow on any sheet, `Pdf::html()` throws `InvalidArgumentExc
 ## Writing mode and direction
 
 Galley lays out each line from left to right and stacks lines from top to bottom. The only supported values are `direction: ltr` and `writing-mode: horizontal-tb`. Both are defaults. You can declare them on `html`, `body`, [content blocks](/reference/html/#content-blocks), [inline text elements](/reference/html/#inline-fonts), `br` and `wbr`.
+
+The HTML [`dir` attribute](https://html.spec.whatwg.org/multipage/dom.html#the-dir-attribute) accepts `ltr` or `auto` on any supported element. Values ignore ASCII case. Without the attribute, an element inherits its parent's direction. The document defaults to left to right.
+
+With `auto`, the first character with a strong direction determines the result. Digits at the start of `123 A` leave the choice to `A`. Galley skips descendant `style` elements and descendants that set their own direction. If it finds no strong character, it uses left to right.
+
+Galley rejects `dir="rtl"`, automatic direction that resolves to right to left, and invalid values. These checks also apply to hidden elements. Use [`:dir()`](#direction-selectors) to match the resulting direction in CSS.
 
 ## Block layout
 

@@ -8,6 +8,7 @@ use Dom\Element;
 use Dom\HTMLDocument;
 use InvalidArgumentException;
 use LogicException;
+use PocketArc\Galley\Html\Direction;
 use PocketArc\Galley\Html\Language;
 use SplObjectStorage;
 
@@ -22,6 +23,7 @@ final readonly class Selector
         private array $relations = [],
         private array $languages = [],
         public ?string $pseudoElement = null,
+        private array $directions = [],
     ) {}
 
     public static function parse(string $selector): self
@@ -106,6 +108,7 @@ final readonly class Selector
         array $members,
         array $anchors,
         array $parentLanguage,
+        string $parentDirection = 'ltr',
     ): iterable {
         $total = 0;
         $totals = [];
@@ -136,8 +139,14 @@ final readonly class Selector
                 $language = $this->languagePrefixes($lang);
             }
 
+            // The CSS `direction` property does not affect `:dir()` matching.
+            $direction = $parentDirection;
+            if ($this->directions !== []) {
+                $direction = Direction::of($child, $parentDirection);
+            }
+
             // Only one ancestor or sibling needs to match the full selector prefix.
-            $candidates = $inherited + $direct + $following + $adjacent + $language;
+            $candidates = $inherited + $direct + $following + $adjacent + $language + ($this->directions[$direction] ?? []);
             foreach ($anchors as $prefix => $set) {
                 if (isset($set[$child])) {
                     $candidates[$prefix] = true;
@@ -175,7 +184,7 @@ final readonly class Selector
                 }
             }
             if ($child->firstElementChild !== null) {
-                yield from $this->descendants($child, $below, $children, $members, $anchors, $language);
+                yield from $this->descendants($child, $below, $children, $members, $anchors, $language, $direction);
             }
         }
     }
