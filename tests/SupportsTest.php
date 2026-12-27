@@ -131,6 +131,83 @@ final class SupportsTest extends PaginationTestCase
         }
     }
 
+    #[TestWith(['css-page/*-print.html', 30])]
+    #[TestWith(['css-page/margin-boxes/dimensions-00[12]-print.html', 2])]
+    #[TestWith(['css-conditional/at-supports-[0-9][0-9][0-9].html', 32])]
+    #[TestWith(['css-conditional/at-supports-selector-*[0-9s].html', 5])]
+    public function testEscapedAtRulesMatchUpstreamPageAndFeatureQueries(string $pattern, int $expected): void
+    {
+        $paths = glob(__DIR__.'/../proof/wpt/css/'.$pattern);
+        self::assertIsArray($paths);
+        $count = 0;
+        foreach ($paths as $path) {
+            $html = file_get_contents($path);
+            self::assertIsString($html);
+            $escaped = preg_replace_callback('~<style\b[^>]*>.+?</style>~is', static function (array $style): string {
+                $css = preg_replace_callback('/@([a-z])/i', static fn (array $name) => '@\\'.dechex(ord($name[1])).' ',
+                    $style[0]);
+                self::assertIsString($css);
+
+                return $css;
+            }, $html);
+            self::assertIsString($escaped);
+            if ($html === $escaped) {
+                continue;
+            }
+            $paper = new Paper(480, str_contains($path, 'at-supports-selector-') ? 960 : 288, 48);
+            self::assertSame(Pdf::html($html, $paper, Font::TimesRoman)->output(),
+                Pdf::html($escaped, $paper, Font::TimesRoman)->output(), $path);
+            ++$count;
+        }
+        self::assertSame($expected, $count);
+    }
+
+    public function testEscapedAtRulesPrintTheOrderNumberAndBothFooterLabels(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/escaped-at-rules-print.html');
+        self::assertIsString($html);
+        $pdf = Pdf::html($html);
+        self::assertCount(2, $pdf->papers);
+        $bytes = $pdf->output();
+        preg_match_all('/<([0-9a-f]+)> Tj/', $bytes, $matches);
+        self::assertSame(['Apples', 'Order 17', 'Front', 'Pears', 'Order 17', 'Back'], array_map(hex2bin(...), $matches[1]));
+        self::assertStringContainsString('/PageLabels << /Nums [0 << /P <'.bin2hex('Front').'> >> 1 << /P <'
+            .bin2hex('Back').'> >>]', $bytes);
+    }
+
+    #[TestWith(['@s\75 pports(color:green){@m\65 dia/**/print{p{color:green}}}'])]
+    #[TestWith(['@\000073upports not (display:grid){@media print{p{color:green}}}'])]
+    #[TestWith(['@med\69 a print{@support\73  (margin:0){p{color:green}}}'])]
+    #[TestWith(['@s\75 pports (display:grid){@unknown {}}/**/@m\65 dia print{p{color:green}}'])]
+    #[TestWith(['@SUPP\4f RTS at-rule(@\50 AGE){p{color:green}}'])]
+    #[TestWith(['@s\75 pports (color:green){@m\65 dia screen{p{color:red}} p{color:green}}'])]
+    public function testEscapedAtRulesPreserveNestedConditionsAndRuleBoundaries(string $css): void
+    {
+        self::assertSame(Pdf::html('<p style="color:green">Text</p>')->output(),
+            Pdf::html('<style>'.$css.'</style><p>Text</p>')->output());
+    }
+
+    #[TestWith(['@p\61 ge{@ {content:"X"}}'])]
+    #[TestWith(['@p\61 geX{}'])]
+    #[TestWith(['@m\65 dia\28 print\29 {}'])]
+    #[TestWith(['@m\65/**/dia print{}'])]
+    #[TestWith(['@page\3a first{}'])]
+    #[TestWith(['@p\61 ge{@top\2d left\7b {content:"X"}}'])]
+    #[TestWith(['@supports\+ (margin:0){}'])]
+    #[TestWith(['@supportsß (color:green){}'])]
+    #[TestWith(['@counter-styl\65 Side {symbols:Front}'])]
+    public function testEscapedPunctuationAndLongerNamesCannotStartSupportedRules(string $css): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>'.$css.'</style><p>X</p>');
+    }
+
+    public function testEscapedMarginBoxNamesStillRequireAPageRule(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>@s\75 pports at-rule(@t\6f p-left){@t\6f p-left{content:"A"}}</style><p>B</p>');
+    }
+
     public function testEverySupportedAtRuleMatches(): void
     {
         $rules = [
@@ -142,11 +219,16 @@ final class SupportsTest extends PaginationTestCase
         ];
         foreach ($rules as $rule) {
             $this->assertQuery('at-rule(@'.$rule.')', true);
+            $this->assertQuery('at-rule(@\\'.dechex(ord($rule[0])).' '.substr($rule, 1).')', true);
             $this->assertQuery('AT-RULE( /**/@'.strtoupper($rule).'/**/ )', true);
             $this->assertQuery('not at-rule(@'.$rule.')', false);
         }
     }
 
+    #[TestWith(['at-rule(@p\61 ge\3a first)'])]
+    #[TestWith(['at-rule(@s\75 pportsX)'])]
+    #[TestWith(['at-rule(@p\61  ge)'])]
+    #[TestWith(['at-rule(\40 page)'])]
     #[TestWith(['at-rule(page)'])]
     #[TestWith(['at-rule(@ page)'])]
     #[TestWith(['at-rule(@/**/page)'])]
