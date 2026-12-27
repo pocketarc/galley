@@ -3249,6 +3249,9 @@ Use [`overflow-clip-margin`](https://drafts.csswg.org/css-overflow-3/#overflow-c
 | `content-box` | At the content edge, inside the padding |
 | `3px` | 3 pixels outside the padding edge |
 | `border-box -2px` | 2 pixels inside the outer edge of the border |
+| `content-box calc(4px - 0.5em)` | 6 pixels inside the content edge with a 20-pixel font |
+
+You can put the box keyword before or after `calc()`. The offset uses the same [arithmetic rules](#calculations-for-text) as a length in `text-indent`. A font unit such as `em` uses the block's font. Viewport units use the first sheet's printable area. Percentages are invalid even when multiplied by zero.
 
 Galley follows the editor's draft for negative offsets. The [published Level 3 specification](https://www.w3.org/TR/css-overflow-3/#overflow-clip-margin) rejects them.
 

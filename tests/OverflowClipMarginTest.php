@@ -18,8 +18,8 @@ final class OverflowClipMarginTest extends PaginationTestCase
 {
     private const string SHEET = '@page {size:160px 120px;margin:10px}';
 
-    #[TestWith(['overflow-clip-margin.html', 29, 16])]
-    #[TestWith(['overflow-clip-margin-computed.html', 25, 18])]
+    #[TestWith(['overflow-clip-margin.html', 29, 23])]
+    #[TestWith(['overflow-clip-margin-computed.html', 25, 25])]
     public function testUpstreamClipMarginValues(string $file, int $total, int $accepted): void
     {
         $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-overflow/parsing/'.$file);
@@ -34,7 +34,7 @@ final class OverflowClipMarginTest extends PaginationTestCase
             $p = $document->querySelector('p');
             self::assertNotNull($p);
             $paper = new Paper();
-            $unsupported = $kind === 'invalid' || str_contains($value, 'calc(');
+            $unsupported = $kind === 'invalid';
             try {
                 $style = (new Stylesheet($document, $paper))->properties($p, $paper);
             } catch (InvalidArgumentException $error) {
@@ -45,7 +45,19 @@ final class OverflowClipMarginTest extends PaginationTestCase
             self::assertFalse($unsupported, $value);
             [$edge, $distance] = $style['overflow-clip-margin'];
             $canonical = $edge === 'padding-box' ? $distance.'px' : $edge.($distance === 0 ? '' : ' '.$distance.'px');
-            self::assertSame($case[3] ?? $value, $canonical, $value);
+            $expected = $case[3] ?? $value;
+            // The parsing examples contain the serialized declaration. Galley reports the computed offset in pixels.
+            if ($kind === 'valid') {
+                $expected = match ($expected) {
+                    'calc(50px)' => '50px',
+                    'calc(-50px)' => '-50px',
+                    'calc(0px)' => '0px',
+                    'calc(0.5em - 100px)' => '-92px',
+                    'border-box calc(0.5em - 100px)' => 'border-box -92px',
+                    default => $expected,
+                };
+            }
+            self::assertSame($expected, $canonical, $value);
             ++$checked;
         }
         self::assertSame($accepted, $checked);
@@ -62,6 +74,9 @@ final class OverflowClipMarginTest extends PaginationTestCase
     #[TestWith(['-0.2lh', [16, 16, 144, 36]])]
     #[TestWith(['10in', [0, 0, 160, 120]])]
     #[TestWith(['0', [12, 12, 148, 40]])]
+    #[TestWith(['calc(1em / 4 - 1px) content-box', [13, 13, 147, 39]])]
+    #[TestWith(['border-box/**/CALC(2px - 1em/4)', [12, 12, 148, 40]])]
+    #[TestWith(['calc(1em - 16px)', [12, 12, 148, 40]])]
     #[TestWith(['BORDER-BOX!important;overflow-clip-margin:content-box', [10, 10, 150, 42]])]
     public function testClipMarginUsesTheSelectedEdge(string $value, array $expected): void
     {
@@ -69,6 +84,50 @@ final class OverflowClipMarginTest extends PaginationTestCase
         $pages = $this->pages('<p>A</p>', $css, self::SHEET);
         self::assertEquals(new Clip(...$expected), $pages[0][4]->clip);
         self::assertSame([[['A', 16, 30]]], $this->lines($pages));
+    }
+
+    public function testCalculatedInsetsMatchTheVisibleRectangles(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/calculated-clip-print.html');
+        self::assertIsString($html);
+        [$items] = $this->pages($html, '', '');
+        $line = array_pop($items);
+        self::assertSame('Order 17', $line->text);
+        self::assertEquals(new Clip(6, 106, 174, 139), $line->clip);
+        self::assertEquals([
+            new Rectangle('add8e6', 10, 10, 160, 40),
+            new Rectangle('ffd700', 16, 16, 148, 28),
+            new Rectangle('000080', 20, 60, 140, 4),
+            new Rectangle('000080', 20, 96, 140, 4),
+            new Rectangle('ffd700', 20, 64, 140, 32),
+        ], $items);
+        self::assertStringContainsString('7.50 15.75 72.00 3.00 re f', Pdf::html($html)->output());
+    }
+
+    public function testCalculatedMarginsRespectTheOuterClipOnEachPage(): void
+    {
+        $rules = '@page {size:140px 85px;margin:10px}@page:first {size:120px 60px}';
+        $css = 'div {overflow:clip;overflow-clip-margin:calc(5vw - 0.5em)}'
+            .'p {overflow:clip;overflow-clip-margin:calc(2em + 4px)}';
+        $pages = $this->pages('<div><p>A<br>B<br>C<br>D</p></div>', $css, $rules);
+        self::assertCount(2, $pages);
+        self::assertEquals([new Clip(13, 13, 107, 47), new Clip(13, 13, 107, 47)], array_column($pages[0], 'clip'));
+        self::assertEquals([new Clip(13, 13, 127, 47), new Clip(13, 13, 127, 47)], array_column($pages[1], 'clip'));
+    }
+
+    #[TestWith(['calc(0% + 2px)'])]
+    #[TestWith(['calc(2 * 10%) content-box'])]
+    #[TestWith(['calc(2px +/**/1px)'])]
+    #[TestWith(['calc(2px/**/+ 1px)'])]
+    #[TestWith(['content-box calc(1em + 3px) padding-box'])]
+    #[TestWith(['calc(2px) calc(1px)'])]
+    #[TestWith(['calc(2px)border-box'])]
+    #[TestWith(['calc(2 + 3)'])]
+    #[TestWith(['calc(1px / 0)'])]
+    public function testInvalidCalculationsFailInInactiveRules(string $value): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style media="screen">p {overflow-clip-margin:'.$value.'}</style>X');
     }
 
     public function testNestedClipsCannotExpandTheOuterLimit(): void

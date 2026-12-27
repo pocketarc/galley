@@ -302,6 +302,8 @@ Use `overflow: clip` on a block inside `body` to clip parts of letters, decorati
 
 Use `overflow: clip; overflow-clip-margin: content-box 3px` to let ink extend 3 pixels beyond the content edge. The default edge is `padding-box`. You can also use `border-box`. A negative length moves the edge inward, as described in the [CSS Overflow editor's draft](https://drafts.csswg.org/css-overflow-3/#overflow-clip-margin). A child cannot paint past an ancestor's clip.
 
+Use `overflow-clip-margin: content-box calc(4px - 0.5em)` to move the clip inside the content edge by 6 pixels when the block font size is 20 pixels. The block's clip can expand or shrink on each page without changing text layout or page breaks.
+
 Use `section { outline: 2px solid navy; outline-offset: 4px }` to frame a section while keeping its text in place. The outline starts 4 pixels outside the border. A negative offset moves the line inward and can cover text. Galley draws a separate outline on each sheet occupied by the section. A block with no height has no outline.
 
 To frame one sheet, use `html { box-sizing: border-box; height: 100%; border: 1px solid }`. The border fits inside the printable area. A percentage height on a child uses its containing block's content height. If that height depends on the content, a percentage `height` behaves like `auto` and a percentage `min-height` adds no minimum. A fixed height must fit on one sheet.
@@ -687,7 +689,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Unmodified Web Platform Tests (WPT) test and reference files are used in 114 of 267 visual comparisons.
+Of the 268 visual comparisons, 114 use unmodified Web Platform Tests (WPT) test and reference files.
 
 | WPT group | Tests |
 | --- | ---: |

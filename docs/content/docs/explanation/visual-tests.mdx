@@ -279,6 +279,8 @@ sources:
   - proof/fixtures/vertical-padding-ref.html
   - proof/fixtures/clip-margin-print.html
   - proof/fixtures/clip-margin-ref.html
+  - proof/fixtures/calculated-clip-print.html
+  - proof/fixtures/calculated-clip-ref.html
   - proof/fixtures/ink-clipping-print.html
   - proof/fixtures/ink-clipping-ref.html
   - proof/fixtures/height-limits-print.html
@@ -1258,7 +1260,13 @@ In `clip-margin-print.html`, a 160 by 40 pixel section has a light blue backgrou
 
 The reference uses a 6-pixel light blue border around a 148 by 28 pixel gold rectangle. In the second sample, only horizontal clipping applies, so the navy top and bottom borders remain. Below that, a 10-pixel inset at each end hides a whole 20-pixel line without moving the gold strip that follows.
 
-`OverflowClipMarginTest.php` also reads [29 parsing cases and 25 computed values](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-overflow/parsing) from WPT. It checks the box and offset for 34 supported values. It checks that Galley rejects all six invalid values and 14 valid expressions that use `calc()`.
+In `calculated-clip-print.html`, the first section uses `content-box calc(4px - 0.5em)`. Half of the 20-pixel font size is 10 pixels. Subtracting that from 4 pixels gives the same 6-pixel inset as in the first example.
+
+The second block clips only the sides. In `calc(1ch / 2 - 10vw)`, half a Courier digit is 6 pixels and a tenth of the printable width is 16 pixels. The 10-pixel inset leaves 140 pixels of the navy top and bottom borders visible.
+
+The last paragraph has an 8-pixel underline starting at its bottom edge. The clip extends outward by `calc(1ch / 2 - 2px)`, or 4 pixels. The reference draws a 4-pixel underline in the same place without clipping.
+
+`OverflowClipMarginTest.php` also reads [29 parsing cases and 25 computed values](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-overflow/parsing) from WPT. It checks the box and pixel offset for all 48 supported values, including 14 calculations, and verifies that Galley rejects all six invalid values.
 
 ## Why one underline and one bullet disappear
 
@@ -1978,7 +1986,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 267 comparisons. In 114 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 268 comparisons. In 114 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

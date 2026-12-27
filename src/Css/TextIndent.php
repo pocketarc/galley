@@ -17,13 +17,11 @@ final readonly class TextIndent
     {
         $length = null;
         $mayBeNegative = $hanging = $eachLine = false;
-        $offset = 0;
-        while ($offset < strlen($value)) {
-            if (!preg_match('/\G(calc\([^()]*+\)|\S++)(?:\s++|\z)/', $value, $matches, 0, $offset)) {
-                return null;
-            }
-            $offset += strlen($matches[0]);
-            $token = $matches[1];
+        $tokens = LengthSum::components($value, 3);
+        if ($tokens === null) {
+            return null;
+        }
+        foreach ($tokens as $token) {
             if ($token === 'hanging' && !$hanging) {
                 $hanging = true;
             } elseif ($token === 'each-line' && !$eachLine) {
