@@ -318,6 +318,8 @@ With 20px text, `width: calc(100% - 2em)` subtracts 40px from the parent width. 
 
 With `width: calc((min(100%, 240px) - 20px) / 2)`, the paragraph is 90 pixels wide in a 200-pixel column and 110 pixels wide in a 300-pixel column. Galley evaluates the grouped expression by subtracting 20 pixels before dividing by two.
 
+For `text-indent: abs(10% - 20px)`, a 100-pixel column produces a 10-pixel indent, 200 pixels produces none, and 400 pixels produces a 20-pixel indent. `sign()` accepts unitless numbers and returns -1, 0, or 1.
+
 With `width: clamp(120px, 75%, 180px)`, the paragraph is 120 pixels wide in a 140-pixel column, 150 pixels wide in a 200-pixel column and 180 pixels wide in a 280-pixel column. Use `min()` for an upper limit or `max()` for a lower limit.
 
 In a parent with an 80-pixel content height, `height: calc(50% + 8px)` gives the child a height of 48 pixels. If the parent grows with its content, the entire calculation behaves like `auto` for the child, even with `0%` in place of `50%`.
@@ -723,7 +725,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 286 visual comparisons include 115 unmodified test/reference pairs from Web Platform Tests (WPT).
+Of 287 visual comparisons, 115 are unchanged Web Platform Tests (WPT) pairs.
 
 | WPT group | Tests |
 | --- | ---: |

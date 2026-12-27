@@ -1,0 +1,18 @@
+<!doctype html>
+<link rel="match" href="absolute-values-ref.html">
+<style>
+  html { font: 20px/abs(-1.5) Courier }
+  @page { size: 440px 70px; margin: 20px }
+  @page :first { size: 140px 70px }
+  @page :left { size: 240px 70px }
+  p + p { break-before: page }
+  p {
+    text-indent: abs(10% - 20px) each-line;
+    word-spacing: calc(2px * sign(1 - 3 / 2));
+    text-decoration: underline abs(5% - 3px) navy;
+    text-underline-offset: abs(.1em - 6px);
+  }
+</style>
+<p>Box 1</p>
+<p>Box 2</p>
+<p>Box 3</p>

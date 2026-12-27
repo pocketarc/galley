@@ -1,0 +1,12 @@
+<!doctype html>
+<style>
+  html { font: 20px/30px Courier }
+  @page { size: 440px 70px; margin: 20px }
+  @page :first { size: 140px 70px }
+  @page :left { size: 240px 70px }
+  p { word-spacing: -2px; text-decoration: underline 2px navy; text-underline-offset: 4px }
+  p + p { break-before: page }
+</style>
+<p style="margin-left: 10px">Box 1</p>
+<p>Box 2</p>
+<p style="margin-left: 20px">Box 3</p>

@@ -25,7 +25,7 @@ final class CalculationParser
 
     private function group(int $depth): LengthCalculation|LengthScale|null
     {
-        if ($depth > self::MAX_DEPTH || !preg_match('/\G(min|max|clamp|calc)?\(/', $this->value, $match, 0, $this->offset)) {
+        if ($depth > self::MAX_DEPTH || !preg_match('/\G(min|max|clamp|calc|abs|sign)?\(/', $this->value, $match, 0, $this->offset)) {
             return null;
         }
         if ($depth === 1 && !isset($match[1])) {
@@ -33,6 +33,24 @@ final class CalculationParser
         }
         $this->offset += strlen($match[0]);
         $operator = $match[1] ?? 'calc';
+        if (in_array($operator, ['calc', 'abs', 'sign'], true)) {
+            $this->skipSpaces();
+            $argument = $this->sum($depth);
+            if ($argument === null || ($this->value[$this->offset] ?? '') !== ')') {
+                return null;
+            }
+            ++$this->offset;
+
+            return match ($operator) {
+                'abs' => $argument instanceof LengthScale
+                    ? new LengthScale($argument->numerator, $argument->denominator)
+                    : new LengthComparison('abs', [$argument]),
+                'sign' => $argument instanceof LengthScale
+                    ? new LengthScale($argument->numerator === 0 ? 0 : 1, 1, $argument->sign) : null,
+                default => $argument,
+            };
+        }
+
         $arguments = [];
         do {
             $this->skipSpaces();
@@ -49,7 +67,7 @@ final class CalculationParser
             }
             $separator = $this->value[$this->offset] ?? '';
             ++$this->offset;
-        } while ($separator === ',' && $operator !== 'calc' && ($operator !== 'clamp' || count($arguments) < 3));
+        } while ($separator === ',' && ($operator !== 'clamp' || count($arguments) < 3));
 
         if ($separator !== ')') {
             return null;

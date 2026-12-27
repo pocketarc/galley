@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
+use LogicException;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Paper;
 
@@ -66,9 +67,11 @@ final readonly class LengthComparison implements LengthCalculation
     public function choose(array $pixels): int
     {
         return match ($this->operator) {
+            'abs' => abs($pixels[0]),
             'min' => min($pixels),
             'max' => max($pixels),
-            default => max($pixels[0], min($pixels[1], $pixels[2])),
+            'clamp' => max($pixels[0], min($pixels[1], $pixels[2])),
+            default => throw new LogicException($this->operator),
         };
     }
 

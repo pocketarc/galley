@@ -129,6 +129,14 @@ final class PageLabelIndentationTest extends TestCase
         self::assertEquals($line->baselinePx + 4, $mark->topPx);
     }
 
+    public function testAbsoluteValuesUseTheFinalLabelWidth(): void
+    {
+        [$a, $b] = $this->lines('@top-left {content:"A"; text-indent:abs(30% - 6px)}'
+            .'@top-right {content:"BBB"; text-align:left}');
+        self::assertEquals(64, $a->leftPx);
+        self::assertEqualsWithDelta(50 + 200 / 3, $b->leftPx, 1e-10);
+    }
+
     public function testGroupedIndentsUseTheFractionalLabelWidth(): void
     {
         [$a, $b] = $this->lines('@top-left {content:"A"; text-indent:calc((12px + min(60%, 48px)) / 2)}'

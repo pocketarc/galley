@@ -229,6 +229,8 @@ sources:
   - proof/fixtures/number-comparisons-ref.html
   - proof/fixtures/grouped-calculations-print.html
   - proof/fixtures/grouped-calculations-ref.html
+  - proof/fixtures/absolute-values-print.html
+  - proof/fixtures/absolute-values-ref.html
   - proof/fixtures/relational-selectors-print.html
   - proof/fixtures/relational-selectors-ref.html
   - proof/fixtures/root-line-height-print.html
@@ -719,6 +721,8 @@ sources:
   - proof/wpt/css/css-values/minmax-length-percent-invalid.html
   - proof/wpt/css/css-values/minmax-percentage-computed.html
   - proof/wpt/css/css-values/minmax-percentage-invalid.html
+  - proof/wpt/css/css-values/signs-abs-computed.html
+  - proof/wpt/css/css-values/signs-abs-invalid.html
   - proof/wpt/css/css-values/minmax-number-computed.html
   - proof/wpt/css/css-values/minmax-number-invalid.html
   - proof/wpt/css/css-values/clamp-integer-computed.html
@@ -1011,6 +1015,7 @@ sources:
   - tests/RootLineHeightTest.php
   - tests/RootSizingTest.php
   - tests/NumberComparisonTest.php
+  - tests/AbsoluteValueTest.php
   - tests/SizeComparisonTest.php
   - tests/DescriptionListTest.php
   - tests/OrderedListTest.php
@@ -1429,6 +1434,10 @@ The first sheet in `text-indent-print.html` holds one line of ten Courier charac
 The second sheet holds 15 characters per line. The rest of the paragraph, `17 paid in full`, fits exactly. The page break came from wrapping, so `each-line` leaves this line at the margin. Repeating the indent would push `full` onto another line.
 
 The next paragraph uses `20% hanging each-line`. Only `Ink` wraps. It moves right by 36 pixels, a fifth of the 180 pixels available on the second sheet. `Paid` follows a `<br>` and starts at the margin. The reference uses separate paragraphs, a page break and 36 pixels of left padding on `Order` and `Ink`.
+
+In `absolute-values-print.html`, the three columns are 100, 200 and 400 pixels wide. The expression inside `abs(10% - 20px)` gives −10, 0 and 20 pixels. Taking the absolute value puts the paragraphs 10, 0 and 20 pixels from the left margin. The reference sets those distances as fixed margins. Both files force a page break before each new width because automatic pagination can change the printable width only once, after the first sheet.
+
+`AbsoluteValueTest.php` also reads 143 expressions with literal results from the [WPT sign and absolute value tests](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values/signs-abs-computed.html). Galley matches 20 numbers and 26 lengths. It rejects 18 expressions that require fractional pixels and 79 outside the supported syntax. The test checks 52 invalid examples separately. These examples run in PHPUnit and do not count as visual comparisons.
 
 In `calculated-indent-print.html`, the first paragraph uses `calc(10% + 1ch) each-line`. On the first sheet, 10% of 120 pixels and the width of one Courier digit give a 24-pixel indent. That leaves exactly eight characters for `Order 17`. The rest of the sentence wraps to the next sheet and starts at the margin.
 
@@ -2200,7 +2209,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 286 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 287 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
