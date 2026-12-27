@@ -51,7 +51,7 @@ final class Declarations
 
             $name = strtolower($parts[1]);
             $value = trim($parts[2]);
-            if ($name !== 'border' && !str_starts_with($name, 'border-') && !in_array($name, [
+            if (!preg_match('/\A(?:border|padding)(?:-|\z)/', $name) && !in_array($name, [
                 'word-spacing', 'letter-spacing', 'text-indent', 'tab-size', 'overflow-clip-margin',
                 'font-size', 'line-height', 'font', 'vertical-align',
                 'text-underline-offset', 'text-decoration-thickness', 'text-decoration',
@@ -1163,13 +1163,15 @@ final class Declarations
                 $declarations[$name] = null;
                 continue;
             }
-            $length = Length::parse($token, percentage: true, viewport: !$page && !$marginBox,
-                signed: $marginBox && $property === 'margin');
+            $block = !$page && !$marginBox;
+            $length = $property === 'padding' && str_starts_with($token, 'calc(')
+                ? LengthSum::parse($token, viewport: $block)
+                : Length::parse($token, percentage: true, viewport: $block, signed: $marginBox && $property === 'margin');
             if ($length === null) {
                 return [];
             }
-            $vertical = $edge === 'top' || $edge === 'bottom';
-            if (!$page && !$marginBox && $vertical && !$length->isZero() && $length->isPercentage()) {
+            $percentage = $length instanceof LengthSum ? $length->hasPercentage : !$length->isZero() && $length->isPercentage();
+            if ($block && ($edge === 'top' || $edge === 'bottom') && $percentage) {
                 return [];
             }
             $declarations[$name] = $length;

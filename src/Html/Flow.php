@@ -79,13 +79,10 @@ final readonly class Flow implements IteratorAggregate
                 $body, $styles, $name, $styles->rootAlignment->font, parentHeight: $rootHeight, viewportName: $viewport,
             ) ?? $name;
             $name = $select();
-            // The first sheet is normally selected as the viewport.
-            // It skips the empty block because its calculated border is zero.
-            // The alternate sheet gives the block a positive border, so each sheet selection changes the result
-            // used for the next selection and creates a cycle.
+            // An empty block can disappear from its named sheet, take up space on a replacement sheet and encounter a different viewport.
             if ($styles->needsViewportCheck && $select($name) !== $name) {
                 throw new InvalidArgumentException(
-                    "The empty block's border changes with viewport selection. Set a fixed border width for the empty block."
+                    "Selecting the first sheet changes the empty block's size. Set a fixed border width or padding on the empty block."
                 );
             }
         }

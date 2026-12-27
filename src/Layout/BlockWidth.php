@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Layout;
 
 use InvalidArgumentException;
+use PocketArc\Galley\Css\ComputedLength;
 use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Html\Block;
 
@@ -19,8 +20,8 @@ final class BlockWidth
     private readonly int|Length|null $maximumWidth;
     private readonly int|Length|null $marginLeft;
     private readonly int|Length|null $marginRight;
-    private readonly int|Length $paddingLeft;
-    private readonly int|Length $paddingRight;
+    private readonly int|Length|ComputedLength $paddingLeft;
+    private readonly int|Length|ComputedLength $paddingRight;
     private readonly int $borderLeft;
     private readonly int $borderRight;
     private readonly bool $borderBox;
@@ -60,7 +61,14 @@ final class BlockWidth
         $group = &$pending;
         foreach ([$this->minimumWidth, $this->maximumWidth, $this->width,
             $this->marginLeft, $this->marginRight, $this->paddingLeft, $this->paddingRight] as $size) {
-            if ($size instanceof Length) {
+            if ($size instanceof ComputedLength) {
+                // Use one width check for empty siblings only when their fixed lengths and signed percentages match.
+                foreach ($size->keys() as $part) {
+                    $group = &$group[$part];
+                }
+                $group = &$group['calc'];
+                $key .= ':calc';
+            } elseif ($size instanceof Length) {
                 // Each empty sibling's key would otherwise repeat every digit of a long percentage.
                 $group = &$group[$size->key()];
                 $key .= ':%';
@@ -71,9 +79,13 @@ final class BlockWidth
         $group[$key] = $this;
     }
 
-    private static function pixels(int|Length $size, int $basis): int
+    private static function pixels(int|Length|ComputedLength $size, int $basis): int
     {
-        return $size instanceof Length ? $size->resolve(percentOf: $basis) : $size;
+        return match (true) {
+            $size instanceof ComputedLength => max(0, $size->pixels($basis)),
+            $size instanceof Length => $size->resolve(percentOf: $basis),
+            default => $size,
+        };
     }
 
     private function resolve(int $basis): void

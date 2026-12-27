@@ -36,6 +36,16 @@ final class MarginBoxPaddingTest extends TestCase
         }
     }
 
+    public function testTheHeaderAndCornerUseTheirOwnPercentageBases(): void
+    {
+        $rule = 'content:"X"; padding:calc(25% - .25em) calc(10% + .5ch); background:navy content-box';
+        [$rectangles, $lines] = $this->layout('@top-left-corner {'.$rule.'} @top-left {'.$rule.'}');
+        self::assertSame([[10, 5, 20, 30], [66, 5, 148, 30]], $rectangles);
+        self::assertSame([['X', 18, 25.5], ['X', 66, 25.5]], $lines);
+        self::assertSame($this->layout('@top-left {content:"A"}'),
+            $this->layout('@top-left {content:"A"; padding:calc(10% - 2em)}'));
+    }
+
     public function testPercentagesUseTheFullEdgeOrTheCornerOnEachAxis(): void
     {
         $css = '';
@@ -139,6 +149,8 @@ final class MarginBoxPaddingTest extends TestCase
         $this->layout($css);
     }
 
+    #[TestWith(['padding:calc(1px + 1vw)'])]
+    #[TestWith(['padding-left:calc(1px +/**/2px)'])]
     #[TestWith(['padding-left:1vw'])]
     #[TestWith(['padding:5px 1px 2px 1px 0'])]
     #[TestWith(['padding-top:10px 20px'])]

@@ -62,6 +62,43 @@ final class PagePaddingTest extends TestCase
             hex2bin(implode('', $lines[1])));
     }
 
+    #[TestWith(['css-box', 'padding', 13])]
+    #[TestWith(['css-logical', 'padding-block-inline', 16])]
+    public function testUpstreamComputedPaddingOnSquareSheets(string $module, string $name, int $count): void
+    {
+        $path = __DIR__.'/../proof/wpt/css/'.$module.'/parsing/'.$name.'-computed.html';
+        $html = file_get_contents($path);
+        self::assertIsString($html);
+        self::assertStringContainsString('width: 200px', $html);
+        self::assertStringContainsString('font-size: 40px', $html);
+        preg_match_all('/test_computed_value\(["\']([^"\']+)["\'], ["\']([^"\']+)["\'](?:, ["\']([^"\']+)["\'])?\);/',
+            $html, $cases, PREG_SET_ORDER);
+        self::assertCount($count, $cases);
+        $render = static fn (string $property, string $value) => Pdf::html(
+            '<style>@page {size:200px; margin:0; font-size:40px; '.$property.':'.$value.'}</style>A'
+        )->paper;
+        foreach ($cases as $case) {
+            [, $property, $value] = $case;
+            $paper = $render($property, $value);
+            self::assertEquals($render($property, $case[3] ?? $value), $paper, $property.':'.$value);
+            self::assertSame(200, $paper->printableWidthPx + $paper->paddingLeftPx + $paper->paddingRightPx);
+            self::assertSame(200, $paper->printableHeightPx + $paper->paddingTopPx + $paper->paddingBottomPx);
+        }
+    }
+
+    public function testPagePaddingUsesTheCurrentPageFont(): void
+    {
+        $html = '<style>@page {size:200px 120px; margin:0; font-size:20px; padding:calc(10% - .5em)}'
+            .'@page :first {font-size:32px} @page :left {font-size:16px}</style>A';
+        $flow = Flow::read($html, new Paper());
+        foreach ([[192, 120], [176, 112], [180, 116]] as $index => $expected) {
+            $paper = $flow->paperFor('', $index);
+            self::assertSame($expected, [$paper->printableWidthPx, $paper->printableHeightPx]);
+        }
+    }
+
+    #[TestWith(['calc(10% - 6px)', [4, 14, 4, 14]])]
+    #[TestWith(['calc(10% + 5px) calc(.5em) calc(1rem - 2lh) calc(1lh + 2% / 2)', [15, 8, 0, 22]])]
     #[TestWith(['10%', [10, 20, 10, 20]])]
     #[TestWith(['1em 2px', [16, 2, 16, 2]])]
     #[TestWith(['1lh 5% 0', [20, 10, 0, 10]])]
@@ -178,6 +215,9 @@ final class PagePaddingTest extends TestCase
             paddingBottomPx: $bottom, paddingLeftPx: $left);
     }
 
+    #[TestWith(['padding:calc(1vh + 2px)'])]
+    #[TestWith(['padding-inline:calc(1px/**/+ 1px)'])]
+    #[TestWith(['padding-top:calc(1px + 0.1%)'])]
     #[TestWith(['padding:auto'])]
     #[TestWith(['padding:0 -1px'])]
     #[TestWith(['padding-left:0 1px'])]

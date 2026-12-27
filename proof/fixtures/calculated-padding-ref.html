@@ -1,0 +1,28 @@
+<!doctype html>
+<style>
+  @page {
+    size: 260px 132px;
+    margin: 36px 10px;
+    padding: 4px 20px;
+    @top-left {
+      content: "Orders";
+      font: 20px/24px Courier;
+      padding: 6px 0 6px 30px;
+      background: yellow content-box;
+    }
+  }
+  @page :first {
+    size: 160px 132px;
+    padding: 4px 10px;
+    @top-left { padding-left: 20px }
+  }
+  section {
+    font: 20px/24px Courier;
+    padding: 4px 16px 0;
+    background: navy content-box;
+    color: white;
+  }
+  section + section { break-before: page; padding: 0 24px 4px }
+</style>
+<section>Order 1<br>Order 2</section>
+<section>Packed today<br>Ready</section>

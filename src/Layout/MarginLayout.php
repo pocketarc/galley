@@ -7,6 +7,7 @@ namespace PocketArc\Galley\Layout;
 use Generator;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Color;
+use PocketArc\Galley\Css\ComputedLength;
 use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Html\TextRun;
 use PocketArc\Galley\Paper;
@@ -74,7 +75,7 @@ final class MarginLayout
             $height = $rows[$edge][1] ?? $columnHeight;
             $insets[$name] = $box['border-width'];
             foreach ($box['padding'] as $i => $padding) {
-                $insets[$name][$i] += self::pixels($padding, $i % 2 === 0 ? $height : $width);
+                $insets[$name][$i] += max(0, self::pixels($padding, $i % 2 === 0 ? $height : $width));
             }
             // With negative margins, a label's advance can reach the full sheet width.
             $advance = $breaker->advanceIfFits($text, $paper->widthPx * 1000)
@@ -198,8 +199,11 @@ final class MarginLayout
             $sizes[1], $sizes[2]);
     }
 
-    private static function pixels(Length|int|null $length, int $basis): ?int
+    private static function pixels(Length|ComputedLength|int|null $length, int $basis): ?int
     {
+        if ($length instanceof ComputedLength) {
+            return $length->pixels($basis);
+        }
         if (!$length instanceof Length) {
             return $length;
         }

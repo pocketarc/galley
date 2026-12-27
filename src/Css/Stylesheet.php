@@ -546,23 +546,28 @@ final class Stylesheet
         return TextDecoration::forElement($prefix, $style, $font->sizePx, null)->active ?? [];
     }
 
-    private function boxLength(ComputedFont $font, ?Length $length): Length|int|null
+    private function boxLength(ComputedFont $font, Length|LengthSum|null $length): Length|ComputedLength|int|null
     {
+        if ($length instanceof LengthSum) {
+            return new ComputedLength($length, $font, $this->rootFont, null);
+        }
+
         return $length?->isPercentage() ? $length : $this->pixels($font, $length);
     }
 
-    private function pixels(ComputedFont $font, ?Length $length, ?int $percentOf = null, ?Paper $viewport = null): ?int
-    {
+    private function pixels(
+        ComputedFont $font, Length|LengthSum|null $length, ?int $percentOf = null, ?Paper $viewport = null,
+    ): ?int {
+        if ($length instanceof LengthSum) {
+            return $length->pixels($font, $this->rootFont, $percentOf, $viewport);
+        }
+
         return $length === null ? null : $font->pixels($length, $this->rootFont, $percentOf, $viewport);
     }
 
     private function lineWidth(ComputedFont $font, Length|LengthSum|null $width, ?Paper $viewport = null): int
     {
-        if ($width instanceof LengthSum) {
-            return max(0, $width->pixels($font, $this->rootFont, null, $viewport));
-        }
-
-        return $this->pixels($font, $width, viewport: $viewport) ?? Declarations::MEDIUM_LINE_WIDTH_PX;
+        return max(0, $this->pixels($font, $width, viewport: $viewport) ?? Declarations::MEDIUM_LINE_WIDTH_PX);
     }
 
     private static function reservesBorderWidth(?string $style): bool
@@ -606,10 +611,10 @@ final class Stylesheet
         $right = $this->pageMargin($font, $page, 'margin-right', $width, $defaults->marginRightPx);
         $bottom = $this->pageMargin($font, $page, 'margin-bottom', $height, $defaults->marginBottomPx);
         $left = $this->pageMargin($font, $page, 'margin-left', $width, $defaults->marginLeftPx);
-        $paddingTop = $this->pixels($font, $page['padding-top'] ?? null, $height) ?? $defaults->paddingTopPx;
-        $paddingRight = $this->pixels($font, $page['padding-right'] ?? null, $width) ?? $defaults->paddingRightPx;
-        $paddingBottom = $this->pixels($font, $page['padding-bottom'] ?? null, $height) ?? $defaults->paddingBottomPx;
-        $paddingLeft = $this->pixels($font, $page['padding-left'] ?? null, $width) ?? $defaults->paddingLeftPx;
+        $paddingTop = max(0, $this->pixels($font, $page['padding-top'] ?? null, $height) ?? $defaults->paddingTopPx);
+        $paddingRight = max(0, $this->pixels($font, $page['padding-right'] ?? null, $width) ?? $defaults->paddingRightPx);
+        $paddingBottom = max(0, $this->pixels($font, $page['padding-bottom'] ?? null, $height) ?? $defaults->paddingBottomPx);
+        $paddingLeft = max(0, $this->pixels($font, $page['padding-left'] ?? null, $width) ?? $defaults->paddingLeftPx);
         [$borderTop, $borderRight, $borderBottom, $borderLeft] = $this->pageBorderWidths($page, $font);
         [$width, $left, $right] = $this->pageAxis($font, $page, 'width', $width, $left, $right,
             $borderLeft + $paddingLeft + $paddingRight + $borderRight);
@@ -937,7 +942,7 @@ final class Stylesheet
             return true;
         }
         $maximum = $style['max-height'][1] ?? null;
-        foreach (['height', 'min-height', 'padding-top', 'padding-bottom'] as $name) {
+        foreach (['height', 'min-height'] as $name) {
             if ($name === 'height' && $maximum?->isZero() && (!$maximum->isPercentage() || $parentHeight)) {
                 continue;
             }
@@ -948,21 +953,32 @@ final class Stylesheet
         }
 
         foreach (['top', 'bottom'] as $side) {
-            if (!self::reservesBorderWidth($style['border-'.$side.'-style'][1] ?? null)) {
-                continue;
-            }
-            $width = $style['border-'.$side.'-width'][1] ?? null;
-            if ($width instanceof LengthSum) {
-                // The first sheet sets the viewport, so the empty block tests whether the candidate sheet's calculated border creates a row.
-                $viewport = $width->usesViewport() ? $this->paperFor($pageName, 0) : null;
-                if ($this->lineWidth($font ?? $this->rootFont, $width, $viewport) > 0) {
-                    return true;
-                }
-                $this->needsViewportCheck = $this->needsViewportCheck || $viewport !== null;
-            } elseif (!$width?->isZero()) {
+            $padding = $style['padding-'.$side][1] ?? null;
+            if ($padding !== null && $this->reservesInset($padding, $font ?? $this->rootFont, $pageName)) {
                 return true;
             }
+            if (self::reservesBorderWidth($style['border-'.$side.'-style'][1] ?? null)) {
+                $width = $style['border-'.$side.'-width'][1] ?? null;
+                if ($width === null || $this->reservesInset($width, $font ?? $this->rootFont, $pageName)) {
+                    return true;
+                }
+            }
         }
+
+        return false;
+    }
+
+    private function reservesInset(Length|LengthSum $length, ComputedFont $font, string $pageName): bool
+    {
+        if ($length instanceof Length) {
+            return !$length->isZero();
+        }
+        // Check an empty block's vertical padding and borders against the selected sheet's viewport.
+        $viewport = $length->usesViewport() ? $this->paperFor($pageName, 0) : null;
+        if ($length->pixels($font, $this->rootFont, null, $viewport) > 0) {
+            return true;
+        }
+        $this->needsViewportCheck = $this->needsViewportCheck || $viewport !== null;
 
         return false;
     }
@@ -1016,6 +1032,10 @@ final class Stylesheet
             } elseif ($name === 'overflow-clip-margin') {
                 [$edge, $length] = $value;
                 $value = [$edge, $length?->pixels($font, $this->rootFont, null, $paper) ?? 0];
+            } elseif ($value instanceof LengthSum && str_starts_with($name, 'padding-')) {
+                $value = $value->hasPercentage
+                    ? new ComputedLength($value, $font, $this->rootFont, $paper)
+                    : max(0, $value->pixels($font, $this->rootFont, null, $paper));
             } elseif ($name === 'vertical-align' && $value instanceof LengthSum) {
                 $value = $value->pixels($font, $this->rootFont, $font->lineHeightPx, $paper);
             } elseif (($name === 'text-underline-offset' || $name === 'text-decoration-thickness') && $value instanceof LengthSum) {

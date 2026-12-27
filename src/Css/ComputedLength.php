@@ -16,8 +16,15 @@ final readonly class ComputedLength
         ComputedFont $root,
         ?Paper $viewport,
     ) {
-        // Font-relative lengths use the declaring element's font size. Percentages resolve against the descendant's font size when its line is drawn.
+        // Resolve font and viewport lengths against the declaring element.
+        // Resolve percentages against the box dimensions or the decorated text's font size.
         $this->fixed = $length->pixels($font, $root, null, $viewport);
+    }
+
+    public function keys(): iterable
+    {
+        yield $this->fixed;
+        yield from $this->length->percentageKeys();
     }
 
     public function pixels(int $basis): int

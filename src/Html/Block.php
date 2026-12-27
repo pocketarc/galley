@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Html;
 
 use Closure;
+use PocketArc\Galley\Css\ComputedLength;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Css\Declarations;
 use PocketArc\Galley\Css\Length;
@@ -19,8 +20,8 @@ final readonly class Block
     public int $marginBottom;
     public int|Length|null $marginLeft;
     public int|Length|null $marginRight;
-    public int|Length $paddingLeft;
-    public int|Length $paddingRight;
+    public int|Length|ComputedLength $paddingLeft;
+    public int|Length|ComputedLength $paddingRight;
     public int $topInset;
     public int $bottomInset;
     public int $borderTop;
