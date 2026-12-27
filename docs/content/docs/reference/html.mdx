@@ -4188,7 +4188,7 @@ When a line has no gaps to expand or `text-justify` is `none`, Galley uses `text
 
 ## Color
 
-Text, [text decorations](/reference/html/#text-decorations), backgrounds, borders and [outlines](/reference/html/#page-outlines) accept all 148 opaque [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), hexadecimal values, [RGB functions](/reference/html/#rgb-functions), [HSL functions](/reference/html/#hsl-functions), [`hwb()`](/reference/html/#hwb-colors), [`color(srgb …)`](/reference/html/#srgb-coordinates) and the keyword `currentColor`. Color names, function names, hexadecimal digits and keywords are case-insensitive.
+Text, [text decorations](/reference/html/#text-decorations), backgrounds, borders and [outlines](/reference/html/#page-outlines) accept all 148 opaque [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), hexadecimal values, [RGB functions](/reference/html/#rgb-functions), [HSL functions](/reference/html/#hsl-functions), [`hwb()`](/reference/html/#hwb-colors), [`color(srgb …)`](/reference/html/#srgb-coordinates), [`light-dark()`](#print-color-scheme) and the keyword `currentColor`. Color names, function names, hexadecimal digits and keywords are case-insensitive.
 
 For full opacity, omit [alpha](https://www.w3.org/TR/css-color-4/#alpha-syntax) or supply a number of at least `1` or a percentage of at least `100%`. Text must be opaque, including text in margin boxes.
 
@@ -4239,6 +4239,24 @@ body { background: white }
 The printable area is white on every sheet. The 24-pixel margins are navy on the first sheet and pale blue on subsequent sheets. Without the `body` rule, the page color also shows behind the text.
 
 When a block spans pages, its background and side borders continue on each page. The top border appears only at the start of the block and the bottom border only at the end. Each line must fit on a page with any padding and borders that accompany it.
+
+### Print color scheme
+
+Galley prints in the light scheme. [`light-dark()`](https://www.w3.org/TR/css-color-5/#light-dark) takes two colors separated by a comma. The first sets the printed color. Both must be [supported colors](#color), and either can contain another `light-dark()` call. The selected color must be opaque for text.
+
+```html
+<style>
+  html { color-scheme: light dark }
+  p { color: light-dark(navy, white); background: light-dark(#eef, black) }
+</style>
+<p>Order 17</p>
+```
+
+The paragraph prints in navy on pale blue. In `light-dark(currentColor, white)`, `currentColor` follows the same rules as it does outside the function. For `color` it uses the parent's text color. For a border it uses the element's own text color.
+
+Elements accept [`color-scheme`](https://www.w3.org/TR/css-color-adjust-1/#color-scheme-prop) with `normal` or a space-separated list of scheme names. Names can repeat. The list can start or end with one `only`. The values `initial`, `inherit`, `unset`, `revert` and `revert-layer` each stand alone.
+
+Galley selects `light` whenever the list includes it. For `normal` or a list with no supported scheme, such as `only dark`, it falls back to light. A declaration leaves the [`prefers-color-scheme` media query](#print-capabilities) unchanged.
 
 ### Background clipping
 

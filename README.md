@@ -445,6 +445,8 @@ Galley applies the same cascade rules to logical properties and their physical e
 
 Galley supports all 148 [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), hex values, `rgb()`, `rgba()`, `hsl()`, `hsla()`, `hwb()` and `color(srgb …)`. Three-digit and six-digit hex colors are opaque. In a four-digit color, the last digit specifies alpha. In an eight-digit color, the last two digits specify alpha. Use `F` or `FF` for full opacity and `0` or `00` for full transparency.
 
+Galley prints only in the light color scheme. It prints `light-dark(navy, white)` as navy, even when `color-scheme: dark` is set. If a valid `color-scheme` list includes light, Galley uses light directly. Otherwise, Galley falls back to light. Both `light-dark()` arguments must parse as colors that Galley supports.
+
 Both `rgb()` and `rgba()` accept spaces or commas between channels. With spaces, you can mix numbers and percentages, as in `rgb(0 50% 0 / 1)`. With commas, use three numbers or three percentages. In either syntax, omit the alpha channel or set it to `1` or `100%` for full opacity.
 
 For example, `rebeccapurple`, `#639`, `#639f`, `#663399`, `#663399ff`, `rgb(102 51 153)`, `rgb(102, 51, 153)` and `rgba(40%, 20%, 60%, 100%)` all specify the same shade of purple.
@@ -804,7 +806,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of the 360 visual comparisons, 154 unchanged pairs come from Web Platform Tests (WPT).
+The 361 visual comparisons include 154 unchanged pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

@@ -892,6 +892,27 @@ final class Declarations
         return $shift ?? 'baseline';
     }
 
+    private static function colorScheme(string $value): bool
+    {
+        if (in_array($value, ['normal', 'initial', 'inherit', 'unset', 'revert', 'revert-layer'], true)) {
+            return true;
+        }
+
+        $schemes = preg_split('/\s+/', $value);
+        if ($schemes[0] === 'only') {
+            array_shift($schemes);
+        } elseif (end($schemes) === 'only') {
+            array_pop($schemes);
+        }
+        foreach ($schemes as $scheme) {
+            if (in_array($scheme, ['normal', 'only', 'revert-rule'], true) || !self::isCustomIdentifier($scheme)) {
+                return false;
+            }
+        }
+
+        return $schemes !== [];
+    }
+
     private static function element(string $name, string $value): array
     {
         if ($name === 'vertical-align') {
@@ -901,6 +922,11 @@ final class Declarations
         }
         if ($name === 'text-decoration' || str_starts_with($name, 'text-decoration-')) {
             return TextDecoration::parse($name, $value);
+        }
+        if ($name === 'color-scheme') {
+            // Galley supports only the light scheme.
+            // If a valid list includes light, Galley uses light directly. Otherwise, Galley falls back to light.
+            return self::colorScheme($value) ? [$name => 'light'] : [];
         }
         if (($name === 'writing-mode' && $value === 'horizontal-tb') || ($name === 'direction' && $value === 'ltr')) {
             return [$name => $value];

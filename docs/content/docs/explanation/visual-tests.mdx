@@ -344,6 +344,8 @@ sources:
   - proof/fixtures/target-text-ref.html
   - proof/fixtures/text-align-print.html
   - proof/fixtures/text-align-ref.html
+  - proof/fixtures/light-dark-print.html
+  - proof/fixtures/light-dark-ref.html
   - proof/fixtures/text-color-print.html
   - proof/fixtures/text-color-ref.html
   - proof/fixtures/text-decoration-print.html
@@ -454,6 +456,12 @@ sources:
   - proof/wpt/css/css-color/hwb-004.html
   - proof/wpt/css/css-color/hwb-005-ref.html
   - proof/wpt/css/css-color/hwb-005.html
+  - proof/wpt/css/css-color/light-dark-basic.html
+  - proof/wpt/css/css-color/light-dark-currentcolor.html
+  - proof/wpt/css/css-color/light-dark-inheritance.html
+  - proof/wpt/css/reference/ref-filled-green-100px-square-only.html
+  - proof/wpt/css/css-color-adjust/parsing/color-scheme-valid.html
+  - proof/wpt/css/css-color-adjust/parsing/color-scheme-invalid.html
   - proof/wpt/css/css-color/named-001.html
   - proof/wpt/css/css-color/parsing/color-computed-named-color.html
   - proof/wpt/css/css-color/parsing/color-invalid-color-function.html
@@ -1143,6 +1151,7 @@ sources:
   - tests/JustificationTest.php
   - tests/DirectionSelectorTest.php
   - tests/LanguageSelectorTest.php
+  - tests/LightDarkTest.php
   - tests/LineBreakTest.php
   - tests/LineHeightUnitTest.php
   - tests/LogicalBorderTest.php
@@ -1971,6 +1980,14 @@ In `length-exponents-print.html`, the media query matches Proof's 480-by-288-pix
 
 The paragraph takes `5e1%` of that width, then subtracts `4e-1px * 1e1`. That leaves 92 pixels. Each letter takes 12 pixels in 20-pixel Courier, so seven letters fit and the eighth wraps. If Galley dropped the four-pixel adjustment, all eight letters would fit. The reference sets the width to 92 pixels directly.
 
+## Why the receipt prints in navy and green
+
+In `light-dark-print.html`, the receipt lists both light and dark schemes. Galley uses the [light color](/reference/html/#print-color-scheme) of each pair. The sheet is pale blue, and the order number prints in navy on white. The border gets its color from `currentColor`. The declaration that sets the text to navy comes after the border declaration, so resolving the border too early would leave it black.
+
+The word `Paid` uses `light-dark(light-dark(green, blue), yellow)`. Choosing the first argument twice gives green. The reference sets these colors directly.
+
+`LightDarkTest.php` checks the two light results from the WPT color examples and all 38 valid and invalid `color-scheme` examples. It also compares the PDF drawing commands for two WPT squares with those of the shared green square reference. One square uses `currentColor` inside `light-dark()`. The other takes its color from its parent.
+
 ## Why only the invoice header changes color
 
 The two-page invoice in `text-color-print.html` sets `color: navy` on `html` and `color: maroon` on `body`. The first `Invoice` header inherits navy from `html` through [`@page`](/reference/html/#margin-boxes). On the second sheet, `@page :left` turns the header teal. The `@bottom-left` box sets its own color, so both `Copy 1` and `Copy 2` stay gray.
@@ -2577,7 +2594,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 360 comparisons. In 154 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 361 comparisons. In 154 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

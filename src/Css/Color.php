@@ -84,6 +84,57 @@ final class Color
     public static function parsePaint(string $value): ?string
     {
         $value = strtolower($value);
+
+        return str_starts_with($value, 'light-dark(') ? self::lightDark($value) : self::simplePaint($value);
+    }
+
+    private static function lightDark(string $value): ?string
+    {
+        $whitespace = " \t\r\n\f";
+        $offset = 0;
+        // Nested `light-dark()` calls require delimiter tracking to validate both arguments as supported colors.
+        $light = null;
+        $delimiters = [];
+        while (true) {
+            while (substr($value, $offset, strlen('light-dark(')) === 'light-dark(') {
+                $delimiters[] = ',';
+                $offset += strlen('light-dark(');
+                $offset += strspn($value, $whitespace, $offset);
+            }
+            $start = $offset;
+            $offset += strcspn($value, '(),', $offset);
+            if (($value[$offset] ?? '') === '(') {
+                $offset = Tokenizer::functionEnd($value, $offset);
+                if ($offset === null) {
+                    return null;
+                }
+            }
+            $color = self::simplePaint(rtrim(substr($value, $start, $offset - $start), $whitespace));
+            if ($color === null) {
+                return null;
+            }
+            $light ??= $color;
+
+            while ($delimiters !== []) {
+                $offset += strspn($value, $whitespace, $offset);
+                $expected = array_pop($delimiters);
+                if (($value[$offset] ?? '') !== $expected) {
+                    return null;
+                }
+                ++$offset;
+                if ($expected === ',') {
+                    $delimiters[] = ')';
+                    $offset += strspn($value, $whitespace, $offset);
+                    continue 2;
+                }
+            }
+
+            return $offset === strlen($value) ? $light : null;
+        }
+    }
+
+    private static function simplePaint(string $value): ?string
+    {
         if ($value === self::CURRENT || $value === self::TRANSPARENT) {
             return $value;
         }
