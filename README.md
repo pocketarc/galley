@@ -859,6 +859,8 @@ A block with `display: flow-root` keeps its margins separate from its children's
 
 Use `display: block` to put part of a heading on a separate line. For example, `h2 span { display: block }` places the span below the preceding text in the PDF. The heading remains one PDF tag and one bookmark. Use `display: inline` to restore the span's inline layout.
 
+Use `span { display: var(--row, inline) }` and set `--row: block` to put each span on its own line. `display` uses its initial value, `inline`, when `--row` is missing and no fallback is provided. Galley rejects `inline` on paragraphs. Use `p { display: var(--row, block) }` for paragraphs.
+
 Use `display: block` for blocks, `inline` for inline text and line breaks, and `list-item` for list items. If you set `display: block` on an `<li>`, Galley omits the marker and does not automatically increment the list counter. An element stays hidden if any ancestor is hidden.
 
 Galley uses one PDF tag per heading or paragraph, even when the text spans several pages. To set the document language in the PDF, add the `lang` attribute to the root element, as in `<html lang="en-GB">`.
@@ -928,7 +930,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of 602 visual comparisons, 354 use the original Web Platform Tests (WPT) test and reference pairs.
+The original Web Platform Tests (WPT) test-reference pairs make up 354 of 603 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |

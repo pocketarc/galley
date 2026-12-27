@@ -113,7 +113,7 @@ final class Stylesheet
             $source = Tokenizer::prepare($style->textContent, $strings);
             $this->read($source, $match, $font, $strings);
         }
-        $pseudo = $this->applyRules($strings);
+        [$pseudo, $pseudoBlockProperties] = $this->applyRules($strings);
         $this->mayHavePageBorder = $defaults->hasBorder() || array_any($this->pageRules, static fn (array $rules) =>
             array_any($rules, static fn (array $style) => array_any(Declarations::BORDER_STYLES,
                 static fn (string $name) => self::reservesBorderWidth($style[$name][1] ?? null))));
@@ -126,6 +126,12 @@ final class Stylesheet
             $this->computeVariables($pseudo, $strings);
             if ($this->hasPageVariables) {
                 $this->pageStrings = $strings;
+            }
+        }
+
+        foreach ($pseudoBlockProperties as [$element, $side, $property]) {
+            if (!in_array($pseudo[$element][$side]['display'][1] ?? null, [...self::BLOCK_DISPLAYS, ...self::LIST_DISPLAYS], true)) {
+                throw new InvalidArgumentException("Galley does not support {$property} on ::before or ::after.");
             }
         }
 
@@ -1276,7 +1282,11 @@ final class Stylesheet
             }
             if (isset($this->styles[$element])) {
                 $style = $this->styles[$element];
+                $variableDisplay = ($style['display'][1] ?? null) instanceof VariableValue;
                 $values = $this->computeSubstitutions($style, $values, $parse);
+                if ($variableDisplay) {
+                    self::validate([['display', $style['display'][1]]], $element, true);
+                }
                 $this->styles[$element] = $style;
                 $this->checkElementStyle($style);
             }
@@ -1807,7 +1817,7 @@ final class Stylesheet
         }
     }
 
-    private function applyRules(array $strings): SplObjectStorage
+    private function applyRules(array $strings): array
     {
         $pseudo = new SplObjectStorage();
         $blockProperties = [];
@@ -1876,13 +1886,8 @@ final class Stylesheet
             $this->readPage($list, $declarations, $media, $strings);
         }
         $this->pendingRules = $this->inactiveStyles = [];
-        foreach ($blockProperties as [$element, $side, $property]) {
-            if (!in_array($pseudo[$element][$side]['display'][1] ?? null, [...self::BLOCK_DISPLAYS, ...self::LIST_DISPLAYS], true)) {
-                throw new InvalidArgumentException("Galley does not support {$property} on ::before or ::after.");
-            }
-        }
 
-        return $pseudo;
+        return [$pseudo, $blockProperties];
     }
 
     private static function pageBlocks(string $css, int &$offset): array
@@ -1983,7 +1988,7 @@ final class Stylesheet
                 'content' => $element === null,
                 'quotes', 'counter-reset', 'counter-increment', 'counter-set' => $display === 'block' || $display === 'inline',
                 'list-style-type', 'list-style-position', 'list-style-image' => $display === 'block' || $inline,
-                'display' => $display !== null && ($value === 'none' || $value === $display
+                'display' => $display !== null && ($value instanceof VariableValue || $value === 'none' || $value === $display
                     || (($content || $tag === 'html') && in_array($value, self::BLOCK_DISPLAYS, true))
                     || ($content && in_array($value, self::LIST_DISPLAYS, true))),
                 'color-scheme', 'print-color-adjust', 'forced-color-adjust',
@@ -2038,13 +2043,13 @@ final class Stylesheet
         $this->checkElementStyle($properties);
         $this->hasElementCounters = $this->hasElementCounters || isset($properties['counter-reset'])
             || isset($properties['counter-increment']) || isset($properties['counter-set']);
-        $display = $properties['display'][1] ?? null;
-        $this->mayHideElements = $this->mayHideElements || $display === 'none';
-        $this->hasListItems = $this->hasListItems || in_array($display, self::LIST_DISPLAYS, true);
     }
 
     private function checkElementStyle(array $properties): void
     {
+        $display = $properties['display'][1] ?? null;
+        $this->mayHideElements = $this->mayHideElements || $display === 'none';
+        $this->hasListItems = $this->hasListItems || in_array($display, self::LIST_DISPLAYS, true);
         $this->hasInheritedBackground = $this->hasInheritedBackground || self::inheritsBackground($properties);
         $this->needsPageNumbers = $this->needsPageNumbers || ($properties['bookmark-label'][1]->hasCounters ?? false);
     }

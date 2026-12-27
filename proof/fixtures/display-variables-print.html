@@ -1,0 +1,11 @@
+<!doctype html>
+<link rel="match" href="display-variables-ref.html">
+<style>
+  @page { size: 200px 100px; margin: 10px }
+  :root { --row: flow-root list-item; --label: block; --skip: none }
+  section::before { content: "Route"; display: var(--label); padding-left: 8px; background: lightblue }
+  span { display: var(--row); list-style: decimal inside }
+  .skip { --row: var(--skip) }
+  section::after { content: "End"; display: var(--label); padding-left: 8px; background: lightblue }
+</style>
+<section><span>North</span><span class="skip">East</span><span hidden>South</span></section>
