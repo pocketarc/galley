@@ -525,7 +525,7 @@ final class Stylesheet
             return true;
         }
 
-        return in_array($property, ['size', 'bleed', 'box-sizing', 'width', 'height', 'min-width', 'max-width',
+        return in_array($property, ['size', 'bleed', 'marks', 'box-sizing', 'width', 'height', 'min-width', 'max-width',
             'min-height', 'max-height'], true)
             || str_starts_with($property, 'margin-') || str_starts_with($property, 'padding-');
     }
@@ -843,7 +843,7 @@ final class Stylesheet
         [$height, $top, $bottom] = $this->pageAxis($font, $page, 'height', $height, $top, $bottom,
             $borderTop + $paddingTop + $paddingBottom + $borderBottom);
 
-        $bleed = $page['bleed'] ?? $defaults->bleedPt;
+        $bleed = $page['bleed'] ?? ($defaults->automaticBleed ? 'auto' : $defaults->bleedPt);
         if ($bleed instanceof LengthCalculation) {
             $fraction = $this->pageFraction($font, $bleed);
             $bleed = $fraction->sign * $fraction->numerator / $fraction->denominator * Paper::POINTS_PER_PX;
@@ -856,7 +856,8 @@ final class Stylesheet
             orientation: $orientation,
             exactWidthPx: $width === $initialWidth ? $exactWidth : null,
             exactHeightPx: $height === $initialHeight ? $exactHeight : null,
-            bleedPt: $bleed === 'auto' ? 0.0 : $bleed);
+            bleedPt: $bleed === 'auto' ? null : $bleed,
+            marks: $page['marks'] ?? $defaults->marks);
     }
 
     private function sheetDimension(ComputedFont $font, Length|LengthCalculation $length): array

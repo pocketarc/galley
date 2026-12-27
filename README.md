@@ -817,6 +817,8 @@ Use `@page { margin: 24px; border: 2px solid navy; padding: 8px }` to draw a nav
 
 Use `@page { size: A4; bleed: 3mm; background: navy }` to print a navy background 3 mm past each edge. The printed sheet measures 216 by 303 mm. Trimming it to A4 leaves the text and margins in their original positions.
 
+Use `@page { marks: crop cross }` to add crop lines and registration crosses outside the bleed area. Crop lines show where to trim the page. Printers use the crosses to align color separations. When crop marks are enabled, the default bleed is 6 points. Set `bleed: 0` to keep the marks and disable automatic bleed.
+
 Use `@page :first { page-orientation: rotate-right }` to rotate the first page 90 degrees clockwise after layout. The text and margin labels rotate together. Line breaks and page breaks stay the same. Use `rotate-left` for a counterclockwise rotation or `upright` to cancel a rotation. To give the text more horizontal space during layout, use `size: landscape`.
 
 To draw an outline on each page, use `@page { margin: 24px; outline: 2px solid navy; outline-offset: 6px }`. The outer edge of the outline is 16 pixels from the edge of the sheet. There are 6 pixels between the inner edge of the outline and the area inside the page margins. You can change the outline without moving the text or changing the page breaks.
@@ -956,7 +958,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 618 visual comparisons include 357 test/reference pairs from the original Web Platform Tests (WPT).
+The test run has 619 visual comparisons, including 357 test/reference pairs from the original Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

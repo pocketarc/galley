@@ -1,0 +1,9 @@
+<!doctype html>
+<link rel="match" href="printer-marks-ref.html">
+<style>
+  @page { size: 96px 64px; margin: 8px; background: #ff9; marks: cross crop }
+  @page :left { marks: cross; page-orientation: rotate-right }
+  div { width: 24px; height: 16px; background: navy }
+  div + div { break-before: page }
+</style>
+<div></div><div></div>

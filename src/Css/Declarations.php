@@ -6,6 +6,7 @@ namespace PocketArc\Galley\Css;
 
 use InvalidArgumentException;
 use PocketArc\Galley\Font;
+use PocketArc\Galley\PageMarks;
 use PocketArc\Galley\PageOrientation;
 use PocketArc\Galley\WinAnsi;
 
@@ -406,6 +407,18 @@ final class Declarations
         if (preg_match('/\A(margin|padding)(?:-(.+))?\z/', $name, $parts)) {
             return self::spacing($parts[1], $parts[2] ?? null, $value, page: true);
         }
+        if ($name === 'marks') {
+            $marks = match (Tokenizer::components($value, 2)) {
+                ['none'], ['initial'], ['unset'], ['inherit'] => PageMarks::None,
+                ['crop'] => PageMarks::Crop,
+                ['cross'] => PageMarks::Cross,
+                ['crop', 'cross'], ['cross', 'crop'] => PageMarks::CropCross,
+                default => null,
+            };
+
+            return $marks === null ? [] : [$name => $marks];
+        }
+
         if ($name === 'bleed') {
             if (in_array($value, ['auto', 'initial', 'unset', 'inherit'], true)) {
                 return [$name => 'auto'];

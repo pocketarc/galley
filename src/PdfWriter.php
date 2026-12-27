@@ -50,7 +50,7 @@ final class PdfWriter
         $lang = $defaultLanguage === '' ? '' : " /Lang ({$defaultLanguage})";
         $bodyBackground = $flow->background;
         // Pages inherit the first sheet's MediaBox from the page tree.
-        $mediaBox = self::pageBox($flow->paper, max(0.0, $flow->paper->bleedPt));
+        $mediaBox = self::pageBox($flow->paper, $flow->paper->mediaExtensionPt);
         $papers = [];
         $objects = [
             1 => '',
@@ -92,9 +92,9 @@ final class PdfWriter
             $contentId = $pageId + 1;
             $kids[] = "{$pageId} 0 R";
             $papers[] = $paper;
-            $sheet = self::pageBox($paper, max(0.0, $paper->bleedPt));
+            $sheet = self::pageBox($paper, $paper->mediaExtensionPt);
             $override = $sheet === $mediaBox ? '' : ' /MediaBox '.$sheet;
-            if ($paper->bleedPt !== 0.0) {
+            if ($paper->bleedPt !== 0.0 || $paper->marks !== PageMarks::None) {
                 $override .= ' /TrimBox '.self::pageBox($paper).' /BleedBox '.self::pageBox($paper, $paper->bleedPt);
             }
             if ($paper->orientation !== PageOrientation::Upright) {
@@ -111,7 +111,8 @@ final class PdfWriter
             if ($pageBackground !== null) {
                 $extension = max(0.0, $paper->bleedPt) / self::POINTS_PER_PX;
                 $stream .= $this->drawPaint(new Rectangle($pageBackground, -$extension, -$extension,
-                    $paper->mediaWidthPt / self::POINTS_PER_PX, $paper->mediaHeightPt / self::POINTS_PER_PX), $paper);
+                    $paper->widthPt / self::POINTS_PER_PX + 2 * $extension,
+                    $paper->heightPt / self::POINTS_PER_PX + 2 * $extension), $paper);
             }
             $backgroundLength = strlen($stream);
             if ($bodyBackground !== null) {
@@ -263,8 +264,13 @@ final class PdfWriter
         }
         $forms = $xObjects === [] ? '' : ' /XObject << '.implode(' ', $xObjects).' >>';
         $states = $this->opacities === [] ? '' : ' /ExtGState << '.implode(' ', $this->opacities).' >>';
+        // The PDF /All colorant prints marks on every separation, including spot colors,
+        // so omitting marks from any separation produces inconsistent output.
+        $colors = array_any($papers, static fn (Paper $paper) => $paper->marks !== PageMarks::None)
+            ? ' /ColorSpace << /Registration [/Separation /All /DeviceGray'
+                .' << /FunctionType 2 /Domain [0 1] /C0 [1] /C1 [0] /N 1 >>] >>' : '';
         $objects[2] = '<< /Type /Pages /Count '.count($kids).' /Kids ['.implode(' ', $kids).']'
-            ." /MediaBox {$mediaBox} /Resources << /Font << {$fonts} >>{$forms}{$states} >> >>";
+            ." /MediaBox {$mediaBox} /Resources << /Font << {$fonts} >>{$forms}{$states}{$colors} >> >>";
         $objects[5] = '<< /Type /StructElem /S /Document /P 4 0 R /K ['.self::documentKids($objects, $parts).'] >>';
         $objects[6] = self::numberTree($objects, $parentTree);
         $ranges = $labels->ranges();
@@ -373,12 +379,21 @@ final class PdfWriter
 
     private static function pageStream(string $stream, Paper $paper): string
     {
-        // When bleed is negative, it clips the entire page, including margin labels.
-        if ($paper->bleedPt < 0) {
+        // Late margin labels must be included in the clip because otherwise they can cover the marks
+        // or extend beyond a negative bleed.
+        if ($paper->bleedPt < 0 || $paper->marks !== PageMarks::None) {
             $inset = self::formatPoints(-$paper->bleedPt);
             $width = self::formatPoints(round($paper->widthPt + 2 * $paper->bleedPt, 6));
             $height = self::formatPoints(round($paper->heightPt + 2 * $paper->bleedPt, 6));
             $stream = "q\n{$inset} {$inset} {$width} {$height} re W n\n".$stream."Q\n";
+        }
+
+        if ($paper->marks !== PageMarks::None) {
+            $stream .= "/Artifact BMC\nq\n/Registration CS 1 SCN\n0.5 w\n";
+            foreach ($paper->marks->lines($paper->widthPt, $paper->heightPt, $paper->bleedPt) as [$x1, $y1, $x2, $y2]) {
+                $stream .= sprintf("%.6F %.6F m %.6F %.6F l\n", $x1, $y1, $x2, $y2);
+            }
+            $stream .= "S\nQ\nEMC\n";
         }
 
         return self::contentStream($stream);
