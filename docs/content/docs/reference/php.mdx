@@ -11,6 +11,7 @@ sources:
   - src/GlyphWidths.php
   - src/WinAnsi.php
   - src/Pdf.php
+  - src/PageMarks.php
   - src/PageOrientation.php
   - src/Paper.php
   - src/Css/AspectRatio.php
@@ -71,6 +72,7 @@ sources:
   - tests/PageFontSizeTest.php
   - tests/PageGeometryTest.php
   - tests/PageNumberingTest.php
+  - tests/PageMarksTest.php
   - tests/PageOrientationTest.php
   - tests/PagePaddingTest.php
   - tests/PdfPageLabelsTest.php
@@ -197,7 +199,8 @@ Dimensions ending in `Px` are in CSS pixels. The sheet width and height, includi
 | `?float $heightPt` | `null` | Physical sheet height in PDF points before rotation |
 | `?LengthScale $exactWidthPx` | `null` | Exact sheet width as a fraction of CSS pixels |
 | `?LengthScale $exactHeightPx` | `null` | Exact sheet height as a fraction of CSS pixels |
-| `float $bleedPt` | `0.0` | [Bleed](/reference/html/#page-bleed) on each edge in PDF points |
+| `?float $bleedPt` | `null` | [Bleed](/reference/html/#page-bleed) on each edge in PDF points. Pass `null` for automatic bleed. |
+| `PageMarks $marks` | `PageMarks::None` | Default [printer marks](#pagemarks) |
 
 By default, each CSS pixel measures `Paper::POINTS_PER_PX` (0.75) points. A supplied point dimension must be finite, between 3 and 14,400 inclusive and round to the corresponding whole pixel count. Galley stores up to six decimal places. Invalid dimensions raise `InvalidArgumentException`.
 
@@ -205,7 +208,7 @@ For an exact dimension, pass a `PocketArc\Galley\Css\LengthScale` with a positiv
 
 If you supply only points for an axis, Galley uses the stored point value to calculate its pixel fraction. If you omit both optional values for an axis, Galley uses its whole pixel count.
 
-The bleed must be finite. A positive value adds twice that amount to each sheet dimension. For example, `new Paper(bleedPt: 6)` gives a 624 by 804 point sheet with a 612 by 792 point trim box. A negative value clips each edge by the specified distance. Galley throws `InvalidArgumentException` if the visible area disappears or the sheet exceeds 14,400 points on either axis.
+An explicit bleed must be finite. A positive value adds twice that amount to each sheet dimension. For example, `new Paper(bleedPt: 6)` gives a 624 by 804 point sheet with a 612 by 792 point trim box. A negative value clips each edge by the specified distance. Galley throws `InvalidArgumentException` if the visible area disappears or the sheet, including space for marks, exceeds 14,400 points on either axis.
 
 ### Read-only properties
 
@@ -213,8 +216,11 @@ The bleed must be finite. A positive value adds twice that amount to each sheet 
 | --- | --- |
 | `widthPx`, `heightPx` | Layout dimensions before rotation, in whole CSS pixels |
 | `widthPt`, `heightPt` | Trimmed dimensions before rotation, in PDF points |
+| `marks` | The [`PageMarks`](#pagemarks) selection for this page |
+| `automaticBleed` | `true` when the choice of marks determines the bleed |
+| `mediaExtensionPt` | Extra paper on each edge for positive bleed and marks, in PDF points |
 | `bleedPt` | Signed distance from the trim line to the bleed edge in PDF points |
-| `mediaWidthPt`, `mediaHeightPt` | Full sheet dimensions before rotation, including any extra paper for bleed, in PDF points |
+| `mediaWidthPt`, `mediaHeightPt` | Full sheet dimensions before rotation, including any extra paper for bleed and marks, in PDF points |
 | `exactWidthPx`, `exactHeightPx` | Trimmed dimensions as `LengthScale` fractions in CSS pixels before rotation |
 | `orientation` | The `PageOrientation` the PDF viewer applies to the sheet |
 | `displayWidthPx`, `displayHeightPx` | Trimmed layout dimensions after rotation, in CSS pixels |
@@ -247,6 +253,21 @@ The [media query](/reference/html/#paper-features) matches the original A4 dimen
 `$paper->hasBorder()` returns `true` if at least one page border has a positive width. A border on an HTML element has no effect on this method.
 
 The default printable area measures 720 by 960 pixels. With 16-pixel Courier and no block styles, it fits 75 characters per line and 48 lines per page. See [how Galley counts lines](/explanation/pagination/#counting-lines).
+
+### PageMarks
+
+The `PocketArc\Galley\PageMarks` enum selects the [printer marks](/reference/html/#printer-marks). The cases are `None`, `Crop`, `Cross` and `CropCross`. Any choice except `None` adds 18 points per edge for the marks. Automatic bleed adds another 6 points per edge for `Crop` and `CropCross`.
+
+```php
+use PocketArc\Galley\PageMarks;
+use PocketArc\Galley\Paper;
+use PocketArc\Galley\Pdf;
+
+$paper = new Paper(marks: PageMarks::CropCross);
+$pdf = Pdf::html('<style>@page { marks: cross }</style>Order 17', $paper);
+```
+
+The supplied paper measures 660 by 840 points. With only crosses, `$pdf->paper` measures 648 by 828 points. Both trim to US Letter. Passing an explicit `bleedPt: 6` keeps the six points even when CSS removes the crop marks. Passing `bleedPt: 0` disables automatic bleed. A CSS `bleed` declaration overrides either choice.
 
 ### PageOrientation
 

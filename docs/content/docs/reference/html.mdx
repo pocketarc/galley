@@ -110,6 +110,7 @@ sources:
   - src/Layout/BorderSide.php
   - src/Layout/PatternedLine.php
   - src/Layout/Rectangle.php
+  - src/PageMarks.php
   - src/PageOrientation.php
   - src/Paper.php
   - src/Pdf.php
@@ -257,6 +258,7 @@ sources:
   - tests/PageFontSizeTest.php
   - tests/PageGeometryTest.php
   - tests/PageNumberingTest.php
+  - tests/PageMarksTest.php
   - tests/PageOrientationTest.php
   - tests/PageOutlineTest.php
   - tests/PagePaddingTest.php
@@ -3109,6 +3111,7 @@ From the trim line inward, each side has a margin, a [page border](/reference/ht
 | `size` | `legal` | 8.5 by 14 inches in portrait. |
 | `size` | `ledger` | 11 by 17 inches in portrait. |
 | `size` | One or two positive lengths or [calculations](#calculations-for-text) | One value gives a square. Two give width then height. |
+| [`marks`](#printer-marks) | `none`, `crop`, `cross` or both kinds of mark | Adds trim guides or registration crosses outside the page. |
 | [`bleed`](#page-bleed) | `auto` or one length | Sets the distance from the trim line to the edge of the printed area. |
 | [`page-orientation`](/reference/html/#page-rotation) | `upright`, `rotate-left` or `rotate-right` | Turns the entire sheet after layout. |
 | `margin` | One to four lengths, percentages, calculations or `auto` values | Sets all four page margins. |
@@ -3312,7 +3315,32 @@ The PDF sheet measures 216 by 303 mm. After a printer cuts 3 mm from each edge, 
 
 A negative length clips the whole page, including margin labels, inside the trim lines. It leaves the sheet size unchanged. The clipped area must have positive width and height. Each dimension of the full sheet must fit within 14,400 PDF points (200 inches).
 
-Galley accepts fractional lengths and calculations such as `calc(1em / 2)`. It rejects percentages and viewport units. Omitting `bleed` keeps the value from [`Paper`](/reference/php/#paper). The keywords `auto`, `initial`, `unset` and `inherit` give zero bleed.
+Galley accepts fractional lengths and calculations such as `calc(1em / 2)`. It rejects percentages and viewport units. Omitting `bleed` keeps the value from [`Paper`](/reference/php/#paper). The keywords `auto`, `initial`, `unset` and `inherit` select automatic bleed. This gives 6 points of bleed on pages with crop marks and zero on all other pages.
+
+### Printer marks
+
+The [`marks` property](https://www.w3.org/TR/css-page-3/#marks) applies directly inside `@page`. Omitting it keeps the choice from [`Paper`](/reference/php/#pagemarks).
+
+| Value | Printed marks |
+| --- | --- |
+| `none`, `initial`, `unset`, `inherit` | No marks |
+| `crop` | Two short lines at each corner show where to trim the page. |
+| `cross` | One cross centered outside each edge helps printers align color separations. |
+| `crop cross`, `cross crop` | Both sets of marks |
+
+Galley reserves 18 points along each edge for the marks, beyond any positive [bleed](#page-bleed). The marks appear on every color separation. The page background stops at the bleed edge. Text, page margins and the trimmed size stay the same.
+
+```html
+<style>
+  @page { size: A4; marks: crop cross }
+  @page :left { marks: cross }
+  p + p { break-before: page }
+</style>
+<p>Front</p>
+<p>Back</p>
+```
+
+The front has both kinds of mark. Each edge gains 6 points of automatic bleed and 18 points for marks. The back has crosses only, so each edge gains 18 points. Use `bleed: 0` on the front to give both sheets the same dimensions.
 
 ### Page rotation
 
@@ -4854,10 +4882,10 @@ Text defaults to black. After the [cascade](/reference/html/#css-rules), an elem
 | --- | --- | --- |
 | `color` | `html`, `body`, [content blocks](/reference/html/#content-blocks), [inline text elements](/reference/html/#inline-fonts), `br` and `wbr` | One color. Sets the element's text color. Line breaks have no text to color. A [list marker](#list-markers) can have its own color. |
 | `color` | `@page` and individual [margin boxes](/reference/html/#margin-boxes) | One color. Sets the text color of margin labels. |
-| `background`, `background-color` | `@page` | One color. Fills the entire sheet, including the margins, behind the document and margin labels. |
+| `background`, `background-color` | `@page` | One color. Fills the [bleed area](#page-bleed) behind the document and margin labels. |
 | `background`, `background-color` | [Margin boxes](/reference/html/#margin-box-backgrounds) | One color. Fills the whole box behind its label by default. |
 | `background-clip` | [Margin boxes](/reference/html/#margin-box-backgrounds) | `border-box` covers the entire box. `padding-box` excludes the border. `content-box` excludes the padding and border. |
-| `background-clip` | `@page` | `border-box`, `padding-box` or `content-box`. The page background covers the full sheet with all three values. |
+| `background-clip` | `@page` | `border-box`, `padding-box` or `content-box`. The page background covers the bleed area with all three values. |
 | `outline-color`, [`outline`](/reference/html/#page-outlines) | `@page`, [margin boxes](#margin-box-outlines) and [blocks](#block-outlines) | One color or `auto`. Omitting the color in `outline` resets it to `auto`. |
 | `background`, `background-color` | `body` | One color. Covers the area inside the page margins, including page padding, even on a page without text. Galley draws the page border over this background. |
 | `background`, `background-color` | [Content blocks](/reference/html/#content-blocks) | One color. Fills the content and padding by default. The underlying background shows through the margins and any block without a background. |

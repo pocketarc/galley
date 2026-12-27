@@ -339,6 +339,8 @@ sources:
   - proof/fixtures/page-text-alignment-ref.html
   - proof/fixtures/page-text-transform-print.html
   - proof/fixtures/page-text-transform-ref.html
+  - proof/fixtures/printer-marks-print.html
+  - proof/fixtures/printer-marks-ref.html
   - proof/fixtures/page-orientation-print.html
   - proof/fixtures/page-orientation-ref.html
   - proof/fixtures/page-size-limits-print.html
@@ -1510,6 +1512,7 @@ sources:
   - src/Layout/Row.php
   - src/Layout/TextLayout.php
   - src/Layout/TextLine.php
+  - src/PageMarks.php
   - src/PageOrientation.php
   - src/Paper.php
   - src/Pdf.php
@@ -1676,6 +1679,7 @@ sources:
   - tests/PageLabelIndentationTest.php
   - tests/PageGeometryTest.php
   - tests/PageNumberingTest.php
+  - tests/PageMarksTest.php
   - tests/PageOrientationTest.php
   - tests/PageOutlineTest.php
   - tests/OutlineOpacityTest.php
@@ -3416,7 +3420,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 618 comparisons. In 357 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 46 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 619 comparisons. In 357 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 46 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -3523,6 +3527,14 @@ In `page-bleed-print.html`, both pages measure 96 by 64 pixels after trimming. E
 The reference uses larger sheets with no bleed. Its margins measure 16 pixels on the first sheet and 12 on the second. The red rectangle at the corner of the yellow area shows whether the body moved. Both versions rotate the second sheet clockwise.
 
 The images alone can't tell a printer where to cut. `PageBleedTest.php` checks that the PDF trim box stays the same on both pages while the bleed box changes.
+
+## Why only the first sheet has crop lines
+
+In `printer-marks-print.html`, both pages have registration crosses. The first page also has crop lines. With [automatic bleed](/reference/html/#page-bleed), those lines add eight pixels of yellow beyond each trim edge. Both pages have a white strip 24 pixels wide for the [printer marks](/reference/html/#printer-marks).
+
+The reference sets the bleed directly. It also places the navy rectangle at the top right of an upright second sheet. The test starts the rectangle at the top left and turns the sheet clockwise. The four crosses must still line up after rotation.
+
+Both files use the same code to draw marks. `PageMarksTest.php` checks the line coordinates separately, along with the PDF color space that puts the marks on every separation.
 
 ## How the rotation test distinguishes left from right
 
