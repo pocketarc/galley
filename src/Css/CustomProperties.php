@@ -15,7 +15,7 @@ final class CustomProperties
 
     private function __construct(private array $values) {}
 
-    public static function compute(array &$style, array $inherited): array
+    public static function compute(array &$style, array $inherited, array $strings): array
     {
         $scope = new self($inherited);
         foreach ($style as $name => [, $value]) {
@@ -47,7 +47,7 @@ final class CustomProperties
                 if ($source === '') {
                     $source = 'unset';
                 }
-                $parsed[$key] = array_column(Declarations::parse($value->property.':'.$source), 1, 0);
+                $parsed[$key] = array_column(Declarations::parse($value->property.':'.$source, strings: $strings), 1, 0);
             }
             $style[$name][1] = $parsed[$key][$name];
         }

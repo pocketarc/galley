@@ -1,0 +1,13 @@
+<!doctype html>
+<link rel="match" href="font-variables-ref.html">
+<style>
+  @page { size: 224px 176px; margin: 12px }
+  :root { --face: "Times Roman"; --title: bold 24px/1.5 var(--face); --size: 16px }
+</style>
+<style>
+  h2 { font: var(--title); font-size: 20px }
+  p { font: var(--size)/1.25 var(--body, "Courier"); width: 110px }
+</style>
+<h2>Books<br>and ink</h2>
+<p>One two three four</p>
+<p style="--body: 'Helvetica'; --size: 12px">One two three four</p>

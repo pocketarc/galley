@@ -163,6 +163,7 @@ sources:
   - tests/FontShorthandTest.php
   - tests/BoxVariablesTest.php
   - tests/CustomPropertiesTest.php
+  - tests/FontVariablesTest.php
   - tests/FontRelativeColorTest.php
   - tests/FontSizeKeywordTest.php
   - tests/FontStyleTest.php
@@ -2112,6 +2113,20 @@ The body uses 16-pixel Times Italic on 24-pixel lines. The heading uses 24-pixel
 
 Each property takes part in the cascade separately. For example, `font-weight: bold; font: 16px serif` resets the weight to `normal`. Reversing the declarations keeps the bold weight. Adding `!important` to `font` makes all five properties important, including the ones it resets.
 
+On elements and pseudo-elements, a [custom property](#custom-properties) can supply the entire `font` value or any part of it. The five longhands also accept `var()`.
+
+```html
+<style>
+  :root { --face: "Times Roman"; --heading: bold 24px/1.5 var(--face) }
+</style>
+<style>
+  h2 { font: var(--heading); font-size: 20px }
+</style>
+<h2>Books<br>and ink</h2>
+```
+
+The heading prints in 20-pixel Times Bold. The later `font-size` overrides the shorthand's size. The line height stays at 1.5 times the size, so the two baselines are 30 pixels apart. A family name keeps its quotes when a variable carries it into another style element or a `style` attribute. For example, `--face: "serif", Helvetica` selects Helvetica because the quoted name is literal.
+
 The size can be a length, a percentage, a [calculation](#calculations-for-text) or a [font size keyword](/reference/html/#font-size-keywords). Galley rejects system fonts such as `menu`, small caps and condensed or expanded widths.
 
 The size and line height can use [comparison functions](#size-comparisons). With a 20-pixel parent font, `font: clamp(12px, 80%, 18px)/max(1em + 4px, 18px) Courier` selects 16-pixel Courier. The `1em` in the line height uses that 16-pixel size, so the lines are 20 pixels apart. `1lh` in either position uses the parent’s line height. Galley accepts lengths and percentages in these comparisons. For a unitless multiplier, use a number or a [numeric calculation](#calculations-for-text).
@@ -2454,13 +2469,13 @@ Use [CSS custom properties](https://www.w3.org/TR/css-variables-1/) on elements,
 
 The first paragraph prints in white on navy. The second prints in black on lime. Both have a navy left border because the root resolves `var(--accent)` in `--rule` before the paragraphs inherit it.
 
-Use `var()` in `color`, `background`, `border`, `outline`, `text-decoration` and their supported longhands and side shorthands. On blocks, it also works in `box-sizing`, `width`, `height`, their minimum and maximum sizes, `margin`, `padding` and their [logical equivalents](#logical-sizes-margins-and-padding). The usual [cascade](#css-rules) selects each longhand separately. For example, `border: var(--rule)` followed by `border-left-color: white` keeps the width and style on the left and changes only its color. Page rules and margin boxes don't accept custom properties or `var()`.
+Use `var()` in [`font`](#font-shorthand), `color`, `background`, `border`, `outline`, `text-decoration` and their supported longhands and side shorthands. On blocks, it also works in `box-sizing`, `width`, `height`, their minimum and maximum sizes, `margin`, `padding` and their [logical equivalents](#logical-sizes-margins-and-padding). The usual [cascade](#css-rules) selects each longhand separately. For example, `border: var(--rule)` followed by `border-left-color: white` keeps the width and style on the left and changes only its color. Page rules and margin boxes don't accept custom properties or `var()`.
 
 A variable can supply a whole value or part of one. For example, `--channels: 0 51 102` works in `rgb(var(--channels))`. Keep each token intact. Use `--width: 2px` and `border: var(--width) solid`. Writing `--width: 2` and `var(--width)px` leaves two separate tokens.
 
 The first comma in `var()` starts the fallback. It can contain more commas, another `var()` or nothing at all. In `rgb(var(--channels, 0, 51, 102))`, all three numbers form the fallback. A missing property, `initial` or a cycle triggers the fallback. References in unused fallbacks count toward cycles. Without a fallback the declaration acts like `unset`. An empty custom property has a value and skips the fallback.
 
-Galley checks variable names and parentheses even in inactive rules. It checks the resulting property values after the cascade. A defined value of the wrong type, such as `--ink: 1px` in `color: var(--ink, navy)`, raises `InvalidArgumentException`. Custom property values and fallbacks must be unquoted and cannot include square brackets or braces. Galley accepts up to 32 nested fallbacks and tracks up to 64 unresolved custom properties at once. It limits each variable expression and its expansion to 65,536 bytes, including token separators. An oversized expansion makes the value unavailable.
+Galley checks variable names and parentheses even in inactive rules. It checks the resulting property values after the cascade. A defined value of the wrong type, such as `--ink: 1px` in `color: var(--ink, navy)`, raises `InvalidArgumentException`. Custom properties and fallbacks accept [quoted family names](#root-font-family). Square brackets and braces are allowed only inside quoted strings or as escapes. Galley accepts up to 32 nested fallbacks and tracks up to 64 unresolved custom properties at once. It limits each variable expression and its expansion to 65,536 bytes, including token separators. An oversized expansion makes the value unavailable.
 
 ## Feature queries
 

@@ -20,7 +20,7 @@ final readonly class VariableValue
     public static function parse(string $property, string $source, array $strings, int $depth = 0): self
     {
         $invalid = "Unsupported CSS declaration: {$property}: {$source}.";
-        if ($depth > 32 || strlen($source) > self::MAX_BYTES || strpbrk($source, "[]{}\x1f") !== false) {
+        if ($depth > 32 || strlen($source) > self::MAX_BYTES || strpbrk($source, '[]{}') !== false) {
             throw new InvalidArgumentException($invalid);
         }
         $parts = $references = [];
@@ -61,9 +61,6 @@ final readonly class VariableValue
 
     private static function literal(string $text, int &$balance): string
     {
-        if (str_contains($text, "\x1e")) {
-            throw new InvalidArgumentException("Unsupported CSS declaration: {$text}.");
-        }
         for ($i = 0; $i < strlen($text); ++$i) {
             if ($text[$i] === '(') {
                 ++$balance;

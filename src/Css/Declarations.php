@@ -84,7 +84,7 @@ final class Declarations
                     ?? throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}.");
             }
             // Characters in selectors and font-family names do not need glyphs in the PDF fonts.
-            if ($name !== 'font' && $name !== 'font-family') {
+            if (!$custom && $name !== 'font' && $name !== 'font-family') {
                 Tokenizer::checkStrings($value, $strings);
             }
             if (!$custom && !preg_match('/\A(?:border|margin|padding)(?:-|\z)/', $name) && !in_array($name, [
@@ -226,7 +226,7 @@ final class Declarations
 
     private static function allowsVariables(string $name): bool
     {
-        return $name === 'color' || $name === 'box-sizing'
+        return self::isFont($name) || $name === 'color' || $name === 'box-sizing'
             || preg_match('/\A(?:background|border|outline|text-decoration|margin|padding)(?:-|\z)/', $name)
             || preg_match('/\A(?:(?:min|max)-)?(?:width|height)\z/', self::physicalDimension($name));
     }
