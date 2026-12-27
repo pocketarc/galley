@@ -332,6 +332,8 @@ For `text-indent: abs(10% - 20px)`, a 100-pixel column produces a 10-pixel inden
 
 With Courier set to 20px, `width: round(down, 100%, 1ch)` fits as many whole characters as the column can hold. Each character is 12 pixels wide. A 130-pixel column leaves the paragraph 120 pixels wide. `mod(-18px, 5px)` gives 2 pixels, and `rem(-18px, 5px)` gives -3 pixels.
 
+The units in `line-height: calc(24px / 16px)` cancel, leaving a multiplier of 1.5. A child with 12-pixel text inherits the multiplier. Its line height is 18 pixels. You can multiply a ratio by a length. For example, `calc(1in / 12pt * 2px)` evaluates to 12 pixels.
+
 Scientific notation is valid in CSS lengths and calculations. For example, `9.6e1px` and `2.54E+0cm` both equal 96 pixels. In a 192-pixel column, the text width is 92 pixels with `width: calc(5e1% - 4px)`.
 
 Galley keeps fractions until the calculation finishes. In a 191-pixel column, `width: calc(50% + .5px)` adds half a pixel to 95.5 pixels and produces a width of 96 pixels. The final width must be a whole number of pixels.

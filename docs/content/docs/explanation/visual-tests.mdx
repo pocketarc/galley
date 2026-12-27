@@ -1060,6 +1060,7 @@ sources:
   - tests/RootSizingTest.php
   - tests/NumberComparisonTest.php
   - tests/AbsoluteValueTest.php
+  - tests/DimensionRatioTest.php
   - tests/SteppedValueTest.php
   - tests/SizeComparisonTest.php
   - tests/DescriptionListTest.php
@@ -1570,6 +1571,8 @@ The first line takes 46 pixels and the second takes 27. Both end 10 pixels from 
 
 In `scaled-text-print.html`, the header, footer and first paragraph each have 200 pixels of content width. In [`calc(20% / 2 + 0.5 * 1ch)`](/reference/html/#calculations-for-text), half of 20% gives 20 pixels. Half a digit in the root font adds 6 pixels. The second paragraph has just 100 pixels of content width, so its indent comes to 16 pixels.
 
+The root font size comes from `calc(1s / 50ms * 1px)`. The two time units cancel to give 20, so the result is 20 pixels. The root's `word-spacing: calc(1in / 12pt * 2px)` adds 12 pixels to each space. The second paragraph gets its width from `calc((2em + 3em) / 1em * 20px)`. The ratio stays at 5 when the font changes.
+
 The footer and second paragraph use 10-pixel type. For both, `letter-spacing: calc(5px - 20% / 2)` gives 4 pixels. At 20 pixels it gives 3. The reference uses fixed lengths, and PHPUnit compares the complete PDFs.
 
 `TextSpacingTest.php` also checks 25 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing). For each property it measures the start of right-aligned text in a paragraph and a margin box with `normal`, zero, positive and negative lengths, `120%`, `-10%` and three calculations. The calculations use 500-pixel Courier so that even `3ex` is a whole number of pixels (639). Galley accepts all 18 valid examples and rejects all seven invalid examples.
@@ -1945,7 +1948,7 @@ In `size-comparisons-print.html`, the paragraph uses [`clamp(120px, 75%, 180px)`
 
 The reference puts `ready to ship` on a new sheet and fixes both paragraph widths. The words would also fit in 210 pixels. The yellow background shows whether Galley applied the upper limit. Above the paragraph, a navy header takes the greater of half the printable width and 100 pixels. Its width changes from 100 to 140 pixels.
 
-`SizeComparisonTest.php` also uses 104 length expressions from the [WPT comparison tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values). It checks 78 results against the expected lengths. Galley rejects 20 expressions that require fractional pixels, four that omit the closing parenthesis of `calc()` and two that divide by a length. Of 71 invalid examples for properties that take lengths, four include `0%` in a form that a height accepts. The other 67 fail for heights too.
+`SizeComparisonTest.php` also uses 104 length expressions from the [WPT comparison tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values). It checks 78 results against the expected lengths. Galley rejects 20 expressions that require fractional pixels, four that omit the closing parenthesis of `calc()` and two that divide lengths based on different fonts. Of 71 invalid examples for properties that take lengths, four include `0%` in a form that a height accepts. The other 67 fail for heights too.
 
 The same test checks 64 WPT calculations with percentages. In a 400-pixel column, `min(1em, 10%)` selects 20 pixels with a 20-pixel font. In a 100-pixel column, it selects 10 pixels. Galley matches 54 results and rejects ten that require fractional pixels. All 68 invalid percentage and mixed-length examples fail to parse.
 
