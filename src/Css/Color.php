@@ -204,7 +204,7 @@ final class Color
 
             return self::functional($model, $function[2]);
         }
-        if (preg_match('/\Acolor\([ \t\r\n\f]*(srgb(?:-linear)?)[ \t\r\n\f]++([^()]*+)\)\z/', $value, $function)) {
+        if (preg_match('/\Acolor\([ \t\r\n\f]*((?:srgb|display-p3)(?:-linear)?)[ \t\r\n\f]++([^()]*+)\)\z/', $value, $function)) {
             return self::functional($function[1], $function[2]);
         }
         if (!str_starts_with($value, '#')) {
@@ -275,6 +275,14 @@ final class Color
         }
         if ($model === 'lab' || $model === 'oklab') {
             return SrgbGamut::lab($values, $model === 'oklab');
+        }
+        if ($model === 'display-p3' || $model === 'display-p3-linear') {
+            if ($values[0] !== $values[1] || $values[1] !== $values[2]) {
+                return SrgbGamut::displayP3($values, $model === 'display-p3-linear');
+            }
+            // Keep the original decimals for neutral grays because Display P3 and sRGB use the same white
+            // point and transfer curve, and rounding twice shifts their channels.
+            $model = $model === 'display-p3' ? 'srgb' : 'srgb-linear';
         }
         if ($model === 'srgb') {
             return SrgbGamut::map($values, static fn () => self::rgb($channels, false, normalized: true));
@@ -365,7 +373,7 @@ final class Color
         if (!preg_match('/\A([+-]?(?:\d++(?:\.\d++)?|\.\d++)(?:e[+-]?\d++)?)(deg|grad|rad|turn|%)?\z/', $value, $parts)) {
             return null;
         }
-        if (($model === 'hwb' || $model === 'srgb-linear') && !self::decimalFits($parts[1])) {
+        if (($model === 'hwb' || $model === 'srgb-linear' || $model === 'display-p3-linear') && !self::decimalFits($parts[1])) {
             return null;
         }
         $number = ColorDecimal::number($parts[1]);
@@ -385,7 +393,7 @@ final class Color
             'lab' => $index === 0 ? $number : $number * 1.25,
             'lch' => $index === 0 ? $number : $number * 1.5,
             'oklab', 'oklch' => $number / ($index === 0 ? 100 : 250),
-            'srgb', 'srgb-linear' => $number / 100,
+            'srgb', 'srgb-linear', 'display-p3', 'display-p3-linear' => $number / 100,
             default => $number,
         };
     }

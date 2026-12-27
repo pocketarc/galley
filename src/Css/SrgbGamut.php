@@ -45,6 +45,36 @@ final class SrgbGamut
         return self::mapOutsideGamut($linear, $lab, $clip);
     }
 
+    public static function displayP3(array $values, bool $linear): string
+    {
+        $rgb = self::linearP3ToSrgb($linear ? $values : array_map(self::linear(...), $values));
+        $hex = self::mapLinear($rgb, self::bytes(...));
+        if ($hex !== null) {
+            return $hex;
+        }
+
+        // When conversion overflows, scale all three channels together to preserve the sign of Oklab lightness
+        // because any nonzero lightness at this scale is outside the printable range.
+        $scale = max(array_map(abs(...), $values));
+        $scaled = array_map(static fn (float $channel): float => $linear
+            ? $channel / $scale : self::linear($channel, $scale), $values);
+
+        return self::toOklab(self::linearP3ToSrgb($scaled))[0] > 0 ? 'ffffff' : Color::BLACK;
+    }
+
+    // Combine the CSS Color 4 matrices for linear Display P3 to XYZ and XYZ to linear sRGB so neutral grays
+    // remain equal across channels.
+    private static function linearP3ToSrgb(array $rgb): array
+    {
+        [$red, $green, $blue] = $rgb;
+
+        return [
+            $red + 676809 / 3008840 * ($red - $green),
+            $green + 5617931 / 133579120 * ($green - $red),
+            $blue + 1323971 / 67420360 * ($blue - $red) + 1514763 / 19262960 * ($blue - $green),
+        ];
+    }
+
     public static function lab(array $values, bool $oklab): ?string
     {
         if ($values[0] <= 0) {
@@ -54,9 +84,6 @@ final class SrgbGamut
             return 'ffffff';
         }
         $linear = $oklab ? self::fromOklab($values) : self::fromLab($values);
-        if (!array_all($linear, static fn (float $value): bool => is_finite($value))) {
-            return null;
-        }
 
         // Gamut mapping must use the original Oklab coordinates to preserve hue and lightness
         // during RGB conversion and round-tripping.
@@ -97,6 +124,9 @@ final class SrgbGamut
 
     public static function mapLinear(array $linear, callable $toBytes, ?array $oklab = null): ?string
     {
+        if (!array_all($linear, static fn (float $value): bool => is_finite($value))) {
+            return null;
+        }
         $clip = static fn () => $toBytes(array_map(self::encoded(...), self::clip($linear)));
 
         return self::contains($linear) ? $clip() : self::mapOutsideGamut($linear, $oklab ?? self::toOklab($linear), $clip);

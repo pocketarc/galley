@@ -170,7 +170,7 @@ final class HslColorTest extends TestCase
     #[TestWith(['color(srgb 1, 1, 1)'])]
     #[TestWith(['color(srgb1 0 0)'])]
     #[TestWith(['color(srgb-linear 1 0 0deg)'])]
-    #[TestWith(['color(display-p3 0 0 0)'])]
+    #[TestWith(['color(display-p3 0 0 0deg)'])]
     public function testUnsupportedColorsFailInInactiveStyles(string $input): void
     {
         $this->expectException(InvalidArgumentException::class);

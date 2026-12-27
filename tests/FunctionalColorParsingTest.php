@@ -57,6 +57,8 @@ final class FunctionalColorParsingTest extends TestCase
 
     #[TestWith(['srgb', '1a1a1a', '333340'])]
     #[TestWith(['srgb-linear', '595959', '7c7c89'])]
+    #[TestWith(['display-p3', '1a1a1a', '333341'])]
+    #[TestWith(['display-p3-linear', '595959', '7c7c8a'])]
     public function testUpstreamColorFunctionValues(string $space, string $gray, string $mixed): void
     {
         $html = file_get_contents(self::WPT.'color-valid-color-function.html');
@@ -93,7 +95,7 @@ final class FunctionalColorParsingTest extends TestCase
         self::assertCount(13, $templates[1]);
         self::assertCount(13, $literals[1]);
         foreach ($templates[1] as $case) {
-            foreach (['srgb', 'srgb-linear'] as $space) {
+            foreach (['srgb', 'srgb-linear', 'display-p3', 'display-p3-linear'] as $space) {
                 $input = str_replace('${colorSpace}', $space, $case);
                 self::assertNull(Color::parsePaint($input), $input);
             }
