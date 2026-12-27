@@ -92,8 +92,7 @@ final class Stylesheet
         }
         foreach ($document->querySelectorAll('ol, ul, menu, li') as $element) {
             $properties = $this->styles[$element] ?? [];
-            $parent = $this->styles[$element->parentElement]['list-style-type'][1] ?? CounterStyle::Decimal;
-            $properties += ListHints::forElement($element, $parent, $this->counterStyles);
+            $properties += ListHints::forElement($element, $this->counterStyles);
             $this->styles[$element] = $properties;
             $this->hasAutomaticStart = $this->hasAutomaticStart
                 || array_any($properties['counter-reset'][1] ?? [], static fn (array $reset) => $reset[1] === null);
@@ -648,6 +647,7 @@ final class Stylesheet
 
     private function generateSubtree(
         Element $element, SplObjectStorage $pseudo, ElementCounters $counters, int $depth, array $quotes,
+        CounterStyle|CounterSymbols|ListSymbol|string $listType = ListSymbol::Disc, string $position = 'outside',
     ): bool {
         $hidden = $this->hidesSubtree($element);
         $properties = $this->styles[$element] ?? [];
@@ -669,15 +669,16 @@ final class Stylesheet
             return false;
         }
         $quotes = $properties['quotes'][1] ?? $quotes;
+        $listType = $properties['list-style-type'][1] ?? $listType;
+        $position = $properties['list-style-position'][1] ?? $position;
         $rules = $pseudo[$element] ?? [];
         // The counter values for ::marker must exclude changes made by ::before.
         if ($item && !$counters->counting) {
             $markerRules = $rules['marker'] ?? [];
-            $marker = $this->markerContent($element, $markerRules, $properties['list-style-type'][1],
-                $counters, $depth + 1, $quotes);
+            $marker = $this->markerContent($element, $markerRules, $listType, $counters, $depth + 1, $quotes);
             if ($marker !== null) {
                 unset($markerRules['content']);
-                $properties['marker'] = [[], [$marker, $markerRules]];
+                $properties['marker'] = [[], [$marker, $markerRules, $position === 'inside']];
                 $this->styles[$element] = $properties;
             }
         }
@@ -692,7 +693,7 @@ final class Stylesheet
         }
         $hasGeneratedChild = false;
         for ($child = $element->firstElementChild; $child !== null; $child = $child->nextElementSibling) {
-            if ($this->generateSubtree($child, $pseudo, $counters, $depth + 1, $quotes)) {
+            if ($this->generateSubtree($child, $pseudo, $counters, $depth + 1, $quotes, $listType, $position)) {
                 $hasGeneratedChild = true;
             }
         }
@@ -849,6 +850,11 @@ final class Stylesheet
         };
     }
 
+    public function hasInsideMarker(Element $element): bool
+    {
+        return $this->styles[$element]['marker'][1][2] ?? false;
+    }
+
     public function reservesSpace(Element $element): bool
     {
         $style = $this->elementStyle($element);
@@ -944,9 +950,9 @@ final class Stylesheet
         }
         $properties['color'] = Color::resolve($properties['color'] ?? null, $parentColor);
         if (isset($properties['marker'])) {
-            [$content, $rules] = $properties['marker'];
+            [$content, $rules, $inside] = $properties['marker'];
             $properties['marker'] = new ListMarker($content, Color::resolve($rules['color'][1] ?? null, $properties['color']),
-                $rules === [] ? $font : $font->child($rules, $this->rootFont));
+                $rules === [] ? $font : $font->child($rules, $this->rootFont), $inside);
         }
         if (($properties['background-color'] ?? null) === Color::CURRENT) {
             $properties['background-color'] = $properties['color'];
@@ -1172,7 +1178,7 @@ final class Stylesheet
             $supported = match ($property) {
                 'content' => $element === null,
                 'quotes', 'counter-reset', 'counter-increment', 'counter-set' => $display === 'block' || $display === 'inline',
-                'list-style-type' => in_array($tag, ['ol', 'ul', 'menu', 'li'], true),
+                'list-style-type', 'list-style-position', 'list-style-image' => in_array($tag, ['ol', 'ul', 'menu', 'li'], true),
                 'display' => $display !== null && ($value === 'none' || $value === $display
                     || ($tag === 'li' && $value === 'list-item')),
                 'writing-mode', 'direction', 'white-space-collapse', 'text-wrap-mode',

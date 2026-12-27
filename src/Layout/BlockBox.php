@@ -12,7 +12,9 @@ use PocketArc\Galley\Css\TextAlignment;
 use PocketArc\Galley\Html\Block;
 use PocketArc\Galley\Html\Bookmark;
 use PocketArc\Galley\Html\Language;
+use PocketArc\Galley\Html\ListMarker;
 use PocketArc\Galley\Html\TextRole;
+use PocketArc\Galley\Html\WrapMode;
 use PocketArc\Galley\Paper;
 
 final class BlockBox
@@ -22,6 +24,8 @@ final class BlockBox
     public readonly ?Language $language;
     public string $color { get => $this->block->color; }
     public TextAlignment $alignment { get => $this->block->alignment; }
+    public ?ListMarker $insideMarker { get => $this->block->marker?->inside ? $this->block->marker : null; }
+    public WrapMode $wrapping { get => $this->block->wrapping; }
     public TextRole $role { get => $this->block->role; }
     public ?Bookmark $bookmark { get => $this->block->bookmark; }
     public private(set) int|float $contentLeft;
@@ -50,7 +54,23 @@ final class BlockBox
         return $error;
     }
 
-    public function marker(Paper $paper, int|float $baseline, LineBreaker $breaker): TextLine|Bullet
+    public function insideAdvance(LineBreaker $breaker, int $available): int
+    {
+        $marker = $this->insideMarker;
+        if ($marker === null) {
+            return 0;
+        }
+        $limit = $available * 1000;
+        $width = is_string($marker->content) ? $breaker->advanceIfFits($marker->content, $limit)
+            : $marker->font->sizePx * 1000;
+        if ($width === null || $width > $limit) {
+            throw new InvalidArgumentException('The inside list marker is too wide for the first line.');
+        }
+
+        return $width;
+    }
+
+    public function marker(Paper $paper, int|float $baseline, LineBreaker $breaker, int|float $lineLeft): TextLine|Bullet
     {
         $this->measure($paper);
         $marker = $this->block->marker;
@@ -58,15 +78,20 @@ final class BlockBox
         $content = $marker->content;
         if ($content instanceof ListSymbol) {
             $unit = $font->sizePx / 16;
+            $left = $marker->inside ? $lineLeft + $unit : $this->markerLeft(15 * $unit);
 
-            return new Bullet($content, new Rectangle($marker->color, $this->markerLeft(15 * $unit),
+            return new Bullet($content, new Rectangle($marker->color, $left,
                 $baseline - 8 * $unit, 6 * $unit, 6 * $unit));
         }
-        $advance = $breaker->advanceIfFits($content, $paper->widthPx * 1000);
+        $left = $lineLeft;
+        if (!$marker->inside) {
+            $advance = $breaker->advanceIfFits($content, $paper->widthPx * 1000);
+            $left = $this->markerLeft($advance === null ? null : $advance / 1000);
+        }
         $space = str_ends_with($content, ' ');
 
         return new TextLine($space ? substr($content, 0, -1) : $content,
-            $this->markerLeft($advance === null ? null : $advance / 1000), $baseline, $font->sizePx,
+            $left, $baseline, $font->sizePx,
             spaceAfter: $space, color: $marker->color, language: $this->language, font: $font->face);
     }
 

@@ -56,6 +56,8 @@ sources:
   - proof/fixtures/list-markers-ref.html
   - proof/fixtures/list-counter-styles-print.html
   - proof/fixtures/list-counter-styles-ref.html
+  - proof/fixtures/inside-markers-print.html
+  - proof/fixtures/inside-markers-ref.html
   - proof/fixtures/double-decoration-print.html
   - proof/fixtures/double-decoration-ref.html
   - proof/fixtures/double-outline-print.html
@@ -413,6 +415,10 @@ sources:
   - proof/wpt/css/css-lists/parsing/counter-reset-valid.html
   - proof/wpt/css/css-lists/parsing/counter-set-invalid.html
   - proof/wpt/css/css-lists/parsing/counter-set-valid.html
+  - proof/wpt/css/css-lists/parsing/list-style-invalid.html
+  - proof/wpt/css/css-lists/parsing/list-style-position-invalid.html
+  - proof/wpt/css/css-lists/parsing/list-style-position-valid.html
+  - proof/wpt/css/css-lists/parsing/list-style-valid.html
   - proof/wpt/css/css-logical/cascading-001.html
   - proof/wpt/css/css-logical/cascading-001-ref.html
   - proof/wpt/css/css-logical/logicalprops-inline-size.html
@@ -665,6 +671,7 @@ sources:
   - src/Css/CompoundSelector.php
   - src/Css/CounterStyle.php
   - src/Css/ListSymbol.php
+  - src/Css/ListStyle.php
   - src/Css/CounterReference.php
   - src/Css/ElementCounters.php
   - src/Css/ReversedCounter.php
@@ -849,6 +856,7 @@ sources:
   - tests/BulletedListTest.php
   - tests/ListMarkerTest.php
   - tests/ListCounterStyleTest.php
+  - tests/ListStyleTest.php
   - tests/SectionBlockTest.php
   - tests/StructuralSelectorTest.php
   - tests/TextAlignTest.php
@@ -1620,6 +1628,14 @@ A hidden rule still counts for the `hr + hr` selector. The next visible rule get
 
 `HorizontalRuleTest.php` checks the [WPT reference styles](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/html/rendering/non-replaced-elements/the-hr-element-0/hr.html) for block display, color, border widths and horizontal margins. The WPT reference uses inset borders and vertical margins of half an em. Galley uses solid borders and zero vertical margins.
 
+## How the marker affects the first line
+
+The 120-pixel lines in `inside-markers-print.html` hold ten characters each. The first [inside marker](/reference/html/#list-marker-position) uses three of those places. The words `Pack it` fill the other seven. The next line starts with `carefully` at the left edge. The reference uses a line break after `it` and spells out the Roman numeral.
+
+The second sheet puts a checkbox and `Check` together at the right edge. The last item switches to an outside marker. The text still aligns right, and the checkbox stays to the left of the item's border. The reference preserves the two extra spaces between the checkbox and `Send`.
+
+`ListStyleTest.php` checks 32 declarations from the WPT [list parsing tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists/parsing). It checks that Galley rejects image values even when the CSS grammar allows them. It also tests an exact fit at 48 pixels and a wrap at 47 pixels. Rounding the marker's 28.8 pixels up to 29 would leave too little room for the 19.2 pixels of text.
+
 ## Why a fallback number keeps its parentheses
 
 In `list-counter-styles-print.html`, the [numbering style](/reference/html/#custom-list-labels) covers only the first two items. It gives them the labels `(A)` and `(B)`. The fallback supplies the digits `03` for the third item. The original style still supplies the parentheses and the space, so the label starts one character farther left.
@@ -1782,7 +1798,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 244 comparisons. In 106 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, five [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 245 comparisons. In 106 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, five [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Eleven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other six check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors), [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

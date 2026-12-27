@@ -138,6 +138,8 @@ Use `<ol>` and `<li>` for numbered steps. With `<ol start="4" type="I">`, the fi
 
 Use `<ul>` or `<menu>` for a bulleted list. Put each item in an `<li>`. By default, Galley draws a solid disc at the first level, a hollow circle at the second and a square at deeper levels. Ordered lists count toward the nesting depth. For square bullets, set `list-style-type: square` on the list or an individual item. Galley draws bullets as shapes, so they don't appear in copied text.
 
+Use `list-style: inside` to place the marker on the first line of a list item. Wrapped lines start at the item's content edge. To specify the marker type as well, use a declaration such as `list-style: upper-roman inside`. Galley rejects marker images because it cannot load images.
+
 For list markers such as `(A)` and `(B)`, define `@counter-style Step { system: extends upper-alpha; prefix: "("; suffix: ") " }`. Set `list-style-type: Step` on the list. To alternate between `+` and `-`, use `list-style-type: symbols(cyclic "+" "-")`. To repeat the same marker with a trailing space, use `list-style-type: "[ ] "`.
 
 Use `li::marker` to style the bullet or number separately from the list item text. For example, `li::marker { color: navy }` makes bullets and numbers navy. Use `li::marker { font-weight: bold }` to make numbers and custom text bold. For a label such as `(3)`, use `li::marker { content: "(" counter(list-item) ") " }`. The space after the closing parenthesis separates the label from the item text.
@@ -648,7 +650,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-For 106 of its 244 visual comparisons, Proof uses unmodified test and reference files from Web Platform Tests (WPT).
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 106 of its 245 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |

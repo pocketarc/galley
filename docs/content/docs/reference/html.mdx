@@ -29,6 +29,7 @@ sources:
   - src/Css/SrgbGamut.php
   - src/Css/CounterStyle.php
   - src/Css/ListSymbol.php
+  - src/Css/ListStyle.php
   - src/Css/CounterReference.php
   - src/Css/ElementCounters.php
   - src/Css/ReversedCounter.php
@@ -200,6 +201,7 @@ sources:
   - tests/BulletedListTest.php
   - tests/ListMarkerTest.php
   - tests/ListCounterStyleTest.php
+  - tests/ListStyleTest.php
   - tests/SectionBlockTest.php
   - tests/StructuralSelectorTest.php
   - tests/TextAlignTest.php
@@ -666,6 +668,40 @@ Use `list-style-type` on a list or an individual item. All three list elements a
 
 By default, a bullet uses the item's text color and font size. At 16 pixels, the bullet is 6 pixels across. Its center sits 12 pixels to the left of the item's border and 5 pixels above the first baseline. These distances scale with the font size. The PDF draws each [bullet as a shape](https://www.w3.org/TR/css-counter-styles-3/#simple-symbolic). Copying the text omits the shape. The `list-item` counter still advances, so `li::before { content: counter(list-item) }` can show the number alongside the bullet.
 
+### List marker position
+
+Set [`list-style-position`](https://www.w3.org/TR/css-lists-3/#list-style-position-property) on `ol`, `ul`, `menu` or `li`. Items and nested lists inherit the position. The list keeps its default padding unless you change it.
+
+| Value | Where the marker appears |
+| --- | --- |
+| `outside` (default) | To the left of the item's border. The first line keeps the full content width. |
+| `inside` | At the start of the first line, after any text indentation. Alignment moves the marker with the text. Subsequent lines use the full width available to the text. |
+
+```html
+<style>
+  ol { list-style: upper-roman inside; padding: 0 }
+  li { width: 120px; font: 20px/24px Courier }
+</style>
+<ol>
+  <li>Pack it carefully</li>
+</ol>
+```
+
+The first line reads `I. Pack it`. The word `carefully` starts directly below the `I`. Each character occupies 12 pixels. The number, period and space take 36 of the 120 pixels, leaving room for seven characters.
+
+An inside bullet occupies one em at the marker's font size. An inside text label takes exactly the width of its characters, including spaces. The marker can occupy a line by itself when the first child is a block or the first word wraps after the marker's trailing space. Galley rejects a marker wider than the available line.
+
+The [`list-style` shorthand](https://www.w3.org/TR/css-lists-3/#list-style-property) sets the position, [marker type](#custom-list-labels) and image together. Specify the components in any order. Galley accepts only `none` for `list-style-image`.
+
+| Shorthand | Type | Position |
+| --- | --- | --- |
+| `list-style: inside` | `disc`, even on an ordered list | `inside` |
+| `list-style: upper-roman` | `upper-roman` | `outside` |
+| `list-style: none square inside` | `square` | `inside` |
+| `list-style: none` | `none` | `outside` |
+
+Use `list-style-position: inside` to keep the current marker type. The shorthand and all three longhands accept `initial`, `inherit` and `unset`. The initial values are `disc`, `outside` and `none` for the type, position and image respectively. Both `inherit` and `unset` take the parent's value.
+
 ### Custom list labels
 
 Set [`list-style-type`](https://www.w3.org/TR/css-lists-3/#list-style-type-property) on `ol`, `ul`, `menu` or `li`. The following values work alongside the built-in [numbers](#ordered-lists) and [bullets](#bulleted-lists).
@@ -728,7 +764,7 @@ The first label reads `(3)` and the second reads `OK`. Both print in bold navy t
 
 The marker reads counters after the item's own changes and before `::before`. A missing attribute in `attr(data-code raw-string)` without a fallback restores the normal marker. With `attr(data-code)`, a missing attribute supplies an empty string. The label stays out of `content()` in running titles and bookmarks.
 
-Custom labels must fit on one line to the left of the item's border. Galley accepts up to 65,535 printable ASCII characters after expansion. It preserves spaces and adds no punctuation or gap. Include a trailing space in `content` to separate the marker from the text.
+Custom labels must fit on one line at the chosen [marker position](#list-marker-position). Galley accepts up to 65,535 printable ASCII characters after expansion. It preserves spaces and adds no punctuation or gap. Include a trailing space in `content` to separate the marker from the text.
 
 ### Description lists
 

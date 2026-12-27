@@ -366,14 +366,14 @@ final class Paginator
                 $baseline = $printableTop + $line->baselinePx - $top;
                 $markers = [];
                 foreach ($row->markers as [$box, $breaker]) {
-                    $marker = $box->marker($paper, $baseline, $breaker);
+                    $marker = $box->marker($paper, $baseline, $breaker, $left);
                     if ($marker instanceof Bullet) {
                         $page[] = $marker;
                     } else {
                         $markers[] = $marker;
                     }
                 }
-                $page[] = $line->at($left, $baseline, markers: $markers);
+                $page[] = $line->at($left + $row->markerAdvance / 1000, $baseline, markers: $markers);
             }
             foreach ($row->stringsAfter as $strings) {
                 $page[] = $strings;

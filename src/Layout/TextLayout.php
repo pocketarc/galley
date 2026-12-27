@@ -16,6 +16,7 @@ use PocketArc\Galley\Html\ElementStrings;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Html\TextRole;
 use PocketArc\Galley\Html\TextRun;
+use PocketArc\Galley\Html\WrapMode;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\PdfWriter;
 use WeakMap;
@@ -753,7 +754,7 @@ final class TextLayout
                 continue;
             }
             if ($part === BreakType::Opportunity) {
-                $inline->opportunity();
+                $inline->opportunity($firstInBlock && $parent?->insideMarker !== null);
                 continue;
             }
 
@@ -923,9 +924,11 @@ final class TextLayout
         string $name,
         bool $firstInBlock,
         int $start = 0,
+        bool $continuation = false,
     ): Generator {
         $text = $inline->textFrom($start);
-        if ($text === '' && !$keepEmpty) {
+        // An inside marker can occupy the first line alone before text or a child block.
+        if ($text === '' && !$keepEmpty && !($firstInBlock && $parent?->insideMarker !== null)) {
             return;
         }
         yield from $this->selectPage($name, $this->pendingBefore->combine($this->pendingAfter));
@@ -935,7 +938,7 @@ final class TextLayout
             return;
         }
 
-        yield from $this->wrapLines($text, $parent, $keepEmpty, $name, $inline, $firstInBlock, $start);
+        yield from $this->wrapLines($text, $parent, $keepEmpty, $name, $inline, $firstInBlock, $start, $continuation);
     }
 
     private function spacing(array $value): int
@@ -957,6 +960,7 @@ final class TextLayout
         InlineText $inline,
         bool $firstInBlock,
         int $start,
+        bool $continuation,
     ): Generator {
         $paper = $this->paper;
         $error = $parent?->measure($paper);
@@ -966,6 +970,7 @@ final class TextLayout
         $font = $alignment->font;
         // A negative indent can move text left of the block up to the printable edge.
         $constraint = $this->sheetIndex === 0 && !$alignment->indent?->negative ? $parent?->constraint : null;
+        $inside = $firstInBlock ? $parent?->insideMarker : null;
         // Line breaks in the displayed text map back to the original
         // by byte offset because ASCII case changes preserve byte length.
         $offset = 0;
@@ -973,10 +978,10 @@ final class TextLayout
         $preservesSpaces = $spaceModes !== [] || str_contains($text, InlineText::NO_BREAK_SPACE);
         try {
             $firstIndent = $restIndent = 0;
-            if ($alignment->indent !== null && $text !== '') {
+            if ($alignment->indent !== null && ($text !== '' || $inside !== null)) {
                 $root = $this->flow->rootAlignment->font;
                 $pixels = ($alignment->indentFont ?? $root)->pixels($alignment->indent->length, $root, $width, $this->flow->paper);
-                [$firstIndent, $restIndent] = $alignment->indent->offsets($pixels, $firstInBlock, $start > 0);
+                [$firstIndent, $restIndent] = $alignment->indent->offsets($pixels, $firstInBlock, $continuation);
             }
             $word = $this->spacing($alignment->wordSpacing);
             $letter = $this->spacing($alignment->letterSpacing);
@@ -984,22 +989,36 @@ final class TextLayout
             $breaker = $word === 0 && $letter === 0 && !$alignment->anywhere && $faces === []
                 ? ($parent->breaker ?? $this->breaker)
                 : new LineBreaker($font->face, $font->sizePx, $font->lineHeightPx, $word, $letter, $alignment->anywhere, $faces);
-            $breaks = $alignment->anywhere ? [] : $inline->breaksFrom($start);
+            $breaks = $alignment->anywhere && $inside === null ? [] : $inline->breaksFrom($start);
             $wrapModes = $inline->wrapModesFrom($start, strlen($text));
+            $markerAdvance = 0;
+            $breakAfterMarker = false;
+            if ($inside !== null) {
+                $markerAdvance = $parent->insideAdvance($this->breakerFor($inside->font), $width - $firstIndent);
+                $mode = $parent->wrapping;
+                if ($mode !== WrapMode::NoWrap && (!is_string($inside->content) || str_ends_with($inside->content, ' ')
+                    || $alignment->anywhere || $mode->breaksBetween(substr($inside->content, -1), $text[0] ?? ''))) {
+                    $breaks[0] = true;
+                }
+                $breakAfterMarker = isset($breaks[0]) || $mode->allowsEmergencyBreak();
+            }
             $lines = $breaker->wrap($text, $width - $restIndent, $keepEmpty, $width - $firstIndent,
-                $breaks, $wrapModes, $spaceModes, $firstIndent, $restIndent);
+                $breaks, $wrapModes, $spaceModes, $firstIndent, $restIndent, $markerAdvance, $breakAfterMarker);
+            $firstLine = true;
             foreach ($lines as $result) {
                 [$line, $spaceAfter, $lineWidth] = $result;
                 $tabs = $result[3] ?? [];
                 $hung = $result[4] ?? 0;
-                $indent = $offset === 0 ? $firstIndent : $restIndent;
+                $indent = $firstLine ? $firstIndent : $restIndent;
+                $advance = $firstLine ? $markerAdvance : 0;
+                $firstLine = false;
                 $lineStart = $start + $offset;
                 $source = $inline->original === null ? null : substr($inline->original, $lineStart, strlen($line));
                 $next = $offset + strlen($line) + ($spaceAfter ? 1 : 0);
                 $wraps = $next < strlen($text);
-                $styles = $inline->takeStyles($lineStart, strlen($line), !$wraps);
+                $styles = $line === '' && $wraps ? null : $inline->takeStyles($lineStart, strlen($line), !$wraps);
                 $offset = $next;
-                $free = $width - $indent - $lineWidth;
+                $free = $width - $indent - $advance / 1000 - $lineWidth;
                 // Use ordinary spaces after line breaking so that PDF word spacing applies and readers can copy the text easily.
                 if (str_contains($line, InlineText::NO_BREAK_SPACE)) {
                     $line = str_replace(InlineText::NO_BREAK_SPACE, ' ', $line);
@@ -1034,8 +1053,9 @@ final class TextLayout
                 $row->breaker = $breaker;
                 $row->softWrapAfter = $wraps;
                 $row->preservesSpaces = $preservesSpaces;
-                $row->canMeasureSuffix = $indent === $restIndent && !$inline->variableHeight && $wrapModes === []
-                    && !$row->preservesSpaces;
+                $row->markerAdvance = $advance;
+                $row->canMeasureSuffix = $advance === 0 && $indent === $restIndent && !$inline->variableHeight
+                    && $wrapModes === [] && !$row->preservesSpaces;
                 if ($this->wrappedText !== null && !$row->softWrapAfter && $line !== $text) {
                     // Rows from several paragraphs can be buffered at once.
                     $this->wrappedText[$row] = [$text, $width - $restIndent, $breaks];
@@ -1046,7 +1066,7 @@ final class TextLayout
                 }
                 if ($this->rowCount === $this->resumeAfter && $row->softWrapAfter) {
                     // For each-line, a page break within a wrapped line doesn't count as a forced line break.
-                    yield from $this->lines($inline, $parent, $keepEmpty, $name, false, $start + $offset);
+                    yield from $this->lines($inline, $parent, $keepEmpty, $name, false, $start + $offset, true);
                     return;
                 }
             }

@@ -13,5 +13,6 @@ final readonly class ListMarker
         public string|ListSymbol $content,
         public string $color,
         public ComputedFont $font,
+        public bool $inside = false,
     ) {}
 }

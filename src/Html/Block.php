@@ -49,6 +49,7 @@ final readonly class Block
         public TextAlignment $alignment,
         public TextRole $role,
         public ?Language $language = null,
+        public WrapMode $wrapping = WrapMode::AllowSplits,
     ) {
         $this->marginLeft = array_key_exists('margin-left', $style) ? $style['margin-left'] : 0;
         $this->marginRight = array_key_exists('margin-right', $style) ? $style['margin-right'] : 0;

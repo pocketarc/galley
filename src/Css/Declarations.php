@@ -62,7 +62,8 @@ final class Declarations
     ): array {
         $declarations = [];
         foreach (self::split($css) as $declaration => [$name, $value, $important]) {
-            if (!in_array($name, ['page', 'content', 'string-set', 'bookmark-label', 'list-style-type'], true) && !str_starts_with($name, 'counter-')) {
+            if (!in_array($name, ['page', 'content', 'string-set', 'bookmark-label', 'list-style', 'list-style-type'], true)
+                && !str_starts_with($name, 'counter-')) {
                 $value = strtolower($value);
             }
             $defaults = self::textDefaults($name, $value, $page);
@@ -70,11 +71,8 @@ final class Declarations
                 $properties = $defaults;
             } elseif (in_array($name, ['counter-reset', 'counter-increment', 'counter-set'], true)) {
                 $properties = [$name => self::counters($value, $name, $page)];
-            } elseif (!$page && $name === 'list-style-type') {
-                $style = preg_match('/\A\x1f(\d+)\x1f\z/', $value, $token)
-                    ? ($strings[$token[1]] ?? null)
-                    : (ListSymbol::tryFrom(strtolower($value)) ?? CounterStyle::resolve($value, $styles, $strings));
-                $properties = $style === null ? [] : [$name => $style];
+            } elseif (!$page && ($name === 'list-style' || str_starts_with($name, 'list-style-'))) {
+                $properties = ListStyle::parse($name, $value, $strings, $styles);
             } elseif (!$page && $name === 'quotes') {
                 $properties = match ($value) {
                     'inherit', 'unset', 'match-parent' => [$name => null],
