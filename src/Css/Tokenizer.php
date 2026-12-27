@@ -14,6 +14,9 @@ final class Tokenizer
     private const string NAME_START = 'a-zA-Z_\x{b7}\x{c0}-\x{d6}\x{d8}-\x{f6}\x{f8}-\x{37d}\x{37f}-\x{1fff}'
         .'\x{200c}\x{200d}\x{203f}\x{2040}\x{2070}-\x{218f}\x{2c00}-\x{2fef}\x{3001}-\x{d7ff}'
         .'\x{f900}-\x{fdcf}\x{fdf0}-\x{fffd}\x{10000}-\x{10ffff}';
+    private const string ESCAPE = '\x1e[0-9]++\x1e';
+    public const string SELECTOR_NAME = '(?:-?(?:['.self::NAME_START.']|'.self::ESCAPE.')|--)'
+        .'(?:['.self::NAME_START.'0-9-]++|'.self::ESCAPE.')*+';
     public const string IDENTIFIER = '(?:-?['.self::NAME_START.']|--)['.self::NAME_START.'0-9-]*+';
 
     // With `(*UTF)`, UTF-8 identifiers are accepted while whitespace and digits remain ASCII. PHP's `r`
@@ -113,10 +116,21 @@ final class Tokenizer
     {
         // Rule, selector and declaration delimiters are literal inside CSS strings.
         $pattern = <<<'REGEX'
-            ~(?:/\*.*?\*/)+|"(?:[^"\\]++|\\.)*+"|'(?:[^'\\]++|\\.)*+'|["'\x0b\x1f]~s
+            ~ (?:/\*.*?\*/)+
+            | "(?:[^"\\]++|\\.)*+" | '(?:[^'\\]++|\\.)*+'
+            | \\(?:[0-9a-fA-F]{1,6}(?:\r\n|[ \t\r\n\f])?|[^\r\n\f])
+            | ["'\x0b\x1e\x1f] ~sux
             REGEX;
-        $clean = preg_replace_callback($pattern, static function (array $match) use ($css, &$strings): string {
+        $escapeEnd = 0;
+        $clean = preg_replace_callback($pattern, static function (array $match) use ($css, &$strings, &$escapeEnd): string {
             [$comment, $start] = $match[0];
+            // Keep escaped commas and braces inside names when Galley splits rules and selector lists.
+            if ($comment[0] === '\\' && $strings !== null) {
+                $escapeEnd = $start + strlen($comment);
+                $strings[] = $comment;
+
+                return "\x1e".array_key_last($strings)."\x1e";
+            }
             if ($comment[0] !== '/') {
                 if ($strings === null || strlen($comment) === 1) {
                     throw new InvalidArgumentException('The CSS string is invalid.');
@@ -125,7 +139,7 @@ final class Tokenizer
 
                 return "\x1f".array_key_last($strings)."\x1f";
             }
-            $before = $start > 0 ? $css[$start - 1] : '';
+            $before = $start > $escapeEnd ? $css[$start - 1] : '';
             $end = $start + strlen($comment);
             $after = $css[$end] ?? '';
             // A CSS comment between the characters of a comparison operator doesn't count as whitespace.
@@ -155,6 +169,16 @@ final class Tokenizer
         }
 
         return trim(str_replace("\f", " ", $clean));
+    }
+
+    public static function selectorName(string $name, array $strings): string
+    {
+        if (!str_contains($name, "\x1e")) {
+            return $name;
+        }
+
+        return preg_replace_callback('/\x1e([0-9]++)\x1e/',
+            static fn (array $match) => self::stringValue($strings[$match[1]]), $name);
     }
 
     private static function stringValue(string $raw): string

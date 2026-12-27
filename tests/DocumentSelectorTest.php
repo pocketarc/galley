@@ -98,13 +98,96 @@ final class DocumentSelectorTest extends TestCase
         self::assertSame(Pdf::html('<p style="color:navy">Paid</p>')->output(), Pdf::html($style.$html)->output());
     }
 
+    public function testEscapedDigitsFromWebPlatformTests(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/wpt/css/cssom/escape.html');
+        self::assertIsString($html);
+        preg_match_all("/assert_equals\\(CSS\\.escape\\('(-?[0-9]a)'\\), '([^']+)'\\)/", $html, $pairs, PREG_SET_ORDER);
+        self::assertCount(20, $pairs);
+        foreach ($pairs as [, $name, $escaped]) {
+            $escaped = str_replace('\\\\', '\\', $escaped);
+            $document = HTMLDocument::createFromString('<!doctype html><p id="'.$name.'" class="'.$name.'"></p>');
+            foreach (['#', '.'] as $prefix) {
+                $matches = iterator_to_array(Selector::parse($prefix.$escaped)->elements($document));
+                self::assertSame([$name], array_column($matches, 'id'), $escaped);
+            }
+        }
+    }
+
+    #[TestWith(['#\31 23'])]
+    #[TestWith(['#\00003123'])]
+    #[TestWith(["#\\31\r\n23"])]
+    #[TestWith(['.caf\e9'])]
+    #[TestWith(['.\63 afé'])]
+    #[TestWith(['.print\:paid'])]
+    #[TestWith(['.a\,/**/.print\:paid'])]
+    #[TestWith(['.a\./**/#\31 23'])]
+    #[TestWith(['.w-1\/2'])]
+    #[TestWith(['.\-'])]
+    #[TestWith(['.a\#b'])]
+    #[TestWith(['.\2603'])]
+    #[TestWith(['\70 .caf\0000e9'])]
+    #[TestWith(['\70:is(.print\:paid, .x)'])]
+    #[TestWith([':nth-child(1 of .a\#b)'])]
+    #[TestWith(['body:has(> #\31 23) > p:first-child'])]
+    #[TestWith(['p:dir(\6c tr):lang(\66 r)'])]
+    public function testEscapedSelectorsMatchLiteralNames(string $selector): void
+    {
+        $body = '<p id="123" lang=fr class="café print:paid w-1/2 - a#b ☃ a, a.">X</p><p>Y</p>';
+        $css = '<style>@supports selector('.$selector.') {'.$selector.' {color:green}}</style>';
+        self::assertSame(Pdf::html('<p lang=fr style="color:green">X</p><p>Y</p>')->output(), Pdf::html($css.$body)->output());
+    }
+
+    public function testEscapedPunctuationAddsNoSpecificity(): void
+    {
+        self::assertSame([0, 0, 1, 1], Selector::parse('\70 .a\#b\.c\:first-child')->specificity);
+        self::assertSame([0, 1, 0, 0], Selector::parse('#\31 2\.c')->specificity);
+        self::assertSame([0, 0, 0, 1], Selector::parse('\*')->specificity);
+    }
+
+    #[TestWith(['\*'])]
+    #[TestWith(['\#item'])]
+    #[TestWith(['p\.x'])]
+    #[TestWith(['p\:first-child'])]
+    #[TestWith(['.x\.y'])]
+    #[TestWith(['.x\,p'])]
+    #[TestWith(['.x\ y'])]
+    public function testEscapedNamesCannotChangeTheSelectorStructure(string $selector): void
+    {
+        $document = HTMLDocument::createFromString('<!doctype html><p id=item class="x y"></p>');
+        self::assertSame([], iterator_to_array(Selector::parse($selector)->elements($document)));
+    }
+
+    #[TestWith(['.x\\'])]
+    #[TestWith([".x\\\ny"])]
+    #[TestWith([".x\\\ry"])]
+    #[TestWith([".x\\\fy"])]
+    #[TestWith([".x\x1e0\x1e"])]
+    #[TestWith(['.a\./**/b'])]
+    #[TestWith(['.a\:/**/b'])]
+    #[TestWith(['.a\+/**/n'])]
+    #[TestWith(['.a\,/**/b'])]
+    #[TestWith([':nth-child(1 of\70)'])]
+    public function testInvalidEscapesAreRejected(string $selector): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Selector::parse($selector);
+    }
+
+    public function testErrorsPreserveTheOriginalEscapes(): void
+    {
+        $selector = 'p.a\:b[title="test"]#\31 23:bad';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unsupported CSS selector: '.$selector.'.');
+        Selector::parse($selector);
+    }
+
     #[TestWith(['.9'])]
     #[TestWith(['#-2'])]
     #[TestWith(['-2d'])]
     #[TestWith(['#-'])]
     #[TestWith(['.-'])]
     #[TestWith(['#--?'])]
-    #[TestWith(['.caf\\e9'])]
     #[TestWith(['.foo☃'])]
     public function testInvalidIdentifiersAreRejected(string $query): void
     {

@@ -956,6 +956,8 @@ sources:
   - proof/wpt/css/css-sizing/parsing/width-valid.html
   - proof/wpt/css/css-syntax/anb-parsing.html
   - proof/wpt/css/css-syntax/non-ascii-codepoints.html
+  - proof/wpt/css/cssom/escape.html
+  - proof/wpt/css/cssom/selectorSerialize.html
   - proof/wpt/css/css-text-decor/parsing/text-decoration-invalid.html
   - proof/wpt/css/css-text-decor/parsing/text-decoration-line-invalid.html
   - proof/wpt/css/css-text-decor/parsing/text-decoration-line-valid.html
@@ -2799,11 +2801,13 @@ The reference sets both backgrounds, the page break and the text color directly.
 
 The four lines in `document-selectors-print.html` take 80 pixels. The printable area is 88 pixels high. Each of the three notes has 8 pixels of top padding, so the list fits on one sheet only if at least two notes lose their padding.
 
-The first note has no children. The second contains indentation and a comment. Both match [`p.note:empty`](/reference/html/#document-root-and-empty-elements), which hides them. They still count as siblings, so `.note:empty + p:is(.café, #--paper)` turns `Books` and `Paper` green. The first paragraph matches by class and the second by ID.
+The first note has no children. The second contains indentation and a comment. Both match [`p.note:empty`](/reference/html/#document-root-and-empty-elements), which hides them. They still count as siblings, so `.note:empty + p:is(.caf\e9, #\31 23)` turns `Books` and `Paper` green. The [escapes](/reference/html/#css-rules) give the class `café` and the ID `123`. The space after `\31` ends the escape for the digit `1`.
 
 The third note contains a hidden span. It keeps its padding, and `Ink` inherits navy from `html:root.-orders`. The same rule lists `img`, which matches nothing in the document. The reference puts the 8 pixels of padding on `Ink` itself. If Galley hid all three notes, the list would still fit on one sheet, but the last line would move up and change color.
 
 PHPUnit checks four class selectors and three ID selectors from the [WPT parsing tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/parsing). It reads the 13 entries in the [WPT table of non-ASCII code points](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-syntax/non-ascii-codepoints.html) as text. It checks characters inside and outside those ranges in selectors. The browser test uses animation names.
+
+PHPUnit takes 20 escaped names that start with a digit or a hyphen and a digit from the [WPT `CSS.escape()` test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/cssom/escape.html). It uses each as both a class and an ID. It also checks four attribute selectors from the [WPT selector serialization test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/cssom/selectorSerialize.html). Each input and its serialized form must match the same element.
 
 `DocumentSelectorTest.php` also checks which elements match in two WPT documents. The [scope selector](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/scope-without-scoping.html) reaches the `div` through `body`. The [sibling selector](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/root-siblings.html) can't reach it because the root has no preceding element sibling. The test checks both PDFs for a single green square 100 CSS pixels wide and tall.
 

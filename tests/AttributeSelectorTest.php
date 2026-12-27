@@ -203,9 +203,7 @@ final class AttributeSelectorTest extends TestCase
     }
 
     #[TestWith(['data-order.id', '[data-order.id]'])]
-    #[TestWith(['data-order.id', '[data-order\.id]'])]
     #[TestWith(['data-order:id', '[data-order:id]'])]
-    #[TestWith(['data-order:id', '[data-order\:id]'])]
     public function testPunctuationAllowedInHtmlDataAttributesCanFailInSelectors(string $name, string $selector): void
     {
         $html = '<p '.$name.'="17">Order 17</p>';
@@ -214,6 +212,33 @@ final class AttributeSelectorTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('Unsupported CSS selector: '.$selector.'.');
         Pdf::html('<style>'.$selector.' {color:green}</style>'.$html);
+    }
+
+    public function testEscapedAttributeNamesAndValues(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/wpt/css/cssom/selectorSerialize.html');
+        self::assertIsString($html);
+        preg_match_all('/assert_selector_serializes_to\("(\[[^"]+\])", "(\[[^"]+\])"\)/', $html, $pairs, PREG_SET_ORDER);
+        self::assertCount(4, $pairs);
+        $document = HTMLDocument::createFromString('<!doctype html><p id=a ns:foo="ok" 0zonk @></p><p id=b></p>', LIBXML_NOERROR);
+        foreach ($pairs as [, $input, $serialized]) {
+            foreach ([$input, $serialized] as $query) {
+                self::assertSame(['a'], self::ids($document, str_replace('\\\\', '\\', $query)), $query);
+            }
+        }
+    }
+
+    #[TestWith(['[data-order\.id=\31 7]'])]
+    #[TestWith(['[data-order\:id]'])]
+    #[TestWith(['[data-order\3a id=paid \69]'])]
+    #[TestWith(['[data-order\.id="17"\73]'])]
+    #[TestWith(['[title=hello\ world]'])]
+    #[TestWith(['[title=hello\20 world]'])]
+    public function testEscapedSelectorsMatchLiteralNames(string $selector): void
+    {
+        $body = '<p data-order.id=17 data-order:id=Paid title="hello world">X</p><p>Y</p>';
+        self::assertSame(Pdf::html('<p style="color:green">X</p><p>Y</p>')->output(),
+            Pdf::html('<style>'.$selector.'{color:green}</style>'.$body)->output());
     }
 
     public function testAttributeSelectorsStillRespectTheMarkupAndPropertyLimits(): void

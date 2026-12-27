@@ -49,8 +49,9 @@ final readonly class Selector
 
     public static function unsupported(string $selector, array $strings): InvalidArgumentException
     {
-        $source = preg_replace_callback('/\x1f(\d+)\x1f/',
-            static fn (array $match) => json_encode($strings[$match[1]], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
+        $source = preg_replace_callback('/\x1f(\d+)\x1f|\x1e(\d+)\x1e/',
+            static fn (array $match) => isset($match[2]) ? $strings[$match[2]]
+                : json_encode($strings[$match[1]], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
             str_replace("\v", '/**/', $selector));
 
         return new InvalidArgumentException("Unsupported CSS selector: {$source}.");

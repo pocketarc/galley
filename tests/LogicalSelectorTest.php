@@ -16,6 +16,24 @@ use PocketArc\Galley\Pdf;
 
 final class LogicalSelectorTest extends TestCase
 {
+    #[TestWith(['a,b', 'a\,b'])]
+    #[TestWith(['a)b', 'a\)b'])]
+    #[TestWith(['a]b', 'a\]b'])]
+    #[TestWith(['a{b', 'a\{b'])]
+    #[TestWith(['a}b', 'a\}b'])]
+    #[TestWith(['a;b', 'a\;b'])]
+    #[TestWith(['a"b', 'a\"b'])]
+    #[TestWith(['a\\b', 'a\\\\b'])]
+    #[TestWith(['a/*b', 'a\/\*b'])]
+    public function testEscapedDelimitersStayInsideNames(string $name, string $escaped): void
+    {
+        $selector = ':is(.'.$escaped.', .unused)';
+        $css = '@supports selector('.$selector.') {'.$selector.', #absent {color:navy}}';
+        $body = '<p class="'.htmlspecialchars($name).'">X</p><p>Y</p>';
+        self::assertSame(Pdf::html('<p style="color:navy">X</p><p>Y</p>')->output(),
+            Pdf::html('<style>'.$css.'</style>'.$body)->output());
+    }
+
     #[TestWith([':is(#outer > p, p + p, .item)', ['a', 'b', 'c', 'd']])]
     #[TestWith(['p:where(:not(#outer > p), #a)', ['a', 'c', 'e']])]
     #[TestWith(['p:not(#outer > p, #outer + p)', ['c']])]

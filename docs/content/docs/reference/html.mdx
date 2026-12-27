@@ -735,7 +735,7 @@ Explicit lengths and percentages must resolve to [whole CSS pixels](/reference/h
 
 Every supported element also accepts `id`, `class`, `title`, `data-*`, [`dir`](#writing-mode-and-direction) and [`hidden`](/reference/html/#display). The `<bdo>` element requires `dir="ltr"`. The `title` attribute does not set the PDF title. Galley accepts `<!doctype html>` and ordinary HTML comments.
 
-Galley accepts only ASCII attribute names in HTML. To use one in an [attribute selector](#attribute-selectors), choose a name that also works as an unescaped CSS identifier. For example, Galley accepts `data-order.id` and `data-order:id` in HTML but rejects both names in selectors, even if you escape the punctuation. Use `data-order-id` to match the attribute with `[data-order-id]`.
+Galley accepts only ASCII attribute names in HTML. In an [attribute selector](#attribute-selectors), escape a period or colon in the name. Use `[data-order\.id]` for `data-order.id` and `[data-order\:id]` for `data-order:id`. The name `data-order-id` needs no escapes.
 
 | Element | Additional attributes | Effect |
 | --- | --- | --- |
@@ -1285,7 +1285,11 @@ You can omit `type` on `<style>`. Galley also accepts an empty value or `text/cs
 
 Selectors can combine a type with classes, IDs and attribute selectors, as in `p.note#total[data-status]`. The type is optional. A [type selector](https://www.w3.org/TR/selectors-4/#type-selectors) can name an element that Galley cannot print. For example, `img, p.café` selects paragraphs with the class `café` in a document without images. The [HTML element restrictions](#elements-and-attributes) still apply. Galley rejects an `<img>` in the input.
 
-Type, class and ID selectors accept unescaped [CSS identifiers](https://www.w3.org/TR/css-syntax-3/#ident-token-diagram). Start a name with an ASCII letter, an underscore or a [non-ASCII identifier character](https://www.w3.org/TR/css-syntax-3/#non-ascii-ident-code-point). A single hyphen can precede any of these characters. Two hyphens can start a name on their own. The rest of the name can also include digits and hyphens. For example, `.-paid`, `#--2` and `.東京` are valid. Galley rejects `.2paid` and `#-2`.
+Type, class and ID selectors accept [CSS identifiers](https://www.w3.org/TR/css-syntax-3/#ident-token-diagram). Start an unescaped name with an ASCII letter, an underscore or a [non-ASCII identifier character](https://www.w3.org/TR/css-syntax-3/#non-ascii-ident-code-point). A single hyphen can precede any of these characters. Two hyphens can start a name on their own. The rest of the name can also include digits and hyphens. For example, `.-paid`, `#--2` and `.東京` are valid. Galley rejects `.2paid` and `#-2`.
+
+Use a [CSS escape](https://www.w3.org/TR/css-syntax-3/#escaping) for a leading digit or for punctuation that would otherwise split a selector. In `.print\:paid`, the colon belongs to the class name. In `#\31 23`, the space ends the hexadecimal escape `\31` for `1`. The selector matches `id="123"`. A second space starts a descendant selector.
+
+Escapes work in type, class and ID names, attribute names, unquoted attribute values, case flags and arguments to `:dir()` and `:lang()`. Write pseudo-class and pseudo-element names without escapes.
 
 ```html
 <style>
@@ -1853,7 +1857,7 @@ Galley's HTML attributes have no namespace, so `[title]`, `[|title]` and `[*|tit
 
 All three paragraphs print in navy. Only `Gate` has its own `dir` attribute set to `ltr`, so only that word has an underline.
 
-Galley accepts one unescaped [CSS identifier](#css-rules), ignores ASCII case and allows whitespace around the argument. The selector has the specificity of one class. `:dir(rtl)` matches no element in a document Galley can print. Other identifiers, including `:dir(auto)`, match nothing. Use `[dir=auto]` to select the attribute itself.
+Galley accepts one [CSS identifier](#css-rules), ignores ASCII case and allows whitespace around the argument. The selector has the specificity of one class. `:dir(rtl)` matches no element in a document Galley can print. Other identifiers, including `:dir(auto)`, match nothing. Use `[dir=auto]` to select the attribute itself.
 
 ### Language selectors
 
@@ -1882,7 +1886,7 @@ Use `p:lang(fr)` to select paragraphs whose [language](/reference/html/#block-la
 | `p:lang("*")` | Any nonempty language tag, including `und` |
 | `p:lang("")` | No language declaration or a language cleared with `lang=""` |
 
-Each `:lang()` adds one pseudo-class to specificity, regardless of the number of ranges. Use a comma-separated list of ASCII identifiers or quoted strings. Quote wildcards or escape them as in `p:lang(\*-CA)`. A bare `*`, a missing argument or an unquoted number invalidates the list. Use `:lang(en-US) { color: green }` to select every element in US English, including those that inherit the document language.
+Each `:lang()` adds one pseudo-class to specificity, regardless of the number of ranges. Use a comma-separated list of [CSS identifiers](#css-rules) or quoted strings. Quote wildcards or escape them as in `p:lang(\*-CA)`. A bare `*`, a missing argument or an unquoted number invalidates the list. Use `:lang(en-US) { color: green }` to select every element in US English, including those that inherit the document language.
 
 Galley compares the supplied subtags in order, ignoring ASCII case. Under [RFC 4647 extended filtering](https://www.rfc-editor.org/rfc/rfc4647#section-3.3.2), a range can't skip a single-character subtag. For example, `fr-CA` skips `Latn` in `fr-Latn-CA` but stops at `x` in `fr-x-CA`. Use `fr-x-CA` to match the latter. Galley doesn't look up aliases in the language subtag registry or convert extended language tags to their preferred forms.
 
