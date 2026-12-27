@@ -92,14 +92,14 @@ final readonly class Paper
         if ($points === null) {
             return $pixels * self::POINTS_PER_PX;
         }
-        $points = round($points, 6);
+        $upper = ($pixels + 0.5) * self::POINTS_PER_PX;
         if (!is_finite($points) || $points < self::MIN_DIMENSION_PX * self::POINTS_PER_PX
             || $points > self::MAX_DIMENSION_PX * self::POINTS_PER_PX
-            || $points < ($pixels - 0.5) * self::POINTS_PER_PX || $points >= ($pixels + 0.5) * self::POINTS_PER_PX) {
+            || $points < ($pixels - 0.5) * self::POINTS_PER_PX || $points >= $upper) {
             throw new InvalidArgumentException('The sheet size in points must round to the supplied CSS pixel size and stay between 3 and 14,400 points.');
         }
 
-        return $points;
+        return round(min($points, $upper - 0.000001), 6);
     }
 
     public function hasBorder(): bool
