@@ -16,6 +16,126 @@ use PocketArc\Galley\Pdf;
 
 final class DocumentSelectorTest extends TestCase
 {
+    #[TestWith(['class', [['chapter1', 'z98y'], ['chapter1', 'z98y'], ['chapter1'], ['z98y']]])]
+    #[TestWith(['id', [['chapter1'], ['chapter1'], ['z98y']]])]
+    public function testClassAndIdSelectorsFromWebPlatformTests(string $name, array $expected): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/wpt/css/selectors/parsing/parse-'.$name.'.html');
+        self::assertIsString($html);
+        preg_match_all("/test_valid_selector\\('([^']+)'/", $html, $cases);
+        self::assertCount(count($expected), $cases[1]);
+        $document = HTMLDocument::createFromString('<!doctype html><h1 id=chapter1 class=pastoral></h1>'
+            .'<p id=z98y class="pastoral marine"></p><p id=other class=marine></p>');
+        foreach ($cases[1] as $index => $query) {
+            $actual = iterator_to_array(Selector::parse($query)->elements($document));
+            self::assertSame($expected[$index], array_column($actual, 'id'), $query);
+        }
+    }
+
+    public function testNonAsciiIdentifierRanges(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-syntax/non-ascii-codepoints.html');
+        self::assertIsString($html);
+        $table = strstr($html, 'testValidRanges([');
+        self::assertIsString($table);
+        preg_match_all('/0x([a-f0-9]+)(?:, 0x([a-f0-9]+))?/', $table, $ranges, PREG_SET_ORDER);
+        self::assertCount(13, $ranges);
+        $valid = [0x20000, 0x10ffff];
+        $invalid = [0x80];
+        foreach ($ranges as $range) {
+            $first = intval($range[1], 16);
+            $last = isset($range[2]) ? intval($range[2], 16) : $first;
+            array_push($valid, $first, intdiv($first + $last, 2), $last);
+            $invalid[] = $first - 1;
+            if ($last !== 0xd7ff && $last !== 0x1ffff) {
+                $invalid[] = $last + 1;
+            }
+        }
+        foreach (array_unique($valid) as $point) {
+            $char = mb_chr($point, 'UTF-8');
+            $document = HTMLDocument::createFromString('<!doctype html><p id="f'.$char.'oo" class="'.$char.'"></p>',
+                overrideEncoding: 'UTF-8');
+            foreach (['.'.$char, '#f'.$char.'oo', 'body > p.'.$char] as $source) {
+                $elements = iterator_to_array(Selector::parse($source)->elements($document));
+                self::assertSame(['f'.$char.'oo'], array_column($elements, 'id'), dechex($point));
+            }
+        }
+        foreach (array_unique($invalid) as $point) {
+            $char = mb_chr($point, 'UTF-8');
+            try {
+                Selector::parse('.f'.$char.'oo');
+                self::fail(dechex($point));
+            } catch (InvalidArgumentException $error) {
+                self::assertStringContainsString('Unsupported CSS selector', $error->getMessage());
+            }
+        }
+
+        foreach (['' => ['éT'], '<!doctype html>' => []] as $doctype => $expected) {
+            $document = HTMLDocument::createFromString($doctype.'<p id="éT" class="other éT"></p>', LIBXML_NOERROR, 'UTF-8');
+            foreach (['.ét', '#ét', 'body > p.ét#ét'] as $query) {
+                $matches = iterator_to_array(Selector::parse($query)->elements($document));
+                self::assertSame($expected, array_column($matches, 'id'), $query);
+            }
+            self::assertSame([], iterator_to_array(Selector::parse('.Ét')->elements($document)));
+        }
+    }
+
+    #[TestWith(['h0, h10, sectional, p'])]
+    #[TestWith(['é, p'])]
+    #[TestWith(['img, p.café'])]
+    #[TestWith(['p.-paid#--receipt'])]
+    #[TestWith(['.--2'])]
+    #[TestWith(['p.--'])]
+    #[TestWith(['p.-_a'])]
+    #[TestWith(['p.東京'])]
+    #[TestWith(['.café + table, :is(img, .東京)'])]
+    #[TestWith(['p:not(input, object):nth-child(1 of p, picture)'])]
+    #[TestWith(['*|p.café:not(:has(> img))'])]
+    public function testSelectorsInSharedStylesheets(string $query): void
+    {
+        $html = '<p id="--receipt" class="café -paid --2 -- -_a 東京">Paid</p>';
+        $style = '<style>@supports selector(img) and selector(.-paid#--receipt) {'.$query.' {color:navy}}</style>';
+        self::assertSame(Pdf::html('<p style="color:navy">Paid</p>')->output(), Pdf::html($style.$html)->output());
+    }
+
+    #[TestWith(['.9'])]
+    #[TestWith(['#-2'])]
+    #[TestWith(['-2d'])]
+    #[TestWith(['#-'])]
+    #[TestWith(['.-'])]
+    #[TestWith(['#--?'])]
+    #[TestWith(['.caf\\e9'])]
+    #[TestWith(['.foo☃'])]
+    public function testInvalidIdentifiersAreRejected(string $query): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Selector::parse($query);
+    }
+
+    #[TestWith(['<img>'])]
+    #[TestWith(['<table></table>'])]
+    #[TestWith(['<custom-element></custom-element>'])]
+    public function testUnsupportedHtmlElementsAreRejected(string $html): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>img, table, custom-element {color:navy}</style>'.$html);
+    }
+
+    public function testDeclarationsAreValidatedEvenWhenNoSelectorsMatch(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unsupported CSS declaration: display:grid.');
+        Pdf::html('<style>custom-element, img {display:grid}</style>Paid');
+    }
+
+    public function testTypeSelectorsCountTowardSpecificity(): void
+    {
+        $source = 'p:is(.paid, custom-element#receipt)';
+        self::assertSame([0, 1, 0, 2], Selector::parse($source)->specificity);
+        $html = '<style>'.$source.' {color:navy} p.paid {color:red}</style><p class=paid>Paid</p>';
+        self::assertSame(Pdf::html('<p style="color:navy">Paid</p>')->output(), Pdf::html($html)->output());
+    }
+
     #[TestWith(['root-siblings.html', '* ~ :root div', false])]
     #[TestWith(['scope-without-scoping.html', ':scope > body > div', true])]
     public function testUpstreamSelectorsOnTheDocument(string $file, string $selector, bool $matches): void

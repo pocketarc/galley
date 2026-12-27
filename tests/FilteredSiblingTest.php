@@ -34,14 +34,19 @@ final class FilteredSiblingTest extends TestCase
         self::assertSame($expected, iterator_to_array(Selector::parse($match[1])->elements($document)));
     }
 
-    public function testUpstreamInvalidFiltersAndOneUnsupportedType(): void
+    public function testUpstreamRejects21InvalidFiltersAndAcceptsOneValidFilterThatMatchesNothing(): void
     {
         $source = file_get_contents(__DIR__.'/../proof/wpt/css/selectors/nth-of-invalid.html');
         self::assertIsString($source);
         preg_match_all('/(div:nth-[^{]+?) \{/', $source, $selectors);
         self::assertCount(22, $selectors[1]);
         self::assertContains('div:nth-last-child(even of even)', $selectors[1]);
+        $document = HTMLDocument::createFromString($source);
         foreach ($selectors[1] as $selector) {
+            if ($selector === 'div:nth-last-child(even of even)') {
+                self::assertSame([], iterator_to_array(Selector::parse($selector)->elements($document)));
+                continue;
+            }
             try {
                 Selector::parse($selector);
                 self::fail($selector);

@@ -1283,7 +1283,21 @@ You can omit `type` on `<style>`. Galley also accepts an empty value or `text/cs
 <div class="returns">Returns</div>
 ```
 
-Selectors can combine a type with classes, IDs and attribute selectors, as in `p.note#total[data-status]`. The type is optional. You can use the name of any [supported element](/reference/html/#elements-and-attributes) as a type selector. Class and ID names start with an ASCII letter or underscore and can also contain digits and hyphens after the first character.
+Selectors can combine a type with classes, IDs and attribute selectors, as in `p.note#total[data-status]`. The type is optional. A [type selector](https://www.w3.org/TR/selectors-4/#type-selectors) can name an element that Galley cannot print. For example, `img, p.café` selects paragraphs with the class `café` in a document without images. The [HTML element restrictions](#elements-and-attributes) still apply. Galley rejects an `<img>` in the input.
+
+Type, class and ID selectors accept unescaped [CSS identifiers](https://www.w3.org/TR/css-syntax-3/#ident-token-diagram). Start a name with an ASCII letter, an underscore or a [non-ASCII identifier character](https://www.w3.org/TR/css-syntax-3/#non-ascii-ident-code-point). A single hyphen can precede any of these characters. Two hyphens can start a name on their own. The rest of the name can also include digits and hyphens. For example, `.-paid`, `#--2` and `.東京` are valid. Galley rejects `.2paid` and `#-2`.
+
+```html
+<style>
+  img, p.café { color: navy }
+  #--receipt { padding-left: 12px }
+</style>
+<p id="--receipt" class="café">Paid</p>
+```
+
+The paragraph prints in navy with 12 pixels of left padding. With `<!doctype html>`, class and ID names are case-sensitive. Without it, [quirks mode](https://www.w3.org/TR/selectors-4/#class-html) ignores differences in ASCII letter case. For example, `.Café` then matches `class="café"`, but `.CAFÉ` does not.
+
+Characters in a selector or class name do not have to appear in a font. The [text limits](#text) apply when Galley prints those characters.
 
 Use [`:link` or `:any-link`](#anchors) to select anchors with `href`. Use [`:local-link`](#links-within-the-document) for links within the document.
 
