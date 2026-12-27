@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Css\MediaMatch;
+use PocketArc\Galley\Font;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
 
@@ -105,6 +106,146 @@ final class MediaFeatureTest extends TestCase
         $this->assertOutputMatches($query, $matches);
     }
 
+    #[TestWith(['resolution', true])]
+    #[TestWith(['sign-function-001', true])]
+    #[TestWith(['sign-function-002', true])]
+    #[TestWith(['sign-function-003', true])]
+    #[TestWith(['sign-function-004', true])]
+    #[TestWith(['sign-function-005', true])]
+    #[TestWith(['sign-function-006', false])]
+    public function testUpstreamMediaCalculations(string $case, bool $matches): void
+    {
+        $html = file_get_contents(dirname(self::WPT).'/mq-calc-'.$case.'.html');
+        self::assertIsString($html);
+        self::assertSame(1, preg_match('/@media\s+(?:screen and )?([^{]+)\{/', $html, $match));
+        $query = trim($match[1]);
+        $paper = new Paper(480, 288, 48);
+        $rule = '@page {margin:1px}';
+        foreach (['<style>@media '.$query.' {'.$rule.'}</style>', '<style media="'.$query.'">'.$rule.'</style>'] as $style) {
+            self::assertSame($matches ? 1 : 48, Pdf::html($style.'X', $paper)->paper->marginPx, $query);
+        }
+    }
+
+    #[TestWith(['(color: calc(15 / 2))', true])]
+    #[TestWith(['(color: calc(8.5))', false])]
+    #[TestWith(['(min-color: calc(8.4999999999999999))', true])]
+    #[TestWith(['(max-color: calc(7.4999999999999999))', false])]
+    #[TestWith(['(min(9, 7) < color <= max(6, 7.5))', true])]
+    #[TestWith(['(color-index: calc(-.5)) and (monochrome: calc(.49))', true])]
+    #[TestWith(['(monochrome > calc(-.5000000000000001))', true])]
+    #[TestWith(['(grid: calc(-2)) and (grid: calc(.499))', true])]
+    #[TestWith(['(grid: calc(.5)) or (grid: calc(2))', false])]
+    #[TestWith(['(resolution: calc(6x / 2))', false])]
+    #[TestWith(['(min-resolution: calc(6x / 2))', true])]
+    #[TestWith(['(max-resolution: min(1dppx, 200dpi))', false])]
+    #[TestWith(['(calc(1x * 2) < resolution <= infinite)', true])]
+    #[TestWith(['(resolution > clamp(1dpi, 0dpcm, 1dppx))', true])]
+    #[TestWith(['(resolution > calc(2 * (1x + 96dpi) / 4))', true])]
+    #[TestWith(['(resolution > round(up, 2x, 3dpi))', true])]
+    #[TestWith(['(resolution > calc(1000000dpi))', true])]
+    #[TestWith(['(resolution > abs(-1dpcm))', true])]
+    #[TestWith(['(color: calc(8 + sign(16px - 1rem)))', true])]
+    #[TestWith(['(grid: sign(1px / 3 - .3333333333333333px))', false])]
+    public function testCalculatedPrintCapabilities(string $query, bool $matches): void
+    {
+        $this->assertOutputMatches($query, $matches);
+    }
+
+    public function testCalculatedCapabilitiesCanSetThePageSize(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/media-math-print.html');
+        $reference = file_get_contents(__DIR__.'/../proof/fixtures/media-math-ref.html');
+        self::assertIsString($html);
+        self::assertIsString($reference);
+        $paper = new Paper(480, 288, 48);
+        $pdf = Pdf::html($html, $paper);
+        self::assertEquals([new Paper(264, 144, 0, 24, 36, 24, 36)], $pdf->papers);
+        self::assertSame(Pdf::html($reference, $paper)->output(), $pdf->output());
+    }
+
+    public function testCalculatedSignsUseTheInitialFont(): void
+    {
+        $html = '<style>html {font:40px/50px Helvetica}'
+            .'@media (color:calc(7 + sign(9px - 1ch))) and (grid:sign(1rlh - 20px)) { @page {margin:1px} }</style>X';
+        $paper = new Paper(480, 288, 48);
+        self::assertSame(48, Pdf::html($html, $paper)->paper->marginPx);
+        self::assertSame(1, Pdf::html($html, $paper, Font::TimesRoman)->paper->marginPx);
+    }
+
+    #[TestWith(['1x - 96dpi'])]
+    #[TestWith(['50dpcm - 127dpi'])]
+    #[TestWith(['2.54dppx - 96dpcm'])]
+    #[TestWith(['(1dppx + 1x) * .5 - 96dpi'])]
+    #[TestWith(['round(1.51x, 96dpi) - 2x'])]
+    #[TestWith(['abs(-1dppx) - max(95dpi, 1x)'])]
+    #[TestWith(['mod(-1dpi, 1x) - 95dpi'])]
+    #[TestWith(['rem(-1dpi, 1x) + 1dpi'])]
+    public function testMixedResolutionUnitsCancelExactly(string $calculation): void
+    {
+        $this->assertOutputMatches('(monochrome:sign('.$calculation.'))', true);
+        $this->assertOutputMatches('(monochrome:sign('.$calculation.' + .001dpi))', false);
+    }
+
+    #[TestWith(['grid: calc(1px)'])]
+    #[TestWith(['color: calc(8%)'])]
+    #[TestWith(['color-index: sign(0%)'])]
+    #[TestWith(['monochrome: sign(1vw)'])]
+    #[TestWith(['aspect-ratio: calc(1x)'])]
+    #[TestWith(['height: calc(1dpcm)'])]
+    #[TestWith(['resolution: sign(1x)'])]
+    #[TestWith(['resolution: calc(1x + 1px)'])]
+    #[TestWith(['resolution: calc(1 + 1x)'])]
+    #[TestWith(['resolution: calc(1x + 1)'])]
+    #[TestWith(['resolution: calc(1px * (1x))'])]
+    #[TestWith(['resolution: calc((1x) * 1dpi)'])]
+    #[TestWith(['resolution: calc(1 / (1dpi))'])]
+    #[TestWith(['resolution: calc(1x / sign(1em - 16px))'])]
+    #[TestWith(['resolution: min(2x, 1px)'])]
+    #[TestWith(['resolution: max(2, 1dpi)'])]
+    #[TestWith(['resolution: round(1x)'])]
+    #[TestWith(['resolution: round(1x, 2)'])]
+    #[TestWith(['resolution: rem(1x, 0dpi)'])]
+    #[TestWith(['resolution: mod(1x, 2x, 3x)'])]
+    #[TestWith(['resolution: calc(infinite)'])]
+    public function testInvalidCapabilityCalculationsFailAfterAMatch(string $expression): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style media="print, screen and ('.$expression.')"></style>X');
+    }
+
+    #[TestWith(['width: calc(1dpi)'])]
+    #[TestWith(['width: calc(1px * sign(1x))'])]
+    #[TestWith(['line-height: sign(1em)'])]
+    public function testMediaCalculationsStayOutOfLayout(string $declaration): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<p style="'.$declaration.'">X</p>');
+    }
+
+    public function testResolutionCalculationsRespectTheParserLimits(): void
+    {
+        $terms = implode(' + ', array_fill(0, 30, '1dpi'));
+        $this->assertOutputMatches("(resolution > calc({$terms} + sign(1px) * 1dpi))", true);
+        $this->expectException(InvalidArgumentException::class);
+        MediaMatch::evaluate("(resolution > calc({$terms} + sign(1px) * 1dpi + 1dpi))", new Paper());
+    }
+
+    public function testCalculatedSignsKeepTheSizeRestriction(): void
+    {
+        $paper = new Paper(480, 288, 48);
+        $query = '(aspect-ratio: calc(sign(17px - 1em) * 5) / 3) and (width = calc(sign(1x) * 5in))';
+        $input = '<style media="'.$query.'">@page {size: 4in; margin: 1px}</style>X';
+        self::assertEquals(new Paper(480, 288, 1), Pdf::html($input, $paper)->paper);
+    }
+
+    #[TestWith(['<style media="(resolution > calc(1x/**/+ 3dpi))"></style>'])]
+    #[TestWith(['<style>@media (grid:calc(1 -/**/1)) {}</style>'])]
+    public function testCalculatedCapabilitiesPreserveOperatorSpacing(string $style): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html($style.'X');
+    }
+
     public function testVeryLargeNumbersStayFiniteAndKeepTheirSign(): void
     {
         $digits = str_repeat('9', 10000);
@@ -155,7 +296,7 @@ final class MediaFeatureTest extends TestCase
     #[TestWith(['resolution: 1.dpcm'])]
     #[TestWith(['resolution: 1dpp'])]
     #[TestWith(['resolution: 1ex'])]
-    #[TestWith(['resolution: calc(6x / 2)'])]
+    #[TestWith(['resolution: calc(6x / 2dpi)'])]
     #[TestWith(['infinite < resolution < 100'])]
     #[TestWith(['color-gamut: rgb'])]
     #[TestWith(['grid: 1.0'])]

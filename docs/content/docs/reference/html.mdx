@@ -46,6 +46,7 @@ sources:
   - src/Css/LengthCalculation.php
   - src/Css/LengthComparison.php
   - src/Css/MediaFeature.php
+  - src/Css/Resolution.php
   - src/Css/MediaMatch.php
   - src/Css/PageBreak.php
   - src/Css/TextAlign.php
@@ -1921,7 +1922,13 @@ The following features accept a colon, `min-` and `max-` prefixes and [range com
 | `monochrome` | 0 because the PDF supports color | `(monochrome = 0)` |
 | `resolution` | `infinite` for vector output | `(600dpi < resolution <= infinite)` |
 
-Use signed integers for the first three features. For resolution, use `infinite` or a signed number immediately followed by `dpi`, `dpcm`, `dppx` or `x`. Decimal fractions and exponents are valid. Even zero needs a unit. Every finite value falls below `infinite`. A query such as `(min-resolution: 300dpi)` matches, but `(resolution: 300dpi)` does not. See [Media Queries Level 4 on vector output](https://www.w3.org/TR/mediaqueries-4/#resolution).
+The first three features accept signed integers and calculations that return numbers. Galley [rounds the final result](https://www.w3.org/TR/css-values-4/#calc-range) to the nearest integer. Halfway values round toward positive infinity. For example, `(color: calc(15 / 2))` matches eight bits per channel and `(monochrome: calc(-1 / 2))` matches zero. A decimal written outside a function, such as `(color: 7.5)`, is invalid.
+
+For resolution, use `infinite` or a signed number immediately followed by `dpi`, `dpcm`, `dppx` or `x`. Decimal fractions and exponents are valid. Even zero needs a unit. Every finite value falls below `infinite`. A query such as `(min-resolution: 300dpi)` matches, but `(resolution: 300dpi)` does not. See [Media Queries Level 4 on vector output](https://www.w3.org/TR/mediaqueries-4/#resolution).
+
+Resolution calculations can mix units. One `x` or `dppx` equals `96dpi`, and `1dpcm` equals `2.54dpi`. For example, `(resolution > calc(2x - 96dpi))` tests for more than 96 dots per inch. A calculation must produce a finite resolution. Use `infinite` on its own to test for vector output.
+
+Inside a media query, `sign()` accepts a number, a length or a resolution and returns −1, 0 or 1. For example, `sign(50dpcm - 127dpi)` gives zero. The length `1rem` in `sign(17px - 1rem)` uses the initial 16-pixel size, so the result is 1. Percentages and viewport units remain invalid.
 
 The remaining features accept a colon and one value. Galley rejects range comparisons and `min-` or `max-` prefixes for these features.
 
@@ -1935,6 +1942,8 @@ The remaining features accept a colon and one value. Galley rejects range compar
 | `color-gamut` | `srgb` | `p3`, `rec2020` |
 | `grid` | `0` | `1` |
 | `scan` | Neither value | `progressive`, `interlace` |
+
+For `grid`, a literal must be 0 or 1. Galley rounds a calculated value to an integer and limits it to the range from 0 to 1. For example, `(grid: calc(-2))` matches and `(grid: calc(2))` does not.
 
 With no value, a feature matches if its value exists and differs from zero and `none`. For example, `(overflow-block)` matches because Galley moves content onto additional pages. Both `(hover)` and `(scan)` are false. A printed page has no pointing device or screen scanning process.
 
@@ -3469,7 +3478,7 @@ For `font-size`, `line-height`, `vertical-align`, `text-indent`, `letter-spacing
 
 `abs()` takes one calculation and returns its magnitude in the same units. In `text-indent: abs(10% - 20px)`, Galley resolves the percentage against the content width before taking the absolute value. Columns of 100, 200 and 400 pixels give indents of 10, 0 and 20 pixels respectively.
 
-`sign()` accepts one unitless calculation. It returns −1 for a negative number, 0 for zero and 1 for a positive number. For example, `word-spacing: calc(2px * sign(1 - 3 / 2))` reduces the gap between words by 2 pixels. Galley rejects lengths and percentages inside `sign()`.
+In text properties, `sign()` accepts one unitless calculation. It returns −1 for a negative number, 0 for zero and 1 for a positive number. For example, `word-spacing: calc(2px * sign(1 - 3 / 2))` reduces the gap between words by 2 pixels. Text properties reject lengths and percentages inside `sign()`. [Media queries](#print-capabilities) also accept lengths and resolutions.
 
 For example, `line-height: clamp(1, 3 / 2, 2)` selects a multiplier of 1.5. A block in 20-pixel type has 30-pixel lines. A child in 10-pixel type inherits the multiplier and has 15-pixel lines. With `tab-size: min(4, 5 / 2)`, each block uses two and a half spaces in its own font.
 

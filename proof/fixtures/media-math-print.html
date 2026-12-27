@@ -1,0 +1,17 @@
+<!doctype html>
+<link rel="match" href="media-math-ref.html">
+<style>
+  html { font: 20px/25px Courier }
+  @media print and (color: calc(15 / 2)) and (resolution > calc(2x - 96dpi)) {
+    @page { size: 264px 144px; margin: 24px 36px }
+    p { color: teal }
+  }
+  @media (grid: calc(2 * sign(17px - 1rem))) {
+    p { display: none }
+  }
+</style>
+<style media="screen, (color-index: sign(50dpcm - 127dpi)) and (monochrome = calc(-1 / 2))">
+  p + p { text-align: end }
+</style>
+<p>Order 17</p>
+<p>Paid</p>

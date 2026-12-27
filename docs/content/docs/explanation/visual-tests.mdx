@@ -184,6 +184,8 @@ sources:
   - proof/fixtures/media-calculations-ref.html
   - proof/fixtures/media-ratios-print.html
   - proof/fixtures/media-ratios-ref.html
+  - proof/fixtures/media-math-print.html
+  - proof/fixtures/media-math-ref.html
   - proof/fixtures/media-ranges-print.html
   - proof/fixtures/media-ranges-ref.html
   - proof/fixtures/page-box-sizing-print.html
@@ -799,6 +801,13 @@ sources:
   - proof/wpt/css/mediaqueries/mq-calc-006.html
   - proof/wpt/css/mediaqueries/mq-calc-007.html
   - proof/wpt/css/mediaqueries/mq-calc-008.html
+  - proof/wpt/css/mediaqueries/mq-calc-resolution.html
+  - proof/wpt/css/mediaqueries/mq-calc-sign-function-001.html
+  - proof/wpt/css/mediaqueries/mq-calc-sign-function-002.html
+  - proof/wpt/css/mediaqueries/mq-calc-sign-function-003.html
+  - proof/wpt/css/mediaqueries/mq-calc-sign-function-004.html
+  - proof/wpt/css/mediaqueries/mq-calc-sign-function-005.html
+  - proof/wpt/css/mediaqueries/mq-calc-sign-function-006.html
   - proof/wpt/css/mediaqueries/test_media_queries.html
   - proof/wpt/html/editing/the-hidden-attribute/hidden-1-ref.html
   - proof/wpt/html/editing/the-hidden-attribute/hidden-1a.html
@@ -858,6 +867,7 @@ sources:
   - src/Css/TextSource.php
   - src/Css/FirstLetter.php
   - src/Css/MediaFeature.php
+  - src/Css/Resolution.php
   - src/Css/MediaMatch.php
   - src/Css/PageBreak.php
   - src/Css/RelativeSelector.php
@@ -2244,7 +2254,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 291 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 292 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -2383,6 +2393,12 @@ A later rule checks the paper width and color support. It matches, but the width
 The test uses a [print capability query](/reference/html/#print-capabilities) to force a page break before “Paid”. The reference forces a break after “Order 17”. PHPUnit also checks that each sheet contains just the expected line at the correct position.
 
 PHPUnit reads 50 individual syntax examples from the WPT media query suite, then substitutes feature names in 18 color and 39 resolution examples. Another 16 queries check whether a condition matches. The pinned suite treats a negative resolution as unknown. Galley tests those limits separately because [Media Queries Level 4](https://www.w3.org/TR/mediaqueries-4/#mq-range-context) requires a comparison with a negative resolution to parse. For example, `(min-resolution: -3dpi)` matches and `(max-resolution: -3dpi)` does not.
+
+In `media-math-print.html`, the [color depth calculation](/reference/html/#print-capabilities) gives 7.5, which rounds to eight bits per channel. The resolution limit `calc(2x - 96dpi)` gives 96 dots per inch. Both conditions match, so the page measures 264 by 144 pixels and the text prints in teal. The query can set the sheet size because it tests only the output capabilities.
+
+A `grid` query would hide both lines if `sign(17px - 1rem)` used the 20-pixel root font. With the initial 16-pixel font, the sign is positive and both lines stay visible. In a separate query `50dpcm` equals `127dpi` exactly, and −0.5 rounds to zero. That puts “Paid” at the right margin.
+
+PHPUnit reads the queries from [the WPT resolution case and six `sign()` cases](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/mediaqueries). It runs each query on the original 480-by-288-pixel sheet in `@media` and `<style media>`. For the aspect ratio case it drops the `screen` restriction so the comparison runs in print.
 
 ## Why the font matters to a media query test
 
