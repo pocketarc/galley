@@ -154,11 +154,42 @@ final class AttributeSelectorTest extends TestCase
         Selector::parse("[title=\"\xff\"]");
     }
 
-    public function testHtmlStillRequiresAsciiAttributeNames(): void
+    #[TestWith(['data-地域', 'data-地域'])]
+    #[TestWith(['data-地域', 'DATA-\5730\57df'])]
+    #[TestWith(['DATA-📦', 'data-\1f4e6'])]
+    #[TestWith(['data-É', 'DATA-\c9'])]
+    #[TestWith(['data-order.id', 'data-order\.id'])]
+    #[TestWith(['data-order:id', 'data-order\:id'])]
+    #[TestWith(['data-order,id', 'data-order\,id'])]
+    #[TestWith(['data-x)y', 'data-x\)y'])]
+    #[TestWith(['data-a|b', 'data-a\|b'])]
+    public function testUnicodeDataAttributesMatchSelectorsAndGeneratedText(string $attribute, string $name): void
+    {
+        $html = '<style>p['.$name.'=A17]::before {content:attr('.$name.') " "}</style>'
+            .'<p '.$attribute.'="A17" data-é="B21">Orders</p>';
+        self::assertSame(Pdf::html('<p>A17 Orders</p>')->output(), Pdf::html($html)->output());
+    }
+
+    #[TestWith(["data-\xff"])]
+    #[TestWith(["data-\x7f"])]
+    #[TestWith(["data-\u{80}"])]
+    #[TestWith(["data-\u{fdd0}"])]
+    #[TestWith(["data-\u{10ffff}"])]
+    #[TestWith(['data-a<b'])]
+    #[TestWith(['data-a"b'])]
+    #[TestWith(['data-a/b'])]
+    #[TestWith(['地域'])]
+    public function testInvalidDataAttributeNamesFail(string $name): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('Invalid HTML markup.');
-        Pdf::html('<style>[data-地域] {color:red}</style><p data-地域=東京>X</p>');
+        Pdf::html('<p '.$name.'="A17">Orders</p>');
+    }
+
+    public function testDuplicateDataAttributesIgnoreOnlyAsciiCase(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Duplicate HTML attribute: data-É.');
+        Pdf::html('<p DATA-É="A" data-É="B">Orders</p>');
     }
 
     public function testWordMatchingUsesOnlyAsciiWhitespace(): void

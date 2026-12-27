@@ -735,7 +735,7 @@ Explicit lengths and percentages must resolve to [whole CSS pixels](/reference/h
 
 Every supported element also accepts `id`, `class`, `title`, `data-*`, [`dir`](#writing-mode-and-direction) and [`hidden`](/reference/html/#display). The `<bdo>` element requires `dir="ltr"`. The `title` attribute does not set the PDF title. Galley accepts `<!doctype html>` and ordinary HTML comments.
 
-Galley accepts only ASCII attribute names in HTML. In an [attribute selector](#attribute-selectors), escape a period or colon in the name. Use `[data-order\.id]` for `data-order.id` and `[data-order\:id]` for `data-order:id`. The name `data-order-id` needs no escapes.
+Custom `data-*` names can contain Unicode characters. For example, `[data-地域]` matches `<p data-地域="West">Orders</p>`. Only ASCII letters ignore case. `data-É` and `data-é` are distinct. In an [attribute selector](#attribute-selectors) or [`attr()`](#bookmark-labels-from-attributes), escape a period or colon in the name. Use `[data-order\.id]` for `data-order.id` and `[data-order\:id]` for `data-order:id`. The name `data-order-id` needs no escapes.
 
 | Element | Additional attributes | Effect |
 | --- | --- | --- |
@@ -1260,7 +1260,7 @@ The bookmarks read `Rates`, `A1 - North` and `Returns`. All three headings print
 | `attr(title raw-string)` | The whole label reverts to the element's text |
 | `attr(title raw-string, "Details")` | `Details` |
 
-Use an unescaped ASCII identifier for the attribute name. HTML attribute names ignore case. A leading `|` selects the empty namespace. Galley accepts the optional `raw-string` type. After the comma, supply one or more parts allowed in the same label, including another `attr()`. Galley checks the syntax of the whole expression but reads only the attributes it needs.
+Use a [CSS identifier](#css-rules) for the attribute name. HTML attribute names ignore ASCII case. For `<h2 data-title.short="Orders">Orders by region</h2>`, `bookmark-label: attr(data-title\.short)` sets the bookmark to `Orders`. The same escapes work in `string-set`, generated text and [cross-references](#cross-references). A leading `|` selects the empty namespace. Galley accepts the optional `raw-string` type. After the comma, supply one or more parts allowed in the same label, including another `attr()`. Galley checks the syntax of the whole expression but reads only the attributes it needs.
 
 For example, `bookmark-label: attr(data-short, attr(title, content()))` uses the first attribute present, even if its value is empty. If both are missing, the bookmark uses the heading text. To number only the headings that lack a short label, use `bookmark-label: attr(data-short, counter(Part) ". " content())`.
 

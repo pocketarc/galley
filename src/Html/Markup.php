@@ -35,7 +35,7 @@ final class Markup
     ];
 
     private const string ATTRIBUTE = <<<'REGEX'
-        ~[ \t\n\f\r]+ ([a-zA-Z][a-zA-Z0-9_.:-]*)
+        ~[ \t\n\f\r]+ ((?i:data-)[^\x00-\x20\x7f"'<>/=]++ | [a-zA-Z][a-zA-Z0-9_.:-]*)
         (?: [ \t\n\f\r]* = [ \t\n\f\r]*
             (?| "([^"]*)" | '([^']*)' | ([^ \t\n\f\r"'`=<>]+) )
         )?~Ax
@@ -153,6 +153,10 @@ final class Markup
         $direction = null;
         while (preg_match(self::ATTRIBUTE, $html, $attribute, 0, $offset)) {
             $name = strtolower($attribute[1]);
+            // Validate each attribute name without rescanning the document for UTF-8.
+            if (preg_match('/[\p{Cc}\p{Noncharacter_Code_Point}]/u', $name) !== 0) {
+                throw new InvalidArgumentException('Invalid HTML markup.');
+            }
             if (isset($seen[$name])) {
                 throw new InvalidArgumentException("Duplicate HTML attribute: {$name}.");
             }

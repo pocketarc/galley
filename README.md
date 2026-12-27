@@ -211,6 +211,8 @@ Use `h2 { bookmark-label: attr(data-short, content()) }` to set a short bookmark
 
 Use `h2 { bookmark-label: attr(data-short, attr(title, content())) }` to try `data-short` first, then `title`, then the heading text. The next choice is used only when the current attribute is missing. The bookmark label is empty when `data-short` is empty.
 
+With `<h2 data-order.id="A17">Orders</h2>`, `h2::before { content: attr(data-order\.id) " " }` prints `A17 Orders`. The backslash escapes the period in the CSS name.
+
 Use `h2::before { content: attr(data-number) ". " }` to print `<h2 data-number="3">Returns</h2>` as `3. Returns`. To reuse the number and title in a page header, store them with `h2 { string-set: section content(before) " " content() }`. Print them with `@page { @top-center { content: string(section) } }`. Use `content(after)` to get the text from `::after`. The default PDF bookmark label is `Returns`.
 
 To number `h2` headings, reset the counter with `body { counter-reset: chapter }`. Increment it with `h2 { counter-increment: chapter }`. Print the number before each heading with `h2::before { content: counter(chapter) ". " }`. Galley skips hidden headings and continues numbering across page breaks. For nested numbers such as `2.1`, use `counters(chapter, ".")`.

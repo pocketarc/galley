@@ -8,15 +8,11 @@ use Dom\Element;
 
 final readonly class TargetReference
 {
-    private const string PATTERN = <<<'REGEX'
-        ~target-(?<kind>text|counters?)\(\s*
-            (?:
-                attr\(\s*\|?(?<attribute>(?:--|-?[a-z_])[a-z0-9_-]*+)(?:\s+url)?\s*\)
-                | \x1f(?<string>\d++)\x1f
-                | url\(\s*(?:\x1f(?<quoted>\d++)\x1f|(?<url>[^"'\s()\\\x00-\x1f\x7f]++))\s*\)
-            )
-            \s*~Aix
-        REGEX;
+    private const string PATTERN = '~(*UTF)target-(?<kind>text|counters?)\(\s*(?:'
+        .'attr\(\s*\|?(?<attribute>'.Tokenizer::ESCAPABLE_IDENTIFIER.')(?:\s+url)?\s*\)'
+        .'|\x1f(?<string>\d++)\x1f'
+        .'|url\(\s*(?:\x1f(?<quoted>\d++)\x1f|(?<url>[^"\'\s()\\\\\x00-\x1f\x7f]++))\s*\)'
+        .')\s*~Air';
 
     private function __construct(
         private ?string $attribute,
@@ -56,7 +52,9 @@ final readonly class TargetReference
         }
         $offset = $end;
 
-        return new self($token['attribute'] === null ? null : strtolower($token['attribute']),
+        $attribute = $token['attribute'] === null ? null : Tokenizer::identifierValue($token['attribute'], $strings);
+
+        return new self($attribute === null ? null : strtolower($attribute),
             $index === null ? $token['url'] ?? '' : $strings[$index], $counter, $source);
     }
 
