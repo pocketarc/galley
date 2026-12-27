@@ -34,8 +34,8 @@ final class LabColorTest extends TestCase
 
     #[TestWith(['lab', 35, 12])]
     #[TestWith(['oklab', 35, 12])]
-    #[TestWith(['lch', 44, 15])]
-    #[TestWith(['oklch', 44, 15])]
+    #[TestWith(['lch', 44, 20])]
+    #[TestWith(['oklch', 44, 20])]
     public function testUpstreamValues(string $model, int $count, int $supported): void
     {
         $valid = file_get_contents(self::WPT.'color-valid-lab.html');
@@ -44,7 +44,13 @@ final class LabColorTest extends TestCase
         self::assertSame($count, preg_match_all($pattern, $valid, $cases, PREG_SET_ORDER));
         $opaque = $transparent = 0;
         foreach ($cases as [, $input, $expected]) {
-            if (str_contains($input, 'calc(') || str_contains($expected, ' / 0.5)')) {
+            if (preg_match('~\A((?:ok)?lch\(\S+ \S+ )calc\((0\.5|-?infinity|NaN|0 / 0)\)\)\z~', $input, $hue)) {
+                $literal = $hue[1].($hue[2] === '0.5' ? '0.5' : '0').')';
+                $color = Color::parse($literal);
+                self::assertNotNull($color);
+                self::assertSame($color, Color::parse($input), $input);
+                ++$opaque;
+            } elseif (str_contains($input, 'calc(') || str_contains($expected, ' / 0.5)')) {
                 self::assertNull(Color::parsePaint($input), $input);
             } elseif (str_contains($expected, ' / ')) {
                 self::assertNull(Color::parse($input), $input);

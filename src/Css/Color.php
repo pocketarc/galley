@@ -8,7 +8,7 @@ use LogicException;
 
 final class Color
 {
-    private const string COLOR_FUNCTION = '/\Acolor\([ \t\r\n\f]*([a-z0-9-]++)[ \t\r\n\f]++([^()]*+)\)\z/';
+    private const string COLOR_FUNCTION = '/\Acolor\(\s*([a-z0-9-]++)\s++(.*)\)\z/s';
     public const array PREDEFINED = [
         'srgb', 'srgb-linear', 'display-p3', 'display-p3-linear', 'a98-rgb', 'prophoto-rgb', 'rec2020',
         'xyz', 'xyz-d50', 'xyz-d65',
@@ -162,7 +162,7 @@ final class Color
     {
         // Tokens can be separated by CSS comments. Binary plus and minus in calculations must have spaces
         // around them.
-        if (!str_contains($value, "\v") || preg_match('/color-mix\(|rgba?\([^()]*\(/i', $value)) {
+        if (!str_contains($value, "\v") || preg_match('/color-mix\(|\([^()]*\(/i', $value)) {
             return $value;
         }
 
@@ -295,11 +295,14 @@ final class Color
 
     private static function colorFunction(string $value): ?array
     {
-        if (preg_match('/\A(hsla?|hwb|lab|oklab|lch|oklch)\(([^()]*+)\)\z/', $value, $function)) {
-            return [$function[1] === 'hsla' ? 'hsl' : $function[1], $function[2]];
-        }
-        if (preg_match('/\Argba?\((.*)\)\z/s', $value, $function)) {
-            return ['rgb', $function[1]];
+        if (preg_match('/\A(rgba?|hsla?|hwb|lab|oklab|lch|oklch)\((.*)\)\z/s', $value, $function)) {
+            $model = match ($function[1]) {
+                'rgba' => 'rgb',
+                'hsla' => 'hsl',
+                default => $function[1],
+            };
+
+            return [$model, $function[2]];
         }
         if (preg_match(self::COLOR_FUNCTION, $value, $function)
             && in_array($function[1], self::PREDEFINED, true)) {
@@ -405,8 +408,8 @@ final class Color
     {
         $trim = static fn (string $part): string => trim($part, " \t\r\n\f");
         $legacy = str_contains($arguments, ',');
-        if ($model === 'rgb' && str_contains($arguments, '(')) {
-            $parts = RgbCalculation::split($arguments);
+        if (str_contains($arguments, '(')) {
+            $parts = ColorCalculation::split($model, $arguments);
             if ($parts === null) {
                 return null;
             }
@@ -429,13 +432,13 @@ final class Color
             if (in_array('none', $channels, true)) {
                 return null;
             }
-            $percent = RgbCalculation::isPercentage($channels[0]);
-            if ($percent !== RgbCalculation::isPercentage($channels[1])
-                || $percent !== RgbCalculation::isPercentage($channels[2])) {
+            $percent = ColorCalculation::isPercentage($channels[0]);
+            if ($percent !== ColorCalculation::isPercentage($channels[1])
+                || $percent !== ColorCalculation::isPercentage($channels[2])) {
                 return null;
             }
         }
-        if ($alpha instanceof RgbCalculation) {
+        if ($alpha instanceof ColorCalculation) {
             $opacity = $alpha->component($mixing, alpha: true, partial: $partial);
 
             return $opacity === null ? null : [$channels, $legacy, $opacity];
@@ -547,7 +550,7 @@ final class Color
         $hex = '';
         foreach ($channels as $channel) {
             $byte = match (true) {
-                $channel instanceof RgbCalculation => $channel->component(mixing: false),
+                $channel instanceof ColorCalculation => $channel->component(mixing: false),
                 $channel === 'none' => 0,
                 default => self::component($channel, normalized: $normalized),
             };
@@ -578,7 +581,7 @@ final class Color
                 continue;
             }
             if ($model === 'rgb') {
-                if ($channel instanceof RgbCalculation) {
+                if ($channel instanceof ColorCalculation) {
                     $values[] = $channel->component(mixing: true);
                     continue;
                 }
@@ -588,6 +591,12 @@ final class Color
                 }
                 $value = ColorDecimal::number($number[1]);
                 $values[] = max(0, min(255, $percent ? $value / 100 * 255 : $value));
+                continue;
+            }
+            if ($channel instanceof LengthScale) {
+                $degrees = $channel->sign * $channel->numerator / $channel->denominator;
+                $degrees = $degrees < 0 ? $degrees + 360 : $degrees;
+                $values[] = $degrees === 360.0 ? 0 : $degrees;
                 continue;
             }
             $value = self::coordinate($channel, $model, $index, $legacy);

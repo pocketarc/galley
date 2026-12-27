@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
-final readonly class RgbCalculation
+final readonly class ColorCalculation
 {
     private function __construct(private LengthScale $value, private bool $percent) {}
 
-    public static function split(string $arguments): ?array
+    public static function split(string $model, string $arguments): ?array
     {
         if (str_contains($arguments, "\0")) {
             return null;
@@ -22,6 +22,9 @@ final readonly class RgbCalculation
         }
         $legacy = count($channels) > 1;
         if ($legacy) {
+            if ($model !== 'rgb' && $model !== 'hsl') {
+                return null;
+            }
             $alpha = count($channels) === 4 ? array_pop($channels) : null;
         } else {
             $parts = self::parts($arguments, '/', 2);
@@ -36,7 +39,12 @@ final readonly class RgbCalculation
         }
         foreach ($channels as $index => $channel) {
             if (str_contains($channel, '(')) {
-                $channels[$index] = self::parse($channel);
+                $channels[$index] = match (true) {
+                    $model === 'rgb' => self::parse($channel),
+                    $index === 0 && ($model === 'hsl' || $model === 'hwb'),
+                    $index === 2 && ($model === 'lch' || $model === 'oklch') => self::hue($channel),
+                    default => null,
+                };
                 if ($channels[$index] === null) {
                     return null;
                 }
@@ -65,18 +73,59 @@ final readonly class RgbCalculation
         return $parts;
     }
 
+    private static function hue(string $expression): LengthScale|string|null
+    {
+        $offset = 0;
+        $result = CalculationParser::colorComponent($expression, $offset);
+        if ($result === null) {
+            $limit = self::nonfinite($expression);
+
+            return $limit !== null && !$limit->percent ? '0' : null;
+        }
+        if ($offset !== strlen($expression)) {
+            return null;
+        }
+        if ($result instanceof CalculatedDimension) {
+            $angle = $result->value;
+            if ($result->unit === 'rad') {
+                return sprintf('%.17h', $angle->sign * $angle->numerator / $angle->denominator).'rad';
+            }
+            if ($result->unit !== 'deg') {
+                return null;
+            }
+        } else {
+            $angle = $result;
+        }
+
+        // Reduce angles in whole degrees before multiplying by 360 to prevent denominator overflow below one
+        // turn.
+        $turns = intdiv(intdiv($angle->numerator, $angle->denominator), 360);
+        $remainder = $angle->numerator - $turns * 360 * $angle->denominator;
+
+        return new LengthScale($remainder, $angle->denominator, $angle->sign);
+    }
+
     private static function parse(string $expression): ?self
     {
         $offset = 0;
         $result = CalculationParser::colorComponent($expression, $offset);
-        if ($result !== null && $offset === strlen($expression)) {
-            return $result instanceof LengthScale
-                ? new self($result, false)
-                : new self($result->value, true);
+        if ($result === null) {
+            return self::nonfinite($expression);
+        }
+        if ($offset !== strlen($expression)) {
+            return null;
+        }
+        if ($result instanceof LengthScale) {
+            return new self($result, false);
         }
 
-        // Positive infinity maps to the channel maximum for CSS channels. Negative infinity and NaN map to
-        // zero. A quotient with a zero denominator uses the same limits.
+        return $result->unit === '%' ? new self($result->value, true) : null;
+    }
+
+    private static function nonfinite(string $expression): ?self
+    {
+        // Galley maps infinite hues to zero degrees. In RGB and alpha channels, positive infinity maps to the
+        // channel maximum. Negative infinity and NaN map to zero.
         if (preg_match('/\Acalc\(\s*(infinity|-infinity|nan)\s*\)\z/', $expression, $match)) {
             return new self(new LengthScale($match[1] === 'infinity' ? 255 : 0), false);
         }

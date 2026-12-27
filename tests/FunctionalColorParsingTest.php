@@ -12,8 +12,8 @@ final class FunctionalColorParsingTest extends TestCase
 {
     private const string WPT = __DIR__.'/../proof/wpt/css/css-color/parsing/';
 
-    #[TestWith(['hsl', 60, 22, 23])]
-    #[TestWith(['hwb', 39, 15, 6])]
+    #[TestWith(['hsl', 60, 26, 23])]
+    #[TestWith(['hwb', 39, 19, 6])]
     public function testUpstreamHueFunctions(string $name, int $validCount, int $supportedCount, int $invalidCount): void
     {
         $valid = file_get_contents(self::WPT.'color-valid-'.$name.'.html');
@@ -22,7 +22,7 @@ final class FunctionalColorParsingTest extends TestCase
         self::assertCount($validCount, $cases);
         $accepted = 0;
         foreach ($cases as [, $input, $expected]) {
-            if (str_contains($input, 'calc(') || str_contains($input, ' / ')) {
+            if (!str_starts_with($expected, 'rgb(') && (str_contains($input, 'calc(') || str_contains($input, ' / '))) {
                 self::assertNull(Color::parse($input), $input);
                 continue;
             }
