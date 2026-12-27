@@ -2892,12 +2892,23 @@ These properties apply to `@page`, individual [margin boxes](#margin-box-outline
 
 | Property | Values | Default |
 | --- | --- | --- |
-| `outline-style` | `solid`, `double`, `dotted`, `dashed`, `groove`, `ridge`, `inset`, `outset` or `none` | `none` |
+| `outline-style` | `auto`, `solid`, `double`, `dotted`, `dashed`, `groove`, `ridge`, `inset`, `outset` or `none` | `none` |
 | `outline-width` | A nonnegative [length](/reference/html/#lengths), a [calculation](#calculations-for-text), a [comparison](#size-comparisons), `thin` (1 pixel), `medium` (3 pixels) or `thick` (5 pixels) | `medium` |
-| `outline-color` | One [color](/reference/html/#color) | `currentColor`, the text color of the page, margin box or block |
+| `outline-color` | `auto` or one [color](/reference/html/#color) | `auto` |
 | `outline-offset` | A signed length, a calculation, a [comparison](#size-comparisons) or `inset` | `0` |
 
-The `outline` shorthand takes a width, style or color, or any combination of the three in any order. It resets omitted values to their defaults and leaves `outline-offset` unchanged. A zero width, `outline-style: none` or `outline-color: transparent` hides the outline. Galley rejects percentages for both width and offset. It accepts viewport units on blocks only.
+The `outline` shorthand takes a width, style or color, or any combination of the three in any order. It resets omitted values to their defaults and leaves `outline-offset` unchanged. `outline-style: none` or `outline-color: transparent` hides the outline. A zero width hides it for every style except `auto`. Galley rejects percentages for both width and offset. It accepts viewport units on blocks only.
+
+With [`outline-style: auto`](https://www.w3.org/TR/css-ui-4/#outline-style), Galley draws a solid three-pixel line. It ignores `outline-width` and uses three pixels for `outline-offset: inset`. Changing the style to `solid` restores the specified width.
+
+The default `outline-color: auto` uses Galley’s [accent color](#system-colors) (`#b3d7ff`) when the style is `auto`. With any other style it uses the text color. An explicit `currentColor` always uses the text color.
+
+| Shorthand | Result |
+| --- | --- |
+| `outline: auto` | Three-pixel line in the accent color |
+| `outline: 0 auto` | Three-pixel line in the accent color |
+| `outline: auto navy` | Three-pixel navy line |
+| `outline: auto 2px solid` | Two-pixel line in the text color |
 
 For a 20-pixel font, `outline: calc(.1em + 1px) solid maroon` sets a three-pixel line. A negative result for `outline-width` becomes zero. A negative length written directly, such as `outline-width: -1px`, is invalid. For `outline-offset`, a negative result moves the outline inward.
 
@@ -2996,7 +3007,7 @@ Each box accepts the properties in this table and their [logical equivalents](/r
 | [`min-width`, `min-height`](/reference/html/#margin-box-size-limits) | One nonnegative length, a percentage, a calculation or `auto` | `auto` |
 | [`max-width`, `max-height`](/reference/html/#margin-box-size-limits) | One nonnegative length, a percentage, a calculation or `none` | `none` |
 | [`margin`](/reference/html/#spacing-between-margin-boxes) | One to four signed lengths, percentages, calculations or `auto`, or one value per physical side with `margin-top`, `margin-right`, `margin-bottom` and `margin-left` | `0` on every side |
-| [`outline`](/reference/html/#margin-box-outlines) | Width, style and color in any order, or `outline-width`, `outline-style` and `outline-color` separately | `medium none currentColor` |
+| [`outline`](/reference/html/#margin-box-outlines) | Width, style and color in any order, or `outline-width`, `outline-style` and `outline-color` separately | `medium none auto` |
 | [`outline-offset`](/reference/html/#margin-box-outlines) | A signed length, a length calculation or `inset` | `0` |
 | [`padding`](/reference/html/#margin-box-padding) | One to four lengths, percentages or calculations, or one value per physical side with `padding-top`, `padding-right`, `padding-bottom` and `padding-left` | `0` on every side |
 | [`text-align`](/reference/html/#text-alignment) | A position, `justify`, `justify-all` or `match-parent` | See the table above |
@@ -4282,7 +4293,7 @@ Text defaults to black. After the [cascade](/reference/html/#css-rules), an elem
 | `background`, `background-color` | [Margin boxes](/reference/html/#margin-box-backgrounds) | One color. Fills the whole box behind its label by default. |
 | `background-clip` | [Margin boxes](/reference/html/#margin-box-backgrounds) | `border-box` covers the entire box. `padding-box` excludes the border. `content-box` excludes the padding and border. |
 | `background-clip` | `@page` | `border-box`, `padding-box` or `content-box`. The page background covers the full sheet with all three values. |
-| `outline-color`, [`outline`](/reference/html/#page-outlines) | `@page`, [margin boxes](#margin-box-outlines) and [blocks](#block-outlines) | One color. Omitting the color in `outline` resets it to `currentColor`. |
+| `outline-color`, [`outline`](/reference/html/#page-outlines) | `@page`, [margin boxes](#margin-box-outlines) and [blocks](#block-outlines) | One color or `auto`. Omitting the color in `outline` resets it to `auto`. |
 | `background`, `background-color` | `body` | One color. Covers the area inside the page margins, including page padding, even on a page without text. Galley draws the page border over this background. |
 | `background`, `background-color` | [Content blocks](/reference/html/#content-blocks) | One color. Fills the content and padding by default. The underlying background shows through the margins and any block without a background. |
 | [`background-clip`](/reference/html/#background-clipping) | `body`, [content blocks](/reference/html/#content-blocks) and [inline text elements](/reference/html/#inline-fonts) | `border-box`, `padding-box` or `content-box`. Only a content block with padding shows a difference. |

@@ -228,11 +228,15 @@ final class Stylesheet
         if ($style === 'none') {
             return null;
         }
-        $width = $this->lineWidth($font, $rules[$prefix.'outline-width'][1] ?? null, $viewport);
+        // CSS UI says to ignore the specified width for automatic outlines. Galley chooses three pixels for
+        // painting and the inset offset.
+        $width = $style === 'auto' ? Declarations::MEDIUM_LINE_WIDTH_PX
+            : $this->lineWidth($font, $rules[$prefix.'outline-width'][1] ?? null, $viewport);
         if ($width === 0) {
             return null;
         }
-        $color = Color::resolve($rules[$prefix.'outline-color'][1] ?? null, $current);
+        $color = $rules[$prefix.'outline-color'][1] ?? 'auto';
+        $color = $color === 'auto' ? ($style === 'auto' ? Color::ACCENT : $current) : Color::resolve($color, $current);
         $offset = $rules[$prefix.'outline-offset'][1] ?? null;
         // The inset follows the final outline width, including changes from a later shorthand or a more specific declaration.
         $distance = $offset === 'inset' ? -$width : ($offset?->pixels($font, $this->rootFont, null, $viewport) ?? 0);

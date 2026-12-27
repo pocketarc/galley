@@ -86,6 +86,8 @@ sources:
   - proof/fixtures/double-decoration-ref.html
   - proof/fixtures/double-outline-print.html
   - proof/fixtures/double-outline-ref.html
+  - proof/fixtures/automatic-outlines-print.html
+  - proof/fixtures/automatic-outlines-ref.html
   - proof/fixtures/discard-spaces-print.html
   - proof/fixtures/discard-spaces-ref.html
   - proof/fixtures/display-print.html
@@ -1058,6 +1060,14 @@ sources:
   - proof/wpt/css/css-text/word-spacing/word-spacing-002-ref.html
   - proof/wpt/css/css-ui/outline-offset-inset-001-ref.html
   - proof/wpt/css/css-ui/outline-offset-inset-001.html
+  - proof/wpt/css/css-ui/parsing/outline-color-computed.html
+  - proof/wpt/css/css-ui/parsing/outline-color-invalid.html
+  - proof/wpt/css/css-ui/parsing/outline-color-valid.html
+  - proof/wpt/css/css-ui/parsing/outline-computed.html
+  - proof/wpt/css/css-ui/parsing/outline-invalid.html
+  - proof/wpt/css/css-ui/parsing/outline-shorthand.html
+  - proof/wpt/css/css-ui/parsing/outline-style-computed.html
+  - proof/wpt/css/css-ui/parsing/outline-valid.html
   - proof/wpt/css/css-ui/parsing/outline-offset-computed.html
   - proof/wpt/css/css-ui/parsing/outline-width-computed.html
   - proof/wpt/css/css-ui/parsing/outline-offset-invalid.html
@@ -1453,6 +1463,7 @@ sources:
   - tests/PageNumberingTest.php
   - tests/PageOrientationTest.php
   - tests/PageOutlineTest.php
+  - tests/AutomaticOutlineTest.php
   - tests/PagePaddingTest.php
   - tests/PageSizeLimitTest.php
   - tests/PageTextAlignmentTest.php
@@ -2976,7 +2987,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 505 comparisons. In 287 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 178 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 506 comparisons. In 287 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 178 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -3315,7 +3326,17 @@ The [reference](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf7494
 
 PHPUnit also checks 14 computed widths and offsets with a 40-pixel font and a solid outline. The expression `calc(10px - 0.5em)` gives a zero width or a negative ten-pixel offset. Galley rejects the two `2.5px` examples because it requires whole pixels.
 
-The test also checks 13 `outline-style` examples. Galley accepts nine of the ten valid styles. It rejects `auto` and all three invalid examples, including `hidden`. CSS allows `hidden` for borders and excludes it from [outline styles](https://www.w3.org/TR/css-ui-4/#outline-style).
+The test also checks 13 `outline-style` examples. Galley accepts all ten valid styles and rejects all three invalid examples, including `hidden`. CSS allows `hidden` for borders and excludes it from [outline styles](https://www.w3.org/TR/css-ui-4/#outline-style).
+
+## How the same keyword sets the outline style or color
+
+In `automatic-outlines-print.html`, the page has [`outline: 0 auto`](/reference/html/#page-outlines). The reference draws a three-pixel line in the accent color. Treating the zero as the visible width would erase that line.
+
+The header uses `outline: auto 2px solid`. With the style set to `solid`, the keyword `auto` controls only the color, so the line matches the navy text. The paragraph specifies maroon and leaves the style automatic. Its three-pixel line sits inside the box even though the shorthand specifies `thick`.
+
+`AutomaticOutlineTest.php` reads eight more [WPT files](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-ui/parsing). It checks all six orders of the width, style and color, the longhands of a ridge outline and all ten computed styles. It also checks which color appears in the PDF when a blue element has an automatic or solid outline.
+
+Of the 22 valid shorthand and color inputs, Galley accepts 18. The other four specify partial opacity. It rejects all seven invalid inputs. These checks use the declarations from the upstream scripts and compare the parsed values or the resulting PDFs.
 
 ## What shows through a double page outline
 

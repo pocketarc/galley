@@ -96,9 +96,10 @@ final class PageOutlineTest extends TestCase
         foreach ($matches[1] as $style) {
             $css = 'outline-style:'.$style;
             $source = '<style>@page {outline:6px solid navy; '.$css.'}</style>A';
-            if ($kind === 'valid' && $style !== 'auto') {
+            if ($kind === 'valid') {
                 $flow = Flow::read($source, new Paper());
-                self::assertSame($style === 'none' ? null : ['000080', 6, 0, $style], $flow->pageOutlineFor('', 0));
+                $width = $style === 'auto' ? 3 : 6;
+                self::assertSame($style === 'none' ? null : ['000080', $width, 0, $style], $flow->pageOutlineFor('', 0));
                 continue;
             }
             try {
@@ -369,7 +370,7 @@ final class PageOutlineTest extends TestCase
     #[TestWith(['@page {outline-offset:1vw}'])]
     #[TestWith(['@page {outline-offset:- 2px}'])]
     #[TestWith(['@page {outline-color:#0001}'])]
-    #[TestWith(['@page {outline-style:auto}'])]
+    #[TestWith(['@page {outline-style:auto solid}'])]
     #[TestWith(['@page {outline-top-width:4px}'])]
     #[TestWith(['@page {@top-left {outline:hidden}}'])]
     #[TestWith(['p {outline:ridge hidden}'])]

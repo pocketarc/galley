@@ -51,9 +51,8 @@ final class MarginBoxOutlineTest extends TestCase
                 }
                 foreach ($values[1] as $value) {
                     $supported = $kind === 'valid' && match ($part) {
-                        'style' => $value !== 'auto',
                         'offset' => $value !== 'calc(3rem + 4vw)',
-                        'width' => true,
+                        'style', 'width' => true,
                     };
                     yield $name.':'.$value => [$name.':'.$value, $supported];
                 }

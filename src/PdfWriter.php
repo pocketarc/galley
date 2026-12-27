@@ -476,7 +476,7 @@ final class PdfWriter
         $x = min(-$outline->offsetPx, $outline->widthPx / 2);
         $y = min(-$outline->offsetPx, $outline->heightPx / 2);
         $clip = $outline->clip;
-        if ($outline->style !== 'solid' && $outline->style !== 'double') {
+        if (!in_array($outline->style, ['solid', 'double', 'auto'], true)) {
             $outerLeft = $left + $x - $width;
             $outerTop = $outline->topPx + $y - $width;
             $outerWidth = $outline->widthPx + 2 * ($width - $x);
