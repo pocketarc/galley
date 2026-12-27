@@ -180,6 +180,7 @@ sources:
   - tests/LanguageSelectorTest.php
   - tests/InteractionSelectorTest.php
   - tests/LogicalSelectorTest.php
+  - tests/NamespaceSelectorTest.php
   - tests/LogicalSelectorWptTest.php
   - tests/MarginBackgroundTest.php
   - tests/MarginBoxBorderTest.php
@@ -1257,6 +1258,20 @@ Use [`:link` or `:any-link`](#anchors) to select anchors with `href`. Use [`:loc
 You can select content based on document metadata. For example, `html:has(> head > meta[name="author"]) body { color: green }` makes the body text green when the head contains an author entry. The [PDF document properties](/reference/html/#document-metadata) keep the author's name.
 
 Galley chooses a value for each property separately. `!important` beats a normal declaration. At equal importance, inline styles beat selectors. Galley compares the number of IDs first, then the number of classes, attribute selectors and pseudo-classes, then the number of types and pseudo-elements. For example, `p:only-child` has the same specificity as `p.note`. [Logical pseudo-classes](/reference/html/#logical-pseudo-classes) have their own rules. Combinators and `*` add no specificity. The last declaration wins a tie, even if it appears in a later `<style>` element after the text it affects.
+
+### Element namespaces
+
+Galley accepts [wildcard and empty namespace prefixes](https://www.w3.org/TR/selectors-4/#typenmsp) on type and universal selectors. A prefix adds no specificity.
+
+| Selector | Matches in Galley's HTML |
+| --- | --- |
+| `p` or `*\|p` | Every paragraph |
+| `*` or `*\|*` | Every element |
+| `\|p` or `\|*` | No elements |
+
+The prefix `*|` allows any namespace. A bare `|` requires an element without a namespace. HTML elements belong to the HTML namespace. Their ordinary [attributes](#attribute-selectors) have no namespace, so `*|p[|title]` matches `<p title="Gate">`.
+
+Keep the bar next to the name. In `* |p`, the space starts a descendant selector. In `*| p`, the space makes the selector invalid. Galley rejects named prefixes such as `html|p` and the `@namespace` rule.
 
 ### Interaction and target selectors
 

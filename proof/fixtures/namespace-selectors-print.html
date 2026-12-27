@@ -1,0 +1,11 @@
+<!doctype html>
+<link rel="match" href="namespace-selectors-ref.html">
+<style>
+  @page { size: 280px 160px; margin: 16px; }
+  body { font: 20px/25px Courier; }
+  *|p:has(> *|span[|title]) { color: green; padding-left: 12px; }
+  *|p:not(:has(*|*)) { color: navy; }
+  |p, |* { color: red !important; }
+</style>
+<p><span title="Gate">Order</span></p>
+<p>Fees</p>

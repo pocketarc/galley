@@ -101,6 +101,11 @@ final readonly class Selector
         return $matches;
     }
 
+    private static function typeKey(Element $element): string
+    {
+        return $element->namespaceURI."\0".$element->localName;
+    }
+
     private function descendants(
         HTMLDocument|Element $parent,
         array $inherited,
@@ -115,7 +120,7 @@ final readonly class Selector
         if ($this->needsTotals) {
             for ($child = $parent->firstElementChild; $child !== null; $child = $child->nextElementSibling) {
                 ++$total;
-                $tag = $child->localName;
+                $tag = self::typeKey($child);
                 $totals[$tag] = ($totals[$tag] ?? 0) + 1;
                 foreach ($members as $axis => [$set, $reverse]) {
                     if ($reverse && isset($set[$child])) {
@@ -130,7 +135,7 @@ final readonly class Selector
         $following = $adjacent = [];
         for ($child = $parent->firstElementChild; $child !== null; $child = $child->nextElementSibling) {
             ++$index;
-            $tag = $child->localName;
+            $tag = self::typeKey($child);
             $indices[$tag] = ($indices[$tag] ?? 0) + 1;
 
             // The same ranges match until a descendant changes or clears the inherited language.

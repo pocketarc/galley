@@ -115,10 +115,13 @@ final class SelectorParser
         $selector = $this->source;
         $start = $this->offset;
         $tag = '';
-        if (preg_match('/[a-z][a-z0-9_-]*|\*/Ai', $selector, $type, 0, $this->offset)) {
-            if ($type[0] !== '*') {
-                $tag = strtolower($type[0]);
-                if (Markup::defaultDisplay($tag) === null) {
+        // A space before `|p` starts a descendant selector. A space after the bar is invalid.
+        $withoutNamespace = false;
+        if (preg_match('/(?:(?:\*\x0b*+)?\|\x0b*+)?([a-z][a-z0-9_-]*+|\*)/Ai', $selector, $type, 0, $this->offset)) {
+            $withoutNamespace = $type[0][0] === '|';
+            if ($type[1] !== '*') {
+                $tag = $type[1];
+                if (Markup::defaultDisplay(strtolower($tag)) === null) {
                     throw Selector::unsupported($selector, $this->strings);
                 }
                 ++$specificity[3];
@@ -228,7 +231,8 @@ final class SelectorParser
             $this->needsTotals = true;
         }
 
-        return new CompoundSelector($required, $tag, $qualifiers, $positions, $attributes, $conditions, $allowedTags, $empty);
+        return new CompoundSelector($required, $tag, $qualifiers, $positions, $attributes, $conditions,
+            $allowedTags, $empty, $withoutNamespace);
     }
 
     private function headingTags(?string $arguments): array

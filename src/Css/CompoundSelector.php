@@ -9,6 +9,8 @@ use Dom\Text;
 
 final readonly class CompoundSelector
 {
+    private const string HTML = 'http://www.w3.org/1999/xhtml';
+
     public function __construct(
         private array $requiredPrefixes,
         private string $tag,
@@ -18,12 +20,13 @@ final readonly class CompoundSelector
         private array $conditions = [],
         private ?array $allowedTags = null,
         private bool $empty = false,
+        private bool $withoutNamespace = false,
     ) {}
 
     public function query(): ?string
     {
         if ($this->requiredPrefixes !== [0] || $this->positions !== [] || $this->attributes !== [] || $this->conditions !== []
-            || $this->allowedTags !== null || $this->empty) {
+            || $this->allowedTags !== null || $this->empty || $this->withoutNamespace) {
             return null;
         }
 
@@ -37,11 +40,17 @@ final readonly class CompoundSelector
                 return false;
             }
         }
-        if ($this->tag !== '' && $this->tag !== $element->localName) {
+        if ($this->withoutNamespace && $element->namespaceURI !== null) {
             return false;
         }
+        if ($this->tag !== '') {
+            $tag = $element->namespaceURI === self::HTML ? strtolower($this->tag) : $this->tag;
+            if ($tag !== $element->localName) {
+                return false;
+            }
+        }
         if ($this->allowedTags !== null
-            && ($element->namespaceURI !== 'http://www.w3.org/1999/xhtml' || !isset($this->allowedTags[$element->localName]))) {
+            && ($element->namespaceURI !== self::HTML || !isset($this->allowedTags[$element->localName]))) {
             return false;
         }
         if ($this->empty && !self::isEmpty($element)) {

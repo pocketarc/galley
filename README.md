@@ -281,6 +281,8 @@ Use `.order p` to style every paragraph inside an element with the `order` class
 
 Use `* { color: navy }` to set the text color on every element, including the `<head>` the HTML parser adds if you omit it.
 
+Use `*|p` to select paragraphs in any namespace. HTML paragraphs match both `p` and `*|p`. Use `|p` to select only elements without a namespace. HTML paragraphs do not match `|p`. Named prefixes and `@namespace` rules are rejected.
+
 Use `:has()` to set the body text to green when `<head>` contains a `<meta name="author">` element.
 
 ```css
@@ -798,7 +800,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 356 visual comparisons include 153 unchanged pairs from Web Platform Tests (WPT).
+Of the 357 visual comparisons, 153 are unchanged pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
