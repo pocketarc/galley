@@ -15,7 +15,7 @@ final class Tokenizer
         .'\x{200c}\x{200d}\x{203f}\x{2040}\x{2070}-\x{218f}\x{2c00}-\x{2fef}\x{3001}-\x{d7ff}'
         .'\x{f900}-\x{fdcf}\x{fdf0}-\x{fffd}\x{10000}-\x{10ffff}';
     private const string ESCAPE = '\x1e[0-9]++\x1e';
-    public const string SELECTOR_NAME = '(?:-?(?:['.self::NAME_START.']|'.self::ESCAPE.')|--)'
+    public const string ESCAPABLE_IDENTIFIER = '(?:-?(?:['.self::NAME_START.']|'.self::ESCAPE.')|--)'
         .'(?:['.self::NAME_START.'0-9-]++|'.self::ESCAPE.')*+';
     public const string IDENTIFIER = '(?:-?['.self::NAME_START.']|--)['.self::NAME_START.'0-9-]*+';
 
@@ -171,7 +171,7 @@ final class Tokenizer
         return trim(str_replace("\f", " ", $clean));
     }
 
-    public static function selectorName(string $name, array $strings): string
+    public static function identifierValue(string $name, array $strings): string
     {
         if (!str_contains($name, "\x1e")) {
             return $name;

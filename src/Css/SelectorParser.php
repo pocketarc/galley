@@ -14,9 +14,9 @@ final class SelectorParser
     private const int MAX_NESTING = 64;
     private const string NTH = '/:nth-((?:last-)?(?:child|of-type))\(([^()]*?)(\)|\sof(?![a-z0-9_\x1e\x80-\xff-]))/Ai';
 
-    private const string TYPE = '/(?:(?:\*\x0b*+)?\|\x0b*+)?('.Tokenizer::SELECTOR_NAME.'|\*)/Au';
-    private const string CLASS_OR_ID = '/[.#]'.Tokenizer::SELECTOR_NAME.'/Au';
-    private const string DIRECTION = '/:[dD][iI][rR]\([\x09-\x0d ]*+('.Tokenizer::SELECTOR_NAME.')[\x09-\x0d ]*+\)/Au';
+    private const string TYPE = '/(?:(?:\*\x0b*+)?\|\x0b*+)?('.Tokenizer::ESCAPABLE_IDENTIFIER.'|\*)/Au';
+    private const string CLASS_OR_ID = '/[.#]'.Tokenizer::ESCAPABLE_IDENTIFIER.'/Au';
+    private const string DIRECTION = '/:[dD][iI][rR]\([\x09-\x0d ]*+('.Tokenizer::ESCAPABLE_IDENTIFIER.')[\x09-\x0d ]*+\)/Au';
 
     private int $offset = 0;
     private int $nextPrefix = 0;
@@ -163,7 +163,7 @@ final class SelectorParser
         if (preg_match(self::TYPE, $selector, $type, 0, $this->offset)) {
             $withoutNamespace = $type[0][0] === '|';
             if ($type[1] !== '*') {
-                $tag = Tokenizer::selectorName($type[1], $this->strings);
+                $tag = Tokenizer::identifierValue($type[1], $this->strings);
                 ++$specificity[3];
             }
             $this->offset += strlen($type[0]);
@@ -210,7 +210,7 @@ final class SelectorParser
                 // Some PHP 8.5 DOM builds reject valid non-ASCII selectors such as `.é`, so Galley matches
                 // non-ASCII names directly.
                 if (preg_match('/[\x1e\x80-\xff]/', $token[0])) {
-                    $attributes[] = AttributeSelector::qualifier(Tokenizer::selectorName($token[0], $this->strings));
+                    $attributes[] = AttributeSelector::qualifier(Tokenizer::identifierValue($token[0], $this->strings));
                 } else {
                     $qualifiers .= $token[0];
                 }
@@ -223,7 +223,7 @@ final class SelectorParser
                 $empty = true;
                 ++$specificity[2];
             } elseif (preg_match(self::DIRECTION, $selector, $token, 0, $this->offset)) {
-                $direction = Tokenizer::selectorName($token[1], $this->strings);
+                $direction = Tokenizer::identifierValue($token[1], $this->strings);
                 $this->directions[strtolower($direction)][++$this->nextPrefix] = true;
                 $required[] = $this->nextPrefix;
                 ++$specificity[2];

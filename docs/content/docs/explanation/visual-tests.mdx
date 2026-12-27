@@ -1717,13 +1717,13 @@ Proof uses 16-pixel Courier for this fixture. The reference sets the column widt
 
 ## Which font determines the width of a digit
 
-Proof starts `font-family-print.html` with 16-pixel Courier on a sheet 480 pixels wide. Each digit measures 9.6 pixels, so the media query `(width: 50ch)` matches. Inside that query, `:root` takes precedence over a later `html` rule. Its [font list](/reference/html/#root-font-family) starts with `"明朝, Serif"`. The comma inside the quotes belongs to the name. Galley skips that family and the next one, `明朝`, and selects Times-Roman through `serif`.
+Proof starts `font-family-print.html` with 16-pixel Courier on a sheet 480 pixels wide. Each digit measures 9.6 pixels, so the media query `(width: 50ch)` matches. Inside that query, `:root` takes precedence over a later `html` rule. Its [font list](/reference/html/#root-font-family) starts with `"明朝, Serif"`. The comma inside the quotes belongs to the name. Galley skips that family and the next one, `明朝`, and selects Times-Roman through `\73 erif`. The space ends the hexadecimal escape for `s`.
 
 The root font size of `2.5ch` still uses Courier, giving 24 pixels. At that size, each digit in Times-Roman occupies 12 pixels. The paragraph takes ten digits per line, and the ten-digit footer fits exactly between the page margins. The reference selects Times by name, sets the sheet size and margins in pixels, breaks the paragraph with `<br>` and aligns the footer to the left.
 
 PHPUnit also checks the [WPT font family examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-fonts/parsing). Six of the twelve valid lists contain a built-in font. The other six work when the test appends Helvetica. All fourteen invalid lists still fail when the test puts Helvetica first.
 
-The [WPT font family parsing test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-fonts/test_font_family_parsing.html) has nine lists with literal non-ASCII characters. None contains a built-in family. PHPUnit appends `serif` to each list and checks that the body and page margin produce the same PDF as `serif` alone.
+The [WPT font family parsing test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-fonts/test_font_family_parsing.html) has nine lists with literal non-ASCII characters and seven with escaped identifiers. None contains a built-in family. PHPUnit appends `serif` to each list and checks that the body and page margin produce the same PDF as `serif` alone.
 
 ## What the font shorthand resets
 

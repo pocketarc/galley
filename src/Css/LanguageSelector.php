@@ -6,7 +6,7 @@ namespace PocketArc\Galley\Css;
 
 final readonly class LanguageSelector
 {
-    private const string IDENTIFIER = '/\A'.Tokenizer::SELECTOR_NAME.'\z/u';
+    private const string IDENTIFIER = '/\A'.Tokenizer::ESCAPABLE_IDENTIFIER.'\z/u';
 
     private function __construct(private array $ranges) {}
 
@@ -18,7 +18,7 @@ final readonly class LanguageSelector
             if (preg_match('/\A\x1f(\d+)\x1f\z/', $token, $match)) {
                 $range = $strings[$match[1]];
             } elseif (preg_match(self::IDENTIFIER, $token)) {
-                $range = Tokenizer::selectorName($token, $strings);
+                $range = Tokenizer::identifierValue($token, $strings);
             } else {
                 return null;
             }

@@ -21,10 +21,10 @@ final readonly class AttributeSelector
     ];
 
     private const string PATTERN = '/\[[\x09-\x0d ]*+(?:(?:\*\x0b*+)?\|\x0b*+)?'
-        .'(?<name>'.Tokenizer::SELECTOR_NAME.')[\x09-\x0d ]*+'
+        .'(?<name>'.Tokenizer::ESCAPABLE_IDENTIFIER.')[\x09-\x0d ]*+'
         .'(?:(?<operator>[~|^$*]\x0b*+=|=)[\x09-\x0d ]*+'
-        .'(?:\x1f(?<string>[0-9]++)\x1f|(?<identifier>'.Tokenizer::SELECTOR_NAME.'))'
-        .'[\x09-\x0d ]*+(?<flag>'.Tokenizer::SELECTOR_NAME.')?[\x09-\x0d ]*+)?\]/Au';
+        .'(?:\x1f(?<string>[0-9]++)\x1f|(?<identifier>'.Tokenizer::ESCAPABLE_IDENTIFIER.'))'
+        .'[\x09-\x0d ]*+(?<flag>'.Tokenizer::ESCAPABLE_IDENTIFIER.')?[\x09-\x0d ]*+)?\]/Au';
 
     private function __construct(
         private string $name,
@@ -52,15 +52,15 @@ final readonly class AttributeSelector
             throw Selector::unsupported($selector, $strings);
         }
         $offset += strlen($parts[0]);
-        $name = strtolower(Tokenizer::selectorName($parts['name'], $strings));
+        $name = strtolower(Tokenizer::identifierValue($parts['name'], $strings));
         if ($parts['operator'] === null) {
             return self::presence($name);
         }
 
         $operator = str_replace("\v", '', $parts['operator']);
         $value = $parts['identifier'] === null ? $strings[$parts['string']]
-            : Tokenizer::selectorName($parts['identifier'], $strings);
-        $insensitive = match (strtolower(Tokenizer::selectorName($parts['flag'] ?? '', $strings))) {
+            : Tokenizer::identifierValue($parts['identifier'], $strings);
+        $insensitive = match (strtolower(Tokenizer::identifierValue($parts['flag'] ?? '', $strings))) {
             'i' => true,
             's' => false,
             '' => in_array($name, self::INSENSITIVE, true),
