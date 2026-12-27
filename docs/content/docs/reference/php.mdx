@@ -13,6 +13,9 @@ sources:
   - src/Pdf.php
   - src/PageOrientation.php
   - src/Paper.php
+  - src/Css/AspectRatio.php
+  - src/Css/LengthScale.php
+  - src/Css/MediaFeature.php
   - src/Css/Length.php
   - src/Css/MediaMatch.php
   - src/Css/Stylesheet.php
@@ -58,6 +61,7 @@ sources:
   - tests/ExtendedCounterStyleTest.php
   - tests/MarginBoxCssTest.php
   - tests/MarginBoxTest.php
+  - tests/MediaRangeTest.php
   - tests/MetadataTest.php
   - tests/MirroredMarginsTest.php
   - tests/NamedPaperSizeTest.php
@@ -190,8 +194,14 @@ Dimensions ending in `Px` are in CSS pixels. The sheet width and height, includi
 | `PageOrientation $orientation` | `PageOrientation::Upright` | Default [page rotation](/reference/php/#pageorientation) after layout |
 | `?float $widthPt` | `null` | Physical sheet width in PDF points before rotation |
 | `?float $heightPt` | `null` | Physical sheet height in PDF points before rotation |
+| `?LengthScale $exactWidthPx` | `null` | Exact sheet width as a fraction of CSS pixels |
+| `?LengthScale $exactHeightPx` | `null` | Exact sheet height as a fraction of CSS pixels |
 
 By default, each CSS pixel measures `Paper::POINTS_PER_PX` (0.75) points. A supplied point dimension must be finite, between 3 and 14,400 inclusive and round to the corresponding whole pixel count. Galley stores up to six decimal places. Invalid dimensions raise `InvalidArgumentException`.
+
+For an exact dimension, pass a `PocketArc\Galley\Css\LengthScale` with a positive numerator, a positive denominator and the default sign of `1`. For example, `new LengthScale(401, 4)` means 100.25 pixels and requires `widthPx: 100` when used for the width. The fraction must be between 4 and 19,200 pixels inclusive and round to the corresponding layout dimension. Supplying both `exactWidthPx` and `widthPt` raises `InvalidArgumentException`. The same rule applies to height.
+
+If you supply only points for an axis, Galley uses the stored point value to calculate its pixel fraction. If you omit both optional values for an axis, Galley uses its whole pixel count.
 
 ### Read-only properties
 
@@ -199,6 +209,7 @@ By default, each CSS pixel measures `Paper::POINTS_PER_PX` (0.75) points. A supp
 | --- | --- |
 | `widthPx`, `heightPx` | Layout dimensions before rotation, in whole CSS pixels |
 | `widthPt`, `heightPt` | Physical sheet dimensions before rotation, in PDF points |
+| `exactWidthPx`, `exactHeightPx` | Physical dimensions as `LengthScale` fractions in CSS pixels before rotation |
 | `orientation` | The `PageOrientation` the PDF viewer applies to the sheet |
 | `displayWidthPx`, `displayHeightPx` | Full sheet dimensions after rotation, in CSS pixels |
 | `marginTopPx`, `marginRightPx`, `marginBottomPx`, `marginLeftPx` | Actual margin on each side |
@@ -210,9 +221,22 @@ By default, each CSS pixel measures `Paper::POINTS_PER_PX` (0.75) points. A supp
 | `printableWidthPx` | Width between the margins minus the left and right borders and padding |
 | `printableHeightPx` | Height between the margins minus the top and bottom borders and padding |
 
-All properties are public. Only `marginPx` can be `null`. `widthPt` and `heightPt` are floats. The other dimensions are integers when present. Margins, borders, padding and the printable area use the coordinates before rotation.
+All properties are public. Only `marginPx` can be `null`. `widthPt` and `heightPt` are floats. `exactWidthPx` and `exactHeightPx` are objects. The remaining dimensions are integers when present. Margins, borders, padding and the printable area use the coordinates before rotation.
 
 With [A4 paper](/reference/html/#page-size-and-margins), `widthPx` and `heightPx` are 794 and 1,123. The PDF dimensions are 595.275591 by 841.889764 points. Passing this `Paper` to another call to `Pdf::html()` preserves both dimensions unless CSS changes them.
+
+```php
+use PocketArc\Galley\Pdf;
+
+$paper = Pdf::html('<style>@page { size: A4; margin: 0 }</style>')->paper;
+$order = Pdf::html(
+    '<style>@media (width: 210mm) and (aspect-ratio: 70/99) { @page { margin: 10mm } }</style>'
+    . '<p>Order 17</p>',
+    $paper,
+);
+```
+
+The [media query](/reference/html/#paper-features) matches the original A4 dimensions. The width is exactly 100800/127 pixels and the height is 142560/127 pixels. The order has 38-pixel margins. The original `$paper->marginPx` stays at zero.
 
 `$paper->hasBorder()` returns `true` if at least one page border has a positive width. A border on an HTML element has no effect on this method.
 

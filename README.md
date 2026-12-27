@@ -847,6 +847,8 @@ Use CSS escapes in at-rule names. For example, set the top-left margin content t
 
 To print a page number only when the renderer supports a centered footer, wrap `@page { @bottom-center { content: counter(page) } }` in `@supports at-rule(@bottom-center)`. The query checks one rule name. Galley supports all 16 page margin boxes.
 
+Pass the `Paper` from an A4 document to `Pdf::html()` to reuse its dimensions. The query `(width: 210mm) and (aspect-ratio: 70/99)` matches that paper even though the layout uses 794 by 1,123 pixels. A sheet set to `794px 1123px` has different physical dimensions.
+
 Use `@media print` or `<style media="print">` for print styles. Galley evaluates media queries against the full paper size you pass to `Pdf::html()` before applying any `@page` rules. For example, `@media (400px <= width < 700px)` matches sheets at least 400 pixels wide and less than 700 pixels wide. Use `@media (aspect-ratio > 1)` for sheets wider than they are tall.
 
 Galley accepts CSS escapes in media types. For example, `@media \70 rint` matches `@media print`. The space terminates the escape sequence for `p`.
@@ -952,7 +954,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 616 visual comparisons include 357 test/reference pairs from the original Web Platform Tests (WPT).
+Of the 617 visual comparisons, 357 are test/reference pairs from the original Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
@@ -1066,6 +1068,7 @@ In the [viewport units test](https://github.com/web-platform-tests/wpt/blob/d581
 | --- | --- |
 | Web Platform Tests | Times-Roman |
 | Files directly in `proof/fixtures/` | Courier |
+| Files in `proof/fixtures/a4/` | Courier |
 | Files in `proof/fixtures/helvetica/` | Helvetica |
 
 You can override the initial font by setting `font-family` on the root element.

@@ -9,6 +9,8 @@ sources:
   - proof/Reftest.php
   - proof/Rasterizer.php
   - proof/fixtures/two-pages-ref.html
+  - proof/fixtures/a4/a4-order-print.html
+  - proof/fixtures/a4/a4-order-ref.html
   - proof/fixtures/helvetica/widths-print.html
   - proof/fixtures/helvetica/widths-ref.html
   - proof/wpt/css/css-page/page-rule-specificity-001-print.html
@@ -45,6 +47,8 @@ Save the expected layout as `proof/fixtures/returns-ref.html`. Use a different e
 ```
 
 Include exactly one reference link in the test. Its `href` must resolve to a different `.html` file in the fixture directory or a subdirectory.
+
+To test a [media query on A4 paper](/explanation/visual-tests/#which-sheet-a-media-query-measures), put both files in `proof/fixtures/a4/`. Proof supplies portrait A4 with zero margins and Courier. Setting `size: A4` in the test itself changes the output after Galley has evaluated the query.
 
 For a different sheet size, set the same [page size](/reference/html/#page-size-and-margins) in both files. For example, insert `<style>@page { size: 288px 144px; margin: 32px }</style>` before the first paragraph in each file to use the small packing slip. Each pair of pages you compare must have the same dimensions, even for `rel="mismatch"`.
 

@@ -30,8 +30,12 @@ final class AspectRatio
         }
 
         // The paper's aspect ratio and a nearby decimal limit can round to the same float.
-        $left = self::product(self::product($bottom, $paper->widthPx), $topDivisor);
-        $right = self::product(self::product($top, $paper->heightPx), $bottomDivisor);
+        $width = $paper->exactWidthPx;
+        $height = $paper->exactHeightPx;
+        $left = self::product(self::product($bottom, $width->numerator), $height->denominator);
+        $right = self::product(self::product($top, $height->numerator), $width->denominator);
+        $left = self::product($left, $topDivisor);
+        $right = self::product($right, $bottomDivisor);
         $shift = (strlen($left) - $bottomPlaces) - (strlen($right) - $topPlaces);
 
         return self::compareExponents($bottomExponent, $topExponent, $shift)
