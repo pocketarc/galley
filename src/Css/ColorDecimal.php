@@ -92,6 +92,34 @@ final class ColorDecimal
         return $sign * $sum;
     }
 
+    public static function linearRoundsUp(string $channel, int $lower): bool
+    {
+        $linear = self::parse($channel, places: null);
+        if (str_ends_with($channel, '%')) {
+            $linear = $linear->times(self::parse('0.01'));
+        }
+        // The thresholds invert the sRGB transfer function at byte midpoints.
+        // Raising both sides to the fifth power removes the 12/5 exponent.
+        $midpoint = 2 * $lower + 1;
+        if ($midpoint / 510 <= 0.04045) {
+            return !$linear->times(510 * 1292)->lessThan($midpoint * 100);
+        }
+        $left = $linear->power(5)->times((new self([510 * 1055]))->power(12));
+        $right = (new self([$midpoint * 1000 + 510 * 55]))->power(12);
+
+        return !$left->minus($right)->lessThan(0);
+    }
+
+    private function power(int $exponent): self
+    {
+        $value = $this;
+        for ($i = 1; $i < $exponent; ++$i) {
+            $value = $value->times($this);
+        }
+
+        return $value;
+    }
+
     public static function hslRoundsUp(array $channels, int $offset, int $lower): bool
     {
         $factor = self::hueFactor($channels[0], $offset);

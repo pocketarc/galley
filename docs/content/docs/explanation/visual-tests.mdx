@@ -130,6 +130,8 @@ sources:
   - proof/fixtures/currency-ref.html
   - proof/fixtures/helvetica/widths-print.html
   - proof/fixtures/helvetica/widths-ref.html
+  - proof/fixtures/linear-srgb-print.html
+  - proof/fixtures/linear-srgb-ref.html
   - proof/fixtures/inherited-backgrounds-print.html
   - proof/fixtures/inherited-backgrounds-ref.html
   - proof/fixtures/inline-backgrounds-print.html
@@ -427,6 +429,10 @@ sources:
   - proof/wpt/css/css-box/parsing/padding-computed.html
   - proof/wpt/css/css-box/parsing/padding-invalid.html
   - proof/wpt/css/css-box/parsing/padding-valid.html
+  - proof/wpt/css/css-color/srgb-linear-001.html
+  - proof/wpt/css/css-color/srgb-linear-002.html
+  - proof/wpt/css/css-color/srgb-linear-003.html
+  - proof/wpt/css/css-color/srgb-linear-003-ref.html
   - proof/wpt/css/css-color/currentcolor-001.html
   - proof/wpt/css/css-color/currentcolor-002.html
   - proof/wpt/css/css-color/contrast-color-currentcolor-inherited.html
@@ -1184,6 +1190,7 @@ sources:
   - tests/WinAnsiTextTest.php
   - tests/HiddenAttributeTest.php
   - tests/HslColorTest.php
+  - tests/LinearSrgbTest.php
   - tests/InkClippingTest.php
   - tests/OverflowClipMarginTest.php
   - tests/InheritedBackgroundTest.php
@@ -2038,6 +2045,14 @@ Two `@supports` rules supply the colors. The first checks both standard spelling
 
 `PrintColorAdjustmentTest.php` also checks the four declarations from the WPT parsing test for `print-color-adjust` and `color-adjust`.
 
+## Why the two gray bands differ
+
+In `linear-srgb-print.html`, both backgrounds use three channels set to `0.5`. The first uses [sRGB](/reference/html/#srgb-coordinates), so each channel rounds to byte 128. The second uses linear sRGB. A channel at half the light intensity converts to byte 188. The reference sets the backgrounds to `#808080` and `#bcbcbc` and uses hex colors for the blue border and header.
+
+The [first linear sRGB test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color/srgb-linear-001.html) sets green to `0.21586`. The square must match `#008000`. The second and third tests check black and white. These endpoints alone would still match if Galley skipped the conversion.
+
+`LinearSrgbTest.php` converts each of the 256 gray levels to linear light and back. It also checks decimals on either side of five rounding boundaries. Two of those boundaries sit on opposite sides of the point where the sRGB conversion switches from multiplication to a power function.
+
 ## Why an inherited background changes color
 
 The page and section in `inherited-backgrounds-print.html` use [`contrast-color(currentColor)`](/reference/html/#contrasting-colors) with black text. Both backgrounds are white. The header and paragraph [inherit the background](/reference/html/#inherited-backgrounds) and set their text to white. Each gets a black band. The inherited clip leaves four pixels clear around the header and eight around the paragraph. The generated word `Paid` switches back to black text on white. The reference specifies each background directly.
@@ -2678,7 +2693,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 392 comparisons. In 181 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 72 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 396 comparisons. In 184 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 75 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -2870,7 +2885,7 @@ The four hex tests and 16 RGB tests each stack two paragraphs 192 pixels wide an
 
 Proof's default sheet leaves exactly 192 pixels of printable height. The instructions above the square take another 20 pixels. On that sheet, the first half fits below the instructions and the second moves to page two. The reference square moves to page two intact. The images would differ even if Galley got the colors right.
 
-Only the 72 CSS Color pairs start with a 5-by-4-inch sheet (480 by 384 pixels). Proof keeps the 48-pixel margins and Times-Roman font it uses for CSS Page. The taller sheet leaves 288 pixels of printable height, enough for the instructions and the whole square.
+Only the 75 CSS Color pairs start with a 5-by-4-inch sheet (480 by 384 pixels). Proof keeps the 48-pixel margins and Times-Roman font it uses for CSS Page. The taller sheet leaves 288 pixels of printable height, enough for the instructions and the whole square.
 
 In `hex-001`, both halves and the reference use `#008000`. The test can still fail if the earlier red background wins or a gap separates the halves. In `hex-002`, the lower half adds a fully opaque alpha channel (`#008000FF`). In `hex-003` and `hex-004`, the short forms `#070` and `#070F` must match the darker green `#007700`.
 
@@ -2896,11 +2911,11 @@ Only `rebeccapurple` has a visual test of its own among the 148 [color names](/r
 
 The green squares all use valid colors. They would still match if Galley accepted a mixture of numbers and percentages in the [comma-separated form](/reference/html/#rgb-functions). `RgbColorTest.php` checks that Galley rejects all 30 examples in `parsing/color-invalid-rgb.html`, including `rgb(10%, 50%, 0)`. It also compares 12 literal colors in `parsing/color-valid-rgb.html` with their expected RGB values.
 
-`FunctionalColorParsingTest.php` checks 23 invalid HSL values and 26 invalid `color()` examples. It also checks which valid CSS values Galley accepts for text. Of the 60 HSL examples and 34 sRGB examples it reads, 22 and 14 respectively give opaque colors that Galley can use for text. The others use features such as partial transparency or `calc()`. These PHP tests read the WPT files as text and run separately from Proof without executing JavaScript.
+`FunctionalColorParsingTest.php` checks 23 invalid HSL values and 39 invalid `color()` examples. It also checks which valid CSS values Galley accepts for text. It accepts 22 of the 60 HSL examples. It runs each of the 34 `color()` examples in both sRGB and linear sRGB. In each space, 14 give opaque colors that Galley can use for text. The others use features such as partial transparency or `calc()`. These PHP tests read the WPT files as text and run separately from Proof without executing JavaScript.
 
 The same test checks all six invalid HWB examples and 39 valid ones. Galley accepts 15 of the valid examples for text. One of them, `hwb(320deg 30% 40%)`, has a blue channel of exactly 50%. The expected blue byte is 128. Rounding the hue contribution too early can give 127.
 
-`TransparentPaintTest.php` checks 26 more [color examples](/reference/html/#color) from those files. Six use RGB, seven use HSL, seven use HWB and six use sRGB coordinates. Each sets a fully transparent background and must produce the same PDF as a paragraph with no background. The same color would hide the letters if used for text, so Galley rejects it there.
+`TransparentPaintTest.php` checks 32 more [color examples](/reference/html/#color) from those files. Six use RGB, seven use HSL, seven use HWB, six use sRGB and six use linear sRGB. Each sets a fully transparent background and must produce the same PDF as a paragraph with no background. The same color would hide the letters if used for text, so Galley rejects it there.
 
 ## Why page counters use local references
 

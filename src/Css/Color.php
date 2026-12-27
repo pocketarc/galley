@@ -10,9 +10,8 @@ final class Color
     private const string CONTRAST_CURRENT = 'contrast-color(currentcolor)';
     private const string DOUBLE_CONTRAST_CURRENT = 'contrast-color(contrast-color(currentcolor))';
 
-    // Near a rounding boundary, Galley may need to multiply each group of hue
-    // digits by every group of digits in whiteness and blackness.
-    private const int MAX_HWB_DIGITS = 1024;
+    // The 1,024-significant-digit limit keeps exact multiplication tractable near HWB and linear sRGB rounding boundaries.
+    private const int MAX_COMPONENT_DIGITS = 1024;
 
     public const string BLACK = '000000';
     public const string CURRENT = 'currentcolor';
@@ -199,8 +198,8 @@ final class Color
         if (preg_match('/\A(rgba?|hsla?|hwb)\(([^()]*+)\)\z/', $value, $function)) {
             return self::functional(substr($function[1], 0, 3), $function[2]);
         }
-        if (preg_match('/\Acolor\([ \t\r\n\f]*srgb[ \t\r\n\f]++([^()]*+)\)\z/', $value, $function)) {
-            return self::functional('srgb', $function[1]);
+        if (preg_match('/\Acolor\([ \t\r\n\f]*(srgb(?:-linear)?)[ \t\r\n\f]++([^()]*+)\)\z/', $value, $function)) {
+            return self::functional($function[1], $function[2]);
         }
         if (!str_starts_with($value, '#')) {
             return self::NAMED[$value] ?? self::SYSTEM[self::SYSTEM_ALIASES[$value] ?? $value] ?? null;
@@ -226,7 +225,7 @@ final class Color
         $trim = static fn (string $part): string => trim($part, " \t\r\n\f");
         $legacy = str_contains($arguments, ',');
         if ($legacy) {
-            if ($model === 'srgb' || $model === 'hwb') {
+            if ($model !== 'rgb' && $model !== 'hsl') {
                 return null;
             }
             $channels = array_map($trim, explode(',', $arguments, 5));
@@ -266,6 +265,10 @@ final class Color
         if ($model === 'srgb') {
             return SrgbGamut::map($values, static fn () => self::rgb($channels, false, normalized: true));
         }
+        if ($model === 'srgb-linear') {
+            return SrgbGamut::mapLinear($values, static fn (array $rgb) => self::roundedBytes($rgb,
+                static fn (int $index, int $lower) => ColorDecimal::linearRoundsUp($channels[$index], $lower)));
+        }
         if ($model === 'hwb') {
             return self::hueColor(self::hwb($values), $channels, ColorDecimal::hwbRoundsUp(...));
         }
@@ -282,19 +285,19 @@ final class Color
 
     private static function hueColor(array $rgb, array $channels, callable $roundsUp): ?string
     {
-        return SrgbGamut::map($rgb, static fn () => self::hueBytes($rgb, $channels, $roundsUp));
+        return SrgbGamut::map($rgb, static fn () => self::roundedBytes($rgb,
+            static fn (int $index, int $lower) => $roundsUp($channels, self::HUE_OFFSETS[$index], $lower)));
     }
 
-    private static function hueBytes(array $rgb, array $channels, callable $roundsUp): string
+    private static function roundedBytes(array $rgb, callable $roundsUp): string
     {
         $hex = '';
-        foreach (self::HUE_OFFSETS as $index => $offset) {
-            $byte = min(1, max(0, $rgb[$index])) * 255;
+        foreach ($rgb as $index => $channel) {
+            $byte = min(1, max(0, $channel)) * 255;
             $lower = intval($byte);
-            // Near a rounding boundary, even a small error in wrapping the hue
-            // can change the nearest byte value.
+            // Use the original decimal near a half-byte boundary to avoid rounding the converted value twice.
             if (abs($byte - $lower - 0.5) < 1e-9) {
-                $byte = $roundsUp($channels, $offset, $lower) ? $lower + 1 : $lower;
+                $byte = $roundsUp($index, $lower) ? $lower + 1 : $lower;
             }
             $hex .= sprintf('%02x', round($byte));
         }
@@ -319,14 +322,13 @@ final class Color
         return $hex;
     }
 
-    private static function hwbNumberFits(string $number): bool
+    private static function decimalFits(string $number): bool
     {
         [$mantissa, $exponent] = array_pad(explode('e', $number, 2), 2, '0');
         $digits = trim(str_replace('.', '', ltrim($mantissa, '+-')), '0');
 
-        // Each digit index in the product must fit in an integer even
-        // after counting both components' fractional digits.
-        return strlen($digits) <= self::MAX_HWB_DIGITS && $exponent >= -intdiv(PHP_INT_MAX, 2);
+        // The exponent limit prevents integer overflow in digit indices.
+        return strlen($digits) <= self::MAX_COMPONENT_DIGITS && $exponent >= -intdiv(PHP_INT_MAX, 2);
     }
 
     private static function coordinate(string $value, string $model, int $index, bool $legacy): ?float
@@ -337,7 +339,7 @@ final class Color
         if (!preg_match('/\A([+-]?(?:\d++(?:\.\d++)?|\.\d++)(?:e[+-]?\d++)?)(deg|grad|rad|turn|%)?\z/', $value, $parts)) {
             return null;
         }
-        if ($model === 'hwb' && !self::hwbNumberFits($parts[1])) {
+        if (($model === 'hwb' || $model === 'srgb-linear') && !self::decimalFits($parts[1])) {
             return null;
         }
         $number = ColorDecimal::number($parts[1]);
@@ -345,12 +347,13 @@ final class Color
             return null;
         }
         $unit = $parts[2] ?? '';
-        if ($model === 'srgb' || $index !== 0) {
+        $normalized = $model === 'srgb' || $model === 'srgb-linear';
+        if ($normalized || $index !== 0) {
             if ($unit !== '%' && ($legacy || $unit !== '')) {
                 return null;
             }
 
-            return $model === 'srgb' && $unit === '%' ? $number / 100 : $number;
+            return $normalized && $unit === '%' ? $number / 100 : $number;
         }
         if ($unit === '%') {
             return null;

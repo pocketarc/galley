@@ -160,6 +160,7 @@ sources:
   - tests/WinAnsiTextTest.php
   - tests/HiddenAttributeTest.php
   - tests/HslColorTest.php
+  - tests/LinearSrgbTest.php
   - tests/HwbColorTest.php
   - tests/InkClippingTest.php
   - tests/OverflowClipMarginTest.php
@@ -4191,7 +4192,7 @@ When a line has no gaps to expand or `text-justify` is `none`, Galley uses `text
 
 ## Color
 
-Text, [text decorations](/reference/html/#text-decorations), backgrounds, borders and [outlines](/reference/html/#page-outlines) accept all 148 opaque [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), [system colors](#system-colors), hexadecimal values, [RGB functions](/reference/html/#rgb-functions), [HSL functions](/reference/html/#hsl-functions), [`hwb()`](/reference/html/#hwb-colors), [`color(srgb …)`](/reference/html/#srgb-coordinates), [`light-dark()`](#print-color-scheme), [`contrast-color()`](#contrasting-colors) and the keyword `currentColor`. Color names, function names, hexadecimal digits and keywords are case-insensitive.
+Text, [text decorations](/reference/html/#text-decorations), backgrounds, borders and [outlines](/reference/html/#page-outlines) accept all 148 opaque [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), [system colors](#system-colors), hexadecimal values, [RGB functions](/reference/html/#rgb-functions), [HSL functions](/reference/html/#hsl-functions), [`hwb()`](/reference/html/#hwb-colors), [`color(srgb …)` and `color(srgb-linear …)`](#srgb-coordinates), [`light-dark()`](#print-color-scheme), [`contrast-color()`](#contrasting-colors) and the keyword `currentColor`. Color names, function names, hexadecimal digits and keywords are case-insensitive.
 
 For full opacity, omit [alpha](https://www.w3.org/TR/css-color-4/#alpha-syntax) or supply a number of at least `1` or a percentage of at least `100%`. Text must be opaque, including text in margin boxes.
 
@@ -4425,6 +4426,17 @@ Galley applies the exponent to the decimal point before checking the floating-po
 ### sRGB coordinates
 
 `color(srgb …)` takes three space-separated channels in red, green, blue order. Each accepts a number, a percentage or `none` (zero). The number `1` corresponds to `100%`. An optional alpha follows a slash. For example, `color(srgb 0.4 20% 0.6 / 1)` gives `#663399`.
+
+`color(srgb-linear …)` uses the same syntax for [linear light](https://www.w3.org/TR/css-color-4/#predefined-sRGB-linear). Each channel represents a fraction of the light intensity of that primary. Galley converts these values to sRGB for the PDF.
+
+```html
+<p style="background: color(srgb .5 .5 .5)">Total</p>
+<p style="background: color(srgb-linear .5 .5 .5)">Paid</p>
+```
+
+The first background prints as `#808080`. The second prints as the lighter gray `#bcbcbc`. For the same green as `#008000`, use `color(srgb-linear 0 0.21586 0)`.
+
+Each linear sRGB channel has the same [limits on significant digits and negative exponents](#hwb-colors) as HWB. Near a rounding boundary, Galley uses the original decimal value to choose the nearest byte.
 
 HSL saturation above 100%, lightness outside 0%–100%, negative amounts of white or black in HWB and sRGB channels outside 0–1 can produce colors outside the range that sRGB can represent. Galley maps the resulting color into that range before rounding the channels to bytes. For example, `hsl(120 140% 50%)`, `hwb(120 -20% -20%)` and `color(srgb -0.2 1.2 -0.2)` all give `#e8ffe4`.
 
