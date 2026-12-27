@@ -1543,6 +1543,19 @@ Galley lays out text horizontally, so the inline axis (`vi`) runs across the pag
 
 In a parent 120 pixels wide on that first sheet, `width: 50%` gives 60 pixels and `width: 50vi` gives 100 pixels. Both lengths must resolve to whole pixels. Galley rejects viewport units in `font-size`, `line-height`, media queries and `@page` declarations.
 
+### Container units
+
+When an element has no eligible size container, [CSS container units](https://www.w3.org/TR/css-conditional-5/#container-lengths) use the small viewport. Galley supports this fallback wherever it accepts viewport units. It rejects `container-type` and `@container` rules.
+
+| Container unit | Equivalent in print | Example for a 200 by 100 pixel printable area |
+| --- | --- | --- |
+| `cqw`, `cqi` | `svw`, `svi` | `50cqw` is 100 pixels |
+| `cqh`, `cqb` | `svh`, `svb` | `50cqb` is 50 pixels |
+| `cqmin` | `svmin` | `40cqmin` is 40 pixels |
+| `cqmax` | `svmax` | `40cqmax` is 80 pixels |
+
+In a 120-pixel column on that sheet, `width: calc(50cqw - 10%)` gives 88 pixels. The first term uses the 200-pixel printable width and the second uses the 120-pixel column width.
+
 ## Font shorthand
 
 Use `font` on `html`, `body`, [content blocks](/reference/html/#content-blocks), [inline text elements](/reference/html/#inline-fonts), `@page` and [margin boxes](/reference/html/#margin-boxes). Include the [size](/reference/html/#block-font-size-and-line-height) and [family list](/reference/html/#root-font-family) unless you use a single [reset or inheritance keyword](/reference/html/#font-resets-and-inheritance).

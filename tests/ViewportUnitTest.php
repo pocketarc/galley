@@ -47,6 +47,77 @@ final class ViewportUnitTest extends TestCase
         }
     }
 
+    #[TestWith(['cqw', 'svw'])]
+    #[TestWith(['cqi', 'svi'])]
+    #[TestWith(['cqh', 'svh'])]
+    #[TestWith(['cqb', 'svb'])]
+    #[TestWith(['cqmin', 'svmin'])]
+    #[TestWith(['cqmax', 'svmax'])]
+    public function testContainerUnitsFallBackToTheFirstPrintableArea(string $unit, string $viewport): void
+    {
+        $value = Length::parse('12.5'.strtoupper($unit), viewport: true);
+        self::assertInstanceOf(Length::class, $value);
+        self::assertTrue($value->usesViewport());
+        self::assertNull(Length::parse('1'.$unit));
+        $expected = Length::parse('12.5'.$viewport, viewport: true);
+        self::assertInstanceOf(Length::class, $expected);
+        $papers = [
+            new Paper(240, 360, 16, paddingLeftPx: 8, borderBottomPx: 8),
+            new Paper(480, 256, 32),
+            new Paper(120, 120, 20),
+        ];
+        foreach ($papers as $paper) {
+            self::assertSame($expected->resolve(paper: $paper), $value->resolve(paper: $paper));
+        }
+        $css = 'calc(10px + 2px * sign(1'.$unit.' - 1'.$viewport.'))';
+        [[$property, $length]] = Declarations::parse('width:'.$css);
+        self::assertSame('width', $property);
+        self::assertInstanceOf(LengthCalculation::class, $length);
+        self::assertFalse($length->usesViewport());
+        self::assertSame(10, $length->fontPixels(16, Font::Courier, 20, null));
+    }
+
+    public function testUpstreamContainerLengthsWithMatchingPrintableDimensions(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-conditional/container-queries/container-units-basic.html');
+        self::assertIsString($html);
+        preg_match_all("/assert_unit_equals\\(child, '([^']+)', '(\\d+px)'\\);/", $html, $cases, PREG_SET_ORDER);
+        self::assertCount(12, $cases);
+        // Keep the printable area's dimensions aligned with the Web Platform Tests because Galley has no size containers.
+        $paper = new Paper(340, 440, 20);
+        $render = static fn (string $padding) => Pdf::html('<p style="padding:'.$padding.'">A</p>', $paper)->output();
+        foreach ($cases as [, $value, $expected]) {
+            self::assertSame($render($expected), $render($value), $value);
+        }
+    }
+
+    public function testContainerUnitsUseTheViewportInsideANarrowColumn(): void
+    {
+        $html = '<style>section {width:120px} p {height:10cqb; background:navy; width:50cqw}'
+            .'p + p {width:50%}</style><section><p></p><p></p></section>';
+        [$page] = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper(240, 140, 20))));
+        self::assertEquals([
+            new Rectangle('000080', 20, 20, 100, 10),
+            new Rectangle('000080', 20, 30, 60, 10),
+        ], $page);
+    }
+
+    #[TestWith(['<p style="width:1cqw">X</p>'])]
+    #[TestWith(['<p style="width:1scqw">X</p>'])]
+    #[TestWith(['<p style="width:1cq">X</p>'])]
+    #[TestWith(['<p style="padding:10cqminimum">X</p>'])]
+    #[TestWith(['<p style="font-size:10cqi">X</p>'])]
+    #[TestWith(['<p style="line-height:calc(1cqb + 20px)">X</p>'])]
+    #[TestWith(['<p style="container-type:inline-size">X</p>'])]
+    #[TestWith(['<style>@page {size:100cqmax}</style>'])]
+    #[TestWith(['<style>@page {margin:10cqmin}</style>'])]
+    #[TestWith(['<style>@media (width:100cqw) {p {color:navy}}</style>'])]
+    public function testContainerUnitsFollowViewportRestrictions(string $html): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html($html, new Paper(251, 151, 20));
+    }
+
     public function testUpstreamComputedHeightsInA200By100PrintableArea(): void
     {
         $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-values/viewport-units-compute.html');
