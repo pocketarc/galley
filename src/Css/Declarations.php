@@ -112,22 +112,10 @@ final class Declarations
     ): array {
         $declarations = [];
         foreach (self::split($css, $strings) as $declaration => [$name, $value, $important]) {
-            if (!$page && str_starts_with($name, '--')) {
-                if ($name === '--') {
-                    throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}.");
-                }
-                $custom = match (strtolower($value)) {
-                    'initial' => 'initial',
-                    'inherit', 'unset', 'revert', 'revert-layer' => 'inherit',
-                    default => VariableValue::parse($name, $value, $strings),
-                };
-                $declarations[] = [$name, $custom, $important];
-                continue;
-            }
-            if (!$page && stripos($value, 'var(') !== false && self::allowsVariables($name)) {
-                $pending = VariableValue::parse($name, $value, $strings);
-                foreach (self::parse($name.':initial') as [$longhand]) {
-                    $declarations[] = [$longhand, $pending, $important];
+            $variables = self::variableProperties($name, $value, $declaration, $strings, $page);
+            if ($variables !== null) {
+                foreach ($variables as $property => $parsed) {
+                    $declarations[] = [$property, $parsed, $important];
                 }
                 continue;
             }
@@ -224,6 +212,34 @@ final class Declarations
         return $declarations;
     }
 
+    private static function variableProperties(
+        string $name, string $value, string $declaration, array $strings, bool $page, bool $marginBox = false,
+    ): ?array {
+        if (str_starts_with($name, '--')) {
+            if ($name === '--') {
+                throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}.");
+            }
+
+            return [$name => match (strtolower($value)) {
+                'initial' => 'initial',
+                'inherit', 'unset', 'revert', 'revert-layer' => 'inherit',
+                default => VariableValue::parse($name, $value, $strings),
+            }];
+        }
+        if (stripos($value, 'var(') === false) {
+            return null;
+        }
+        $descriptor = $page && !$marginBox && ($name === 'size' || $name === 'page-orientation');
+        if (!$descriptor && !self::allowsVariables($name)) {
+            return null;
+        }
+
+        $pending = VariableValue::parse($name, $value, $strings);
+        $defaults = $marginBox ? self::marginBox(null, $name.':initial', []) : self::parse($name.':initial', $page);
+
+        return array_fill_keys(array_column($defaults, 0), $pending);
+    }
+
     private static function allowsVariables(string $name): bool
     {
         return self::isFont($name) || $name === 'color' || $name === 'box-sizing'
@@ -281,6 +297,7 @@ final class Declarations
         // When 'inherit' wins the cascade, null defers the parent lookup until layout.
         $initial = $value === 'initial';
         $shared = match ($name) {
+            'box-sizing' => $value === 'inherit' ? null : [$name => 'content-box'],
             'color' => [$name => $initial ? Color::BLACK : null],
             'text-transform' => [$name => $initial ? TextTransform::None : null],
             'text-indent' => [$name => $initial ? TextIndent::parse('0') : null],
@@ -299,7 +316,6 @@ final class Declarations
         }
 
         return match ($name) {
-            'box-sizing' => $value === 'inherit' ? null : [$name => 'content-box'],
             'white-space' => ['white-space-collapse' => $initial ? 'collapse' : null, 'text-wrap-mode' => $initial ? false : null],
             'white-space-collapse' => [$name => $initial ? 'collapse' : null],
             'text-wrap', 'text-wrap-mode' => ['text-wrap-mode' => $initial ? false : null],
@@ -432,7 +448,8 @@ final class Declarations
 
     private static function dimension(string $name, string $value, bool $allowZero = true, bool $viewport = false): array
     {
-        if ($value === (str_starts_with($name, 'max-') ? 'none' : 'auto')) {
+        $default = str_starts_with($name, 'max-') ? 'none' : 'auto';
+        if ($value === 'initial' || $value === 'unset' || $value === $default) {
             return [$name => null];
         }
         if (str_contains($value, '(')) {
@@ -447,6 +464,9 @@ final class Declarations
 
     private static function pageSize(string $value): array
     {
+        if ($value === 'initial' || $value === 'unset') {
+            return ['size' => 'auto'];
+        }
         if (in_array($value, ['auto', 'portrait', 'landscape'], true)) {
             return ['size' => $value];
         }
@@ -631,12 +651,14 @@ final class Declarations
         return [$width, $symbols[0]];
     }
 
-    public static function marginBox(string $box, string $css, array $strings, array $styles = []): array
+    public static function marginBox(?string $box, string $css, array $strings, array $styles = []): array
     {
         $declarations = [];
-        foreach (self::split($css, $strings) as [$name, $value, $important]) {
+        $prefix = $box === null ? '' : '@'.$box.'.';
+        foreach (self::split($css, $strings) as $declaration => [$name, $value, $important]) {
             $name = self::physicalDimension($name);
-            $defaults = self::textDefaults($name, strtolower($value), page: true);
+            $defaults = self::variableProperties($name, $value, $declaration, $strings, page: true, marginBox: true)
+                ?? self::textDefaults($name, strtolower($value), page: true);
             if ($defaults !== null) {
                 $properties = $defaults;
             } elseif (self::isFont($name)) {
@@ -676,7 +698,7 @@ final class Declarations
                 throw new InvalidArgumentException('Galley does not support this declaration in a page margin box.');
             }
             foreach ($properties as $property => $parsed) {
-                $declarations[] = ['@'.$box.'.'.$property, $parsed, $important];
+                $declarations[] = [$prefix.$property, $parsed, $important];
             }
         }
 
@@ -1180,12 +1202,11 @@ final class Declarations
         if ($name === 'forced-color-adjust') {
             return in_array($value, ['auto', 'none', 'preserve-parent-color'], true) ? [$name => $value] : [];
         }
-        $reset = $value === 'initial' || $value === 'unset';
         if (preg_match('/\A(margin|padding)(?:-(.+))?\z/', $name, $parts)) {
-            return self::spacing($parts[1], $parts[2] ?? null, $reset ? '0' : $value);
+            return self::spacing($parts[1], $parts[2] ?? null, $value);
         }
         if (in_array($name, ['width', 'min-width', 'max-width', 'height', 'min-height', 'max-height'], true)) {
-            return $reset ? [$name => null] : self::dimension($name, $value, viewport: true);
+            return self::dimension($name, $value, viewport: true);
         }
 
         return [];
@@ -1429,6 +1450,9 @@ final class Declarations
         string $property, ?string $side, string $value, bool $marginBox = false, bool $page = false,
     ): array {
         $declarations = [];
+        if ($value === 'initial' || $value === 'unset') {
+            $value = '0';
+        }
         foreach (self::edgeValues(self::edges($side), $value) as $edge => $token) {
             $name = $property.'-'.$edge;
             if ($property === 'margin' && $token === 'auto') {

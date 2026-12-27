@@ -1,0 +1,26 @@
+<!doctype html>
+<style>
+  @page {
+    size: 220px 96px;
+    margin: 28px 12px 12px;
+    border: 2px solid navy;
+    font: bold 14px/18px Times;
+    @top-left { content: "Orders"; color: navy }
+    @top-right { content: counter(page); color: maroon }
+  }
+  @page :first {
+    size: 240px 96px;
+    border-color: purple;
+    @top-left { color: purple }
+  }
+  @page :left {
+    size: 200px 96px;
+    border-color: green;
+    @top-left { color: green }
+  }
+  p { color: navy }
+  p + p { break-before: page }
+</style>
+<p>Apples</p>
+<p>Oranges</p>
+<p>Pears</p>

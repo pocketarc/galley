@@ -248,6 +248,7 @@ sources:
   - tests/PageBackgroundTest.php
   - tests/PageBorderTest.php
   - tests/PageBreakAliasTest.php
+  - tests/PageVariablesTest.php
   - tests/PageFontTest.php
   - tests/PageFontSizeTest.php
   - tests/PageGeometryTest.php
@@ -2113,7 +2114,7 @@ The body uses 16-pixel Times Italic on 24-pixel lines. The heading uses 24-pixel
 
 Each property takes part in the cascade separately. For example, `font-weight: bold; font: 16px serif` resets the weight to `normal`. Reversing the declarations keeps the bold weight. Adding `!important` to `font` makes all five properties important, including the ones it resets.
 
-On elements and pseudo-elements, a [custom property](#custom-properties) can supply the entire `font` value or any part of it. The five longhands also accept `var()`.
+A [custom property](#custom-properties) can supply the entire `font` value or any part of it. The five longhands also accept `var()`.
 
 ```html
 <style>
@@ -2451,7 +2452,7 @@ In the root element's own `font-size` and `line-height`, `lh` and `rlh` use the 
 
 ## Custom properties
 
-Use [CSS custom properties](https://www.w3.org/TR/css-variables-1/) on elements, `::before`, `::after` and `::marker`. Start each name with `--` followed by at least one more identifier character. Names are case-sensitive. For example, `--Ink` and `--ink` can hold different colors.
+Use [CSS custom properties](https://www.w3.org/TR/css-variables-1/) on elements, `::before`, `::after`, `::marker`, [pages and margin boxes](#page-variables). Start each name with `--` followed by at least one more identifier character. Names are case-sensitive. For example, `--Ink` and `--ink` can hold different colors.
 
 ```html
 <style>
@@ -2469,7 +2470,7 @@ Use [CSS custom properties](https://www.w3.org/TR/css-variables-1/) on elements,
 
 The first paragraph prints in white on navy. The second prints in black on lime. Both have a navy left border because the root resolves `var(--accent)` in `--rule` before the paragraphs inherit it.
 
-Use `var()` in [`font`](#font-shorthand), `color`, `background`, `border`, `outline`, `text-decoration` and their supported longhands and side shorthands. On blocks, it also works in `box-sizing`, `width`, `height`, their minimum and maximum sizes, `margin`, `padding` and their [logical equivalents](#logical-sizes-margins-and-padding). The usual [cascade](#css-rules) selects each longhand separately. For example, `border: var(--rule)` followed by `border-left-color: white` keeps the width and style on the left and changes only its color. Page rules and margin boxes don't accept custom properties or `var()`.
+Use `var()` in [`font`](#font-shorthand), `color`, `background`, `border`, `outline`, `text-decoration` and their supported longhands and side shorthands. On blocks, it also works in `box-sizing`, `width`, `height`, their minimum and maximum sizes, `margin`, `padding` and their [logical equivalents](#logical-sizes-margins-and-padding). The usual [cascade](#css-rules) selects each longhand separately. For example, `border: var(--rule)` followed by `border-left-color: white` keeps the width and style on the left and changes only its color.
 
 A variable can supply a whole value or part of one. For example, `--channels: 0 51 102` works in `rgb(var(--channels))`. Keep each token intact. Use `--width: 2px` and `border: var(--width) solid`. Writing `--width: 2` and `var(--width)px` leaves two separate tokens.
 
@@ -2777,6 +2778,33 @@ Galley chooses a value for each page property separately, including each margin 
 3. More occurrences of `:first` win. For example, `Report:first` outranks `Report`.
 4. More occurrences of `:left` or `:right` win. For example, `Report:right:right` outranks `Report:right`, and `:first:right` outranks `:first`.
 5. The last declaration wins a tie.
+
+### Page variables
+
+A page inherits [custom properties](#custom-properties) from the root element. Each [margin box](#margin-boxes) inherits the page's computed values. A declaration inside a margin box affects only that box. Page rules leave the document content unchanged.
+
+```html
+<style>
+  :root { --sheet: 220px; --ink: navy }
+  @page {
+    size: var(--sheet) 120px;
+    margin: 28px 12px 12px;
+    @top-left { content: "Orders"; color: var(--ink) }
+    @top-right { --ink: maroon; content: counter(page); color: var(--ink) }
+  }
+  @page :left { --sheet: 200px; --ink: green }
+  p { color: var(--ink) }
+  p + p { break-before: page }
+</style>
+<p>Apples</p>
+<p>Oranges</p>
+```
+
+The first sheet is 220 pixels wide with a navy header. The second is 200 pixels wide with a green header. The page numbers stay maroon and both paragraphs stay navy.
+
+Use `var()` in page and margin box fonts, colors, backgrounds, borders, outlines, dimensions, `box-sizing`, margins and padding. It also works in `size` and `page-orientation` on the page and in `text-decoration` in a margin box. Write the margin box's `content` directly.
+
+A missing variable without a fallback has the same effect as `unset`. For example, `size: var(--paper)` uses the supplied paper size when `--paper` is missing. In that case `margin: var(--paper)` sets all four margins to zero.
 
 ## Page size and margins
 

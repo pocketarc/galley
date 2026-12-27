@@ -79,6 +79,9 @@ final class Stylesheet
     private bool $mayHideElements;
     private bool $hasInheritedBackground = false;
     private bool $hasVariables = false;
+    private bool $hasPageVariables = false;
+    private array $rootVariables = [];
+    private array $pageStrings = [];
     private bool $hasFontRelativeColors = false;
     private bool $hasElementCounters = false;
     private bool $hasListItems = false;
@@ -120,6 +123,9 @@ final class Stylesheet
         }
         if ($this->hasVariables) {
             $this->computeVariables($pseudo, $strings);
+            if ($this->hasPageVariables) {
+                $this->pageStrings = $strings;
+            }
         }
 
         foreach ($this->blockProperties as [$element, $property]) {
@@ -483,7 +489,8 @@ final class Stylesheet
     {
         foreach ($this->pageRules as $rules) {
             if (isset($rules[$kind]) && array_any(array_keys($rules[$kind]), fn (string $property) =>
-                $this->affectsPaper($property) || $property === 'line-height' || str_starts_with($property, 'font-'))) {
+                $this->affectsPaper($property) || $property === 'line-height' || str_starts_with($property, 'font-')
+                || str_starts_with($property, '--'))) {
                 return true;
             }
         }
@@ -506,6 +513,35 @@ final class Stylesheet
     private static function side(int $index): string
     {
         return $index % 2 === 0 ? 'right' : 'left';
+    }
+
+    private function computePageVariables(array &$style): bool
+    {
+        $boxes = [];
+        $variablePaper = false;
+        foreach ($style as $property => $entry) {
+            if (str_starts_with($property, '@')) {
+                [$box, $name] = explode('.', $property, 2);
+                if ($entry[1] instanceof VariableValue || str_starts_with($name, '--')) {
+                    $boxes[$box][$name] = $entry;
+                    unset($style[$property]);
+                }
+            } elseif ($entry[1] instanceof VariableValue && $this->affectsPaper($property)) {
+                $variablePaper = true;
+            }
+        }
+
+        $page = $this->computeSubstitutions($style, $this->rootVariables,
+            fn (string $css) => Declarations::parse($css, page: true, strings: $this->pageStrings));
+        foreach ($boxes as $box => $rules) {
+            $this->computeSubstitutions($rules, $page,
+                fn (string $css) => Declarations::marginBox(null, $css, $this->pageStrings));
+            foreach ($rules as $name => $entry) {
+                $style[$box.'.'.$name] = $entry;
+            }
+        }
+
+        return $variablePaper;
     }
 
     private function pageStyle(string $name, int $index): array
@@ -537,6 +573,7 @@ final class Stylesheet
             }
         }
 
+        $variablePaper = $this->hasPageVariables && $this->computePageVariables($style);
         self::inheritBackground($style, []);
         $named = false;
         $firstOnly = false;
@@ -555,6 +592,11 @@ final class Stylesheet
 
         $font = $this->rootFont->child($style, $this->rootFont);
         $this->computeColors($style, $font);
+        // A named page or page selector can set a different variable value without changing the declaration
+        // that uses it. Keep separate paper sizes when a variable sets a page dimension.
+        if ($variablePaper) {
+            return $this->pageStyles[$name][$position] = [$name, $position, $style, $font];
+        }
         $variant = $firstOnly ? 'first' : ($bySide ? $side : 'all');
         // The same size rule can yield different page dimensions depending on the page font and line height.
         if ($usesFont) {
@@ -721,9 +763,9 @@ final class Stylesheet
         return $value->numerator === 0 ? 0 : $value->sign * max(1, intdiv($value->numerator, $value->denominator));
     }
 
-    private static function reservesBorderWidth(?string $style): bool
+    private static function reservesBorderWidth(VariableValue|string|null $style): bool
     {
-        return in_array($style, Declarations::VISIBLE_LINE_STYLES, true);
+        return $style instanceof VariableValue || in_array($style, Declarations::VISIBLE_LINE_STYLES, true);
     }
 
     private function pageBorderWidths(array $page, ComputedFont $font): array
@@ -1217,6 +1259,7 @@ final class Stylesheet
     {
         // Substitution results are inherited by child elements. If a child dependency changes, the inherited
         // value remains the parent's value.
+        $parse = static fn (string $css) => Declarations::parse($css, strings: $strings);
         $inherited = new SplObjectStorage();
         foreach ($this->document->querySelectorAll('*') as $element) {
             $parent = $element->parentElement;
@@ -1226,9 +1269,12 @@ final class Stylesheet
             }
             if (isset($this->styles[$element])) {
                 $style = $this->styles[$element];
-                $values = $this->computeSubstitutions($style, $values, $strings);
+                $values = $this->computeSubstitutions($style, $values, $parse);
                 $this->styles[$element] = $style;
                 $this->hasInheritedBackground = $this->hasInheritedBackground || self::inheritsBackground($style);
+            }
+            if ($parent === null && $this->hasPageVariables) {
+                $this->rootVariables = $values;
             }
             if ($values !== [] && $element->firstElementChild !== null) {
                 $inherited[$element] = $values;
@@ -1240,19 +1286,19 @@ final class Stylesheet
             foreach (['before', 'after', 'marker'] as $side) {
                 $origin = $values;
                 if (isset($sides[$side])) {
-                    $origin = $this->computeSubstitutions($sides[$side], $values, $strings);
+                    $origin = $this->computeSubstitutions($sides[$side], $values, $parse);
                 }
                 if (isset($sides[$side.'::marker'])) {
-                    $this->computeSubstitutions($sides[$side.'::marker'], $origin, $strings);
+                    $this->computeSubstitutions($sides[$side.'::marker'], $origin, $parse);
                 }
             }
             $pseudo[$element] = $sides;
         }
     }
 
-    private function computeSubstitutions(array &$style, array $inherited, array $strings): array
+    private function computeSubstitutions(array &$style, array $inherited, Closure $parse): array
     {
-        $values = CustomProperties::compute($style, $inherited, $strings);
+        $values = CustomProperties::compute($style, $inherited, $parse);
         $this->hasFontRelativeColors = $this->hasFontRelativeColors
             || array_any($style, static fn (array $entry) => $entry[1] instanceof FontRelativeColor);
 
@@ -1895,6 +1941,8 @@ final class Stylesheet
                 $right > 0 => 'right',
                 default => 'all',
             };
+            $this->hasPageVariables = $this->hasPageVariables
+                || array_any($declarations, static fn (array $entry) => $entry[1] instanceof VariableValue);
             $this->needsPageNumbers = $this->needsPageNumbers || $needsNumbers;
             $this->pageRules[$name][$kind] ??= [];
             $this->cascade($this->pageRules[$name][$kind], $declarations, [$name !== '', $first, $left + $right]);
