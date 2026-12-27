@@ -36,6 +36,7 @@ final class Length
         private readonly string $unit,
         private readonly int $sign = 1,
         private readonly ?LengthScale $scale = null,
+        private readonly bool $snapAsLine = false,
     ) {}
 
     public static function parse(
@@ -44,6 +45,7 @@ final class Length
         bool $viewport = false,
         bool $unitless = false,
         bool $signed = false,
+        bool $snapAsLine = false,
     ): ?self {
         $sign = 1;
         if ($signed && (str_starts_with($value, '-') || str_starts_with($value, '+'))) {
@@ -68,7 +70,7 @@ final class Length
         if ($unit === null) {
             return null;
         }
-        $length = new self(intval($number[0]), $number[1], $unit, $sign);
+        $length = new self(intval($number[0]), $number[1], $unit, $sign, snapAsLine: $snapAsLine);
         if (isset(self::PIXELS_PER_UNIT[$unit])) {
             $length->resolve();
         }
@@ -293,18 +295,30 @@ final class Length
             throw new InvalidArgumentException($error);
         }
 
-        // Rounding could hide a fraction of a pixel and let an invalid length pass validation.
+        // Carry digits from right to left so a long decimal stays just below its pixel boundary. Use a nonzero
+        // remainder to distinguish a tiny line from zero.
+        $remainder = false;
         $scaled = 0;
         for ($index = strlen($this->fraction) - 1; $index >= 0; --$index) {
             $scaled += intval($this->fraction[$index]) * $basis;
             if ($scaled % 10 !== 0) {
-                throw new InvalidArgumentException($error);
+                if (!$this->snapAsLine) {
+                    throw new InvalidArgumentException($error);
+                }
+                $remainder = true;
             }
             $scaled = intdiv($scaled, 10);
         }
         $scaled += $this->whole * $basis;
-        if ($scaled % $divisor !== 0 || $scaled > $limit * $divisor) {
+        if ($scaled > $limit * $divisor || ($scaled === $limit * $divisor && $remainder)) {
             throw new InvalidArgumentException($error);
+        }
+        if ($remainder || $scaled % $divisor !== 0) {
+            if (!$this->snapAsLine) {
+                throw new InvalidArgumentException($error);
+            }
+
+            return max(1, intdiv($scaled, $divisor));
         }
 
         return intdiv($scaled, $divisor);

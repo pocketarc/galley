@@ -353,6 +353,8 @@ With `border: clamp(3px, .25em, 5px) solid navy`, the border is 3 pixels wide at
 
 With `border: calc(.2em + 2px) solid navy`, a 20-pixel font size gives a 6-pixel border. The calculation uses the font on the block, page, or margin box where the border is set. A negative result produces a zero-width border.
 
+Border widths, outline widths and outline offsets are snapped to a 96-pixel-per-inch grid. A positive width below `1px` becomes `1px`. A width of `2.9px` becomes `2px`. An offset of `-0.5px` becomes `-1px`. The final value is snapped after the full calculation is evaluated.
+
 Use `border-style: solid none` to draw only the top and bottom borders. To hide just the left border, set `border-left-style: none`. Borders with a style of `none` or `hidden` take up no space. You can also set these styles in `@page`.
 
 Use `border-bottom: 2px dashed navy` for a row of short lines or `outline: 2px dotted navy` for a frame of round dots. Apply either style to blocks, pages and page margin boxes. Background is visible through the gaps. Borders affect layout. Outlines do not affect layout.
@@ -729,7 +731,7 @@ To start numbering at 10, use `@page :first { counter-set: page 10 }`. The secon
 
 Galley uses the page numbers printed in the margins as PDF page labels. Suppose the front matter is numbered `i` and `ii`, and page numbering restarts at `1` in Chapter 1. In a PDF viewer that supports page labels, you can enter `1` to go straight to Chapter 1. For a footer like `Page 7 of 12`, Galley uses only the current page number (`7`) as the label.
 
-Use pixels (`px`), inches (`in`), centimeters (`cm`), millimeters (`mm`), quarter-millimeters (`Q`), points (`pt`), or picas (`pc`) for absolute lengths. Each length must equal a whole number of pixels. For example, `12pt` and `1pc` both equal `16px`. Galley accepts `12.7mm` (48 pixels) but rejects `10mm` (approximately 37.8 pixels).
+Use pixels (`px`), inches (`in`), centimeters (`cm`), millimeters (`mm`), quarter-millimeters (`Q`), points (`pt`), or picas (`pc`) for absolute lengths. The `width` property must resolve to whole pixels. For example, `12pt` and `1pc` both equal `16px`. The value `width: 12.7mm` is accepted (48 pixels). The value `width: 10mm` is rejected (about 37.8 pixels). Border widths, outline widths, and outline offsets may resolve to fractional pixels. Galley snaps these values to the pixel grid after calculating them. The value `border-width: 10mm` resolves to 37 pixels.
 
 Set the document's default text size with `font-size` on `:root`. When you size a block, `1em` equals the block's font size and `1rem` equals the root element's font size. Use `@page { margin: 10px 20px 30px 40px }` to set the top, right, bottom and left margins in that order. If you specify page margins as percentages, Galley uses the sheet width for the left and right margins and the sheet height for the top and bottom margins.
 
@@ -743,7 +745,7 @@ To draw an outline on each page, use `@page { margin: 24px; outline: 2px solid n
 
 Use `@page { outline: 6px double navy }` to draw two navy lines, each 2 pixels thick, with a 2-pixel gap between them. Set `outline-offset` to move both lines together.
 
-Use `width: 10ch` to fit ten digits on one line. One `ch` is the width of the digit `0` in the selected font. At a font size of 16 pixels, `10ch` is 96 pixels in Courier and 80 pixels in Times-Roman. In Helvetica at the same size, `10ch` is 88.96 pixels. Galley rejects this width because lengths must resolve to a whole number of pixels. At a font size of 25 pixels, `10ch` in Helvetica is exactly 139 pixels. In both Helvetica and Times-Roman, `W` is wider than `0`.
+Use `width: 10ch` to fit ten digits on one line. One `ch` is the width of the digit `0` in the selected font. At a font size of 16 pixels, `10ch` is 96 pixels in Courier and 80 pixels in Times-Roman. In Helvetica at the same size, `10ch` is 88.96 pixels. The `width` value is rejected because it does not resolve to a whole number of pixels. At a font size of 25 pixels, `10ch` in Helvetica is exactly 139 pixels. In both Helvetica and Times-Roman, `W` is wider than `0`.
 
 `1rch` is the width of `0` in the root element's font. Suppose you set the root font to Times-Roman and the paragraph font to Courier, both at `16px`. In that paragraph, `10rch` equals `80px` and `10ch` equals `96px`.
 
@@ -868,7 +870,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 506 visual comparisons include 287 unchanged test-reference pairs from Web Platform Tests (WPT).
+Of the 507 visual comparisons, 287 are unchanged test-reference pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

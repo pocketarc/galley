@@ -160,7 +160,7 @@ final class MarginBoxBorderTest extends TestCase
     #[TestWith(['@bottom-right-corner {content:"A"; border-left:11px solid transparent}'])]
     #[TestWith(['@right-top {content:""; border-top:40px solid} @right-bottom {content:""; border-bottom:21px solid}'])]
     #[TestWith(['@top-left {content:""; border-left:61px solid} @top-center {content:""}'])]
-    #[TestWith(['@bottom-center {content:""; border-width:.1em; border-style:solid}'])]
+    #[TestWith(['@bottom-center {content:""; border-width:11.1px; border-style:solid}'])]
     public function testBordersAndContentMustFitTogether(string $css): void
     {
         $this->expectException(InvalidArgumentException::class);

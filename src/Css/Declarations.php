@@ -285,9 +285,9 @@ final class Declarations
             return self::borderOrOutline($name, $value, $viewport);
         }
         $offset = match ($value) {
-            'initial', 'unset' => LengthSum::literal('0', $viewport),
+            'initial', 'unset' => Length::parse('0'),
             'inset' => 'inset',
-            default => LengthComparison::parse($value, $viewport, percentage: false),
+            default => self::lineLength($value, $viewport),
         };
 
         return $offset === null ? [] : [$name => $offset];
@@ -1148,11 +1148,20 @@ final class Declarations
             'thick' => '5px',
             default => $value,
         };
-        if (str_contains($value, '(')) {
-            return LengthComparison::parse($value, $viewport, percentage: false);
-        }
+        return str_starts_with($value, '-') ? null : self::lineLength($value, $viewport);
+    }
 
-        return str_starts_with($value, '-') ? null : Length::parse($value, viewport: $viewport, signed: true);
+    private static function lineLength(string $value, bool $viewport): Length|LengthCalculation|null
+    {
+        if (!str_contains($value, '(')) {
+            return Length::parse($value, viewport: $viewport, signed: true, snapAsLine: true);
+        }
+        if (str_contains($value, '%')) {
+            return null;
+        }
+        $length = CalculationParser::parse($value, $viewport, line: true);
+
+        return $length instanceof LengthCalculation ? $length : null;
     }
 
     private static function background(string $name, string $value): array

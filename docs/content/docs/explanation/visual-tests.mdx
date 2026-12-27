@@ -88,6 +88,8 @@ sources:
   - proof/fixtures/double-outline-ref.html
   - proof/fixtures/automatic-outlines-print.html
   - proof/fixtures/automatic-outlines-ref.html
+  - proof/fixtures/fractional-lines-print.html
+  - proof/fixtures/fractional-lines-ref.html
   - proof/fixtures/discard-spaces-print.html
   - proof/fixtures/discard-spaces-ref.html
   - proof/fixtures/display-print.html
@@ -1464,6 +1466,7 @@ sources:
   - tests/PageOrientationTest.php
   - tests/PageOutlineTest.php
   - tests/AutomaticOutlineTest.php
+  - tests/FractionalLineTest.php
   - tests/PagePaddingTest.php
   - tests/PageSizeLimitTest.php
   - tests/PageTextAlignmentTest.php
@@ -2987,7 +2990,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 506 comparisons. In 287 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 178 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 507 comparisons. In 287 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 178 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -3324,9 +3327,15 @@ The [reference](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf7494
 
 `PageOutlineTest.php` checks the four green strips and the position and wording of the sentence in each PDF. It also reads 20 width and offset cases from the [WPT parsing files](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-ui/parsing). Pages and margin boxes accept 11 of the 12 valid values and reject all eight invalid values. At 20 pixels in Times, `calc(2em + 3ex)` gives a 67-pixel width. The remaining offset, `calc(3rem + 4vw)`, uses a viewport unit. The block test checks that offset on two different sheets. Both use the first sheet's 200-pixel printable width, giving 56 pixels with a 16-pixel root font.
 
-PHPUnit also checks 14 computed widths and offsets with a 40-pixel font and a solid outline. The expression `calc(10px - 0.5em)` gives a zero width or a negative ten-pixel offset. Galley rejects the two `2.5px` examples because it requires whole pixels.
+PHPUnit also checks 14 computed widths and offsets with a 40-pixel font and a solid outline. The expression `calc(10px - 0.5em)` gives a zero width or a negative ten-pixel offset. Both `2.5px` examples give two pixels on Galley’s 96-pixel-per-inch grid.
 
 The test also checks 13 `outline-style` examples. Galley accepts all ten valid styles and rejects all three invalid examples, including `hidden`. CSS allows `hidden` for borders and excludes it from [outline styles](https://www.w3.org/TR/css-ui-4/#outline-style).
+
+## Why the thin lines stay visible
+
+In `fractional-lines-print.html`, the page has a half-pixel outline. The header has a bottom border of `calc(1px / 3)`. Both lines [snap to one pixel](/reference/html/#block-borders). Dropping the fractional part of every width would erase both lines.
+
+The reference uses whole pixels throughout. The page border and the green paragraph outline are each two pixels wide. The paragraph’s `-.5px` offset moves its outline one pixel inward. `FractionalLineTest.php` also checks a 52-pixel sheet with a `2.9px` border on each side. The two borders leave 48 pixels for exactly five Courier letters. Rounding up would push the fifth letter onto the next sheet.
 
 ## How the same keyword sets the outline style or color
 

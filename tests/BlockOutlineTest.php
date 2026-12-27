@@ -77,6 +77,8 @@ final class BlockOutlineTest extends PaginationTestCase
     #[TestWith(['outline-style:solid!important;outline:thin green none', '008000', 1, 0, 'solid'])]
     #[TestWith(['outline:thick solid navy;outline-offset:4px;outline-offset:unset', '000080', 5, 0, 'solid'])]
     #[TestWith(['outline:solid 2px red;outline-color:initial;outline-width:unset', '112233', 3, 0, 'solid'])]
+    #[TestWith(['outline:solid;outline-offset:calc(1em / 3)', '112233', 3, 5, 'solid'])]
+    #[TestWith(['outline:solid;outline-offset:1.5px', '112233', 3, 1, 'solid'])]
     public function testOutlineLonghandsAndShorthand(string $style, string $color, int $width, int $offset, string $kind): void
     {
         [[$outline]] = $this->pages('<p>A</p>', 'p {'.$style.';color:#123}', self::SHEET);
@@ -182,11 +184,9 @@ final class BlockOutlineTest extends PaginationTestCase
     #[TestWith(['p {outline:solid calc(2px +/**/1px)}'])]
     #[TestWith(['p {outline:solid calc(2px + 1px) 3px}'])]
     #[TestWith(['p {outline-offset:calc(0 + 2px)}'])]
-    #[TestWith(['p {outline:solid;outline-offset:calc(1em / 3)}'])]
     #[TestWith(['p {outline:solid calc(19200px + 1px)}'])]
     #[TestWith(['p {outline:solid;outline-offset:calc(-19200px - 1px)}'])]
     #[TestWith(['p {outline-width:-1px}'])]
-    #[TestWith(['p {outline:solid;outline-offset:1.5px}'])]
     #[TestWith(['p {outline:solid #0004}'])]
     #[TestWith(['p {outline:solid double}'])]
     #[TestWith(['p {outline-top:solid}'])]
