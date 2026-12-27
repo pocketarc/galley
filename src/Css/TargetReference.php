@@ -22,7 +22,7 @@ final readonly class TargetReference
         private ?string $attribute,
         private string $url,
         public ?CounterReference $counter,
-        private ?TextSource $side,
+        public ?TextSource $source,
     ) {}
 
     public static function read(string $value, int &$offset, array $strings, array $styles): ?self
@@ -37,12 +37,12 @@ final readonly class TargetReference
         $end = $offset + strlen($token[0]);
         $kind = strtolower($token['kind']);
         $counter = null;
-        $side = null;
+        $source = null;
         if ($kind === 'text') {
-            if (!preg_match('/(?:,\s*(content|before|after)\s*)?\)\s*/Ai', $value, $close, 0, $end)) {
+            if (!preg_match('/(?:,\s*(content|before|after|first-letter)\s*)?\)\s*/Ai', $value, $close, 0, $end)) {
                 return null;
             }
-            $side = TextSource::tryFrom(strtolower($close[1] ?? ''));
+            $source = TextSource::tryFrom(strtolower($close[1] ?? ''));
             $end += strlen($close[0]);
         } else {
             if (($value[$end] ?? '') !== ',') {
@@ -57,7 +57,12 @@ final readonly class TargetReference
         $offset = $end;
 
         return new self($token['attribute'] === null ? null : strtolower($token['attribute']),
-            $index === null ? $token['url'] ?? '' : $strings[$index], $counter, $side);
+            $index === null ? $token['url'] ?? '' : $strings[$index], $counter, $source);
+    }
+
+    public function needsMeasurement(): bool
+    {
+        return $this->counter !== null || $this->source === TextSource::FirstLetter;
     }
 
     public function resolve(Element $source, Stylesheet $styles, bool $defer = false): string|CounterValue|TargetLabel
@@ -67,8 +72,11 @@ final readonly class TargetReference
             return '';
         }
 
-        if ($this->side !== null) {
-            $label = new TargetLabel($target, $this->side->value);
+        if ($this->source === TextSource::FirstLetter) {
+            return $styles->targetInitial($target);
+        }
+        if ($this->source !== null) {
+            $label = new TargetLabel($target, $this->source->value);
 
             return $defer ? $label : $styles->targetLabel($label);
         }

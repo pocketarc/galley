@@ -66,12 +66,12 @@ final readonly class Flow implements IteratorAggregate
         foreach ($document->querySelectorAll('[lang]') as $element) {
             $languages[$element] = new Language($element->getAttribute('lang') ?? '');
         }
-        // Stop when the references match the resulting layout.
-        $previous = $numbers = null;
+        // Resolve page numbers and initials together because either can change line wrapping.
+        $previous = $values = null;
         for ($pass = 0; $pass < 16; ++$pass) {
-            $styles = new Stylesheet($document, $paper, $font, $numbers);
+            $styles = new Stylesheet($document, $paper, $font, $values);
             $flow = self::compose($document, $styles, $languages);
-            if (!$styles->hasPageTargets()) {
+            if (!$styles->hasLayoutTargets()) {
                 return $flow;
             }
             try {
@@ -84,16 +84,20 @@ final readonly class Flow implements IteratorAggregate
                     throw $limit;
                 }
             }
-            if ($actual === $numbers) {
-                $styles->finishPageTargets();
+            if ($actual === $values) {
+                $styles->finishLayoutTargets();
 
                 return $flow;
             }
             if ($actual === $previous) {
                 break;
             }
-            $previous = $numbers;
-            $numbers = $actual;
+            $previous = $values;
+            $values = $actual;
+        }
+
+        if ($actual['initials'] !== []) {
+            throw new InvalidArgumentException('Cross-references did not settle. Check whether the initial changes its source line.');
         }
 
         throw new InvalidArgumentException('Page references did not settle. Leave more space for page numbers or insert a page break before the destination.');
@@ -349,9 +353,9 @@ final readonly class Flow implements IteratorAggregate
             }
 
             $tag = $node->localName;
-            $targetId = $this->styles->targetId($node);
-            if ($targetId !== null && ($tag === 'html' || $tag === 'br' || $tag === 'wbr')) {
-                yield new ElementStrings([], $node, $this->styles, inline: true, targetId: $targetId);
+            $target = $this->styles->layoutTarget($node);
+            if ($target !== null && ($tag === 'html' || $tag === 'br' || $tag === 'wbr')) {
+                yield new ElementStrings([], $node, $this->styles, inline: true, target: $target);
             }
             $textElement = Markup::isInlineText($tag);
             if ($textElement || $tag === 'html' || $tag === 'body' || Markup::isContentBlock($tag)) {
@@ -383,9 +387,9 @@ final readonly class Flow implements IteratorAggregate
                 if ($inlineChild) {
                     $childCollapse = $this->styles->whiteSpaceCollapse($node, $collapse);
                     // An inline target is assigned to the page containing the first line of its text.
-                    if ($targetId !== null || (($style['string-set'] ?? []) !== [] && $this->styles->needsPageNumbers)) {
+                    if ($target !== null || (($style['string-set'] ?? []) !== [] && $this->styles->needsPageNumbers)) {
                         yield new ElementStrings($style['string-set'] ?? [], $node, $this->styles,
-                            inline: true, collapse: $childCollapse, targetId: $targetId);
+                            inline: true, collapse: $childCollapse, target: $target);
                     }
                     yield from $this->children($node, $name, $style['color'], $childAlignment,
                         $childCollapse, $style['text-transform'] ?? $transform,
@@ -407,7 +411,7 @@ final readonly class Flow implements IteratorAggregate
                     inParagraph: $continues || $role !== null, containingHeight: $height);
                 yield new Block($style, $children, $pageName, $childAlignment, $role ?? TextRole::P,
                     $continues ? null : $language, $childWrapping->mode ?? WrapMode::AllowSplits, $continues,
-                    $containingHeight, targetId: $targetId);
+                    $containingHeight, target: $target);
             } elseif ($tag === 'br') {
                 $empty = false;
                 if ($inline !== null) {

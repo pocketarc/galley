@@ -15,20 +15,40 @@ final class PageCounters
     public static function targets(Flow $flow): array
     {
         $counters = [];
-        $numbers = [];
+        $pages = $initials = $blocks = [];
         foreach (TextLayout::sheets($flow) as $index => [, $items, $name]) {
             if ($index >= PdfWriter::MAX_PAGES) {
                 throw new PageLimitExceeded();
             }
             self::advance($counters, $flow->marginsFor($name, $index));
             foreach ($items as $item) {
-                if (($item instanceof ElementStrings || $item instanceof BlockStrings) && $item->targetId !== null) {
-                    $numbers[$item->targetId] ??= $counters['page'];
+                if ($item instanceof TextLine) {
+                    // Count a blank first line even when the block continues on the next sheet.
+                    foreach ($item->stringBlocks as $id) {
+                        if (isset($blocks[$id])) {
+                            $initials[$blocks[$id]] = $item->firstLetter($flow->language ?? '');
+                            unset($blocks[$id]);
+                        }
+                    }
+                    continue;
+                }
+                if (!($item instanceof ElementStrings || $item instanceof BlockStrings) || $item->target === null) {
+                    continue;
+                }
+                $target = $item->target;
+                if ($target->page) {
+                    $pages[$target->id] ??= $counters['page'];
+                }
+                if ($target->initial) {
+                    $initials[$target->id] = $item->initial ?? '';
+                    if ($item instanceof BlockStrings) {
+                        $blocks[$item->id] = $target->id;
+                    }
                 }
             }
         }
 
-        return $numbers;
+        return ['pages' => $pages, 'initials' => $initials];
     }
 
     // Use the same counter rules for cross-references, page labels, and margin boxes.

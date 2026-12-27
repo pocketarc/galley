@@ -89,6 +89,7 @@ sources:
   - src/Layout/Bullet.php
   - src/Layout/Clip.php
   - src/Layout/BlockStrings.php
+  - src/Layout/LayoutTarget.php
   - src/Layout/PageCounters.php
   - src/Layout/BlockWidth.php
   - src/Layout/BorderSide.php
@@ -213,6 +214,7 @@ sources:
   - tests/GeneratedListItemTest.php
   - tests/GeneratedContentTest.php
   - tests/TargetCounterTest.php
+  - tests/TargetInitialTest.php
   - tests/TargetLabelTest.php
   - tests/TargetPageTest.php
   - tests/TargetTextTest.php
@@ -1182,6 +1184,31 @@ The link reads `Part 2. Fees (draft)`. It uses the counter value and attribute f
 As with [`content(before)` and `content(after)`](#generated-text), Galley keeps the original case, collapses ordinary whitespace and trims both ends. The spaces in the link rules separate the copied text from `Fees`. A missing or hidden prefix or suffix contributes an empty string.
 
 A prefix or suffix can copy another generated label. If a chain leads back to the same prefix or suffix, Galley throws an `InvalidArgumentException`. Use `target-text(attr(href))` to copy the original text without following any generated labels.
+
+#### Initials in cross-references
+
+Use `target-text(attr(href), first-letter)` to take the initial from the destination. It follows the same [first-letter rules](#first-letters) as `content(first-letter)`, including the original case, adjacent punctuation and Dutch IJ.
+
+```html
+<style>
+  a::before { content: target-text(attr(href), first-letter) " / " }
+  #terms::before { content: "Part 1. " }
+</style>
+<nav>
+  <a href="#appendix">Appendix</a><br>
+  <a href="#ijssel">IJssel</a><br>
+  <a href="#terms">Terms</a>
+</nav>
+<h2 id="appendix">(A)ppendix</h2>
+<h2 id="ijssel" lang="nl">IJssel</h2>
+<h2 id="terms">Terms</h2>
+```
+
+The links read `(A) / Appendix`, `IJ / IJssel` and `P / Terms`. The last initial comes from the generated prefix.
+
+For a block, Galley uses the first line after wrapping. A blank first line or a line with punctuation alone gives an empty string. For inline text, Galley reads up to the first forced line break. A missing or hidden destination gives an empty string.
+
+Galley measures initials and [page numbers](#page-numbers-in-cross-references) together. An initial in a prefix can change the very line it comes from. If the results repeat in a cycle or still change after 16 passes, Galley throws an `InvalidArgumentException`.
 
 #### Section and list numbers
 

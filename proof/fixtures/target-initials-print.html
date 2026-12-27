@@ -1,0 +1,21 @@
+<!doctype html>
+<link rel="match" href="target-initials-ref.html">
+<style>
+  @page { size: 300px 180px; margin: 20px; }
+  a::before { content: target-text(attr(href), first-letter) " / "; }
+  a::after { content: " ... " target-counter(attr(href), page); }
+  section { break-before: page; }
+  h2 { text-transform: uppercase; }
+  #terms::before { content: "Part 1. "; }
+</style>
+<h1>Index</h1>
+<nav>
+  <a href="#appendix">Appendix</a><br>
+  <a href="#ijssel">IJssel</a><br>
+  <a href="#terms">Terms</a>
+</nav>
+<section>
+  <h2 id="appendix">(A)ppendix</h2>
+  <h2 lang="nl" id="ijssel">IJssel</h2>
+  <h2 id="terms">Terms</h2>
+</section>

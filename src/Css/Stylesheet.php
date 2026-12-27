@@ -17,6 +17,7 @@ use PocketArc\Galley\Html\ListHints;
 use PocketArc\Galley\Html\ListMarker;
 use PocketArc\Galley\Html\Markup;
 use PocketArc\Galley\Html\TextRole;
+use PocketArc\Galley\Layout\LayoutTarget;
 use PocketArc\Galley\PageOrientation;
 use PocketArc\Galley\Paper;
 use SplObjectStorage;
@@ -61,7 +62,7 @@ final class Stylesheet
     private array $pendingLabels = [];
     private array $targetLabels = [];
     private ?SplObjectStorage $counterTargets = null;
-    private ?SplObjectStorage $pageTargets = null;
+    private ?SplObjectStorage $layoutTargets = null;
     private bool $recordingTargets = false;
     private array $counterStyles = [];
     private array $inactiveStyles = [];
@@ -84,7 +85,7 @@ final class Stylesheet
         private readonly HTMLDocument $document,
         private readonly Paper $defaults,
         Font $font = Font::Courier,
-        private readonly ?array $targetPages = null,
+        private readonly ?array $targetValues = null,
     ) {
         $this->mayHideElements = $document->querySelector('[hidden]') !== null;
         $this->styles = new SplObjectStorage();
@@ -242,26 +243,31 @@ final class Stylesheet
         return $assignments === [] ? null : new ElementStrings($assignments, $element, $this);
     }
 
-    public function hasPageTargets(): bool
+    public function hasLayoutTargets(): bool
     {
-        return $this->pageTargets !== null;
+        return $this->layoutTargets !== null;
     }
 
-    public function targetId(Element $element): ?string
+    public function layoutTarget(Element $element): ?LayoutTarget
     {
-        return $this->pageTargets[$element] ?? null;
+        return $this->layoutTargets[$element] ?? null;
     }
 
-    public function finishPageTargets(): void
+    public function finishLayoutTargets(): void
     {
-        $this->pageTargets = null;
+        $this->layoutTargets = null;
+    }
+
+    public function targetInitial(Element $target): string
+    {
+        return $this->targetValues['initials'][$target->id] ?? '';
     }
 
     public function targetCounter(Element $target, CounterReference $counter): CounterValue|string
     {
         if ($counter->name === 'page') {
-            $number = $this->targetPages === null ? ($this->targetId($target) === null ? null : 1)
-                : ($this->targetPages[$target->id] ?? null);
+            $number = $this->targetValues === null ? ($this->layoutTarget($target)?->page ? 1 : null)
+                : ($this->targetValues['pages'][$target->id] ?? null);
 
             return $number === null ? '' : new CounterValue($counter, [$number]);
         }
@@ -738,14 +744,19 @@ final class Stylesheet
 
     private function registerTargets(Element $source, GeneratedText $text): void
     {
-        foreach ($text->counterTargets as $reference) {
+        foreach ($text->targets($source) as $reference) {
             $target = $reference->element($source);
             if ($target === null || !$this->visibleTarget($target)) {
                 continue;
             }
-            if ($reference->counter->name === 'page') {
-                $this->pageTargets ??= new SplObjectStorage();
-                $this->pageTargets[$target] = $target->id;
+            if ($reference->source === TextSource::FirstLetter || $reference->counter?->name === 'page') {
+                $this->layoutTargets ??= new SplObjectStorage();
+                $request = $this->layoutTargets[$target] ??= new LayoutTarget($target->id);
+                if ($reference->source === TextSource::FirstLetter) {
+                    $request->initial = true;
+                } else {
+                    $request->page = true;
+                }
                 continue;
             }
             $this->counterTargets ??= new SplObjectStorage();

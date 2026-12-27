@@ -12,13 +12,38 @@ final readonly class GeneratedText
     private const string ATTRIBUTE = '~attr\(\s*\|?((?:--|-?[a-z_])[a-z0-9_-]*+)(?:\s+(raw-string))?\s*([,)])\s*~Ai';
 
     public bool $hasCounters;
-    public array $counterTargets;
+    private bool $hasTargets;
 
     private function __construct(private array $parts)
     {
         $this->hasCounters = array_any($parts, static fn ($part) => $part instanceof CounterReference);
-        $this->counterTargets = array_filter($parts, static fn ($part) =>
-            $part instanceof TargetReference && $part->counter !== null);
+        $this->hasTargets = array_any($parts, static fn ($part) => $part instanceof TargetReference
+            && $part->needsMeasurement());
+    }
+
+    public function targets(Element $element): array
+    {
+        if (!$this->hasTargets) {
+            return [];
+        }
+        $targets = [];
+        // Skip references in unused attribute fallbacks to avoid another layout pass.
+        for ($index = 0; $index < count($this->parts); ++$index) {
+            $part = $this->parts[$index];
+            if ($part instanceof TargetReference && $part->needsMeasurement()) {
+                $targets[] = $part;
+            } elseif (is_array($part)) {
+                if ($element->hasAttribute($part[0])) {
+                    if (is_int($part[1])) {
+                        $index = $part[1];
+                    }
+                } elseif ($part[1] === false) {
+                    return [];
+                }
+            }
+        }
+
+        return $targets;
     }
 
     public static function quotation(QuoteMark $mark): self

@@ -68,6 +68,14 @@ final class FirstLetterContentTest extends TestCase
 
     public function testUpstreamPunctuationExamples(): void
     {
+        foreach (self::upstreamPunctuationExamples() as [$text, $expected]) {
+            $this->check($this->document($text), $expected);
+        }
+    }
+
+    public static function upstreamPunctuationExamples(): array
+    {
+        $examples = [];
         $source = file_get_contents(__DIR__.'/../proof/wpt/css/css-pseudo/first-letter-punctuation-and-space.html');
         self::assertIsString($source);
         preg_match_all('/const (P[cdseifo]|Zs) = \[(.*?)\];/', $source, $categories, PREG_SET_ORDER);
@@ -77,16 +85,18 @@ final class FirstLetterContentTest extends TestCase
             preg_match_all("/'([ -~]|\u{00a0})'/u", $values, $symbols);
             foreach ($symbols[1] as $symbol) {
                 if ($category === 'Zs') {
-                    $this->check($this->document('"'.$symbol.'Test'), '" T');
+                    $examples[] = ['"'.$symbol.'Test', '" T'];
                 } else {
-                    $this->check($this->document($symbol.'Test'), $symbol.'T');
+                    $examples[] = [htmlspecialchars($symbol).'Test', $symbol.'T'];
                     $suffix = in_array($category, ['Ps', 'Pd'], true) ? '' : $symbol;
-                    $this->check($this->document('T'.$symbol.'est'), 'T'.$suffix);
+                    $examples[] = ['T'.htmlspecialchars($symbol).'est', 'T'.$suffix];
                 }
                 ++$count;
             }
         }
         self::assertSame(13, $count);
+
+        return $examples;
     }
 
     public function testFallbackAndWholeTextCanShareTheSameSource(): void

@@ -11,6 +11,7 @@ use PocketArc\Galley\Css\Declarations;
 use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Css\PageBreak;
 use PocketArc\Galley\Css\TextAlignment;
+use PocketArc\Galley\Layout\LayoutTarget;
 
 final readonly class Block
 {
@@ -65,7 +66,7 @@ final readonly class Block
         public bool $continuesParagraph = false,
         ?int $containingHeight = null,
         bool $root = false,
-        public ?string $targetId = null,
+        public ?LayoutTarget $target = null,
     ) {
         $this->flowRoot = $root || in_array($style['display'] ?? null, ['flow-root', 'flow-root list-item'], true);
         $this->marginTop = $style['margin-top'] ?? 0;
