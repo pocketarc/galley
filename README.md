@@ -415,7 +415,7 @@ Set `height: 120px; max-height: 80px` to limit a block to 80 pixels. A larger `m
 
 `min-width` and `max-width` apply to `html`, `body` and every block inside `body`. For example, `<p style="width: 50%; min-width: 144px; max-width: 168px">Order 1042</p>` is 144 pixels wide when its parent is 180 pixels wide. When the parent is 360 pixels wide, the paragraph is 168 pixels wide. If the minimum exceeds the maximum, Galley uses the minimum.
 
-Use `margin-block: 8px 12px` on paragraphs to leave 8 pixels above and 12 pixels below. Where two paragraphs meet, the margins collapse to 12 pixels. At an automatic page break, both adjoining margins are omitted. At a forced page break, the next paragraph's top margin remains. Top and bottom margins accept nonnegative lengths and `auto` (zero). Galley does not support nonzero percentages for vertical block margins.
+Use `margin-block: 8px 12px` on paragraphs to leave 8 pixels above and 12 pixels below. Where two paragraphs meet, the margins collapse to 12 pixels. At an automatic page break, both adjoining margins are omitted. At a forced page break, the next paragraph's top margin remains. Top and bottom margins accept nonnegative lengths, percentages, calculations, and `auto`, which is zero. For a 200-pixel column, Galley resolves `margin-block: 5% 10%` to 10 pixels above a paragraph and 20 pixels below it before adjacent margins collapse.
 
 To center a block, set `margin: 0 auto`. Galley divides the remaining space equally between the left and right margins. In a 200-pixel parent, `<p style="max-width: 240px; margin: 0 auto">Order 17</p>` fills the available width. In a 300-pixel parent, the paragraph is 240 pixels wide with 30 pixels on each side. To align a block with its parent's right edge, set `margin-left: auto` and leave the right margin at zero. On each sheet, Galley uses the parent's content width to calculate percentage values for left and right margins and padding.
 
@@ -860,7 +860,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 501 visual comparisons include 287 unchanged test-reference pairs from Web Platform Tests (WPT).
+The 502 visual comparisons include 287 unchanged test-reference pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

@@ -106,7 +106,6 @@ final class FlowRootTest extends PaginationTestCase
     }
 
     #[TestWith(['float:left'])]
-    #[TestWith(['margin:20% 0'])]
     #[TestWith(['margin-block-start:-1px'])]
     public function testFlowRootRejectsFloatsAndUnsupportedMargins(string $rule): void
     {

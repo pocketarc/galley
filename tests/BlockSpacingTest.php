@@ -20,11 +20,11 @@ use PocketArc\Galley\Pdf;
 
 final class BlockSpacingTest extends TestCase
 {
-    #[TestWith(['margin', 'valid', 15])]
+    #[TestWith(['margin', 'valid', 15, 11])]
     #[TestWith(['margin', 'invalid', 7])]
-    #[TestWith(['padding', 'valid', 11])]
+    #[TestWith(['padding', 'valid', 11, 9])]
     #[TestWith(['padding', 'invalid', 10])]
-    public function testUpstreamSpacingValues(string $property, string $kind, int $count): void
+    public function testUpstreamSpacingValues(string $property, string $kind, int $count, int $expected = 0): void
     {
         $path = __DIR__.'/../proof/wpt/css/css-box/parsing/'.$property.'-'.$kind.'.html';
         $html = file_get_contents($path);
@@ -35,6 +35,10 @@ final class BlockSpacingTest extends TestCase
         $supported = [
             'margin:10px' => ['margin-top' => 10, 'margin-right' => 10, 'margin-bottom' => 10, 'margin-left' => 10],
             'margin-top:10px' => ['margin-top' => 10],
+            'margin:20%' => ['margin-top' => 60, 'margin-right' => 60, 'margin-bottom' => 60, 'margin-left' => 60],
+            'margin:auto calc(2em + 3ex) 20%' => [
+                'margin-top' => null, 'margin-right' => 67, 'margin-bottom' => 60, 'margin-left' => 67,
+            ],
             'margin:auto' => ['margin-top' => null, 'margin-right' => null, 'margin-bottom' => null, 'margin-left' => null],
             'margin-right:20%' => ['margin-right' => 60],
             'margin:calc(2em + 3ex)' => [
@@ -88,7 +92,7 @@ final class BlockSpacingTest extends TestCase
                 self::assertStringContainsString($css, $error->getMessage());
             }
         }
-        self::assertSame($kind === 'valid' ? 9 : 0, $accepted);
+        self::assertSame($expected, $accepted);
     }
 
     public function testMarginsAndPaddingUseTheSpaceAvailableOnEachSheet(): void
@@ -327,7 +331,6 @@ final class BlockSpacingTest extends TestCase
         Pdf::html($html);
     }
 
-    #[TestWith(['margin-bottom:min(0px, 2%)'])]
     #[TestWith(['padding:clamp(0px, 10%, 0px) 0'])]
     #[TestWith(['padding:0 min(10px, 0.5%)'])]
     #[TestWith(['padding-inline:min(10px, 2px)max(1px, 3px)'])]
@@ -337,7 +340,6 @@ final class BlockSpacingTest extends TestCase
     #[TestWith(['padding:max(4px, 1em)) 2px'])]
     #[TestWith(['margin:0 min(2px, max(1em, 4px) 1px'])]
     #[TestWith(['padding:min(5px, 1em) 1px, 3px'])]
-    #[TestWith(['margin-bottom:calc(10% - 2px)'])]
     #[TestWith(['margin:calc(1px/**/+ 2px)'])]
     #[TestWith(['margin-inline-end:calc(1px +/**/2px)'])]
     #[TestWith(['margin:auto calc(2px + 0.5%)'])]
@@ -350,7 +352,6 @@ final class BlockSpacingTest extends TestCase
     #[TestWith(['width:100%; margin:0 auto; padding-left:1%'])]
     #[TestWith(['margin:0 5% 0 auto; min-width:96%'])]
     #[TestWith(['padding-right:0.5%'])]
-    #[TestWith(['margin:0 auto 1%'])]
     #[TestWith(['padding:0 0 0 auto'])]
     #[TestWith(['margin:0 0 0 0 0'])]
     #[TestWith(['padding:0 0 0 0 0'])]

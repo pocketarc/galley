@@ -55,7 +55,7 @@ final class LogicalBoxTest extends PaginationTestCase
         }
     }
 
-    #[TestWith(['margin', 'valid', 14, 7])]
+    #[TestWith(['margin', 'valid', 14, 8])]
     #[TestWith(['margin', 'invalid', 7, 0])]
     #[TestWith(['padding', 'valid', 9, 7])]
     #[TestWith(['padding', 'invalid', 17, 0])]
@@ -66,6 +66,7 @@ final class LogicalBoxTest extends PaginationTestCase
         self::assertCount($count, $matches);
         $supported = [
             'margin-block-start:auto' => ['margin-top' => null],
+            'margin-block-start:calc(20% + 10px)' => ['margin-top' => 50],
             'margin-block:auto' => ['margin-top' => null, 'margin-bottom' => null],
             'margin-block:auto auto' => ['margin-top' => null, 'margin-bottom' => null],
             'margin-inline-end:calc(2em + 3ex)' => ['margin-right' => 67],
@@ -136,6 +137,8 @@ final class LogicalBoxTest extends PaginationTestCase
     #[TestWith(['margin-inline-start:auto; margin-inline-end:5%; inline-size:5ch', 'margin:0 5% 0 auto; width:48px'])]
     #[TestWith(['padding-block-start:4px; padding-block-end:8px', 'padding:4px 0 8px'])]
     #[TestWith(['margin-block-start:auto; margin-block-end:0%; margin-block:0 auto', 'margin:0'])]
+    #[TestWith(['margin-block:0 1%', 'margin:0 auto 2px'])]
+    #[TestWith(['margin:0 auto 1%; margin-block-start:2%', 'margin:4px 0 2px'])]
     #[TestWith(['block-size:40px; height:auto; min-block-size:24px', 'min-height:24px'])]
     #[TestWith(['height:24px; BLOCK-SIZE:2lh; min-height:50px; min-block-size:0', 'height:40px'])]
     #[TestWith(['min-width:100px; min-inline-size:auto; max-width:100px; max-inline-size:none', 'width:auto'])]
@@ -158,7 +161,6 @@ final class LogicalBoxTest extends PaginationTestCase
     #[TestWith(['p {margin-inline:0 auto 0}'])]
     #[TestWith(['p {padding-inline-start:0 1px}'])]
     #[TestWith(['p {padding-block:auto}'])]
-    #[TestWith(['p {margin-block:0 1%}'])]
     #[TestWith(['p {padding-block:10% 0}'])]
     #[TestWith(['p {max-block-size:-1px}'])]
     #[TestWith(['p {block-size:-50%}'])]

@@ -32,6 +32,9 @@ final class TextLayout
     private int $pendingMargin = 0;
     private int $pendingTop = 0;
     private ?int $leadingMargin = null;
+    private array $percentageMargins = [];
+    private array $openingMargins = [];
+    private ?string $marginError = null;
     private int $paragraph = 0;
     private int $structure = 0;
     private PageBreak $pendingBefore = PageBreak::Auto;
@@ -716,7 +719,10 @@ final class TextLayout
             array_push($this->previousRow->stringsAfter, ...$this->pendingStrings);
             $this->pendingStrings = [];
         }
-        $error = $this->measureEmpty($this->empty, $this->paper) ?? $this->measureEmpty($this->afterBreak, $this->paper);
+        $this->resolveOpeningMargins();
+        $this->resolveMargins($this->percentageMargins, false);
+        $error = $this->marginError ?? $this->measureEmpty($this->empty, $this->paper)
+            ?? $this->measureEmpty($this->afterBreak, $this->paper);
         if ($error !== null) {
             if (!$this->measuringSections) {
                 throw new InvalidArgumentException($error);
@@ -745,6 +751,8 @@ final class TextLayout
         $this->empty = $this->afterBreak = [];
         $row->stringsBefore = $this->pendingStrings;
         $this->pendingStrings = [];
+        $row->error ??= $this->marginError;
+        $this->marginError = null;
         $row->leadingMargin = $this->leadingMargin ?? 0;
         $this->leadingMargin = null;
         $this->previousRow = $row;
@@ -827,13 +835,82 @@ final class TextLayout
         }
     }
 
-    private function applyMargins(bool $leading = true): int
+    private function hasInnerMargin(string $name): bool
     {
-        if ($leading) {
-            $this->leadingMargin ??= $this->pendingTop;
+        if ($this->pendingMargin > 0) {
+            return true;
+        }
+        if ($this->percentageMargins === []) {
+            return false;
+        }
+        try {
+            $afterBreak = $this->rowCount > 0 && ($name !== $this->pageName || $this->pendingBefore === PageBreak::Forced);
+            $resuming = $this->resumeAfter > 0 && $this->rowCount === $this->resumeAfter;
+            $paper = match (true) {
+                $resuming => $this->flow->paperFor($name, $this->sheetIndex),
+                $afterBreak => $this->flow->paperFor($name, $this->sheetIndex + 1),
+                default => $this->paper,
+            };
+            foreach ($this->percentageMargins as [$constraint, $length]) {
+                if ($constraint->verticalMargin($length, $paper->printableWidthPx) > 0) {
+                    return true;
+                }
+            }
+        } catch (InvalidArgumentException) {
+            return true;
+        }
+
+        return false;
+    }
+
+    private function resolveMargins(array $margins, bool $leading): int
+    {
+        $gap = 0;
+        foreach ($margins as [$constraint, $length, $top]) {
+            try {
+                $pixels = $constraint->verticalMargin($length, $this->paper->printableWidthPx);
+            } catch (InvalidArgumentException $error) {
+                // A trial layout on the cover can fail even when the same percentage is resolved to a whole
+                // number on the next sheet.
+                $this->marginError ??= $error->getMessage();
+                continue;
+            }
+            $gap = max($gap, $pixels);
+            if ($leading && $top) {
+                $this->leadingMargin = max($this->leadingMargin ?? 0, $pixels);
+            }
+        }
+
+        return $gap;
+    }
+
+    // The sheet is selected by the first row. An enclosing block can start before that row. The block's top
+    // edge may move after the printable width is known.
+    private function resolveOpeningMargins(): void
+    {
+        $shift = 0;
+        foreach ($this->openingMargins as [$box, $fixed, $margins, $leading]) {
+            $shift += max(0, $this->resolveMargins($margins, $leading) - $fixed);
+            $box->top += $shift;
+        }
+        $this->cursor += $shift;
+        $this->openingMargins = [];
+    }
+
+    private function applyMargins(bool $leading = true, ?BlockBox $opening = null): int
+    {
+        $first = $leading && $this->leadingMargin === null;
+        if ($first) {
+            $this->leadingMargin = $this->pendingTop;
+        }
+        if ($opening !== null && ($this->percentageMargins !== [] || $this->openingMargins !== [])) {
+            $this->openingMargins[] = [$opening, $this->pendingMargin, $this->percentageMargins, $first];
+        } elseif ($this->percentageMargins !== []) {
+            $this->pendingMargin = max($this->pendingMargin, $this->resolveMargins($this->percentageMargins, $first));
         }
         $this->cursor += $this->pendingMargin;
         $this->pendingMargin = $this->pendingTop = 0;
+        $this->percentageMargins = [];
 
         return $this->cursor;
     }
@@ -841,15 +918,21 @@ final class TextLayout
     private function block(Block $block, ?BlockBox $parent): Generator
     {
         $reservesSpace = $block->minimumHeight > 0 || $block->topInset > 0 || $block->bottomInset > 0;
-        $incoming = $reservesSpace ? $this->takeBreak() : $this->pendingBefore;
+        $incoming = $reservesSpace || $block->flowRoot ? $this->takeBreak() : $this->pendingBefore;
         $this->pendingBefore = $incoming->combine($block->breakBefore);
         $afterBreak = $this->pendingBefore === PageBreak::Forced || $this->pendingAfter === PageBreak::Forced;
         $start = $this->rowCount;
         $outerTop = $this->pendingTop;
-        $this->pendingTop = max($outerTop, $block->marginTop);
-        $this->pendingMargin = max($this->pendingMargin, $block->marginTop);
         $breaker = $this->breakerFor($block->alignment->font);
         $box = new BlockBox($block, $parent, $breaker);
+        $top = null;
+        if (is_int($block->marginTop)) {
+            $this->pendingTop = max($outerTop, $block->marginTop);
+            $this->pendingMargin = max($this->pendingMargin, $block->marginTop);
+        } else {
+            $this->percentageMargins[] = [$box->constraint, $block->marginTop, true];
+            $top = array_key_last($this->percentageMargins);
+        }
         $capture = false;
         if ($block->target !== null || ($block->strings !== [] && $this->flow->needsPageNumbers())) {
             // The paragraph number assigned when Galley enters the block stays the same when it rewraps text after the cover.
@@ -877,9 +960,26 @@ final class TextLayout
         if ($capture) {
             array_pop($this->stringBlocks);
         }
-        $this->pendingMargin = max($this->pendingMargin, $block->marginBottom);
         if ($start === $this->rowCount) {
             $this->pendingTop = $outerTop;
+            // After a forced break, the top margins of blocks that start on the new sheet are retained. The
+            // collapsed gap can increase when an empty sibling is present, but the leading margin is
+            // unchanged.
+            if ($top !== null && isset($this->percentageMargins[$top])) {
+                $this->percentageMargins[$top][2] = false;
+            }
+        }
+        if (is_int($block->marginBottom)) {
+            $this->pendingMargin = max($this->pendingMargin, $block->marginBottom);
+        } elseif ($start === $this->rowCount) {
+            $this->percentageMargins[] = [$box->constraint, $block->marginBottom, false];
+        } else {
+            try {
+                $bottom = $box->constraint->verticalMargin($block->marginBottom, $this->paper->printableWidthPx);
+                $this->pendingMargin = max($this->pendingMargin, $bottom);
+            } catch (InvalidArgumentException $error) {
+                $this->previousRow->error ??= $error->getMessage();
+            }
         }
         if ($start === $this->rowCount && $box->constraint->needsMeasurement()) {
             if ($this->rowCount === 0) {
@@ -900,7 +1000,9 @@ final class TextLayout
     {
         $first = $this->measuringCover ? max(0, $this->rowCount - $this->resumeAfter) : null;
         // A first child's margin can move the parent's top edge until a border, padding, or new formatting context separates them.
-        $start = $block->topInset > 0 || $block->flowRoot ? $this->applyMargins() : null;
+        if ($block->topInset > 0 || $block->flowRoot) {
+            $box->top = $this->applyMargins(opening: $box);
+        }
         $this->cursor += $block->topInset;
         $minimumBottom = $this->cursor + $block->minimumHeight;
         $maximum = $block->height === null ? $block->maximumHeight : null;
@@ -940,7 +1042,7 @@ final class TextLayout
             }
             if (!$started) {
                 $started = true;
-                $start ??= $row->top;
+                $start = $box->top ?? $row->top;
                 $box->top = $row->top = $start;
                 $minimumBottom = $start + $block->topInset + $block->minimumHeight;
                 if ($maximum !== null) {
@@ -964,12 +1066,21 @@ final class TextLayout
             $last = $row;
         }
 
+        $selected = false;
         if (!$started) {
-            if ($start === null && ($block->minimumHeight > 0 || $block->bottomInset > 0)) {
-                $start = $this->applyMargins();
+            // A new sheet can be started by an empty block with a height, border, or padding, even when it has
+            // no text.
+            if ($block->minimumHeight > 0 || $block->topInset > 0 || $block->bottomInset > 0
+                || ($block->flowRoot && $this->hasInnerMargin($block->pageName))) {
+                yield from $this->selectPage($block->pageName, $this->pendingBefore);
+                $selected = true;
+                $this->resolveOpeningMargins();
+                $box->top ??= $this->applyMargins();
+            } elseif ($block->flowRoot) {
+                $this->percentageMargins = [];
             }
-            $box->top = $start ??= $this->cursor;
-            $minimumBottom = $start + $block->topInset + $block->minimumHeight;
+            $box->top ??= $this->cursor;
+            $minimumBottom = $box->top + $block->topInset + $block->minimumHeight;
         }
         if ($block->flowRoot || $block->bottomInset > 0 || ($block->height !== null && ($started || $block->topInset > 0))) {
             $this->applyMargins(leading: false);
@@ -992,15 +1103,18 @@ final class TextLayout
             $this->cursor = max($this->cursor, $minimumBottom);
         }
         $this->cursor += $block->bottomInset;
-        if ($last === null && $this->cursor > $start) {
-            yield from $this->selectPage($block->pageName, $this->pendingBefore);
+        if ($last === null && $this->cursor > $box->top) {
+            if (!$selected) {
+                yield from $this->selectPage($block->pageName, $this->pendingBefore);
+                $this->resolveOpeningMargins();
+            }
             $error = $box->measure($this->paper);
-            $last = new Row($start, $this->cursor, $this->paper, $this->pageName, $this->pendingBefore,
+            $last = new Row($box->top, $this->cursor, $this->paper, $this->pageName, $this->pendingBefore,
                 $this->boxes, error: $error);
             $this->pendingBefore = PageBreak::Auto;
             $this->advance($last);
             if ($maximum !== null) {
-                $last->maximumBottoms[] = $start + $block->topInset + $maximum;
+                $last->maximumBottoms[] = $box->top + $block->topInset + $maximum;
             }
         }
         if ($block->paints) {
@@ -1011,6 +1125,8 @@ final class TextLayout
             if ($maximum !== null) {
                 $last->contentBottoms[] = $this->cursor - $block->bottomInset;
             }
+            $last->error ??= $this->marginError;
+            $this->marginError = null;
             $last->bottom = $this->cursor;
             yield $last;
         }
@@ -1262,6 +1378,7 @@ final class TextLayout
         array $deltas = [],
         array $gaps = [],
     ): Row {
+        $this->resolveOpeningMargins();
         $top = $this->applyMargins();
         $breaker = $parent->breaker ?? $this->breaker;
         $base = $breaker->base;

@@ -3728,7 +3728,7 @@ Use these properties on `body` and [content blocks](/reference/html/#content-blo
 | `max-width` | `none` (default), a length, a percentage or a calculation | Sets an upper limit. `none` removes the maximum. |
 | `margin-left`, `margin-right` | `auto`, a length, a percentage or a calculation | Leave space outside the border. Automatic margins take up any remaining width. |
 | `padding-left`, `padding-right` | A length, percentage or calculation | Leave space between the content and the border. |
-| `margin-top`, `margin-bottom` | A nonnegative length, a calculation with lengths, `0%` or `auto` | Leave space outside the border. `auto` gives zero space. Adjoining margins collapse to the largest value. |
+| `margin-top`, `margin-bottom` | A nonnegative length, a percentage, a calculation or `auto` | Leave space outside the border. `auto` gives zero space. Adjoining margins collapse to the largest value. |
 | `padding-top`, `padding-bottom` | A nonnegative length, a length calculation or `0%` | Reserve space above or below the content. Galley rejects nonzero percentages on these sides. |
 | `margin`, `padding` | One to four values | Set all four sides. Each value must be valid for every side it sets. |
 | `height` | `auto` (default), a length, a [percentage](#percentage-heights) or a calculation | `auto` grows with the contents. A fixed height reserves space on one page. |
@@ -3772,7 +3772,7 @@ The shorthands `margin-inline`, `margin-block`, `padding-inline` and `padding-bl
 
 The logical and physical names for each dimension or side share a [cascade](/reference/html/#css-rules). With `padding-inline: 8px 16px; padding-left: 12px`, the left padding becomes 12 pixels and the right stays at 16.
 
-- On `html`, `body` and content blocks, Galley rejects nonzero percentages for top and bottom margins and padding.
+- On `html`, `body` and content blocks, top and bottom margins accept percentages of the containing block’s width. Galley rejects nonzero percentages for top and bottom padding.
 - In [`@page`](/reference/html/#page-size-and-margins), `inline-size` and `block-size` set the width and height of the [selected page box](/reference/html/#page-box-sizing). Their `min-` and `max-` forms limit those dimensions. Page margins and padding accept nonnegative lengths, percentages and calculations. Page margins also accept [`auto`](/reference/html/#automatic-page-margins).
 - In [margin boxes](/reference/html/#margin-box-dimensions), all six size properties apply. For example, `max-block-size: 1lh` limits the height to one line. The [box sizing rules](/reference/html/#margin-box-size-limits) determine whether that height includes padding and borders. Margins accept `auto` and negative values.
 
@@ -3788,7 +3788,9 @@ At an [automatic page break](https://www.w3.org/TR/css-break-3/#break-margins), 
 
 Margins and padding accept [comparison functions](#size-comparisons). For example, `padding-inline: clamp(8px, 5%, 10px)` sets 8 pixels on each side in a 120-pixel column, 9 pixels in a 180-pixel column and 10 pixels in a 240-pixel column. In `margin-inline: auto min(10%, 18px)`, the right margin takes at most 18 pixels. The left margin gets any space left after sizing.
 
-A [calculated](#calculations-for-text) block margin must be nonnegative. Left and right margins can mix percentages of the parent's content width with lengths. For example, a 100-pixel paragraph in a 200-pixel column with `margin-inline: auto calc(10% + 4px)` leaves 24 pixels on the right and 76 on the left. Top and bottom margins can use `calc(.5em + 2px)`. Galley rejects nonzero percentages on those two sides.
+A [calculated](#calculations-for-text) block margin must be nonnegative. All four margins can mix percentages of the parent's content width with lengths. For example, a 100-pixel paragraph in a 200-pixel column with `margin-inline: auto calc(10% + 4px)` leaves 24 pixels on the right and 76 on the left. In the same column, `margin-block: 5% calc(10% + 4px)` leaves 10 pixels above the paragraph and 24 below, before margins collapse.
+
+For [percentage margins](https://www.w3.org/TR/css-box-3/#margin-physical), use the printable width for `html` and the content width of `html` for `body`. The result must be a whole number of pixels. When a block spans sheets of different widths, its top margin uses the width where the block starts and its bottom margin uses the width where it ends.
 
 For example, `padding: 0 10% 0 5%` puts 10% on the right and 5% on the left. Both percentages use the parent's content width on the current sheet, even if the block itself is narrower. For `html`, use the sheet's printable width. For `body`, use the content width of `html`. Each percentage must give a whole number of pixels. Galley rejects negative literals and `auto` padding.
 

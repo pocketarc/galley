@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<link rel="match" href="percentage-block-margins-ref.html">
+<style>
+  @page { size: 200px 120px; margin: 0; }
+  @page :first { width: 100px; }
+  section { background: navy; display: flow-root; width: 80%; margin: 5% auto; }
+  section + section { break-before: page; }
+  p { background: yellow; margin-block: 10% calc(10% + 4px); }
+</style>
+<section><p>Packing</p></section>
+<section><p>Dispatch</p></section>
