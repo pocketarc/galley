@@ -1,0 +1,20 @@
+<!doctype html>
+<link rel="match" href="light-dark-ref.html">
+<style>
+  @page {
+    size: 288px 144px;
+    margin: 32px;
+    background: light-dark(#eef, black);
+    @top-center { content: "Receipt"; color: light-dark(navy, white); }
+  }
+  html { color-scheme: light dark; }
+  body { font: 20px/24px Courier; }
+  p {
+    background: light-dark(white, #222);
+    border: 2px solid light-dark(currentColor, silver);
+    color: light-dark(rgb(0, 0, 128), #fff);
+    padding: 6px;
+  }
+  span { color: light-dark(light-dark(green, blue), yellow); }
+</style>
+<p>Order 17 <span>Paid</span></p>
