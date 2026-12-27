@@ -243,6 +243,12 @@ final class Declarations
     private static function allowsVariables(string $name): bool
     {
         return self::isFont($name) || $name === 'color' || $name === 'box-sizing'
+            || in_array($name, self::ALIGNMENT_PROPERTIES, true)
+            || in_array($name, [
+                'text-indent', 'letter-spacing', 'word-spacing', 'text-transform', 'text-underline-offset',
+                'white-space', 'white-space-collapse', 'text-wrap', 'text-wrap-mode', 'tab-size',
+                'overflow-wrap', 'word-wrap', 'word-break', 'line-break', 'hyphens', 'hyphenate-character',
+            ], true)
             || preg_match('/\A(?:background|border|outline|text-decoration|margin|padding)(?:-|\z)/', $name)
             || preg_match('/\A(?:(?:min|max)-)?(?:width|height)\z/', self::physicalDimension($name));
     }

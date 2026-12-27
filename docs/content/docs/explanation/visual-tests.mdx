@@ -412,6 +412,8 @@ sources:
   - proof/fixtures/text-decoration-ref.html
   - proof/fixtures/text-defaults-print.html
   - proof/fixtures/text-defaults-ref.html
+  - proof/fixtures/text-variables-print.html
+  - proof/fixtures/text-variables-ref.html
   - proof/fixtures/text-indent-print.html
   - proof/fixtures/text-indent-ref.html
   - proof/fixtures/calculated-indent-print.html
@@ -1584,6 +1586,7 @@ sources:
   - tests/TextIndentTest.php
   - tests/TextJustifyTest.php
   - tests/TextLayoutTest.php
+  - tests/TextVariablesTest.php
   - tests/TextSpacingTest.php
   - tests/TextTransformTest.php
   - tests/TextWrapTest.php
@@ -2351,6 +2354,12 @@ In `absolute-lengths-print.html`, the [media query](/reference/html/#media-queri
 The fixture mixes [absolute units](/reference/html/#lengths) even within the same rule. The sheet measures `7.62cm` by `50.8mm`, with margins in picas and quarter-millimeters. The reference, `absolute-lengths-ref.html`, sets the sheet to `288px` by `192px` and the margins to `24px` at the top and bottom and `12px` on each side.
 
 At `15pt`, each Courier character takes 12 pixels. The 16 characters in `Invoice 12345678` exactly fill the `50.8mm` line, so `Payment due` wraps to the next line. The reference uses a `20px` font, a `192px` line and a `<br>` after the invoice number. If Galley converted `50.8mm` to 191 pixels, the number would move to the next line in the test alone.
+
+## Why the last digit wraps in only one paragraph
+
+In `text-variables-print.html`, two paragraphs share a 120-pixel column. A [custom property](/reference/html/#sharing-a-value-between-indentation-and-spacing) controls both word spacing and indentation. With `--gap: 4px`, the first line starts 28 pixels from the sheet edge. The digit `3` wraps to the left edge of the column, 16 pixels from the sheet edge. With `--gap: 2px`, the next paragraph starts at 22 pixels and fits on one line.
+
+The last paragraph sets the gap to zero and aligns the text to the right. A fallback changes `Notes` to `NOTES`. Two extra pixels between each pair of letters bring the width to 68 pixels. The reference sets every value directly, and `TextVariablesTest.php` checks all four line positions.
 
 ## Why the eighth letter wraps
 
@@ -3162,7 +3171,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 532 comparisons. In 292 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 533 comparisons. In 292 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

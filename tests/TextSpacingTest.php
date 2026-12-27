@@ -582,7 +582,7 @@ final class TextSpacingTest extends TestCase
     #[TestWith(['calc(calc(1px) - 1)'])]
     #[TestWith(['calc(1px) calc(2px)'])]
     #[TestWith(['calc(1px + 1.5px)'])]
-    #[TestWith(['calc(1px + var(--gap))'])]
+    #[TestWith(['calc(1px + var(gap))'])]
     public function testSpacingCalculationsRejectInvalidOrUnsupportedExpressions(string $value): void
     {
         $this->expectException(InvalidArgumentException::class);

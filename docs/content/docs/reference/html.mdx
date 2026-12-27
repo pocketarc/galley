@@ -299,6 +299,7 @@ sources:
   - tests/TextIndentTest.php
   - tests/TextJustifyTest.php
   - tests/TextLayoutTest.php
+  - tests/TextVariablesTest.php
   - tests/TextSpacingTest.php
   - tests/TextTransformTest.php
   - tests/TextWrapTest.php
@@ -2472,6 +2473,16 @@ The first paragraph prints in white on navy. The second prints in black on lime.
 
 Use `var()` in [`font`](#font-shorthand), `color`, `background`, `border`, `outline`, `text-decoration` and their supported longhands and side shorthands. On blocks, it also works in `box-sizing`, `width`, `height`, their minimum and maximum sizes, `margin`, `padding` and their [logical equivalents](#logical-sizes-margins-and-padding). The usual [cascade](#css-rules) selects each longhand separately. For example, `border: var(--rule)` followed by `border-left-color: white` keeps the width and style on the left and changes only its color.
 
+You can also use `var()` with the following text properties wherever Galley supports them.
+
+| Effect | Properties |
+| --- | --- |
+| [Indentation](#text-indentation) and [spacing](#letter-and-word-spacing) | `text-indent`, `word-spacing`, `letter-spacing` |
+| [Alignment](#text-alignment) | `text-align`, `text-align-all`, `text-align-last`, `text-justify` |
+| [White space](#white-space) and [tabs](#tab-stops) | `white-space`, `white-space-collapse`, `text-wrap`, `text-wrap-mode`, `tab-size` |
+| [Wrapping](#wrapping-between-characters) and hyphenation | `overflow-wrap`, `word-wrap`, `word-break`, `line-break`, `hyphens`, `hyphenate-character` |
+| Case and [underlining](#text-decorations) | `text-transform`, `text-underline-offset` |
+
 A variable can supply a whole value or part of one. For example, `--channels: 0 51 102` works in `rgb(var(--channels))`. Keep each token intact. Use `--width: 2px` and `border: var(--width) solid`. Writing `--width: 2` and `var(--width)px` leaves two separate tokens.
 
 The first comma in `var()` starts the fallback. It can contain more commas, another `var()` or nothing at all. In `rgb(var(--channels, 0, 51, 102))`, all three numbers form the fallback. A missing property, `initial` or a cycle triggers the fallback. References in unused fallbacks count toward cycles. Without a fallback the declaration acts like `unset`. An empty custom property has a value and skips the fallback.
@@ -2802,7 +2813,7 @@ A page inherits [custom properties](#custom-properties) from the root element. E
 
 The first sheet is 220 pixels wide with a navy header. The second is 200 pixels wide with a green header. The page numbers stay maroon and both paragraphs stay navy.
 
-Use `var()` in page and margin box fonts, colors, backgrounds, borders, outlines, dimensions, `box-sizing`, margins and padding. It also works in `size` and `page-orientation` on the page and in `text-decoration` in a margin box. Write the margin box's `content` directly.
+Use `var()` in page and margin box fonts, colors, backgrounds, borders, outlines, dimensions, `box-sizing`, margins and padding. Page rules and margin boxes also accept variables for indentation, word and letter spacing, alignment, case and underline offsets. Use variables in `size` and `page-orientation` on the page and in `text-decoration` in a margin box. Write the margin box's `content` directly.
 
 A missing variable without a fallback has the same effect as `unset`. For example, `size: var(--paper)` uses the supplied paper size when `--paper` is missing. In that case `margin: var(--paper)` sets all four margins to zero.
 
@@ -4267,6 +4278,25 @@ In `text-indent: calc(10% + 1ch)`, the `1ch` uses the font where you set the ind
 You can also multiply and divide values. For example, `text-indent: calc(20% / 2 + .5 * 1ch)` indents a 200-pixel block by 26 pixels in 20-pixel Courier. The [calculation rules](#calculations-for-text) also apply to page labels.
 
 Galley subtracts the indent before wrapping and [aligning](/reference/html/#text-alignment) the line. With `text-align: end`, the right edge stays fixed. A negative indent can move text into the block's left margin or padding. For example, `margin-left: 24px; text-indent: -24px` puts the first line at the parent's left edge and indents the rest by 24 pixels. For body text, Galley rejects an indent if the next character can't fit or the aligned text would start outside the printable area.
+
+### Sharing a value between indentation and spacing
+
+```html
+<style>
+  p {
+    --gap: 4px;
+    width: 120px;
+    font: 20px/24px Courier;
+    word-spacing: var(--gap);
+    text-indent: calc(3 * var(--gap));
+  }
+  p + p { --gap: 2px }
+</style>
+<p>One two 3</p>
+<p>One two 3</p>
+```
+
+The first paragraph needs 128 pixels to fit on one line. Its nine characters take up 108 pixels, the two spaces gain 8 pixels in total and the indent takes 12 pixels. The final digit wraps. In the second paragraph, the two spaces gain 4 pixels in total and the indent takes 6 pixels. All nine characters fit in 118 pixels.
 
 ## Letter and word spacing
 

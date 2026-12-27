@@ -335,6 +335,8 @@ Use `p { text-indent: 2em }` to indent the first line of each paragraph by two e
 
 With `text-indent: clamp(12px, 10%, 24px)`, the first line starts 12 pixels from the edge of a 100-pixel column and 24 pixels from the edge of a 300-pixel column. The same comparisons apply to letter and word spacing, tab widths, vertical alignment, decoration thickness, and underline offsets.
 
+Use `p { --gap: 4px; word-spacing: var(--gap); text-indent: calc(3 * var(--gap)) }` to add 4 pixels to word spacing and indent the first line by 12 pixels. Override `--gap` on one paragraph to change both distances.
+
 Use `text-indent: calc(10% + 1ch)` to add one digit's width to 10 percent of the block's content width. In 20-pixel Courier, the indent is 24 pixels on a 120-pixel line and 30 pixels on a 180-pixel line. Add `hanging` to apply the indent to wrapped lines instead of the first line.
 
 On a heading, `letter-spacing: 2px` adds two pixels between adjacent characters. `word-spacing: 4px` adds another four pixels to each space between words. Galley accounts for both settings when wrapping text. To restore the font's usual letter or word spacing on a child block, set the corresponding property to `normal`.
@@ -910,7 +912,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of 532 visual comparisons, 292 use unchanged test/reference pairs from the Web Platform Tests (WPT).
+Of the 533 visual comparisons, 292 compare unchanged test/reference pairs from the Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
