@@ -1,0 +1,16 @@
+<!doctype html>
+<link rel="match" href="inherited-backgrounds-ref.html">
+<style>
+  @page {
+    size: 272px 160px;
+    margin: 32px;
+    color: black;
+    background: contrast-color(currentColor) content-box;
+    @top-center { content: "Order 17"; color: white; padding: 4px; background: inherit; }
+  }
+  body { font: 20px/24px Courier; }
+  section { background: contrast-color(currentColor) content-box; }
+  p { padding: 8px; background: inherit; color: white; }
+  p::after { content: "Paid"; color: black; background-color: inherit; }
+</style>
+<section><p>Total </p></section>

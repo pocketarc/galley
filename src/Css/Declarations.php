@@ -32,6 +32,7 @@ final class Declarations
     ];
 
     private const array ALIGNMENT_PROPERTIES = ['text-align', 'text-align-all', 'text-align-last', 'text-justify'];
+    public const array BACKGROUND_DEFAULTS = ['background-color' => null, 'background-clip' => 'border-box'];
     private const array BACKGROUND_PROPERTIES = ['background', 'background-color', 'background-clip'];
     private const array VISUAL_BOXES = ['border-box', 'padding-box', 'content-box'];
 
@@ -1119,8 +1120,9 @@ final class Declarations
 
     private static function background(string $name, string $value): array
     {
-        $defaults = ['background-color' => null, 'background-clip' => 'border-box'];
-        if ($value === 'initial' || $value === 'unset') {
+        if ($value === 'inherit' || $value === 'initial' || $value === 'unset') {
+            $defaults = $value === 'inherit'
+                ? array_fill_keys(array_keys(self::BACKGROUND_DEFAULTS), 'inherit') : self::BACKGROUND_DEFAULTS;
             return $name === 'background' ? $defaults : [$name => $defaults[$name]];
         }
         if ($name === 'background-clip') {
@@ -1156,7 +1158,7 @@ final class Declarations
             }
         }
 
-        return $properties + $defaults;
+        return $properties + self::BACKGROUND_DEFAULTS;
     }
 
     private static function borderOrOutline(string $name, string $value, bool $viewport): array

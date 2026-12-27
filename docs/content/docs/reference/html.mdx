@@ -163,6 +163,7 @@ sources:
   - tests/HwbColorTest.php
   - tests/InkClippingTest.php
   - tests/OverflowClipMarginTest.php
+  - tests/InheritedBackgroundTest.php
   - tests/InlineBackgroundTest.php
   - tests/InlineBaselineTest.php
   - tests/InlineColorTest.php
@@ -4322,6 +4323,24 @@ The paragraph prints in navy on pale blue. In `light-dark(currentColor, white)`,
 Elements accept [`color-scheme`](https://www.w3.org/TR/css-color-adjust-1/#color-scheme-prop) with `normal` or a space-separated list of scheme names. Names can repeat. The list can start or end with one `only`. The values `initial`, `inherit`, `unset`, `revert` and `revert-layer` each stand alone.
 
 Galley selects `light` whenever the list includes it. For `normal` or a list with no supported scheme, such as `only dark`, it falls back to light. A declaration leaves the [`prefers-color-scheme` media query](#print-capabilities) unchanged.
+
+### Inherited backgrounds
+
+Backgrounds are transparent by default on most elements. A transparent child lets the background behind it show through. With `background: inherit`, the child paints its own box using its parent's background color and [clipping area](#background-clipping). Use `background-color: inherit` or `background-clip: inherit` to copy just one setting.
+
+```html
+<style>
+  section { color: black; background: contrast-color(currentColor) content-box }
+  p { color: white; background: inherit; padding: 8px }
+</style>
+<section><p>Paid</p></section>
+```
+
+The section has black text and a white background. The paragraph inherits [`contrast-color(currentColor)`](#contrasting-colors) and uses its own white text color to choose a black background. The inherited `content-box` leaves eight pixels of white around the text.
+
+Only the immediate parent supplies the value. If you wrap the paragraph in a plain `div`, it inherits the wrapper's transparent background and `border-box` clip. The keywords `initial` and `unset` also restore those defaults.
+
+`::before` and `::after` inherit from the element that generates them. A [margin box](#margin-box-backgrounds) inherits from the matching page. In `@page`, `background: inherit` takes the initial values because Galley doesn't accept backgrounds on `html`.
 
 ### Background clipping
 
