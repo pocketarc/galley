@@ -10,6 +10,7 @@ use Dom\Text;
 use Generator;
 use InvalidArgumentException;
 use IteratorAggregate;
+use PocketArc\Galley\Css\ComputedFont;
 use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Css\PageBreak;
 use PocketArc\Galley\Css\Stylesheet;
@@ -74,7 +75,19 @@ final readonly class Flow implements IteratorAggregate
         // A nested block can supply the page name that determines the first sheet's dimensions for viewport units.
         if ($body !== null) {
             $rootHeight = $styles->definiteHeight($root, true);
-            $name = self::firstPageName($body, $styles, $name, parentHeight: $rootHeight) ?? $name;
+            $select = static fn (?string $viewport = null) => self::firstPageName(
+                $body, $styles, $name, $styles->rootAlignment->font, parentHeight: $rootHeight, viewportName: $viewport,
+            ) ?? $name;
+            $name = $select();
+            // The first sheet is normally selected as the viewport.
+            // It skips the empty block because its calculated border is zero.
+            // The alternate sheet gives the block a positive border, so each sheet selection changes the result
+            // used for the next selection and creates a cycle.
+            if ($styles->needsViewportCheck && $select($name) !== $name) {
+                throw new InvalidArgumentException(
+                    "The empty block's border changes with viewport selection. Set a fixed border width for the empty block."
+                );
+            }
         }
         $first = $styles->paperFor($name, 0);
         $background = $body === null ? null : ($styles->properties($body, $first, $styles->rootColor)['background-color'] ?? null);
@@ -86,12 +99,15 @@ final readonly class Flow implements IteratorAggregate
         Element $parent,
         Stylesheet $styles,
         string $name,
+        ComputedFont $parentFont,
         string $collapse = 'collapse',
         bool $parentHeight = false,
+        ?string $viewportName = null,
     ): ?string {
         if ($styles->hasInsideMarker($parent)) {
             return $name;
         }
+        $font = $styles->childFont($parent, $parentFont);
         $definite = $styles->isBlock($parent) ? $styles->definiteHeight($parent, $parentHeight) : $parentHeight;
         $collapse = $styles->whiteSpaceCollapse($parent, $collapse);
         $content = match ($collapse) {
@@ -111,14 +127,16 @@ final readonly class Flow implements IteratorAggregate
                 return $name;
             }
             if (Markup::isInlineText($node->localName) || Markup::isContentBlock($node->localName)) {
-                $first = self::firstPageName($node, $styles, $styles->pageName($node) ?? $name, $collapse, $definite);
+                $first = self::firstPageName(
+                    $node, $styles, $styles->pageName($node) ?? $name, $font, $collapse, $definite, $viewportName,
+                );
                 if ($first !== null) {
                     return $first;
                 }
             }
         }
 
-        return $styles->reservesSpace($parent, $parentHeight) ? $name : null;
+        return $styles->reservesSpace($parent, $parentHeight, $font, $viewportName ?? $name) ? $name : null;
     }
 
     public function metadataStrings(): iterable

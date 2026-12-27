@@ -149,6 +149,33 @@ final class PageBorderTest extends TestCase
         self::assertEquals([$paper], Pdf::html('A', $paper)->papers);
     }
 
+    public function testThePageFontDeterminesTheBorderWidthOnEachSheet(): void
+    {
+        $html = '<style>@page {size:200px 120px; margin:10px; font:16px/20px Courier;'
+            .' border:solid calc(.25em - 1px); border-bottom-width:calc(.5lh - 8px)}'
+            .'@page :first {font-size:24px} @page :left {line-height:16px}</style>A';
+        $flow = Flow::read($html, new Paper());
+        foreach ([[5, 2], [3, 0], [3, 2], [3, 0]] as $index => [$width, $bottom]) {
+            $paper = $flow->paperFor('', $index);
+            self::assertSame([$width, $width, $bottom, $width],
+                [$paper->borderTopPx, $paper->borderRightPx, $paper->borderBottomPx, $paper->borderLeftPx]);
+        }
+        self::assertSame($flow->paperFor('', 1), $flow->paperFor('', 3));
+    }
+
+    public function testCalculatedBordersMatchFixedWidthsAcrossPageBreaks(): void
+    {
+        $base = __DIR__.'/../proof/fixtures/calculated-borders-';
+        $print = file_get_contents($base.'print.html');
+        $reference = file_get_contents($base.'ref.html');
+        self::assertIsString($print);
+        self::assertIsString($reference);
+        $pdf = Pdf::html($print);
+        self::assertSame([202, 198], array_column($pdf->papers, 'printableWidthPx'));
+        self::assertSame([74, 70], array_column($pdf->papers, 'printableHeightPx'));
+        self::assertSame(Pdf::html($reference)->output(), $pdf->output());
+    }
+
     public function testColorsVaryAcrossSharedPaperWithoutTriggeringSectionPlanning(): void
     {
         $html = '<style>@page {border-style:solid; color:green} @page :first {border-color:red}'
@@ -227,6 +254,7 @@ final class PageBorderTest extends TestCase
     #[TestWith(['@page :first {border:solid} @page :first {border:none}'])]
     #[TestWith(['@page :first {border:solid; border:none}'])]
     #[TestWith(['@page {border-style:none !important} @page :first {border:solid}'])]
+    #[TestWith(['@page :first {border:solid calc(.5em - 12px)}'])]
     #[TestWith(['@page :first {border:solid 0}'])]
     #[TestWith(['@page :first {border-width:4px} @page Other {border:solid}'])]
     #[TestWith(['@page {border:solid} @page :first {border-width:1px 3px 5px}'])]

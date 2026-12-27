@@ -26,6 +26,31 @@ final class BorderWidthTest extends TestCase
         return array_map(static fn (Length $width) => $width->resolve(), $widths);
     }
 
+    #[TestWith(['css-borders', 'border-width'])]
+    #[TestWith(['css-logical', 'border-block-width'])]
+    #[TestWith(['css-logical', 'border-inline-width'])]
+    public function testUpstreamComputedBorderWidths(string $module, string $property): void
+    {
+        $path = __DIR__.'/../proof/wpt/css/'.$module.'/parsing/'.$property.'-computed.html';
+        $html = file_get_contents($path);
+        self::assertIsString($html);
+        self::assertStringContainsString('font-size: 40px', $html);
+        preg_match_all('/test_computed_value\("([^"]+)", "([^"]+)"(?:, (.+))?\);/', $html, $cases, PREG_SET_ORDER);
+        self::assertCount(10, $cases);
+        foreach ($cases as $case) {
+            [, $name, $value] = $case;
+            $expected = strtr($case[3] ?? $value, [
+                'thinWidth' => '1px', 'mediumWidth' => '3px', 'thickWidth' => '5px', '"' => '', ' + ' => '',
+            ]);
+            $render = static fn (string $width) => Pdf::html(
+                '<style>@page {margin:100px; font-size:40px; border:solid; '.$name.':'.$width.';'
+                .' @top-center {content:"A"; border:solid; '.$name.':'.$width.'}}'
+                .' p {font-size:40px; border:solid; '.$name.':'.$width.'}</style><p>Line</p>'
+            )->output();
+            self::assertSame($render($expected), $render($value), $name.':'.$value);
+        }
+    }
+
     public function testUpstreamValidWidthsResolveToPixels(): void
     {
         $html = file_get_contents(self::WPT.'valid.html');
@@ -86,6 +111,10 @@ final class BorderWidthTest extends TestCase
         return iterator_to_array(TextLayout::pages(Flow::read($html, new Paper(120, 80, 0))));
     }
 
+    #[TestWith(['border: solid calc(1em / 4 + 1px) rgb(255/**/0 0)', 5, 5, 5, 5])]
+    #[TestWith(['border:solid red; border-width:calc(.5em - 4px) calc(5vw + 1px) thin calc(.5lh)', 4, 7, 1, 10])]
+    #[TestWith(['border:solid red; border-block-width:calc(1rem - 9px) calc(1lh / 4); '
+        .'border-inline-width:calc(10vh / 2) calc(.25em + 2px)', 7, 6, 5, 4])]
     #[TestWith(['border: red solid', 3, 3, 3, 3])]
     #[TestWith(['border: solid red; border-width: THIN', 1, 1, 1, 1])]
     #[TestWith(['border: thick solid red; border-width: medium thick', 3, 5, 3, 5])]
@@ -136,6 +165,9 @@ final class BorderWidthTest extends TestCase
         self::assertContainsEquals(new Rectangle('000080', 117, 3, 3, 20), $page);
     }
 
+    #[TestWith(['border:calc(8px - 1em) double red'])]
+    #[TestWith(['border:calc(1em - 16px) solid'])]
+    #[TestWith(['border:calc(.1em + 1px) hidden'])]
     #[TestWith(['border-width:100px; border-color:blue'])]
     #[TestWith(['border:solid; border:5px red'])]
     #[TestWith(['border:solid; border:none'])]
@@ -203,6 +235,10 @@ final class BorderWidthTest extends TestCase
         self::assertSame(38, $page[4]->leftPx);
     }
 
+    #[TestWith(['border-top:solid calc(12px - 10vw)', 2])]
+    #[TestWith(['border-block-end:solid calc(10vh + 2px)', 8])]
+    #[TestWith(['border:solid calc(10vw - 12px)', 0])]
+    #[TestWith(['border:solid calc(1rem - 1em)', 0])]
     #[TestWith(['border-style:solid', 6])]
     #[TestWith(['border: solid; border-width: 0 0 100vh', 60])]
     #[TestWith(['border: solid; border-width: 5px 0 0', 5])]
@@ -236,6 +272,58 @@ final class BorderWidthTest extends TestCase
         self::pages($html);
     }
 
+    public function testAnEmptyBlockUsesTheInheritedFontToSelectTheFirstSheet(): void
+    {
+        $html = '<style>@page Cover:first {size:100px 60px} body {font-size:20px}'
+            .'section {font-size:150%} p {page:Cover; border-top:solid calc(30px - 1em)}</style>'
+            .'<section><p></p></section>A';
+        $paper = new Paper(120, 80, 0);
+        self::assertEquals([$paper], Pdf::html($html, $paper)->papers);
+        $visible = str_replace('30px - 1em', '1em - 24px', $html);
+        self::assertEquals([new Paper(100, 60, 0), $paper], Pdf::html($visible, $paper)->papers);
+        self::assertContainsEquals(new Rectangle('000000', 0, 0, 100, 6), self::pages($visible)[0]);
+    }
+
+    public function testEmptyBlockWithSheetDependentBorderCausesViewportSelectionCycle(): void
+    {
+        $css = '<style>@page Cover:first {size:100px 60px} html {border:solid}</style>';
+        $root = $css.'<body style="page:Cover"></body>';
+        self::assertEquals([new Paper(100, 60, 0)], Pdf::html($root, new Paper(120, 80, 0))->papers);
+        $html = $css.'<div style="page:Cover; border-top:solid calc(10vw - 10px)"></div>A';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('fixed border width');
+        Flow::read($html, new Paper(120, 80, 0));
+    }
+
+    public function testOnlyAnActiveBorderNeedsAWholePixelWidth(): void
+    {
+        $rule = 'border:solid calc(.1em + 1px)';
+        self::assertEquals(self::pages('<p>A</p>'), self::pages('<p style="'.$rule.';border-style:none">A</p>'));
+        $this->expectException(InvalidArgumentException::class);
+        self::pages('<p style="'.$rule.'">A</p>');
+    }
+
+    public function testTheFirstSheetSetsTheViewportForBothFragments(): void
+    {
+        $html = '<style>@page {size:200px 40px; margin:0} @page :first {size:100px 40px}'
+            .'p {border-inline:calc(5vw + 1px) solid navy}</style><p>A<br>B<br>C</p>';
+        $pages = self::pages($html);
+        self::assertCount(2, $pages);
+        foreach ([100, 200] as $index => $width) {
+            self::assertContainsEquals(new Rectangle('000080', $width - 6, 0, 6, $index === 0 ? 40 : 20), $pages[$index]);
+        }
+    }
+
+    #[TestWith(['p {border:calc(1px/**/+ 1px) solid}'])]
+    #[TestWith(['p {border-left-width:calc(1px +/**/1px)}'])]
+    #[TestWith(['p {border:calc(0% + 1px) double}'])]
+    #[TestWith(['p {border:calc(1px) calc(2px) solid}'])]
+    #[TestWith(['p {border-width:calc(1px + 0)}'])]
+    #[TestWith(['p {border-width:calc(1px / 0)}'])]
+    #[TestWith(['p {border-width:thin thin thin calc(2px) thick}'])]
+    #[TestWith(['p {border-inline-width:calc(1px) thick thin}'])]
+    #[TestWith(['@page {border-block:calc(1vi + 2px) solid}'])]
+    #[TestWith(['@page {@top-left {border-width:calc(2px + 1vh)}}'])]
     #[TestWith(['p {border-width:1px 2px 3px 4px 5px}'])]
     #[TestWith(['p {border-width:1px -2px}'])]
     #[TestWith(['p {border-width:0%}'])]

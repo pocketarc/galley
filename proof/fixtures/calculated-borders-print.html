@@ -1,0 +1,26 @@
+<!doctype html>
+<link rel="match" href="calculated-borders-ref.html">
+<style>
+  @page {
+    size: 248px 160px;
+    margin: 40px 20px;
+    font-size: 16px;
+    border: calc(.25em - 1px) solid maroon;
+    @top-center {
+      content: "Orders";
+      width: 100px;
+      height: 22px;
+      margin: auto;
+      font: 20px/22px Courier;
+      border-block-end: double calc(.5ch) green;
+    }
+  }
+  @page :left { font-size: 24px }
+  section {
+    font: 20px/32px Courier;
+    border: double navy;
+    border-width: calc(.2em + 2px) calc(1ch / 2) calc(1em - 14px) calc(.5lh - 7px);
+    background: yellow padding-box;
+  }
+</style>
+<section>Paper<br>Labels<br>Cards<br>Ink</section>

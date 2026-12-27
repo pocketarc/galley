@@ -49,6 +49,7 @@ final class Stylesheet
     public readonly string $rootColor;
     public readonly TextAlignment $rootAlignment;
     public private(set) bool $needsPageNumbers = false;
+    public private(set) bool $needsViewportCheck = false;
     private readonly ComputedFont $rootFont;
     private readonly TextTransform $rootTransform;
     private readonly LengthSum|string $rootUnderlineOffset;
@@ -189,9 +190,8 @@ final class Stylesheet
         if ($style === 'none') {
             return null;
         }
-        $length = $rules[$prefix.'outline-width'][1] ?? null;
-        $width = $length?->pixels($font, $this->rootFont, null, $viewport) ?? Declarations::MEDIUM_LINE_WIDTH_PX;
-        if ($width <= 0) {
+        $width = $this->lineWidth($font, $rules[$prefix.'outline-width'][1] ?? null, $viewport);
+        if ($width === 0) {
             return null;
         }
         $color = Color::resolve($rules[$prefix.'outline-color'][1] ?? null, $current);
@@ -414,7 +414,7 @@ final class Stylesheet
             $named = $named || $byName;
             $firstOnly = $firstOnly || $firstCount > 0;
             $bySide = $bySide || $sideCount > 0;
-            $usesFont = $usesFont || ($value instanceof Length && $value->usesPageFont())
+            $usesFont = $usesFont || (($value instanceof Length || $value instanceof LengthSum) && $value->usesPageFont())
                 || ($property === 'size' && is_array($value) && ($value[0]->usesPageFont() || $value[1]->usesPageFont()));
         }
 
@@ -484,8 +484,7 @@ final class Stylesheet
                 $boxes[$box]['border-style'][] = $style;
                 $boxes[$box]['border-color'][] = Color::resolve($rules[$prefix.Declarations::BORDER_COLORS[$i]][1] ?? null, $color);
                 $boxes[$box]['border-width'][] = self::reservesBorderWidth($style)
-                    ? ($this->pixels($boxFont, $rules[$prefix.Declarations::BORDER_WIDTHS[$i]][1] ?? null)
-                        ?? Declarations::MEDIUM_LINE_WIDTH_PX)
+                    ? $this->lineWidth($boxFont, $rules[$prefix.Declarations::BORDER_WIDTHS[$i]][1] ?? null)
                     : 0;
             }
         }
@@ -557,6 +556,15 @@ final class Stylesheet
         return $length === null ? null : $font->pixels($length, $this->rootFont, $percentOf, $viewport);
     }
 
+    private function lineWidth(ComputedFont $font, Length|LengthSum|null $width, ?Paper $viewport = null): int
+    {
+        if ($width instanceof LengthSum) {
+            return max(0, $width->pixels($font, $this->rootFont, null, $viewport));
+        }
+
+        return $this->pixels($font, $width, viewport: $viewport) ?? Declarations::MEDIUM_LINE_WIDTH_PX;
+    }
+
     private static function reservesBorderWidth(?string $style): bool
     {
         return $style === 'solid' || $style === 'double';
@@ -574,7 +582,7 @@ final class Stylesheet
             if (!self::reservesBorderWidth($page[Declarations::BORDER_STYLES[$index]] ?? $defaultStyle)) {
                 $widths[$index] = 0;
             } elseif (isset($page[$name])) {
-                $widths[$index] = $this->pixels($font, $page[$name]);
+                $widths[$index] = $this->lineWidth($font, $page[$name]);
             }
         }
 
@@ -916,8 +924,14 @@ final class Stylesheet
         return $height !== null && (!$height->isPercentage() || $parentHeight);
     }
 
-    public function reservesSpace(Element $element, bool $parentHeight = false): bool
+    public function childFont(Element $element, ComputedFont $parent): ComputedFont
     {
+        return $parent->child($this->elementStyle($element), $this->rootFont);
+    }
+
+    public function reservesSpace(
+        Element $element, bool $parentHeight = false, ?ComputedFont $font = null, string $pageName = '',
+    ): bool {
         $style = $this->elementStyle($element);
         if (isset($style['marker'])) {
             return true;
@@ -934,8 +948,18 @@ final class Stylesheet
         }
 
         foreach (['top', 'bottom'] as $side) {
+            if (!self::reservesBorderWidth($style['border-'.$side.'-style'][1] ?? null)) {
+                continue;
+            }
             $width = $style['border-'.$side.'-width'][1] ?? null;
-            if (self::reservesBorderWidth($style['border-'.$side.'-style'][1] ?? null) && !$width?->isZero()) {
+            if ($width instanceof LengthSum) {
+                // The first sheet sets the viewport, so the empty block tests whether the candidate sheet's calculated border creates a row.
+                $viewport = $width->usesViewport() ? $this->paperFor($pageName, 0) : null;
+                if ($this->lineWidth($font ?? $this->rootFont, $width, $viewport) > 0) {
+                    return true;
+                }
+                $this->needsViewportCheck = $this->needsViewportCheck || $viewport !== null;
+            } elseif (!$width?->isZero()) {
                 return true;
             }
         }
@@ -963,7 +987,7 @@ final class Stylesheet
             $width = Declarations::BORDER_WIDTHS[$index];
             if (self::reservesBorderWidth($style[$name][1] ?? null)) {
                 $hasBorder = true;
-                $style[$width] ??= [[], Declarations::MEDIUM_LINE_WIDTH_PX];
+                $style[$width] = [[], $this->lineWidth($font, $style[$width][1] ?? null, $paper)];
             } elseif (isset($style[$width])) {
                 unset($style[$width]);
             }

@@ -142,6 +142,8 @@ sources:
   - proof/fixtures/margin-box-negative-margins-ref.html
   - proof/fixtures/block-outlines-print.html
   - proof/fixtures/block-outlines-ref.html
+  - proof/fixtures/calculated-borders-print.html
+  - proof/fixtures/calculated-borders-ref.html
   - proof/fixtures/calculated-outlines-print.html
   - proof/fixtures/calculated-outlines-ref.html
   - proof/fixtures/margin-box-outlines-print.html
@@ -311,6 +313,7 @@ sources:
   - proof/fixtures/wrap-ref.html
   - proof/wpt/css/css-borders/parsing/border-color-values.json
   - proof/wpt/css/css-borders/parsing/border-shorthand-values.json
+  - proof/wpt/css/css-borders/parsing/border-width-computed.html
   - proof/wpt/css/css-borders/parsing/border-width-invalid.html
   - proof/wpt/css/css-borders/parsing/border-width-shorthand.html
   - proof/wpt/css/css-borders/parsing/border-width-valid.html
@@ -479,6 +482,8 @@ sources:
   - proof/wpt/css/css-logical/cascading-001.html
   - proof/wpt/css/css-logical/cascading-001-ref.html
   - proof/wpt/css/css-logical/logicalprops-inline-size.html
+  - proof/wpt/css/css-logical/parsing/border-block-width-computed.html
+  - proof/wpt/css/css-logical/parsing/border-inline-width-computed.html
   - proof/wpt/css/css-logical/parsing/border-values.json
   - proof/wpt/css/css-logical/parsing/margin-block-inline-invalid.html
   - proof/wpt/css/css-logical/parsing/margin-block-inline-valid.html
@@ -2050,7 +2055,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 273 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 274 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -2142,9 +2147,9 @@ PHPUnit also checks five widths from [the inline size test](https://github.com/w
 
 ### Why the border tests use unequal widths
 
-`LogicalBorderTest.php` and `LogicalPageTest.php` each check 72 declarations from eight [WPT border parsing tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical/parsing). On blocks, pages and margin boxes, Galley accepts 24 and rejects 26 invalid declarations. The remaining 22 use valid CSS that Galley doesn't support, such as `calc()` and dashed borders.
+`LogicalBorderTest.php` and `LogicalPageTest.php` each check 72 declarations from eight [WPT border parsing tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical/parsing). On blocks, pages and margin boxes, Galley accepts 30 and rejects 26 invalid declarations. The remaining 16 use unsupported border styles such as `dotted` and `dashed`.
 
-The two-value cases Galley accepts use the same value twice, either `10px 10px` or `hidden hidden`. Swapping the start and end edges would leave those results unchanged. A separate test gives a paragraph an 8-pixel left border and a 6-pixel right border using `border-inline-width`. It checks where the text starts and how much fits on each of two sheets of different widths.
+Swapping the start and end edges would leave `10px 10px` and `hidden hidden` unchanged. The pair `medium calc(10px + 0.5em)` catches that mistake. With the default 16-pixel font, the start edge is 3 pixels wide and the end edge is 18 pixels wide. A separate test gives a paragraph an 8-pixel left border and a 6-pixel right border using `border-inline-width`. It checks where the text starts and how much fits on each of two sheets of different widths.
 
 ## Which sheet a media query measures
 
@@ -2298,6 +2303,16 @@ The [upstream reference](https://github.com/web-platform-tests/wpt/blob/d581171f
 Both files give the yellow area four pixels of padding on each side. The text should start 164 pixels from the left edge of the sheet. `PagePaddingTest.php` checks the position of the first line, the complete sentence and the colored rectangles in each PDF.
 
 Separately, `BorderWidthTest.php` reads 13 cases from the [WPT border parsing files](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-borders/parsing). Six check valid widths and three check invalid ones. Four more give the expected width of each side after Galley expands a `border-width` shorthand.
+
+Three WPT files supply 30 computed widths for physical and logical borders. The tests use solid lines in place of WPT's dotted lines so the borders take up space. At a font size of 40 pixels, `calc(10px + 0.5em)` gives 30 pixels and `calc(10px - 0.5em)` gives zero. PHPUnit compares PDF output for the original values and their pixel equivalents on a block, a page and a margin box.
+
+### How border widths change the space for text
+
+In `calculated-borders-print.html`, a [page border](/reference/html/#page-borders) uses a quarter of the page font size minus one pixel. The font grows from 16 to 24 pixels on the second sheet. The maroon border grows from 3 to 5 pixels, so the printable width drops from 202 to 198 pixels.
+
+The section keeps its own font and line height across the break. Its navy border takes up 9 pixels on the left and 6 on the right. The yellow area behind the text measures 187 pixels across on the first sheet and 183 on the second. The green line under the header uses the label's font, so it stays 6 pixels wide on both sheets.
+
+The reference sets each width in pixels. The second sheet has exactly 70 pixels of printable height for two 32-pixel lines and the 6-pixel bottom border. An extra pixel would change the page break.
 
 ## Why the green line reaches the sheet edge
 

@@ -153,6 +153,16 @@ final readonly class LengthSum
         return [$scale, $unit];
     }
 
+    public function usesPageFont(): bool
+    {
+        return array_any($this->terms, static fn (array $term) => $term[1]->usesPageFont());
+    }
+
+    public function usesViewport(): bool
+    {
+        return array_any($this->terms, static fn (array $term) => $term[1]->usesViewport());
+    }
+
     public function pixels(ComputedFont $font, ComputedFont $root, ?int $percentOf, ?Paper $viewport): int
     {
         $total = 0;

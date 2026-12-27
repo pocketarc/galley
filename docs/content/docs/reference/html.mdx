@@ -2203,7 +2203,7 @@ With the default US Letter paper, the width query matches. Each sheet measures 4
 
 Use `@page` to draw a border on every matching sheet. A border on `body` follows the [block across page breaks](/explanation/pagination/#where-the-background-and-borders-end). Its top edge appears once at the start of the body and its bottom edge once at the end.
 
-Page borders accept [physical](/reference/html/#block-borders) and [logical](/reference/html/#logical-border-widths-styles-and-colors) properties, including separate widths, styles and colors for each side. Galley rejects percentages and viewport units for page border widths. The default color is `currentColor`, which uses the [page's text color](/reference/html/#margin-boxes).
+Page borders accept [physical](/reference/html/#block-borders) and [logical](/reference/html/#logical-border-widths-styles-and-colors) properties, including separate widths, styles and colors for each side. Page border widths accept [calculations](#block-borders) with lengths. For example, `border: calc(.25em - 1px) solid maroon` gives a 3-pixel border on a page with a 16-pixel font. A left page with a 24-pixel font gets a 5-pixel border, leaving 4 fewer pixels on each axis for content. Galley rejects percentages and viewport units for page border widths. The default color is `currentColor`, which uses the [page's text color](/reference/html/#margin-boxes).
 
 With the default paper, a width alone draws nothing. Use `border-style: solid` for a 3-pixel line or specify the width in `border`. A [Paper with border widths](/reference/php/#css-overrides) supplies its own defaults. Setting `border-style: none` removes all four borders and frees the space they occupied.
 
@@ -2705,7 +2705,7 @@ Use a border on the bottom of a header or the top of a footer to separate it fro
 }
 ```
 
-Margin boxes accept the same physical and logical properties and width units as [page borders](/reference/html/#page-borders). Font units use the margin box's font. A box starts with no visible border, even on a sheet with a page border. If you specify only `border-style: solid`, Galley draws a 3-pixel border in the box's text color.
+Margin boxes accept the same physical and logical properties and width units as [page borders](/reference/html/#page-borders). In `border-block-end: double calc(.5ch) green`, the width is half the advance of a zero in the margin box's font. With 20-pixel Courier the border takes up 6 pixels, even if the page uses a different font. A box starts with no visible border, even on a sheet with a page border. If you specify only `border-style: solid`, Galley draws a 3-pixel border in the box's text color.
 
 Both `solid` and `double` take up the specified width, even with a transparent color. The styles `none` and `hidden` free that space. The border and [padding](/reference/html/#margin-box-padding) must fit alongside the text. The page margins and body dimensions stay the same.
 
@@ -3129,7 +3129,11 @@ On `html`, `body` and each [content block](/reference/html/#content-blocks), you
 | `border` | A width, style or color, or any combination of the three in any order | Sets all four sides and resets omitted values to their defaults. |
 | `border-top`, `border-right`, `border-bottom`, `border-left` | The same values as `border` | Sets one side and resets omitted values on that side alone. |
 
-A width can be a [length](/reference/html/#lengths), `thin` (1 pixel), `medium` (3 pixels, the default) or `thick` (5 pixels). Galley rejects percentages, negative widths and styles such as `dashed` and `dotted`.
+A width can be a [length](/reference/html/#lengths), a [calculation](#calculations-for-text) with lengths, `thin` (1 pixel), `medium` (3 pixels, the default) or `thick` (5 pixels). Galley rejects percentages, negative lengths outside `calc()` and styles such as `dashed` and `dotted`.
+
+With a 20-pixel font, `border-inline-width: calc(.5em + 2px) calc(8px - .5em)` gives a 12-pixel left border and a zero-width right border. A negative result becomes zero. Use `border-inline-style: solid` to draw the left border.
+
+On an empty block, a top or bottom border can determine [which sheet comes first](#viewport-units). If a viewport calculation gives zero on the block's named sheet and a positive width on the sheet that would replace it, Galley throws an `InvalidArgumentException`. A fixed border width or a font-relative length avoids this circular dependency.
 
 ```html
 <p style="border-bottom: 2px solid navy">Total</p>

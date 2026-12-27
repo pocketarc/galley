@@ -125,6 +125,11 @@ final class Length
         return !$this->isZero() && in_array($this->unit, ['em', 'ic', 'ch', 'ex', 'cap', 'lh'], true);
     }
 
+    public function usesViewport(): bool
+    {
+        return in_array($this->unit, ['vw', 'vh', 'vmin', 'vmax'], true);
+    }
+
     public function isPercentage(): bool
     {
         return $this->unit === '%';
