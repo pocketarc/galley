@@ -517,6 +517,8 @@ Use `rgb(calc(255 / 2) 0 0 / calc(100% / 4))` to set the red channel to half int
 
 For example, `rebeccapurple`, `#639`, `#639f`, `#663399`, `#663399ff`, `rgb(102 51 153)`, `rgb(102, 51, 153)` and `rgba(40%, 20%, 60%, 100%)` all specify the same shade of purple.
 
+In `rgb(calc(50% + 10% * sign(1em - 10px)) 0 0)`, the red channel depends on the computed font size. Red is 40% below 10 pixels, 50% at 10 pixels, and 60% above 10 pixels.
+
 Use `hsl()` or `hsla()` to set hue, saturation and lightness. `hsl(270 50% 40%)`, `rebeccapurple` and `color(srgb 0.4 0.2 0.6)` all give you the same purple. For a lighter purple, increase the lightness to `60%`.
 
 Use `hsl(calc(1turn / 3) 100% 50% / calc(2 / 5))` for lime green at 40% opacity. The hue is 120 degrees. Calculated hues also work in `hwb()`, `lch()` and `oklch()`.
@@ -900,7 +902,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 527 visual comparisons include 292 unchanged test and reference pairs from Web Platform Tests (WPT).
+The 528 visual comparisons include 292 unchanged test and reference pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

@@ -182,7 +182,7 @@ final class Declarations
             } elseif ($name === 'outline' || str_starts_with($name, 'outline-')) {
                 $properties = self::outline($name, $value, viewport: !$page);
             } elseif ($name === 'color') {
-                $color = Color::parse($value);
+                $color = Color::paintToken($value, partial: false);
                 $properties = $color === null ? [] : [$name => $color];
             } elseif (in_array($name, self::BACKGROUND_PROPERTIES, true)) {
                 $properties = self::background($name, $value);
@@ -630,7 +630,7 @@ final class Declarations
             } else {
                 $value = strtolower($value);
                 $value = match ($name) {
-                    'color' => Color::parse($value),
+                    'color' => Color::paintToken($value, partial: false),
                     'text-transform' => TextTransform::tryFrom($value),
                     'text-indent' => TextIndent::parse($value, viewport: false),
                     'letter-spacing', 'word-spacing' => TextSpacing::parse($value, viewport: false),
@@ -1207,7 +1207,7 @@ final class Declarations
             return in_array($value, self::VISUAL_BOXES, true) ? [$name => $value] : [];
         }
         if ($name === 'background-color') {
-            $color = Color::parsePaint($value, partial: true);
+            $color = Color::paintToken($value);
 
             return $color === null ? [] : [$name => $color === Color::TRANSPARENT ? null : $color];
         }
@@ -1228,7 +1228,7 @@ final class Declarations
             } elseif ($part === 'none' && !$none) {
                 $none = true;
             } else {
-                $color = Color::parsePaint($part, partial: true);
+                $color = Color::paintToken($part);
                 if (array_key_exists('background-color', $properties) || $color === null) {
                     return [];
                 }
@@ -1271,7 +1271,7 @@ final class Declarations
         if (str_starts_with($name, 'outline-')) {
             $parsed = match ($name) {
                 'outline-style' => $value === 'auto' || in_array($value, self::OUTLINE_STYLES, true) ? $value : null,
-                'outline-color' => $value === 'auto' ? $value : Color::parsePaint($value, partial: true),
+                'outline-color' => $value === 'auto' ? $value : Color::paintToken($value),
                 'outline-width' => self::lineWidth($value, $viewport),
                 default => null,
             };

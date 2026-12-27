@@ -78,6 +78,7 @@ final class Stylesheet
     private ?SplObjectStorage $discardingSubtrees = null;
     private bool $mayHideElements;
     private bool $hasInheritedBackground = false;
+    private bool $hasFontRelativeColors = false;
     private bool $hasElementCounters = false;
     private bool $hasListItems = false;
     private array $blockProperties = [];
@@ -126,24 +127,27 @@ final class Stylesheet
             $this->hasAutomaticStart = $this->hasAutomaticStart
                 || array_any($properties['counter-reset'][1] ?? [], static fn (array $reset) => $reset[1] === null);
         }
-        // Resolve `currentColor` after copying it because the child may have a different text color.
+        $root = $document->documentElement;
+        $style = $root === null ? [] : ($this->styles[$root] ?? []);
+        // Galley resolves lengths in media queries and in the root element's font-size against the initial font.
+        // Other lengths use the element's font face after the cascade.
+        $this->rootFont = ComputedFont::root($style, $font);
+        // An inherited background color depends on the parent's font size, but inherited currentColor depends
+        // on the child's text color.
         if ($this->hasInheritedBackground) {
             foreach ($document->querySelectorAll('*') as $element) {
                 $style = $this->styles[$element] ?? [];
                 if (self::inheritsBackground($style)) {
                     $parent = $element->parentElement;
-                    self::inheritBackground($style, $parent === null ? [] : $this->elementStyle($parent));
+                    self::inheritBackground($style, $parent === null ? [] : $this->inheritableStyle($parent));
                     $this->styles[$element] = $style;
                 }
             }
         }
         $this->generate($pseudo);
         $this->counterStyles = [];
-        $root = $document->documentElement;
         $style = $root === null ? [] : ($this->styles[$root] ?? []);
-        // Galley resolves lengths in media queries and in the root element's font-size against the initial font.
-        // Other lengths use the element's font face after the cascade.
-        $this->rootFont = ComputedFont::root($style, $font);
+        $this->computeColors($style, $this->rootFont);
         $this->font = $this->rootFont->face;
         $this->fontSizePx = $this->rootFont->sizePx;
         $this->lineHeightPx = $this->rootFont->lineHeightPx;
@@ -542,6 +546,7 @@ final class Stylesheet
         }
 
         $font = $this->rootFont->child($style, $this->rootFont);
+        $this->computeColors($style, $font);
         $variant = $firstOnly ? 'first' : ($bySide ? $side : 'all');
         // The same size rule can yield different page dimensions depending on the page font and line height.
         if ($usesFont) {
@@ -570,6 +575,7 @@ final class Stylesheet
                 continue;
             }
             $boxFont = $font->child($rules, $this->rootFont, $prefix);
+            $this->computeColors($rules, $boxFont, $prefix);
             $color = Color::resolve($rules[$prefix.'color'][1] ?? null, $pageColor);
             self::inheritBackground($rules, $rules, $prefix);
             $background = $rules[$prefix.'background-color'][1] ?? null;
@@ -1069,7 +1075,7 @@ final class Stylesheet
             unset($rules['display']);
         }
         if (self::inheritsBackground($rules)) {
-            self::inheritBackground($rules, $this->elementStyle($element));
+            self::inheritBackground($rules, $this->inheritableStyle($element));
         }
 
         return is_array($text) ? [$text, $rules] : $this->makeSide($text, $rules);
@@ -1197,6 +1203,43 @@ final class Stylesheet
     public function allowsBreak(Element $element, bool $inheritedNoWrap): bool
     {
         return !($this->styles[$element]['text-wrap-mode'][1] ?? $inheritedNoWrap);
+    }
+
+    private function computeColors(array &$style, ComputedFont $font, string $prefix = ''): void
+    {
+        if (!$this->hasFontRelativeColors) {
+            return;
+        }
+        foreach (['color', 'background-color', 'text-decoration-color', 'outline-color', ...Declarations::BORDER_COLORS] as $name) {
+            $value = $style[$prefix.$name][1] ?? null;
+            if ($value instanceof FontRelativeColor) {
+                $color = $value->atSize($font->sizePx);
+                $style[$prefix.$name][1] = $name === 'background-color' && $color === Color::TRANSPARENT ? null : $color;
+            }
+        }
+    }
+
+    private function inheritableStyle(Element $element): array
+    {
+        $style = $this->elementStyle($element);
+        $background = $style['background-color'][1] ?? null;
+        if ($background instanceof FontRelativeColor) {
+            $path = [];
+            for ($node = $element; $node !== null && $node !== $this->document->documentElement; $node = $node->parentElement) {
+                $path[] = $node;
+            }
+            $font = $this->rootFont;
+            foreach (array_reverse($path) as $node) {
+                $font = $this->childFont($node, $font);
+            }
+            $color = $background->atSize($font->sizePx);
+            $style['background-color'][1] = $color === Color::TRANSPARENT ? null : $color;
+            $rules = $this->styles[$element];
+            $rules['background-color'] = $style['background-color'];
+            $this->styles[$element] = $rules;
+        }
+
+        return $style;
     }
 
     private static function inheritsBackground(array $style): bool
@@ -1455,6 +1498,7 @@ final class Stylesheet
             || isset($style['font-size']) || isset($style['line-height']);
         $font = $setsFont && $element !== $this->document->documentElement
             ? $parent->font->child($style, $this->rootFont) : $parent->font;
+        $this->computeColors($style, $font);
         $hasBorder = false;
         foreach (Declarations::BORDER_STYLES as $index => $name) {
             $width = Declarations::BORDER_WIDTHS[$index];
@@ -1540,8 +1584,10 @@ final class Stylesheet
                 // A marker may refer to a generated label, but a reference may not target a marker.
                 $content = self::markerText($this->labelText($content));
             }
+            $markerFont = $rules === [] ? $font : $font->child($rules, $this->rootFont);
+            $this->computeColors($rules, $markerFont);
             $properties['marker'] = new ListMarker($content, Color::resolve($rules['color'][1] ?? null, $properties['color']),
-                $rules === [] ? $font : $font->child($rules, $this->rootFont), $inside);
+                $markerFont, $inside);
         }
         if (isset($properties['background-color'])) {
             $properties['background-color'] = Color::resolve($properties['background-color'], $properties['color']);
@@ -1891,6 +1937,7 @@ final class Stylesheet
             $rank = [$important, ...$specificity];
             if (!isset($properties[$property]) || $rank >= $properties[$property][0]) {
                 $properties[$property] = [$rank, $value];
+                $this->hasFontRelativeColors = $this->hasFontRelativeColors || $value instanceof FontRelativeColor;
                 if ($property === 'counter-reset' && !$this->hasAutomaticStart) {
                     $this->hasAutomaticStart = array_any($value, static fn (array $reset) => $reset[1] === null);
                 }

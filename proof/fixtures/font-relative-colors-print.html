@@ -1,0 +1,14 @@
+<!doctype html>
+<link rel="match" href="font-relative-colors-ref.html">
+<style>
+  @page { size: 160px 96px; margin: 0 }
+  div { height: 24px; background: rgb(calc(50% + 10% * sign(1em - 10px)) 0 0); font-size: 9px }
+  div + div { font-size: 10px }
+  div + div + div { font-size: 11px }
+  div + div + div + div { color: red; background: color-mix(in srgb, currentColor calc(50% + 10% * sign(1em - 10px)), blue) }
+  p { font-size: 9px; color: lime; height: 24px; background: inherit }
+</style>
+<div></div>
+<div></div>
+<div></div>
+<div><p></p></div>

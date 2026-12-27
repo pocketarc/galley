@@ -11,10 +11,13 @@ final class CalculationParser
 {
     private const string SPACE = " \t\r\n\f\v";
     private const int MAX_DEPTH = 32;
+    private const int MAX_TERMS = 32;
+    private const string FUNCTIONS = 'min|max|clamp|calc|abs|sign|round|mod|rem';
 
     private int $offset = 0;
-    private int $remaining = 32;
+    private int $remaining = self::MAX_TERMS;
     private bool $space = false;
+    private ?array $fontSigns = null;
 
     private function __construct(
         private readonly string $value,
@@ -72,6 +75,30 @@ final class CalculationParser
         $offset = $parser->offset;
 
         return $result;
+    }
+
+    public static function colorSigns(string $value): ?array
+    {
+        $parser = new self($value, false, independentPercentages: true);
+        $parser->fontSigns = [];
+        $pattern = '/(?:'.self::FUNCTIONS.')\(/';
+        while (preg_match($pattern, $value, $match, PREG_OFFSET_CAPTURE, $parser->offset)) {
+            $start = $match[0][1];
+            $end = Tokenizer::functionEnd($value, $start + strlen($match[0][0]) - 1);
+            if ($end === null) {
+                return null;
+            }
+            if (str_contains(substr($value, $start, $end - $start), 'sign(')) {
+                $parser->offset = $start;
+                $parser->remaining = self::MAX_TERMS;
+                if ($parser->group(1) === null || $parser->offset !== $end) {
+                    return null;
+                }
+            }
+            $parser->offset = $end;
+        }
+
+        return $parser->fontSigns;
     }
 
     public static function angle(string $value): ?LengthScale
@@ -156,10 +183,24 @@ final class CalculationParser
         return new CalculatedDimension($value->evaluate(null, 1), $unit);
     }
 
-    private function sign(LengthCalculation|LengthScale|CalculatedDimension $argument): ?LengthScale
+    private function sign(LengthCalculation|LengthScale|CalculatedDimension $argument, int $start): ?LengthScale
     {
         if ($this->independentPercentages && $argument instanceof LengthSum && $argument->calculationUnit() === null) {
-            return $argument->constantSign();
+            if ($this->fontSigns === null) {
+                return $argument->constantSign();
+            }
+            $signs = $argument->fontSigns();
+            if ($signs === null) {
+                return null;
+            }
+            if (count($signs) > 1) {
+                if (count($this->fontSigns) >= self::MAX_TERMS) {
+                    return null;
+                }
+                $this->fontSigns[$start] = [$this->offset, $signs];
+            }
+
+            return new LengthScale(abs($signs[1]), 1, $signs[1] < 0 ? -1 : 1);
         }
         $value = $argument instanceof LengthScale ? $argument : $this->resolve($argument)?->value;
 
@@ -168,12 +209,13 @@ final class CalculationParser
 
     private function group(int $depth): LengthCalculation|LengthScale|CalculatedDimension|null
     {
-        if ($depth > self::MAX_DEPTH || !preg_match('/\G(min|max|clamp|calc|abs|sign|round|mod|rem)?\(/', $this->value, $match, 0, $this->offset)) {
+        if ($depth > self::MAX_DEPTH || !preg_match('/\G('.self::FUNCTIONS.')?\(/', $this->value, $match, 0, $this->offset)) {
             return null;
         }
         if ($depth === 1 && !isset($match[1])) {
             return null;
         }
+        $start = $this->offset;
         $this->offset += strlen($match[0]);
         $operator = $match[1] ?? 'calc';
         if (in_array($operator, ['calc', 'abs', 'sign'], true)) {
@@ -190,7 +232,7 @@ final class CalculationParser
                     $argument instanceof LengthScale => $argument->absolute(),
                     default => new LengthComparison('abs', [$argument]),
                 },
-                'sign' => $this->sign($argument),
+                'sign' => $this->sign($argument, $start),
                 default => $argument,
             };
         }

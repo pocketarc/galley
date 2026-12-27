@@ -28,6 +28,7 @@ sources:
   - src/Css/ComputedLength.php
   - src/Css/ComputedFraction.php
   - src/Css/Declarations.php
+  - src/Css/FontRelativeColor.php
   - src/Css/FontSizeKeyword.php
   - src/Css/FontWeight.php
   - src/Css/Color.php
@@ -158,6 +159,7 @@ sources:
   - tests/FontFamilyTest.php
   - tests/FontMetricTest.php
   - tests/FontShorthandTest.php
+  - tests/FontRelativeColorTest.php
   - tests/FontSizeKeywordTest.php
   - tests/FontStyleTest.php
   - tests/FontWeightTest.php
@@ -4514,7 +4516,7 @@ A share can be a [calculation](#calculations-for-text) that produces a percentag
 
 Galley limits each calculated share to the range from 0% to 100% after evaluating the expression and before adding the shares. For example, `color-mix(in srgb, red calc(120%), blue 100%)` gives both colors the same weight. A literal `120%` is invalid.
 
-The calculation must be independent of layout. In `sign(100em - 1px)`, even the smallest supported font size of 1 pixel gives a positive difference. Galley accepts the result of 1. It rejects `sign(1em - 16px)` because its sign depends on the font size. This check applies to linear sums of `em` and absolute lengths.
+You can use the [computed font size](#font-relative-colors) in a share. For example, `color-mix(in srgb, red calc(50% + 10% * sign(1em - 10px)), blue)` uses 40% red at 9 pixels, 50% at 10 pixels and 60% at 11 pixels.
 
 When all shares are explicit and their sum is below 100%, Galley scales the opacity of the mix by that sum. For example, `color-mix(in srgb, red 20%, blue 30%)` mixes two parts red with three parts blue and prints the result at 50% opacity (`#66009980`). A mix with all shares set to zero is transparent.
 
@@ -4641,7 +4643,21 @@ Each channel can be a [calculation](#calculations-for-text) that gives a number 
 
 The separator rule applies to the units of the results. For example, `rgb(calc(20% + 30%), 0%, 0%)` is valid. Changing the two zeros to unitless numbers makes the comma form invalid. The space form accepts both. A calculation cannot add a number to a percentage.
 
-Galley accepts `calc(infinity)`, `calc(-infinity)`, `calc(NaN)` and a literal number or percentage divided by zero in `calc()`. Positive infinity gives the highest channel value. Negative infinity and NaN give zero. Galley rejects longer expressions that involve these nonfinite values and calculations that need the element’s font size or container width.
+Galley accepts `calc(infinity)`, `calc(-infinity)`, `calc(NaN)` and a literal number or percentage divided by zero in `calc()`. Positive infinity gives the highest channel value. Negative infinity and NaN give zero. Galley rejects longer expressions that involve these nonfinite values and calculations that need a container width.
+
+### Font-relative colors
+
+In a color channel, opacity or [mix percentage](#mixing-colors), [`sign()`](https://www.w3.org/TR/css-values-4/#sign-funcs) can compare a length in `em` with an absolute length. Galley uses the [computed font size](https://www.w3.org/TR/css-values-4/#em) after applying all matching rules. The order of `color` and `font-size` within a rule makes no difference.
+
+| Font size | `sign(1em - 10px)` | `rgb(calc(50% + 10% * sign(1em - 10px)) 0 0)` |
+| --- | ---: | --- |
+| 9px | −1 | `#660000` |
+| 10px | 0 | `#800000` |
+| 11px | 1 | `#990000` |
+
+The same rule applies to a page, a margin box, generated text and list markers. Each uses its own font size. A child that [inherits a background](#inherited-backgrounds) keeps the parent’s calculated percentages even when its font size changes. Any `currentColor` in that background still uses the child’s text color.
+
+Galley accepts up to 32 font-dependent `sign()` calls per color. Each argument must be a linear combination of `em` and absolute lengths. For example, `sign((2em - 20px) / 3)` works. A comparison such as `sign(min(1em, 20px) - 10px)` falls outside this set. All possible results must be valid for the property. For example, `color: rgb(0 0 0 / abs(sign(1em - 10px)))` fails because it would make text transparent at 10 pixels.
 
 ### Calculated hue and opacity
 
