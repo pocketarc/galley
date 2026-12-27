@@ -265,6 +265,8 @@ sources:
   - proof/fixtures/vertical-margins-ref.html
   - proof/fixtures/vertical-padding-print.html
   - proof/fixtures/vertical-padding-ref.html
+  - proof/fixtures/clip-margin-print.html
+  - proof/fixtures/clip-margin-ref.html
   - proof/fixtures/ink-clipping-print.html
   - proof/fixtures/ink-clipping-ref.html
   - proof/fixtures/height-limits-print.html
@@ -482,6 +484,8 @@ sources:
   - proof/wpt/css/css-page/page-box-007-print-ref.html
   - proof/wpt/css/css-page/page-box-010-print.html
   - proof/wpt/css/css-page/page-box-010-print-ref.html
+  - proof/wpt/css/css-overflow/parsing/overflow-clip-margin.html
+  - proof/wpt/css/css-overflow/parsing/overflow-clip-margin-computed.html
   - proof/wpt/css/css-page/page-box-011-print.html
   - proof/wpt/css/css-page/page-box-011-print-ref.html
   - proof/wpt/css/css-page/page-left-right-001-print.html
@@ -828,6 +832,7 @@ sources:
   - tests/HiddenAttributeTest.php
   - tests/HslColorTest.php
   - tests/InkClippingTest.php
+  - tests/OverflowClipMarginTest.php
   - tests/InlineBackgroundTest.php
   - tests/InlineBaselineTest.php
   - tests/InlineColorTest.php
@@ -1209,6 +1214,14 @@ In `root-line-height-print.html`, [`line-height: 1.5`](/reference/html/#root-lin
 The reference keeps the normal 20-pixel lines and adds two pixels of padding above and below each item. That puts the text on the same baselines without using `line-height`. It also forces the break before the second header and prints the labels as ordinary text. A misplaced label or a sixth item on the first page changes the image.
 
 Separately, `RootLineHeightTest.php` reads 31 examples from the [WPT line-height tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-inline/parsing). It applies the values to the root element and checks the resulting line height or the expected error. Galley rejects all eight invalid examples. It also rejects some valid CSS, including zero heights, fractional pixel results and `calc()` expressions.
+
+## Why the blue frame stays visible
+
+In `clip-margin-print.html`, a 160 by 40 pixel section has a light blue background. Its [clip margin](/reference/html/#overflow-clip-margin) moves each edge inward by 6 pixels. The child has a 4-pixel navy border and a gold background. The clip hides the whole border and two pixels of gold on each side. The section's own background shows through as a light blue frame.
+
+The reference uses a 6-pixel light blue border around a 148 by 28 pixel gold rectangle. In the second sample, only horizontal clipping applies, so the navy top and bottom borders remain. Below that, a 10-pixel inset at each end hides a whole 20-pixel line without moving the gold strip that follows.
+
+`OverflowClipMarginTest.php` also reads [29 parsing cases and 25 computed values](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-overflow/parsing) from WPT. It checks the box and offset for 34 supported values. It checks that Galley rejects all six invalid values and 14 valid expressions that use `calc()`.
 
 ## Why one underline and one bullet disappear
 
@@ -1892,7 +1905,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 256 comparisons. In 112 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 43 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 257 comparisons. In 112 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 43 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

@@ -134,6 +134,7 @@ sources:
   - tests/HslColorTest.php
   - tests/HwbColorTest.php
   - tests/InkClippingTest.php
+  - tests/OverflowClipMarginTest.php
   - tests/InlineBackgroundTest.php
   - tests/InlineBaselineTest.php
   - tests/InlineColorTest.php
@@ -3169,7 +3170,21 @@ The underline disappears if it falls entirely below the bottom padding edge. A d
 
 Clipping affects what the reader sees. It leaves text in the PDF, so it cannot redact sensitive information. It also preserves margins, line breaks and page breaks. Galley rejects content that exceeds the block's layout limits, including its [height limits](#height-limits).
 
-Galley accepts only `visible` and `clip`. It rejects these properties on `html`, `body`, inline boxes, pages and margin boxes.
+Galley accepts only `visible` and `clip` for the overflow axes. It rejects overflow properties on `html`, `body`, inline boxes, pages and margin boxes.
+
+### Overflow clip margin
+
+Use [`overflow-clip-margin`](https://drafts.csswg.org/css-overflow-3/#overflow-clip-margin) to change the edge on axes set to `clip`. It takes a box keyword, a signed [length](#lengths) or both in either order. Percentages are invalid. The default is `padding-box 0px`. Children do not inherit it.
+
+| Value | Clipping edge |
+| --- | --- |
+| `content-box` | At the content edge, inside the padding |
+| `3px` | 3 pixels outside the padding edge |
+| `border-box -2px` | 2 pixels inside the outer edge of the border |
+
+Galley follows the editor's draft for negative offsets. The [published Level 3 specification](https://www.w3.org/TR/css-overflow-3/#overflow-clip-margin) rejects them.
+
+A block's own background and border stay visible. The clip applies to its contents, including child backgrounds and borders. A child can narrow an ancestor's clip but cannot expand it. If an inset closes the entire opening, the content still occupies space and the text stays in the PDF.
 
 ### Block breaks
 

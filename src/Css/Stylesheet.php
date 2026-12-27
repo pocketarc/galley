@@ -994,6 +994,9 @@ final class Stylesheet
             } elseif ($value instanceof GeneratedText) {
                 $generated ??= $this->generatedLabels($element);
                 $value = $value->resolve($element, $generated) ?? [TextSource::Text];
+            } elseif ($name === 'overflow-clip-margin') {
+                [$edge, $length] = $value;
+                $value = [$edge, $length === null ? 0 : $font->pixels($length, $this->rootFont, viewport: $paper)];
             } elseif ($name === 'vertical-align' && is_array($value)) {
                 $value = $value[1] * $font->pixels($value[0], $this->rootFont, $font->lineHeightPx, $paper);
             } elseif ($name === 'text-underline-offset' && is_array($value) && !$value[0]->isPercentage()) {
@@ -1286,7 +1289,7 @@ final class Stylesheet
                 'text-decoration-thickness', 'text-underline-offset' => $display !== null,
                 'vertical-align' => $inline,
                 'background-color', 'background-clip' => $content,
-                'overflow-x', 'overflow-y' => $tag === 'html' || $tag === 'body' ? false : $block,
+                'overflow-x', 'overflow-y', 'overflow-clip-margin' => $tag === 'html' || $tag === 'body' ? false : $block,
                 'bookmark-level', 'bookmark-label', 'bookmark-state' => TextRole::tryFrom($tag) !== null,
                 'string-set' => $element !== null && ($content
                     || (($tag === 'title' || $tag === 'meta') && $element->parentElement?->localName === 'head')),

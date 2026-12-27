@@ -82,18 +82,29 @@ final class BlockBox
         $right = $outer->right ?? $paper->widthPx;
         $top = $outer->top ?? 0;
         $bottom = $outer->bottom ?? $paper->heightPx;
+        $margin = $block->clipMargin;
         if ($block->clipX) {
-            $left = max($left, $this->left + $block->borderLeft);
-            $right = min($right, $this->left + $this->width - $block->borderRight);
+            [$start, $end] = match ($block->clipEdge) {
+                'content-box' => [$this->contentLeft, $this->contentLeft + $this->contentWidth],
+                'border-box' => [$this->left, $this->left + $this->width],
+                default => [$this->left + $block->borderLeft, $this->left + $this->width - $block->borderRight],
+            };
+            $left = max($left, $start - $margin);
+            $right = min($right, $end + $margin);
         }
         if ($block->clipY) {
+            [$before, $after] = match ($block->clipEdge) {
+                'content-box' => [$block->topInset, $block->bottomInset],
+                'border-box' => [0, 0],
+                default => [$block->borderTop, $block->borderBottom],
+            };
             $offset = $paper->printableTopPx - $pageTop;
-            $end = $this->bottom === null ? $pageBottom : min($pageBottom, $this->bottom - $block->borderBottom);
-            $top = max($top, $offset + max($pageTop, $this->top + $block->borderTop));
-            $bottom = min($bottom, $offset + $end);
+            $end = $this->bottom === null ? $pageBottom : min($pageBottom, $this->bottom - $after);
+            $top = max($top, $offset + max($pageTop, $this->top + $before) - $margin);
+            $bottom = min($bottom, $offset + $end + $margin);
         }
 
-        return new Clip($left, $top, $right, $bottom);
+        return new Clip($left, $top, max($left, $right), max($top, $bottom));
     }
 
     public function marker(

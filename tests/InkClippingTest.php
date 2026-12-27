@@ -99,9 +99,13 @@ final class InkClippingTest extends PaginationTestCase
         self::assertIsString($html);
         $this->assertPdfPages('', $html, ['FirstSecondThirdFourth']);
         $pdf = Pdf::html($html)->output();
-        self::assertSame(2, substr_count($pdf, '0.00 82.50 150.00 15.00 re W n'));
-        self::assertSame(2, substr_count($pdf, '7.50 0.00 135.00 105.00 re W n'));
-        self::assertSame(2, substr_count($pdf, '37.50 31.50 105.00 15.00 re W n'));
+        self::assertStringNotContainsString('7.50 76.50 36.00 1.50 re f', $pdf);
+        self::assertStringContainsString('7.50 51.00 43.20 1.50 re f', $pdf);
+        self::assertStringNotContainsString('26.25 37.50 4.50 4.50 re f', $pdf);
+        self::assertStringContainsString('26.25 22.50 4.50 4.50 re f', $pdf);
+        self::assertSame(1, substr_count($pdf, '0.00 82.50 150.00 15.00 re W n'));
+        self::assertSame(1, substr_count($pdf, '7.50 0.00 135.00 105.00 re W n'));
+        self::assertSame(1, substr_count($pdf, '37.50 31.50 105.00 15.00 re W n'));
     }
 
     #[TestWith(['background:yellow'])]
@@ -112,7 +116,8 @@ final class InkClippingTest extends PaginationTestCase
     {
         $body = '<div style="overflow:clip"><span style="'.$style.'">A</span></div><p>B</p>';
         $pdf = Pdf::html('<style>'.self::SHEET.'</style>'.$body)->output();
-        self::assertGreaterThanOrEqual(2, substr_count($pdf, '7.50 67.50 105.00 15.00 re W n'));
+        $patterned = str_contains($style, 'wavy') || str_contains($style, 'dotted');
+        self::assertSame($patterned ? 2 : 1, substr_count($pdf, '7.50 67.50 105.00 15.00 re W n'));
         self::assertStringContainsString("/MCID 1 >> BDC\nBT\n", $pdf);
         self::assertSame(substr_count($pdf, "\nq\n"), substr_count($pdf, "\nQ\n"));
     }

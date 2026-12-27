@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<link rel="match" href="clip-margin-ref.html">
+<style>
+  @page { size: 180px 160px; margin: 10px; }
+  section { background: lightblue; overflow: clip; overflow-clip-margin: -6px; }
+  div { height: 32px; border: 4px solid navy; background: gold; }
+  aside { overflow: clip; overflow-clip-margin: border-box 20px; }
+  article { margin-top: 10px; overflow-inline: clip; overflow-clip-margin: -8px; }
+  p { overflow: clip; overflow-clip-margin: -10px; }
+  footer { width: 48px; overflow: clip; overflow-clip-margin: -4px; }
+  span { background: gold; color: gold; }
+</style>
+<section><aside><div></div></aside></section>
+<article><div></div></article>
+<p>Example</p>
+<footer><span>MMMMM</span></footer>
