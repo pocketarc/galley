@@ -40,7 +40,7 @@ final class SupportsTest extends PaginationTestCase
         $this->assertEscapedStylesheets('css-conditional/at-supports-*.html', '/\b(?:selector|and|or|not|unknown)\b/i', 17);
     }
 
-    #[TestWith(['css-page/*-print.html', 28])]
+    #[TestWith(['css-page/*-print.html', 29])]
     #[TestWith(['css-page/margin-boxes/dimensions-00[12]-print.html', 2])]
     #[TestWith(['css-conditional/at-supports-[0-9][0-9][0-9].html', 32])]
     #[TestWith(['css-conditional/at-supports-selector-*[0-9s].html', 5])]
@@ -247,7 +247,7 @@ final class SupportsTest extends PaginationTestCase
         }
     }
 
-    #[TestWith(['css-page/*-print.html', 30])]
+    #[TestWith(['css-page/*-print.html', 31])]
     #[TestWith(['css-page/margin-boxes/dimensions-00[12]-print.html', 2])]
     #[TestWith(['css-conditional/at-supports-[0-9][0-9][0-9].html', 32])]
     #[TestWith(['css-conditional/at-supports-selector-*[0-9s].html', 5])]

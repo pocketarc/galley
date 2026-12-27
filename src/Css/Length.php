@@ -37,6 +37,7 @@ final class Length
         private readonly int $sign = 1,
         private readonly ?LengthScale $scale = null,
         private readonly bool $snapAsLine = false,
+        public readonly ?float $pagePoints = null,
     ) {}
 
     public static function parse(
@@ -46,6 +47,7 @@ final class Length
         bool $unitless = false,
         bool $signed = false,
         bool $snapAsLine = false,
+        bool $pageMetric = false,
     ): ?self {
         $sign = 1;
         if ($signed && (str_starts_with($value, '-') || str_starts_with($value, '+'))) {
@@ -69,6 +71,18 @@ final class Length
         $unit = self::unit(strtolower($parts[2] ?? ''), $percentage, $viewport, $unitless);
         if ($unit === null) {
             return null;
+        }
+        if ($pageMetric && in_array($unit, ['mm', 'cm', 'q'], true)) {
+            [$basis, $divisor] = self::PIXELS_PER_UNIT[$unit];
+            $exact = (new LengthScale($basis, $divisor))->by($parts[1], negative: false, divide: false);
+            if ($exact === null || $exact->compare(new LengthScale(self::MAX_PIXELS)) > 0) {
+                throw new InvalidArgumentException(self::PIXEL_ERROR);
+            }
+            // Keep the physical sheet size until PDF output because rounding A4 to whole pixels changes its printed dimensions.
+            $pixels = $exact->stepped('nearest', new LengthScale()) ?? throw new InvalidArgumentException(self::PIXEL_ERROR);
+            $points = $exact->numerator / $exact->denominator * Paper::POINTS_PER_PX;
+
+            return new self($pixels->numerator, '', 'px', $sign, pagePoints: $points);
         }
         $length = new self(intval($number[0]), $number[1], $unit, $sign, snapAsLine: $snapAsLine);
         if (isset(self::PIXELS_PER_UNIT[$unit])) {

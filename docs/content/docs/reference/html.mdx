@@ -2159,7 +2159,7 @@ The list can contain [combinators](/reference/html/#combinators) and other filte
 
 ## Lengths
 
-A length consists of a number followed immediately by a unit. Only zero can omit the unit. For example, `0`, `.0` and `0e2` all give zero pixels. Most layout lengths must resolve to whole CSS pixels. Galley [snaps border widths, outline widths and outline offsets](#block-borders) to its pixel grid. [Calculations](#calculations-for-text) can use fractions of a pixel along the way. [Media queries](#paper-features) can compare sheet dimensions with fractions of a pixel. The usual range is 0 through 19,200 (`200in`). [Margins on page margin boxes](/reference/html/#spacing-between-margin-boxes), [`outline-offset`](/reference/html/#page-outlines), [`vertical-align`](/reference/html/#inline-vertical-alignment), [`text-indent`](/reference/html/#text-indentation) and [media query](/reference/html/#media-queries) lengths accept a leading `+` or `-` and can go as low as `-19200px`. [Letter and word spacing](/reference/html/#letter-and-word-spacing) also accept signs. The lower limits depend on the font.
+A length consists of a number followed immediately by a unit. Only zero can omit the unit. For example, `0`, `.0` and `0e2` all give zero pixels. Most layout lengths must resolve to whole CSS pixels. [Metric sheet sizes, page margins and page padding](#page-size-and-margins) can fall between pixels. Galley [snaps border widths, outline widths and outline offsets](#block-borders) to its pixel grid. [Calculations](#calculations-for-text) can use fractions of a pixel along the way. [Media queries](#paper-features) can compare sheet dimensions with fractions of a pixel. The usual range is 0 through 19,200 (`200in`). [Margins on page margin boxes](/reference/html/#spacing-between-margin-boxes), [`outline-offset`](/reference/html/#page-outlines), [`vertical-align`](/reference/html/#inline-vertical-alignment), [`text-indent`](/reference/html/#text-indentation) and [media query](/reference/html/#media-queries) lengths accept a leading `+` or `-` and can go as low as `-19200px`. [Letter and word spacing](/reference/html/#letter-and-word-spacing) also accept signs. The lower limits depend on the font.
 
 A [CSS number](https://www.w3.org/TR/css-values-4/#numbers) can include a decimal point and a base-ten exponent. Write `e` or `E` followed by an optional sign and at least one digit. For example, `9.6e1px` gives 96 pixels, `15e-1em` gives `1.5em` and `5E+1%` gives `50%`. The `e` in `1em` or `1ex` starts the unit. Keep the number, exponent and unit together without spaces or comments.
 
@@ -3099,6 +3099,9 @@ From the sheet edge inward, each side has a margin, a [page border](/reference/h
 | --- | --- | --- |
 | `size` | `auto` (default) | Uses the dimensions of the [Paper](/reference/php/#paper) passed to `Pdf::html()`. |
 | `size` | `portrait` or `landscape` alone | `portrait` uses the supplied paper's longer side as the height. `landscape` uses it as the width. A square stays square. |
+| `size` | `A5`, `A4`, `A3` | 148 × 210, 210 × 297 and 297 × 420 mm in portrait, respectively. |
+| `size` | `B5`, `B4` | 176 × 250 and 250 × 353 mm in portrait. |
+| `size` | `JIS-B5`, `JIS-B4` | 182 × 257 and 257 × 364 mm in portrait. |
 | `size` | `letter` | 8.5 by 11 inches in portrait. |
 | `size` | `legal` | 8.5 by 14 inches in portrait. |
 | `size` | `ledger` | 11 by 17 inches in portrait. |
@@ -3114,7 +3117,7 @@ From the sheet edge inward, each side has a margin, a [page border](/reference/h
 | `min-width`, `min-height` | `auto` (default), a nonnegative length, a nonnegative percentage or a calculation | Sets a lower limit on the selected dimension. `auto` removes the limit. |
 | `max-width`, `max-height` | `none` (default), a nonnegative length, a nonnegative percentage or a calculation | Sets an upper limit on the selected dimension. `none` removes the limit. |
 
-Use `size` to set the starting sheet dimensions. For example, `size: min(12em, 240px) 160px` makes the sheet 192 pixels wide with a 16-pixel page font. The width stops growing at 240 pixels when the page font reaches 20 pixels. A [calculation](https://www.w3.org/TR/css-page-3/#page-size-prop) may combine absolute lengths with units based on the page or root font. Galley rejects percentages and viewport units in `size`. Each dimension must resolve to a positive whole number of CSS pixels before Galley calculates the margins.
+Use `size` to set the starting sheet dimensions. For example, `size: min(12em, 240px) 160px` makes the sheet 192 pixels wide with a 16-pixel page font. The width stops growing at 240 pixels when the page font reaches 20 pixels. A [calculation](https://www.w3.org/TR/css-page-3/#page-size-prop) may combine absolute lengths with units based on the page or root font. Galley rejects percentages and viewport units in `size`. Each dimension must be positive. Galley calculates margins from the sheet dimensions in whole CSS pixels.
 
 ```css
 @page {
@@ -3143,11 +3146,25 @@ You can use [logical sizes, margins and padding](/reference/html/#logical-sizes-
 
 The first page has a 24-pixel left margin and a 40-pixel right margin. The margins swap on left pages. All pages have 36 pixels above and below the content and a navy line under the header.
 
-The three paper sizes default to portrait. Each accepts `portrait` or `landscape` before or after the size name. Both `size: legal landscape` and `size: landscape legal` give a starting width of 14 inches and a height of 8.5 inches.
+All ten [named paper sizes](https://www.w3.org/TR/css-page-3/#typedef-page-size-page-size) default to portrait. Each accepts `portrait` or `landscape` before or after the size name. Both `size: legal landscape` and `size: landscape legal` give a starting width of 14 inches and a height of 8.5 inches.
 
 Size keywords are case-insensitive. In `@page letter { size: legal }`, `letter` is a case-sensitive [page selector](/reference/html/#page-selectors). The rule sets the paper size to Legal only for sheets named `letter`.
 
-Galley rejects other paper sizes by name, including `A4`. Explicit [lengths](/reference/html/#lengths) must resolve to whole CSS pixels.
+For `size`, page margins and page padding, Galley rounds individual `mm`, `cm` and `Q` lengths to the nearest CSS pixel for layout. Other [lengths](#lengths) and calculation results in these properties must resolve to whole pixels. This rounding rule applies to the sheet itself. [Page margin boxes](#margin-boxes) and [content blocks](#content-blocks) keep their own length rules.
+
+```html
+<style>
+  @page { size: A4; margin: 10mm }
+  @page :left { size: landscape A4 }
+  section + section { break-before: page }
+</style>
+<section>Order 17</section>
+<section>Packing list</section>
+```
+
+The first sheet measures 210 by 297 mm, the same as `size: 21cm 29.7cm`. The layout uses 794 by 1,123 pixels. Each margin takes 38 pixels, leaving 718 by 1,047 pixels for the order. The packing list uses the same margins on a landscape sheet.
+
+Galley writes the physical sheet dimensions to the [PDF in points](/reference/php/#paper). If a width or height rule changes the layout size along one axis, that axis uses the new pixel count at 0.75 points per pixel. The other axis keeps its physical length.
 
 The `margin` and `padding` shorthands expand to four values in the same order.
 

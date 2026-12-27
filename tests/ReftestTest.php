@@ -8,6 +8,7 @@ use Dom\HTMLDocument;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\PageOrientation;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Proof\Rasterizer;
 use PocketArc\Galley\Proof\Reftest;
@@ -79,6 +80,17 @@ final class ReftestTest extends TestCase
             ['size' => '4 5', 'digest' => hash('sha256', $first)],
             ['size' => '4 4', 'digest' => null],
         ], $this->raster($ppm, $papers, Rasterizer::Ghostscript));
+    }
+
+    public function testPartialPixelsFollowTheRasterizerAndPageRotation(): void
+    {
+        $paper = new Paper(4, 5, 0, orientation: PageOrientation::RotateRight, widthPt: 3.1, heightPt: 3.7);
+        $poppler = "P6\n5 5\n255\n".str_repeat("\xff", 75);
+        $ghostscript = "P6\n5 4\n255\n".str_repeat("\xff", 60);
+        self::assertSame('5 5', $this->raster($poppler, [$paper])[0]['size']);
+        self::assertSame('5 4', $this->raster($ghostscript, [$paper], Rasterizer::Ghostscript)[0]['size']);
+        $this->expectException(RuntimeException::class);
+        $this->raster($ghostscript, [$paper]);
     }
 
     public function testMalformedOutputIdentifiesTheSelectedProgram(): void
