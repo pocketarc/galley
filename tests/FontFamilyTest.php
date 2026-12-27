@@ -53,14 +53,40 @@ final class FontFamilyTest extends PaginationTestCase
         self::assertIsString($html);
         preg_match_all('/namelist: "([^"]*[^\x00-\x7f][^"]*)"/', $html, $lists);
         self::assertCount(9, $lists[1]);
+        preg_match_all('/^\s*\{ namelist: "(.*\\\\[^"]*)", single: true \}/m', $html, $escaped);
+        self::assertCount(7, $escaped[1]);
+        $families = [...$lists[1], ...str_replace('\\\\', '\\', $escaped[1])];
         $format = '<style>@page {font-family:%1$s;@top-center {content:"AB"; font:16px %1$s}}'
             .'html {font-family:%1$s} p {font:bold 16px %1$s}</style>'
             .'<div style="font-family:%1$s">A</div><p>B</p>';
         $expected = Pdf::html(sprintf($format, 'serif'))->output();
-        foreach ($lists[1] as $list) {
+        foreach ($families as $list) {
             $this->assertRejected($list);
             self::assertSame($expected, Pdf::html(sprintf($format, $list.', serif'))->output(), $list);
         }
+    }
+
+    #[TestWith(['Times\ Roman', 'Times'])]
+    #[TestWith(['Times\20 Roman', 'Times'])]
+    #[TestWith(['\54 imes \52 oman, Courier', 'Times'])]
+    #[TestWith(['\000053erif', 'Times'])]
+    #[TestWith(['\53 ANS-\53 ERIF', 'Helvetica'])]
+    #[TestWith(['Hel\76 etica', 'Helvetica'])]
+    #[TestWith(['\6d onospace', 'Courier'])]
+    #[TestWith(['Missing\,Serif, Courier', 'Courier'])]
+    #[TestWith(['Missing\;\!\}\{, Courier', 'Courier'])]
+    #[TestWith(['\31 23, C\4F urier', 'Courier'])]
+    #[TestWith(['\660e\671d, serif', 'Times'])]
+    #[TestWith(['Times\  Roman, Helvetica', 'Helvetica'])]
+    #[TestWith(['Times\20  Roman, Helvetica', 'Helvetica'])]
+    #[TestWith(['Times\20Roman, Courier', 'Times'])]
+    #[TestWith(['\0, Courier', 'Courier'])]
+    public function testEscapedNamesSelectTheSameFontsInEveryContext(string $value, string $expected): void
+    {
+        $format = '<style>@page {font:16px %1$s;@bottom-center {content:"AB"; font-family:%1$s}}'
+            .'html {font:italic 16px/1.5 %1$s} div {font-family:%1$s !important}</style>'
+            .'<p>A</p><div>B</div><p style="font:bold 14px %1$s">C</p>';
+        self::assertSame(Pdf::html(sprintf($format, $expected))->output(), Pdf::html(sprintf($format, $value))->output());
     }
 
     #[TestWith(['明朝, serif', Font::TimesRoman])]
@@ -143,6 +169,14 @@ final class FontFamilyTest extends PaginationTestCase
         }
     }
 
+    #[TestWith(['html {font-family:Times, \49 nherit}'])]
+    #[TestWith(['html {font-family:Times, de\66 ault}'])]
+    #[TestWith(['html {font-family:Times, \63 aption}'])]
+    #[TestWith(['html {font-family:Times, Missing \73 erif}'])]
+    #[TestWith(['html {font-family:Times, \72 evert-rule}'])]
+    #[TestWith(['html {font-family:Times, 3\44}'])]
+    #[TestWith(['html {font-family:Times\,Courier}'])]
+    #[TestWith(['html {font:16px \75 nset}'])]
     #[TestWith(['html {font-family:Unknown}'])]
     #[TestWith(['html {font-family:"明朝"}'])]
     #[TestWith(['html {font-family:serif, 明朝 2}'])]

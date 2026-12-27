@@ -2112,7 +2112,9 @@ Galley reads the list from left to right. It skips unavailable families and uses
 | `Times`, `Times Roman`, `Times-Roman` | `serif` | Times-Roman |
 | `Helvetica` | `sans-serif` | Helvetica |
 
-Names ignore ASCII case. A name can be a quoted [CSS string](#css-strings) or a sequence of unescaped [CSS identifiers](#css-rules). Both `明朝, serif` and `"明朝", serif` select Times-Roman because Galley has no font named `明朝`. Galley joins identifiers with one space. To include a comma or preserve repeated spaces, quote the name. Leave generic families unquoted. For example, `"serif", Helvetica` selects Helvetica because no built-in family has the literal name `serif`.
+Names ignore ASCII case. A name can be a quoted [CSS string](#css-strings) or a sequence of [CSS identifiers](#css-rules). Both `明朝, serif` and `"明朝", serif` select Times-Roman because Galley has no font named `明朝`. Galley joins identifiers with one space. To include a comma or preserve repeated spaces, quote the name or escape each comma or space. `Times\ Roman` selects Times-Roman. In `Missing\,Serif, Courier`, the first comma belongs to the name `Missing,Serif`, so Galley uses Courier.
+
+Leave generic families unquoted. `\73 erif` selects Times-Roman. For example, `"serif", Helvetica` selects Helvetica because no built-in family has the literal name `serif`.
 
 Every entry must be valid, even after a match. Galley rejects empty entries and lists with no available family. An unquoted CSS-wide keyword cannot appear in a family list. For example, `font-family: inherit` works alone, but `font-family: inherit, serif` fails. Galley rejects `font-family` on `br` and `wbr`.
 

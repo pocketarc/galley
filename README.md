@@ -32,6 +32,8 @@ List the families in order of preference. Include at least one supported family.
 
 For `font-family: "明朝", serif`, Galley skips the unavailable `明朝` family and uses Times-Roman.
 
+Use `Times\ Roman` for Times-Roman. In `Missing\,Serif, Courier`, the first comma is part of `Missing,Serif`. The fallback font is Courier.
+
 Each block inherits its parent's font unless you set `font-family` on the block. By default, Galley uses the root element's font for page numbers. For layout, the root element's `font-family` takes precedence over the font you pass to `Pdf::html()`. Galley still uses the font you pass to `Pdf::html()` to evaluate media queries and calculate the root element's `font-size`.
 
 Use `h1 { font-weight: bold }` to print level 1 headings in bold. Courier, Times-Roman and Helvetica each have regular and bold faces. Galley calculates line breaks using the glyph widths of the selected face. Nested blocks inherit the font weight unless you set a different weight. Use `font-weight: normal` to return to the regular face.

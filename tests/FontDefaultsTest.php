@@ -32,6 +32,9 @@ final class FontDefaultsTest extends PaginationTestCase
         self::assertCount(1, Pdf::html($html)->papers);
     }
 
+    #[TestWith(['\69 nitial'])]
+    #[TestWith(['\49 nherit'])]
+    #[TestWith(['un\73 et'])]
     #[TestWith(['initial'])]
     #[TestWith(['InHeRiT'])]
     #[TestWith(['UNSET'])]
@@ -47,6 +50,9 @@ final class FontDefaultsTest extends PaginationTestCase
         }
     }
 
+    #[TestWith(['font-family:\49 nitial', Font::HelveticaBoldOblique, 20, 40])]
+    #[TestWith(['font-family:\69 nherit', Font::TimesBoldItalic, 20, 40])]
+    #[TestWith(['font-family:un\73 et', Font::TimesBoldItalic, 20, 40])]
     #[TestWith(['font-family:initial', Font::HelveticaBoldOblique, 20, 40])]
     #[TestWith(['font-weight:initial', Font::TimesItalic, 20, 40])]
     #[TestWith(['font-style:initial', Font::TimesBold, 20, 40])]

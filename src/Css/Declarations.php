@@ -11,6 +11,8 @@ use PocketArc\Galley\WinAnsi;
 
 final class Declarations
 {
+    private const array RESERVED_IDENTIFIERS = ['initial', 'inherit', 'unset', 'revert', 'revert-layer', 'default'];
+
     private const array WHITE_SPACE_COLLAPSE = [
         'collapse', 'discard', 'preserve-breaks', 'preserve', 'preserve-spaces', 'break-spaces',
     ];
@@ -669,11 +671,16 @@ final class Declarations
 
     private static function fontDeclarations(string $name, string $value, array $strings): array
     {
-        if (in_array($value, ['initial', 'inherit', 'unset'], true)) {
+        $keyword = $value;
+        if (($name === 'font' || $name === 'font-family') && str_contains($value, "\x1e")
+            && preg_match('/\A'.Tokenizer::ESCAPABLE_IDENTIFIER.'\z/u', $value)) {
+            $keyword = strtolower(Tokenizer::identifierValue($value, $strings));
+        }
+        if (in_array($keyword, ['initial', 'inherit', 'unset'], true)) {
             // unset is equivalent to inherit only while every supported font
             // longhand inherits by default.
             return array_fill_keys($name === 'font' ? self::FONT_LONGHANDS : [$name],
-                $value === 'unset' ? 'inherit' : $value);
+                $keyword === 'unset' ? 'inherit' : $keyword);
         }
         if ($name === 'font') {
             return self::fontShorthand($value, $strings);
@@ -685,7 +692,7 @@ final class Declarations
 
     private static function fontPart(string $value, int &$offset): ?string
     {
-        if (!preg_match('~\G(?:[a-z][a-z0-9_-]*+|[^\s/\x1f%]++%?)~', $value, $match, 0, $offset)) {
+        if (!preg_match('~(*UTF)\G(?:'.Tokenizer::ESCAPABLE_IDENTIFIER.'|[^\s/\x1f%]++%?)~', $value, $match, 0, $offset)) {
             return null;
         }
         $end = $offset + strlen($match[0]);
@@ -828,9 +835,16 @@ final class Declarations
                 // Quoted generic names such as "serif" are literal family names.
                 $family = strtolower($strings[$token[1]]);
             } else {
+                // Check identifier spelling before decoding escapes. Escaped commas and spaces remain part of
+                // the family name.
                 $words = preg_split('/\s+/', $entry);
-                foreach ($words as $word) {
-                    if (!self::isCustomIdentifier($word)
+                foreach ($words as $index => $token) {
+                    if (!preg_match('/\A'.Tokenizer::ESCAPABLE_IDENTIFIER.'\z/u', $token)) {
+                        return null;
+                    }
+                    $word = strtolower(Tokenizer::identifierValue($token, $strings));
+                    $words[$index] = $word;
+                    if (in_array($word, self::RESERVED_IDENTIFIERS, true)
                         || in_array($word, [
                             'revert-rule', 'caption', 'icon', 'menu', 'message-box', 'small-caption', 'status-bar',
                         ], true)) {
@@ -843,7 +857,7 @@ final class Declarations
                         return null;
                     }
                 }
-                $family = match ($entry) {
+                $family = match ($words[0]) {
                     'monospace' => 'courier',
                     'serif' => 'times',
                     'sans-serif' => 'helvetica',
@@ -869,7 +883,7 @@ final class Declarations
     public static function isCustomIdentifier(string $value): bool
     {
         return preg_match('/\A'.Tokenizer::IDENTIFIER.'\z/u', $value) === 1
-            && !in_array(strtolower($value), ['initial', 'inherit', 'unset', 'revert', 'revert-layer', 'default'], true);
+            && !in_array(strtolower($value), self::RESERVED_IDENTIFIERS, true);
     }
 
     private static function verticalAlign(string $value): LengthCalculation|string|null
