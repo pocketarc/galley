@@ -2,6 +2,9 @@
 <link rel="match" href="media-conditions-ref.html">
 <style>
   @page { margin: 0; }
+  @media tty, tv, projection, handheld, braille, embossed, aural, speech {
+    p { display: none; }
+  }
   @media not print and ((width < 5in) or (orientation: portrait)) {
     @page { size: 6in; margin: 24px; }
     p { color: navy; }
@@ -10,9 +13,11 @@
     p { display: none; }
   }
 </style>
-<style media="print and ((width = 5in) or (height > 3in))">
-  @media not ((orientation: portrait) or (width < 3in)) {
-    p + p { margin-left: 48px; }
+<style media="handheld, print and ((width = 5in) or (height > 3in))">
+  @media not speech {
+    @media not ((orientation: portrait) or (width < 3in)) {
+      p + p { margin-left: 48px; }
+    }
   }
 </style>
 <p>Order 17</p>

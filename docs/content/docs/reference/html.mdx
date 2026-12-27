@@ -2392,6 +2392,10 @@ A missing `@`, a quoted name, a list or a descriptor makes the query false. For 
 
 A query can contain a media type, a condition or both. The types `print` and `all` match. The type `screen` does not. When a query includes both a type and a condition, put the type first and join them with `and`, as in `print and (width >= 5in)`.
 
+A [media type](https://www.w3.org/TR/mediaqueries-5/#media-types) must be an unescaped ASCII identifier. Galley accepts the deprecated types `tty`, `tv`, `projection`, `handheld`, `braille`, `embossed`, `aural` and `speech`. Like unknown media types, they never match on their own. For example, `handheld, print` matches because of `print`, and `not speech` matches because the PDF is a print document.
+
+The [query grammar](https://www.w3.org/TR/mediaqueries-5/#mq-syntax) reserves `only`, `not`, `and`, `or` and `layer`. Galley rejects these as media type names. A bare `unknown` is a valid type that never matches. In parentheses, `(unknown)` tests an unsupported media feature and raises `InvalidArgumentException`.
+
 ### Combining conditions
 
 Use `and` when every condition must match and `or` when any one can match. Each group accepts one of these operators. To use both, put one set of conditions in parentheses. After a media type, always enclose alternatives in parentheses. Leave a space between a keyword and the opening parenthesis that follows it.

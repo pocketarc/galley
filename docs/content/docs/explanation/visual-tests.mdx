@@ -1134,6 +1134,7 @@ sources:
   - proof/wpt/css/mediaqueries/mq-calc-sign-function-004.html
   - proof/wpt/css/mediaqueries/mq-calc-sign-function-005.html
   - proof/wpt/css/mediaqueries/mq-calc-sign-function-006.html
+  - proof/wpt/css/mediaqueries/mq-deprecated-001.html
   - proof/wpt/css/mediaqueries/dynamic-range.html
   - proof/wpt/css/mediaqueries/forced-colors.html
   - proof/wpt/css/mediaqueries/inverted-colors.html
@@ -3026,9 +3027,11 @@ PHPUnit takes `(min-aspect-ratio: calc(59/79))` from [WPT case `mq-calc-008.html
 
 ## How grouping changes a print query
 
-In `media-conditions-print.html`, the first rule uses `not print and ((width < 5in) or (orientation: portrait))`. Proof's sheet is exactly 5 inches wide and landscape. Both alternatives are false. The leading `not` reverses the result of the whole query, so the paragraphs turn navy and the page gets 24-pixel margins. If `not` applied only to `print`, the text would stay black.
+In `media-conditions-print.html`, a rule hides both paragraphs if any of the eight [deprecated media types](/reference/html/#media-queries) match. Both paragraphs stay visible. The next rule uses `not print and ((width < 5in) or (orientation: portrait))`. Proof's sheet is exactly 5 inches wide and landscape. Both alternatives are false. The leading `not` reverses the result of the whole query, so the paragraphs turn navy and the page gets 24-pixel margins. If `not` applied only to `print`, the text would stay black.
 
-A second rule would hide the paragraphs on a shorter sheet or on a sheet at least 5 inches wide with an aspect ratio of 1 or less. Neither condition holds. The last rule moves “Paid” 48 pixels to the right only when the `media` attribute and the nested `@media` rule both match. The reference uses padding to put the text at the same position.
+Another rule would hide the paragraphs on a shorter sheet or on a sheet at least 5 inches wide with an aspect ratio of 1 or less. Neither condition holds. The last rule moves “Paid” 48 pixels to the right. In the `media` attribute, the `print` alternative matches even though `handheld` fails. Both nested queries match, including `not speech`. The reference uses padding to put the text at the same position.
+
+In the [WPT test for deprecated media types](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/mediaqueries/mq-deprecated-001.html), any match would turn a green square red. The reference uses XHTML, so PHPUnit checks the square's fill and dimensions directly in the PDF. It also checks the two query lists that pair `badmedium` with `all` in either order.
 
 The WPT media query suite supplies 18 examples of valid and invalid syntax and 12 checks of [grouped conditions](/reference/html/#combining-conditions). The browser tests use an iframe with a positive width and zero height. Paper must have two positive dimensions, so PHPUnit keeps `(width)` and substitutes `(height = 0)` for `(height)`. The first condition stays true and the second stays false.
 
