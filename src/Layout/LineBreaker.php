@@ -293,8 +293,13 @@ final readonly class LineBreaker
                     $extra = 0;
                     // The hyphen counts toward line width only when the word breaks at that point. An earlier break may still fit.
                     if ($candidate instanceof TextRun) {
-                        $extra = $this->advance('-', $candidate->box ?? $this->base);
-                        if ($used + $extra > $limit) {
+                        $suffix = $candidate->hyphen();
+                        for ($i = 0; $i < strlen($suffix); ++$i) {
+                            $extra += $this->advance($suffix[$i], $candidate->box ?? $this->base);
+                        }
+                        if ($suffix === '') {
+                            $candidate = true;
+                        } elseif ($used + $extra > $limit) {
                             $candidate = null;
                             $extra = 0;
                         }

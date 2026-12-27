@@ -265,7 +265,8 @@ final readonly class Flow implements IteratorAggregate
                     if ($marker === TextRun::SOFT_HYPHEN) {
                         $empty = false;
                         if (!$alignment->anywhere && ($wrapping?->allowsHyphenation() ?? true)) {
-                            yield new TextRun($marker, $transform, $color, $inlineLanguage, $inline, $decoration->active ?? []);
+                            yield new TextRun($marker, $transform, $color, $inlineLanguage,
+                                $inline, $decoration->active ?? [], $wrapping);
                         }
                     } elseif ($marker === self::ZERO_WIDTH_SPACE) {
                         if (!$noWrap) {

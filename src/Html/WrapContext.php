@@ -16,6 +16,7 @@ final readonly class WrapContext
         private bool $keepWords,
         private string $wordBreak,
         private string $hyphens,
+        public string $hyphenCharacter,
     ) {
         $this->depth = ($parent->depth ?? 0) + 1;
         // The legacy value break-word takes precedence over overflow-wrap on this element.
@@ -35,11 +36,13 @@ final readonly class WrapContext
         $keepWords = isset($style['overflow-wrap']) ? $style['overflow-wrap'] === 'normal' : ($parent->keepWords ?? false);
         $wordBreak = $style['word-break'] ?? $parent->wordBreak ?? 'normal';
         $hyphens = $style['hyphens'] ?? $parent->hyphens ?? 'manual';
+        $character = $style['hyphenate-character'] ?? $parent->hyphenCharacter ?? '-';
 
         return $noWrap === ($parent->noWrap ?? false) && $keepWords === ($parent->keepWords ?? false)
             && $wordBreak === ($parent->wordBreak ?? 'normal')
             && $hyphens === ($parent->hyphens ?? 'manual')
-            ? $parent : new self($parent, $noWrap, $keepWords, $wordBreak, $hyphens);
+            && $character === ($parent->hyphenCharacter ?? '-')
+            ? $parent : new self($parent, $noWrap, $keepWords, $wordBreak, $hyphens, $character);
     }
 
     public function allowsHyphenation(): bool

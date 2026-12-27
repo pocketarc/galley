@@ -1116,10 +1116,11 @@ final class TextLayout
                 $hyphen = $result[5] ?? null;
                 $length = strlen($line);
                 $styles = $line === '' && $wraps ? null : $inline->takeStyles($lineStart, $length, !$wraps, $hyphen);
-                if ($hyphen !== null) {
-                    $line .= '-';
+                $suffix = $hyphen?->hyphen() ?? '';
+                if ($suffix !== '') {
+                    $line .= $suffix;
                     if ($source !== null) {
-                        $source .= '-';
+                        $source .= $suffix;
                     }
                 }
                 $offset = $next;
@@ -1153,7 +1154,7 @@ final class TextLayout
                 $lineError = $position < $paper->printableLeftPx
                     ? 'With this value of text-indent, the text extends beyond the printable area.' : null;
                 $row = $this->line($line, $position, $spaceAfter, $error ?? $lineError, $parent,
-                    $constraint, $wordSpacing, $letterSpacing, $source === $line ? null : $source, $styles, $tabs, $hyphen !== null);
+                    $constraint, $wordSpacing, $letterSpacing, $source === $line ? null : $source, $styles, $tabs, strlen($suffix));
                 $inline->placeStrings($row, $lineStart, $lineStart + $length, !$wraps);
                 $row->breaker = $breaker;
                 $row->softWrapAfter = $wraps;
@@ -1195,7 +1196,7 @@ final class TextLayout
         ?string $original = null,
         ?array $styles = null,
         array $tabs = [],
-        bool $hyphenated = false,
+        int $hyphenLength = 0,
     ): Row {
         $top = $this->applyMargins();
         $breaker = $parent->breaker ?? $this->breaker;
@@ -1211,7 +1212,7 @@ final class TextLayout
             $this->paragraph, $spaceAfter, $color, $wordSpacing, $letterSpacing, $original,
             $parent->role ?? TextRole::P, $parent?->bookmark, $parent?->language,
             $font->face, $above, $colors, $languages, $faces, $decorations, $sizes, $rises, $below, $tabs,
-            $this->stringBlocks, structure: $this->structure, hyphenated: $hyphenated);
+            $this->stringBlocks, structure: $this->structure, hyphenLength: $hyphenLength);
 
         $row = new Row($top, $this->cursor, $this->paper, $this->pageName,
             $this->takeBreak(), $this->boxes, $line, $error, $constraint);

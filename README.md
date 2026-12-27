@@ -198,6 +198,8 @@ You can also use a zero-width space (U+200B) to mark an optional line break. In 
 
 Write `book&shy;shop` to allow the word to split across two lines. If the whole word fits, the output is `bookshop`. If only the first part and the hyphen fit, the first line ends with `book-` and the next line starts with `shop`. Use `hyphens: none` to ignore soft hyphens. The default is `hyphens: manual`.
 
+To print `book=` above `shop` when `book&shy;shop` breaks across lines, set `hyphenate-character` to `"="`. Set it to an empty string (`""`) to leave the break unmarked. With `auto`, the ordinary hyphen is used.
+
 Use `word-break: break-all` to fill the remaining space on a line with part of a word, even if the whole word fits on the next line. In a column six Courier characters wide, Galley splits `ID ABCDEF` into `ID ABC` and `DEF`. With `word-break: normal`, Galley puts `ID` on the first line and `ABCDEF` on the second.
 
 By default, Galley splits words that are too wide for one line. To print a code in one piece, set `overflow-wrap: normal` on the block that contains it. Galley rejects the document if the code is too wide for one line. With `overflow-wrap: anywhere` or `overflow-wrap: break-word`, Galley can split the code if necessary.
@@ -675,7 +677,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of the 259 visual comparisons, 112 use unmodified test and reference files from Web Platform Tests (WPT).
+There are 260 visual comparisons. The test and reference files for 112 comparisons are unmodified files from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
@@ -725,6 +727,8 @@ PHPUnit checks 21 more [CSS Text parsing examples](https://github.com/web-platfo
 PHPUnit checks how Galley parses `letter-spacing` and `word-spacing` using 25 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing). Galley accepts eight of the 18 valid examples and rejects all seven invalid examples. Neither property supports percentages or `calc()` yet.
 
 Each of the six WPT parsing examples for `hyphens` has a PHPUnit check. Galley accepts `manual` and `none`. The valid `auto` value is rejected because Galley has no hyphenation dictionaries. Galley rejects the three invalid examples.
+
+The PHPUnit tests cover 12 WPT parsing examples for `hyphenate-character`. Four of the five valid values parse successfully, and all seven invalid values are rejected. The Canadian syllabics example is the one unsupported valid case and appears fourth in the WPT file. The built-in fonts lack a glyph for it.
 
 PHPUnit checks how Galley parses `line-break` in ten [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing). Galley supports `auto` and `anywhere` on blocks. Its parser rejects `loose`, `normal`, `strict` and the values in all five invalid examples. PHPUnit also checks the text and line breaks in nine [WPT wrapping examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/line-break).
 

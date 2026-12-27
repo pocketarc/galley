@@ -25,6 +25,11 @@ final readonly class TextRun
         public Length|int|null $tabSize = null,
     ) {}
 
+    public function hyphen(): string
+    {
+        return $this->wrapping->hyphenCharacter ?? '-';
+    }
+
     public function display(string $before, ?string $language): string
     {
         $language = $this->language->tag ?? $language;
