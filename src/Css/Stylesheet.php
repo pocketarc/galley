@@ -100,7 +100,7 @@ final class Stylesheet
             }
             $strings = [];
             $media = Tokenizer::prepare($style->getAttribute('media') ?? '', $strings);
-            $this->read($style->textContent, MediaMatch::evaluate($media, $defaults, $font), $font);
+            $this->read($style->textContent, MediaMatch::evaluate($media, $defaults, $font, $strings), $font);
         }
         $pseudo = $this->applyRules();
         $this->mayHavePageBorder = $defaults->hasBorder() || array_any($this->pageRules, static fn (array $rules) =>
@@ -1546,7 +1546,7 @@ final class Stylesheet
             if (preg_match('/\A@media(?=\s|\(|\z)/i', $prelude)) {
                 $parents[] = $media;
                 $condition = trim(substr($source, $start, strlen($rule[1])));
-                $query = MediaMatch::evaluate(trim(substr($condition, 6)), $this->defaults, $initialFont);
+                $query = MediaMatch::evaluate(trim(substr($condition, 6)), $this->defaults, $initialFont, $strings);
                 $media = $query->within($media);
                 continue;
             }

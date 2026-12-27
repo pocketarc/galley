@@ -749,7 +749,9 @@ To print a page number only when the renderer supports a centered footer, wrap `
 
 Use `@media print` or `<style media="print">` for print styles. Galley evaluates media queries against the full paper size you pass to `Pdf::html()` before applying any `@page` rules. For example, `@media (400px <= width < 700px)` matches sheets at least 400 pixels wide and less than 700 pixels wide. Use `@media (aspect-ratio > 1)` for sheets wider than they are tall.
 
-Galley accepts unescaped CSS media type identifiers. It treats only `print` and `all` as matching PDF output. In a shared stylesheet, Galley applies `@media handheld, print` because the list includes `print`. `@media handheld` alone has no effect on PDF output, but Galley still validates its conditions and declarations. Galley applies `not` to the entire query. Reserved CSS media type names are rejected.
+Galley accepts CSS escapes in media types. For example, `@media \70 rint` matches `@media print`. The space terminates the escape sequence for `p`.
+
+Only `print` and `all` match PDF output. In a shared stylesheet, Galley applies `@media handheld, print` because the list includes `print`. `@media handheld` alone has no effect on PDF output, but Galley still validates its conditions and declarations. Galley applies `not` to the entire query. Reserved CSS media type names are rejected.
 
 Use `device-width`, `device-height` and `device-aspect-ratio` in older stylesheets with Galley. Galley evaluates these queries against the full sheet size passed to `Pdf::html()`. For new stylesheets, use `width`, `height` and `aspect-ratio`.
 

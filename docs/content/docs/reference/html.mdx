@@ -2418,7 +2418,9 @@ A missing `@`, a quoted name, a list or a descriptor makes the query false. For 
 
 A query can contain a media type, a condition or both. The types `print` and `all` match. The type `screen` does not. When a query includes both a type and a condition, put the type first and join them with `and`, as in `print and (width >= 5in)`.
 
-A [media type](https://www.w3.org/TR/mediaqueries-5/#media-types) must be an unescaped [CSS identifier](#css-rules). Galley accepts the deprecated types `tty`, `tv`, `projection`, `handheld`, `braille`, `embossed`, `aural` and `speech`. Like unknown media types, they never match on their own. For example, `handheld, print` matches because of `print`, and `not speech` matches because the PDF is a print document.
+A [media type](https://www.w3.org/TR/mediaqueries-5/#media-types) must be a [CSS identifier](#css-rules). Galley accepts the deprecated types `tty`, `tv`, `projection`, `handheld`, `braille`, `embossed`, `aural` and `speech`. Like unknown media types, they never match on their own. For example, `handheld, print` matches because of `print`, and `not speech` matches because the PDF is a print document.
+
+Media types, logical operators, feature names and keyword values accept [CSS escapes](#css-rules). For example, `\70 rint \61 nd (\77 idth: 5in)` matches `print and (width: 5in)`. A space after a hexadecimal escape ends the escape. In `print an\64  (width)`, the second space separates `and` from `(`. Write numbers and units without escapes. In `screen\,print`, the comma belongs to a single unknown media type.
 
 The [query grammar](https://www.w3.org/TR/mediaqueries-5/#mq-syntax) reserves `only`, `not`, `and`, `or` and `layer`. Galley rejects these as media type names. A bare `unknown` is a valid type that never matches. In parentheses, `(unknown)` tests an unsupported media feature and raises `InvalidArgumentException`.
 

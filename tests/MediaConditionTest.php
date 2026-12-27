@@ -38,6 +38,20 @@ final class MediaConditionTest extends TestCase
         self::assertCount(1, $pdf->papers);
     }
 
+    public function testEscapedMediaQueriesMatchTheOriginalQueries(): void
+    {
+        foreach (self::upstreamSyntax() as [$query, $valid]) {
+            if (!$valid) {
+                continue;
+            }
+            $escaped = strtr($query, ['orientation' => '\6f rientation', 'width' => '\77 idth',
+                'not' => '\6e ot', 'and' => '\61 nd', 'or' => '\6f r']);
+            $format = '<style>@media %s { p { color:navy } }</style><p>X</p>';
+            self::assertSame(Pdf::html(sprintf($format, $query))->output(),
+                Pdf::html(sprintf($format, $escaped))->output(), $query);
+        }
+    }
+
     public function testUpstreamConditionsOnPaper(): void
     {
         $html = file_get_contents(self::WPT);
@@ -74,11 +88,12 @@ final class MediaConditionTest extends TestCase
         $this->assertMatchesPaper($query, $matches);
     }
 
-    public function testOnlyAnIndependentMatchCanChangeThePageSize(): void
+    #[TestWith(['(width = 5in) or (not (height = 3in))'])]
+    #[TestWith(['(\77 idth = 5in) \6f r (\6e ot (\68 eight = 3in))'])]
+    public function testOnlyAnIndependentMatchCanChangeThePageSize(string $query): void
     {
         $paper = new Paper(480, 288, 48);
         $rule = '@page { size: 4in; margin: 10px }';
-        $query = '(width = 5in) or (not (height = 3in))';
         $expected = new Paper(480, 288, 10);
         $resized = new Paper(384, 384, 10);
         self::assertEquals($expected, Pdf::html('<style>@media '.$query.' {'.$rule.'}</style>X', $paper)->paper);

@@ -94,6 +94,29 @@ final class PrintMediaTest extends TestCase
         yield ['print', true];
         yield ['screen', false];
         yield ['ALL', true];
+        yield ['\70 rint', true];
+        yield ['\000050RINT', true];
+        yield ['\p\r\i\n\t', true];
+        yield ['\41 LL', true];
+        yield ['\6e ot \73 creen', true];
+        yield ['\6f nly print', true];
+        yield ['not \70 rint', false];
+        yield ['\70 rint \61 nd (\77 idth: 5in)', true];
+        yield ['print an\64  (width: 5in)', true];
+        yield ['print \61 nd ((\68 eight: 0) \6f r (width: 5in))', true];
+        yield ['\6e ot (\68 eight: 0)', true];
+        yield ['(orientation: \4c andscape)', true];
+        yield ['(color-gamut: p\33)', false];
+        yield ['(min\2d width: 480px)', true];
+        yield ['(1in < \57 IDTH <= 5in)', true];
+        yield ['(\64 evice-width = 5in)', true];
+        yield ['(width: 0)\6f r (height)', true];
+        yield ['screen\,print', false];
+        yield ['screen\2c print', false];
+        yield ['print\ and', false];
+        yield ['print\(', false];
+        yield ['\31 23', false];
+        yield ['\7d \7b, \70 rint', true];
         yield ['not screen', true];
         yield ['only screen', false];
         foreach (['tty', 'tv', 'projection', 'handheld', 'braille', 'embossed', 'aural', 'speech',
@@ -205,7 +228,10 @@ final class PrintMediaTest extends TestCase
         yield ['<style>@media screen { p > + div { margin: 0 } }</style>'];
         yield ['<style>@media screen { @page { size: 1vw } }</style>'];
         yield ['<style>@media print, (unknown) { }</style>'];
-        foreach (['and', 'or', 'not', 'only', 'layer', 'NOT only', 'only Layer', 'not and and (width)',
+        foreach (['\61 nd', '\6f r', '\6e ot', '\4f nly', 'l\61 yer', 'only \6e ot', 'print an\64 (width)',
+            '(width\3a 480px)', '(width \3e 0)', '(\77 idth: \34 80px)', '(grid:\30)', '(color: 1\65 1)',
+            '(\6f rientation: land\20 scape)', '(width) \61 nd (height) \6f r (color)',
+            'and', 'or', 'not', 'only', 'layer', 'NOT only', 'only Layer', 'not and and (width)',
             "not\u{a0}print", "print\u{2003}and (width)", "r\u{202e}tl",
             '9pin', '-2d', '-', 'pri/**/nt', 'tv screen', 'tv and', 'speech or (width)', 'tty and (width: 1%)',
             'projection and (unknown)', 'unknown and (color: blue)', 'not print and (width) or (height)'] as $query) {
