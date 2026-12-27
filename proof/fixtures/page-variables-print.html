@@ -1,0 +1,20 @@
+<!doctype html>
+<link rel="match" href="page-variables-ref.html">
+<style>
+  :root { --ink: navy; --sheet: 220px; --header: bold 14px/18px "Times Roman" }
+  @page {
+    size: var(--sheet) 96px;
+    margin: 28px 12px 12px;
+    border: 2px solid var(--ink);
+    font: var(--header);
+    @top-left { content: "Orders"; color: var(--ink) }
+    @top-right { --ink: maroon; content: counter(page); color: var(--ink) }
+  }
+  @page :first { --sheet: 240px; --ink: purple }
+  @page :left { --sheet: 200px; --ink: green }
+  p { color: var(--ink) }
+  p + p { break-before: page }
+</style>
+<p>Apples</p>
+<p>Oranges</p>
+<p>Pears</p>
