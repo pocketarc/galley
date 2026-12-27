@@ -435,6 +435,8 @@ Use `overflow: clip` on a block inside `body` to clip parts of letters, decorati
 
 Use `overflow: clip; overflow-clip-margin: content-box 3px` to let ink extend 3 pixels beyond the content edge. The default edge is `padding-box`. You can also use `border-box`. A negative length moves the edge inward, as described in the [CSS Overflow editor's draft](https://drafts.csswg.org/css-overflow-3/#overflow-clip-margin). A child cannot paint past an ancestor's clip.
 
+Set `--axes: clip visible` and `--cut: -0.5em` on a parent. For a block with `overflow: var(--axes); overflow-clip-margin: var(--cut)`, 8 pixels are clipped from the left and right edges when the block's font size is 16 pixels. `em` clip margins use the font size of the block that applies them. Vertical overflow remains visible.
+
 Use `overflow-clip-margin: content-box calc(4px - 0.5em)` to move the clip inside the content edge by 6 pixels when the block font size is 20 pixels. The block's clip can expand or shrink on each page without changing text layout or page breaks.
 
 Use `section { outline: 2px solid navy; outline-offset: 4px }` to frame a section while keeping its text in place. The outline starts 4 pixels outside the border. A negative offset moves the line inward and can cover text. Galley draws a separate outline on each sheet occupied by the section. A block with no height has no outline.
@@ -922,7 +924,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of 599 visual comparisons, 354 are unchanged WPT test/reference pairs.
+Of 600 visual comparisons, 354 use the original test and reference pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

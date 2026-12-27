@@ -18,9 +18,11 @@ final class OverflowClipMarginTest extends PaginationTestCase
 {
     private const string SHEET = '@page {size:160px 120px;margin:10px}';
 
-    #[TestWith(['overflow-clip-margin.html', 29, 23])]
-    #[TestWith(['overflow-clip-margin-computed.html', 25, 25])]
-    public function testUpstreamClipMarginValues(string $file, int $total, int $accepted): void
+    #[TestWith(['overflow-clip-margin.html', 29, 23, false])]
+    #[TestWith(['overflow-clip-margin.html', 29, 23, true])]
+    #[TestWith(['overflow-clip-margin-computed.html', 25, 25, false])]
+    #[TestWith(['overflow-clip-margin-computed.html', 25, 25, true])]
+    public function testUpstreamClipMarginValues(string $file, int $total, int $accepted, bool $variable): void
     {
         $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-overflow/parsing/'.$file);
         self::assertIsString($html);
@@ -30,7 +32,8 @@ final class OverflowClipMarginTest extends PaginationTestCase
         $checked = 0;
         foreach ($cases as $case) {
             [, $kind, $value] = $case;
-            $document = Markup::parse('<p style="overflow-clip-margin:'.$value.'">A</p>');
+            $css = $variable ? '--cut:'.$value.';overflow-clip-margin:var(--cut)' : 'overflow-clip-margin:'.$value;
+            $document = Markup::parse('<p style="'.$css.'">A</p>');
             $p = $document->querySelector('p');
             self::assertNotNull($p);
             $paper = new Paper();
@@ -61,6 +64,82 @@ final class OverflowClipMarginTest extends PaginationTestCase
             ++$checked;
         }
         self::assertSame($accepted, $checked);
+    }
+
+    public function testVariablesClipTheSelectedAxes(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/overflow-variables-print.html');
+        self::assertIsString($html);
+        [$items] = $this->pages($html, '', '');
+        self::assertEquals([
+            new Rectangle('add8e6', 12, 12, 136, 40),
+            new Rectangle('000080', 18, 12, 124, 40),
+            new Rectangle('add8e6', 12, 52, 136, 40),
+            new Rectangle('000080', 12, 58, 136, 28),
+            new Rectangle('add8e6', 12, 92, 136, 40),
+            new Rectangle('000080', 20, 100, 120, 24),
+        ], $items);
+    }
+
+    #[TestWith(['overflow:var(--both)!important;overflow-inline:visible;overflow-y:visible', [10, 10, 150, 30]])]
+    #[TestWith(['overflow-inline:var(--both)!important;overflow:var(--missing,visible)', [10, 0, 150, 120]])]
+    #[TestWith(['overflow:var(--both) visible;overflow-block:var(--both)', [10, 10, 150, 30]])]
+    #[TestWith(['overflow:var(--both);overflow-x:var(--missing)', [0, 10, 160, 30]])]
+    #[TestWith(['overflow:var(--both);overflow-y:var(--missing,visible)', [10, 0, 150, 120]])]
+    #[TestWith(['overflow:var(--bad);overflow:var(--both)', [10, 10, 150, 30]])]
+    public function testVariablesRespectOverflowPriorityAndLogicalAxes(string $properties, array $expected): void
+    {
+        $css = 'p {--both:clip;--bad:hidden;'.$properties.'}';
+        [[$line]] = $this->pages('<p>A</p>', $css, self::SHEET);
+        self::assertEquals(new Clip(...$expected), $line->clip);
+    }
+
+    #[TestWith(['var(--missing)'])]
+    #[TestWith(['var(--cycle)'])]
+    #[TestWith(['initial'])]
+    #[TestWith(['unset'])]
+    public function testMissingVariablesRestoreOverflowDefaults(string $value): void
+    {
+        $css = 'p {--cycle:var(--cycle);overflow:clip;overflow-clip-margin:8px;overflow-clip-margin:'.$value.'}'
+            .'p + p {overflow:'.$value.'}';
+        [[$first, $second]] = $this->pages('<p>A</p><p>B</p>', $css, self::SHEET);
+        self::assertEquals(new Clip(10, 10, 150, 30), $first->clip);
+        self::assertNull($second->clip);
+    }
+
+    public function testClipMarginsUseTheFontSizeOfEachBlock(): void
+    {
+        $css = 'div {--inset:-.5em} p {overflow-inline:var(--mode,clip);overflow-clip-margin:padding-box var(--inset)}'
+            .'p + p {font-size:20px}';
+        [[$first, $second]] = $this->pages('<div><p>A</p><p>B</p></div>', $css, self::SHEET);
+        self::assertEquals(new Clip(18, 0, 142, 120), $first->clip);
+        self::assertEquals(new Clip(20, 0, 140, 120), $second->clip);
+    }
+
+    public function testOverflowVariablesApplyToGeneratedBlocks(): void
+    {
+        $css = 'p {--mode:clip;--gap:-2px} p::before {display:block;content:"A";'
+            .'overflow-block:var(--mode);overflow-clip-margin:var(--gap)}';
+        [[$prefix, $line]] = $this->pages('<p>B</p>', $css, self::SHEET);
+        self::assertSame('A', $prefix->text);
+        self::assertEquals(new Clip(0, 12, 160, 28), $prefix->clip);
+        self::assertNull($line->clip);
+    }
+
+    #[TestWith(['p {--mode:hidden;overflow:var(--mode,clip)}'])]
+    #[TestWith(['p {overflow-x:var(--mode,scroll)}'])]
+    #[TestWith(['p {overflow-block:var(--mode,auto)}'])]
+    #[TestWith(['p {overflow-inline:var(--mode,clip visible)}'])]
+    #[TestWith(['p {--cut:2;overflow-clip-margin:var(--cut)px}'])]
+    #[TestWith(['p {overflow-clip-margin:var(--cut,10%)}'])]
+    #[TestWith(['span {overflow:var(--mode,clip)}'])]
+    #[TestWith(['body {overflow-clip-margin:var(--cut,2px)}'])]
+    #[TestWith(['@page {overflow:var(--mode,clip)}'])]
+    #[TestWith(['@page {@top-left {content:"A";overflow:var(--mode,clip)}}'])]
+    public function testInvalidOverflowValuesStillFailAfterSubstitution(string $css): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>'.$css.'</style><p><span>A</span></p>');
     }
 
     #[TestWith(['content-box', [16, 16, 144, 36]])]

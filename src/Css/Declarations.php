@@ -45,6 +45,7 @@ final class Declarations
     private const array ALIGNMENT_PROPERTIES = ['text-align', 'text-align-all', 'text-align-last', 'text-justify'];
     public const array BACKGROUND_DEFAULTS = ['background-color' => null, 'background-clip' => 'border-box'];
     private const array BACKGROUND_PROPERTIES = ['background', 'background-color', 'background-clip'];
+    private const array OVERFLOW_AXES = ['overflow-x', 'overflow-y', 'overflow-inline', 'overflow-block'];
     private const array VISUAL_BOXES = ['border-box', 'padding-box', 'content-box'];
 
     private const string PAINT_KEYWORD = '~(*UTF)(?:\A|(?<=[\s(),/%*+]))'.Tokenizer::ESCAPABLE_IDENTIFIER
@@ -278,6 +279,7 @@ final class Declarations
                 'string-set', 'bookmark-label', 'bookmark-level', 'bookmark-state',
                 'page', 'break-before', 'break-after', 'break-inside',
                 'page-break-before', 'page-break-after', 'page-break-inside',
+                'overflow', ...self::OVERFLOW_AXES, 'overflow-clip-margin',
                 'text-indent', 'letter-spacing', 'word-spacing', 'text-transform', 'text-underline-offset',
                 'white-space', 'white-space-collapse', 'text-wrap', 'text-wrap-mode', 'tab-size',
                 'overflow-wrap', 'word-wrap', 'word-break', 'line-break', 'hyphens', 'hyphenate-character',
@@ -1137,6 +1139,9 @@ final class Declarations
             };
         }
         if ($name === 'overflow-clip-margin') {
+            if ($value === 'initial' || $value === 'unset') {
+                return [$name => ['padding-box', null]];
+            }
             $parts = Tokenizer::components($value, 2);
             if ($parts === null || $parts === []) {
                 return [];
@@ -1157,6 +1162,10 @@ final class Declarations
 
             return [$name => [$box ?? 'padding-box', $length]];
         }
+        if (($value === 'initial' || $value === 'unset')
+            && ($name === 'overflow' || in_array($name, self::OVERFLOW_AXES, true))) {
+            $value = 'visible';
+        }
         if ($name === 'overflow') {
             if (!preg_match('/\A(clip|visible)(?:\s+(clip|visible))?\z/', $value, $axes)) {
                 return [];
@@ -1164,7 +1173,7 @@ final class Declarations
 
             return ['overflow-x' => $axes[1], 'overflow-y' => $axes[2] ?? $axes[1]];
         }
-        if (in_array($name, ['overflow-x', 'overflow-y', 'overflow-inline', 'overflow-block'], true)) {
+        if (in_array($name, self::OVERFLOW_AXES, true)) {
             $axis = $name === 'overflow-x' || $name === 'overflow-inline' ? 'overflow-x' : 'overflow-y';
 
             return in_array($value, ['clip', 'visible'], true) ? [$axis => $value] : [];
