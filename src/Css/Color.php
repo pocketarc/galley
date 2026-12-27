@@ -15,6 +15,45 @@ final class Color
     public const string BLACK = '000000';
     public const string CURRENT = 'currentcolor';
     public const string TRANSPARENT = 'transparent';
+    public const string LINK_TEXT = '0000ff';
+    public const string MARK = 'ffff00';
+
+    private const array SYSTEM = [
+        'canvas' => 'ffffff', 'canvastext' => self::BLACK,
+        'linktext' => self::LINK_TEXT, 'visitedtext' => '551a8b', 'activetext' => 'cc0000',
+        'buttonface' => 'efefef', 'buttontext' => self::BLACK, 'buttonborder' => '595959',
+        'field' => 'ffffff', 'fieldtext' => self::BLACK, 'graytext' => '555555',
+        'highlight' => 'b3d7ff', 'highlighttext' => self::BLACK,
+        'selecteditem' => 'b3d7ff', 'selecteditemtext' => self::BLACK,
+        'accentcolor' => 'b3d7ff', 'accentcolortext' => self::BLACK,
+        'mark' => self::MARK, 'marktext' => self::BLACK,
+    ];
+
+    private const array SYSTEM_ALIASES = [
+        'activeborder' => 'buttonborder',
+        'activecaption' => 'canvas',
+        'appworkspace' => 'canvas',
+        'background' => 'canvas',
+        'buttonhighlight' => 'buttonface',
+        'buttonshadow' => 'buttonface',
+        'captiontext' => 'canvastext',
+        'inactiveborder' => 'buttonborder',
+        'inactivecaption' => 'canvas',
+        'inactivecaptiontext' => 'graytext',
+        'infobackground' => 'canvas',
+        'infotext' => 'canvastext',
+        'menu' => 'canvas',
+        'menutext' => 'canvastext',
+        'scrollbar' => 'canvas',
+        'threeddarkshadow' => 'buttonborder',
+        'threedface' => 'buttonface',
+        'threedhighlight' => 'buttonborder',
+        'threedlightshadow' => 'buttonborder',
+        'threedshadow' => 'buttonborder',
+        'window' => 'canvas',
+        'windowframe' => 'buttonborder',
+        'windowtext' => 'canvastext',
+    ];
 
     private const array NAMED = [
         'aliceblue' => 'f0f8ff', 'antiquewhite' => 'faebd7', 'aqua' => '00ffff',
@@ -145,7 +184,7 @@ final class Color
             return self::functional('srgb', $function[1]);
         }
         if (!str_starts_with($value, '#')) {
-            return self::NAMED[$value] ?? null;
+            return self::NAMED[$value] ?? self::SYSTEM[self::SYSTEM_ALIASES[$value] ?? $value] ?? null;
         }
 
         if (preg_match('/\A#(?:[0-9a-f]{3}0|[0-9a-f]{6}00)\z/', $value)) {

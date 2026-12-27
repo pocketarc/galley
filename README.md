@@ -447,6 +447,8 @@ Galley supports all 148 [CSS named colors](https://www.w3.org/TR/css-color-4/#na
 
 Galley prints only in the light color scheme. It prints `light-dark(navy, white)` as navy, even when `color-scheme: dark` is set. If a valid `color-scheme` list includes light, Galley uses light directly. Otherwise, Galley falls back to light. Both `light-dark()` arguments must parse as colors that Galley supports.
 
+Galley prints CSS system colors with a fixed light palette on every machine. `Canvas` is white, `CanvasText` is black, and `LinkText` matches the link blue. The `Mark` background and `MarkText` text match `<mark>`'s yellow background and black text.
+
 Both `rgb()` and `rgba()` accept spaces or commas between channels. With spaces, you can mix numbers and percentages, as in `rgb(0 50% 0 / 1)`. With commas, use three numbers or three percentages. In either syntax, omit the alpha channel or set it to `1` or `100%` for full opacity.
 
 For example, `rebeccapurple`, `#639`, `#639f`, `#663399`, `#663399ff`, `rgb(102 51 153)`, `rgb(102, 51, 153)` and `rgba(40%, 20%, 60%, 100%)` all specify the same shade of purple.
@@ -806,12 +808,12 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 363 visual comparisons include 156 unchanged upstream WPT test/reference pairs. Seven more comparisons use unchanged inputs with local references.
+The 387 visual comparisons include 179 unchanged pairs from Web Platform Tests (WPT), including the 23 alias cases.
 
 | WPT group | Tests |
 | --- | ---: |
 | [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) | 45 |
-| CSS Color | 47 |
+| CSS Color | 70 |
 | CSS Conditional Rules | 37 |
 | CSS Values and Units | 1 |
 | CSS Text | 1 |
@@ -849,7 +851,7 @@ PHPUnit also checks 18 examples of valid and invalid media query syntax. In 12 o
 
 PHPUnit checks 123 more examples from the WPT media query suite. They cover color, resolution, page overflow, display updates and input devices. Galley accepts negative resolution limits as valid under [Media Queries Level 4](https://www.w3.org/TR/mediaqueries-4/#mq-range-context). In the WPT version in this repository, those limits are invalid.
 
-Proof checks `rebeccapurple`, all four hex formats, RGB, HSL, HWB and `light-dark()` across the 47 [CSS Color tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color). Most reference colors are six-digit hex values. In three tests, Proof compares HSL colors outside the sRGB gamut with `color(srgb …)` references. In five other tests, it compares HWB colors with hex or RGB references. The two `light-dark()` tests share a green square reference from the local WPT copy. Proof renders all 47 tests on 5-by-4-inch sheets. The instructions and colored square fit on one page for each test.
+The 70 [CSS Color tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) include cases for `rebeccapurple`, all four hex formats, RGB, HSL, HWB, `light-dark()`, and system colors. Most reference colors are six-digit hex values. Three HSL cases outside the sRGB gamut have `color(srgb …)` references. Five HWB cases have hex or RGB references. Both `light-dark()` cases have the same green-square reference from the local WPT copy. Each of the 23 alias cases has a deprecated system color and its replacement. All 70 tests are rendered on 5-by-4-inch sheets. The instructions and colored square fit on one page of each sheet.
 
 The [CSS Text test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align/text-align-006.html) checks that `text-align: start` places "Filler Text" at the left edge of a blue box.
 
