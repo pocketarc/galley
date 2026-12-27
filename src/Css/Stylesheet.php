@@ -74,6 +74,7 @@ final class Stylesheet
     private array $papers = [];
     private SplObjectStorage $styles;
     private SplObjectStorage $generated;
+    private ?SplObjectStorage $discardingSubtrees = null;
     private bool $mayHideElements;
     private bool $hasElementCounters = false;
     private bool $hasListItems = false;
@@ -809,6 +810,12 @@ final class Stylesheet
         }
         foreach ($this->styles as $element) {
             $properties = $this->styles[$element];
+            if ($this->needsPageNumbers && ($properties['white-space-collapse'][1] ?? null) === 'discard') {
+                $this->discardingSubtrees ??= new SplObjectStorage();
+                for ($parent = $element; $parent !== null && !isset($this->discardingSubtrees[$parent]); $parent = $parent->parentElement) {
+                    $this->discardingSubtrees[$parent] = true;
+                }
+            }
             if (isset($properties['bookmark-label'])) {
                 $this->registerTargets($element, $properties['bookmark-label'][1]);
             }
@@ -1392,8 +1399,8 @@ final class Stylesheet
             }
             $properties[$name] = $value;
         }
-        if (isset($this->generated[$element]) && (isset($properties['string-set']) || isset($properties['bookmark-level'])
-            || isset(TextRole::HEADING_LEVELS[$element->localName]))) {
+        if (isset($properties['string-set']) || (isset($this->generated[$element])
+            && (isset($properties['bookmark-level']) || isset(TextRole::HEADING_LEVELS[$element->localName])))) {
             $this->useOriginalText($element, $properties, $this->whiteSpaceCollapse($element, $collapse));
         }
         if ($setsFont) {
@@ -1432,10 +1439,17 @@ final class Stylesheet
     private function useOriginalText(Element $element, array &$properties, string $collapse): void
     {
         // content() and default bookmark labels exclude generated text from pseudo-elements.
+        $generated = isset($this->generated[$element]);
+        $sourceTitle = $collapse === 'discard' || isset($this->discardingSubtrees[$element]);
+        if (!$generated && !$sourceTitle) {
+            return;
+        }
         $text = $title = null;
-        $replace = function (array $parts, bool $named) use ($element, $collapse, &$text, &$title): array {
+        $replace = function (array $parts, bool $named) use ($element, $collapse, $sourceTitle, &$text, &$title): array {
             foreach ($parts as $index => $part) {
-                if ($part === TextSource::Text) {
+                if ($part === TextSource::Text && $named && $sourceTitle) {
+                    $parts[$index] = $title ??= ElementStrings::plainText($element, $this);
+                } elseif ($part === TextSource::Text) {
                     $text ??= ElementStrings::originalText($element, $this, $collapse);
                     $parts[$index] = $named ? ($title ??= MarginContent::normalize($text)) : $text;
                 }
@@ -1443,7 +1457,7 @@ final class Stylesheet
 
             return $parts;
         };
-        if (isset($properties['bookmark-level']) || isset(TextRole::HEADING_LEVELS[$element->localName])) {
+        if ($generated && (isset($properties['bookmark-level']) || isset(TextRole::HEADING_LEVELS[$element->localName]))) {
             $properties['bookmark-label'] = $replace($properties['bookmark-label'] ?? [TextSource::Text], false);
         }
         foreach ($properties['string-set'] ?? [] as $index => [, $parts]) {

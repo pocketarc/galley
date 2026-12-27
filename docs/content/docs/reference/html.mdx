@@ -131,6 +131,7 @@ sources:
   - tests/CssTest.php
   - tests/CssStringSpaceTest.php
   - tests/CssWordBreakTest.php
+  - tests/DiscardSpacesTest.php
   - tests/DisplayTest.php
   - tests/DoubleBorderTest.php
   - tests/DocumentSelectorTest.php
@@ -554,6 +555,8 @@ Set `overflow-wrap` on `html`, `body`, [content blocks](/reference/html/#content
 | `preserve-spaces nowrap` | `preserve-spaces` | `nowrap` |
 | `break-spaces` | `break-spaces` | `wrap` |
 | `break-spaces nowrap` | `break-spaces` | `nowrap` |
+| `discard` | `discard` | `wrap` |
+| `discard nowrap` | `discard` | `nowrap` |
 
 The first four combinations collapse runs of spaces and tabs to one space and drop spaces at the start and end of each line. With `collapse`, a line feed between words becomes a space. With `preserve-breaks`, it ends the line. A visible `<br>` always ends the line.
 
@@ -570,6 +573,16 @@ HTML parsing converts a literal carriage return or a carriage return followed by
 
 The [CSS Text draft](https://www.w3.org/TR/css-text-4/#white-space-phase-2) leaves the treatment of trailing spaces open for this value. Galley treats the resulting spaces as it does with `pre-wrap` when wrapping is enabled and `pre` with `nowrap`.
 
+[`discard`](https://www.w3.org/TR/css-text-4/#valdef-white-space-collapse-discard) removes ordinary spaces, tabs, line feeds, carriage returns and form feeds before Galley changes letter case or measures the text. It keeps [nonbreaking spaces](#nonbreaking-spaces) and explicit `<br>` breaks.
+
+```html
+<p style="white-space: discard">AB 12</p>
+```
+
+The paragraph prints `AB12`. The CSS Text draft leaves open whether a removed space allows a line break. Galley treats the result as one word. To allow a break at a specific position, write `AB<wbr>12` with wrapping enabled. The usual [long word rules](#long-words) apply.
+
+A heading's default [bookmark](#pdf-bookmarks) keeps the printed spacing. [Running titles](#running-headers-and-footers) from `content()` and [cross-references](#cross-references) from `target-text()` use the original text with ordinary whitespace collapsed. For the same heading, the bookmark reads `AB12` and the running title reads `AB 12`.
+
 Both `preserve` and `break-spaces` keep spaces, tabs and line feeds. The difference appears when text can wrap.
 
 - With `pre-wrap`, Galley can wrap after a run of spaces and tabs. Those characters hang past the end of a wrapped line and do not affect its alignment. Before a forced break or the end of a block, they count toward alignment up to the available width.
@@ -578,7 +591,7 @@ Both `preserve` and `break-spaces` keep spaces, tabs and line feeds. The differe
 
 Use [`tab-size`](/reference/html/#tab-stops) to set the distance between stops for preserved tabs.
 
-The `white-space` shorthand accepts `collapse`, `preserve-breaks`, `preserve`, `preserve-spaces` or `break-spaces` alone or combined with `wrap` or `nowrap` in either order. An omitted property gets its initial value. For example, `white-space: wrap` resets line feeds to `collapse`. Use `text-wrap: wrap` or `text-wrap-mode: wrap` to change only wrapping.
+The `white-space` shorthand accepts `collapse`, `discard`, `preserve-breaks`, `preserve`, `preserve-spaces` or `break-spaces` alone or combined with `wrap` or `nowrap` in either order. An omitted property gets its initial value. For example, `white-space: wrap` resets line feeds to `collapse`. Use `text-wrap: wrap` or `text-wrap-mode: wrap` to change only wrapping.
 
 ```html
 <p style="width: 10ch; font-size: 20px">Go to <span style="white-space: nowrap">Gate 12</span></p>

@@ -13,7 +13,11 @@ enum SpaceMode
 
     public static function convert(string $text, string $collapse): string
     {
-        return $collapse === 'preserve-spaces' ? strtr($text, "\t\n", '  ') : $text;
+        return match ($collapse) {
+            'preserve-spaces' => strtr($text, "\t\n", '  '),
+            'discard' => str_replace([' ', "\t", "\n", "\r", "\f"], '', $text),
+            default => $text,
+        };
     }
 
     public static function forText(string $collapse, bool $noWrap): self

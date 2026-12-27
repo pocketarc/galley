@@ -152,7 +152,7 @@ final readonly class Flow implements IteratorAggregate
         $definite = $styles->isBlock($parent) ? $styles->definiteHeight($parent, $font, $parentHeight) : $parentHeight;
         $collapse = $styles->whiteSpaceCollapse($parent, $collapse);
         $content = match ($collapse) {
-            'collapse' => '/\S/',
+            'collapse', 'discard' => '/\S/',
             'preserve-breaks' => '/\S|\n/',
             default => '/./s',
         };

@@ -31,8 +31,8 @@ final readonly class ElementStrings
             $needsText = $needsText || in_array(TextSource::Text, $parts, true);
             $needsInitial = $needsInitial || in_array(TextSource::FirstLetter, $parts, true);
         }
+        $this->text = $needsText ? self::plainText($element, $styles) : '';
         if (!$needsInitial) {
-            $this->text = $needsText ? self::plainText($element, $styles) : '';
             $this->initial = null;
 
             return;
@@ -48,7 +48,6 @@ final readonly class ElementStrings
             }
         }
         self::append($element, $styles, $text, $languages, null, true, $collapse);
-        $this->text = $needsText ? trim(preg_replace('/[ \r\n]+/', ' ', $text)) : '';
         $start = strspn($text, " \r");
         $end = $start + strcspn($text, "\r\n", $start);
         $this->initial = FirstLetter::from(str_replace("\r", ' ', substr($text, 0, $end)), $base, $languages);
@@ -116,7 +115,7 @@ final readonly class ElementStrings
                     $lang = $needsInitial ? $node->getAttribute('lang') : null;
                     self::append($node, $styles, $text, $languages,
                         $lang === null ? $language : new Language($lang), $needsInitial,
-                        $styles->whiteSpaceCollapse($node, $collapse), $original);
+                        $needsInitial || $original ? $styles->whiteSpaceCollapse($node, $collapse) : 'collapse', $original);
                     if ($block) {
                         $text .= "\r";
                     }
