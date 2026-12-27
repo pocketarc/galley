@@ -46,9 +46,16 @@ enum CounterStyle: string
 
     public static function resolve(string $name, array $styles, array $strings = []): self|CounterSymbols|null
     {
+        if (str_contains($name, '(')) {
+            return CounterSymbols::parse($name, $strings);
+        }
+        $name = Declarations::customIdentifier($name, $strings);
+        if ($name === null) {
+            return null;
+        }
         $named = $styles[self::key($name)] ?? null;
 
-        return $named?->withFallbacks($styles) ?? self::parse($name) ?? CounterSymbols::parse($name, $strings);
+        return $named?->withFallbacks($styles) ?? self::parse($name);
     }
 
     public static function parse(string $name): ?self

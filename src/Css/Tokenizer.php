@@ -22,7 +22,6 @@ final class Tokenizer
     // With `(*UTF)`, UTF-8 identifiers are accepted while whitespace and digits remain ASCII. PHP's `r`
     // modifier blocks case-insensitive matches across the ASCII boundary, so `ſ` cannot match `s` in keyword
     // patterns.
-    public const string IDENTIFIER_TOKEN = '/(*UTF)('.self::IDENTIFIER.')\s*+/A';
     public const string ESCAPABLE_IDENTIFIER_TOKEN = '/(*UTF)('.self::ESCAPABLE_IDENTIFIER.')\s*+/A';
 
     private const string STRING_ERROR = 'The CSS string contains a character outside Galley\'s supported text range.';

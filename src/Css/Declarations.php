@@ -40,7 +40,7 @@ final class Declarations
 
     private const string REVERSED_COUNTER = '/(*UTF)reversed\(\s*('.Tokenizer::ESCAPABLE_IDENTIFIER.')\s*\)\s*/Air';
     private const string DESCRIPTOR_PART = '/(*UTF)\A(?:\x1f\d++\x1f|[+-]?\d++(?=\s|[+\x1f]|-\d)|'
-        .Tokenizer::IDENTIFIER.'(?=\s|\+))/';
+        .Tokenizer::ESCAPABLE_IDENTIFIER.'(?=\s|\+))/';
 
     private const array PAPER_SIZES = [
         'letter' => ['8.5in', '11in'],
@@ -151,7 +151,7 @@ final class Declarations
             } elseif (self::isFont($name)) {
                 $properties = self::fontDeclarations($name, $value, $strings);
             } elseif (!$page && $name === 'page') {
-                $pageName = self::pageName($value, $strings);
+                $pageName = self::customIdentifier($value, $strings);
                 $properties = $pageName === null ? [] : [$name => strtolower($pageName) === 'auto' ? null : $pageName];
             } elseif (!$page && $name === 'string-set') {
                 $assignments = GeneratedText::assignments($value, $strings, $styles);
@@ -429,15 +429,21 @@ final class Declarations
         return ['size' => [$sizes[0], $sizes[1] ?? $sizes[0]]];
     }
 
-    public static function counterStyle(string $name, string $css, array $strings): CounterSymbols|CounterExtension
+    public static function counterStyleName(string $token, array $strings, bool $definition = false): string
     {
-        $error = 'Galley does not support this @counter-style rule.';
-        if (!self::isCounterName($name) || in_array(strtolower($name), [
+        $name = self::customIdentifier($token, $strings);
+        if ($name === null || strtolower($name) === 'none' || ($definition && in_array(strtolower($name), [
             'decimal', 'disc', 'circle', 'square', 'disclosure-open', 'disclosure-closed',
-        ], true)) {
-            throw new InvalidArgumentException($error);
+        ], true))) {
+            throw new InvalidArgumentException('Galley does not support this @counter-style rule.');
         }
 
+        return CounterStyle::key($name);
+    }
+
+    public static function counterStyle(string $css, array $strings): CounterSymbols|CounterExtension
+    {
+        $error = 'Galley does not support this @counter-style rule.';
         $system = 'symbolic';
         $first = 1;
         $symbols = [];
@@ -454,10 +460,7 @@ final class Declarations
             }
             if ($descriptor === 'system') {
                 if (preg_match('/\Aextends\s+(\S+)\z/i', $value, $match)) {
-                    if (!self::isCounterName($match[1])) {
-                        throw new InvalidArgumentException($error);
-                    }
-                    $base = CounterStyle::key($match[1]);
+                    $base = self::counterStyleName($match[1], $strings);
                     continue;
                 }
                 $base = null;
@@ -486,10 +489,7 @@ final class Declarations
             } elseif ($descriptor === 'range') {
                 $ranges = self::counterRanges($value) ?? throw new InvalidArgumentException($error);
             } elseif ($descriptor === 'fallback') {
-                if (!self::isCounterName($value)) {
-                    throw new InvalidArgumentException($error);
-                }
-                $fallback = CounterStyle::key($value);
+                $fallback = self::counterStyleName($value, $strings);
             } elseif ($descriptor === 'pad') {
                 $pad = self::weightedSymbol($value, $strings) ?? throw new InvalidArgumentException($error);
             } elseif ($descriptor === 'negative') {
@@ -569,7 +569,7 @@ final class Declarations
             return null;
         }
         [$weight, $symbol] = $parts;
-        if (self::isCustomIdentifier($weight) || $weight[0] === "\x1f") {
+        if (self::customIdentifier($weight, $strings) !== null || $weight[0] === "\x1f") {
             [$weight, $symbol] = [$symbol, $weight];
         }
         $width = self::integerValue($weight, 0);
@@ -881,7 +881,7 @@ final class Declarations
         return $font;
     }
 
-    public static function pageName(string $token, array $strings): ?string
+    public static function customIdentifier(string $token, array $strings): ?string
     {
         if (!preg_match('/\A'.Tokenizer::ESCAPABLE_IDENTIFIER.'\z/u', $token)) {
             return null;
@@ -896,11 +896,6 @@ final class Declarations
         $keyword = strtolower($name);
 
         return $keyword === 'none' || in_array($keyword, self::RESERVED_IDENTIFIERS, true);
-    }
-
-    public static function isCounterName(string $value): bool
-    {
-        return preg_match('/\A'.Tokenizer::IDENTIFIER.'\z/u', $value) === 1 && !self::isReservedName($value);
     }
 
     public static function isCustomIdentifier(string $value): bool

@@ -40,6 +40,42 @@ final class NamedCounterStyleTest extends TestCase
         }
     }
 
+    #[TestWith(['\53 ide', 'Side'])]
+    #[TestWith(['Side', 'S\69 de'])]
+    #[TestWith(['\31 2', '\0000312'])]
+    #[TestWith(['\30', '\000030'])]
+    #[TestWith(['\7ae0', '章'])]
+    #[TestWith(['\55 PPER-ROMAN', 'upper-roman'])]
+    #[TestWith(['\63 jk-ideographic', 'trad-chinese'])]
+    #[TestWith(['A\,B', 'A\2c B'])]
+    #[TestWith(['A\;B\}', 'A\3b B\7d'])]
+    #[TestWith(['A\ B', 'A\20 B'])]
+    public function testEscapedStyleNamesMatchTheirReferences(string $name, string $reference): void
+    {
+        $this->checkName($name, $reference);
+    }
+
+    public function testEscapedPunctuationStaysInsideTheStyleName(): void
+    {
+        $css = '@counter-style symbols\(X\) {symbols:Letter}'
+            .'@page {@top-left {content:counter(page, symbols\28 X\29 ) " " counter(page, symbols("B"))}}';
+        self::assertSame(['Letter B'], $this->labels($css));
+    }
+
+    #[TestWith(['symbols:\!', 'symbols:"!"'])]
+    #[TestWith(['symbols:\E9', 'symbols:"é"'])]
+    #[TestWith(['system:numeric;symbols:\30  \31', 'system:numeric;symbols:"0" "1"'])]
+    #[TestWith(['system:additive;additive-symbols:\, 1', 'system:additive;additive-symbols:1 ","'])]
+    #[TestWith(['system:additive;additive-symbols:1 \;', 'system:additive;additive-symbols:1 ";"'])]
+    #[TestWith(['system:extends decimal;pad:\30  3', 'system:extends decimal;pad:3 "0"'])]
+    #[TestWith(['system:extends decimal;pad:3 \30', 'system:extends decimal;pad:3 "0"'])]
+    #[TestWith(['system:extends decimal;negative:\( \)', 'system:extends decimal;negative:"(" ")"'])]
+    public function testEscapedSymbolsMatchQuotedSymbols(string $escaped, string $quoted): void
+    {
+        $css = '@page {counter-set:a -1; @top-left {content:counter(page, A) "/" counter(a, A)}} @counter-style A {';
+        self::assertSame($this->labels($css.$quoted.'}'), $this->labels($css.$escaped.'}'));
+    }
+
     public function testUpstreamRuleNamesAndReferencesUseTheSameCaseRules(): void
     {
         $file = file_get_contents(self::WPT.'counter-style-at-rule/name-case-folding.html');
@@ -69,6 +105,19 @@ final class NamedCounterStyleTest extends TestCase
         self::assertStringContainsString("\xe9", $expected[0]);
     }
 
+    #[TestWith(['@counter-style \64 ecimal {symbols:A}'])]
+    #[TestWith(['@counter-style \44 isc {symbols:A}'])]
+    #[TestWith(['@counter-style \6e one {symbols:A}'])]
+    #[TestWith(['@counter-style \69 nitial {symbols:A}'])]
+    #[TestWith(['@counter-style A {system:extends \69 nherit}'])]
+    #[TestWith(['@counter-style A {fallback:\6e one;symbols:X}'])]
+    #[TestWith(['@counter-style A {symbols:\69 nitial}'])]
+    #[TestWith(['@counter-style A {symbols:\7ae0}'])]
+    #[TestWith(['@counter-style A {symbols:X;pad:2 \7ae0}'])]
+    #[TestWith(['@counter-style A {symbols:X;prefix:\0}'])]
+    #[TestWith(['@counter-style A {symbols:X;negative:\1f}'])]
+    #[TestWith(['@counter-style \53 ide {symbols:X} @page {@top-left {content:counter(page,side)}}'])]
+    #[TestWith(['@page {@top-left {content:counter(page,symbols\(cyclic\))}}'])]
     #[TestWith(['@counter-style 章 { symbols:東京 }'])]
     #[TestWith(['@counter-style 章 { system:extends decimal; prefix:字 }'])]
     #[TestWith(['@counter-style É { symbols:A } @page { @top-left { content:counter(page, é) } }'])]

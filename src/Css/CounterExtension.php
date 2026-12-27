@@ -29,12 +29,14 @@ final readonly class CounterExtension
             }
 
             // CSS breaks an extends cycle by resetting the direct base to decimal only for styles in the cycle.
-            $cycle = isset($chain[$name]);
+            $cycle = $chain[$name] ?? null;
             $base = $cycle ? CounterSymbols::predefined('decimal') : ($styles[$name] ?? CounterSymbols::predefined($name));
             foreach (array_reverse($chain, true) as $key => $extension) {
                 $styles[$key] = $base->extend($extension);
-                if ($key === $name) {
-                    $cycle = false;
+                // PHP coerces numeric names to integer array keys, so cycle detection must compare the rules
+                // themselves.
+                if ($extension === $cycle) {
+                    $cycle = null;
                 }
                 if (!$cycle) {
                     $base = $styles[$key];

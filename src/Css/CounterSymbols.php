@@ -61,9 +61,12 @@ final readonly class CounterSymbols
         while ($offset < strlen($value)) {
             if (preg_match('/\x1f(\d+)\x1f\s*/A', $value, $token, 0, $offset) && isset($strings[$token[1]])) {
                 $symbols[] = $strings[$token[1]];
-            } elseif ($identifiers && preg_match(Tokenizer::IDENTIFIER_TOKEN, $value, $token, 0, $offset)
-                && Declarations::isCustomIdentifier($token[1]) && preg_match(WinAnsi::UNSUPPORTED_TEXT, $token[1]) === 0) {
-                $symbols[] = $token[1];
+            } elseif ($identifiers && preg_match(Tokenizer::ESCAPABLE_IDENTIFIER_TOKEN, $value, $token, 0, $offset)) {
+                $symbol = Declarations::customIdentifier($token[1], $strings);
+                if ($symbol === null || preg_match(WinAnsi::UNSUPPORTED_TEXT, $symbol) !== 0) {
+                    return null;
+                }
+                $symbols[] = $symbol;
             } else {
                 return null;
             }

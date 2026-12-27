@@ -3523,7 +3523,7 @@ The left headers read `Front`, `Back`, `Front` and `Back` on sheets 1 through 4.
 
 The integer in `system: fixed`, both ends of a `range`, the width in `pad` and each weight in `additive-symbols` accept [integer calculations](#integer-calculations). A calculated padding width or weight below zero becomes zero. Galley checks the order of the range bounds and weights after rounding. For example, `additive-symbols: calc(2.4) A, calc(1.5) B` is invalid because both weights round to 2.
 
-Use a quoted string or an identifier for each symbol. Unlike the counter style name, each symbol must fit the [printable range](#text). For example, `@counter-style 章 { system: cyclic; symbols: é }` prints `é` for each positive value. The following style prints `001` for 1 and `(2)` for −2.
+Use a quoted string or an identifier for each symbol. For example, `pad: 3 \30` and `pad: 3 "0"` both supply a leading zero for each missing digit. Unlike the counter style name, each symbol must fit the [printable range](#text). For example, `@counter-style 章 { system: cyclic; symbols: é }` prints `é` for each positive value. The following style prints `001` for 1 and `(2)` for −2.
 
 ```css
 @counter-style Folio {
@@ -3536,9 +3536,9 @@ Use a quoted string or an identifier for each symbol. Unlike the counter style n
 
 Both parentheses count toward the minimum length. With `pad: 4 "0"`, the same numbers print as `0001` and `(02)`. Galley counts grapheme clusters before it collapses whitespace. A padding symbol with two characters adds both characters for each missing position. Longer numbers keep all their digits. If the style cannot represent the value or the result exceeds 60 Unicode code points including padding and signs, Galley tries the [fallback style](#counter-ranges-and-fallbacks).
 
-With repeated descriptors, the last value wins. With repeated definitions of the same name, the last matching rule replaces the whole definition. Galley rejects `!important`, images, escaped identifiers, other descriptors and other systems.
+With repeated descriptors, the last value wins. With repeated definitions of the same name, the last matching rule replaces the whole definition. Galley rejects `!important`, images, other descriptors and other systems.
 
-Custom style names use unescaped [CSS identifiers](#css-rules) and keep their case. The same [reserved words](#custom-page-counters) apply. For example, `Side` and `side` are different styles. The [predefined names](https://www.w3.org/TR/css-counter-styles-3/#predefined-counters) ignore case. You can redefine a predefined name except `decimal`, `disc`, `square`, `circle`, `disclosure-open` and `disclosure-closed`. A name outside the [built-in table](#counter-styles) needs a matching definition.
+Custom style names use [CSS identifiers](#css-rules) and keep their case. The same escapes work in `@counter-style`, `system: extends`, `fallback`, list markers and counter functions. For example, `counter(page, \53 ide)` selects `Side`. The same [reserved words](#custom-page-counters) apply. For example, `Side` and `side` are different styles. The [predefined names](https://www.w3.org/TR/css-counter-styles-3/#predefined-counters) ignore case. You can redefine a predefined name except `decimal`, `disc`, `square`, `circle`, `disclosure-open` and `disclosure-closed`. A name outside the [built-in table](#counter-styles) needs a matching definition.
 
 ### Extending a counter style
 

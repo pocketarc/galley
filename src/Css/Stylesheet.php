@@ -1563,8 +1563,8 @@ final class Stylesheet
 
             $body = substr($source, $start + strlen($rule[0]), strlen($block[1]));
             if (preg_match('/\A@counter-style\s+(\S+)\z/i', $prelude, $parts)) {
-                $name = CounterStyle::key($parts[1]);
-                $style = Declarations::counterStyle($name, $body, $strings);
+                $name = Declarations::counterStyleName($parts[1], $strings, definition: true);
+                $style = Declarations::counterStyle($body, $strings);
                 if ($media === MediaMatch::None) {
                     $this->inactiveStyles[$name] = $style;
                 } else {
@@ -1700,7 +1700,7 @@ final class Stylesheet
                 throw Selector::unsupported($selector, $strings);
             }
 
-            $name = $parts[1] === '' ? '' : Declarations::pageName($parts[1], $strings);
+            $name = $parts[1] === '' ? '' : Declarations::customIdentifier($parts[1], $strings);
             if ($name === null) {
                 throw Selector::unsupported($selector, $strings);
             }
