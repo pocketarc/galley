@@ -1417,12 +1417,16 @@ final class TextLayout
         $top = $this->applyMargins();
         $breaker = $parent->breaker ?? $this->breaker;
         $base = $breaker->base;
-        [$color, $colors, $languages, $font, $faces, $decorations, $sizes, $rises, $above, $below] = $styles
-            ?? [$parent->color ?? Color::BLACK, [], [], $base, [], [], [], [], $base->above, $base->below];
+        [$color, $colors, $languages, $font, $faces, $decorations, $sizes, $boxes, $struts] = $styles
+            ?? [$parent->color ?? Color::BLACK, [], [], $base, [], [], [], [], []];
+        $metrics = new LineMetrics($base);
         foreach ($this->pendingMarkers as [, $markerBreaker]) {
-            $above = max($above, $markerBreaker->base->above);
-            $below = max($below, $markerBreaker->base->below);
+            $metrics->include($markerBreaker->base);
         }
+        foreach ($struts as $strut) {
+            $metrics->include($strut);
+        }
+        [$above, $below, $rises, $decorations] = $metrics->place($boxes, $decorations);
         $this->cursor += $above + $below;
         $changes = self::spacingChanges($font->sizePx, $sizes, $deltas);
         if ($changes !== [] && $tabs !== []) {

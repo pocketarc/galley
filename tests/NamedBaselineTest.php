@@ -24,9 +24,9 @@ final class NamedBaselineTest extends PaginationTestCase
     #[TestWith(['alignment-baseline', 'valid', 9, 9])]
     #[TestWith(['alignment-baseline', 'invalid', 6, 0])]
     #[TestWith(['alignment-baseline', 'computed', 9, 9])]
-    #[TestWith(['baseline-shift', 'valid', 9, 6])]
+    #[TestWith(['baseline-shift', 'valid', 9, 9])]
     #[TestWith(['baseline-shift', 'invalid', 5, 0])]
-    #[TestWith(['baseline-shift', 'computed', 8, 5])]
+    #[TestWith(['baseline-shift', 'computed', 8, 8])]
     public function testUpstreamBaselineLonghands(string $name, string $kind, int $count, int $supported): void
     {
         $base = __DIR__.'/../proof/wpt/css/css-inline/parsing/';
@@ -47,7 +47,9 @@ final class NamedBaselineTest extends PaginationTestCase
                 'calc(2em + 3ex)' => 134,
                 'sub' => -4,
                 'super' => 7,
-                'top', 'center', 'bottom' => null,
+                'top' => -17,
+                'center' => -5,
+                'bottom' => 8,
                 default => self::fail($value),
             };
             try {

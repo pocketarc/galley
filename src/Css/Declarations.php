@@ -916,7 +916,7 @@ final class Declarations
     private static function baselineShift(string $value): LengthCalculation|string|null
     {
         return match ($value) {
-            'sub', 'super' => $value,
+            'sub', 'super', 'top', 'center', 'bottom' => $value,
             default => LengthComparison::parse($value, viewport: true),
         };
     }

@@ -22,6 +22,7 @@ final readonly class InlineBox
         public int $rise = 0,
         private string $alignment = 'baseline',
         private string|int $shift = 0,
+        public ?AlignedSubtree $subtree = null,
     ) {
         $normalHeight = Length::normalLineHeight($sizePx);
         $normalBaseline = intdiv(7 * $sizePx + 4, 8);
@@ -43,6 +44,10 @@ final readonly class InlineBox
         if ($shift === 'inherit') {
             $shift = $parent->shift ?? 0;
         }
+        if ($shift === 'top' || $shift === 'center' || $shift === 'bottom') {
+            return new self($font->face, $font->sizePx, $font->lineHeightPx, alignment: $alignment,
+                shift: $shift, subtree: new AlignedSubtree($shift, $parent));
+        }
         $offset = is_int($shift) ? $shift : match ($shift) {
             'super' => intdiv($parentFont->sizePx + 1, 3),
             'sub' => -intdiv($parentFont->sizePx + 2, 5),
@@ -54,7 +59,8 @@ final readonly class InlineBox
             $rise += intdiv($difference + ($difference < 0 ? -1000 : 1000), 2000);
         }
 
-        return new self($font->face, $font->sizePx, $font->lineHeightPx, $parent, $rise, $alignment, $shift);
+        return new self($font->face, $font->sizePx, $font->lineHeightPx, $parent, $rise, $alignment, $shift,
+            $parent?->subtree);
     }
 
     private static function metric(ComputedFont $font, string $alignment): int

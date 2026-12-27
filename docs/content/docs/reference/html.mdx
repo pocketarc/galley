@@ -81,10 +81,12 @@ sources:
   - src/Html/WrapContext.php
   - src/Html/WrapMode.php
   - src/Layout/InlineBox.php
+  - src/Layout/AlignedSubtree.php
   - src/Layout/InlinePaint.php
   - src/Layout/InlineText.php
   - src/Layout/Leader.php
   - src/Layout/LineBreaker.php
+  - src/Layout/LineMetrics.php
   - src/Layout/MarginDimension.php
   - src/Layout/MarginLayout.php
   - src/Layout/RunningStrings.php
@@ -176,6 +178,7 @@ sources:
   - tests/InlineBackgroundTest.php
   - tests/InlineBaselineTest.php
   - tests/NamedBaselineTest.php
+  - tests/LineAlignmentTest.php
   - tests/InlineColorTest.php
   - tests/InlineDirectionTest.php
   - tests/InlineFontSizeTest.php
@@ -2194,7 +2197,7 @@ Here the line with the price takes 36 pixels. A line with only ordinary text tak
 
 ### Inline vertical alignment
 
-`vertical-align` aligns a baseline of the inline text with the corresponding baseline of its parent. It can then shift the text up or down. Both steps leave the font size unchanged and can increase the height of the line enough to move text to the next sheet.
+`vertical-align` positions inline text relative to its parent or to the whole line. The font size stays the same. The line can grow tall enough to move text to the next sheet.
 
 | Value | Position |
 | --- | --- |
@@ -2205,6 +2208,7 @@ Here the line with the price takes 36 pixels. A line with only ordinary text tak
 | `ideographic` | Align the lower edges of the two inline backgrounds. |
 | `mathematical` | Align the centers of the minus signs in the two fonts. |
 | `hanging` | Align points 60% of each font size above the alphabetic baseline. |
+| `top`, `center`, `bottom` | Align the top, center or bottom of the span and its contents with the same point on the line. |
 | `super` | Up by one third of the parent's font size, rounded to the nearest pixel. |
 | `sub` | Down by one fifth of the parent's font size, rounded to the nearest pixel. |
 | Signed length | Up for positive values and down for negative values. Zero leaves the baseline unchanged. |
@@ -2219,7 +2223,7 @@ The [`vertical-align` shorthand](https://drafts.csswg.org/css-inline-3/#propdef-
 | --- | --- | --- |
 | `baseline-source` | `auto`, `first`, `last`. The shorthand accepts only `first` and `last`. Each inline fragment has one baseline of each type, so all three choices give the same position. | `auto` |
 | `alignment-baseline` | `baseline`, `alphabetic`, `middle`, `text-top`, `text-bottom`, `central`, `ideographic`, `mathematical`, `hanging` | `baseline` |
-| `baseline-shift` | `sub`, `super`, a length, a percentage or a calculation | `0` |
+| `baseline-shift` | `top`, `center`, `bottom`, `sub`, `super`, a length, a percentage or a calculation | `0` |
 
 The text box extends three quarters of the font size above the alphabetic baseline and one quarter below it. Galley uses those edges to [supply the missing ideographic metrics](https://www.w3.org/TR/css-inline-3/#baseline-synthesis-fonts) in the built-in fonts. It uses the [Adobe font metrics](https://github.com/tecnickcom/tc-font-core14-afms) for the x-height and the bounds of the minus sign. Galley rounds the difference between the two baseline positions to the nearest pixel, with ties away from zero.
 
@@ -2234,7 +2238,21 @@ Both digits use a [smaller font](/reference/html/#font-size-keywords) of 25 pixe
 
 Nested shifts add up. A child with `vertical-align: baseline` stays level with its parent, even if the parent is a superscript. The property does not inherit by default. Both `initial` and `unset` select `baseline`. With `inherit`, the child applies the parent's computed shift again. It uses the same pixel distance for a length, percentage or calculation and recalculates `sub` or `super` from its parent's font size. An inherited `alignment-baseline` uses the child’s font and its parent’s font. You can inherit either longhand separately.
 
-Galley rejects the line-relative shifts `top`, `center` and `bottom` on inline text. In [page margin boxes](/reference/html/#margin-boxes), `vertical-align` accepts `top`, `middle` and `bottom` to position the whole label.
+#### Aligning a span within a line
+
+`top`, `center` and `bottom` use the [bounds of the whole line](https://www.w3.org/TR/css-inline-3/). These values take precedence over `alignment-baseline`. Galley measures the span on each line after wrapping. Children move with the span unless they have their own line-relative shift. A raised child can extend the top of the span even when it contains no text.
+
+```html
+<p style="font: 32px/40px Courier">
+  A<span style="font: 16px/20px Courier; vertical-align: top">B</span>C
+</p>
+```
+
+Here the paragraph baseline is 28 pixels from the top of the line. The smaller span's baseline sits 14 pixels from its own top. Aligning the tops raises `B` by 14 pixels. Changing `top` to `center` raises it by 4 pixels. Changing it to `bottom` lowers it by 6 pixels. Centering can move the text by half a pixel.
+
+The line is just tall enough to contain the text, its [list marker](#list-markers) and any aligned spans. When a span makes the line taller, [CSS leaves the baseline position open](https://www.w3.org/TR/CSS22/visudet.html#line-height). Galley adds the extra space below the other text for `top` and above it for `bottom`. For `center`, or when equally tall spans use different alignments, Galley splits the space evenly and puts any odd pixel below.
+
+In [page margin boxes](/reference/html/#margin-boxes), `vertical-align` accepts `top`, `middle` and `bottom` to position the whole label.
 
 ## Block font size and line height
 
