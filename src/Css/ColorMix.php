@@ -81,7 +81,7 @@ final class ColorMix
         return true;
     }
 
-    public function result(): ?ColorCoordinates
+    public function result(bool $partial): ?ColorCoordinates
     {
         $hundred = new LengthScale(100);
         $comparison = $this->sum->compare($hundred);
@@ -112,7 +112,7 @@ final class ColorMix
             if ($next === null) {
                 return null;
             }
-            $result = $result === null ? $next : $this->pair($space, $result, $next, $total, $weight);
+            $result = $result === null ? $next : $this->pair($space, $result, $next, $total, $weight, $partial);
             if ($result === null) {
                 return null;
             }
@@ -122,10 +122,16 @@ final class ColorMix
             return null;
         }
         if ($total == 0) {
-            return ColorCoordinates::from($space, $result->values, 0);
+            return $result->withAlpha(0);
         }
-        if ($comparison < 0 && $this->omitted === 0 && $result->alpha === 255) {
-            return null;
+        if ($result->alpha !== null && $result->alpha > 0) {
+            $scale = $comparison < 0 && $this->omitted === 0;
+            if (!$partial && ($scale || $result->alpha < 255)) {
+                return null;
+            }
+            if ($scale) {
+                return $result->withAlpha($result->alpha * ($total / 100));
+            }
         }
 
         return $result;
@@ -137,16 +143,8 @@ final class ColorMix
         ColorCoordinates $b,
         float $left,
         float $right,
+        bool $partial,
     ): ?ColorCoordinates {
-        // With an explicit zero, the color has zero opacity. Before interpolation, replace a missing alpha
-        // with the other color's alpha.
-        $fromAlpha = $a->alpha ?? $b->alpha;
-        $toAlpha = $b->alpha ?? $a->alpha;
-        if ($fromAlpha !== $toAlpha && $left > 0 && $right > 0) {
-            return null;
-        }
-        $alpha = $right == 0 ? $fromAlpha : $toAlpha;
-
         // A missing component can come from a color with zero weight.
         if ($right == 0 && $left > 0) {
             return $a->fillFrom($b);
@@ -154,18 +152,40 @@ final class ColorMix
         if ($left == 0 && $right > 0) {
             return $b->fillFrom($a);
         }
-        if ($this->hue !== 'longer' && $a->values === $b->values && $a->rgb == $b->rgb && $alpha === $a->alpha) {
+        if ($this->hue !== 'longer' && $a->values === $b->values && $a->rgb == $b->rgb
+            && $a->alpha === $b->alpha && $a->alpha !== 0.0) {
             return $a;
         }
 
         $total = $left + $right;
         $start = $total == 0 ? 0.5 : $left / $total;
         $end = $total == 0 ? 0.5 : $right / $total;
+        // Premultiply each channel by opacity to keep transparent colors from darkening the mix. Interpolate
+        // hue with the original percentages because hue is angular.
+        $hueProgress = $end;
+        $fromAlpha = $a->alpha ?? $b->alpha;
+        $toAlpha = $b->alpha ?? $a->alpha;
+        $alpha = $fromAlpha;
+        if ($fromAlpha !== $toAlpha) {
+            if (!$partial && $total > 0) {
+                return null;
+            }
+            $start *= $fromAlpha;
+            $end *= $toAlpha;
+            $alpha = $start + $end;
+            if ($alpha > 0) {
+                $start /= $alpha;
+                $end /= $alpha;
+            }
+        }
+
         $values = [];
         foreach ($a->values as $index => $from) {
             $to = $b->values[$index];
             if ($index === 2 && $this->hue !== null) {
-                $values[] = $this->interpolateHue($from, $to, $end);
+                $values[] = $this->interpolateHue($from, $to, $hueProgress);
+            } elseif ($alpha === 0.0 && ($from !== null || $to !== null)) {
+                $values[] = 0;
             } elseif ($from === null || $to === null || $from === $to) {
                 $values[] = $from ?? $to;
             } else {

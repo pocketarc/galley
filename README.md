@@ -489,7 +489,9 @@ Galley prints only in the light color scheme. It prints `light-dark(navy, white)
 
 Galley prints CSS system colors with a fixed light palette on every machine. `Canvas` is white, `CanvasText` is black, and `LinkText` matches the link blue. The `Mark` background and `MarkText` text match `<mark>`'s yellow background and black text.
 
-Use `background: color-mix(in srgb, currentColor 25%, white)` to create a pale background. With navy text, this produces `#bfbfdf`. If no percentages are given, each color contributes an equal share. Galley rejects mixes that print with partial opacity.
+Use `background: color-mix(in srgb, currentColor 25%, white)` to create a pale background. With navy text, this produces `#bfbfdf`. If no percentages are given, each color contributes an equal share.
+
+Set `background` to `color-mix(in srgb, red 40%, transparent)` to print red at 40% opacity. On a white page, the result is pink (`#ff9999`). Use translucent colors in `light-dark()` for backgrounds, borders, outlines, and text decorations.
 
 In `color-mix(in srgb, rgb(none 0 0), white)`, the first color's missing red channel is filled from white. Both red channels are now 255. The result is `#ff8080`.
 
@@ -884,7 +886,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 519 visual comparisons include 292 unchanged test and reference pairs from Web Platform Tests (WPT).
+The 520 visual comparisons include 292 unchanged test and reference pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

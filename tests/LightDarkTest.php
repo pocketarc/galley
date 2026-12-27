@@ -92,7 +92,7 @@ final class LightDarkTest extends TestCase
     #[TestWith(['light-dark(red,light-dark(blue,green)'])]
     #[TestWith(['light-dark(red,light-dark(blue,none))'])]
     #[TestWith(['light-dark(light-dark(red,blue,green),blue)'])]
-    #[TestWith(['light-dark(red,rgba(0,0,0,.5))'])]
+    #[TestWith(['light-dark(red,rgba(0,0,0,.5%a))'])]
     #[TestWith(['light-dark(rgb(1,2,3),rgb(1,2,3'])]
     #[TestWith(['light-dark(rgb(1,2,3)blue,red)'])]
     #[TestWith(['light-dark(#fff,inherit)'])]
@@ -103,6 +103,16 @@ final class LightDarkTest extends TestCase
         self::assertNull(Color::parsePaint($value));
         $this->expectException(InvalidArgumentException::class);
         Declarations::parse('background-color:'.$value);
+    }
+
+    #[TestWith(['light-dark(red,rgba(0,0,0,.5))', '#ff0000'])]
+    #[TestWith(['light-dark(#fff8, red)', '#ffffff88'])]
+    #[TestWith(['light-dark(light-dark(rgb(0 0 0 / .4), blue), #f008)', '#00000066'])]
+    #[TestWith(['light-dark(color-mix(in srgb, red, transparent), #fff8)', '#ff000080'])]
+    public function testLightDarkAcceptsPartialOpacityInEitherArgument(string $value, string $expected): void
+    {
+        $html = '<p style="background:'.$value.'">X</p>';
+        self::assertSame(Pdf::html(str_replace($value, $expected, $html))->output(), Pdf::html($html)->output());
     }
 
     public function testDeeplyNestedPairs(): void

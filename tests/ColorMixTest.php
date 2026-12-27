@@ -337,11 +337,112 @@ final class ColorMixTest extends TestCase
         self::assertSame(3, preg_match_all($pattern, $source, $rows, PREG_SET_ORDER));
         self::assertSame('808080', Color::parse($rows[0][2]));
         self::assertSame(Color::parse($rows[0][2]), Color::parse($rows[0][1]));
-        // The last two examples have partial opacity and are not printable in Galley.
         foreach (array_slice($rows, 1) as [, $mix, $reference]) {
-            self::assertNull(Color::parsePaint($reference));
-            self::assertNull(Color::parsePaint($mix));
+            self::assertSame('00ff0080', Color::parsePaint($reference, partial: true));
+            self::assertSame('00ff0080', Color::parsePaint($mix, partial: true));
         }
+    }
+
+    public function testMixesWithExplicitAlphaFromWebPlatformTests(): void
+    {
+        $file = __DIR__.'/../proof/wpt/css/css-color/parsing/color-computed-color-mix-function.html';
+        $source = file_get_contents($file);
+        self::assertIsString($source);
+        $pattern = '~^\s*fuzzy_test_computed_color\(`([^`$]+)`,\s*`([^`$]+ / [^`$]+)`\)~m';
+        preg_match_all($pattern, $source, $rows, PREG_SET_ORDER);
+        $examples = array_filter($rows, static fn (array $row) => !str_contains($row[0], 'calc('));
+        self::assertCount(144, $examples);
+        foreach ($examples as [, $mix, $reference]) {
+            $expected = Color::parsePaint($reference, partial: true);
+            self::assertNotNull($expected, $reference);
+            self::assertSame($expected, Color::parsePaint($mix, partial: true), $mix);
+        }
+    }
+
+    #[TestWith(['in srgb, red, transparent .000000000000001%', 'ff0000'])]
+    #[TestWith(['in srgb, red 49.999999999999999%, blue 50%', '800080'])]
+    #[TestWith(['in srgb, red 20%, blue 30%', '66009980'])]
+    #[TestWith(['in srgb, red, transparent', 'ff000080'])]
+    #[TestWith(['in srgb, red, #fff8', 'ff5959c4'])]
+    #[TestWith(['in a98-rgb, color(xyz 0 1 0 / .5), blue', '00666dbf'])]
+    #[TestWith(['in hsl, hsl(120 100 50 / .5), blue', '00ffffbf'])]
+    #[TestWith(['in srgb, rgb(255 0 0 / .7) 25%, rgb(0 255 0 / .2)', '89760053'])]
+    #[TestWith(['in srgb, rgb(255 0 0 / 70%) 20%, rgb(0 255 0 / 20%) 60%', '89760042'])]
+    #[TestWith(['in srgb, #ff000080, #0000ff40', 'aa005560'])]
+    #[TestWith(['in srgb, red, transparent, blue', '800080aa'])]
+    #[TestWith(['in srgb, #f008, #f00c', 'ff0000aa'])]
+    #[TestWith(['in srgb, rgba(255,0,0,5e-1), rgb(0 0 255 / none)', '80008080'])]
+    #[TestWith(['in srgb, light-dark(#fff8,red), contrast-color(white)', '595959c4'])]
+    #[TestWith(['in srgb, contrast-color(black), light-dark(#f008,red)', 'ffa6a6c4'])]
+    #[TestWith(['in srgb, rgb(255 0 0 / .9999), transparent 0%', 'ff0000'])]
+    public function testMixingPreservesFractionalAlphaUntilTheFinalColor(string $items, string $expected): void
+    {
+        $mix = 'color-mix('.$items.')';
+        self::assertSame($expected, Color::parsePaint($mix, partial: true));
+        self::assertNull(Color::parse($mix));
+    }
+
+    #[TestWith(['background'])]
+    #[TestWith(['border-color'])]
+    #[TestWith(['outline-color'])]
+    #[TestWith(['text-decoration-color'])]
+    public function testPartialOpacityAppliesOnlyToPaint(string $property): void
+    {
+        $mix = 'color-mix(in srgb, currentColor 40%, transparent)';
+        $html = '<p style="color:red;border:2px solid;outline:1px solid;text-decoration:underline;'
+            .$property.':'.$mix.'">X</p>';
+        $bytes = Pdf::html($html)->output();
+        self::assertStringContainsString('/A66 gs', $bytes);
+        self::assertSame(Pdf::html(str_replace($mix, '#ff000066', $html))->output(), $bytes);
+    }
+
+    public function testCurrentColorUsesTheChildTextColorInAnInheritedMix(): void
+    {
+        $mix = 'color-mix(in srgb, currentColor, transparent)';
+        $html = '<div style="color:blue;background:'.$mix.'"><p style="color:red;background:inherit">X</p></div>';
+        $reference = str_replace([$mix, 'inherit'], ['#0000ff80', '#ff000080'], $html);
+        self::assertSame(Pdf::html($reference)->output(), Pdf::html($html)->output());
+    }
+
+    #[TestWith(['#fffe'])]
+    #[TestWith(['rgb(255 255 255 / .99999)'])]
+    #[TestWith(['color-mix(in srgb, white 99.999999999999999%)'])]
+    #[TestWith(['color-mix(in srgb, white, transparent 1e-15%)'])]
+    #[TestWith(['color-mix(in srgb, red, transparent)'])]
+    #[TestWith(['light-dark(#fff8, blue)'])]
+    public function testContrastRequiresAnOpaqueArgument(string $background): void
+    {
+        $value = 'contrast-color('.$background.')';
+        self::assertNull(Color::parsePaint($value, partial: true));
+        self::assertNull(Color::parsePaint('color-mix(in srgb, '.$value.', white)', partial: true));
+    }
+
+    public function testFeatureQueriesDistinguishTranslucentPaintFromText(): void
+    {
+        $mix = 'color-mix(in srgb, red, transparent)';
+        $css = '@supports (background:'.$mix.') {p {background:'.$mix.'}}'
+            .'@supports (color:'.$mix.') {p {display:none}}';
+        $expected = Pdf::html('<p style="background:#ff000080">X</p>')->output();
+        self::assertSame($expected, Pdf::html('<style>'.$css.'</style><p>X</p>')->output());
+    }
+
+    public function testNestedMixesKeepTheUnroundedAlpha(): void
+    {
+        $inner = 'color-mix(in srgb, red, transparent)';
+        self::assertSame('ff0000bf', Color::parsePaint('color-mix(in srgb, '.$inner.', red)', partial: true));
+        self::assertSame('5500aabf', Color::parsePaint('color-mix(in srgb, '.$inner.', blue)', partial: true));
+    }
+
+    public function testTheHueFollowsTheOriginalPercentages(): void
+    {
+        $mix = 'color-mix(in hsl, hsl(0 100 50 / .2), hsl(120 100 50 / .8))';
+        self::assertSame('ffff0080', Color::parsePaint($mix, partial: true));
+    }
+
+    public function testTinyAlphaValuesDoNotCauseDivisionByZero(): void
+    {
+        $mix = 'color-mix(in srgb, rgb(255 0 0 / 5e-324) 0.01%, transparent)';
+        self::assertSame(Color::TRANSPARENT, Color::parsePaint($mix, partial: true));
     }
 
     public function testMissingChannelsInPrintedColors(): void
@@ -385,12 +486,8 @@ final class ColorMixTest extends TestCase
     #[TestWith(['in srgb, red -1%, blue'])]
     #[TestWith(['in srgb, red 101%, blue'])]
     #[TestWith(['in srgb, red 100.000000000000001%, blue'])]
-    #[TestWith(['in srgb, red 49.999999999999999%, blue 50%'])]
-    #[TestWith(['in srgb, red 20%, blue 30%'])]
     #[TestWith(['in srgb, 50% red 50%, blue'])]
     #[TestWith(['in srgb, red 50% 50%, blue'])]
-    #[TestWith(['in srgb, red, transparent'])]
-    #[TestWith(['in srgb, red, #fff8'])]
     #[TestWith(['in srgb, red 100%, bogus 0%'])]
     #[TestWith(['in srgb, red, rgb(1, 0%, 0)'])]
     #[TestWith(['in srgb, red, rgb(0, none, 0)'])]
@@ -401,7 +498,6 @@ final class ColorMixTest extends TestCase
     #[TestWith(['in display-p3, color(display-p3 1 0 nothing), green'])]
     #[TestWith(['in hsl, hsl(none, 50%, 50%), blue'])]
     #[TestWith(['in srgb, rgba(0, 255, 0, none), white'])]
-    #[TestWith(['in a98-rgb, color(xyz 0 1 0 / .5), blue'])]
     #[TestWith(['in srgb, red, white)junk('])]
     #[TestWith(['in srgb, color-mix(in srgb, red, bad), blue'])]
     #[TestWith(['in srgb, blue, light-dark(green, bad)'])]
@@ -416,7 +512,6 @@ final class ColorMixTest extends TestCase
     #[TestWith(['in hwb, hwb(10, 0%, 0%), red'])]
     #[TestWith(['in hsl, hsl(0, 50, 50), blue'])]
     #[TestWith(['in hsl, hsl(10% 20% 30%), red'])]
-    #[TestWith(['in hsl, hsl(120 100 50 / .5), blue'])]
     #[TestWith(['in hsl, hsl(120 100 50), lab(1 2)'])]
     #[TestWith(['in lch, lch(10 20 30%), red'])]
     #[TestWith(['in oklch, oklch(50% 1e999 30), red'])]

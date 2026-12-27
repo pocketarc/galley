@@ -1,0 +1,12 @@
+<!doctype html>
+<link rel="match" href="color-mix-opacity-ref.html">
+<style>
+  @page { size: 144px 96px; margin: 0; background: white }
+  p { height: 32px; color: red; background: color-mix(in srgb, currentColor 40%, transparent) }
+  section { background: yellow }
+  section p { background: light-dark(color-mix(in srgb, black 40%), white) }
+  section + p { background: color-mix(in srgb, rgb(0 0 240 / 60%), rgb(240 0 0 / 20%)) }
+</style>
+<p></p>
+<section><p></p></section>
+<p></p>
