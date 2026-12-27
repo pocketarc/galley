@@ -110,6 +110,8 @@ sources:
   - proof/fixtures/headings-ref.html
   - proof/fixtures/horizontal-rule-print.html
   - proof/fixtures/horizontal-rule-ref.html
+  - proof/fixtures/currency-print.html
+  - proof/fixtures/currency-ref.html
   - proof/fixtures/helvetica/widths-print.html
   - proof/fixtures/helvetica/widths-ref.html
   - proof/fixtures/inline-backgrounds-print.html
@@ -923,6 +925,7 @@ sources:
   - src/Css/Tokenizer.php
   - src/Font.php
   - src/GlyphWidths.php
+  - src/WinAnsi.php
   - src/Html/Block.php
   - src/Html/Flow.php
   - src/Html/ElementStrings.php
@@ -1031,6 +1034,7 @@ sources:
   - tests/HeadingTest.php
   - tests/HorizontalRuleTest.php
   - tests/HelveticaTest.php
+  - tests/CurrencyTest.php
   - tests/HiddenAttributeTest.php
   - tests/HslColorTest.php
   - tests/InkClippingTest.php
@@ -1469,6 +1473,14 @@ In `calculated-weights-print.html`, the first and last paragraphs calculate a we
 PHPUnit checks nine more [weight calculations from WPT](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-fonts/parsing). Four check valid declarations and five check computed weights. The two remaining calculations use container units, which Galley rejects.
 
 PHPUnit checks all 38 [relative weight examples from WPT](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-fonts/parsing/font-weight-computed.html). Each example checks the numeric weight and the face Galley uses to lay out the text.
+
+## Why the euro price fits on one line
+
+In `currency-print.html`, the paragraph has room for six digits. A CSS escape supplies the euro sign before `12345`. After Galley reads the escape, the sign occupies three bytes in UTF-8 and one digit's width on the page. Counting bytes as characters would push the last two digits onto another line.
+
+The reference prints `€12345`, `25¢` and `¥45` with explicit line breaks. It also spells out the running title `Fees £24`. The test gets that title from the heading.
+
+A comparison can miss a mistake when both pages use the same encoding. `CurrencyTest.php` checks the PDF bytes for each sign and measures all twelve fonts. It checks the euro sign separately in page text (`80` in hexadecimal) and in bookmarks and page labels (`A0`).
 
 ## How ten digits fit in Helvetica
 
@@ -2400,7 +2412,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 308 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 309 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

@@ -60,7 +60,7 @@ final class PdfPageLabels
         }
         // PDF page labels have no built-in numbering style for custom symbols.
         if ($style instanceof CounterSymbols) {
-            return ['/P <'.bin2hex(MarginContent::normalize($style->format($number))).'>', null];
+            return ['/P <'.bin2hex(WinAnsi::pdfText(MarginContent::normalize($style->format($number)))).'>', null];
         }
         // After Z, PDF page labels repeat letters (AA, BB) while CSS letter counters use base 26 (AA, AB).
         $letters = $style === CounterStyle::UpperAlpha || $style === CounterStyle::LowerAlpha;

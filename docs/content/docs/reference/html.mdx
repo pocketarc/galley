@@ -60,6 +60,7 @@ sources:
   - src/Css/TextTransform.php
   - src/Font.php
   - src/GlyphWidths.php
+  - src/WinAnsi.php
   - src/Html/Block.php
   - src/Html/Bookmark.php
   - src/Html/BreakType.php
@@ -148,6 +149,7 @@ sources:
   - tests/HeadingTest.php
   - tests/HorizontalRuleTest.php
   - tests/HelveticaTest.php
+  - tests/CurrencyTest.php
   - tests/HiddenAttributeTest.php
   - tests/HslColorTest.php
   - tests/HwbColorTest.php
@@ -271,7 +273,7 @@ sources:
 
 ## Text
 
-Galley parses the input as UTF-8. It skips one [byte order mark](https://html.spec.whatwg.org/multipage/parsing.html#the-input-byte-stream) (`EF BB BF`) at the start of the file. A second mark or a mark after whitespace counts as text. Body text supports printable ASCII from space through `~` (U+0020 to U+007E), [nonbreaking spaces](#nonbreaking-spaces) (U+00A0), [soft hyphens](#conditional-hyphens) (U+00AD) and [zero-width spaces](#optional-line-breaks) (U+200B). Galley checks characters **after** HTML character references expand. `&amp;` prints `&` and `&nbsp;` prints a space. `&eacute;` raises `InvalidArgumentException`.
+Galley parses the input as UTF-8. It skips one [byte order mark](https://html.spec.whatwg.org/multipage/parsing.html#the-input-byte-stream) (`EF BB BF`) at the start of the file. A second mark or a mark after whitespace counts as text. Body text supports printable ASCII from space through `~` (U+0020 to U+007E), [currency signs](#currency-signs), [nonbreaking spaces](#nonbreaking-spaces) (U+00A0), [soft hyphens](#conditional-hyphens) (U+00AD) and [zero-width spaces](#optional-line-breaks) (U+200B). Galley checks characters **after** HTML character references expand. `&amp;` prints `&` and `&nbsp;` prints a space. `&eacute;` raises `InvalidArgumentException`.
 
 By default, Galley collapses spaces, tabs, line feeds, carriage returns and form feeds between words to one space. Use `<br>` for an explicit line break or [`white-space: pre-line`](/reference/html/#white-space) to keep the line breaks in the source.
 
@@ -280,6 +282,29 @@ A line of page text can exceed 65,535 bytes. Galley splits longer lines across m
 Galley groups consecutive lines between block boundaries under one PDF tag. [Headings](/reference/html/#headings) keep their level. Other text gets a paragraph tag (`P`). Wrapping, preserved line breaks, [inline text elements](/reference/html/#inline-fonts), `<br>` and `<wbr>` keep the same tag, even across pages. For example, `<h2>Order<br>1042</h2><p>Paid</p>` produces one `H2` and one `P`. Blocks without a line produce no tags. An empty list item with a visible [marker](#list-markers) still has a line.
 
 A document can have up to 8,191 pages. Each page can contain up to 8,191 paragraph and heading tags combined. A tag counts once on each page where its text appears. [Margin boxes](/reference/html/#margin-boxes) don't count toward this limit.
+
+### Currency signs
+
+All [twelve built-in fonts](/reference/php/#font) give each of these signs the width of a digit. In 20-pixel Courier with normal letter spacing, `€12345` fills a line `6ch` wide.
+
+| Sign | HTML | CSS string |
+| --- | --- | --- |
+| € | `&euro;` | `"\20AC"` |
+| £ | `&pound;` | `"\A3"` |
+| ¥ | `&yen;` | `"\A5"` |
+| ¢ | `&cent;` | `"\A2"` |
+| ¤ | `&curren;` | `"\A4"` |
+
+You can also type the signs directly. The dollar sign is part of printable ASCII. Other currency signs, such as the Indian rupee sign, raise `InvalidArgumentException` in page text.
+
+```html
+<style>
+  .price::before { content: "\20AC 25" }
+</style>
+<p class="price"> / &pound;20</p>
+```
+
+The paragraph reads `€25 / £20`. The space after `20AC` ends the [CSS escape](#css-strings). Use a second space to print a gap.
 
 ### Nonbreaking spaces
 
@@ -336,7 +361,7 @@ Galley skips soft hyphens with `white-space: nowrap`, `white-space: pre`, `word-
 | Value | Output at the break |
 | --- | --- |
 | `auto` (initial) | An ASCII hyphen (`-`) |
-| A quoted string | Up to the first 32 printable ASCII characters, including spaces |
+| A quoted string | Up to 32 characters from printable ASCII and the [currency signs](#currency-signs), including spaces |
 | `""` | A line break with no added character |
 
 ```html
@@ -349,7 +374,7 @@ Galley skips soft hyphens with `white-space: nowrap`, `white-space: pre`, `word-
 
 The first paragraph prints `book=` above `shop`. The second prints `book` above `shop`. Galley measures the entire string, including [letter and word spacing](/reference/html/#letter-and-word-spacing), before choosing the break. If the string would extend past the edge, Galley looks for an earlier break. It keeps the original word in bookmarks and running titles.
 
-Galley rejects control characters and characters outside printable ASCII in the string. The property has no effect when `hyphens: none` applies.
+Galley rejects control characters and any character outside these two sets. The property has no effect when `hyphens: none` applies.
 
 ### Wrapping between characters
 
@@ -940,7 +965,7 @@ The first label reads `(3)` and the second reads `OK`. Both print in bold navy t
 
 An element's marker reads counters after the item's own changes and before `::before`. A generated item's marker reads counters after that item's changes and before its text. A missing attribute in `attr(data-code raw-string)` without a fallback restores the normal marker. With `attr(data-code)`, a missing attribute supplies an empty string. The label stays out of `content()` in running titles and bookmarks.
 
-Custom labels must fit on one line at the chosen [marker position](#list-marker-position). Galley accepts up to 65,535 printable ASCII characters after expansion. It preserves spaces and adds no punctuation or gap. Include a trailing space in `content` to separate the marker from the text.
+Custom labels must fit on one line at the chosen [marker position](#list-marker-position). Use printable ASCII and [currency signs](#currency-signs). The expanded marker can contain up to 65,535 UTF-8 bytes. It preserves spaces and adds no punctuation or gap. Include a trailing space in `content` to separate the marker from the text.
 
 ### Description lists
 
@@ -1012,7 +1037,7 @@ Galley nests each bookmark under the nearest preceding bookmark with a smaller l
 
 Here `Orders` and `Shipping` appear at the top level. Both `Returns` and `Refunds` sit directly under `Orders`. Skipping level 2 before `Returns` leaves its PDF structure tag at `H3`.
 
-The default label keeps the original capitalization even with [`text-transform`](/reference/html/#letter-case). Line breaks between words become spaces. A word that wraps in the middle stays intact, even across pages. If a label exceeds 65,535 ASCII characters, Galley keeps the first 65,532 and adds `...`. The full text still prints.
+The default label keeps the original capitalization even with [`text-transform`](/reference/html/#letter-case). Line breaks between words become spaces. A word that wraps in the middle stays intact, even across pages. If a label exceeds 65,535 characters, Galley keeps the first 65,532 and adds `...`. The full text still prints.
 
 #### Bookmark properties
 
@@ -2805,7 +2830,7 @@ The stylesheet can select a `<title>` or `<meta>` directly inside the parsed `<h
 
 On the first sheet, Galley sets these strings in document order before any heading or paragraph, even if the body is empty. With two authors, `string(author, first)` prints the first name and `string(author, last)` prints the second. On later sheets both use the second name until another assignment. Use `string(report, first-except)` to skip the title on the cover. A heading can replace the running title without changing the [PDF properties](#document-metadata).
 
-Margin boxes apply their own text styles. If the title contains characters outside printable ASCII, give it a short label such as `<title data-short="Cafe">Café</title>` and use `string-set: report attr(data-short, content())`. Both `content()` and `content(first-letter)` require the full source text to meet the character limits for named strings.
+Margin boxes apply their own text styles. If the title contains characters outside the [supported set](#text), give it a short label such as `<title data-short="Cafe">Café</title>` and use `string-set: report attr(data-short, content())`. Both `content()` and `content(first-letter)` require the full source text to meet the character limits for named strings.
 
 #### First letters
 
@@ -3081,7 +3106,7 @@ A negative value puts the box behind the body background, page border, document 
 
 ### CSS strings
 
-Use single or double quotes for margin box `content`, [bookmark labels](/reference/html/#bookmark-properties) and [quoted attribute values](/reference/html/#attribute-selectors). Galley accepts printable ASCII, tabs, nonbreaking spaces (`\A0`), soft hyphens (`\AD`) and zero-width spaces (`\200B`). You can also escape a line feed, carriage return or form feed as `\A`, `\D` or `\C`.
+Use single or double quotes for margin box `content`, [bookmark labels](/reference/html/#bookmark-properties) and [quoted attribute values](/reference/html/#attribute-selectors). Galley accepts printable ASCII, [currency signs](#currency-signs), tabs, nonbreaking spaces (`\A0`), soft hyphens (`\AD`) and zero-width spaces (`\200B`). You can also escape a line feed, carriage return or form feed as `\A`, `\D` or `\C`.
 
 A hexadecimal escape consumes up to six digits and one optional whitespace character. For example, `"A\A0 B"` and `"A\0000A0B"` both put a nonbreaking space between `A` and `B`. Without the space after `\A0`, the `B` would count as another hex digit.
 

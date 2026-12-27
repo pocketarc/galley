@@ -11,6 +11,7 @@ use PocketArc\Galley\Css\ComputedLength;
 use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Html\TextRun;
 use PocketArc\Galley\Paper;
+use PocketArc\Galley\WinAnsi;
 
 final class MarginLayout
 {
@@ -67,6 +68,7 @@ final class MarginLayout
             $original = $box['content']->text($page, $pages, $counters, $this->strings,
                 $breaker->maxCharactersPerLine($paper->widthPx) + 2)
                 ?? throw new InvalidArgumentException(self::WIDTH_ERROR);
+            $original = WinAnsi::encode($original);
             $run = new TextRun($original, $box['text-transform'], $box['color'] ?? Color::BLACK);
             $text = $run->display('', $this->language);
             [$edge, $position] = explode('-', $name);

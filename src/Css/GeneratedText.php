@@ -6,6 +6,7 @@ namespace PocketArc\Galley\Css;
 
 use Dom\Element;
 use InvalidArgumentException;
+use PocketArc\Galley\WinAnsi;
 
 final readonly class GeneratedText
 {
@@ -287,8 +288,8 @@ final readonly class GeneratedText
     {
         $value = str_replace(["\t", "\r", "\n", "\f", "\u{00a0}"], ' ', $value);
         $value = str_replace(["\u{00ad}", "\u{200b}"], '', $value);
-        if (preg_match('/[^\x20-\x7e]/', $value)) {
-            throw new InvalidArgumentException('In bookmark labels and named strings, use only printable ASCII characters, whitespace, nonbreaking spaces, zero-width spaces and soft hyphens.');
+        if (preg_match(WinAnsi::NONPRINTING, $value) !== 0) {
+            throw new InvalidArgumentException('In bookmark labels and named strings, use printable ASCII, €, £, ¥, ¢, ¤, whitespace, nonbreaking spaces, zero-width spaces, or soft hyphens.');
         }
 
         return $collapse ? preg_replace('/ +/', ' ', $value) : $value;

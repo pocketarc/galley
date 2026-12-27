@@ -20,6 +20,7 @@ use PocketArc\Galley\Html\TextRole;
 use PocketArc\Galley\Layout\LayoutTarget;
 use PocketArc\Galley\PageOrientation;
 use PocketArc\Galley\Paper;
+use PocketArc\Galley\WinAnsi;
 use SplObjectStorage;
 
 final class Stylesheet
@@ -964,11 +965,11 @@ final class Stylesheet
 
     private static function markerText(string $text): string
     {
-        if (preg_match('/[^\x20-\x7e]/', $text)) {
-            throw new InvalidArgumentException('Keep the list marker on one line and use only printable ASCII characters.');
+        if (preg_match(WinAnsi::NONPRINTING, $text) !== 0) {
+            throw new InvalidArgumentException('Keep the list marker on one line. Use printable ASCII or the currency signs €, £, ¥, ¢, and ¤.');
         }
 
-        return $text;
+        return WinAnsi::encode($text);
     }
 
     private function generateSide(

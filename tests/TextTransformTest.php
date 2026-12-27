@@ -218,6 +218,13 @@ final class TextTransformTest extends TestCase
         Pdf::html($html);
     }
 
+    public function testTextExtractionPreservesSignsAndCase(): void
+    {
+        $pdf = Pdf::html('<p style="text-transform:uppercase">Due €12 £34 ¥56 7¢ ¤8</p>')->output();
+        $amounts = " \x8012 \xa334 \xa556 7\xa2 \xa48";
+        self::assertSame(['DUE'.$amounts, 'Due'.$amounts], $this->pdfText($pdf));
+    }
+
     private function text(string $html): array
     {
         $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
