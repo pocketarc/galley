@@ -31,6 +31,7 @@ sources:
   - src/Css/FontSizeKeyword.php
   - src/Css/FontWeight.php
   - src/Css/Color.php
+  - src/Css/ColorMix.php
   - src/Css/ColorDecimal.php
   - src/Css/SrgbGamut.php
   - src/Css/CounterStyle.php
@@ -130,6 +131,7 @@ sources:
   - tests/CharacterWidthTest.php
   - tests/ColorTest.php
   - tests/ContrastColorTest.php
+  - tests/ColorMixTest.php
   - tests/CombinatorTest.php
   - tests/CssTest.php
   - tests/CssStringSpaceTest.php
@@ -4241,7 +4243,7 @@ When a line has no gaps to expand or `text-justify` is `none`, Galley uses `text
 
 ## Color
 
-Text, [text decorations](/reference/html/#text-decorations), backgrounds, borders and [outlines](/reference/html/#page-outlines) accept all 148 opaque [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), [system colors](#system-colors), hexadecimal values, [RGB functions](/reference/html/#rgb-functions), [HSL functions](/reference/html/#hsl-functions), [`hwb()`](/reference/html/#hwb-colors), [`lab()` and `oklab()`](#lab-and-oklab-colors), [`lch()` and `oklch()`](#lch-and-oklch-colors), [`color(srgb …)` and `color(srgb-linear …)`](#srgb-coordinates), [Display P3 and linear Display P3](#display-p3-coordinates), [A98 RGB, ProPhoto RGB and Rec. 2020](#a98-rgb-prophoto-rgb-and-rec-2020), [XYZ](#xyz-coordinates), [`light-dark()`](#print-color-scheme), [`contrast-color()`](#contrasting-colors) and the keyword `currentColor`. Color names, function names, hexadecimal digits and keywords are case-insensitive.
+Text, [text decorations](/reference/html/#text-decorations), backgrounds, borders and [outlines](/reference/html/#page-outlines) accept all 148 opaque [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), [system colors](#system-colors), hexadecimal values, [RGB functions](/reference/html/#rgb-functions), [HSL functions](/reference/html/#hsl-functions), [`hwb()`](/reference/html/#hwb-colors), [`lab()` and `oklab()`](#lab-and-oklab-colors), [`lch()` and `oklch()`](#lch-and-oklch-colors), [`color(srgb …)` and `color(srgb-linear …)`](#srgb-coordinates), [Display P3 and linear Display P3](#display-p3-coordinates), [A98 RGB, ProPhoto RGB and Rec. 2020](#a98-rgb-prophoto-rgb-and-rec-2020), [XYZ](#xyz-coordinates), [`light-dark()`](#print-color-scheme), [`contrast-color()`](#contrasting-colors), [`color-mix()`](#mixing-colors-in-srgb) and the keyword `currentColor`. Color names, function names, hexadecimal digits and keywords are case-insensitive.
 
 For full opacity, omit [alpha](https://www.w3.org/TR/css-color-4/#alpha-syntax) or supply a number of at least `1` or a percentage of at least `100%`. Text must be opaque, including text in margin boxes.
 
@@ -4340,6 +4342,23 @@ The [deprecated system colors](https://www.w3.org/TR/css-color-4/#deprecated-sys
 | `ButtonHighlight`, `ButtonShadow`, `ThreeDFace` | `ButtonFace` |
 | `ActiveBorder`, `InactiveBorder`, `ThreeDDarkShadow`, `ThreeDHighlight`, `ThreeDLightShadow`, `ThreeDShadow`, `WindowFrame` | `ButtonBorder` |
 | `InactiveCaptionText` | `GrayText` |
+
+### Mixing colors in sRGB
+
+[`color-mix(in srgb, …)`](https://www.w3.org/TR/css-color-5/#color-mix) takes one or more colors separated by commas. Use a named color, a system color, a hex value, `currentColor`, `rgb()`, `rgba()`, `color(srgb …)` or another sRGB mix. Supply all three channels and keep `color(srgb …)` coordinates between 0 and 1. Galley requires the `in srgb` clause.
+
+```css
+p {
+  color: navy;
+  background: color-mix(in srgb, currentColor 25%, white);
+}
+```
+
+The background prints as `#bfbfdf`. In a background, `currentColor` uses the element's text color, even if the element inherits the mix. In the `color` property, it uses the parent's text color.
+
+A percentage from 0% to 100% can precede or follow each color. Colors without a percentage share the remainder equally. For example, `color-mix(in srgb, red 50%, lime, blue)` uses 50% red, 25% lime and 25% blue. If the total exceeds 100%, Galley divides each percentage by the total. Two shares of 80% give equal amounts.
+
+Galley keeps fractional channel values through nested mixes. It rejects partial opacity, including mixes with a positive total below 100% when every share is specified and any contributing color is opaque. A mix with all shares set to zero is transparent. Percentages use the same [precision limits](#calculations-for-text) as factors in calculations.
 
 ### Contrasting colors
 
