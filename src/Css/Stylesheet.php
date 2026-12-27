@@ -567,7 +567,7 @@ final class Stylesheet
         return $length === null ? null : $font->pixels($length, $this->rootFont, $percentOf, $viewport);
     }
 
-    private function lineWidth(ComputedFont $font, Length|LengthSum|null $width, ?Paper $viewport = null): int
+    private function lineWidth(ComputedFont $font, Length|LengthCalculation|null $width, ?Paper $viewport = null): int
     {
         return max(0, $this->pixels($font, $width, viewport: $viewport) ?? Declarations::MEDIUM_LINE_WIDTH_PX);
     }

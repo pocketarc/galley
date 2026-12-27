@@ -151,6 +151,16 @@ final class PageOutlineTest extends TestCase
         }
     }
 
+    public function testNegativeComparisonsAffectOffsetsAndLeaveNoLineWidth(): void
+    {
+        $html = '<style>@page {outline:solid min(-2px, 1em); border:solid max(-4px, -.5em);'
+            .' outline-offset:clamp(-5px, -1em, 0px)} @page :first {outline-width:max(3px, 1px)}</style>A';
+        $flow = Flow::read($html, new Paper());
+        self::assertSame(['000000', 3, -5, 'solid'], $flow->pageOutlineFor('', 0));
+        self::assertNull($flow->pageOutlineFor('', 1));
+        self::assertFalse($flow->paper->hasBorder());
+    }
+
     public function testInsetUsesTheFinalWidthOnEachSheet(): void
     {
         $html = '<style>@page {outline-offset:inset; outline:solid calc(.25em) navy}'
@@ -341,6 +351,9 @@ final class PageOutlineTest extends TestCase
     #[TestWith(['@page {outline:solid thick thin}'])]
     #[TestWith(['@page {outline:solid red blue}'])]
     #[TestWith(['@page {outline:1vw solid}'])]
+    #[TestWith(['@page {outline:max(2px, 0%) solid}'])]
+    #[TestWith(['@page {outline-offset:min(1vw, 2px)}'])]
+    #[TestWith(['@page {outline:solid clamp(3px, .5vh, 4px)}'])]
     #[TestWith(['@page {outline:calc(0% + 1px) solid}'])]
     #[TestWith(['@page {outline-width:calc(2em + 1vw)}'])]
     #[TestWith(['@page {outline-offset:calc(1vh - 2px)}'])]

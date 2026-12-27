@@ -262,7 +262,7 @@ final class Declarations
         $offset = match ($value) {
             'initial', 'unset' => LengthSum::parse('0', $viewport, percentage: false),
             'inset' => 'inset',
-            default => LengthSum::parse($value, $viewport, percentage: false),
+            default => LengthComparison::parse($value, $viewport, percentage: false),
         };
 
         return $offset === null ? [] : [$name => $offset];
@@ -365,7 +365,7 @@ final class Declarations
         if (in_array($value, ['auto', 'portrait', 'landscape'], true)) {
             return ['size' => $value];
         }
-        $dimensions = LengthSum::components($value, 2);
+        $dimensions = Tokenizer::components($value, 2);
         if (!$dimensions) {
             return [];
         }
@@ -750,7 +750,7 @@ final class Declarations
         if ($value === 'initial' || $value === 'unset' || $value === 'inherit') {
             return $value === 'inherit' ? 'inherit' : 'baseline';
         }
-        $parts = LengthSum::components($value, 3);
+        $parts = Tokenizer::components($value, 3);
         if (!$parts) {
             return null;
         }
@@ -824,7 +824,7 @@ final class Declarations
             return in_array($value, ['open', 'closed'], true) ? [$name => $value] : [];
         }
         if ($name === 'overflow-clip-margin') {
-            $parts = LengthSum::components($value, 2);
+            $parts = Tokenizer::components($value, 2);
             if ($parts === null || $parts === []) {
                 return [];
             }
@@ -833,7 +833,7 @@ final class Declarations
                 if ($box === null && in_array($part, self::VISUAL_BOXES, true)) {
                     $box = $part;
                 } elseif ($length === null) {
-                    $length = LengthSum::parse($part, viewport: true, percentage: false);
+                    $length = LengthComparison::parse($part, viewport: true, percentage: false);
                     if ($length === null) {
                         return [];
                     }
@@ -954,7 +954,7 @@ final class Declarations
         };
     }
 
-    private static function lineWidth(string $value, bool $viewport): Length|LengthSum|null
+    private static function lineWidth(string $value, bool $viewport): Length|LengthCalculation|null
     {
         $value = match ($value) {
             'thin' => '1px',
@@ -962,19 +962,11 @@ final class Declarations
             'thick' => '5px',
             default => $value,
         };
-        if (str_starts_with($value, 'calc(')) {
-            return LengthSum::parse($value, $viewport, percentage: false);
+        if (str_contains($value, '(')) {
+            return LengthComparison::parse($value, $viewport, percentage: false);
         }
 
         return str_starts_with($value, '-') ? null : Length::parse($value, viewport: $viewport, signed: true);
-    }
-
-    private static function paintParts(string $value, int $limit): array
-    {
-        // Spaces inside a function are part of that shorthand component.
-        $parts = preg_split('/\([^()]*+\)(*SKIP)(*F)|\s+|(?=#)|(?<=\))/', $value, $limit + 1, PREG_SPLIT_NO_EMPTY);
-
-        return !$parts || count($parts) > $limit ? [] : $parts;
     }
 
     private static function background(string $name, string $value): array
@@ -992,8 +984,8 @@ final class Declarations
             return $color === null ? [] : [$name => $color === Color::TRANSPARENT ? null : $color];
         }
 
-        $parts = self::paintParts($value, 4);
-        if ($parts === []) {
+        $parts = Tokenizer::components($value, 4, paint: true);
+        if (!$parts) {
             return [];
         }
         $properties = [];
@@ -1067,8 +1059,8 @@ final class Declarations
             $prefixes = array_map(static fn (string $edge) => 'border-'.$edge, $edges);
         }
 
-        $parts = self::paintParts($value, 3);
-        if ($parts === []) {
+        $parts = Tokenizer::components($value, 3, paint: true);
+        if (!$parts) {
             return [];
         }
         $allowed = $name === 'outline' ? self::OUTLINE_STYLES : self::LINE_STYLES;
@@ -1152,7 +1144,7 @@ final class Declarations
         if ($edges === []) {
             return [];
         }
-        $values = $colors ? self::paintParts($value, count($edges)) : LengthSum::components($value, count($edges));
+        $values = Tokenizer::components($value, count($edges), paint: $colors);
         if (!$values) {
             return [];
         }

@@ -65,6 +65,9 @@ final class BlockOutlineTest extends PaginationTestCase
         self::assertEquals(new Outline(30, 86, 160, 20, '008000', 6, 0, 'double'), $pages[0][6]);
     }
 
+    #[TestWith(['outline:solid min(.5em, 4px)#080;outline-offset:max(-.5em, -4px)', '008800', 4, -4, 'solid'])]
+    #[TestWith(['outline:clamp(1px, 5vw, 4px)double;outline-offset:min(-2px, -5vh)', '112233', 4, -5, 'double'])]
+    #[TestWith(['outline-offset:inset;outline:solid max(2px, min(1lh / 4, 6px))', '112233', 5, -5, 'solid'])]
     #[TestWith(['outline-offset:inset;outline:calc(1em / 4) solid', '112233', 4, -4, 'solid'])]
     #[TestWith(['outline:calc(1em - 12px)double rgb(0 128 0);outline-offset:calc(2px - 1rem)', '008000', 4, -14, 'double'])]
     #[TestWith(['outline-width:calc(1lh / 4)!important;outline:2px solid;outline-offset:INSET', '112233', 5, -5, 'solid'])]
@@ -123,6 +126,8 @@ final class BlockOutlineTest extends PaginationTestCase
             .'0\.000000 0\.501961 0\.000000 rg.*1\.000000 0\.000000 0\.000000 rg/s', $pdf);
     }
 
+    #[TestWith(['outline:solid min(5px, -1em)'])]
+    #[TestWith(['outline:max(0px, -1em) double'])]
     #[TestWith(['outline:solid calc(2px - 1em);outline-offset:inset'])]
     #[TestWith(['outline:double calc(1em - 16px)'])]
     #[TestWith(['outline:0 solid'])]

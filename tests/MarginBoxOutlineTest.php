@@ -16,6 +16,18 @@ use PocketArc\Galley\Pdf;
 
 final class MarginBoxOutlineTest extends TestCase
 {
+    public function testComparisonsUseTheMarginBoxFont(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/line-comparisons-print.html');
+        self::assertIsString($html);
+        $flow = Flow::read($html, new Paper());
+        foreach ([0, 1] as $index) {
+            $label = $flow->marginsFor('', $index)['boxes']['top-center'];
+            self::assertSame([0, 0, 5, 0], $label['border-width']);
+            self::assertSame(['000080', 2, -2, 'solid'], $label['outline']);
+        }
+    }
+
     public function testTheLabelUsesItsOwnFontForCalculatedOutlines(): void
     {
         $html = file_get_contents(__DIR__.'/../proof/fixtures/calculated-outlines-print.html');
@@ -155,6 +167,9 @@ final class MarginBoxOutlineTest extends TestCase
     }
 
     #[TestWith(['outline-color:#0001'])]
+    #[TestWith(['outline:clamp(1px, 1vh, 5px) solid'])]
+    #[TestWith(['outline-offset:min(0%, -3px)'])]
+    #[TestWith(['outline-offset:max(-2px, 1vw)'])]
     #[TestWith(['outline-width:calc(1vw + 3px)'])]
     #[TestWith(['outline-offset:calc(1px + 1%)'])]
     #[TestWith(['outline:solid calc(1lh / 0)'])]

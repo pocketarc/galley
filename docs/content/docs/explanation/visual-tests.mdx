@@ -144,6 +144,8 @@ sources:
   - proof/fixtures/block-outlines-ref.html
   - proof/fixtures/calculated-borders-print.html
   - proof/fixtures/calculated-borders-ref.html
+  - proof/fixtures/line-comparisons-print.html
+  - proof/fixtures/line-comparisons-ref.html
   - proof/fixtures/calculated-heights-print.html
   - proof/fixtures/calculated-heights-ref.html
   - proof/fixtures/calculated-margins-print.html
@@ -2158,7 +2160,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 281 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 282 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -2424,6 +2426,16 @@ In `calculated-borders-print.html`, a [page border](/reference/html/#page-border
 The section keeps its own font and line height across the break. Its navy border takes up 9 pixels on the left and 6 on the right. The yellow area behind the text measures 187 pixels across on the first sheet and 183 on the second. The green line under the header uses the label's font, so it stays 6 pixels wide on both sheets.
 
 The reference sets each width in pixels. The second sheet has exactly 70 pixels of printable height for two 32-pixel lines and the 6-pixel bottom border. An extra pixel would change the page break.
+
+### Why the page frame changes and the header stays the same
+
+In `line-comparisons-print.html`, the [page border](/reference/html/#page-borders) uses `clamp(3px, .25em, 5px)`. The page font grows from 12 to 24 pixels on the second sheet. The maroon border grows from 3 to 5 pixels. The [navy outline](/reference/html/#page-outlines) grows from 3 to 4 pixels and its offset increases from 2 to 4 pixels. Only the border takes space away from the paragraph, leaving 202 pixels on the first sheet and 198 on the second.
+
+The header keeps its own 20-pixel font. The green border under it stays 5 pixels wide. The navy outline stays 2 pixels wide with an offset of −2 pixels. If the header used the page font, those lines would change between sheets.
+
+Each paragraph has an 8-pixel underline that starts at the bottom of the content area. The [clip](/reference/html/#overflow-clip-margin) extends 4 pixels past that edge. The reference uses fixed lengths. PHPUnit also checks that the visible part of each underline measures 3 PDF points, or 4 CSS pixels.
+
+`BorderWidthTest.php` checks all 71 invalid [WPT length comparisons](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values) on border and outline widths, outline offsets and clipping offsets. These properties exclude percentages, so even `min(0%)` fails.
 
 ## Why the green line reaches the sheet edge
 

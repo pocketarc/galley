@@ -1,0 +1,42 @@
+<!doctype html>
+<style>
+  @page {
+    size: 248px 168px;
+    margin: 40px 20px;
+    font: 24px/28px Courier;
+    border: 5px solid maroon;
+    outline: 4px solid navy;
+    outline-offset: 4px;
+    @top-center {
+      content: "Orders";
+      font: 20px/24px Courier;
+      width: 100px;
+      height: 24px;
+      margin: auto;
+      border-bottom: 5px solid green;
+      outline: 2px solid navy;
+      outline-offset: -2px;
+    }
+  }
+  @page :first {
+    font: 12px/16px Courier;
+    border-width: 3px;
+    outline-width: 3px;
+    outline-offset: 2px;
+  }
+  p {
+    font: 20px/24px Courier;
+    padding: 6px;
+    border: 6px double navy;
+    outline: 2px solid green;
+    outline-offset: -10px;
+    background: yellow padding-box;
+    text-decoration: underline solid 8px maroon;
+    text-underline-offset: 6px;
+    overflow: clip;
+    overflow-clip-margin: content-box 4px;
+  }
+  p + p { break-before: page }
+</style>
+<p>Paper</p>
+<p>Labels</p>

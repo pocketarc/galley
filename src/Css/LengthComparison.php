@@ -17,8 +17,15 @@ final readonly class LengthComparison implements LengthCalculation
         $this->hasPercentage = array_any($arguments, static fn (LengthCalculation $arg) => $arg->hasPercentage);
     }
 
-    public static function parse(string $value, bool $viewport): ?LengthCalculation
+    public static function parse(string $value, bool $viewport, bool $percentage = true): ?LengthCalculation
     {
+        if (!$percentage && str_contains($value, '%')) {
+            return null;
+        }
+        if (!str_contains($value, '(')) {
+            return LengthSum::parse($value, $viewport, $percentage);
+        }
+
         $remaining = LengthSum::MAX_TERMS;
         $offset = 0;
         $length = self::comparison($value, $viewport, $offset, 1, $remaining);

@@ -1,0 +1,38 @@
+<!doctype html>
+<link rel="match" href="line-comparisons-ref.html">
+<style>
+  @page {
+    size: 248px 168px;
+    margin: 40px 20px;
+    font: 24px/28px Courier;
+    border: clamp(3px, .25em, 5px) solid maroon;
+    outline: min(.25em, 4px) solid navy;
+    outline-offset: max(2px, .25em - 2px);
+    @top-center {
+      content: "Orders";
+      font: 20px/24px Courier;
+      width: 100px;
+      height: 24px;
+      margin: auto;
+      border-bottom: max(2px, .25em) solid green;
+      outline: clamp(1px, .1em, 3px) solid navy;
+      outline-offset: max(-4px, -.1em);
+    }
+  }
+  @page :first { font: 12px/16px Courier }
+  p {
+    font: 20px/24px Courier;
+    padding: 6px;
+    border: min(8px, max(.25em, .5ch)) double navy;
+    outline: min(2px, 1rem) solid green;
+    outline-offset: clamp(-10px, -.5em, 0px);
+    background: yellow padding-box;
+    text-decoration: underline solid 8px maroon;
+    text-underline-offset: 6px;
+    overflow: clip;
+    overflow-clip-margin: content-box max(2px, .2em);
+  }
+  p + p { break-before: page }
+</style>
+<p>Paper</p>
+<p>Labels</p>

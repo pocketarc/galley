@@ -26,6 +26,28 @@ final class BorderWidthTest extends TestCase
         return array_map(static fn (Length $width) => $width->resolve(), $widths);
     }
 
+    #[TestWith(['minmax', 48])]
+    #[TestWith(['clamp', 23])]
+    public function testInvalidLengthComparisonsInBordersAndOffsets(string $kind, int $count): void
+    {
+        $path = __DIR__.'/../proof/wpt/css/css-values/'.$kind.'-length-invalid.html';
+        $html = file_get_contents($path);
+        self::assertIsString($html);
+        preg_match_all("/^test_invalid_length\\('([^']+)'\\);/m", $html, $cases);
+        self::assertCount($count, $cases[1]);
+        foreach ($cases[1] as $value) {
+            foreach (['border-left-width', 'outline-width', 'outline-offset', 'overflow-clip-margin'] as $name) {
+                $css = $name.':'.$value;
+                try {
+                    Declarations::parse($css);
+                    self::fail($css);
+                } catch (InvalidArgumentException $error) {
+                    self::assertStringContainsString('Unsupported CSS declaration', $error->getMessage());
+                }
+            }
+        }
+    }
+
     #[TestWith(['css-borders', 'border-width'])]
     #[TestWith(['css-logical', 'border-block-width'])]
     #[TestWith(['css-logical', 'border-inline-width'])]
@@ -111,6 +133,11 @@ final class BorderWidthTest extends TestCase
         return iterator_to_array(TextLayout::pages(Flow::read($html, new Paper(120, 80, 0))));
     }
 
+    #[TestWith(['border:min(8px, max(.25em, 3px))solid#f00', 4, 4, 4, 4])]
+    #[TestWith(['border:solid rgb(255/**/0 0)clamp(2px, 10vh, 6px)', 6, 6, 6, 6])]
+    #[TestWith(['border:solid red; border-width:max(4px, 5vw) min(.5lh, 6px) thin clamp(2px, 1em, 3px)', 6, 6, 1, 3])]
+    #[TestWith(['border:solid red; border-block-width:min(8px, 1em / 4) max(4px, 1lh / 4); '
+        .'border-inline-width:clamp(none, 5vw, 4px) min(10vh, 1lh)', 4, 8, 5, 4])]
     #[TestWith(['border: solid calc(1em / 4 + 1px) rgb(255/**/0 0)', 5, 5, 5, 5])]
     #[TestWith(['border:solid red; border-width:calc(.5em - 4px) calc(5vw + 1px) thin calc(.5lh)', 4, 7, 1, 10])]
     #[TestWith(['border:solid red; border-block-width:calc(1rem - 9px) calc(1lh / 4); '
@@ -165,6 +192,9 @@ final class BorderWidthTest extends TestCase
         self::assertContainsEquals(new Rectangle('000080', 117, 3, 3, 20), $page);
     }
 
+    #[TestWith(['border:min(-2px, 4px) solid'])]
+    #[TestWith(['border:clamp(0px, -2em, 1em) double red'])]
+    #[TestWith(['border:max(.1em, 1px) hidden'])]
     #[TestWith(['border:calc(8px - 1em) double red'])]
     #[TestWith(['border:calc(1em - 16px) solid'])]
     #[TestWith(['border:calc(.1em + 1px) hidden'])]
@@ -235,6 +265,9 @@ final class BorderWidthTest extends TestCase
         self::assertSame(38, $page[4]->leftPx);
     }
 
+    #[TestWith(['border-top:solid min(10vw, 5px)', 5])]
+    #[TestWith(['border-block-end:solid clamp(4px, 10vh, 8px)', 6])]
+    #[TestWith(['border:solid max(-5px, 10vw - 12px)', 0])]
     #[TestWith(['border-top:solid calc(12px - 10vw)', 2])]
     #[TestWith(['border-block-end:solid calc(10vh + 2px)', 8])]
     #[TestWith(['border:solid calc(10vw - 12px)', 0])]
@@ -314,6 +347,12 @@ final class BorderWidthTest extends TestCase
         }
     }
 
+    #[TestWith(['p {border:min(1px, 2px) max(3px, 4px) solid}'])]
+    #[TestWith(['p {border:clamp(2px, 3px, 4px) solid red green}'])]
+    #[TestWith(['p {border:solid min(1px/**/+ 3px, 4px)}'])]
+    #[TestWith(['p {border:solid max(2px, min(1vh, 20%))}'])]
+    #[TestWith(['@page {border:min(1vw, 10px) solid}'])]
+    #[TestWith(['@page {@top-left {border:solid clamp(4px, 1vh, 6px)}}'])]
     #[TestWith(['p {border:calc(1px/**/+ 1px) solid}'])]
     #[TestWith(['p {border-left-width:calc(1px +/**/1px)}'])]
     #[TestWith(['p {border:calc(0% + 1px) double}'])]

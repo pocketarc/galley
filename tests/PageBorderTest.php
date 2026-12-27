@@ -163,6 +163,26 @@ final class PageBorderTest extends TestCase
         self::assertSame($flow->paperFor('', 1), $flow->paperFor('', 3));
     }
 
+    public function testPageBordersAndOutlinesFollowTheFontOnEachSheet(): void
+    {
+        $base = __DIR__.'/../proof/fixtures/line-comparisons-';
+        $print = file_get_contents($base.'print.html');
+        $reference = file_get_contents($base.'ref.html');
+        self::assertIsString($print);
+        self::assertIsString($reference);
+        $flow = Flow::read($print, new Paper());
+        self::assertSame(['000080', 3, 2, 'solid'], $flow->pageOutlineFor('', 0));
+        self::assertSame(['000080', 4, 4, 'solid'], $flow->pageOutlineFor('', 1));
+        $pdf = Pdf::html($print);
+        self::assertSame([3, 5], array_column($pdf->papers, 'borderLeftPx'));
+        self::assertSame([202, 198], array_column($pdf->papers, 'printableWidthPx'));
+        self::assertSame([82, 78], array_column($pdf->papers, 'printableHeightPx'));
+        $bytes = $pdf->output();
+        self::assertSame(Pdf::html($reference)->output(), $bytes);
+        self::assertStringContainsString('26.25 63.75 45.00 3.00 re f', $bytes);
+        self::assertStringContainsString('27.75 62.25 54.00 3.00 re f', $bytes);
+    }
+
     public function testCalculatedBordersMatchFixedWidthsAcrossPageBreaks(): void
     {
         $base = __DIR__.'/../proof/fixtures/calculated-borders-';

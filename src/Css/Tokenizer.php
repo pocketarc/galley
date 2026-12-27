@@ -10,6 +10,50 @@ final class Tokenizer
 {
     private const string STRING_ERROR = 'CSS strings may contain only printable ASCII characters, whitespace, nonbreaking spaces, zero-width spaces and soft hyphens.';
 
+    public static function components(string $value, int $limit, bool $paint = false): ?array
+    {
+        $tokens = [];
+        $offset = 0;
+        $whitespace = " \t\r\n\f\v";
+        // Spaces inside functions remain part of the shorthand value,
+        // and a color may follow a function or border style immediately.
+        $separators = '()'.$whitespace.($paint ? '#' : '');
+        while ($offset < strlen($value)) {
+            if (count($tokens) === $limit) {
+                return null;
+            }
+            $start = $offset;
+            if ($paint && $value[$offset] === '#') {
+                ++$offset;
+            }
+            $depth = 0;
+            do {
+                $offset += strcspn($value, $depth === 0 ? $separators : '()', $offset);
+                $delimiter = $value[$offset] ?? '';
+                if ($delimiter === '(') {
+                    ++$depth;
+                } elseif ($delimiter === ')') {
+                    --$depth;
+                } else {
+                    break;
+                }
+                ++$offset;
+            } while ($depth > 0);
+
+            if ($depth !== 0 || $offset === $start) {
+                return null;
+            }
+            $tokens[] = substr($value, $start, $offset - $start);
+            $spaces = strspn($value, $whitespace, $offset);
+            if (!$paint && $spaces === 0 && $offset < strlen($value)) {
+                return null;
+            }
+            $offset += $spaces;
+        }
+
+        return $tokens;
+    }
+
     public static function prepare(string $css, ?array &$strings = null): string
     {
         // Rule, selector and declaration delimiters are literal inside CSS strings.
