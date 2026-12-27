@@ -25,7 +25,7 @@ final class SteppedValueTest extends TestCase
     private const string WPT = __DIR__.'/../proof/wpt/css/css-values/';
 
     #[TestWith(['round-function', 85, 76, 0, 0])]
-    #[TestWith(['round-mod-rem-computed', 42, 49, 22, 40])]
+    #[TestWith(['round-mod-rem-computed', 42, 52, 19, 40])]
     public function testUpstreamRoundingAndRemainders(string $file, int $numbers, int $lengths, int $fractional, int $other): void
     {
         $html = file_get_contents(self::WPT.$file.'.html');
@@ -57,7 +57,7 @@ final class SteppedValueTest extends TestCase
                 $pixels = $length->pixels($font, $root, 75, $paper);
             } catch (InvalidArgumentException $error) {
                 self::assertSame(Length::PIXEL_ERROR, $error->getMessage(), $input);
-                self::assertMatchesRegularExpression('/10(cm|mm|q|pt|ex|%)|5%|100% \/ 10/', $value);
+                self::assertMatchesRegularExpression('/10(cm|mm|q|ex|%)|5%|100% \/ 10/', $value);
                 --$fractional;
                 continue;
             }
@@ -80,6 +80,133 @@ final class SteppedValueTest extends TestCase
             $value = strtolower($input);
             self::assertNull(CalculationParser::parse($value, true), $input);
             self::assertNull(CalculationParser::parse('calc('.$value.')', true), $input);
+        }
+    }
+
+    public function testHalfAPixelChangesTheLineBreak(): void
+    {
+        $path = __DIR__.'/../proof/fixtures/fractional-rounding-';
+        $html = file_get_contents($path.'print.html');
+        $reference = file_get_contents($path.'ref.html');
+        self::assertIsString($html);
+        self::assertIsString($reference);
+        [$first, $second] = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertContainsEquals(new Rectangle('ffff00', 20, 20, 96, 25), $first);
+        self::assertContainsEquals(new Rectangle('ffff00', 20, 20, 95, 50), $second);
+        self::assertSame(['ABCDEFGH'], array_column($first, 'text'));
+        self::assertSame(['ABCDEFG', 'H'], array_column($second, 'text'));
+        self::assertSame(Pdf::html($reference)->output(), Pdf::html($html)->output());
+    }
+
+    #[TestWith(['round(10%, 1px)', 8])]
+    #[TestWith(['round(10%, 5px)', 10])]
+    #[TestWith(['round(10pt, 6pt)', 16])]
+    #[TestWith(['round(1cm, 1px)', 38])]
+    #[TestWith(['round(1ch, 1px)', 10])]
+    #[TestWith(['round(1vw, 1px)', 3])]
+    #[TestWith(['round(-10%, 1px)', -7])]
+    #[TestWith(['round(1px / 3 + 1px / 6, 1px)', 1])]
+    #[TestWith(['round(calc((10% + 1px) / 2), 1px)', 4])]
+    #[TestWith(['round(abs(min(-10%, -1.5px)), 1px)', 8])]
+    #[TestWith(['round(clamp(1.5px, 3px, 2.5px), 1px)', 3])]
+    #[TestWith(['round(mod(-1.25px, 3px), 1px)', 2])]
+    #[TestWith(['round(rem(1.25px, 3px), 1px)', 1])]
+    #[TestWith(['round(1.875px, .5px)', 2])]
+    #[TestWith(['rem(-7.5px, 5.5px)', -2])]
+    #[TestWith(['mod(7.5px, 5.5px)', 2])]
+    public function testSteppedValuesKeepFractionalArguments(string $input, int $expected): void
+    {
+        $root = ComputedFont::root([], Font::Courier);
+        $paper = new Paper(251, 151, 0);
+        $length = LengthComparison::parse($input, true);
+        self::assertInstanceOf(LengthCalculation::class, $length);
+        self::assertSame($expected, $length->pixels($root, $root, 75, $paper), $input);
+        self::assertSame($expected, $length->compute($root, $root, $paper)->pixels(75), $input);
+    }
+
+    #[TestWith(['round(0.499999999999999999px, 1px)', 0])]
+    #[TestWith(['round(0.500000000000000001px, 1px)', 1])]
+    #[TestWith(['round(-0.500000000000000001px, 1px)', -1])]
+    #[TestWith(['round(-0.500000000000000000px, 1px)', 0])]
+    #[TestWith(['round(down, (7px - 1px) / 3, 1px)', 2])]
+    public function testExactRoundingAtDecimalBoundaries(string $value, int $expected): void
+    {
+        $length = LengthComparison::parse($value, false);
+        self::assertInstanceOf(LengthCalculation::class, $length);
+        self::assertSame($expected, $length->fontPixels(16, Font::Courier, 20, null));
+    }
+
+    #[TestWith(['round(50%, 1px)', 96, 94])]
+    #[TestWith(['round(49%, 12.5%)', 96, 94])]
+    #[TestWith(['round(50% + 1px, 1px)', 97, 95])]
+    public function testBothTheStepAndTheValueUseTheFinalColumnWidth(string $input, int $wide, int $narrow): void
+    {
+        $root = ComputedFont::root([], Font::Courier);
+        $length = LengthComparison::parse($input, true);
+        self::assertInstanceOf(LengthCalculation::class, $length);
+        $computed = $length->compute($root, $root, null);
+        self::assertSame($wide, $computed->pixels(192));
+        self::assertSame($narrow, $computed->pixels(188));
+        self::assertSame($wide, $computed->pixels(192));
+    }
+
+    #[TestWith(['round(1.5px, .5px)'])]
+    #[TestWith(['mod(1px, .75px)'])]
+    #[TestWith(['rem(-1.5px, 1px)'])]
+    #[TestWith(['round(19200.25px, 1px)'])]
+    #[TestWith(['round(12px, .5px - 1px / 2)'])]
+    #[TestWith(['calc(round(1.5px, .5px) * 2)'])]
+    public function testFractionalStepOperandsProduceWholePixelResults(string $input): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<p style="text-indent:'.$input.'">A</p>');
+    }
+
+    #[TestWith(['abs(-1.5px)'])]
+    #[TestWith(['min(.5px, 0px)'])]
+    #[TestWith(['calc(.5px + .5px)'])]
+    #[TestWith(['calc(round(1.5px, 1px) + .5px)'])]
+    #[TestWith(['calc(.5px + round(2.5px, 1px))'])]
+    public function testOnlySteppedFunctionsAcceptFractionalArguments(string $input): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(Length::PIXEL_ERROR);
+        Pdf::html('<p style="text-indent:'.$input.'">A</p>');
+    }
+
+    public function testRoundingUsesThePageAndRootFonts(): void
+    {
+        $html = '<style>html {font:round(1.2em, 1px)/round(1.25em, 1px) Courier}'
+            .'@page {font-size:round(1.2rem, 1px); @top-left {content:"A";font-size:round(1.2em, 1px)}}'
+            .'</style>X';
+        $flow = Flow::read($html, new Paper());
+        self::assertSame(19, $flow->fontSizePx);
+        self::assertSame(24, $flow->lineHeightPx);
+        self::assertSame(28, $flow->marginsFor('', 0)['boxes']['top-left']['font-size']);
+    }
+
+    public function testRoundingKeysDistinguishFractions(): void
+    {
+        $font = ComputedFont::root([], Font::Courier);
+        $keys = [];
+        foreach (['.49px', '.5px', '.5%', '1px / 3', '1px / 4', '1% / 3', '1% / 4'] as $argument) {
+            $width = LengthComparison::parse('round(10% + '.$argument.', 1px)', false);
+            self::assertInstanceOf(LengthCalculation::class, $width);
+            $key = iterator_to_array($width->compute($font, $font, null)->keys(), false);
+            self::assertNotContains($key, $keys);
+            $keys[] = $key;
+        }
+    }
+
+    public function testRoundingAppliesTermAndDepthLimits(): void
+    {
+        $terms = str_repeat('.5px + ', 30).'.5px';
+        $nested = str_repeat('calc(', 31).'.5px'.str_repeat(')', 31);
+        foreach ([$terms, $nested] as $value) {
+            self::assertNotNull(LengthComparison::parse('round('.$value.', 1px)', true));
+        }
+        foreach ([$terms.' + .5px', 'calc('.$nested.')'] as $value) {
+            self::assertNull(LengthComparison::parse('round('.$value.', 1px)', true));
         }
     }
 

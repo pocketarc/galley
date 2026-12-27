@@ -23,7 +23,7 @@ final class CalculationParser
         return $parser->offset === strlen($value) ? $result : null;
     }
 
-    private function group(int $depth): LengthCalculation|LengthScale|null
+    private function group(int $depth, bool $fractional = false): LengthCalculation|LengthScale|null
     {
         if ($depth > self::MAX_DEPTH || !preg_match('/\G(min|max|clamp|calc|abs|sign|round|mod|rem)?\(/', $this->value, $match, 0, $this->offset)) {
             return null;
@@ -35,7 +35,7 @@ final class CalculationParser
         $operator = $match[1] ?? 'calc';
         if (in_array($operator, ['calc', 'abs', 'sign'], true)) {
             $this->skipSpaces();
-            $argument = $this->sum($depth);
+            $argument = $this->sum($depth, $fractional);
             if ($argument === null || ($this->value[$this->offset] ?? '') !== ')') {
                 return null;
             }
@@ -43,7 +43,7 @@ final class CalculationParser
 
             return match ($operator) {
                 'abs' => $argument instanceof LengthScale
-                    ? new LengthScale($argument->numerator, $argument->denominator)
+                    ? $argument->absolute()
                     : new LengthComparison('abs', [$argument]),
                 'sign' => $argument instanceof LengthScale
                     ? new LengthScale($argument->numerator === 0 ? 0 : 1, 1, $argument->sign) : null,
@@ -51,6 +51,7 @@ final class CalculationParser
             };
         }
 
+        $stepped = in_array($operator, ['round', 'mod', 'rem'], true);
         if ($operator === 'round') {
             $this->skipSpaces();
             $strategy = 'nearest';
@@ -68,7 +69,7 @@ final class CalculationParser
                 $this->skipSpaces();
                 $arguments[] = 'none';
             } else {
-                $argument = $this->sum($depth);
+                $argument = $this->sum($depth, $fractional || $stepped);
                 if ($argument === null) {
                     return null;
                 }
@@ -91,7 +92,7 @@ final class CalculationParser
             }
         }
 
-        if (in_array($operator, ['round', 'mod', 'rem'], true)) {
+        if ($stepped) {
             if ($operator === 'round' && count($arguments) === 1 && $arguments[0] instanceof LengthScale) {
                 $arguments[] = new LengthScale();
             }
@@ -117,13 +118,13 @@ final class CalculationParser
         return new LengthComparison($operator, $arguments);
     }
 
-    private function sum(int $depth): LengthCalculation|LengthScale|null
+    private function sum(int $depth, bool $fractional): LengthCalculation|LengthScale|null
     {
         $terms = [];
         $number = null;
         $sign = 1;
         while (true) {
-            $product = $this->product($depth);
+            $product = $this->product($depth, $fractional);
             if ($product === null) {
                 return null;
             }
@@ -155,7 +156,7 @@ final class CalculationParser
         return $number ?? LengthSum::fromTerms($terms);
     }
 
-    private function product(int $depth): LengthCalculation|LengthScale|null
+    private function product(int $depth, bool $fractional): LengthCalculation|LengthScale|null
     {
         $scale = new LengthScale();
         $unit = $length = null;
@@ -174,13 +175,13 @@ final class CalculationParser
                         return null;
                     }
                     $unit = $match[3];
-                    if ($first && !in_array($this->value[$this->offset] ?? '', ['*', '/'], true)) {
+                    if (!$fractional && $first && !in_array($this->value[$this->offset] ?? '', ['*', '/'], true)) {
                         return LengthSum::literal($match[0], $this->viewport);
                     }
                 }
                 $scale = $scale->by($match[2], $match[1] === '-', $divide);
             } else {
-                $group = $this->group($depth + 1);
+                $group = $this->group($depth + 1, $fractional);
                 if ($group === null) {
                     return null;
                 }
@@ -211,7 +212,7 @@ final class CalculationParser
         }
 
         if ($unit !== null) {
-            $term = Length::product($scale, $unit, $this->viewport);
+            $term = Length::product($scale, $unit, $this->viewport, $fractional);
 
             return $term === null ? null : LengthSum::single($term);
         }

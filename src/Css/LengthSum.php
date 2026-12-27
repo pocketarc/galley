@@ -56,6 +56,21 @@ final readonly class LengthSum implements LengthCalculation
         return array_any($this->terms, static fn (array $term) => $term[1]->usesViewport());
     }
 
+    public function fractions(int $size, Font $face, int $lineHeight, ?ComputedFont $root, ?Paper $viewport): ComputedFraction
+    {
+        // Resolve font and viewport units before percentages. The percentage basis can change on the next sheet.
+        $terms = [];
+        foreach ($this->terms as [$sign, $term]) {
+            $terms[] = [$sign, match (true) {
+                $term instanceof LengthCalculation => $term->fractions($size, $face, $lineHeight, $root, $viewport),
+                $term->isPercentage() => $term,
+                default => $term->fraction($size, $face, $lineHeight, $root, $viewport),
+            }];
+        }
+
+        return new ComputedFraction('sum', $terms, $this->scale);
+    }
+
     public function compute(ComputedFont $font, ComputedFont $root, ?Paper $viewport): ComputedLength
     {
         // Resolve font and viewport lengths against the declaring element.

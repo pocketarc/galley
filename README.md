@@ -270,7 +270,7 @@ Set `letter-spacing: 10%` to add two pixels between letters at a font size of 20
 
 Use `word-spacing: calc(1ch - 10%)` to combine lengths and percentages. In 20-pixel Courier, each space is 10 pixels wider with this value. For a child with a 10-pixel font, the inherited length is 12 pixels, and the percentage term contributes -1 pixel.
 
-Use `word-spacing: calc(0.5 * 2ch)` to add one digit's width to each space. In 20-pixel Courier, this adds 12 pixels. `text-indent`, `letter-spacing`, and `word-spacing` accept up to 32 number, length, or percentage operands in one calculation. Multiplication and division come first. Each product and the final sum must resolve to whole pixels.
+Use `word-spacing: calc(0.5 * 2ch)` to add one digit's width to each space. In 20-pixel Courier, this adds 12 pixels. `text-indent`, `letter-spacing`, and `word-spacing` accept up to 32 number, length, or percentage operands in one calculation. Multiplication and division come first.
 
 Set `text-align` on `html`, `body` or any block inside `body`. Nested blocks inherit the alignment. Use `left`, `center` or `right` to align each line. For example, use `<p style="text-align: right">Total 42</p>` to align the total with the paragraph's right edge.
 
@@ -321,6 +321,8 @@ With `width: calc((min(100%, 240px) - 20px) / 2)`, the paragraph is 90 pixels wi
 For `text-indent: abs(10% - 20px)`, a 100-pixel column produces a 10-pixel indent, 200 pixels produces none, and 400 pixels produces a 20-pixel indent. `sign()` accepts unitless numbers and returns -1, 0, or 1.
 
 With Courier set to 20px, `width: round(down, 100%, 1ch)` fits as many whole characters as the column can hold. Each character is 12 pixels wide. A 130-pixel column leaves the paragraph 120 pixels wide. `mod(-18px, 5px)` gives 2 pixels, and `rem(-18px, 5px)` gives -3 pixels.
+
+Use `width: round(50%, 1px)` to round half the column width to the nearest pixel. In a 191-pixel column, the paragraph width is 96 pixels, enough for eight characters in 20-pixel Courier. In a 189-pixel column, the paragraph width is 95 pixels, and the eighth character wraps.
 
 With `width: clamp(120px, 75%, 180px)`, the paragraph is 120 pixels wide in a 140-pixel column, 150 pixels wide in a 200-pixel column and 180 pixels wide in a 280-pixel column. Use `min()` for an upper limit or `max()` for a lower limit.
 
@@ -727,7 +729,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of the 288 visual comparisons, 115 are unchanged pairs from Web Platform Tests (WPT).
+Of the 289 visual comparisons, 115 are unchanged pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

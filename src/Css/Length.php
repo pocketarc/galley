@@ -70,7 +70,7 @@ final class Length
         return $length;
     }
 
-    public static function product(LengthScale $scale, string $unit, bool $viewport): ?self
+    public static function product(LengthScale $scale, string $unit, bool $viewport, bool $fractional = false): ?self
     {
         $unit = self::unit($unit, true, $viewport, false);
         if ($unit === null) {
@@ -78,7 +78,7 @@ final class Length
         }
         // Check each product before adding it to the sum because a fractional length can produce a whole number of pixels after multiplication.
         $length = new self($scale->numerator, '', $unit, $scale->sign, $scale);
-        if (isset(self::PIXELS_PER_UNIT[$unit])) {
+        if (!$fractional && isset(self::PIXELS_PER_UNIT[$unit])) {
             $length->resolve();
         }
 
@@ -173,7 +173,7 @@ final class Length
         return intdiv(5 * $fontSizePx + 3, 4);
     }
 
-    public function resolve(
+    private function basis(
         int $fontSizePx = self::INITIAL_FONT_SIZE,
         ?int $percentOf = null,
         ?Paper $paper = null,
@@ -182,14 +182,14 @@ final class Length
         ?Font $rootFont = null,
         ?int $rootFontSizePx = null,
         ?int $rootLineHeightPx = null,
-    ): int {
+    ): array {
         if (in_array($this->unit, ['rem', 'ric', 'rch', 'rex', 'rcap'], true)) {
             $font = $rootFont ?? $font;
             $fontSizePx = $rootFontSizePx ?? $fontSizePx;
         } elseif ($this->unit === 'rlh') {
             $lineHeightPx = $rootLineHeightPx ?? $lineHeightPx;
         }
-        [$basis, $divisor] = match ($this->unit) {
+        return match ($this->unit) {
             // The built-in fonts lack a glyph for U+6C34, so the CSS fallback for the ideographic advance is 1em.
             'number', 'em', 'rem', 'ic', 'ric' => [$fontSizePx, 1],
             'lh', 'rlh' => [$lineHeightPx ?? self::normalLineHeight($fontSizePx), 1],
@@ -203,6 +203,37 @@ final class Length
             'vmax' => [$paper === null ? null : max($paper->printableWidthPx, $paper->printableHeightPx), 100],
             default => self::PIXELS_PER_UNIT[$this->unit],
         };
+    }
+
+    public function fraction(int $size, Font $face, int $lineHeight, ?ComputedFont $root, ?Paper $viewport): LengthScale
+    {
+        [$basis, $divisor] = $this->basis($size, null, $viewport, $lineHeight, $face,
+            $root?->face, $root?->sizePx, $root?->lineHeightPx);
+
+        return $this->fractionOf($basis, $divisor);
+    }
+
+    public function fractionOf(?int $basis, int $divisor): LengthScale
+    {
+        if ($basis === null || $divisor <= 0) {
+            throw new InvalidArgumentException(self::PIXEL_ERROR);
+        }
+
+        return $this->scale?->multiply($basis, $divisor) ?? throw new InvalidArgumentException(self::PIXEL_ERROR);
+    }
+
+    public function resolve(
+        int $fontSizePx = self::INITIAL_FONT_SIZE,
+        ?int $percentOf = null,
+        ?Paper $paper = null,
+        ?int $lineHeightPx = null,
+        Font $font = Font::Courier,
+        ?Font $rootFont = null,
+        ?int $rootFontSizePx = null,
+        ?int $rootLineHeightPx = null,
+    ): int {
+        [$basis, $divisor] = $this->basis($fontSizePx, $percentOf, $paper, $lineHeightPx, $font, $rootFont,
+            $rootFontSizePx, $rootLineHeightPx);
         // The same page margin percentage can resolve against the sheet's width or height.
         if ($basis !== null && $basis === $this->cachedBasis) {
             return $this->cachedPixels;
