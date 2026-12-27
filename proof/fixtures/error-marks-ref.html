@@ -1,0 +1,14 @@
+<!doctype html>
+<style>
+  @page {
+    size: 100px 80px;
+    margin: 24px 20px;
+    font: 20px/24px Courier;
+    @top-left { content: "P" counter(page); text-decoration: underline wavy 1px green }
+  }
+  p { font: 20px/32px Courier; text-decoration: underline wavy 1px red; text-underline-offset: 2px }
+  span { color: navy; text-decoration: none }
+  p + p { break-before: page }
+</style>
+<p>AB<span>CDE</span></p>
+<p><span>FGH</span>IJ</p>

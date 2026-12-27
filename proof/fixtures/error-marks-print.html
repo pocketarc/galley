@@ -1,0 +1,13 @@
+<!doctype html>
+<link rel="match" href="error-marks-ref.html">
+<style>
+  @page {
+    size: 100px 80px;
+    margin: 24px 20px;
+    font: 20px/24px Courier;
+    @top-left { content: "P" counter(page); text-decoration: grammar-error }
+  }
+  p { font: 20px/32px Courier; text-decoration: spelling-error double 5px navy; text-underline-offset: 7px }
+  span { color: navy; text-decoration: none }
+</style>
+<p>AB<span>CDEFGH</span>IJ</p>

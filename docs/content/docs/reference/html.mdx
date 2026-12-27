@@ -277,6 +277,7 @@ sources:
   - tests/TextAlignTest.php
   - tests/TextColorTest.php
   - tests/TextDecorationTest.php
+  - tests/ErrorDecorationTest.php
   - tests/TextDefaultsTest.php
   - tests/TextIndentTest.php
   - tests/TextJustifyTest.php
@@ -699,7 +700,7 @@ The old price has a maroon line through it. The new price has a navy underline. 
 
 | Property | Supported values | Initial value |
 | --- | --- | --- |
-| `text-decoration-line` | `none` or any combination of `underline`, `overline`, `line-through` and `blink`, each at most once. `blink` has no effect in print. | `none` |
+| `text-decoration-line` | `none`, `spelling-error`, `grammar-error` or any combination of `underline`, `overline`, `line-through` and `blink`, each at most once. `blink` has no effect in print. | `none` |
 | `text-decoration-color` | One [color](/reference/html/#color), including `transparent` | `currentColor` |
 | `text-decoration-style` | `solid`, `double`, `dashed`, `dotted` or `wavy` | `solid` |
 | `text-decoration-thickness` | `auto`, `from-font`, a length, a percentage of the font size or a [calculation](#calculations-for-text) | `auto` |
@@ -708,9 +709,22 @@ The shorthand accepts these four components in any order. Keep the line names to
 
 These properties do not inherit by default. `initial` and `unset` restore the initial values. `inherit` copies the parent's computed values. A line that starts on a parent still runs through its children in the parent's decoration color. Setting `text-decoration: none` on a child removes only that child's own lines.
 
-Use `text-decoration-color: transparent` to hide an element's own lines. A line from an ancestor stays visible. A child can copy the hidden lines with `text-decoration: inherit` and make its copy visible with `text-decoration-color: navy`.
+Use `text-decoration-color: transparent` to hide an element's own underline, overline or strikethrough. A line from an ancestor stays visible. A child can copy the hidden lines with `text-decoration: inherit` and make its copy visible with `text-decoration-color: navy`.
 
 Galley paints underlines and overlines behind the letters and strikethroughs in front. Lines run continuously across the letters and internal spaces. They stop before any space dropped at a line break. For a repeated header or footer, set the decoration in its [margin box](/reference/html/#margin-label-decorations).
+
+### Spelling and grammar marks
+
+Use [`spelling-error` or `grammar-error`](https://drafts.csswg.org/css-text-decor-4/#propdef-text-decoration-line) to mark text you have already checked. Galley draws a red wave under a spelling error and a green wave under a grammar error. It leaves the text unchanged.
+
+```html
+<p>The <span style="text-decoration: spelling-error">quikc</span> fox
+<span style="text-decoration-line: grammar-error">jump</span> high.</p>
+```
+
+Each mark must be the only line value in its declaration. You can supply a color, style and thickness in the shorthand. The mark ignores those settings and `text-underline-offset`, even when the decoration color is `transparent`. A child can still inherit those settings for a separate underline.
+
+The wave starts one tenth of the font size below the baseline. Its stroke is one twentieth of the font size. At 20 pixels, the stroke is one pixel thick and the peaks are six pixels apart.
 
 ### Line thickness and underline offset
 
@@ -3278,7 +3292,7 @@ A negative indent can move a label past the left edge of its box. The text must 
 
 ### Margin label decorations
 
-Use [text decorations](/reference/html/#text-decorations) in a margin box to underline, overline or strike through the label. The line follows the printed text, including spaces and counters. For a rule across the width of the box, use a [border](/reference/html/#margin-box-borders).
+Use [text decorations](/reference/html/#text-decorations) in a margin box to underline, overline or strike through the label, or to add a [spelling or grammar mark](#spelling-and-grammar-marks). The line follows the printed text, including spaces and counters. For a rule across the width of the box, use a [border](/reference/html/#margin-box-borders).
 
 ```css
 @page {

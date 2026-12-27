@@ -151,7 +151,7 @@ final class TextDecorationTest extends TestCase
                 preg_match_all('/test_'.$kind.'_value\("'.$name.'", "([^"]+)"/', $html, $cases);
                 self::assertCount($count, $cases[1]);
                 foreach ($cases[1] as $value) {
-                    $supported = $kind === 'valid' && !preg_match('/-error|rgba/', $value);
+                    $supported = $kind === 'valid' && !str_contains($value, 'rgba');
                     yield $name.' '.$value => [$name, $value, $supported];
                 }
             }
@@ -165,8 +165,20 @@ final class TextDecorationTest extends TestCase
             $this->expectException(InvalidArgumentException::class);
         }
         [[$line]] = $this->pages('<p style="'.$name.':'.$value.'">A</p>');
-        $expected = array_intersect(['underline', 'overline', 'line-through'], explode(' ', $value));
         $decorations = $line->decorations();
+        if ($value === 'spelling-error' || $value === 'grammar-error') {
+            $color = $value === 'spelling-error' ? 'ff0000' : '008000';
+            self::assertSame(['underline'], array_keys($decorations));
+            self::assertCount(1, $decorations['underline']);
+            [$wave] = $decorations['underline'];
+            self::assertInstanceOf(PatternedLine::class, $wave);
+            self::assertSame('wavy', $wave->style);
+            self::assertSame($color, $wave->bounds->color);
+            self::assertEqualsWithDelta(2.4, $wave->bounds->heightPx, 0.001);
+
+            return;
+        }
+        $expected = array_intersect(['underline', 'overline', 'line-through'], explode(' ', $value));
         self::assertEqualsCanonicalizing(array_values($expected), array_keys($decorations));
         $color = match (true) {
             str_contains($value, 'red') => 'ff0000',
