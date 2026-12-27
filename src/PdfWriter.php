@@ -115,7 +115,7 @@ final class PdfWriter
                     if ($item->stringBlocks !== []) {
                         $strings->append($item, $defaultLanguage);
                     }
-                    $paragraphs[$item->paragraph][] = $item;
+                    $paragraphs[$item->structure ?? $item->paragraph][] = $item;
                 }
             }
             if (count($paragraphs) > self::MAX_ARRAY_ITEMS) {
@@ -145,7 +145,7 @@ final class PdfWriter
                 $parts[$id]['fragments'][] = "<< /Type /MCR /Pg {$pageId} 0 R /MCID {$mcid} >>";
                 [$behind, $strikes] = self::drawDecorations($lines, $paper, $usesWave);
                 $stream .= $behind."/{$role} << /MCID {$mcid} >> BDC\nBT\n";
-                foreach ($lines as $line) {
+                foreach ($lines as $index => $line) {
                     if ($bookmark !== null && $line->text !== '') {
                         // PDF destinations use unrotated page coordinates.
                         $left = $paper->orientation === PageOrientation::RotateLeft ? $paper->widthPx : 0;
@@ -158,7 +158,9 @@ final class PdfWriter
                     foreach ($line->markers as $marker) {
                         $stream .= self::drawLine($marker, $paper, $fontIds, $mapped);
                     }
-                    $stream .= self::drawLine($line, $paper, $fontIds, $mapped);
+                    $next = $lines[$index + 1] ?? null;
+                    $endOfBlock = $next !== null && $line->paragraph !== $next->paragraph && $line->text !== '';
+                    $stream .= self::drawLine($line, $paper, $fontIds, $mapped, $endOfBlock);
                 }
                 $stream .= "ET\nEMC\n".$strikes;
             }
@@ -658,8 +660,9 @@ final class PdfWriter
         );
     }
 
-    private static function drawLine(TextLine $line, Paper $paper, array &$fontIds, array &$mapped): string
-    {
+    private static function drawLine(
+        TextLine $line, Paper $paper, array &$fontIds, array &$mapped, bool $endOfBlock = false,
+    ): string {
         $fontId = $fontIds[$line->font->value] ??= 2 * count($fontIds) + 1;
         $stream = sprintf(
             '/F%d %.2F Tf 1 0 0 1 %s %s Tm ',
@@ -674,7 +677,7 @@ final class PdfWriter
         if ($line->letterSpacingPx !== 0.0) {
             $stream .= sprintf('%.6F Tc ', $line->letterSpacingPx * self::POINTS_PER_PX);
         }
-        $stream .= self::showText($line, $fontId, $fontIds, $mapped);
+        $stream .= self::showText($line, $fontId, $fontIds, $mapped, $line->spaceAfter || $endOfBlock);
         if ($line->color !== Color::BLACK) {
             $stream = self::colorOperator($line->color).$stream;
         }
@@ -682,8 +685,9 @@ final class PdfWriter
         return $line->color === Color::BLACK && $line->colorChanges === [] ? $stream : $stream."0 g\n";
     }
 
-    private static function showText(TextLine $line, int $fontId, array &$fontIds, array &$mappedFonts): string
-    {
+    private static function showText(
+        TextLine $line, int $fontId, array &$fontIds, array &$mappedFonts, bool $spaceAfter,
+    ): string {
         $fontSizePx = $line->fontSizePx;
         $text = $line->text;
         $original = $line->original;
@@ -702,7 +706,7 @@ final class PdfWriter
             $reset .= "0 Tc\n";
             $resetAt = max(0, strlen($text) - 1);
         }
-        if ($line->spaceAfter) {
+        if ($spaceAfter) {
             if ($languages !== [] && $languages[array_key_last($languages)] !== null) {
                 $languages[strlen($text)] = null;
             }

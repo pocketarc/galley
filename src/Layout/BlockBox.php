@@ -26,8 +26,8 @@ final class BlockBox
     public TextAlignment $alignment { get => $this->block->alignment; }
     public ?ListMarker $insideMarker { get => $this->block->marker?->inside ? $this->block->marker : null; }
     public WrapMode $wrapping { get => $this->block->wrapping; }
-    public TextRole $role { get => $this->block->role; }
-    public ?Bookmark $bookmark { get => $this->block->bookmark; }
+    public readonly TextRole $role;
+    public readonly ?Bookmark $bookmark;
     public private(set) int|float $contentLeft;
     public private(set) int $contentWidth;
     private int|float $left;
@@ -41,6 +41,8 @@ final class BlockBox
     ) {
         $this->constraint = new BlockWidth($block, $parent?->constraint, $breaker);
         $this->language = $block->language ?? $parent?->language;
+        $this->role = $block->continuesParagraph && $parent !== null ? $parent->role : $block->role;
+        $this->bookmark = $block->continuesParagraph ? $parent?->bookmark : $block->bookmark;
     }
 
     public function measure(Paper $paper): ?string

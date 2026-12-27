@@ -227,6 +227,7 @@ final readonly class Flow implements IteratorAggregate
         ?InlineBox $inline = null,
         ?WrapContext $wrapping = null,
         Length|int|null $tabSize = null,
+        bool $inParagraph = false,
     ): Generator {
         $empty = true;
         foreach ($this->styles->childNodes($parent) as $node) {
@@ -246,7 +247,7 @@ final readonly class Flow implements IteratorAggregate
                     if ($end > $start) {
                         $empty = false;
                         $part = substr($text, $start, $end - $start);
-                        yield $inline === null && $transform === TextTransform::None && $decoration === null
+                        yield $inline === null && $inlineLanguage === null && $transform === TextTransform::None && $decoration === null
                             && $wrapping === null && $spaces === SpaceMode::Collapse
                             ? $part : new TextRun($part, $transform, $color, $inlineLanguage,
                                 $inline, $decoration->active ?? [], $wrapping, $spaces, $tabSize);
@@ -283,10 +284,10 @@ final readonly class Flow implements IteratorAggregate
             }
 
             $tag = $node->localName;
-            $inlineChild = Markup::isInlineText($tag);
-            if ($inlineChild || $tag === 'html' || $tag === 'body' || Markup::isContentBlock($tag)) {
+            $textElement = Markup::isInlineText($tag);
+            if ($textElement || $tag === 'html' || $tag === 'body' || Markup::isContentBlock($tag)) {
                 $style = $this->styles->properties($node, $this->paper, $color, $alignment, $collapse);
-                $inlineChild = $inlineChild && ($style['display'] ?? null) !== 'list-item';
+                $inlineChild = $textElement && !$this->styles->isBlock($node);
                 $childWrapping = WrapContext::child($wrapping, $style);
                 $childTabSize = $style['tab-size'] ?? $tabSize;
                 if ($tag === 'html') {
@@ -302,6 +303,7 @@ final readonly class Flow implements IteratorAggregate
                     $style['vertical-align'] ?? 'baseline') : null;
                 $childDecoration = TextDecoration::forElement($tag, $style, $font->sizePx, $decoration, $box?->rise);
                 $empty = false;
+                $language = $this->languages[$node] ?? $inlineLanguage;
                 if ($inlineChild) {
                     $childCollapse = $this->styles->whiteSpaceCollapse($node, $collapse);
                     if (($style['string-set'] ?? []) !== [] && $this->styles->needsPageNumbers) {
@@ -310,7 +312,7 @@ final readonly class Flow implements IteratorAggregate
                     }
                     yield from $this->children($node, $name, $style['color'], $childAlignment,
                         $childCollapse, $style['text-transform'] ?? $transform,
-                        $this->languages[$node] ?? $inlineLanguage, $childDecoration, $box, $childWrapping, $childTabSize);
+                        $language, $childDecoration, $box, $childWrapping, $childTabSize, $inParagraph);
                     continue;
                 }
                 if ($this->ignoreAvoidance) {
@@ -320,11 +322,14 @@ final readonly class Flow implements IteratorAggregate
                 if ($tag === 'body') {
                     unset($style['background-color']);
                 }
+                $role = TextRole::tryFrom($tag);
+                $continues = $textElement && $inParagraph;
                 $children = $this->children($node, $pageName, $style['color'], $childAlignment,
                     $this->styles->whiteSpaceCollapse($node, $collapse), $style['text-transform'] ?? $transform,
-                    decoration: $childDecoration, wrapping: $childWrapping, tabSize: $childTabSize);
-                yield new Block($style, $children, $pageName, $childAlignment, TextRole::tryFrom($tag) ?? TextRole::P,
-                    $this->languages[$node] ?? $inlineLanguage, $childWrapping->mode ?? WrapMode::AllowSplits);
+                    $continues ? $language : null, $childDecoration, wrapping: $childWrapping, tabSize: $childTabSize,
+                    inParagraph: $continues || $role !== null);
+                yield new Block($style, $children, $pageName, $childAlignment, $role ?? TextRole::P,
+                    $continues ? null : $language, $childWrapping->mode ?? WrapMode::AllowSplits, $continues);
             } elseif ($tag === 'br') {
                 $empty = false;
                 if ($inline !== null) {

@@ -28,6 +28,7 @@ final class TextLayout
 
     private int $cursor = 0;
     private int $paragraph = 0;
+    private int $structure = 0;
     private PageBreak $pendingBefore = PageBreak::Auto;
     private PageBreak $pendingAfter = PageBreak::Auto;
     private array $boxes = [];
@@ -763,14 +764,14 @@ final class TextLayout
             $inline = new InlineText($color, $language, $base);
 
             if ($part instanceof Block) {
-                ++$this->paragraph;
+                $this->blockBoundary($part);
                 yield from $this->block($part, $parent);
                 // An empty child has no row of its own, so its width depends on the sheet its parent places it on.
                 if ($this->rowCount > $start && $this->empty !== []) {
                     $this->previousRow->error ??= $this->measureEmpty($this->empty, $this->previousRow->paper);
                     $this->empty = [];
                 }
-                ++$this->paragraph;
+                $this->blockBoundary($part);
             }
         }
 
@@ -781,6 +782,15 @@ final class TextLayout
         if ($this->rowCount > $start && $this->afterBreak !== []) {
             $this->previousRow->error ??= $this->measureEmpty($this->afterBreak, $this->previousRow->paper);
             $this->afterBreak = [];
+        }
+    }
+
+    private function blockBoundary(Block $block): void
+    {
+        ++$this->paragraph;
+        // A span can start a new block while remaining in the same PDF paragraph or heading.
+        if (!$block->continuesParagraph) {
+            $this->structure = $this->paragraph;
         }
     }
 
@@ -1105,7 +1115,7 @@ final class TextLayout
             $this->paragraph, $spaceAfter, $color, $wordSpacing, $letterSpacing, $original,
             $parent->role ?? TextRole::P, $parent?->bookmark, $parent?->language,
             $font->face, $above, $colors, $languages, $faces, $decorations, $sizes, $rises, $below, $tabs,
-            $this->stringBlocks);
+            $this->stringBlocks, structure: $this->structure);
 
         $row = new Row($top, $this->cursor, $this->paper, $this->pageName,
             $this->takeBreak(), $this->boxes, $line, $error, $constraint);

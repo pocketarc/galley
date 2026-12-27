@@ -93,7 +93,7 @@ final class Stylesheet
             $this->apply($element, $declarations, [1, 0, 0, 0]);
         }
         foreach ($this->blockProperties as [$element, $property]) {
-            if (!$this->isListItem($element)) {
+            if (!$this->isBlock($element)) {
                 throw new InvalidArgumentException("Unsupported CSS property on <{$element->localName}>: {$property}.");
             }
         }
@@ -222,7 +222,14 @@ final class Stylesheet
         return $assignments === [] ? null : new ElementStrings($assignments, $element, $this);
     }
 
-    public function isListItem(Element $element): bool
+    public function isBlock(Element $element): bool
+    {
+        $display = $this->styles[$element]['display'][1] ?? Markup::defaultDisplay($element->localName);
+
+        return $display === 'block' || $display === 'list-item';
+    }
+
+    private function isListItem(Element $element): bool
     {
         $display = $this->styles[$element]['display'][1] ?? null;
 
@@ -1192,8 +1199,8 @@ final class Stylesheet
         $display = Markup::defaultDisplay($tag);
         $inline = Markup::isInlineText($tag);
         $content = $inline || ($display === 'block' && $tag !== 'html');
-        // Validation is deferred until after the cascade because a later rule can turn an inline text element into a block
-        // list item with `display: list-item`.
+        // A later rule can turn an inline text element into a block.
+        // The renderer must use the final display value when applying block properties.
         $block = $active && $inline ? null : $display === 'block';
         foreach ($declarations as [$property, $value]) {
             $supported = match ($property) {
@@ -1201,7 +1208,7 @@ final class Stylesheet
                 'quotes', 'counter-reset', 'counter-increment', 'counter-set' => $display === 'block' || $display === 'inline',
                 'list-style-type', 'list-style-position', 'list-style-image' => $element !== null && ($display === 'block' || $inline),
                 'display' => $display !== null && ($value === 'none' || $value === $display
-                    || ($value === 'list-item' && $element !== null && $content)),
+                    || ($element !== null && $content && ($value === 'block' || $value === 'list-item'))),
                 'writing-mode', 'direction', 'white-space-collapse', 'text-wrap-mode',
                 'overflow-wrap', 'word-break', 'text-transform', 'tab-size', 'color' => $display !== null,
                 'text-decoration-line', 'text-decoration-color', 'text-decoration-style',

@@ -61,7 +61,7 @@ final class InlineValueTest extends PaginationTestCase
     #[TestWith(['<data cite="source" hidden>Three</data>'])]
     #[TestWith(['<del value="1">One</del>'])]
     #[TestWith(['<ins datetime="2026" DATETIME="2025">Item</ins>'])]
-    #[TestWith(['<time datetime="09:00" style="display:block">9 am</time>'])]
+    #[TestWith(['<time datetime="09:00" style="display:inline-block">9 am</time>'])]
     #[TestWith(['<span datetime="09:00">9 am</span>'])]
     #[TestWith(['<cite cite="book">Book</cite>'])]
     public function testAttributeAndDisplayLimits(string $html): void

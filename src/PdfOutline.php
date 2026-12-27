@@ -34,18 +34,19 @@ final class PdfOutline
             'initial' => $initial,
             'label' => '',
             'space' => false,
+            'paragraph' => $line->paragraph,
         ];
         $entry = &$this->entries[$structureId];
         if (!$bookmark->needsText || strlen($entry['label']) > PdfWriter::MAX_STRING_BYTES) {
             return;
         }
 
-        // A line break adds a space to the bookmark label only if it's
-        // explicit or falls between words.
-        if ($entry['space']) {
+        // Block boundaries separate words in bookmark labels even when the HTML has no space.
+        if ($entry['space'] || $entry['paragraph'] !== $line->paragraph) {
             $entry['label'] .= ' ';
         }
         $entry['space'] = $line->spaceAfter;
+        $entry['paragraph'] = $line->paragraph;
 
         // One byte past the label limit is enough to detect overflow
         // without storing the rest of the text.

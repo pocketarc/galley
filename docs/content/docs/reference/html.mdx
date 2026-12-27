@@ -94,6 +94,7 @@ sources:
   - tests/BlockBackgroundClipTest.php
   - tests/BlockFontTest.php
   - tests/BlockFontSizeTest.php
+  - tests/BlockDisplayTest.php
   - tests/BlockLanguageTest.php
   - tests/BlockListItemTest.php
   - tests/BlockSpacingTest.php
@@ -689,7 +690,7 @@ The headings print as `1. Pack` and `2. Send`. The paragraph takes no number. Ea
 
 Set `list-style` or its longhands on the item or an ancestor, including `html`. Without a style on the item or its ancestors, the marker is a solid disc outside the block. HTML lists supply their own [numbering](#ordered-lists) or [bullet shape](#bulleted-lists).
 
-An inline text element such as `span` accepts block properties such as `width` and `height` when its winning display value is `list-item`. Galley rejects `inline list-item` and `flow-root list-item`.
+A list item accepts [block properties](#block-layout) such as `width` and `height`. Galley rejects `inline list-item` and `flow-root list-item`.
 
 ### List marker position
 
@@ -1832,9 +1833,22 @@ Galley rejects `hidden="until-found"` in any combination of uppercase and lowerc
 | `html` | `block` | `none`, `flow`, `block flow`, `flow block` |
 | `body` and [content blocks](#content-blocks) except `li` | `block` | The values for `html` and [`list-item`](#css-list-items) |
 | `li` | `list-item` | `none`, `block`, `flow`, `block flow`, `flow block` |
-| [Inline text elements](#inline-fonts) | `inline` | `none`, `inline flow`, `flow inline`, [`list-item`](#css-list-items) |
+| [Inline text elements](#inline-fonts) | `inline` | `none`, `inline flow`, `flow inline`, `block`, `flow`, `block flow`, `flow block`, [`list-item`](#css-list-items) |
 | `br`, `wbr` | `inline` | `none`, `inline flow`, `flow inline` |
 | `head`, `title`, `style`, `meta`, `link` | `none` | None |
+
+Use [`display: block`](https://www.w3.org/TR/CSS22/visuren.html#block-boxes) to put an inline text element on a line of its own. The element keeps its default text styles. For example, `strong` still increases the font weight.
+
+```html
+<style>
+  h2 span { display: block; padding-left: 12px; color: navy }
+</style>
+<h2>Orders<span>December</span></h2>
+```
+
+The subtitle `December` starts 12 pixels to the right of `Orders` on the next line. The PDF has one `H2` tag and one bookmark, `Orders December`. A [list item](#css-list-items) inside a paragraph or heading also stays in the same PDF tag. The default bookmark omits the marker.
+
+An inline text element accepts [block properties](#block-layout) such as `width`, `padding`, `border` and `break-before` when its winning display value is `block` or `list-item`. The order of the properties in the rule doesn't matter. With `display: inline` or `display: none`, Galley rejects block properties on that element. It also rejects `inline-block`.
 
 Wherever `list-item` is accepted, it can appear with `block`, `flow` or both in any order. On `li`, a block value without `list-item` removes the marker and the automatic counter step. Adding `flow` to a display value leaves its behavior unchanged. Any winning `display` declaration overrides the HTML default. Even `p { display: block }` makes a paragraph with `hidden` visible if all its ancestors are visible.
 
@@ -3130,7 +3144,7 @@ Use `letter-spacing` and `word-spacing` on `html`, `body`, a [content block](/re
 
 In Courier, the three characters in `A B` take 36 pixels. The two gaps add 4 pixels and the space gains another 4. The result fills exactly 44 pixels. The `C` wraps onto the next line. Galley adds no spacing at either edge of a line. [Justification](/reference/html/#text-alignment) distributes any space left after these adjustments.
 
-An inline element boundary or an unused [`<wbr>`](/reference/html/#optional-line-breaks) leaves the spacing between adjacent letters unchanged. Galley rejects these properties on inline elements. It also rejects percentages and `calc()`.
+An inline element boundary or an unused [`<wbr>`](/reference/html/#optional-line-breaks) leaves the spacing between adjacent letters unchanged. Galley rejects these properties on elements with `display: inline`. It also rejects percentages and `calc()`.
 
 A page inherits both adjustments from `html`. Each margin box inherits them from its page. A length keeps the pixel value it had where you set it.
 
@@ -3268,7 +3282,7 @@ With `border: 4px solid transparent; background: yellow border-box`, the yellow 
 
 The shorthand accepts one color, `none` for the image and up to two box keywords in any order. All are optional, but at least one must be present. The last box sets the clip. Omitting the color clears it, so `background: content-box` alone paints nothing. `initial` and `unset` reset both properties when used alone in the shorthand.
 
-On a block that spans pages, `content-box` excludes the top padding on the first sheet and the bottom padding on the last. It excludes both side paddings on every sheet. `body` still fills the area inside the page margins, and `@page` still fills the entire sheet. Inline text elements have no padding or borders, so all three boxes give the same highlight.
+On a block that spans pages, `content-box` excludes the top padding on the first sheet and the bottom padding on the last. It excludes both side paddings on every sheet. `body` still fills the area inside the page margins, and `@page` still fills the entire sheet. With `display: inline`, text elements have no padding or borders, so all three boxes give the same highlight.
 
 ### Inline backgrounds
 
