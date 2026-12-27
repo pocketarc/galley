@@ -296,7 +296,7 @@ final readonly class Flow implements IteratorAggregate
         $empty = true;
         foreach ($this->styles->childNodes($parent) as $node) {
             if ($node instanceof Text) {
-                $text = $node->data;
+                $text = SpaceMode::convert($node->data, $collapse);
                 if (preg_match(WinAnsi::UNSUPPORTED_TEXT, $text) !== 0) {
                     throw new InvalidArgumentException('Body text contains a character outside Galley\'s supported text range.');
                 }
@@ -394,7 +394,10 @@ final readonly class Flow implements IteratorAggregate
                             inline: true, collapse: $childCollapse, target: $target);
                     }
                     if (isset($style['leader'])) {
-                        $label = $childCollapse === 'collapse' ? $node->textContent : explode("\n", $node->textContent, 2)[0];
+                        $label = SpaceMode::convert($node->textContent, $childCollapse);
+                        if ($childCollapse !== 'collapse') {
+                            $label = explode("\n", $label, 2)[0];
+                        }
                         if (MarginContent::normalize($label) !== '') {
                             $pattern = str_replace(' ', "\u{00a0}", $style['leader']);
                             yield new TextRun(WinAnsi::encode($pattern), $style['text-transform'] ?? $transform, $style['color'],

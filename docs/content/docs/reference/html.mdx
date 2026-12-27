@@ -267,6 +267,7 @@ sources:
   - tests/VerticalPaddingTest.php
   - tests/ViewportUnitTest.php
   - tests/PreformattedTest.php
+  - tests/PreserveSpacesTest.php
   - tests/TabSizeTest.php
   - tests/WhiteSpaceTest.php
   - tests/WordBreakTest.php
@@ -549,6 +550,8 @@ Set `overflow-wrap` on `html`, `body`, [content blocks](/reference/html/#content
 | `preserve-breaks nowrap` | `preserve-breaks` | `nowrap` |
 | `pre` | `preserve` | `nowrap` |
 | `pre-wrap` | `preserve` | `wrap` |
+| `preserve-spaces` | `preserve-spaces` | `wrap` |
+| `preserve-spaces nowrap` | `preserve-spaces` | `nowrap` |
 | `break-spaces` | `break-spaces` | `wrap` |
 | `break-spaces nowrap` | `break-spaces` | `nowrap` |
 
@@ -563,6 +566,10 @@ With enough room for each line, the paragraph prints `Ada Reed` above `17 Birch 
 
 HTML parsing converts a literal carriage return or a carriage return followed by a line feed to one line feed. The character references `&#10;` and `&NewLine;` also produce a line feed. Galley treats `&#13;` and form feeds as spaces.
 
+[`preserve-spaces`](https://www.w3.org/TR/css-text-4/#valdef-white-space-collapse-preserve-spaces) keeps each space and converts each tab and line feed to one space. For example, `Ada&#9;&#10;Reed` prints with two spaces between the names. The value of `tab-size` has no effect. A visible `<br>` still ends the line.
+
+The [CSS Text draft](https://www.w3.org/TR/css-text-4/#white-space-phase-2) leaves the treatment of trailing spaces open for this value. Galley treats the resulting spaces as it does with `pre-wrap` when wrapping is enabled and `pre` with `nowrap`.
+
 Both `preserve` and `break-spaces` keep spaces, tabs and line feeds. The difference appears when text can wrap.
 
 - With `pre-wrap`, Galley can wrap after a run of spaces and tabs. Those characters hang past the end of a wrapped line and do not affect its alignment. Before a forced break or the end of a block, they count toward alignment up to the available width.
@@ -571,7 +578,7 @@ Both `preserve` and `break-spaces` keep spaces, tabs and line feeds. The differe
 
 Use [`tab-size`](/reference/html/#tab-stops) to set the distance between stops for preserved tabs.
 
-The `white-space` shorthand accepts `collapse`, `preserve-breaks`, `preserve` or `break-spaces` alone or combined with `wrap` or `nowrap` in either order. An omitted property gets its initial value. For example, `white-space: wrap` resets line feeds to `collapse`. Use `text-wrap: wrap` or `text-wrap-mode: wrap` to change only wrapping.
+The `white-space` shorthand accepts `collapse`, `preserve-breaks`, `preserve`, `preserve-spaces` or `break-spaces` alone or combined with `wrap` or `nowrap` in either order. An omitted property gets its initial value. For example, `white-space: wrap` resets line feeds to `collapse`. Use `text-wrap: wrap` or `text-wrap-mode: wrap` to change only wrapping.
 
 ```html
 <p style="width: 10ch; font-size: 20px">Go to <span style="white-space: nowrap">Gate 12</span></p>
@@ -585,7 +592,7 @@ Galley accepts only `wrap` and `nowrap` for `text-wrap` and `text-wrap-mode` apa
 
 ### Tab stops
 
-[`tab-size`](https://www.w3.org/TR/css-text-3/#tab-size-property) sets the interval between stops for [preserved tabs](/reference/html/#white-space). The initial value is `8`. A tab that collapses into a space ignores this property.
+[`tab-size`](https://www.w3.org/TR/css-text-3/#tab-size-property) sets the interval between stops for [preserved tabs](/reference/html/#white-space). The initial value is `8`. This property has no effect on tabs that Galley converts to spaces.
 
 | Value | Distance between stops |
 | --- | --- |
