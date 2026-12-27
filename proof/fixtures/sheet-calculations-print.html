@@ -1,0 +1,15 @@
+<!doctype html>
+<link rel="match" href="sheet-calculations-ref.html">
+<style>
+  @page {
+    size: calc(420mm / 2) clamp(210mm, 99mm * 3, 420mm);
+    margin: calc(10 * 1mm);
+    padding: calc(5 * 1mm);
+    @top-left { content: "Order " counter(page) }
+  }
+  @page :left { size: calc(300pt - 1pt) calc(2 * 100pt) }
+  p { border: 2px solid navy; text-align: right }
+  p + p { break-before: page }
+</style>
+<p>Apples</p>
+<p>Pears</p>

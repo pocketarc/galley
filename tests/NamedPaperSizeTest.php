@@ -161,6 +161,112 @@ final class NamedPaperSizeTest extends TestCase
         self::assertStringContainsString('/XYZ 595.28 841.89 null', $output);
     }
 
+    public function testCalculatedSheetSizesMatchTheOrderAndSlipReference(): void
+    {
+        $base = __DIR__.'/../proof/fixtures/sheet-calculations-';
+        $html = file_get_contents($base.'print.html');
+        $ref = file_get_contents($base.'ref.html');
+        self::assertIsString($html);
+        self::assertIsString($ref);
+        $pdf = Pdf::html($html);
+        self::assertSame(Pdf::html($ref)->output(), $pdf->output());
+        self::assertSame([794, 399], array_column($pdf->papers, 'widthPx'));
+        self::assertSame([1123, 267], array_column($pdf->papers, 'heightPx'));
+        self::assertSame([595.275591, 299.0], array_column($pdf->papers, 'widthPt'));
+        self::assertSame([841.889764, 200.0], array_column($pdf->papers, 'heightPt'));
+        self::assertSame([680, 285], array_column($pdf->papers, 'printableWidthPx'));
+        foreach ($pdf->papers as $paper) {
+            self::assertSame(38, $paper->marginPx);
+            self::assertSame([19, 19, 19, 19], [
+                $paper->paddingTopPx, $paper->paddingRightPx, $paper->paddingBottomPx, $paper->paddingLeftPx,
+            ]);
+        }
+    }
+
+    public function testCalculatedDimensionsMatchAllUpstreamMetricSheets(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-page/page-size-011-print-ref.html');
+        self::assertIsString($html);
+        $calculated = preg_replace('/(\d+)mm/', 'calc($1 * 1mm)', $html, -1, $replaced);
+        self::assertSame(29, $replaced);
+        self::assertIsString($calculated);
+        $pdf = Pdf::html($calculated);
+        self::assertCount(14, $pdf->papers);
+        self::assertSame(Pdf::html($html)->output(), $pdf->output());
+    }
+
+    #[TestWith(['595pt 842pt', 793, 1123, 595.0, 842.0])]
+    #[TestWith(['calc(595pt) max(800pt, 842pt)', 793, 1123, 595.0, 842.0])]
+    #[TestWith(['24.9pc 12.5pc', 398, 200, 298.8, 150.0])]
+    #[TestWith(['calc(1in + 10mm) 210mm', 134, 794, 100.346457, 595.275591])]
+    #[TestWith(['calc(200px / 3)', 67, 67, 50.0, 50.0])]
+    #[TestWith(['calc(99.4999999px)', 99, 99, 74.624999, 74.624999])]
+    #[TestWith(['calc(99px + .5px)', 100, 100, 74.625, 74.625])]
+    #[TestWith(['calc(70mm * 3) clamp(210mm, 99mm * 3, 420mm)', 794, 1123, 595.275591, 841.889764])]
+    public function testPageSizeCalculationsKeepPhysicalDimensions(
+        string $size, int $width, int $height, float $widthPt, float $heightPt,
+    ): void {
+        $paper = Pdf::html('<style>@page{size:'.$size.';margin:0}</style>X')->paper;
+        self::assertSame([$width, $height], [$paper->widthPx, $paper->heightPx]);
+        self::assertSame([$widthPt, $heightPt], [$paper->widthPt, $paper->heightPt]);
+        self::assertEquals($paper, Pdf::html('X', $paper)->paper);
+    }
+
+    #[TestWith(['margin:calc(10 * 1mm)', 38, 0])]
+    #[TestWith(['padding:calc(5 * 1mm)', 0, 19])]
+    #[TestWith(['margin:10pt', 13, 0])]
+    #[TestWith(['padding:1.2pc', 0, 19])]
+    #[TestWith(['margin:calc(.5px)', 1, 0])]
+    #[TestWith(['padding:calc(.49999px)', 0, 0])]
+    #[TestWith(['padding:calc(-1mm)', 0, 0])]
+    public function testCalculatedPageSpacingRoundsOnce(string $rule, int $margin, int $padding): void
+    {
+        $paper = Pdf::html('<style>@page{size:200px 100px;margin:0;'.$rule.'}</style>X')->paper;
+        self::assertSame($margin, $paper->marginPx);
+        self::assertSame($padding, $paper->paddingTopPx);
+    }
+
+    public function testPageFontChangesTheCalculatedSheetSize(): void
+    {
+        $html = '<style>@page{size:calc(210mm + 1em) calc(297mm - 1lh);font:16px/20px Courier;margin:1cm}'
+            .'@page :first{font:20px/24px Courier}p+p{break-before:page}</style><p>X</p><p>Y</p>';
+        $papers = Pdf::html($html)->papers;
+        self::assertSame([814, 810], array_column($papers, 'widthPx'));
+        self::assertSame([1099, 1103], array_column($papers, 'heightPx'));
+        self::assertSame([610.275591, 607.275591], array_column($papers, 'widthPt'));
+        self::assertSame([823.889764, 826.889764], array_column($papers, 'heightPt'));
+    }
+
+    #[TestWith(['calc(-1mm / 10)'])]
+    #[TestWith(['calc(0pt)'])]
+    #[TestWith(['calc(3.99px)'])]
+    #[TestWith(['calc(3.9999999px)'])]
+    #[TestWith(['calc(19200px + .1px)'])]
+    #[TestWith(['calc(0% + 210mm)'])]
+    #[TestWith(['calc(1em + 1vw)'])]
+    #[TestWith(['max(10px,50%)'])]
+    public function testInvalidSheetCalculationsAreRejected(string $size): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>@page{size:'.$size.';margin:0}</style>');
+    }
+
+    public function testFractionalPageMarginsCannotHideNegativeResults(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Negative margins are allowed only in page margin boxes.');
+        Pdf::html('<style>@page{size:A4;margin:calc(-.01mm)}</style>X');
+    }
+
+    #[TestWith(['padding:calc(1px + 0.1%)'])]
+    #[TestWith(['margin:calc(5% - 10mm)'])]
+    public function testPageSpacingWithPercentagesStillRequiresWholePixels(string $rule): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Each CSS length must resolve to a whole number of pixels');
+        Pdf::html('<style>@page{size:200px 100px;margin:0;'.$rule.'}</style>X');
+    }
+
     public function testUpstreamPageSizeDescriptors(): void
     {
         $base = __DIR__.'/../proof/wpt/css/css-page/parsing/size-';

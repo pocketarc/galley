@@ -597,6 +597,8 @@ Use `@page { size: A4; margin: 10mm }` to print on a sheet that is 210 mm wide a
 
 For A4, the Galley layout is 794 by 1,123 CSS pixels. Each 10 mm page margin is 38 pixels. Read `$pdf->paper->widthPt` and `$pdf->paper->heightPt` for the physical sheet size in PDF points before rotation.
 
+Use `@page { size: calc(420mm / 2) 297mm; margin: calc(10 * 1mm) }` for A4 with 10 mm margins. Galley rounds the final margin to 38 pixels. Rounding each millimeter first gives 40 pixels.
+
 With `@page { font-size: 20px; size: calc(2in + 1em) calc(3in - 8px) }`, the sheet measures 212 by 280 CSS pixels. A single calculation can set both dimensions of a square sheet.
 
 Use `@page { size: 400px 200px; margin: 20px; max-width: 300px }` to limit the printable width to 300 pixels. The resulting sheet is 340 pixels wide, with a 20-pixel margin on each side. You can also set `min-width`, `min-height` and `max-height`. If the minimum exceeds the maximum, the computed size is the minimum.
@@ -950,7 +952,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 615 visual comparisons include 357 test/reference pairs from the original Web Platform Tests (WPT).
+The 616 visual comparisons include 357 test/reference pairs from the original Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

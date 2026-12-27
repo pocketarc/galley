@@ -1,0 +1,13 @@
+<!doctype html>
+<style>
+  @page {
+    size: A4;
+    margin: 38px;
+    padding: 19px;
+    @top-left { content: "Order 1" }
+  }
+  @page :left { size: 299pt 200pt; @top-left { content: "Order 2" } }
+  p { border: 2px solid navy; text-align: right }
+</style>
+<p style="break-after: page">Apples</p>
+<p>Pears</p>

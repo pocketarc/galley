@@ -817,10 +817,8 @@ final class Stylesheet
         $heightPt = $defaults->heightPt;
         $size = $page['size'] ?? 'auto';
         if (is_array($size)) {
-            $width = $this->pixels($font, $size[0]);
-            $height = $this->pixels($font, $size[1]);
-            $widthPt = $size[0]->pagePoints ?? null;
-            $heightPt = $size[1]->pagePoints ?? null;
+            [$width, $widthPt] = $this->sheetDimension($font, $size[0]);
+            [$height, $heightPt] = $this->sheetDimension($font, $size[1]);
             if ($width <= 0 || $height <= 0) {
                 throw new InvalidArgumentException('Each length in the page size descriptor must resolve to a positive pixel value.');
             }
@@ -832,10 +830,10 @@ final class Stylesheet
         $right = $this->pageMargin($font, $page, 'margin-right', $width, $defaults->marginRightPx);
         $bottom = $this->pageMargin($font, $page, 'margin-bottom', $height, $defaults->marginBottomPx);
         $left = $this->pageMargin($font, $page, 'margin-left', $width, $defaults->marginLeftPx);
-        $paddingTop = max(0, $this->pixels($font, $page['padding-top'] ?? null, $height) ?? $defaults->paddingTopPx);
-        $paddingRight = max(0, $this->pixels($font, $page['padding-right'] ?? null, $width) ?? $defaults->paddingRightPx);
-        $paddingBottom = max(0, $this->pixels($font, $page['padding-bottom'] ?? null, $height) ?? $defaults->paddingBottomPx);
-        $paddingLeft = max(0, $this->pixels($font, $page['padding-left'] ?? null, $width) ?? $defaults->paddingLeftPx);
+        $paddingTop = max(0, $this->pageSpacing($font, $page['padding-top'] ?? null, $height) ?? $defaults->paddingTopPx);
+        $paddingRight = max(0, $this->pageSpacing($font, $page['padding-right'] ?? null, $width) ?? $defaults->paddingRightPx);
+        $paddingBottom = max(0, $this->pageSpacing($font, $page['padding-bottom'] ?? null, $height) ?? $defaults->paddingBottomPx);
+        $paddingLeft = max(0, $this->pageSpacing($font, $page['padding-left'] ?? null, $width) ?? $defaults->paddingLeftPx);
         [$borderTop, $borderRight, $borderBottom, $borderLeft] = $this->pageBorderWidths($page, $font);
         $initialWidth = $width;
         $initialHeight = $height;
@@ -853,12 +851,42 @@ final class Stylesheet
             heightPt: $height === $initialHeight ? $heightPt : null);
     }
 
+    private function sheetDimension(ComputedFont $font, Length|LengthCalculation $length): array
+    {
+        if ($length instanceof LengthCalculation) {
+            $length = Length::pageLength($this->pageFraction($font, $length));
+        }
+
+        return [$font->pixels($length, $this->rootFont), $length->pagePoints];
+    }
+
+    private function pageFraction(ComputedFont $font, LengthCalculation $length): LengthScale
+    {
+        return $length->fractions($font->sizePx, $font->face, $font->lineHeightPx, $this->rootFont, null)
+            ->evaluate(null, 1);
+    }
+
+    private function pageSpacing(
+        ComputedFont $font, Length|LengthCalculation|null $length, int $size, bool $margin = false,
+    ): ?int {
+        if ($length instanceof LengthCalculation && !$length->containsPercentage()) {
+            $exact = $this->pageFraction($font, $length);
+            if ($margin) {
+                // Check the sign before rounding so negative margins below half a pixel are rejected instead of becoming zero.
+                Length::nonnegativeMargin($exact->sign * $exact->numerator);
+            }
+            $length = Length::pageLength($exact);
+        }
+
+        return $this->pixels($font, $length, $size);
+    }
+
     private function pageMargin(ComputedFont $font, array $page, string $edge, int $size, int $default): ?int
     {
         if (!array_key_exists($edge, $page)) {
             return $default;
         }
-        $margin = $this->pixels($font, $page[$edge], $size);
+        $margin = $this->pageSpacing($font, $page[$edge], $size, margin: true);
 
         return $margin === null ? null : Length::nonnegativeMargin($margin);
     }

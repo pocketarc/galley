@@ -26,7 +26,7 @@ final class CalculationParser
         private readonly bool $independentPercentages = false,
     ) {}
 
-    public static function parse(string $value, bool $viewport, bool $line = false): LengthCalculation|LengthScale|null
+    public static function parse(string $value, bool $viewport, bool $fractional = false): LengthCalculation|LengthScale|null
     {
         $parser = new self($value, $viewport);
         $result = $parser->group(1);
@@ -36,7 +36,7 @@ final class CalculationParser
         }
         // Check absolute lengths after the full calculation, including inactive rules. Relative units may cancel before this check.
         if ($result instanceof LengthCalculation && $result->calculationUnit() === 'px') {
-            if ($line) {
+            if ($fractional) {
                 self::pixels($result, Font::Courier);
             } else {
                 $size = Length::INITIAL_FONT_SIZE;

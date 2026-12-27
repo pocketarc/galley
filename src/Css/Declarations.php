@@ -523,8 +523,8 @@ final class Declarations
         $sizes = [];
         foreach ($dimensions as $dimension) {
             $length = str_contains($dimension, '(')
-                ? LengthComparison::parse($dimension, viewport: false, percentage: false)
-                : Length::parse($dimension, pageMetric: true);
+                ? self::fractionalCalculation($dimension, viewport: false)
+                : Length::parse($dimension, physical: true);
             if ($length === null || ($length instanceof Length && $length->isZero())) {
                 return [];
             }
@@ -1291,10 +1291,16 @@ final class Declarations
         if (!str_contains($value, '(')) {
             return Length::parse($value, viewport: $viewport, signed: true, snapAsLine: true);
         }
+
+        return self::fractionalCalculation($value, $viewport);
+    }
+
+    private static function fractionalCalculation(string $value, bool $viewport): ?LengthCalculation
+    {
         if (str_contains($value, '%')) {
             return null;
         }
-        $length = CalculationParser::parse($value, $viewport, line: true);
+        $length = CalculationParser::parse($value, $viewport, fractional: true);
 
         return $length instanceof LengthCalculation ? $length : null;
     }
@@ -1509,10 +1515,12 @@ final class Declarations
                 continue;
             }
             $block = !$page && !$marginBox;
-            $length = str_contains($token, '(')
-                ? LengthComparison::parse($token, viewport: $block)
-                : Length::parse($token, percentage: true, viewport: $block,
-                    signed: $marginBox && $property === 'margin', pageMetric: $page);
+            $length = match (true) {
+                !str_contains($token, '(') => Length::parse($token, percentage: true, viewport: $block,
+                    signed: $marginBox && $property === 'margin', physical: $page),
+                $page && !str_contains($token, '%') => self::fractionalCalculation($token, viewport: false),
+                default => LengthComparison::parse($token, viewport: $block),
+            };
             if ($length === null) {
                 return [];
             }
