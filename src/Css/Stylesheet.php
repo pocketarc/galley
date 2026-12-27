@@ -1169,14 +1169,14 @@ final class Stylesheet
             'em', 'i', 'cite', 'dfn', 'var', 'address' => ['font-style' => [[], 'italic']],
             'code', 'kbd', 'samp' => ['font-family' => [[], Font::Courier]],
             'a' => $element->hasAttribute('href') ? [
-                'color' => [[], '0000ff'],
+                'color' => [[], Color::LINK_TEXT],
                 'text-decoration-line' => [[], ['underline']],
             ] : [],
             'abbr' => $element->hasAttribute('title') ? [
                 'text-decoration-line' => [[], ['underline']],
                 'text-decoration-style' => [[], 'dotted'],
             ] : [],
-            'mark' => ['color' => [[], Color::BLACK], 'background-color' => [[], 'ffff00']],
+            'mark' => ['color' => [[], Color::BLACK], 'background-color' => [[], Color::MARK]],
             'small' => ['font-size' => [[], FontSizeKeyword::Smaller]],
             'sub', 'sup' => [
                 'font-size' => [[], FontSizeKeyword::Smaller],

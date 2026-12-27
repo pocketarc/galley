@@ -344,6 +344,8 @@ sources:
   - proof/fixtures/target-text-ref.html
   - proof/fixtures/text-align-print.html
   - proof/fixtures/text-align-ref.html
+  - proof/fixtures/system-colors-print.html
+  - proof/fixtures/system-colors-ref.html
   - proof/fixtures/light-dark-print.html
   - proof/fixtures/light-dark-ref.html
   - proof/fixtures/text-color-print.html
@@ -420,6 +422,35 @@ sources:
   - proof/wpt/css/css-box/parsing/padding-invalid.html
   - proof/wpt/css/css-box/parsing/padding-valid.html
   - proof/wpt/css/css-color/blacksquare-ref.html
+  - proof/wpt/css/css-color/deprecated-sameas-001.html
+  - proof/wpt/css/css-color/deprecated-sameas-002.html
+  - proof/wpt/css/css-color/deprecated-sameas-003.html
+  - proof/wpt/css/css-color/deprecated-sameas-004.html
+  - proof/wpt/css/css-color/deprecated-sameas-005.html
+  - proof/wpt/css/css-color/deprecated-sameas-006.html
+  - proof/wpt/css/css-color/deprecated-sameas-007.html
+  - proof/wpt/css/css-color/deprecated-sameas-008.html
+  - proof/wpt/css/css-color/deprecated-sameas-009.html
+  - proof/wpt/css/css-color/deprecated-sameas-010.html
+  - proof/wpt/css/css-color/deprecated-sameas-011.html
+  - proof/wpt/css/css-color/deprecated-sameas-012.html
+  - proof/wpt/css/css-color/deprecated-sameas-013.html
+  - proof/wpt/css/css-color/deprecated-sameas-014.html
+  - proof/wpt/css/css-color/deprecated-sameas-015.html
+  - proof/wpt/css/css-color/deprecated-sameas-016.html
+  - proof/wpt/css/css-color/deprecated-sameas-017.html
+  - proof/wpt/css/css-color/deprecated-sameas-018.html
+  - proof/wpt/css/css-color/deprecated-sameas-019.html
+  - proof/wpt/css/css-color/deprecated-sameas-020.html
+  - proof/wpt/css/css-color/deprecated-sameas-021.html
+  - proof/wpt/css/css-color/deprecated-sameas-022.html
+  - proof/wpt/css/css-color/deprecated-sameas-023.html
+  - proof/wpt/css/css-color/deprecated-sameas-ButtonBorder-ref.html
+  - proof/wpt/css/css-color/deprecated-sameas-ButtonFace-ref.html
+  - proof/wpt/css/css-color/deprecated-sameas-Canvas-ref.html
+  - proof/wpt/css/css-color/deprecated-sameas-CanvasText-ref.html
+  - proof/wpt/css/css-color/deprecated-sameas-GrayText-ref.html
+  - proof/wpt/css/css-color/parsing/color-valid-system-color.html
   - proof/wpt/css/css-color/greensquare-ref.html
   - proof/wpt/css/css-color/hex-001.html
   - proof/wpt/css/css-color/hex-002.html
@@ -1217,6 +1248,7 @@ sources:
   - tests/ListStyleTest.php
   - tests/SectionBlockTest.php
   - tests/StructuralSelectorTest.php
+  - tests/SystemColorTest.php
   - tests/TextAlignTest.php
   - tests/TextColorTest.php
   - tests/TextDecorationTest.php
@@ -1980,6 +2012,14 @@ In `length-exponents-print.html`, the media query matches Proof's 480-by-288-pix
 
 The paragraph takes `5e1%` of that width, then subtracts `4e-1px * 1e1`. That leaves 92 pixels. Each letter takes 12 pixels in 20-pixel Courier, so seven letters fit and the eighth wraps. If Galley dropped the four-pixel adjustment, all eight letters would fit. The reference sets the width to 92 pixels directly.
 
+## How the system color tests check the palette
+
+In `system-colors-print.html`, the ticket uses [system colors](/reference/html/#system-colors) for the header, paper, text, backgrounds and borders. The reference uses hex colors. Both files should show a gray header, a yellow highlight behind `Paid` and a blue link on a pale blue strip.
+
+Each of the 23 WPT alias tests starts with a red rectangle. An `@supports` rule replaces red with a deprecated color such as `WindowText`. The rectangle below it uses the current name, in this case `CanvasText`. Both rectangles together must match a single square in the reference.
+
+A matching square alone can't tell whether both names resolved to the wrong shade. `SystemColorTest.php` checks the RGB values for all 19 names in the WPT parsing test. It also checks that the foreground and background pairs meet a [contrast ratio of at least 4.5 to 1](https://www.w3.org/TR/WCAG22/#contrast-minimum) in the PDF palette.
+
 ## Why the receipt prints in navy and green
 
 In `light-dark-print.html`, the receipt lists both light and dark schemes. Galley uses the [light color](/reference/html/#print-color-scheme) of each pair. The sheet is pale blue, and the order number prints in navy on white. The border gets its color from `currentColor`. The declaration that sets the text to navy comes after the border declaration, so resolving the border too early would leave it black.
@@ -2596,7 +2636,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 363 comparisons. In 156 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 47 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 387 comparisons. In 179 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 70 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -2788,7 +2828,7 @@ The four hex tests and 16 RGB tests each stack two paragraphs 192 pixels wide an
 
 Proof's default sheet leaves exactly 192 pixels of printable height. The instructions above the square take another 20 pixels. On that sheet, the first half fits below the instructions and the second moves to page two. The reference square moves to page two intact. The images would differ even if Galley got the colors right.
 
-Only the 47 CSS Color pairs start with a 5-by-4-inch sheet (480 by 384 pixels). Proof keeps the 48-pixel margins and Times-Roman font it uses for CSS Page. The taller sheet leaves 288 pixels of printable height, enough for the instructions and the whole square.
+Only the 70 CSS Color pairs start with a 5-by-4-inch sheet (480 by 384 pixels). Proof keeps the 48-pixel margins and Times-Roman font it uses for CSS Page. The taller sheet leaves 288 pixels of printable height, enough for the instructions and the whole square.
 
 In `hex-001`, both halves and the reference use `#008000`. The test can still fail if the earlier red background wins or a gap separates the halves. In `hex-002`, the lower half adds a fully opaque alpha channel (`#008000FF`). In `hex-003` and `hex-004`, the short forms `#070` and `#070F` must match the darker green `#007700`.
 
