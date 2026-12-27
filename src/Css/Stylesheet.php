@@ -423,12 +423,13 @@ final class Stylesheet
         if (!$sides && !$cover) {
             return false;
         }
-        $names = ['' => true];
+        $names = ['' => ''];
         $forced = false;
         $minimum = false;
         foreach ($this->layoutStyles() as $style) {
             $minimum = $minimum || isset($style['min-height']);
-            $names[$style['page'][1] ?? ''] = true;
+            $name = $style['page'][1] ?? '';
+            $names[$name] = $name;
             $forced = $forced || ($style['break-before'][1] ?? null) === PageBreak::Forced
                 || ($style['break-after'][1] ?? null) === PageBreak::Forced;
         }
@@ -441,7 +442,7 @@ final class Stylesheet
             return true;
         }
 
-        return $sides && array_any(array_keys($names), fn (string $name) => $this->differsFromRightPage($name, 1));
+        return $sides && array_any($names, fn (string $name) => $this->differsFromRightPage($name, 1));
     }
 
     private function differsFromRightPage(string $name, int $index): bool
@@ -1647,7 +1648,7 @@ final class Stylesheet
                     : Declarations::marginBox($box, $css, $strings, $styles);
                 array_push($declarations, ...$parsed);
             }
-            $this->readPage($list, $declarations, $media);
+            $this->readPage($list, $declarations, $media, $strings);
         }
         $this->pendingRules = $this->inactiveStyles = [];
         foreach ($blockProperties as [$element, $side, $property]) {
@@ -1685,7 +1686,7 @@ final class Stylesheet
         throw new InvalidArgumentException('The CSS @page rule is invalid.');
     }
 
-    private function readPage(string $list, array $declarations, MediaMatch $media): void
+    private function readPage(string $list, array $declarations, MediaMatch $media, array $strings): void
     {
         if ($media === MediaMatch::BySize) {
             $declarations = array_filter($declarations, static fn (array $entry) => $entry[0] !== 'size');
@@ -1695,13 +1696,15 @@ final class Stylesheet
         foreach (explode(',', $list) as $selector) {
             $selector = trim($selector);
             if (($selector === '' && $list !== '')
-                || !preg_match('/\A([^:]*+)(?::(?:first|left|right))*+\z/i', $selector, $parts)
-                || ($parts[1] !== '' && !Declarations::isCustomIdentifier($parts[1]))) {
-                throw new InvalidArgumentException("Unsupported CSS selector: {$selector}.");
+                || !preg_match('/\A([^:]*+)(?::(?:first|left|right))*+\z/i', $selector, $parts)) {
+                throw Selector::unsupported($selector, $strings);
             }
 
-            $name = $parts[1];
-            $pseudo = strtolower(substr($selector, strlen($name)));
+            $name = $parts[1] === '' ? '' : Declarations::pageName($parts[1], $strings);
+            if ($name === null) {
+                throw Selector::unsupported($selector, $strings);
+            }
+            $pseudo = strtolower(substr($selector, strlen($parts[1])));
             $first = substr_count($pseudo, ':first');
             $left = substr_count($pseudo, ':left');
             $right = substr_count($pseudo, ':right');

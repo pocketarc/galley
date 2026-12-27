@@ -150,6 +150,9 @@ final class Declarations
                 $properties = $transform === null ? [] : [$name => $transform];
             } elseif (self::isFont($name)) {
                 $properties = self::fontDeclarations($name, $value, $strings);
+            } elseif (!$page && $name === 'page') {
+                $pageName = self::pageName($value, $strings);
+                $properties = $pageName === null ? [] : [$name => strtolower($pageName) === 'auto' ? null : $pageName];
             } elseif (!$page && $name === 'string-set') {
                 $assignments = GeneratedText::assignments($value, $strings, $styles);
                 $properties = $assignments === null ? [] : [$name => $assignments];
@@ -342,7 +345,7 @@ final class Declarations
                 break;
             }
             $reversedList = $amount === null && $name === 'list-item';
-            if (self::isReservedCounterName($name)) {
+            if (self::isReservedName($name)) {
                 throw new InvalidArgumentException($error);
             }
             if (!$page && ($name === 'page' || $name === 'pages')) {
@@ -878,7 +881,17 @@ final class Declarations
         return $font;
     }
 
-    public static function isReservedCounterName(string $name): bool
+    public static function pageName(string $token, array $strings): ?string
+    {
+        if (!preg_match('/\A'.Tokenizer::ESCAPABLE_IDENTIFIER.'\z/u', $token)) {
+            return null;
+        }
+        $name = Tokenizer::identifierValue($token, $strings);
+
+        return in_array(strtolower($name), self::RESERVED_IDENTIFIERS, true) ? null : $name;
+    }
+
+    public static function isReservedName(string $name): bool
     {
         $keyword = strtolower($name);
 
@@ -887,7 +900,7 @@ final class Declarations
 
     public static function isCounterName(string $value): bool
     {
-        return preg_match('/\A'.Tokenizer::IDENTIFIER.'\z/u', $value) === 1 && !self::isReservedCounterName($value);
+        return preg_match('/\A'.Tokenizer::IDENTIFIER.'\z/u', $value) === 1 && !self::isReservedName($value);
     }
 
     public static function isCustomIdentifier(string $value): bool
@@ -970,9 +983,6 @@ final class Declarations
         }
 
         $name = self::physicalDimension($name);
-        if ($name === 'page' && self::isCustomIdentifier($value)) {
-            return [$name => strtolower($value) === 'auto' ? null : $value];
-        }
         if (str_starts_with($name, 'page-break-')) {
             if (!in_array($value, ['auto', 'avoid', 'always'], true)) {
                 return [];

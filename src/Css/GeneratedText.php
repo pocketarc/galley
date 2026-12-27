@@ -77,15 +77,17 @@ final readonly class GeneratedText
 
     public static function assignments(string $value, array $strings, array $styles): ?array
     {
-        if (strtolower($value) === 'none') {
-            return [];
-        }
-
         $offset = 0;
         $assignments = [];
         do {
-            if (!preg_match(Tokenizer::IDENTIFIER_TOKEN, $value, $token, 0, $offset)
-                || !Declarations::isCustomIdentifier($token[1]) || strtolower($token[1]) === 'none') {
+            if (!preg_match(Tokenizer::ESCAPABLE_IDENTIFIER_TOKEN, $value, $token, 0, $offset)) {
+                return null;
+            }
+            $name = Tokenizer::identifierValue($token[1], $strings);
+            if ($value === $token[1] && strtolower($name) === 'none') {
+                return [];
+            }
+            if (Declarations::isReservedName($name)) {
                 return null;
             }
             $offset += strlen($token[0]);
@@ -93,7 +95,7 @@ final readonly class GeneratedText
             if ($source === null) {
                 return null;
             }
-            $assignments[] = [$token[1], $source];
+            $assignments[] = [$name, $source];
             if ($offset === strlen($value)) {
                 return $assignments;
             }
