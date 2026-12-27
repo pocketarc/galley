@@ -53,16 +53,22 @@ final class Length
         if ($value === '0') {
             return new self(0, '', 'px');
         }
-        if (!preg_match('/\A(\d+|\d*\.\d+)([a-z]+|%)?\z/i', $value, $parts)) {
+        if (!preg_match('/\A('.LengthScale::NUMBER.')([a-z]++|%)?\z/i', $value, $parts)) {
             return null;
         }
 
+        $number = LengthScale::decimal($parts[1]);
+        if ($number === null) {
+            return null;
+        }
+        if (!isset($parts[2]) && $number[1] === '' && trim($number[0], '0') === '') {
+            return new self(0, '', 'px');
+        }
         $unit = self::unit(strtolower($parts[2] ?? ''), $percentage, $viewport, $unitless);
         if ($unit === null) {
             return null;
         }
-        $number = explode('.', $parts[1], 2);
-        $length = new self(intval($number[0]), rtrim($number[1] ?? '', '0'), $unit, $sign);
+        $length = new self(intval($number[0]), $number[1], $unit, $sign);
         if (isset(self::PIXELS_PER_UNIT[$unit])) {
             $length->resolve();
         }
