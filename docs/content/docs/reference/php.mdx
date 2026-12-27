@@ -16,6 +16,7 @@ sources:
   - src/Css/Length.php
   - src/Css/MediaMatch.php
   - src/Css/Stylesheet.php
+  - src/Css/Supports.php
   - src/Css/ComputedFont.php
   - src/Css/Declarations.php
   - src/Css/FontWeight.php
@@ -69,6 +70,7 @@ sources:
   - tests/PdfPageLabelsTest.php
   - tests/PdfTest.php
   - tests/PrintMediaTest.php
+  - tests/SupportsTest.php
   - tests/RootLineHeightTest.php
   - tests/TextLayoutTest.php
   - tests/VariablePageHeightTest.php
@@ -267,7 +269,7 @@ Here `$paper->printableWidthPx` is 180. The right margin becomes 20 pixels, or 1
 | `Pdf::html(...)` | `InvalidArgumentException` | A counter declaration has an invalid name, a malformed list or an amount outside the signed 32-bit range (`-2147483648` through `2147483647`). |
 | `Pdf::html(...)` | `InvalidArgumentException` | Adding an increment would take a counter below `PHP_INT_MIN` or above `PHP_INT_MAX`. Galley checks this before applying `counter-set`, even on sheets without labels. |
 | `Pdf::html(...)` | `InvalidArgumentException` | A [formatted margin label](/reference/html/#alignment-and-overflow) exceeds its available width or height, or [indentation](/reference/html/#margin-label-indentation) moves the text off the sheet. |
-| `Pdf::html(...)` | `InvalidArgumentException` | Galley rejects markup, an attribute, a media query, a style, a language tag or a character in the page text. [CSS validation](/reference/html/#rejected-input) includes inactive groups. |
+| `Pdf::html(...)` | `InvalidArgumentException` | Galley rejects markup, an attribute, a media query, a style, a language tag or a character in the page text. [CSS validation](/reference/html/#rejected-input) includes inactive media groups. Galley skips rules inside a failed [feature query](/reference/html/#feature-queries). |
 | `Pdf::html(...)` | `InvalidArgumentException` | An [encoded PDF property or language tag](/reference/html/#document-metadata) exceeds 65,535 bytes. |
 | `Pdf::html(...)` | `InvalidArgumentException` | The document exceeds 8,191 pages or a single page contains more than 8,191 [paragraph and heading tags](/reference/html/#text). |
 | `Pdf::html(...)` | `RuntimeException` | A document property contains a character outside printable ASCII and `mb_convert_encoding` is unavailable. |

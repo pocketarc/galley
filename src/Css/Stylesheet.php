@@ -1469,21 +1469,36 @@ final class Stylesheet
     {
         $strings = [];
         // Replacing a comment with a space can introduce a descendant combinator.
-        $source = Tokenizer::prepare($css, $strings);
+        $queries = stripos($css, '@supports') !== false;
+        $source = Tokenizer::prepare($css, $strings, deferUnsupported: $queries);
         $css = str_replace("\v", ' ', $source);
         $offset = 0;
         $parents = [];
         while ($offset < strlen($css)) {
+            if ($queries && preg_match('/@supports(?![a-z0-9_-])/Ai', $css, $rule, 0, $offset)) {
+                if (Supports::open($source, $offset, $strings)) {
+                    $parents[] = null;
+                }
+                $offset += strspn($css, " \t\r\n", $offset);
+                continue;
+            }
+            if (end($parents) === null && preg_match('/;\s*(?=\})/A', $css, $end, 0, $offset)) {
+                $offset += strlen($end[0]);
+            }
             if (!preg_match('/([^{}]+)\{\s*|\}\s*/A', $css, $rule, 0, $offset)) {
                 throw new InvalidArgumentException('Invalid CSS rule.');
             }
             $start = $offset;
             $offset += strlen($rule[0]);
             if (!isset($rule[1])) {
-                $media = array_pop($parents) ?? throw new InvalidArgumentException('Invalid CSS rule.');
+                if ($parents === []) {
+                    throw new InvalidArgumentException('Invalid CSS rule.');
+                }
+                $media = array_pop($parents) ?? $media;
                 continue;
             }
             $prelude = trim($rule[1]);
+            Tokenizer::checkStrings($prelude);
             if (preg_match('/\A@media(?=\s|\(|\z)/i', $prelude)) {
                 $parents[] = $media;
                 $condition = trim(substr($source, $start, strlen($rule[1])));
@@ -1493,7 +1508,9 @@ final class Stylesheet
             }
 
             if (preg_match('/\A@page(?=\s|:|\z)/i', $prelude)) {
-                $this->pendingRules[] = [trim(substr($prelude, 5)), self::pageBlocks($source, $offset), $strings, $media];
+                $blocks = self::pageBlocks($source, $offset);
+                Tokenizer::checkStrings(substr($source, $start, $offset - $start));
+                $this->pendingRules[] = [trim(substr($prelude, 5)), $blocks, $strings, $media];
                 continue;
             }
             if (!preg_match('/([^{}]*)\}\s*/A', $css, $block, 0, $offset)) {
@@ -1502,6 +1519,7 @@ final class Stylesheet
             $offset += strlen($block[0]);
 
             $body = substr($source, $start + strlen($rule[0]), strlen($block[1]));
+            Tokenizer::checkStrings($body);
             if (preg_match('/\A@counter-style\s+(\S+)\z/i', $prelude, $parts)) {
                 $name = CounterStyle::key($parts[1]);
                 $style = Declarations::counterStyle($name, $body, $strings);

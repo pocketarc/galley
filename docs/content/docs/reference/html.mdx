@@ -16,6 +16,7 @@ sources:
   - src/Css/SelectorParser.php
   - src/Css/LocalLink.php
   - src/Css/Stylesheet.php
+  - src/Css/Supports.php
   - src/Css/Tokenizer.php
   - src/Css/GeneratedText.php
   - src/Css/TargetLabel.php
@@ -201,6 +202,7 @@ sources:
   - tests/MarginBoxTest.php
   - tests/MaximumHeightTest.php
   - tests/MediaConditionTest.php
+  - tests/SupportsTest.php
   - tests/MediaFeatureTest.php
   - tests/MediaRangeTest.php
   - tests/MetadataTest.php
@@ -1232,7 +1234,7 @@ The HTML parser decodes character references before Galley reads the value. CSS 
 
 ## CSS rules
 
-`<style>` accepts `@page` rules, [`@counter-style` definitions](#named-counter-styles), `@media` groups and rules with one selector or a comma-separated list of selectors. A `style` attribute accepts declarations only. An empty declaration list has no effect.
+`<style>` accepts `@page` rules, [`@counter-style` definitions](#named-counter-styles), [`@media`](#media-queries) and [`@supports`](#feature-queries) groups and rules with one selector or a comma-separated list of selectors. A `style` attribute accepts declarations only. An empty declaration list has no effect.
 
 You can omit `type` on `<style>`. Galley also accepts an empty value or `text/css` in any combination of uppercase and lowercase ASCII letters. For example, `<style type="TEXT/CSS" media="print">` applies the same CSS as `<style media="print">`. Galley checks the [type value](https://html.spec.whatwg.org/multipage/semantics.html#update-a-style-block) after HTML character references expand. It rejects other values, including `text/css; charset=utf-8` and `text/css` with leading or trailing spaces, even when the media query doesn't match.
 
@@ -2259,6 +2261,46 @@ The default, `normal`, is 1.25 times the root font size, rounded up to a whole p
 An explicit value must resolve to a whole number of pixels from 1 through 19,200. For example, at `17px`, `line-height: 1.5` gives 25.5 pixels and Galley rejects it. A line height smaller than the font size can make the text overlap or extend beyond the sheet.
 
 In the root element's own `font-size` and `line-height`, `lh` and `rlh` use the initial 20-pixel line height. For example, `:root { font-size: 24px; line-height: 1.5lh }` sets a 30-pixel line height. With that rule, `@page { margin: 1rlh }` gives 30-pixel margins and `min-height: 3lh` reserves 90 pixels.
+
+## Feature queries
+
+Use [`@supports`](https://www.w3.org/TR/css-conditional-3/#at-supports) in a `<style>` element to choose rules based on the CSS that Galley understands.
+
+```html
+<style>
+  @supports (display: grid) {
+    .order { display: grid; grid-template-columns: 1fr 1fr }
+  }
+  @supports not (display: grid) {
+    .order { padding-left: 12px }
+  }
+  @media print {
+    @supports (color: navy) and selector(p:has(> strong)) {
+      .order:has(> strong) { color: navy }
+    }
+  }
+</style>
+<p class="order">Order <strong>17</strong></p>
+```
+
+Galley skips the grid rules and prints the order in navy with 12 pixels of left padding. The number is bold.
+
+| Query | Result |
+| --- | --- |
+| `(display: block)` | True. Galley accepts the declaration. |
+| `(display: grid)` | False. Grid layout is unavailable. |
+| `not (display: grid)` | True. The fallback applies. |
+| [`selector(p:has(> strong))`](https://drafts.csswg.org/css-conditional-4/#at-supports-ext) | True, even if the document has no paragraphs. |
+| `selector(p, div)` | False. The function takes one selector. |
+| `selector(:is(p, :unknown))` | False. Galley must support every part of the selector. |
+
+Put one declaration inside the parentheses. A trailing semicolon makes the test false. The check uses the rules for element styles and [generated text](#generated-text). It has no access to document-specific [counter styles](#named-counter-styles) or page descriptors such as `size`. A match leaves the usual checks on the element and its dimensions in place. For example, `(display: inline)` matches, but Galley rejects `p { display: inline }`.
+
+Join tests with `and` or `or`. To use both, group the alternatives in parentheses, as in `(color: navy) and ((display: block) or (display: grid))`. Use `not` before one test or a parenthesized group. Leave a space between each keyword and the opening parenthesis.
+
+Feature queries can nest inside other feature queries and [media queries](#media-queries) in either order. Matching rules retain their place in the cascade and any [page size restrictions](#page-rules-in-media-queries) from the enclosing media queries.
+
+Galley skips a group if its condition is false or the query syntax is invalid. An unknown function evaluates to false. Keep strings closed and braces balanced even in a group you expect Galley to skip.
 
 ## Media queries
 
@@ -3305,7 +3347,7 @@ If the result would exceed 60 Unicode code points, Galley uses decimal. For exam
 
 ### Named counter styles
 
-Use [`@counter-style`](https://www.w3.org/TR/css-counter-styles-3/#the-counter-style-rule) to reuse a numbering system. Define the style at the top level of a `<style>` element or inside [`@media`](/reference/html/#media-queries). A definition can follow its first use, even in another `<style>` element.
+Use [`@counter-style`](https://www.w3.org/TR/css-counter-styles-3/#the-counter-style-rule) to reuse a numbering system. Define the style at the top level of a `<style>` element or inside [`@media`](/reference/html/#media-queries) or [`@supports`](#feature-queries). A definition can follow its first use, even in another `<style>` element.
 
 ```css
 @counter-style Side {
@@ -4224,7 +4266,7 @@ For the document, [blocks](/reference/html/#block-languages) and [inline text](/
 
 Examples of unsupported input include `<img>`, `<table>`, `<p hidden="until-found">`, `<p align="right">`, `<p style="display: inline">` and `<style>p { display: grid }</style>`. Galley checks the original markup before parsing so that even a stray `<td>` cannot disappear silently.
 
-Galley checks the syntax of every query, selector and declaration, including those in inactive groups such as `@media screen`. An unsupported declaration is an error even if its selector matches nothing or another declaration overrides it. Galley also checks property support on every matching element, so `html { border: 1px solid red }` fails even inside an inactive group.
+Galley skips rules inside a [feature query](#feature-queries) that fails. It checks all other selectors and declarations, including those in inactive media groups such as `@media screen`. An unsupported declaration is an error even if its selector matches nothing or another declaration overrides it. Galley also checks property support on every matching element, so `p { display: inline }` fails even inside `@media screen`.
 
 Galley rejects transparent text and partially transparent [colors](/reference/html/#color), including `#639E`, `#663399FE` and `rgb(0 0 0 / 50%)`. It also rejects `calc()` in color channels and any color space other than `srgb` in `color()`. The same limits apply in `@page` and its margin boxes.
 
