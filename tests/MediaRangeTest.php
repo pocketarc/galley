@@ -209,6 +209,99 @@ final class MediaRangeTest extends TestCase
         Pdf::html($style.'X');
     }
 
+    public function testUpstreamCalculatedMinimumAspectRatio(): void
+    {
+        $html = file_get_contents(self::WPT.'mq-calc-008.html');
+        self::assertIsString($html);
+        self::assertSame(1, preg_match('/@media screen and ([^{]+)\{/', $html, $query));
+        foreach ([78, 79, 80] as $height) {
+            $this->assertMatchesPaper(trim($query[1]), new Paper(59, $height, 0), $height <= 79);
+        }
+    }
+
+    public function testCalculatedRatiosCompareTheOriginalSheet(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/media-ratios-print.html');
+        $reference = file_get_contents(__DIR__.'/../proof/fixtures/media-ratios-ref.html');
+        self::assertIsString($html);
+        self::assertIsString($reference);
+        $paper = new Paper(480, 288, 48);
+        $pdf = Pdf::html($html, $paper);
+        self::assertEquals([new Paper(240, 120, 0, 12, 24, 12, 24)], $pdf->papers);
+        self::assertSame(Pdf::html($reference, $paper)->output(), $pdf->output());
+    }
+
+    #[TestWith(['(aspect-ratio:calc(5/3))', true])]
+    #[TestWith(['(min-aspect-ratio: calc(16 / 9))', false])]
+    #[TestWith(['(max-aspect-ratio: calc(1 + 2 / 3))', true])]
+    #[TestWith(['(calc(10 / 2) / min(3, 7) = aspect-ratio)', true])]
+    #[TestWith(['(calc(1 / 3) / .2 = aspect-ratio)', true])]
+    #[TestWith(['(aspect-ratio: .5 / calc(3 / 10))', true])]
+    #[TestWith(['(calc(4 / 3) < aspect-ratio <= calc(10) / calc(12 / 2))', true])]
+    #[TestWith(['(MAX(8, 16) / 9 > aspect-ratio >= 5 / round(3.2))', true])]
+    #[TestWith(['screen, (aspect-ratio: clamp(4, 5, 6) / abs(-3))', true])]
+    #[TestWith(['(aspect-ratio = calc(-2 + 7) / 3)', true])]
+    #[TestWith(['(aspect-ratio > calc(0))', true])]
+    #[TestWith(['(aspect-ratio < 1 / calc(2 - 3))', true])]
+    #[TestWith(['(aspect-ratio > calc(1) / calc(0))', false])]
+    #[TestWith(['(aspect-ratio < calc(0) / 0)', true])]
+    #[TestWith(['(aspect-ratio > calc(2 - 3) / 1)', true])]
+    #[TestWith(['(aspect-ratio = calc(1.6666666666666667))', false])]
+    #[TestWith(['(aspect-ratio < calc(1.6666666666666667))', true])]
+    #[TestWith(['(aspect-ratio:calc(10/**//2)/**//**/ / 3)', true])]
+    public function testCalculatedAspectRatios(string $query, bool $matches): void
+    {
+        $this->assertMatchesPaper($query, new Paper(480, 288, 48), $matches);
+    }
+
+    public function testLongDecimalsRetainPrecisionBesideCalculations(): void
+    {
+        $zeros = str_repeat('0', 10000);
+        $paper = new Paper(480, 288, 0);
+        $this->assertMatchesPaper("(aspect-ratio = calc(1/3) / .2{$zeros})", $paper, true);
+        $this->assertMatchesPaper("(aspect-ratio > calc(1/3) / .2{$zeros}1)", $paper, true);
+        $this->assertMatchesPaper("(aspect-ratio < .5{$zeros}1 / calc(3/10))", $paper, true);
+    }
+
+    public function testCalculatedRatiosKeepLargeDenominatorsExact(): void
+    {
+        $paper = new Paper(480, 288, 0);
+        $divisor = PHP_INT_MAX;
+        $bottom = "calc(5534023222112865483 / {$divisor})";
+        $this->assertMatchesPaper("(aspect-ratio = calc(9223372036854775805 / {$divisor}) / {$bottom})", $paper, true);
+        $this->assertMatchesPaper("(aspect-ratio < calc(9223372036854775806 / {$divisor}) / {$bottom})", $paper, true);
+        $this->assertMatchesPaper("(aspect-ratio > calc(9223372036854775804 / {$divisor}) / {$bottom})", $paper, true);
+    }
+
+    #[TestWith(['calc(1 / 0)'])]
+    #[TestWith(['calc(1px)'])]
+    #[TestWith(['calc(1) / 1%'])]
+    #[TestWith(['min(1, 2) / calc(1em)'])]
+    #[TestWith(['calc(5) / -3'])]
+    #[TestWith(['-1 / calc(2)'])]
+    #[TestWith(['calc(2) /'])]
+    #[TestWith(['/ calc(3)'])]
+    #[TestWith(['calc(2) / 3 / 4'])]
+    #[TestWith(['calc(1 + 2) 3'])]
+    #[TestWith(['calc(2/**/+ 3) / 3'])]
+    #[TestWith(['calc() / 0'])]
+    #[TestWith(['0 / min(1,)'])]
+    #[TestWith(['calc(2 / 3'])]
+    public function testInvalidRatiosFailEvenInInactiveQueries(string $ratio): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style media="print, screen and (aspect-ratio:'.$ratio.')"></style>X');
+    }
+
+    public function testCalculationLimitsApplyToEachComponent(): void
+    {
+        $sum = implode(' + ', array_fill(0, 32, '1'));
+        $paper = new Paper(480, 480, 0);
+        $this->assertMatchesPaper("(aspect-ratio: calc({$sum}) / calc({$sum}))", $paper, true);
+        $this->expectException(InvalidArgumentException::class);
+        MediaMatch::evaluate("(aspect-ratio: calc({$sum}) / calc({$sum} + 1))", $paper);
+    }
+
     public function testLongDecimalRatiosKeepTheLastSignificantDigit(): void
     {
         $zeros = str_repeat('0', 10000);

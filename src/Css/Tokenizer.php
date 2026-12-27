@@ -44,7 +44,7 @@ final class Tokenizer
         return $tokens;
     }
 
-    public static function commaList(string $source): iterable
+    public static function splitList(string $source, string $separator): iterable
     {
         $start = $depth = 0;
         for ($i = 0; $i < strlen($source); ++$i) {
@@ -52,7 +52,7 @@ final class Tokenizer
                 ++$depth;
             } elseif ($source[$i] === ')') {
                 --$depth;
-            } elseif ($source[$i] === ',' && $depth === 0) {
+            } elseif ($source[$i] === $separator && $depth === 0) {
                 yield trim(substr($source, $start, $i - $start));
                 $start = $i + 1;
             }

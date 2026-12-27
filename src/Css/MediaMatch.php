@@ -23,7 +23,7 @@ enum MediaMatch
 
         $result = self::None;
         // Commas inside math functions separate arguments, while commas outside the condition start a new query.
-        foreach (Tokenizer::commaList(strtolower($list)) as $query) {
+        foreach (Tokenizer::splitList(strtolower($list), ',') as $query) {
             $match = self::query($query, $paper, $font);
             if ($match !== self::None && $result !== self::AnySize) {
                 $result = $match;

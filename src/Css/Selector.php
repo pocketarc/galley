@@ -39,7 +39,7 @@ final readonly class Selector
 
     public static function listFromTokens(string $source, array $strings): iterable
     {
-        foreach (Tokenizer::commaList($source) as $selector) {
+        foreach (Tokenizer::splitList($source, ',') as $selector) {
             yield self::fromTokens($selector, $strings);
         }
     }

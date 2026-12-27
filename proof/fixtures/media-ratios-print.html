@@ -1,0 +1,18 @@
+<!doctype html>
+<link rel="match" href="media-ratios-ref.html">
+<style>
+  @page { size: 240px 120px; margin: 0 }
+  html { font: 20px/25px Courier }
+  @media print and (calc(5 / 3) <= aspect-ratio < max(16, 15) / calc(3 * 3)) {
+    @page { size: 300px !important; margin: 12px 24px }
+    p { color: navy }
+  }
+  @media (aspect-ratio >= calc(16 / 9)) {
+    p { display: none }
+  }
+</style>
+<style media="screen, (aspect-ratio: calc(10 / 2) / min(4, 3))">
+  p + p { text-align: end }
+</style>
+<p>Order 17</p>
+<p>Paid</p>
