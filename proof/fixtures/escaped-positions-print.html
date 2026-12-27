@@ -1,0 +1,16 @@
+<!doctype html>
+<link rel="match" href="escaped-positions-ref.html">
+<style>
+  @page { size: 220px 156px; margin: 16px }
+  p:nth-child(\6f dd \6f f .item) { color: navy }
+  p:nth-child(\65 ven \6f f .item) { color: green }
+  p:nth-child(2\6e -1 o\66  p.item)::before { content: "+ " }
+  p:nth-last-child(\2d n+1 \6f f .item)::after { content: " / Last" }
+</style>
+<section>
+  <p class="item">Apples</p>
+  <p>Note</p>
+  <p class="item">Pears</p>
+  <p class="item">Plums</p>
+  <p>Total</p>
+</section>

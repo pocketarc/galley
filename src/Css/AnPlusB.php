@@ -13,9 +13,21 @@ final readonly class AnPlusB
         return new self(0, 1);
     }
 
-    public static function parse(string $expression): ?self
+    public static function parse(string $expression, array $strings = []): ?self
     {
         $expression = strtolower(trim($expression));
+        if ($strings !== [] && str_contains($expression, "\x1e")) {
+            if (!preg_match('/(*UTF)([+-]?\d++|\+\x0b*+)?('.Tokenizer::ESCAPABLE_IDENTIFIER.')/A', $expression, $token)) {
+                return null;
+            }
+            // An escaped digit can be part of the name in `n-5`, but it cannot provide the number in `n + 5`.
+            $name = strtolower(Tokenizer::identifierValue($token[2], $strings));
+            if (!preg_match('/\A(?:odd|even|-?n(?:-\d*)?)\z/', $name)
+                || ($token[1] !== '' && str_starts_with($name, '-'))) {
+                return null;
+            }
+            $expression = rtrim($token[1]).$name.substr($expression, strlen($token[0]));
+        }
         if ($expression === 'even' || $expression === 'odd') {
             return new self(2, $expression === 'even' ? 0 : 1);
         }
