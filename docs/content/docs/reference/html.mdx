@@ -2149,6 +2149,19 @@ A length consists of a number followed immediately by a unit. Only zero can omit
 
 A [CSS number](https://www.w3.org/TR/css-values-4/#numbers) can include a decimal point and a base-ten exponent. Write `e` or `E` followed by an optional sign and at least one digit. For example, `9.6e1px` gives 96 pixels, `15e-1em` gives `1.5em` and `5E+1%` gives `50%`. The `e` in `1em` or `1ex` starts the unit. Keep the number, exponent and unit together without spaces or comments.
 
+A [unit name](https://www.w3.org/TR/css-values-4/#dimensions) accepts [CSS escapes](#css-rules) in declarations, calculations and media queries. Write the digits, decimal point, exponent and percentage sign literally. For example, `9.6e1\70 x` gives 96 pixels. Galley rejects `9.6\65 1px` because the escape starts the unit where the exponent would begin.
+
+```html
+<style>
+  @media (resolution > 1d\70 px) {
+    p { padding-left: 9.6e1\70 x; color: hsl(120d\65 g 100% 25%) }
+  }
+</style>
+<p>Apples</p>
+```
+
+The query compares the [print resolution](#paper-features) with `1dppx`. Galley produces vector output, so the query matches. The paragraph prints in green with 96 pixels of left padding. The hue is `120deg`.
+
 Galley accepts all seven absolute units wherever a length is allowed. Unit names are case-insensitive. At 96 CSS pixels per inch, `1in`, `2.54cm`, `25.4mm`, `101.6Q`, `72pt` and `6pc` all equal `96px`.
 
 For `width`, Galley accepts `12.7mm` (48 pixels) and `12pt` (16 pixels). It rejects `10mm` and `10pt` for this property because both give fractional pixels. For `border-width`, those two lengths snap to 37 and 13 pixels. To round a length explicitly, use [`round()`](#rounding-and-remainders). For example, `round(10pt, 1px)` gives 13 pixels.

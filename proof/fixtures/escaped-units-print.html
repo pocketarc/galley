@@ -1,0 +1,13 @@
+<!doctype html>
+<link rel="match" href="escaped-units-ref.html">
+<style>
+  @page { size: 2.5\69 n 1.25\69 n; margin: 12\70 t }
+  :root { --gap: .5\65 m }
+  p { color: red }
+  @media (width > 1\69 n) and (resolution > 3d\70 px) {
+    p { color: hsl(12e1d\65 g 100% 25%); padding-left: calc(1.2e1\70 x + var(--gap)) }
+  }
+  p + p { padding-left: 25\76 w }
+</style>
+<p>Apples</p>
+<p>Pears</p>

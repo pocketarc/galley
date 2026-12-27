@@ -40,8 +40,22 @@ final class MediaRangeTest extends TestCase
                     '${Math.floor(value/em_size) - 1}' => intdiv($value, 16) - 1,
                 ]);
                 $this->assertMatchesPaper($query, $paper, $not === '');
+                $escaped = strtr($query, ['px' => '\70 x', 'em' => '\65 m']);
+                self::assertNotSame($query, $escaped);
+                $this->assertMatchesPaper($escaped, $paper, $not === '');
             }
         }
+    }
+
+    #[TestWith(['(resolution > 1\78 )'])]
+    #[TestWith(['(resolution > 1d\70 cm)'])]
+    #[TestWith(['(resolution > 1d\70 px)'])]
+    #[TestWith(['(resolution > 9.6e1\64 pi)'])]
+    #[TestWith(['(width = 5\69 n)'])]
+    #[TestWith(['(width > calc(4\69 n + 1\70 x))'])]
+    public function testEscapedMediaUnitsKeepTheOriginalSheetSize(string $query): void
+    {
+        $this->assertMatchesPaper($query, new Paper(480, 288, 48), true);
     }
 
     public function testUpstreamAspectRatiosAndEquivalentFractions(): void

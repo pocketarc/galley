@@ -80,6 +80,8 @@ sources:
   - proof/fixtures/dashed-underline-ref.html
   - proof/fixtures/wavy-overline-print.html
   - proof/fixtures/wavy-overline-ref.html
+  - proof/fixtures/escaped-units-print.html
+  - proof/fixtures/escaped-units-ref.html
   - proof/fixtures/escaped-functions-print.html
   - proof/fixtures/escaped-functions-ref.html
   - proof/fixtures/escaped-positions-print.html
@@ -3245,6 +3247,16 @@ The sheet measures 220 by 110 pixels and has 32-pixel margins. The top left marg
 
 PHPUnit also reads six [custom property names](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/cssom/variable-names.html) from WPT. One contains a semicolon. Galley must keep it in the name. In copies of the 40 [variable declaration tests](#why-the-variable-tests-share-one-green-paragraph), PHPUnit replaces `color` and `!important` with escaped spellings and compares each PDF with the original.
 
+## Why Pears starts 32 pixels farther right
+
+In `escaped-units-print.html`, [escaped units](/reference/html/#lengths) set a sheet size of 2.5 by 1.25 inches with 12-point margins. At 96 pixels per inch, that leaves 208 pixels for text between two 16-pixel margins.
+
+The first paragraph adds `1.2e1px` to half the 16-pixel font size. Its 20 pixels of padding put `Apples` 36 pixels from the left edge of the sheet. The second paragraph uses `25vw`, a quarter of the printable width. That puts `Pears` at 68 pixels.
+
+A [media query](/reference/html/#media-queries) checks the original sheet width and print resolution. If it matches, a hue of `120deg` turns both lines green. The reference sets the sheet size and padding in pixels and uses the named color `green`.
+
+Outside Proof, PHPUnit compares PDFs from 69 Web Platform Tests with copies that use escaped units. It also tries all 24 viewport units and 44 size comparisons for each of `width`, `height`, `device-width` and `device-height`. Each comparison runs in both `@media` and the `media` attribute of `<style>`.
+
 ## How escaped functions position the item numbers
 
 In `escaped-functions-print.html`, each paragraph takes its item number from a `data-id` attribute. The [escaped function names](/reference/html/#css-rules) stand for `attr()`, `calc()`, `var()`, `max()` and `counter()`. The reference puts the numbers in the text, sets the padding directly and uses the plain spelling of `counter()` in the footer.
@@ -3385,7 +3397,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 612 comparisons. In 356 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 613 comparisons. In 356 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

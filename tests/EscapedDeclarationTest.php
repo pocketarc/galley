@@ -104,6 +104,71 @@ final class EscapedDeclarationTest extends TestCase
             Pdf::html('<style>'.$css.'</style><p>X</p>')->output());
     }
 
+    public function testEscapedUnitsSetSheetSizeColorAndIndentation(): void
+    {
+        $base = __DIR__.'/../proof/fixtures/escaped-units-';
+        $html = file_get_contents($base.'print.html');
+        $reference = file_get_contents($base.'ref.html');
+        self::assertIsString($html);
+        self::assertIsString($reference);
+        $pdf = Pdf::html($html);
+        self::assertEquals([new Paper(240, 120, 16)], $pdf->papers);
+        self::assertSame(Pdf::html($reference)->output(), $pdf->output());
+        [$lines] = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertSame([36, 68], array_column($lines, 'leftPx'));
+        self::assertSame(['008000', '008000'], array_column($lines, 'color'));
+    }
+
+    #[TestWith(['padding-left:9.6e1\70 x', 'padding-left:96px'])]
+    #[TestWith(['padding-left:2.54\63 m', 'padding-left:96px'])]
+    #[TestWith(['padding-left:25.4\6d m', 'padding-left:96px'])]
+    #[TestWith(['padding-left:101.6\51', 'padding-left:96px'])]
+    #[TestWith(['padding-left:72\70 t', 'padding-left:96px'])]
+    #[TestWith(['padding-left:6p\63', 'padding-left:96px'])]
+    #[TestWith(['padding-left:1\69 n', 'padding-left:96px'])]
+    #[TestWith(['padding-left:1\65 m', 'padding-left:16px'])]
+    #[TestWith(['padding-left:calc(1\70 x * sign(2\73  - 1000\6d s))', 'padding-left:1px'])]
+    #[TestWith(['padding-left:calc(1\70 x * sign(1k\48 z - 1\48 z))', 'padding-left:1px'])]
+    #[TestWith(['font-style:oblique 12\64 eg', 'font-style:oblique 12deg'])]
+    #[TestWith(['font:16\70 x/20\70 x Courier', 'font:16px/20px Courier'])]
+    #[TestWith(['color:hsl(.5\74 urn 100% 50%)', 'color:aqua'])]
+    #[TestWith(['color:hsl(200g\72 ad 100% 50%)', 'color:aqua'])]
+    #[TestWith(['color:hsl(1\72 ad 100% 50%)', 'color:hsl(1rad 100% 50%)'])]
+    #[TestWith(['--Gap:1\65 m;padding-left:var(--Gap)', 'padding-left:16px'])]
+    #[TestWith(['padding-left:calc(2\65 m - .5\72 em)', 'padding-left:24px'])]
+    #[TestWith(['padding-left:1\6c h', 'padding-left:20px'])]
+    #[TestWith(['padding-left:10c\71 w', 'padding-left:10cqw'])]
+    public function testEscapedDimensionUnitsMatchTheirPlainSpellings(string $escaped, string $plain): void
+    {
+        self::assertSame(Pdf::html('<p style="'.$plain.'">X</p>')->output(),
+            Pdf::html('<p style="'.$escaped.'">X</p>')->output());
+    }
+
+    #[TestWith(['1\65 2px'])]
+    #[TestWith(['1\65 +2px'])]
+    #[TestWith(['1\65-2px'])]
+    #[TestWith(['1e\32 px'])]
+    #[TestWith(['1\25'])]
+    #[TestWith(['1\2e 5px'])]
+    #[TestWith(['1/**/\70 x'])]
+    #[TestWith(['1p/**/\78'])]
+    #[TestWith(['1p\78 0'])]
+    #[TestWith(['2\2d px'])]
+    #[TestWith(['1\70 x\3b color:red'])]
+    #[TestWith(['1\63 m'])]
+    public function testEscapesCannotChangeTheNumberOrSplitTheUnit(string $width): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<p style="width:'.$width.'">X</p>');
+    }
+
+    public function testEscapedUnitNamesDoNotAffectStringsOrIdentifiers(): void
+    {
+        $html = '<style>p{--Step2\70 x:12\70 x;--step2px:20px;padding-left:var(--Step2px)}'
+            .'p::before{content:"6\70 x "}</style><p>Qty</p>';
+        self::assertSame(Pdf::html('<p style="padding-left:12px">6px Qty</p>')->output(), Pdf::html($html)->output());
+    }
+
     public function testEscapedFunctionsSetPaddingItemNumbersAndPageLabels(): void
     {
         $base = __DIR__.'/../proof/fixtures/escaped-functions-';

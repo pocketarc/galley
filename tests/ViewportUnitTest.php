@@ -43,6 +43,9 @@ final class ViewportUnitTest extends TestCase
                 self::assertSame(in_array($unit, ['vh', 'vb', 'vmin'], true) ? 1 : 2, $length->resolve(paper: $landscape), $value);
                 self::assertSame(3, $length->resolve(paper: new Paper(300, 300, 0)), $value);
                 self::assertNull(Length::parse($value), $value);
+                $escaped = '1'.$prefix.'\76 '.substr($unit, 1);
+                self::assertSame(Pdf::html('<p style="padding-left:'.$value.'">X</p>', $portrait)->output(),
+                    Pdf::html('<p style="padding-left:'.$escaped.'">X</p>', $portrait)->output(), $value);
             }
         }
     }
