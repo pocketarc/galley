@@ -208,6 +208,8 @@ sources:
   - proof/fixtures/nonbreaking-space-ref.html
   - proof/fixtures/media-conditions-print.html
   - proof/fixtures/media-conditions-ref.html
+  - proof/fixtures/media-preferences-print.html
+  - proof/fixtures/media-preferences-ref.html
   - proof/fixtures/media-features-print.html
   - proof/fixtures/media-features-ref.html
   - proof/fixtures/media-calculations-print.html
@@ -916,6 +918,13 @@ sources:
   - proof/wpt/css/mediaqueries/mq-calc-sign-function-004.html
   - proof/wpt/css/mediaqueries/mq-calc-sign-function-005.html
   - proof/wpt/css/mediaqueries/mq-calc-sign-function-006.html
+  - proof/wpt/css/mediaqueries/forced-colors.html
+  - proof/wpt/css/mediaqueries/inverted-colors.html
+  - proof/wpt/css/mediaqueries/prefers-color-scheme.html
+  - proof/wpt/css/mediaqueries/prefers-contrast.html
+  - proof/wpt/css/mediaqueries/prefers-reduced-data.html
+  - proof/wpt/css/mediaqueries/prefers-reduced-motion.html
+  - proof/wpt/css/mediaqueries/prefers-reduced-transparency.html
   - proof/wpt/css/mediaqueries/test_media_queries.html
   - proof/wpt/html/editing/the-hidden-attribute/hidden-1-ref.html
   - proof/wpt/html/editing/the-hidden-attribute/hidden-1a.html
@@ -2562,7 +2571,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 357 comparisons. In 153 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 358 comparisons. In 153 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -2707,6 +2716,14 @@ In `media-conditions-print.html`, the first rule uses `not print and ((width < 5
 A second rule would hide the paragraphs on a shorter sheet or on a sheet at least 5 inches wide with an aspect ratio of 1 or less. Neither condition holds. The last rule moves “Paid” 48 pixels to the right only when the `media` attribute and the nested `@media` rule both match. The reference uses padding to put the text at the same position.
 
 The WPT media query suite supplies 18 examples of valid and invalid syntax and 12 checks of [grouped conditions](/reference/html/#combining-conditions). The browser tests use an iframe with a positive width and zero height. Paper must have two positive dimensions, so PHPUnit keeps `(width)` and substitutes `(height = 0)` for `(height)`. The first condition stays true and the second stays false.
+
+## Why the order prints in navy
+
+In `media-preferences-print.html`, the light scheme in the `media` attribute selects a 288-by-144-pixel page and navy text. The nested rule indents Paid by 24 pixels and turns it green. It requires both the default contrast preference and a palette without forced colors.
+
+The [print preferences](/reference/html/#print-capabilities) make a difference when a query omits its value. For example, `(prefers-reduced-data: no-preference)` matches while `(prefers-reduced-data)` is false. If any of the three reduced preference queries matched without a value, Paid would disappear. The reference sets the page dimensions, colors and padding directly.
+
+`MediaFeatureTest.php` reads 69 syntax examples from seven [WPT media query files](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/mediaqueries). It checks that Galley rejects the 46 unknown expressions. For each of the 23 recognized queries, it checks whether the query can change the page size in both `@media` and `<style media>`.
 
 ## Why one query can resize the page and another cannot
 

@@ -88,12 +88,18 @@ final readonly class MediaFeature
             'pointer', 'any-pointer' => ['none', ['none', 'coarse', 'fine']],
             'hover', 'any-hover' => ['none', ['none', 'hover']],
             'color-gamut' => ['srgb', ['srgb', 'p3', 'rec2020']],
+            'prefers-color-scheme' => ['light', ['light', 'dark']],
+            'prefers-contrast' => ['no-preference', ['no-preference', 'less', 'more', 'custom']],
+            'prefers-reduced-motion', 'prefers-reduced-transparency', 'prefers-reduced-data'
+                => ['no-preference', ['no-preference', 'reduce']],
+            'forced-colors' => ['none', ['none', 'active']],
+            'inverted-colors' => ['none', ['none', 'inverted']],
             // Printed pages have no scanning process.
             'scan' => [null, ['interlace', 'progressive']],
             default => throw new InvalidArgumentException("Unsupported CSS media query: {$term}."),
         };
         if ($value === null) {
-            return $actual !== null && $actual !== 'none';
+            return $actual !== null && $actual !== 'none' && $actual !== 'no-preference';
         }
         if (!in_array($value, $allowed, true)) {
             throw new InvalidArgumentException("Unsupported CSS media query: {$term}.");

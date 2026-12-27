@@ -2462,12 +2462,30 @@ The remaining features accept a colon and one value. Galley rejects range compar
 | `pointer`, `any-pointer` | `none` | `coarse`, `fine` |
 | `hover`, `any-hover` | `none` | `hover` |
 | `color-gamut` | `srgb` | `p3`, `rec2020` |
+| `prefers-color-scheme` | `light` | `dark` |
+| `prefers-contrast` | `no-preference` | `less`, `more`, `custom` |
+| `prefers-reduced-motion`, `prefers-reduced-transparency`, `prefers-reduced-data` | `no-preference` | `reduce` |
+| `forced-colors` | `none` | `active` |
+| `inverted-colors` | `none` | `inverted` |
 | `grid` | `0` | `1` |
 | `scan` | Neither value | `progressive`, `interlace` |
 
 For `grid`, a literal must be 0 or 1. Galley rounds a calculated value to an integer and limits it to the range from 0 to 1. For example, `(grid: calc(-2))` matches and `(grid: calc(2))` does not.
 
-With no value, a feature matches if its value exists and differs from zero and `none`. For example, `(overflow-block)` matches because Galley moves content onto additional pages. Both `(hover)` and `(scan)` are false. A printed page has no pointing device or screen scanning process.
+When a query omits the value, a missing value, zero, `none` and `no-preference` all count as false. For example, `(overflow-block)` and `(prefers-color-scheme)` match. The queries `(hover)`, `(scan)` and `(prefers-contrast)` are false.
+
+Galley uses the [default media preferences](https://www.w3.org/TR/mediaqueries-5/#prefers-color-scheme) for a document with no user settings. The PDF uses the light scheme even if the machine that generates or opens it has a dark theme. Galley does not force a palette or invert the colors.
+
+```css
+@media (prefers-color-scheme: light) {
+  body { color: navy }
+}
+@media (prefers-contrast: more) {
+  body { color: black }
+}
+```
+
+The first query matches and the second does not, so the text prints in navy. Galley checks the declarations in both groups.
 
 ## Display
 

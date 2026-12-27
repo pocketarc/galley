@@ -719,6 +719,8 @@ You can write either side of an aspect ratio in scientific notation. For example
 
 Use `@media print and ((width < 5in) or (height < 3in))` to select sheets narrower than 5 inches or shorter than 3 inches. Use `@media not (orientation: portrait)` to select landscape sheets.
 
+Use `@media (prefers-color-scheme: light)` for the light theme. Galley has no user settings. In Galley, media queries match `no-preference` for contrast, reduced motion, reduced transparency and reduced data use. They match `none` for forced and inverted colors.
+
 Use `@media (overflow-block: paged)` to select styles for paginated output. In Galley, `(color: 8)` matches because each sRGB channel has eight bits. `(resolution: infinite)` matches because Galley writes vector graphics. Galley evaluates these queries against the PDF regardless of which printer or viewer you use.
 
 Galley matches `(color: calc(15 / 2))` because 7.5 rounds to 8 bits per channel. Galley also matches `(resolution >= calc(2x - 96dpi))`. The limit is 96 dots per inch. Galley produces vector output.
@@ -800,7 +802,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of the 357 visual comparisons, 153 are unchanged pairs from Web Platform Tests (WPT).
+The 358 visual comparisons include 153 unchanged pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

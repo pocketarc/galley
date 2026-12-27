@@ -74,6 +74,82 @@ final class MediaFeatureTest extends TestCase
         }
     }
 
+    #[TestWith(['prefers-color-scheme', 10, 'light'])]
+    #[TestWith(['prefers-contrast', 15, 'no-preference'])]
+    #[TestWith(['prefers-reduced-motion', 9, 'no-preference'])]
+    #[TestWith(['prefers-reduced-transparency', 9, 'no-preference'])]
+    #[TestWith(['prefers-reduced-data', 9, 'no-preference'])]
+    #[TestWith(['forced-colors', 9, 'none'])]
+    #[TestWith(['inverted-colors', 8, 'none'])]
+    public function testUpstreamPreferenceQuerySyntax(string $feature, int $count, string $value): void
+    {
+        $html = file_get_contents(dirname(self::WPT).'/'.$feature.'.html');
+        self::assertIsString($html);
+        preg_match_all('/query_should_be_(known|unknown)\("([^"]+)"\)/', $html, $queries, PREG_SET_ORDER);
+        self::assertCount($count, $queries);
+        foreach ($queries as [, $expected, $query]) {
+            if ($expected === 'unknown') {
+                try {
+                    MediaMatch::evaluate($query, new Paper());
+                    self::fail($query);
+                } catch (InvalidArgumentException $error) {
+                    self::assertStringContainsString('Unsupported CSS media query:', $error->getMessage());
+                }
+                continue;
+            }
+            $matches = $query === "($feature: $value)" || ($query === "($feature)" && $value === 'light');
+            $this->assertOutputMatches($query, $matches);
+        }
+    }
+
+    #[TestWith(['print and (PREFERS-COLOR-SCHEME: Light) and (not (forced-colors))', true])]
+    #[TestWith(['(prefers-color-scheme: dark) or (prefers-contrast) or (inverted-colors)', false])]
+    #[TestWith(['not (prefers-reduced-motion: reduce)', true])]
+    #[TestWith(['(prefers-reduced-transparency: reduce), (prefers-reduced-data: reduce)', false])]
+    #[TestWith(['screen and (prefers-color-scheme: light), print and (prefers-contrast: custom)', false])]
+    #[TestWith(['(prefers-reduced-motion: no-preference) and (prefers-reduced-data: no-preference)', true])]
+    public function testPreferenceQueriesUsePrintDefaults(string $query, bool $matches): void
+    {
+        $this->assertOutputMatches($query, $matches);
+    }
+
+    #[TestWith(['min-prefers-contrast: more'])]
+    #[TestWith(['prefers-color-scheme = light'])]
+    #[TestWith(['reduce < prefers-reduced-data'])]
+    #[TestWith(['max-inverted-colors: none'])]
+    #[TestWith(['forced-colors: auto'])]
+    #[TestWith(['prefers-reduced-motion: no/**/-preference'])]
+    public function testPreferenceQueriesRejectRangesAndUnknownValues(string $expression): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>@media print, screen and ('.$expression.') {}</style>X');
+    }
+
+    public function testPreferenceQueriesRespectPageSizeRestrictions(): void
+    {
+        $input = '<style media="(prefers-color-scheme: light)">@media (width: 480px) {'
+            .'@page {size: 2in; margin: 12px} }</style>X';
+        self::assertEquals(new Paper(480, 288, 12), Pdf::html($input, new Paper(480, 288, 48))->paper);
+    }
+
+    public function testPrintPreferencesMatchTheReference(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/media-preferences-print.html');
+        $reference = file_get_contents(__DIR__.'/../proof/fixtures/media-preferences-ref.html');
+        self::assertIsString($html);
+        self::assertIsString($reference);
+        $pdf = Pdf::html($html);
+        self::assertEquals([new Paper(288, 144, 24)], $pdf->papers);
+        self::assertSame(Pdf::html($reference)->output(), $pdf->output());
+    }
+
+    public function testAnInactivePreferenceStillValidatesDeclarations(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unsupported CSS declaration: display:grid.');
+        Pdf::html('<style>@media (prefers-color-scheme: dark){p{display:grid}}</style><p>X</p>');
+    }
+
     #[TestWith(['(overflow-block) and (overflow-block: paged)', true])]
     #[TestWith(['(overflow-block: none) or (overflow-block: scroll)', false])]
     #[TestWith(['(overflow-inline: none) and (not (overflow-inline))', true])]
