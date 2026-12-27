@@ -153,6 +153,11 @@ final readonly class LengthSum
         return [$scale, $unit];
     }
 
+    public function containsPercentage(): bool
+    {
+        return $this->hasPercentage || array_any($this->terms, static fn (array $term) => $term[1]->isPercentage());
+    }
+
     public function usesPageFont(): bool
     {
         return array_any($this->terms, static fn (array $term) => $term[1]->usesPageFont());

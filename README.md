@@ -308,6 +308,8 @@ In a 200-pixel column, `margin-inline: auto calc(10% + 4px)` gives a 100-pixel-w
 
 With 20px text, `width: calc(100% - 2em)` subtracts 40px from the parent width. A 160px parent gives the paragraph a preferred width of 120px. On the next sheet, a 240px parent gives it a preferred width of 200px. `min-width` and `max-width` then determine the used width from that preferred width.
 
+In a parent with an 80-pixel content height, `height: calc(50% + 8px)` gives the child a height of 48 pixels. If the parent grows with its content, the entire calculation behaves like `auto` for the child, even with `0%` in place of `50%`.
+
 For example, `<p style="box-sizing: border-box; width: 100%; padding: 0 10px; border: 2px solid">Total 42</p>` is exactly as wide as its parent's content area. On each side, 10 pixels of padding and a 2-pixel border leave 12 fewer pixels for text. With the default `content-box`, `width: 100%` applies to the paragraph's content alone. The padding and borders would require 24 extra pixels, so Galley rejects the paragraph for overflow. Margins are always outside the border box.
 
 Use `overflow: clip` on a block inside `body` to clip parts of letters, decorations, and list markers that extend past the padding edge. Use `overflow: clip visible` for horizontal-only clipping. The first value controls horizontal clipping and the second controls vertical clipping. Clipping keeps the text in the PDF and preserves page breaks. Galley rejects content that does not fit the block.
@@ -705,7 +707,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of 277 visual comparisons, 115 use unmodified Web Platform Tests (WPT) test-reference pairs.
+Of the 278 visual comparisons, 115 use unmodified test and reference pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

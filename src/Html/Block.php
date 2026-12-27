@@ -98,12 +98,7 @@ final readonly class Block
         $this->maximumWidth = $style['max-width'] ?? null;
         $insets = $this->topInset + $this->bottomInset;
         $includedHeight = $this->borderBox ? $insets : 0;
-        $height = self::resolveHeight($style['height'] ?? null, $containingHeight);
-        $minimum = self::resolveHeight($style['min-height'] ?? null, $containingHeight) ?? 0;
-        $maximum = self::resolveHeight($style['max-height'] ?? null, $containingHeight);
-        if ($height !== null) {
-            $minimum = max($minimum, min($height, $maximum ?? $height));
-        }
+        [$height, $minimum, $maximum] = self::heightLimits($style, $containingHeight);
         $this->maximumHeight = $maximum === null ? null : max(0, max($minimum, $maximum) - $includedHeight);
         $this->minimumHeight = max(0, $minimum - $includedHeight);
         // A percentage height needs a definite content height. A percentage `min-height` alone still lets the parent grow with its contents.
@@ -120,12 +115,25 @@ final readonly class Block
         $this->marker = $style['marker'] ?? null;
     }
 
-    private static function resolveHeight(int|Length|null $value, ?int $basis): ?int
+    public static function heightLimits(array $style, ?int $containingHeight): array
     {
-        if (!$value instanceof Length) {
-            return $value;
+        $height = self::resolveHeight($style['height'] ?? null, $containingHeight);
+        $minimum = self::resolveHeight($style['min-height'] ?? null, $containingHeight) ?? 0;
+        $maximum = self::resolveHeight($style['max-height'] ?? null, $containingHeight);
+        if ($height !== null) {
+            $minimum = max($minimum, min($height, $maximum ?? $height));
         }
 
-        return $basis === null ? null : $value->percentageOf($basis, 1);
+        return [$height, $minimum, $maximum];
+    }
+
+    public static function resolveHeight(int|Length|ComputedLength|null $value, ?int $basis): ?int
+    {
+        return match (true) {
+            $value === null || is_int($value) => $value,
+            $basis === null => null,
+            $value instanceof ComputedLength => max(0, $value->pixels($basis)),
+            default => $value->percentageOf($basis, 1),
+        };
     }
 }

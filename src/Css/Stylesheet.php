@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
+use Closure;
 use Dom\Element;
 use Dom\HTMLDocument;
 use Dom\Text;
 use InvalidArgumentException;
 use PocketArc\Galley\Font;
+use PocketArc\Galley\Html\Block;
 use PocketArc\Galley\Html\ElementStrings;
 use PocketArc\Galley\Html\ListHints;
 use PocketArc\Galley\Html\ListMarker;
@@ -927,11 +929,73 @@ final class Stylesheet
         return $this->styles[$element]['marker'][1][2] ?? false;
     }
 
-    public function definiteHeight(Element $element, bool $parentHeight): bool
+    private static function percentageHeight(Length|LengthSum $height): bool
     {
-        $height = $this->styles[$element]['height'][1] ?? null;
+        // A zero percentage still makes a calculated height depend on the containing block's height.
+        return $height instanceof LengthSum ? $height->containsPercentage() : $height->isPercentage();
+    }
 
-        return $height !== null && (!$height->isPercentage() || $parentHeight);
+    private function computedHeight(Length|LengthSum $height, ComputedFont $font, ?Paper $viewport): Length|ComputedLength|int
+    {
+        if (self::percentageHeight($height)) {
+            return $height instanceof LengthSum ? new ComputedLength($height, $font, $this->rootFont, $viewport) : $height;
+        }
+
+        return max(0, $this->pixels($font, $height, viewport: $viewport) ?? 0);
+    }
+
+    private function minimumHeight(array $style, ComputedFont $font, ?Closure $parentHeight, Paper $viewport): int
+    {
+        $sizes = [];
+        $basis = null;
+        foreach (['height', 'min-height', 'max-height'] as $property) {
+            $length = $style[$property][1] ?? null;
+            if ($length === null) {
+                continue;
+            }
+            if (self::percentageHeight($length)) {
+                if ($parentHeight === null) {
+                    continue;
+                }
+                $basis ??= $parentHeight($viewport);
+            }
+            $sizes[$property] = $this->computedHeight($length, $font, $viewport);
+        }
+
+        [, $minimum] = Block::heightLimits($sizes, $basis);
+
+        return $minimum;
+    }
+
+    public function definiteHeight(Element $element, ComputedFont $font, ?Closure $parentHeight): ?Closure
+    {
+        $style = $this->elementStyle($element);
+        $height = $style['height'][1] ?? null;
+        if ($height === null || ($parentHeight === null && self::percentageHeight($height))) {
+            return null;
+        }
+
+        // Delay resolving the parent's height until an empty child needs it,
+        // because that child can select a named sheet with a different viewport.
+        return function (Paper $paper) use ($style, $font, $parentHeight): int {
+            static $lastPaper = null, $lastHeight = 0;
+            if ($paper === $lastPaper) {
+                return $lastHeight;
+            }
+            $height = $this->minimumHeight($style, $font, $parentHeight, $paper);
+            if (($style['box-sizing'][1] ?? null) === 'border-box') {
+                foreach (['top', 'bottom'] as $side) {
+                    $height -= max(0, $this->pixels($font, $style['padding-'.$side][1] ?? null, viewport: $paper) ?? 0);
+                    if (self::reservesBorderWidth($style['border-'.$side.'-style'][1] ?? null)) {
+                        $height -= $this->lineWidth($font, $style['border-'.$side.'-width'][1] ?? null, $paper);
+                    }
+                }
+            }
+
+            $lastPaper = $paper;
+
+            return $lastHeight = max(0, $height);
+        };
     }
 
     public function childFont(Element $element, ComputedFont $parent): ComputedFont
@@ -940,37 +1004,55 @@ final class Stylesheet
     }
 
     public function reservesSpace(
-        Element $element, bool $parentHeight = false, ?ComputedFont $font = null, string $pageName = '',
+        Element $element, ?Closure $parentHeight = null, ?ComputedFont $font = null, string $pageName = '',
     ): bool {
         $style = $this->elementStyle($element);
         if (isset($style['marker'])) {
             return true;
         }
-        $maximum = $style['max-height'][1] ?? null;
-        foreach (['height', 'min-height'] as $name) {
-            if ($name === 'height' && $maximum?->isZero() && (!$maximum->isPercentage() || $parentHeight)) {
-                continue;
-            }
-            $length = $style[$name][1] ?? null;
-            if ($length !== null && !$length->isZero() && (!$length->isPercentage() || $parentHeight)) {
-                return true;
-            }
+        $font ??= $this->rootFont;
+        if ($this->positiveHeight($style['min-height'][1] ?? null, $font, $parentHeight, $pageName)
+            || ($this->positiveHeight($style['height'][1] ?? null, $font, $parentHeight, $pageName)
+                && $this->positiveHeight($style['max-height'][1] ?? null, $font, $parentHeight, $pageName) !== false)) {
+            return true;
         }
 
         foreach (['top', 'bottom'] as $side) {
             $padding = $style['padding-'.$side][1] ?? null;
-            if ($padding !== null && $this->reservesInset($padding, $font ?? $this->rootFont, $pageName)) {
+            if ($padding !== null && $this->reservesInset($padding, $font, $pageName)) {
                 return true;
             }
             if (self::reservesBorderWidth($style['border-'.$side.'-style'][1] ?? null)) {
                 $width = $style['border-'.$side.'-width'][1] ?? null;
-                if ($width === null || $this->reservesInset($width, $font ?? $this->rootFont, $pageName)) {
+                if ($width === null || $this->reservesInset($width, $font, $pageName)) {
                     return true;
                 }
             }
         }
 
         return false;
+    }
+
+    private function positiveHeight(
+        Length|LengthSum|null $length, ComputedFont $font, ?Closure $parentHeight, string $pageName,
+    ): ?bool {
+        if ($length === null) {
+            return null;
+        }
+        $percentage = self::percentageHeight($length);
+        if ($percentage && $parentHeight === null) {
+            return null;
+        }
+        if ($length instanceof Length && (!$percentage || $length->isZero())) {
+            return !$length->isZero();
+        }
+
+        $paper = $percentage || $length->usesViewport() ? $this->paperFor($pageName, 0) : null;
+        $this->needsViewportCheck = $this->needsViewportCheck || $paper !== null;
+        $value = $this->computedHeight($length, $font, $paper);
+        $basis = $percentage ? $parentHeight($paper) : null;
+
+        return Block::resolveHeight($value, $basis) > 0;
     }
 
     private function reservesInset(Length|LengthSum $length, ComputedFont $font, string $pageName): bool
@@ -1055,10 +1137,9 @@ final class Stylesheet
             } elseif ($name === 'tab-size' && $value instanceof Length && $value->isNumber()) {
                 $properties[$name] = $value;
                 continue;
-            } elseif ($value instanceof Length && $value->isPercentage() && in_array($name, ['height', 'min-height', 'max-height'], true)) {
-                // Even `0%` behaves like `auto` when the containing block's height depends on its contents.
-                $properties[$name] = $value;
-                continue;
+            } elseif (($value instanceof Length || $value instanceof LengthSum)
+                && in_array($name, ['height', 'min-height', 'max-height'], true)) {
+                $value = $this->computedHeight($value, $font, $paper);
             } elseif ($value instanceof Length && $value->isZero()) {
                 $value = 0;
             } elseif ($value instanceof Length && !$value->isPercentage()) {

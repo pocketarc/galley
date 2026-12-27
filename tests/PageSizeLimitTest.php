@@ -19,6 +19,7 @@ use PocketArc\Galley\Pdf;
 final class PageSizeLimitTest extends TestCase
 {
     #[TestWith(['width', 'auto', 4])]
+    #[TestWith(['height', 'auto', 4])]
     #[TestWith(['min-width', 'auto', 11])]
     #[TestWith(['min-height', 'auto', 11])]
     #[TestWith(['max-width', 'none', 4])]
@@ -26,12 +27,9 @@ final class PageSizeLimitTest extends TestCase
     public function testUpstreamParsingExamples(string $name, string $keyword, int $invalid): void
     {
         $font = ComputedFont::root([], Font::Courier);
-        $expected = [$keyword => null, '0.5em' => 8, '10%' => 20];
-        if ($name !== 'width') {
+        $expected = [$keyword => null, '0.5em' => 8, '10%' => 20, 'calc(10% - 0.5em)' => 12];
+        if ($name !== 'width' && $name !== 'height') {
             $expected['0'] = 0;
-        }
-        if (str_ends_with($name, 'width')) {
-            $expected['calc(10% - 0.5em)'] = 12;
         }
         foreach (['valid' => 10, 'invalid' => $invalid] as $kind => $count) {
             $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-sizing/parsing/'.$name.'-'.$kind.'.html');
@@ -96,6 +94,9 @@ final class PageSizeLimitTest extends TestCase
     #[TestWith(['width:calc(75% - 2em); max-inline-size:calc(50% + 24px)', 224, 160])]
     #[TestWith(['inline-size:calc(5% - 2rem); min-width:calc(40% + 2px)', 162, 160])]
     #[TestWith(['min-width:calc(60% + 1lh); max-width:calc(25% + 2px)', 260, 160])]
+    #[TestWith(['height:calc(80% - 1lh); max-block-size:calc(50% + 1em)', 360, 116])]
+    #[TestWith(['block-size:calc(5% - 2rem); min-height:calc(40% + 2px)', 360, 82])]
+    #[TestWith(['min-height:calc(60% + 1lh); max-height:calc(25% + 2px)', 360, 140])]
     #[TestWith(['max-width:300px', 300, 160])]
     #[TestWith(['max-width:95%; min-height:50%', 360, 160])]
     #[TestWith(['min-inline-size:100%; min-block-size:120%', 400, 240])]

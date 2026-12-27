@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Html;
 
+use Closure;
 use Dom\Element;
 use Dom\HTMLDocument;
 use Dom\Text;
@@ -74,7 +75,8 @@ final readonly class Flow implements IteratorAggregate
         $name = $body === null ? $rootName : ($styles->pageName($body) ?? $rootName);
         // A nested block can supply the page name that determines the first sheet's dimensions for viewport units.
         if ($body !== null) {
-            $rootHeight = $styles->definiteHeight($root, true);
+            $rootHeight = $styles->definiteHeight($root, $styles->rootAlignment->font,
+                static fn (Paper $paper) => $paper->printableHeightPx);
             $select = static fn (?string $viewport = null) => self::firstPageName(
                 $body, $styles, $name, $styles->rootAlignment->font, parentHeight: $rootHeight, viewportName: $viewport,
             ) ?? $name;
@@ -82,7 +84,7 @@ final readonly class Flow implements IteratorAggregate
             // An empty block can disappear from its named sheet, take up space on a replacement sheet and encounter a different viewport.
             if ($styles->needsViewportCheck && $select($name) !== $name) {
                 throw new InvalidArgumentException(
-                    "Selecting the first sheet changes the empty block's size. Set a fixed border width or padding on the empty block."
+                    "Selecting the first sheet changes the empty block's size. Set a fixed height, fixed border width or padding on the empty block."
                 );
             }
         }
@@ -98,14 +100,14 @@ final readonly class Flow implements IteratorAggregate
         string $name,
         ComputedFont $parentFont,
         string $collapse = 'collapse',
-        bool $parentHeight = false,
+        ?Closure $parentHeight = null,
         ?string $viewportName = null,
     ): ?string {
         if ($styles->hasInsideMarker($parent)) {
             return $name;
         }
         $font = $styles->childFont($parent, $parentFont);
-        $definite = $styles->isBlock($parent) ? $styles->definiteHeight($parent, $parentHeight) : $parentHeight;
+        $definite = $styles->isBlock($parent) ? $styles->definiteHeight($parent, $font, $parentHeight) : $parentHeight;
         $collapse = $styles->whiteSpaceCollapse($parent, $collapse);
         $content = match ($collapse) {
             'collapse' => '/\S/',
