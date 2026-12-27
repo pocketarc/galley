@@ -149,9 +149,20 @@ final readonly class GeneratedText
 
     public static function expand(
         array $parts, ElementCounters $counters, int $depth, array $quotes, int &$quoteDepth,
-    ): string {
+    ): string|array {
         $text = '';
+        $deferred = [];
+        $length = 0;
+        // Capture counters and quotation marks in document order, even when a label refers to a later element.
         foreach ($parts as $part) {
+            if ($part instanceof TargetLabel) {
+                if ($text !== '') {
+                    $deferred[] = $text;
+                    $text = '';
+                }
+                $deferred[] = $part;
+                continue;
+            }
             $fragments = match (true) {
                 $part instanceof CounterReference => $counters->read($part, $depth)->fragments(),
                 $part instanceof CounterValue => $part->fragments(),
@@ -159,12 +170,18 @@ final readonly class GeneratedText
                 default => [$part],
             };
             foreach ($fragments as $fragment) {
-                self::checkLength(strlen($text) + strlen($fragment));
+                $length += strlen($fragment);
+                self::checkLength($length);
                 $text .= $fragment;
             }
         }
 
-        return $text;
+        if ($deferred === []) {
+            return $text;
+        }
+        $deferred[] = $text;
+
+        return $deferred;
     }
 
     public static function resolveAssignments(array $assignments, Element $element, Stylesheet $styles, array $generated = []): array
@@ -215,7 +232,7 @@ final readonly class GeneratedText
                 }
             }
             if ($part instanceof TargetReference) {
-                $part = $part->resolve($element, $styles);
+                $part = $part->resolve($element, $styles, $raw);
             } elseif ($part === TextSource::Before || $part === TextSource::After) {
                 $part = $generated[$part->value] ?? '';
             }

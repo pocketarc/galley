@@ -17,6 +17,7 @@ sources:
   - src/Css/Stylesheet.php
   - src/Css/Tokenizer.php
   - src/Css/GeneratedText.php
+  - src/Css/TargetLabel.php
   - src/Css/TargetReference.php
   - src/Css/QuoteMark.php
   - src/Css/TextSource.php
@@ -212,6 +213,7 @@ sources:
   - tests/GeneratedListItemTest.php
   - tests/GeneratedContentTest.php
   - tests/TargetCounterTest.php
+  - tests/TargetLabelTest.php
   - tests/TargetPageTest.php
   - tests/TargetTextTest.php
   - tests/RunningHeaderTest.php
@@ -1153,9 +1155,33 @@ The link reads `See - Payment terms`. The heading reads `1. PAYMENT TERMS`. The 
 
 Galley checks IDs in document order, with exact letter case. It tries the literal fragment first, then percent-decodes it once. An empty fragment, a missing ID or a URL outside the document contributes an empty string. Galley reads no external resources.
 
-The text includes visible descendants. Spaces, line breaks and block boundaries collapse to a single space. Galley trims both ends and omits hidden elements and document metadata. The optional second argument accepts only `content`.
+The text includes visible descendants. Spaces, line breaks and block boundaries collapse to a single space. Galley trims both ends and omits hidden elements and document metadata.
 
 You can use `target-text()` in [generated text](#generated-text), [list markers](#list-markers), [bookmark labels](#pdf-bookmarks) and [named strings](#running-headers-and-footers). To print the result in a page margin, assign it with `string-set` and use `string()` in the margin box.
+
+#### Generated prefixes and suffixes
+
+The optional second argument to `target-text()` selects the part to copy. The default, `content`, gives the original text described above. Use `before` for the destination's own `::before` text or `after` for its `::after` text.
+
+```html
+<style>
+  body { counter-reset: Part }
+  h2 { counter-increment: Part }
+  h2::before { content: "Part " counter(Part) ". " }
+  h2::after { content: " (" attr(data-state) ")" }
+  a::before { content: target-text(attr(href), before) " " }
+  a::after { content: " " target-text(attr(href), after) }
+</style>
+<a href="#fees">Fees</a>
+<h2 id="terms" data-state="final">Terms</h2>
+<h2 id="fees" data-state="draft">Fees</h2>
+```
+
+The link reads `Part 2. Fees (draft)`. It uses the counter value and attribute from the Fees heading. Copying the prefix leaves the counter unchanged.
+
+As with [`content(before)` and `content(after)`](#generated-text), Galley keeps the original case, collapses ordinary whitespace and trims both ends. The spaces in the link rules separate the copied text from `Fees`. A missing or hidden prefix or suffix contributes an empty string.
+
+A prefix or suffix can copy another generated label. If a chain leads back to the same prefix or suffix, Galley throws an `InvalidArgumentException`. Use `target-text(attr(href))` to copy the original text without following any generated labels.
 
 #### Section and list numbers
 

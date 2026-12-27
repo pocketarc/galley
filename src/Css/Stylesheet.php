@@ -58,6 +58,8 @@ final class Stylesheet
     private readonly LengthCalculation|string $rootUnderlineOffset;
     private array $pendingRules = [];
     private array $targetTexts = [];
+    private array $pendingLabels = [];
+    private array $targetLabels = [];
     private ?SplObjectStorage $counterTargets = null;
     private ?SplObjectStorage $pageTargets = null;
     private bool $recordingTargets = false;
@@ -795,6 +797,7 @@ final class Stylesheet
             $this->recordingTargets = false;
         }
         $this->generateSubtree($root, $pseudo, $counters, 0, QuoteMark::DEFAULT_PAIRS);
+        $this->resolveLabels();
     }
 
     private function generateSubtree(
@@ -859,8 +862,15 @@ final class Stylesheet
         }
         $counters->leave($depth + 1);
 
-        if ($sides !== []) {
-            $sides = array_filter($sides, static fn ($side) => $side !== null);
+        foreach ($sides as $name => $side) {
+            if (is_array($side)) {
+                $label = new TargetLabel($element, $name);
+                $this->pendingLabels[$label->key] = [$label, ...$side];
+                $hasGeneratedChild = true;
+                unset($sides[$name]);
+            } elseif ($side === null) {
+                unset($sides[$name]);
+            }
         }
         if ($sides === [] && !$hasGeneratedChild) {
             return false;
@@ -884,7 +894,7 @@ final class Stylesheet
     private function markerContent(
         Element $element, array $rules, CounterStyle|CounterSymbols|ListSymbol|string $style,
         ElementCounters $counters, int $depth, array $quotes,
-    ): string|ListSymbol|null {
+    ): string|array|ListSymbol|null {
         $content = isset($rules['content']) ? $rules['content'][1] : 'normal';
         if ($content === null) {
             return null;
@@ -908,6 +918,11 @@ final class Stylesheet
             };
             GeneratedText::checkLength(strlen($text));
         }
+        return is_array($text) ? $text : self::markerText($text);
+    }
+
+    private static function markerText(string $text): string
+    {
         if (preg_match('/[^\x20-\x7e]/', $text)) {
             throw new InvalidArgumentException('Keep the list marker on one line and use only printable ASCII characters.');
         }
@@ -918,7 +933,7 @@ final class Stylesheet
     private function generateSide(
         Element $element, array $rules, array $markerRules, ElementCounters $counters, int $depth, array $quotes,
         CounterStyle|CounterSymbols|ListSymbol|string $listType, string $position,
-    ): string|Element|null {
+    ): string|array|Element|null {
         $content = $rules['content'][1] ?? null;
         if (!$content instanceof GeneratedText || ($rules['display'][1] ?? null) === 'none') {
             return null;
@@ -951,6 +966,11 @@ final class Stylesheet
         if (!$item && !in_array($rules['display'][1] ?? null, self::BLOCK_DISPLAYS, true)) {
             unset($rules['display']);
         }
+        return is_array($text) ? [$text, $rules] : $this->makeSide($text, $rules);
+    }
+
+    private function makeSide(string $text, array $rules): string|Element|null
+    {
         if ($rules === []) {
             return $text === '' ? null : $text;
         }
@@ -960,6 +980,57 @@ final class Stylesheet
         $this->styles[$span] = $rules;
 
         return $span;
+    }
+
+    public function targetLabel(TargetLabel $label): string
+    {
+        if (isset($this->targetLabels[$label->key])) {
+            return $this->targetLabels[$label->key];
+        }
+        $side = $this->generated[$label->element][$label->side] ?? '';
+
+        return $this->targetLabels[$label->key] = MarginContent::normalize(is_string($side) ? $side : $side->textContent);
+    }
+
+    private function labelText(array $parts): string
+    {
+        $text = '';
+        foreach ($parts as $part) {
+            $fragment = is_string($part) ? $part : $this->targetLabel($part);
+            GeneratedText::checkLength(strlen($text) + strlen($fragment));
+            $text .= $fragment;
+        }
+
+        return $text;
+    }
+
+    private function resolveLabels(): void
+    {
+        // Resolve each prefix and suffix once, and track each reference chain to detect cycles.
+        $stack = [];
+        while ($this->pendingLabels !== []) {
+            $key = array_key_last($stack) ?? array_key_last($this->pendingLabels);
+            $stack[$key] ??= 0;
+            [$label, $parts, $rules] = $this->pendingLabels[$key];
+            while ($stack[$key] < count($parts)) {
+                $part = $parts[$stack[$key]++];
+                if (!$part instanceof TargetLabel || !isset($this->pendingLabels[$part->key])) {
+                    continue;
+                }
+                if (isset($stack[$part->key])) {
+                    throw new InvalidArgumentException('A generated prefix or suffix refers to itself through target-text().');
+                }
+                $stack[$part->key] = 0;
+                continue 2;
+            }
+            $side = $this->makeSide($this->labelText($parts), $rules);
+            if ($side !== null) {
+                $sides = $this->generated[$label->element];
+                $sides[$label->side] = $side;
+                $this->generated[$label->element] = $sides;
+            }
+            unset($this->pendingLabels[$key], $stack[$key]);
+        }
     }
 
     public function childNodes(HTMLDocument|Element $parent): iterable
@@ -1291,6 +1362,10 @@ final class Stylesheet
         }
         if (isset($properties['marker'])) {
             [$content, $rules, $inside] = $properties['marker'];
+            if (is_array($content)) {
+                // A marker may refer to a generated label, but a reference may not target a marker.
+                $content = self::markerText($this->labelText($content));
+            }
             $properties['marker'] = new ListMarker($content, Color::resolve($rules['color'][1] ?? null, $properties['color']),
                 $rules === [] ? $font : $font->child($rules, $this->rootFont), $inside);
         }
