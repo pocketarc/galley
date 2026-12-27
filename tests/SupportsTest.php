@@ -12,11 +12,11 @@ use PocketArc\Galley\Pdf;
 
 final class SupportsTest extends PaginationTestCase
 {
-    private const string WPT = __DIR__.'/../proof/wpt/css/css-conditional/at-supports-';
+    private const string WPT = __DIR__.'/../proof/wpt/css/css-conditional/';
 
     public function testUpstreamFeatureQueriesPrintGreenBoxes(): void
     {
-        $tests = glob(self::WPT.'*.html');
+        $tests = glob(self::WPT.'at-supports-*.html');
         self::assertIsArray($tests);
         $count = 0;
         foreach ($tests as $path) {
@@ -37,7 +37,7 @@ final class SupportsTest extends PaginationTestCase
 
     public function testUpstreamWhitespaceExamples(): void
     {
-        $html = file_get_contents(self::WPT.'whitespace.html');
+        $html = file_get_contents(self::WPT.'at-supports-whitespace.html');
         self::assertIsString($html);
         preg_match_all("/'@supports (.+) \{\}'/", $html, $cases);
         self::assertCount(16, $cases[1]);
@@ -108,6 +108,85 @@ final class SupportsTest extends PaginationTestCase
     {
         $css = '@supports '.$condition.' { p {display:none} } @supports(margin:0) {p{color:green}}';
         self::assertSame('008000', $this->pages('<p>A</p>', $css)[0][0]->color);
+    }
+
+    #[TestWith(['supports-at-rule.html', 25])]
+    #[TestWith(['CSS-supports-L4.html', 18])]
+    #[TestWith(['CSS-supports-L5.html', 9])]
+    public function testUpstreamAtRuleQueries(string $file, int $count): void
+    {
+        $html = file_get_contents(self::WPT.'js/'.$file);
+        self::assertIsString($html);
+        preg_match_all('/(?:test_supports\("([^"]+)"|CSS\.supports\("([^"]+)"\)), (true|false)\);/', $html, $cases, PREG_SET_ORDER);
+        self::assertCount($count, $cases);
+        // Browser tests require support for three additional at-rules, flex layout, and OpenType fonts.
+        $unsupported = [
+            'at-rule(@import)', 'at-rule(@swash)', 'at-rule(@starting-style)', 'at-rule(@media) and (display: flex)',
+            'font-format(opentype)', 'font-tech(features-opentype)',
+        ];
+        foreach ($cases as [, $rule, $feature, $expected]) {
+            $query = $rule.$feature;
+            $this->assertQuery($query, $expected === 'true' && !in_array($query, $unsupported, true));
+        }
+    }
+
+    public function testEverySupportedAtRuleMatches(): void
+    {
+        $rules = [
+            'media', 'supports', 'page', 'counter-style',
+            'top-left-corner', 'top-left', 'top-center', 'top-right', 'top-right-corner',
+            'right-top', 'right-middle', 'right-bottom',
+            'bottom-right-corner', 'bottom-right', 'bottom-center', 'bottom-left', 'bottom-left-corner',
+            'left-bottom', 'left-middle', 'left-top',
+        ];
+        foreach ($rules as $rule) {
+            $this->assertQuery('at-rule(@'.$rule.')', true);
+            $this->assertQuery('AT-RULE( /**/@'.strtoupper($rule).'/**/ )', true);
+            $this->assertQuery('not at-rule(@'.$rule.')', false);
+        }
+    }
+
+    #[TestWith(['at-rule(page)'])]
+    #[TestWith(['at-rule(@ page)'])]
+    #[TestWith(['at-rule(@/**/page)'])]
+    #[TestWith(['at-rule(@page :first)'])]
+    #[TestWith(['at-rule(@page; size: letter)'])]
+    #[TestWith(['at-rule(@page, @media)'])]
+    #[TestWith(['at-rule(@page @top-center)'])]
+    #[TestWith(['at-rule("@page")'])]
+    #[TestWith(['at-rule(@top-middle)'])]
+    #[TestWith(['at-rule(@bottom)'])]
+    #[TestWith(['at-rule(@font-face)'])]
+    #[TestWith(['at-rule(@layer)'])]
+    #[TestWith(['at-rule(@)'])]
+    #[TestWith(['at-rule()'])]
+    public function testUnsupportedAndMalformedAtRuleQueriesUseTheFallback(string $query): void
+    {
+        $this->assertQuery($query, false);
+        $this->assertQuery('not '.$query, true);
+    }
+
+    public function testMarginBoxesKeepTheirPageContext(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>@supports at-rule(@top-left){@top-left{content:"A"}}</style><p>B</p>');
+    }
+
+    public function testFeatureQueriesPrintTheExpectedHeaderAndFooter(): void
+    {
+        $path = __DIR__.'/../proof/fixtures/at-rule-queries-';
+        $html = file_get_contents($path.'print.html');
+        $reference = file_get_contents($path.'ref.html');
+        self::assertIsString($html);
+        self::assertIsString($reference);
+        $pdf = Pdf::html($html);
+        self::assertCount(2, $pdf->papers);
+        self::assertSame(Pdf::html($reference)->output(), $pdf->output());
+        self::assertSame(2, substr_count($pdf->output(), '50.40 60.00 Tm <'.bin2hex('Report').'> Tj'));
+        foreach (['Page 1', 'Page 2'] as $label) {
+            self::assertSame(1, substr_count($pdf->output(), '50.40 6.00 Tm <'.bin2hex($label).'> Tj'));
+        }
+        self::assertSame(4, substr_count($pdf->output(), '/Type /Pagination'));
     }
 
     public function testTheCascadeKeepsTheOriginalRuleOrder(): void

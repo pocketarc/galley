@@ -2302,6 +2302,22 @@ Feature queries can nest inside other feature queries and [media queries](#media
 
 Galley skips a group if its condition is false or the query syntax is invalid. An unknown function evaluates to false. Keep strings closed and braces balanced even in a group you expect Galley to skip.
 
+### At-rule queries
+
+[`at-rule()`](https://www.w3.org/TR/css-conditional-5/#at-supports-ext) takes one rule name, including the `@`. Galley recognizes `@page`, `@media`, `@supports`, `@counter-style` and all 16 [page margin boxes](#margin-boxes). The name ignores ASCII case.
+
+```css
+@supports at-rule(@page) and at-rule(@bottom-center) {
+  @page {
+    @bottom-center { content: "Page " counter(page) }
+  }
+}
+```
+
+This prints a centered page number in the bottom margin. The query matches because Galley accepts `@bottom-center` inside `@page`. The margin rule still belongs inside `@page`.
+
+A missing `@`, a quoted name, a list or a descriptor makes the query false. For example, `at-rule(@page)` matches and `at-rule(@page; size: letter)` fails. Use `not at-rule(@font-face)` to select a fallback for the [built-in fonts](#inline-fonts). Galley has no downloadable fonts, so `font-format(opentype)` and `font-tech(features-opentype)` are false.
+
 ## Media queries
 
 `<style media="print">` and `@media print` accept the same case-insensitive query syntax. An absent or empty list matches. In a comma-separated list, any one query can match. Commas inside a function separate its arguments. Empty entries such as a trailing comma are invalid.

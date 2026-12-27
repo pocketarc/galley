@@ -128,6 +128,9 @@ final class Supports
     {
         try {
             Tokenizer::checkStrings($input);
+            if ($function === 'at-rule') {
+                return Stylesheet::supportsAtRule($input);
+            }
             if ($function === 'selector') {
                 Selector::fromTokens($input, $strings);
 

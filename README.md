@@ -703,6 +703,8 @@ For block dimensions, `100vw` and `100vi` equal the first sheet's printable widt
 
 Use `@supports (display: grid)` to keep grid rules in a shared stylesheet. Galley skips that group. Put the print fallback in `@supports not (display: grid)`. Use `@supports selector(p:has(> strong))` to test a selector. Galley checks whether it can parse the selector, even when no paragraph matches it.
 
+To print a page number only when the renderer supports a centered footer, wrap `@page { @bottom-center { content: counter(page) } }` in `@supports at-rule(@bottom-center)`. The query checks one rule name. Galley supports all 16 page margin boxes.
+
 Use `@media print` or `<style media="print">` for print styles. Galley evaluates media queries against the full paper size you pass to `Pdf::html()` before applying any `@page` rules. For example, `@media (400px <= width < 700px)` matches sheets at least 400 pixels wide and less than 700 pixels wide. Use `@media (aspect-ratio > 1)` for sheets wider than they are tall.
 
 Galley evaluates `@media (width >= calc(30em - .5px))` with an initial font size of 16 pixels. The limit is 479.5 pixels. A 480-pixel sheet matches the rule even if the document sets a larger font.
@@ -794,7 +796,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 354 visual comparisons include 153 unchanged pairs from Web Platform Tests (WPT).
+The 355 visual comparisons include 153 unchanged pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
@@ -826,7 +828,7 @@ Proof uses its default print settings for the CSS Page tests.
 - In 1 test for [page outlines](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-010-print.html), the page has a green outline at the edge of the sheet. In the reference, a block has a green border and enough padding to put the text in the same position.
 - In one test for [page borders](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-011-print.html), the sheet remains visible even with `display: none` in `@page`. In the reference, `body` has the same black border.
 
-The CSS Conditional Rules tests check declaration and selector queries, nested groups, and how parsing resumes after an invalid query. Each test must print green boxes without any red.
+The CSS Conditional Rules tests check declaration and selector queries, nested groups, and how parsing resumes after an invalid query. Each test must print green boxes without any red. PHPUnit also runs 52 queries from three WPT files. Six results differ from browser expectations because Galley lacks `@import`, `@swash`, `@starting-style`, flex layout and OpenType support.
 
 PHPUnit checks 88 width and height queries and 23 aspect ratio queries from the [WPT media query suite](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/mediaqueries/test_media_queries.html). It also checks six [aspect ratio examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/mediaqueries) with the media type changed from `screen` to `print`.
 

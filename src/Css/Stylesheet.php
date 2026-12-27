@@ -152,6 +152,16 @@ final class Stylesheet
         );
     }
 
+    public static function supportsAtRule(string $keyword): bool
+    {
+        if (!str_starts_with($keyword, '@')) {
+            return false;
+        }
+        $name = strtolower(substr($keyword, 1));
+
+        return in_array($name, ['media', 'supports', 'page', 'counter-style'], true) || isset(self::MARGIN_BOXES[$name]);
+    }
+
     public function paperFor(string $name, int $index): Paper
     {
         [$key, $variant, $rules, $font] = $this->pageStyle($name, $index);
