@@ -90,6 +90,11 @@ final class BlockWidth
 
     public function verticalMargin(Length|ComputedLength $margin, int $printableWidth): int
     {
+        return Length::nonnegativeMargin($this->verticalLength($margin, $printableWidth));
+    }
+
+    public function verticalLength(Length|ComputedLength $length, int $printableWidth): int
+    {
         $error = $this->parent?->measure($printableWidth);
         if ($error !== null) {
             throw new InvalidArgumentException($error);
@@ -97,7 +102,20 @@ final class BlockWidth
 
         // In horizontal writing, percentage margins on all four sides are calculated from the containing
         // block's content width.
-        return Length::nonnegativeMargin(self::pixels($margin, $this->parent->content ?? $printableWidth));
+        return self::pixels($length, $this->parent->content ?? $printableWidth);
+    }
+
+    public static function contentSize(int $available, int $included, ?int $width, ?int $minimum, ?int $maximum): int
+    {
+        $width ??= $available + $included;
+        if ($maximum !== null) {
+            $width = min($width, $maximum);
+        }
+        if ($minimum !== null) {
+            $width = max($width, $minimum);
+        }
+
+        return max(0, $width - $included);
     }
 
     private function resolve(int $basis): void
@@ -110,14 +128,10 @@ final class BlockWidth
         $available = $basis - $left - $right - $edges;
         $included = $this->borderBox ? $edges : 0;
 
-        $width = $this->width === null ? $available + $included : self::pixels($this->width, $basis);
-        if ($this->maximumWidth !== null) {
-            $width = min($width, self::pixels($this->maximumWidth, $basis));
-        }
-        if ($this->minimumWidth !== null) {
-            $width = max($width, self::pixels($this->minimumWidth, $basis));
-        }
-        $this->content = max(0, $width - $included);
+        $this->content = self::contentSize($available, $included,
+            $this->width === null ? null : self::pixels($this->width, $basis),
+            $this->minimumWidth === null ? null : self::pixels($this->minimumWidth, $basis),
+            $this->maximumWidth === null ? null : self::pixels($this->maximumWidth, $basis));
         if ($this->content > $available || !$this->breaker->fitsCharacter($this->content)) {
             $this->error ??= 'The block must fit within the available width and be wide enough for at least one character.';
         }

@@ -57,7 +57,7 @@ final class LogicalBoxTest extends PaginationTestCase
 
     #[TestWith(['margin', 'valid', 14, 8])]
     #[TestWith(['margin', 'invalid', 7, 0])]
-    #[TestWith(['padding', 'valid', 9, 7])]
+    #[TestWith(['padding', 'valid', 9, 9])]
     #[TestWith(['padding', 'invalid', 17, 0])]
     public function testUpstreamLogicalSpacing(string $property, string $kind, int $count, int $accepted): void
     {
@@ -74,6 +74,8 @@ final class LogicalBoxTest extends PaginationTestCase
             'margin-inline:auto calc(2em + 3ex)' => ['margin-left' => null, 'margin-right' => 67],
             'margin-inline:20%' => ['margin-left' => 40, 'margin-right' => 40],
             'padding-block-start:0' => ['padding-top' => 0],
+            'padding-block-start:calc(20% + 10px)' => ['padding-top' => 50],
+            'padding-block:10px 20%' => ['padding-top' => 10, 'padding-bottom' => 40],
             'padding-block-end:10px' => ['padding-bottom' => 10],
             'padding-inline-start:20%' => ['padding-left' => 40],
             'padding-block:10px' => ['padding-top' => 10, 'padding-bottom' => 10],
@@ -161,7 +163,6 @@ final class LogicalBoxTest extends PaginationTestCase
     #[TestWith(['p {margin-inline:0 auto 0}'])]
     #[TestWith(['p {padding-inline-start:0 1px}'])]
     #[TestWith(['p {padding-block:auto}'])]
-    #[TestWith(['p {padding-block:10% 0}'])]
     #[TestWith(['p {max-block-size:-1px}'])]
     #[TestWith(['p {block-size:-50%}'])]
     #[TestWith(['p {padding-inline-left:1px}'])]

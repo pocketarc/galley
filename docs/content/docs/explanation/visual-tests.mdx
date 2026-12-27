@@ -401,6 +401,10 @@ sources:
   - proof/fixtures/vertical-margins-ref.html
   - proof/fixtures/vertical-padding-print.html
   - proof/fixtures/vertical-padding-ref.html
+  - proof/wpt/css/CSS2/normal-flow/containing-block-percent-padding-top.html
+  - proof/wpt/css/CSS2/normal-flow/containing-block-percent-padding-bottom.html
+  - proof/fixtures/percentage-block-padding-print.html
+  - proof/fixtures/percentage-block-padding-ref.html
   - proof/fixtures/clip-margin-print.html
   - proof/fixtures/clip-margin-ref.html
   - proof/fixtures/calculated-clip-print.html
@@ -2599,7 +2603,7 @@ On the first sheet, 200 printable pixels give the navy block 160 pixels. The yel
 
 The second sheet has 300 printable pixels. The navy block grows to 240 pixels, so the paragraph's left margin grows to 48 pixels and its left padding to 12. The text `paid in full` starts 100 pixels from the sheet edge. Reusing the first sheet's left padding would move it four pixels to the left.
 
-The reference gives each sheet its own paragraph with widths, margins and padding in pixels. Proof compares the colored areas and the text on both sheets. Separately, `BlockSpacingTest.php` checks that the PDF keeps one paragraph tag across the break. It also reads 43 declarations from four [WPT parsing files](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-box/parsing). Galley accepts 20. It rejects 17 invalid declarations and six valid declarations that use unsupported CSS.
+The reference gives each sheet its own paragraph with widths, margins and padding in pixels. Proof compares the colored areas and the text on both sheets. Separately, `BlockSpacingTest.php` checks that the PDF keeps one paragraph tag across the break. It also reads 43 declarations from four [WPT parsing files](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-box/parsing). Galley accepts 22. It rejects 17 invalid declarations and four valid declarations that use unsupported CSS.
 
 ### How the paragraph moves on a wider sheet
 
@@ -2647,6 +2651,10 @@ In `percentage-block-margins-print.html`, the printable width doubles from 100 p
 The WPT examples for [top](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/CSS2/normal-flow/containing-block-percent-margin-top.html) and [bottom](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/CSS2/normal-flow/containing-block-percent-margin-bottom.html) margins resize a container with JavaScript. `VerticalMarginTest.php` reads the final width, the child rule and the expected dimensions. It uses `display: flow-root` to contain the margins. The 50-pixel child and its 50% margin fill a 100-pixel square. These checks cover the final layout and skip the browser resize.
 
 ## Why a navy bar follows the last line
+
+In `percentage-block-padding-print.html`, the navy section is 80 pixels wide on the first sheet and 160 on the second. The paragraph’s yellow background covers only its content. The 10% top padding leaves 8 pixels of navy above the first line and 16 above the second. The bottom padding adds another 4 pixels to each of those amounts. The reference sets both gaps in pixels.
+
+The WPT examples for [top](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/CSS2/normal-flow/containing-block-percent-padding-top.html) and [bottom](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/CSS2/normal-flow/containing-block-percent-padding-bottom.html) padding resize a container from 123 to 500 pixels. `VerticalPaddingTest.php` reads the final width, the child rule and the expected dimensions from each source. The child is 100 pixels wide and 50 pixels high. Padding of 10% adds 50 pixels to its height, so the blue box is square. The test checks the final layout and skips the browser resize.
 
 In `vertical-padding-print.html`, each sheet has 47 pixels of printable height. The seven pixels of top padding and two 20-pixel lines fill the first sheet exactly. On the second sheet, `Paid` takes 20 pixels. The yellow background continues for 11 more pixels of bottom padding. A 16-pixel navy bar fills the rest of the sheet.
 
@@ -2950,7 +2958,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 502 comparisons. In 287 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 178 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 503 comparisons. In 287 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 178 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -3044,7 +3052,7 @@ In the [WPT cascade test](https://github.com/web-platform-tests/wpt/blob/d581171
 
 The reference uses only physical dimensions. Both files still depend on Galley giving the ID higher specificity. To catch a mistake they could share, `LogicalBoxTest.php` checks all four rectangles independently. The first 10-by-100-pixel box fits below the instructions. The second moves to page two, followed by both 100-by-10-pixel boxes.
 
-PHPUnit also checks five widths from [the inline size test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical/logicalprops-inline-size.html), skipping its table cells. Four [parsing tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical/parsing) supply 47 margin and padding declarations. On document blocks Galley accepts 15 and rejects 24 invalid declarations and eight that use unsupported CSS.
+PHPUnit also checks five widths from [the inline size test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical/logicalprops-inline-size.html), skipping its table cells. Four [parsing tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical/parsing) supply 47 margin and padding declarations. On document blocks Galley accepts 17 and rejects 24 invalid declarations and six that use unsupported CSS.
 
 `LogicalPageTest.php` checks the same 47 declarations in `@page` and in a margin box. Galley accepts 17 on the page and all 23 valid declarations in a margin box. The extra six use negative margins. Both contexts reject all 24 invalid declarations.
 

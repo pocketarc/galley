@@ -835,6 +835,18 @@ final class TextLayout
         }
     }
 
+    private function openingPaper(string $name, PageBreak $before): Paper
+    {
+        if ($this->resumeAfter > 0 && $this->rowCount === $this->resumeAfter) {
+            return $this->flow->paperFor($name, $this->sheetIndex);
+        }
+        if ($this->rowCount > 0 && ($name !== $this->pageName || $before === PageBreak::Forced)) {
+            return $this->flow->paperFor($name, $this->sheetIndex + 1);
+        }
+
+        return $this->paper;
+    }
+
     private function hasInnerMargin(string $name): bool
     {
         if ($this->pendingMargin > 0) {
@@ -844,13 +856,7 @@ final class TextLayout
             return false;
         }
         try {
-            $afterBreak = $this->rowCount > 0 && ($name !== $this->pageName || $this->pendingBefore === PageBreak::Forced);
-            $resuming = $this->resumeAfter > 0 && $this->rowCount === $this->resumeAfter;
-            $paper = match (true) {
-                $resuming => $this->flow->paperFor($name, $this->sheetIndex),
-                $afterBreak => $this->flow->paperFor($name, $this->sheetIndex + 1),
-                default => $this->paper,
-            };
+            $paper = $this->openingPaper($name, $this->pendingBefore);
             foreach ($this->percentageMargins as [$constraint, $length]) {
                 if ($constraint->verticalMargin($length, $paper->printableWidthPx) > 0) {
                     return true;
@@ -892,6 +898,11 @@ final class TextLayout
         foreach ($this->openingMargins as [$box, $fixed, $margins, $leading]) {
             $shift += max(0, $this->resolveMargins($margins, $leading) - $fixed);
             $box->top += $shift;
+            if ($box->variablePadding) {
+                $prior = $box->topInset;
+                $box->measurePadding($this->paper);
+                $shift += $box->topInset - $prior;
+            }
         }
         $this->cursor += $shift;
         $this->openingMargins = [];
@@ -903,7 +914,7 @@ final class TextLayout
         if ($first) {
             $this->leadingMargin = $this->pendingTop;
         }
-        if ($opening !== null && ($this->percentageMargins !== [] || $this->openingMargins !== [])) {
+        if ($opening !== null && ($opening->variablePadding || $this->percentageMargins !== [] || $this->openingMargins !== [])) {
             $this->openingMargins[] = [$opening, $this->pendingMargin, $this->percentageMargins, $first];
         } elseif ($this->percentageMargins !== []) {
             $this->pendingMargin = max($this->pendingMargin, $this->resolveMargins($this->percentageMargins, $first));
@@ -917,14 +928,29 @@ final class TextLayout
 
     private function block(Block $block, ?BlockBox $parent): Generator
     {
-        $reservesSpace = $block->minimumHeight > 0 || $block->topInset > 0 || $block->bottomInset > 0;
+        $breaker = $this->breakerFor($block->alignment->font);
+        $box = new BlockBox($block, $parent, $breaker);
+        // An empty block can occupy its own sheet. For a block with children, top padding uses the width of
+        // the sheet containing the first row.
+        if ($box->variablePadding) {
+            $before = $this->pendingBefore->combine($this->pendingAfter)->combine($block->breakBefore);
+            try {
+                $name = $block->pageName;
+                if ($this->rowCount > 0 && $block->openingPage !== null) {
+                    [$name, $before] = ($block->openingPage)($before);
+                }
+                $paper = $this->openingPaper($name, $before);
+            } catch (InvalidArgumentException) {
+                $paper = $this->paper;
+            }
+            $box->measurePadding($paper);
+        }
+        $reservesSpace = $box->reservesSpace();
         $incoming = $reservesSpace || $block->flowRoot ? $this->takeBreak() : $this->pendingBefore;
         $this->pendingBefore = $incoming->combine($block->breakBefore);
         $afterBreak = $this->pendingBefore === PageBreak::Forced || $this->pendingAfter === PageBreak::Forced;
         $start = $this->rowCount;
         $outerTop = $this->pendingTop;
-        $breaker = $this->breakerFor($block->alignment->font);
-        $box = new BlockBox($block, $parent, $breaker);
         $top = null;
         if (is_int($block->marginTop)) {
             $this->pendingTop = max($outerTop, $block->marginTop);
@@ -950,8 +976,8 @@ final class TextLayout
             $owner = $block->paints ? $box : ($this->boxes === [] ? null : $this->boxes[array_key_last($this->boxes)]);
             $this->pendingMarkers[spl_object_id($box)] = [$box, $this->breakerFor($block->marker->font), $owner];
         }
-        $children = $this->contents($block->children, $box, $block->pageName);
-        if (!$reservesSpace && !$block->paints && !$block->flowRoot && $block->height === null
+        $children = $this->contents($box->children(), $box, $block->pageName);
+        if (!$reservesSpace && !$box->variablePadding && !$block->paints && !$block->flowRoot && $block->height === null
             && $block->maximumHeight === null && $block->breakInside === PageBreak::Auto) {
             yield from $children;
         } else {
@@ -1000,12 +1026,12 @@ final class TextLayout
     {
         $first = $this->measuringCover ? max(0, $this->rowCount - $this->resumeAfter) : null;
         // A first child's margin can move the parent's top edge until a border, padding, or new formatting context separates them.
-        if ($block->topInset > 0 || $block->flowRoot) {
+        if ($box->topInset > 0 || $block->flowRoot) {
             $box->top = $this->applyMargins(opening: $box);
         }
-        $this->cursor += $block->topInset;
-        $minimumBottom = $this->cursor + $block->minimumHeight;
-        $maximum = $block->height === null ? $block->maximumHeight : null;
+        $this->cursor += $box->topInset;
+        $minimumBottom = $this->cursor + $box->minimumHeight;
+        $maximum = null;
         if ($block->paints) {
             $this->boxes[] = $box;
         }
@@ -1020,10 +1046,10 @@ final class TextLayout
                     if ($block->height !== null) {
                         throw new InvalidArgumentException("The content exceeds the block's fixed height.");
                     }
-                    if ($this->spanningMinimums !== null && $block->minimumHeight > 0) {
+                    if ($this->spanningMinimums !== null && $box->minimumHeight > 0) {
                         $this->spanningMinimums[] = [$first, $minimumBottom - $last->bottom];
                     }
-                    if ($this->measuringSections && !$spanning && $block->minimumHeight > 0) {
+                    if ($this->measuringSections && !$spanning && $box->minimumHeight > 0) {
                         // A block's remaining minimum height depends on how its text wrapped before the forced break.
                         $this->openedMinimums[] = max(0, $minimumBottom - $last->bottom);
                         $spanning = true;
@@ -1042,14 +1068,16 @@ final class TextLayout
             }
             if (!$started) {
                 $started = true;
+                $row->error ??= $box->topError;
+                $maximum = $block->height === null ? $box->maximumHeight : null;
                 $start = $box->top ?? $row->top;
                 $box->top = $row->top = $start;
-                $minimumBottom = $start + $block->topInset + $block->minimumHeight;
+                $minimumBottom = $start + $box->topInset + $box->minimumHeight;
                 if ($maximum !== null) {
-                    $row->maximumBottoms[] = $start + $block->topInset + $maximum;
+                    $row->maximumBottoms[] = $start + $box->topInset + $maximum;
                 }
-                if ($block->reservedHeight > 0) {
-                    $row->minimumBottom = max($row->minimumBottom, $start + $block->reservedHeight);
+                if ($box->reservedHeight > 0) {
+                    $row->minimumBottom = max($row->minimumBottom, $start + $box->reservedHeight);
                 }
             } elseif ($last !== null) {
                 if ($block->height !== null) {
@@ -1070,7 +1098,7 @@ final class TextLayout
         if (!$started) {
             // A new sheet can be started by an empty block with a height, border, or padding, even when it has
             // no text.
-            if ($block->minimumHeight > 0 || $block->topInset > 0 || $block->bottomInset > 0
+            if ($box->reservesSpace()
                 || ($block->flowRoot && $this->hasInnerMargin($block->pageName))) {
                 yield from $this->selectPage($block->pageName, $this->pendingBefore);
                 $selected = true;
@@ -1079,10 +1107,17 @@ final class TextLayout
             } elseif ($block->flowRoot) {
                 $this->percentageMargins = [];
             }
+            $maximum = $block->height === null ? $box->maximumHeight : null;
             $box->top ??= $this->cursor;
-            $minimumBottom = $box->top + $block->topInset + $block->minimumHeight;
+            $minimumBottom = $box->top + $box->topInset + $box->minimumHeight;
+            $this->marginError ??= $box->topError;
+        } elseif (!is_int($block->paddingBottom)) {
+            // The sheet containing the last row may be wider than the sheet containing the first row. Bottom
+            // padding uses the containing block's content width on the sheet containing the last row.
+            $box->measureBottomPadding($this->paper);
         }
-        if ($block->flowRoot || $block->bottomInset > 0 || ($block->height !== null && ($started || $block->topInset > 0))) {
+        $this->marginError ??= $box->bottomError;
+        if ($block->flowRoot || $box->bottomInset > 0 || ($block->height !== null && ($started || $box->topInset > 0))) {
             $this->applyMargins(leading: false);
             if ($block->height !== null && $this->cursor > $minimumBottom) {
                 if ($last === null) {
@@ -1096,13 +1131,13 @@ final class TextLayout
             $this->closedMinimums[] = [$this->rowCount, $this->cursor];
         } else {
             // The cover break determines how much extra height the last row needs to meet the block's minimum height.
-            if ($first !== null && $block->height === null && $block->minimumHeight > 0 && $last !== null
+            if ($first !== null && $block->height === null && $box->minimumHeight > 0 && $last !== null
                 && $this->rowCount > $this->resumeAfter) {
                 $this->coverMinimums[] = [$first, $this->rowCount - $this->resumeAfter - 1, $minimumBottom - $this->cursor];
             }
             $this->cursor = max($this->cursor, $minimumBottom);
         }
-        $this->cursor += $block->bottomInset;
+        $this->cursor += $box->bottomInset;
         if ($last === null && $this->cursor > $box->top) {
             if (!$selected) {
                 yield from $this->selectPage($block->pageName, $this->pendingBefore);
@@ -1114,7 +1149,7 @@ final class TextLayout
             $this->pendingBefore = PageBreak::Auto;
             $this->advance($last);
             if ($maximum !== null) {
-                $last->maximumBottoms[] = $box->top + $block->topInset + $maximum;
+                $last->maximumBottoms[] = $box->top + $box->topInset + $maximum;
             }
         }
         if ($block->paints) {
@@ -1123,7 +1158,7 @@ final class TextLayout
         }
         if ($last !== null) {
             if ($maximum !== null) {
-                $last->contentBottoms[] = $this->cursor - $block->bottomInset;
+                $last->contentBottoms[] = $this->cursor - $box->bottomInset;
             }
             $last->error ??= $this->marginError;
             $this->marginError = null;

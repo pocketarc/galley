@@ -15,7 +15,7 @@ use PocketArc\Galley\Layout\LayoutTarget;
 
 final readonly class Block
 {
-    public iterable $children;
+    public iterable|Closure $children;
     public bool $flowRoot;
     public int|Length|ComputedLength $marginTop;
     public int|Length|ComputedLength $marginBottom;
@@ -23,8 +23,8 @@ final readonly class Block
     public int|Length|ComputedLength|null $marginRight;
     public int|Length|ComputedLength $paddingLeft;
     public int|Length|ComputedLength $paddingRight;
-    public int $topInset;
-    public int $bottomInset;
+    public int|Length|ComputedLength $paddingTop;
+    public int|Length|ComputedLength $paddingBottom;
     public int $borderTop;
     public int $borderRight;
     public int $borderBottom;
@@ -47,7 +47,6 @@ final readonly class Block
     public ?int $height;
     public int $minimumHeight;
     public ?int $maximumHeight;
-    public int $reservedHeight;
     public PageBreak $breakBefore;
     public PageBreak $breakAfter;
     public PageBreak $breakInside;
@@ -67,6 +66,7 @@ final readonly class Block
         ?int $containingHeight = null,
         bool $root = false,
         public ?LayoutTarget $target = null,
+        public ?Closure $openingPage = null,
     ) {
         $this->flowRoot = $root || in_array($style['display'] ?? null, ['flow-root', 'flow-root list-item'], true);
         $this->marginTop = $style['margin-top'] ?? 0;
@@ -79,8 +79,8 @@ final readonly class Block
         $this->borderRight = $style['border-right-width'] ?? 0;
         $this->borderBottom = $style['border-bottom-width'] ?? 0;
         $this->borderLeft = $style['border-left-width'] ?? 0;
-        $this->topInset = $this->borderTop + ($style['padding-top'] ?? 0);
-        $this->bottomInset = $this->borderBottom + ($style['padding-bottom'] ?? 0);
+        $this->paddingTop = $style['padding-top'] ?? 0;
+        $this->paddingBottom = $style['padding-bottom'] ?? 0;
         $this->borderColors = isset($style['border-top-color'])
             ? array_map(static fn (string $name) => $style[$name], Declarations::BORDER_COLORS) : [];
         $this->borderStyles = $this->borderColors === [] ? []
@@ -98,17 +98,11 @@ final readonly class Block
         $this->width = $style['width'] ?? null;
         $this->minimumWidth = $style['min-width'] ?? null;
         $this->maximumWidth = $style['max-width'] ?? null;
-        $insets = $this->topInset + $this->bottomInset;
-        $includedHeight = $this->borderBox ? $insets : 0;
         [$height, $minimum, $maximum] = self::heightLimits($style, $containingHeight);
-        $this->maximumHeight = $maximum === null ? null : max(0, max($minimum, $maximum) - $includedHeight);
-        $this->minimumHeight = max(0, $minimum - $includedHeight);
-        // A percentage height needs a definite content height. A percentage `min-height` alone still lets the parent grow with its contents.
-        $this->height = $height === null ? null : $this->minimumHeight;
-        $this->children = $children instanceof Closure ? $children($this->height) : $children;
-        $this->reservedHeight = $minimum > 0 && !$this->borderBox
-            ? $minimum + $insets
-            : $minimum;
+        $this->maximumHeight = $maximum === null ? null : max($minimum, $maximum);
+        $this->minimumHeight = $minimum;
+        $this->height = $height === null ? null : $minimum;
+        $this->children = $children;
         $this->breakBefore = $style['break-before'] ?? PageBreak::Auto;
         $this->breakAfter = $style['break-after'] ?? PageBreak::Auto;
         $this->breakInside = $style['break-inside'] ?? PageBreak::Auto;

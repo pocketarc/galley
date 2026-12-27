@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<link rel="match" href="percentage-block-padding-ref.html">
+<style>
+  @page { size: 200px 120px; margin: 0; }
+  @page :first { width: 100px; }
+  section { background: navy; width: 80%; margin: auto; }
+  p { background: yellow content-box; padding-block: 10% calc(10% + 4px); }
+  section + section { break-before: page; }
+</style>
+<section><p>Packing</p></section>
+<section><p>Dispatch</p></section>

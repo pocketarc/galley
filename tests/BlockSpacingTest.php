@@ -22,7 +22,7 @@ final class BlockSpacingTest extends TestCase
 {
     #[TestWith(['margin', 'valid', 15, 11])]
     #[TestWith(['margin', 'invalid', 7])]
-    #[TestWith(['padding', 'valid', 11, 9])]
+    #[TestWith(['padding', 'valid', 11, 11])]
     #[TestWith(['padding', 'invalid', 10])]
     public function testUpstreamSpacingValues(string $property, string $kind, int $count, int $expected = 0): void
     {
@@ -67,6 +67,10 @@ final class BlockSpacingTest extends TestCase
             ],
             'padding-right:calc(2em + 3%)' => ['padding-right' => 49],
             'padding-right:20%' => ['padding-right' => 60],
+            'padding:20%' => ['padding-top' => 60, 'padding-right' => 60, 'padding-bottom' => 60, 'padding-left' => 60],
+            'padding:10px 20% 30% 40px' => [
+                'padding-top' => 10, 'padding-right' => 60, 'padding-bottom' => 90, 'padding-left' => 40,
+            ],
         ];
         $font = ComputedFont::root(['font-size' => [[], Length::parse('20px')]], Font::TimesRoman);
         $accepted = 0;
@@ -331,7 +335,6 @@ final class BlockSpacingTest extends TestCase
         Pdf::html($html);
     }
 
-    #[TestWith(['padding:clamp(0px, 10%, 0px) 0'])]
     #[TestWith(['padding:0 min(10px, 0.5%)'])]
     #[TestWith(['padding-inline:min(10px, 2px)max(1px, 3px)'])]
     #[TestWith(['padding-inline:min(max(4px, 1em), 5px) 4px 0'])]
@@ -343,8 +346,6 @@ final class BlockSpacingTest extends TestCase
     #[TestWith(['margin:calc(1px/**/+ 2px)'])]
     #[TestWith(['margin-inline-end:calc(1px +/**/2px)'])]
     #[TestWith(['margin:auto calc(2px + 0.5%)'])]
-    #[TestWith(['padding-bottom:calc(10% - 2px)'])]
-    #[TestWith(['padding:calc(10% + 1px) 0'])]
     #[TestWith(['padding:calc(1px/**/+ 2px)'])]
     #[TestWith(['padding:calc(1px +/**/2px)'])]
     #[TestWith(['padding-inline:calc(2px + 1px) 3px 4px'])]
@@ -355,7 +356,6 @@ final class BlockSpacingTest extends TestCase
     #[TestWith(['padding:0 0 0 auto'])]
     #[TestWith(['margin:0 0 0 0 0'])]
     #[TestWith(['padding:0 0 0 0 0'])]
-    #[TestWith(['padding-top:1%'])]
     #[TestWith(['margin-left:-10%'])]
     #[TestWith(['margin:auto; margin-bottom:-1px'])]
     public function testRejectsUnsupportedOrUnusableSpacing(string $css): void

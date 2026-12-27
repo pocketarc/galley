@@ -17,6 +17,7 @@ use PocketArc\Galley\Html\ListHints;
 use PocketArc\Galley\Html\ListMarker;
 use PocketArc\Galley\Html\Markup;
 use PocketArc\Galley\Html\TextRole;
+use PocketArc\Galley\Layout\BlockWidth;
 use PocketArc\Galley\Layout\LayoutTarget;
 use PocketArc\Galley\PageOrientation;
 use PocketArc\Galley\Paper;
@@ -1149,6 +1150,11 @@ final class Stylesheet
         ), $this->generated[$element] ?? []);
     }
 
+    public function pageBreak(Element $element, string $property): PageBreak
+    {
+        return $this->styles[$element][$property][1] ?? PageBreak::Auto;
+    }
+
     public function pageName(Element $element): ?string
     {
         return $this->styles[$element]['page'][1] ?? null;
@@ -1273,7 +1279,7 @@ final class Stylesheet
 
         // Delay resolving the parent's height until an empty child needs it,
         // because that child can select a named sheet with a different viewport.
-        return function (Paper $paper) use ($style, $font, $parentHeight): int {
+        return function (Paper $paper) use ($element, $style, $font, $parentHeight): int {
             static $lastPaper = null, $lastHeight = 0;
             if ($paper === $lastPaper) {
                 return $lastHeight;
@@ -1281,7 +1287,9 @@ final class Stylesheet
             $height = $this->minimumHeight($style, $font, $parentHeight, $paper);
             if (($style['box-sizing'][1] ?? null) === 'border-box') {
                 foreach (['top', 'bottom'] as $side) {
-                    $height -= max(0, $this->pixels($font, $style['padding-'.$side][1] ?? null, viewport: $paper) ?? 0);
+                    $padding = $style['padding-'.$side][1] ?? null;
+                    $basis = $padding !== null && self::percentageHeight($padding) ? $this->containingWidth($element, $paper) : null;
+                    $height -= max(0, $this->pixels($font, $padding, $basis, $paper) ?? 0);
                     if (self::reservesBorderWidth($style['border-'.$side.'-style'][1] ?? null)) {
                         $height -= $this->lineWidth($font, $style['border-'.$side.'-width'][1] ?? null, $paper);
                     }
@@ -1315,7 +1323,7 @@ final class Stylesheet
 
         foreach (['top', 'bottom'] as $side) {
             $padding = $style['padding-'.$side][1] ?? null;
-            if ($padding !== null && $this->reservesInset($padding, $font, $pageName)) {
+            if ($padding !== null && $this->reservesInset($padding, $font, $pageName, $element)) {
                 return true;
             }
             if (self::reservesBorderWidth($style['border-'.$side.'-style'][1] ?? null)) {
@@ -1351,14 +1359,57 @@ final class Stylesheet
         return Block::resolveHeight($value, $basis) > 0;
     }
 
-    private function reservesInset(Length|LengthCalculation $length, ComputedFont $font, string $pageName): bool
+    // A child can be assigned to the first sheet before the parent is measured. The parent's content width is
+    // required to calculate padding and determine whether an empty block occupies space.
+    private function containingWidth(Element $element, Paper $paper): int
+    {
+        $ancestors = [];
+        for ($parent = $element->parentElement; $parent !== null; $parent = $parent->parentElement) {
+            $ancestors[] = $parent;
+        }
+        $font = $this->rootFont;
+        $basis = $paper->printableWidthPx;
+        foreach (array_reverse($ancestors) as $parent) {
+            if ($parent !== $this->document->documentElement) {
+                $font = $this->childFont($parent, $font);
+            }
+            if (!$this->isBlock($parent)) {
+                continue;
+            }
+            $style = $this->elementStyle($parent);
+            $pixels = function (string $name) use ($style, $font, $basis, $paper): ?int {
+                $length = $style[$name][1] ?? null;
+
+                return is_int($length) ? $length : $this->pixels($font, $length, $basis, $paper);
+            };
+            $edges = $margins = 0;
+            foreach (['left', 'right'] as $side) {
+                $margins += Length::nonnegativeMargin($pixels('margin-'.$side) ?? 0);
+                $edges += max(0, $pixels('padding-'.$side) ?? 0);
+                if (self::reservesBorderWidth($style['border-'.$side.'-style'][1] ?? null)) {
+                    $edges += $this->lineWidth($font, $style['border-'.$side.'-width'][1] ?? null, $paper);
+                }
+            }
+            $included = ($style['box-sizing'][1] ?? null) === 'border-box' ? $edges : 0;
+            $basis = BlockWidth::contentSize($basis - $margins - $edges, $included,
+                $pixels('width'), $pixels('min-width'), $pixels('max-width'));
+        }
+
+        return $basis;
+    }
+
+    private function reservesInset(
+        Length|LengthCalculation $length, ComputedFont $font, string $pageName, ?Element $element = null,
+    ): bool
     {
         if ($length instanceof Length) {
             return !$length->isZero();
         }
         // Check an empty block's vertical padding and borders against the selected sheet's viewport.
-        $viewport = $length->usesViewport() ? $this->paperFor($pageName, 0) : null;
-        if ($length->pixels($font, $this->rootFont, null, $viewport) > 0) {
+        $percentage = $element !== null && $length->hasPercentage;
+        $viewport = $percentage || $length->usesViewport() ? $this->paperFor($pageName, 0) : null;
+        $basis = $percentage ? $this->containingWidth($element, $viewport) : null;
+        if ($length->pixels($font, $this->rootFont, $basis, $viewport) > 0) {
             return true;
         }
         $this->needsViewportCheck = $this->needsViewportCheck || $viewport !== null;
