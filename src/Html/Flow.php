@@ -24,6 +24,7 @@ use PocketArc\Galley\Layout\InlineBox;
 use PocketArc\Galley\Layout\PageCounters;
 use PocketArc\Galley\PageLimitExceeded;
 use PocketArc\Galley\Paper;
+use PocketArc\Galley\WinAnsi;
 use SplObjectStorage;
 
 final readonly class Flow implements IteratorAggregate
@@ -296,8 +297,8 @@ final readonly class Flow implements IteratorAggregate
         foreach ($this->styles->childNodes($parent) as $node) {
             if ($node instanceof Text) {
                 $text = $node->data;
-                if (preg_match('/[^\t\n\f\r\x20-\x7e\x{00a0}\x{00ad}\x{200b}]/u', $text) !== 0) {
-                    throw new InvalidArgumentException('Body text may contain only printable ASCII characters, nonbreaking spaces, zero-width spaces and soft hyphens.');
+                if (preg_match(WinAnsi::UNSUPPORTED_TEXT, $text) !== 0) {
+                    throw new InvalidArgumentException('Body text contains an unsupported character. Use printable ASCII, €, £, ¥, ¢, ¤, whitespace, nonbreaking spaces, zero-width spaces, or soft hyphens.');
                 }
 
                 $noWrap = $wrapping->noWrap ?? false;

@@ -51,7 +51,7 @@ final class PdfOutline
         // One byte past the label limit is enough to detect overflow
         // without storing the rest of the text.
         $remaining = PdfWriter::MAX_STRING_BYTES + 1 - strlen($entry['label']);
-        $entry['label'] .= substr($line->sourceText(), 0, $remaining);
+        $entry['label'] .= substr(WinAnsi::pdfText($line->sourceText()), 0, $remaining);
     }
 
     public function resolveCounters(int $pageId, int $pages, array $counters): void
@@ -72,13 +72,13 @@ final class PdfOutline
         foreach ($entry['parts'] as $part) {
             if ($part instanceof CounterValue) {
                 foreach ($part->fragments() as $fragment) {
-                    yield GeneratedText::normalize($fragment, false);
+                    yield WinAnsi::pdfText(GeneratedText::normalize($fragment, false));
                 }
             } else {
                 yield match ($part) {
                     TextSource::Text => $entry['label'],
-                    TextSource::FirstLetter => $entry['initial'],
-                    default => $part,
+                    TextSource::FirstLetter => WinAnsi::pdfText($entry['initial']),
+                    default => WinAnsi::pdfText($part),
                 };
             }
         }

@@ -11,6 +11,7 @@ use PocketArc\Galley\Html\SpaceMode;
 use PocketArc\Galley\Html\TextRun;
 use PocketArc\Galley\Html\WrapContext;
 use PocketArc\Galley\Html\WrapMode;
+use PocketArc\Galley\WinAnsi;
 
 final class InlineText
 {
@@ -94,7 +95,7 @@ final class InlineText
 
     private static function normalize(string $text, SpaceMode $spaces, bool $trim): string
     {
-        $text = str_replace("\u{00a0}", self::NO_BREAK_SPACE, $text);
+        $text = str_replace("\u{00a0}", self::NO_BREAK_SPACE, WinAnsi::encode($text));
 
         return $spaces === SpaceMode::Collapse
             ? preg_replace('/[ \t\n\r\f]+/', ' ', $trim ? ltrim($text) : $text)

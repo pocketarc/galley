@@ -11,6 +11,7 @@ use PocketArc\Galley\GlyphWidths;
 use PocketArc\Galley\Html\Bookmark;
 use PocketArc\Galley\Html\Language;
 use PocketArc\Galley\Html\TextRole;
+use PocketArc\Galley\WinAnsi;
 
 final readonly class TextLine
 {
@@ -67,7 +68,7 @@ final readonly class TextLine
     {
         $source = $this->original ?? $this->text;
 
-        return $this->hyphenLength === 0 ? $source : substr($source, 0, -$this->hyphenLength);
+        return WinAnsi::decode($this->hyphenLength === 0 ? $source : substr($source, 0, -$this->hyphenLength));
     }
 
     public function firstLetter(string $defaultLanguage): string

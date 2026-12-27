@@ -4,7 +4,9 @@
 
 You can pass UTF-8 HTML to `Pdf::html()` with or without a leading byte order mark. You can omit the `type` attribute on `<style>`, set it to `text/css` or leave it empty.
 
-By default, Galley uses Courier on US Letter pages and wraps text that contains printable ASCII characters and nonbreaking spaces. You can use plain text or mark it up with `<p>`, `<div>`, `<span>` and `<br>`. For proportional text, pass `font: Font::Helvetica` (sans-serif) or `font: Font::TimesRoman` (serif) to `Pdf::html()`.
+By default, text is rendered in Courier on US Letter pages. Text that contains printable ASCII, nonbreaking spaces, or the currency signs €, £, ¥, ¢, and ¤ is wrapped. You can use plain text or mark it up with `<p>`, `<div>`, `<span>` and `<br>`. For proportional text, pass `font: Font::Helvetica` (sans-serif) or `font: Font::TimesRoman` (serif) to `Pdf::html()`.
+
+For `€25`, use `€25` or `&euro;25` in HTML. In CSS, use `content: "€25"` or `content: "\20AC 25"`. The space ends the escape and does not appear in the price. Each sign is as wide as one digit in each of the twelve built-in fonts.
 
 Set `font-family` on the root element, `body` or any block inside `body`. In this example, Galley prints `h1` headings in Helvetica, stock codes in Courier and the rest of the text in Times-Roman.
 
@@ -776,7 +778,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 308 visual comparisons include 115 unchanged pairs from Web Platform Tests (WPT).
+The 309 visual comparisons include 115 unchanged pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

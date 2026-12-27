@@ -6,6 +6,7 @@ namespace PocketArc\Galley\Css;
 
 use InvalidArgumentException;
 use PocketArc\Galley\Layout\RunningStrings;
+use PocketArc\Galley\WinAnsi;
 
 final readonly class MarginContent
 {
@@ -77,7 +78,7 @@ final readonly class MarginContent
                     if (str_ends_with($text, ' ')) {
                         $fragment = ltrim($fragment);
                     }
-                    $length += strlen(str_replace("\u{00a0}", '', $fragment));
+                    $length += strlen(WinAnsi::encode(str_replace("\u{00a0}", '', $fragment)));
                     if ($length > $limit) {
                         return null;
                     }

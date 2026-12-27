@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Css;
 
 use InvalidArgumentException;
+use PocketArc\Galley\WinAnsi;
 
 final class Tokenizer
 {
-    private const string STRING_ERROR = 'CSS strings may contain only printable ASCII characters, whitespace, nonbreaking spaces, zero-width spaces and soft hyphens.';
+    private const string STRING_ERROR = 'CSS strings can contain printable ASCII, €, £, ¥, ¢, ¤, whitespace, nonbreaking spaces, zero-width spaces, or soft hyphens.';
 
     public static function components(string $value, int $limit, bool $paint = false): ?array
     {
@@ -140,12 +141,17 @@ final class Tokenizer
                 $code = hexdec($escape[1]);
                 return match ($code) {
                     0x00a0 => "\u{00a0}",
+                    0x00a2 => '¢',
+                    0x00a3 => '£',
+                    0x00a4 => '¤',
+                    0x00a5 => '¥',
                     0x00ad => "\u{00ad}",
                     0x200b => "\u{200b}",
+                    0x20ac => '€',
                     default => $code <= 127 ? chr($code) : throw new InvalidArgumentException(self::STRING_ERROR),
                 };
             }, $raw);
-        if ($value === null || preg_match('/[^\t\r\n\f\x20-\x7e\x{00a0}\x{00ad}\x{200b}]/u', $value) !== 0) {
+        if ($value === null || preg_match(WinAnsi::UNSUPPORTED_TEXT, $value) !== 0) {
             throw new InvalidArgumentException(self::STRING_ERROR);
         }
 

@@ -7,6 +7,7 @@ namespace PocketArc\Galley\Css;
 use InvalidArgumentException;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\PageOrientation;
+use PocketArc\Galley\WinAnsi;
 
 final class Declarations
 {
@@ -168,13 +169,13 @@ final class Declarations
             return ['hyphenate-character' => '-'];
         }
         if (!preg_match('/\A\x1f(\d+)\x1f\z/', $value, $token) || !isset($strings[$token[1]])
-            || preg_match('/[^\x20-\x7e]/', $strings[$token[1]])) {
+            || preg_match(WinAnsi::NONPRINTING, $strings[$token[1]]) !== 0) {
             return [];
         }
 
         // Under CSS Text, engines may truncate a hyphen string.
         // Galley uses 32 characters to bound repeated measurements at each soft hyphen, even when one value applies to a long paragraph.
-        return ['hyphenate-character' => substr($strings[$token[1]], 0, 32)];
+        return ['hyphenate-character' => substr(WinAnsi::encode($strings[$token[1]]), 0, 32)];
     }
 
     private static function quotes(string $value, array $strings): array
