@@ -1,0 +1,13 @@
+<!doctype html>
+<link rel="match" href="overflow-variables-ref.html">
+<style>
+  @page { size: 160px 144px; margin: 12px }
+  :root { --axes: clip visible; --cut: -6px }
+  section { background: lightblue; overflow: var(--axes); overflow-clip-margin: var(--cut) }
+  section + section { --axes: visible clip }
+  section:last-child { --axes: clip; --cut: calc(-.5em) }
+  div { height: 40px; background: navy }
+</style>
+<section><div></div></section>
+<section><div></div></section>
+<section><div></div></section>

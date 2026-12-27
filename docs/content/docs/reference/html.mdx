@@ -2546,6 +2546,8 @@ Use `var()` in [`font`](#font-shorthand), `color`, `background`, `border`, `outl
 
 Use `var()` in [generated text](#variables-in-generated-text) on `::before`, `::after`, `::marker` and in [margin boxes](#margin-boxes). You can supply the whole `content` value or one part of it.
 
+Use `var()` in [`overflow` and its longhands](#clipping-text-and-decorations) and in [`overflow-clip-margin`](#overflow-clip-margin).
+
 Use `var()` to select a [named page](#named-pages) with `page` or to control [block breaks](#block-breaks) with the `break-*` properties and their `page-break-*` aliases.
 
 Use `var()` in [`string-set`, `bookmark-label`, `bookmark-level` and `bookmark-state`](#variables-in-bookmarks-and-running-titles).
@@ -4320,7 +4322,7 @@ The underline disappears if it falls entirely below the bottom padding edge. A d
 
 Clipping affects what the reader sees. It leaves text in the PDF, so it cannot redact sensitive information. It also preserves margins, line breaks and page breaks. Galley rejects content that exceeds the block's layout limits, including its [height limits](#height-limits).
 
-Galley accepts only `visible` and `clip` for the overflow axes. It rejects overflow properties on `html`, `body`, inline boxes, pages and margin boxes.
+Each axis accepts `visible` or `clip`. Both `initial` and `unset` restore `visible`. If a [variable](#custom-properties) has no value or fallback, `overflow` resets both axes and a longhand resets only its own axis. Galley rejects overflow properties on `html`, `body`, inline boxes, pages and margin boxes.
 
 ### Overflow clip margin
 
@@ -4334,6 +4336,23 @@ Use [`overflow-clip-margin`](https://drafts.csswg.org/css-overflow-3/#overflow-c
 | `content-box calc(4px - 0.5em)` | 6 pixels inside the content edge with a 20-pixel font |
 
 You can put the box keyword before or after `calc()` or a [comparison function](#size-comparisons). With a 20-pixel font, `content-box max(2px, .2em)` extends the clip 4 pixels beyond the content edge. The offset uses the same [arithmetic rules](#calculations-for-text) as a length in `text-indent`. A font unit such as `em` uses the block's font. Viewport units use the first sheet's printable area. Percentages are invalid even when multiplied by zero.
+
+A [custom property](#custom-properties) can supply the box, the length or both. With `initial`, `unset` or a missing variable without a fallback, the clip returns to the padding edge with no offset.
+
+```html
+<style>
+  section { --axes: clip visible; --cut: -0.5em; background: lightblue }
+  div { overflow: var(--axes); overflow-clip-margin: var(--cut) }
+  div + div { font-size: 20px }
+  p { height: 40px; background: navy }
+</style>
+<section>
+  <div><p></p></div>
+  <div><p></p></div>
+</section>
+```
+
+Both blocks inherit `--cut` from the section. Each block uses its own font size to convert `-0.5em` to pixels. The light blue strips at the left and right edges measure 8 pixels on the first block and 10 on the second. Both navy bars keep their full height.
 
 Galley follows the editor's draft for negative offsets. The [published Level 3 specification](https://www.w3.org/TR/css-overflow-3/#overflow-clip-margin) rejects them.
 
