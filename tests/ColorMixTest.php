@@ -367,6 +367,61 @@ final class ColorMixTest extends TestCase
         }
     }
 
+    public function testComputedMixesAcrossColorSpaces(): void
+    {
+        $file = __DIR__.'/../proof/wpt/css/css-color/parsing/color-computed-color-mix-function.html';
+        $source = file_get_contents($file);
+        self::assertIsString($source);
+        $loop = '~for \(const colorSpace of (\[[^]]+\])\) \{(.*?)^    }~ms';
+        self::assertSame(2, preg_match_all($loop, $source, $loops, PREG_SET_ORDER));
+        $pattern = '~^\s*fuzzy_test_computed_color\(`([^`]+)`,\s*[`\']([^`\']+)[`\'](?:,\s*[.\d]+)?\)~m';
+        foreach ($loops as $index => [, $list, $body]) {
+            $spaces = json_decode($list, true, flags: JSON_THROW_ON_ERROR);
+            self::assertSame($index === 0 ? ['', 'in oklab, '] : Color::PREDEFINED, $spaces);
+            self::assertSame($index === 0 ? 42 : 45, preg_match_all($pattern, $body, $rows, PREG_SET_ORDER));
+            foreach ($spaces as $space) {
+                $variables = [
+                    '${colorSpace}' => $space,
+                    '${resultColorSpace}' => $space === 'xyz' ? 'xyz-d65' : $space,
+                ];
+                foreach ($rows as [, $input, $reference]) {
+                    $mix = strtr($input, $variables);
+                    $expected = Color::parsePaint(strtr($reference, $variables), partial: true);
+                    self::assertNotNull($expected, $reference);
+                    $actual = Color::parsePaint($mix, partial: true);
+                    if ($reference === 'oklab(0.507 -0.029 -0.28)') {
+                        // The upstream test uses a literal rounded Oklab reference color, so converting
+                        // full-precision values to sRGB produces red and green channels that are each one
+                        // lower.
+                        self::assertSame('0642ff', $expected);
+                        self::assertSame('0541ff', $actual, $mix);
+                    } else {
+                        self::assertSame($expected, $actual, $mix);
+                    }
+                }
+            }
+        }
+    }
+
+    #[TestWith([''])]
+    #[TestWith(['in oklab, '])]
+    public function testTheDefaultAndExplicitOklabMixesRetainTheSamePrecision(string $prefix): void
+    {
+        $offset = 0;
+        $value = $prefix.'white 10%, blue';
+        $mix = ColorMix::read($value, $offset);
+        self::assertNotNull($mix);
+        $offset += strlen('white ');
+        self::assertTrue($mix->readPercentage($value, $offset));
+        self::assertTrue($mix->add('ffffff'));
+        self::assertTrue($mix->add('0000ff'));
+        $result = $mix->result(partial: false);
+        self::assertNotNull($result);
+        self::assertEqualsWithDelta([0.507, -0.029, -0.28], $result->values, 0.0005);
+        self::assertSame('0541ff', SrgbGamut::mixPaint($result->rgb));
+        self::assertSame(SrgbGamut::mixPaint($result->rgb), Color::parse('color-mix('.$value.')'));
+    }
+
     #[TestWith(['lab(100 0 0)'])]
     #[TestWith(['lch(100% 0 180)'])]
     #[TestWith(['oklab(1 0 0)'])]

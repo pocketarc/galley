@@ -2371,6 +2371,12 @@ The [computed color tests](https://github.com/web-platform-tests/wpt/blob/d58117
 
 The same file supplies 14 examples with [calculated percentages](/reference/html/#mixing-colors). Twelve give the same printed color as the reference. Two use shares of 10% and 50%. The larger share supplies five sixths of a channel. Multiplying by 255 gives 212.5, which rounds to 213. The reference rounds five sixths to 0.833333 first, giving 212 after conversion. The test checks the exact result for both orders of the colors.
 
+The upstream file also runs two loops. One checks 42 mixes twice, with Oklab as the default and as the explicit choice. The other checks 45 mixes in each of the ten predefined color spaces. `ColorMixTest.php` reads the space names and substitutes them into the expressions and reference colors. It treats `xyz` as an alias of `xyz-d65`.
+
+Of those 534 examples, 532 match the printed reference exactly. Mixing 10% white with 90% blue gives the same Oklab coordinates with or without `in oklab`. Each coordinate is within 0.0005 of the upstream value. Galley prints `#0541ff` using the full coordinates. The reference rounds the coordinates first, giving `#0642ff`.
+
+Together, the three groups cover all 983 examples in the upstream file. The printed colors match exactly in 978 cases. The other five have explicit rounding checks in PHPUnit. These checks do not change the visual comparison count.
+
 In `calculated-color-shares-print.html`, the first band gives red a quarter share. Two shares of black add up to 40% in the second band, so the white page shows through. The third band gives blue a calculated 120% share. Limiting it to 100% gives it the same share as red. In the last band, `sign(100em - 1px)` gives 1 and raises red’s share from 50% to 60%.
 
 The four bands in `neutral-color-mixes-print.html` show why a small conversion error matters. The first and third bands mix blue in HSL with white converted from LCH and Rec. 2020. A tiny difference between the red, green and blue channels near white can introduce a strong hue. Both bands must print as `#9f9fdf`. The second band uses HWB and checks that the midpoint between 0 and 255 rounds to 128. The last band keeps white’s explicit HSL hue and prints pink.
