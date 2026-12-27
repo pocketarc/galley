@@ -68,6 +68,8 @@ sources:
   - proof/fixtures/wavy-overline-ref.html
   - proof/fixtures/error-marks-print.html
   - proof/fixtures/error-marks-ref.html
+  - proof/fixtures/background-opacity-print.html
+  - proof/fixtures/background-opacity-ref.html
   - proof/fixtures/decoration-opacity-print.html
   - proof/fixtures/decoration-opacity-ref.html
   - proof/fixtures/decoration-metrics-print.html
@@ -457,6 +459,12 @@ sources:
   - proof/wpt/css/css-box/parsing/padding-computed.html
   - proof/wpt/css/css-box/parsing/padding-invalid.html
   - proof/wpt/css/css-box/parsing/padding-valid.html
+  - proof/wpt/css/css-color/background-color-rgb-001-ref.html
+  - proof/wpt/css/css-color/background-color-rgb-001.html
+  - proof/wpt/css/css-color/background-color-rgb-002-ref.html
+  - proof/wpt/css/css-color/background-color-rgb-002.html
+  - proof/wpt/css/css-color/background-color-rgb-003-ref.html
+  - proof/wpt/css/css-color/background-color-rgb-003.html
   - proof/wpt/css/css-color/display-p3-001.html
   - proof/wpt/css/css-color/display-p3-002.html
   - proof/wpt/css/css-color/display-p3-003.html
@@ -1348,6 +1356,7 @@ sources:
   - tests/AnPlusBTest.php
   - tests/AttributeSelectorTest.php
   - tests/AutomaticPageMarginTest.php
+  - tests/BackgroundOpacityTest.php
   - tests/BlockBackgroundClipTest.php
   - tests/BlockOutlineTest.php
   - tests/BlockFontTest.php
@@ -2416,6 +2425,14 @@ The reference uses ordinary wavy underlines in red and green. At a font size of 
 
 Two unchanged WPT comparisons set `text-decoration-color` on the first of two identical words. The test color has 75% opacity. Both words must keep the same wave color, red in the spelling test and green in the grammar test. The references omit the color declaration.
 
+## How the padding reveals a background clipping error
+
+In `background-opacity-print.html`, two empty paragraphs have the same [black background at 40% opacity](/reference/html/#partially-transparent-backgrounds). Each paragraph has eight pixels of padding. The background stops at the content edge, so the padding shows the white page in the first paragraph and the yellow section in the second.
+
+The reference moves the padding to the sections and gives the paragraphs opaque backgrounds. Black at 40% opacity leaves 60% of each channel beneath it. White becomes `#999999` and yellow becomes `#999900`. Painting into the padding or blending both paragraphs against white changes the result.
+
+The three `background-color-rgb` WPT pairs compare different ways to write the same colors with `rgb()` and `rgba()`. Each sheet contains ten paragraphs. The first four backgrounds have 20%, 40%, 60% and 80% opacity. An error that affects both functions equally can pass these comparisons. The local reference checks the resulting colors independently.
+
 ## Why the same underline has two colors
 
 In `decoration-opacity-print.html`, both paragraphs use a [black underline at 40% opacity](/reference/html/#partially-transparent-lines). The first has a white background and the second has a yellow one. The PDF reader combines the line with the background beneath it. Each paragraph contains six nonbreaking spaces. That gives the underline a width of 72 pixels and keeps differences in letter smoothing out of the comparison.
@@ -3044,7 +3061,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 513 comparisons. In 289 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 178 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 517 comparisons. In 292 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -3242,7 +3259,7 @@ The four hex tests and 16 RGB tests each stack two paragraphs 192 pixels wide an
 
 Proof's default sheet leaves exactly 192 pixels of printable height. The instructions above the square take another 20 pixels. On that sheet, the first half fits below the instructions and the second moves to page two. The reference square moves to page two intact. The images would differ even if Galley got the colors right.
 
-Only the 178 CSS Color pairs start with a 5-by-4-inch sheet (480 by 384 pixels). Proof keeps the 48-pixel margins and Times-Roman font it uses for CSS Page. The taller sheet leaves 288 pixels of printable height, enough for the instructions and the whole square.
+Only the 181 CSS Color pairs start with a 5-by-4-inch sheet (480 by 384 pixels). Proof keeps the 48-pixel margins and Times-Roman font it uses for CSS Page. The taller sheet leaves 288 pixels of printable height, enough for the instructions and the whole square.
 
 In `hex-001`, both halves and the reference use `#008000`. The test can still fail if the earlier red background wins or a gap separates the halves. In `hex-002`, the lower half adds a fully opaque alpha channel (`#008000FF`). In `hex-003` and `hex-004`, the short forms `#070` and `#070F` must match the darker green `#007700`.
 

@@ -107,7 +107,7 @@ final class InlineBackgroundTest extends PaginationTestCase
     #[TestWith(['<br style="background:navy">'])]
     #[TestWith(['<wbr style="background-color:navy">'])]
     #[TestWith(['<mark style="background:url(example.png)">A</mark>'])]
-    #[TestWith(['<mark style="background-color:#fff8">A</mark>'])]
+    #[TestWith(['<mark style="background-color:#fff8g">A</mark>'])]
     public function testUnsupportedBackgroundsFail(string $html): void
     {
         $this->expectException(InvalidArgumentException::class);

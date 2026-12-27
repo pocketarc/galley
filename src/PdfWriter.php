@@ -102,11 +102,11 @@ final class PdfWriter
             $stream = '';
             $pageBackground = $flow->pageBackgroundFor($pageName, $pageIndex);
             if ($pageBackground !== null) {
-                $stream .= self::drawShape(new Rectangle($pageBackground, 0, 0, $paper->widthPx, $paper->heightPx), $paper);
+                $stream .= $this->drawPaint(new Rectangle($pageBackground, 0, 0, $paper->widthPx, $paper->heightPx), $paper);
             }
             $backgroundLength = strlen($stream);
             if ($bodyBackground !== null) {
-                $stream .= self::drawShape(new Rectangle($bodyBackground, $paper->marginLeftPx, $paper->marginTopPx,
+                $stream .= $this->drawPaint(new Rectangle($bodyBackground, $paper->marginLeftPx, $paper->marginTopPx,
                     $paper->widthInsideMarginsPx, $paper->heightInsideMarginsPx), $paper);
             }
             if ($paper->hasBorder()) {
@@ -117,7 +117,7 @@ final class PdfWriter
             $outlines = [];
             foreach ($page as $item) {
                 if ($item instanceof Rectangle || $item instanceof BorderSide) {
-                    $stream .= self::drawShape($item, $paper);
+                    $stream .= $this->drawPaint($item, $paper);
                 } elseif ($item instanceof Outline) {
                     $outlines[] = $item;
                 } elseif ($item instanceof Bullet) {
@@ -264,7 +264,7 @@ final class PdfWriter
         $stream = '';
         foreach ($items as $item) {
             if ($item instanceof Rectangle || $item instanceof BorderSide) {
-                $stream .= self::drawShape($item, $paper);
+                $stream .= $this->drawPaint($item, $paper);
             } elseif ($item instanceof Outline) {
                 $stream .= self::drawOutline($paper, $item);
             } else {
@@ -620,26 +620,29 @@ final class PdfWriter
         foreach ($lines as $line) {
             $decorations = $line->decorations();
             foreach ($decorations['background'] ?? [] as $rectangle) {
-                $backgrounds .= $this->drawDecoration($rectangle, $paper, $line->clip);
+                $backgrounds .= $this->drawPaint($rectangle, $paper, $line->clip);
             }
             foreach ($decorations['underline'] ?? [] as $rectangle) {
-                $underlines .= $this->drawDecoration($rectangle, $paper, $line->clip);
+                $underlines .= $this->drawPaint($rectangle, $paper, $line->clip);
             }
             foreach ($decorations['overline'] ?? [] as $rectangle) {
-                $overlines .= $this->drawDecoration($rectangle, $paper, $line->clip);
+                $overlines .= $this->drawPaint($rectangle, $paper, $line->clip);
             }
             foreach ($decorations['line-through'] ?? [] as $rectangle) {
-                $strikes .= $this->drawDecoration($rectangle, $paper, $line->clip);
+                $strikes .= $this->drawPaint($rectangle, $paper, $line->clip);
             }
         }
 
         return [$backgrounds.$underlines.$overlines, $strikes];
     }
 
-    private function drawDecoration(Rectangle|PatternedLine $line, Paper $paper, ?Clip $clip): string
+    private function drawPaint(Rectangle|PatternedLine|BorderSide $shape, Paper $paper, ?Clip $clip = null): string
     {
-        $bounds = $line instanceof Rectangle ? $line : $line->bounds;
-        if ($line instanceof Rectangle && $clip !== null) {
+        if ($shape instanceof BorderSide) {
+            return self::drawShape($shape, $paper);
+        }
+        $bounds = $shape instanceof Rectangle ? $shape : $shape->bounds;
+        if ($shape instanceof Rectangle && $clip !== null) {
             $bounds = $bounds->clipped($clip);
             if ($bounds === null) {
                 return '';
@@ -651,14 +654,14 @@ final class PdfWriter
             $alpha = $rgba[2];
             $bounds = new Rectangle($rgba[1], $bounds->leftPx, $bounds->topPx, $bounds->widthPx, $bounds->heightPx);
         }
-        $stream = $line instanceof Rectangle ? self::drawShape($bounds, $paper)
-            : self::clipped($this->drawPattern($line->style, $bounds, $paper, $alpha !== null), $clip, $paper);
+        $stream = $shape instanceof Rectangle ? self::drawShape($bounds, $paper)
+            : self::clipped($this->drawPattern($shape->style, $bounds, $paper, $alpha !== null), $clip, $paper);
         if ($alpha === null) {
             return $stream;
         }
 
-        // Galley draws solid decorations with PDF fills and patterned decorations with PDF strokes. Restore
-        // the graphics state afterward to keep both alpha settings local to the decoration.
+        // Restore both opacity settings before drawing the next shape or any text because either persists and
+        // could tint later content.
         $opacity = hexdec($alpha) / 255;
         $this->opacities[$alpha] ??= sprintf('/A%s << /CA %.6F /ca %.6F >>', $alpha, $opacity, $opacity);
 

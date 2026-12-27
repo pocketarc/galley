@@ -70,7 +70,7 @@ final class TransparentBackgroundTest extends PaginationTestCase
     #[TestWith(['<mark style="background-color:none">A</mark>'])]
     #[TestWith(['<span style="color:transparent">A</span>'])]
     #[TestWith(['<span style="background:transparent red">A</span>'])]
-    #[TestWith(['<section style="background:rgba(0,0,0,.5)">A</section>'])]
+    #[TestWith(['<section style="background:rgba(0,0,0,.5,.5)">A</section>'])]
     #[TestWith(['<br style="background:transparent">'])]
     #[TestWith(['<style>@page {@top-center {background-color:none}}</style>A'])]
     public function testUnsupportedValuesAndContextsStillFail(string $html): void

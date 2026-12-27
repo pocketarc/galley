@@ -177,7 +177,7 @@ final class MarginBackgroundTest extends TestCase
     }
 
     #[TestWith(['background:URL(pattern.png)'])]
-    #[TestWith(['background-color:#6398'])]
+    #[TestWith(['background-color:#639g'])]
     #[TestWith(['background:navy blue'])]
     #[TestWith(['background-clip:text'])]
     public function testInvalidBackgroundsFailEvenWithoutGeneratedContent(string $rule): void
