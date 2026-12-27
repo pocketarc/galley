@@ -725,6 +725,8 @@ Use `@media (overflow-block: paged)` to select styles for paginated output. In G
 
 Galley matches `(color: calc(15 / 2))` because 7.5 rounds to 8 bits per channel. Galley also matches `(resolution >= calc(2x - 96dpi))`. The limit is 96 dots per inch. Galley produces vector output.
 
+Put fallback text inside `<noscript>` in the document body. Galley prints the text and applies the rules in `@media (scripting: none)`. In the head, `<noscript>` can provide styles and metadata. Galley continues to reject `<script>` elements.
+
 Use `@media print { .screen-only { display: none } }` to hide a block, span or line break in the PDF. The hidden element and its contents take up no space. Galley still counts hidden siblings when matching selectors such as `p:nth-child(even)`.
 
 Use `<p hidden>Draft</p>` to hide a paragraph by default. Galley also hides elements with unrecognized `hidden` values, including `hidden="false"`. To print a hidden receipt, use `<p class="receipt" hidden>Total 42</p>` and add `@media print { .receipt { display: block } }` to your stylesheet. Galley rejects `hidden="until-found"`.
@@ -802,7 +804,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 358 visual comparisons include 153 unchanged pairs from Web Platform Tests (WPT).
+Of the 360 visual comparisons, 154 unchanged pairs come from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
@@ -816,6 +818,7 @@ The 358 visual comparisons include 153 unchanged pairs from Web Platform Tests (
 | CSS Generated Content | 1 |
 | CSS Lists and Counters | 7 |
 | CSS Selectors | 9 |
+| CSS Media Queries | 1 |
 | HTML | 5 |
 
 Proof uses its default print settings for the CSS Page tests.
@@ -833,6 +836,8 @@ Proof uses its default print settings for the CSS Page tests.
 - 1 comparison checks [page padding](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-007-print.html). The test uses percentage padding to position a yellow rectangle. The reference uses four different border widths to place it in the same spot.
 - In 1 test for [page outlines](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-010-print.html), the page has a green outline at the edge of the sheet. In the reference, a block has a green border and enough padding to put the text in the same position.
 - In one test for [page borders](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-011-print.html), the sheet remains visible even with `display: none` in `@page`. In the reference, `body` has the same black border.
+
+In the CSS Media Queries test, the upstream input would hide its message if `(scripting)` matched. Galley does not match `(scripting)`. The unchanged reference uses `<noscript>`. Both pages show `Script is disabled`.
 
 The CSS Conditional Rules tests check declaration and selector queries, nested groups, and how parsing resumes after an invalid query. Each test must print green boxes without any red. PHPUnit also runs 52 queries from three WPT files. Six results differ from browser expectations because Galley lacks `@import`, `@swash`, `@starting-style`, flex layout and OpenType support.
 

@@ -53,7 +53,7 @@ final class Markup
     {
         return in_array($tag, [
             'span', 'strong', 'b', 'em', 'i', 'cite', 'dfn', 'var', 'code', 'kbd', 'samp', 'abbr', 'u', 's', 'ins', 'del',
-            'small', 'sub', 'sup', 'mark', 'time', 'data', 'q', 'a', 'bdi', 'bdo',
+            'small', 'sub', 'sup', 'mark', 'time', 'data', 'q', 'a', 'bdi', 'bdo', 'noscript',
         ], true);
     }
 

@@ -208,6 +208,8 @@ sources:
   - proof/fixtures/nonbreaking-space-ref.html
   - proof/fixtures/media-conditions-print.html
   - proof/fixtures/media-conditions-ref.html
+  - proof/fixtures/noscript-print.html
+  - proof/fixtures/noscript-ref.html
   - proof/fixtures/media-preferences-print.html
   - proof/fixtures/media-preferences-ref.html
   - proof/fixtures/media-features-print.html
@@ -925,6 +927,9 @@ sources:
   - proof/wpt/css/mediaqueries/prefers-reduced-data.html
   - proof/wpt/css/mediaqueries/prefers-reduced-motion.html
   - proof/wpt/css/mediaqueries/prefers-reduced-transparency.html
+  - proof/wpt/css/mediaqueries/scripting-print-noscript-ref.html
+  - proof/wpt/css/mediaqueries/scripting-print-noscript.html
+  - proof/wpt/css/mediaqueries/scripting.html
   - proof/wpt/css/mediaqueries/test_media_queries.html
   - proof/wpt/html/editing/the-hidden-attribute/hidden-1-ref.html
   - proof/wpt/html/editing/the-hidden-attribute/hidden-1a.html
@@ -1162,6 +1167,7 @@ sources:
   - tests/MediaConditionTest.php
   - tests/SupportsTest.php
   - tests/MediaFeatureTest.php
+  - tests/NoscriptTest.php
   - tests/MediaRangeTest.php
   - tests/MirroredMarginsTest.php
   - tests/NamedPageCssTest.php
@@ -2571,7 +2577,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 358 comparisons. In 153 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 360 comparisons. In 154 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -2716,6 +2722,14 @@ In `media-conditions-print.html`, the first rule uses `not print and ((width < 5
 A second rule would hide the paragraphs on a shorter sheet or on a sheet at least 5 inches wide with an aspect ratio of 1 or less. Neither condition holds. The last rule moves “Paid” 48 pixels to the right only when the `media` attribute and the nested `@media` rule both match. The reference uses padding to put the text at the same position.
 
 The WPT media query suite supplies 18 examples of valid and invalid syntax and 12 checks of [grouped conditions](/reference/html/#combining-conditions). The browser tests use an iframe with a positive width and zero height. Paper must have two positive dimensions, so PHPUnit keeps `(width)` and substitutes `(height = 0)` for `(height)`. The first condition stays true and the second stays false.
+
+## Why the fallback stays visible
+
+The [WPT scripting test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/mediaqueries/scripting-print-noscript.html) hides the line `Script is disabled` if `(scripting)` matches. Galley runs no scripts, so the line stays visible. The [reference](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/mediaqueries/scripting-print-noscript-ref.html) puts the same text inside `<noscript>`. Proof compares the two files unchanged.
+
+In `noscript-print.html`, one [fallback](/reference/html/#fallback-content) supplies a stylesheet in the head. A second supplies Paid in the body. The stylesheet turns Paid green and inserts a slash before it. The local reference sets the color on a span and includes the slash in the text.
+
+PHPUnit also reads the seven query examples from [the WPT scripting syntax test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/mediaqueries/scripting.html). Galley accepts four queries and rejects three. Only `(scripting: none)` matches.
 
 ## Why the order prints in navy
 

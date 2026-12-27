@@ -206,6 +206,7 @@ sources:
   - tests/MediaConditionTest.php
   - tests/SupportsTest.php
   - tests/MediaFeatureTest.php
+  - tests/NoscriptTest.php
   - tests/MediaRangeTest.php
   - tests/MetadataTest.php
   - tests/HtmlInputTest.php
@@ -741,6 +742,29 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 | [Inline text elements](/reference/html/#inline-fonts) | [`lang`](/reference/html/#inline-languages), `style` and attributes for [anchors](#anchors), [dates, values and edits](#dates-values-and-edits) | Continue the surrounding text without inserting a space. Accept the same properties as `<br>`, plus [`word-break`](#breaks-within-words), [`hyphens`](#conditional-hyphens), [`hyphenate-character`](#hyphen-strings), [`overflow-wrap`](#long-words), `font`, its [five properties](/reference/html/#inline-fonts), [`vertical-align`](/reference/html/#inline-vertical-alignment), [background colors](/reference/html/#inline-backgrounds) and [`string-set`](#inline-values-in-page-margins). |
 | `<br>` | `style` | Ends the current line. Accepts [`color`](/reference/html/#color), [element counters](#element-counters), [`quotes`](#inline-quotations), [`display`](/reference/html/#display), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`text-transform`](/reference/html/#letter-case), [text decorations](/reference/html/#text-decorations) and the [white space properties](/reference/html/#white-space). |
 | `<wbr>` | `style` | Marks an [optional line break](/reference/html/#optional-line-breaks). Accepts the same properties as `<br>`. |
+
+### Fallback content
+
+Galley runs no scripts. In the body, [`<noscript>`](https://html.spec.whatwg.org/multipage/scripting.html#the-noscript-element) shows its children and uses [inline formatting](#inline-fonts) by default. Use an explicit `<body>` when the fallback is the first element you want to print. Otherwise the HTML parser can place the `<noscript>` element in the head and move its text into the body, outside the reach of a `noscript` selector.
+
+```html
+<head>
+  <noscript>
+    <style>
+      @media (scripting: none) {
+        body noscript { color: green }
+      }
+    </style>
+  </noscript>
+</head>
+<body>
+  <p>Order 17 <noscript>Paid</noscript></p>
+</body>
+```
+
+Paid prints in green. The [`scripting` media feature](https://www.w3.org/TR/mediaqueries-5/#scripting) always has the value `none`. Both `(scripting)` and `(scripting: initial-only)` are false.
+
+Inside the head, use `<noscript>` for supported `<style>`, `<meta>` and `<link>` elements. Galley reads the styles and [document metadata](#document-metadata) in document order. It rejects `<script>` and external stylesheets, including those inside a hidden fallback.
 
 ### Anchors
 
@@ -2091,7 +2115,7 @@ Inline text elements accept the [`font` shorthand](/reference/html/#font-shortha
 
 | Element | Default declaration |
 | --- | --- |
-| `<span>`, `<time>`, `<data>`, [`<bdi>` and `<bdo>`](#writing-mode-and-direction) | None |
+| `<span>`, `<time>`, `<data>`, [`<noscript>`](#fallback-content), [`<bdi>` and `<bdo>`](#writing-mode-and-direction) | None |
 | [`<q>`](#inline-quotations) | `content: open-quote` on `::before` and `content: close-quote` on `::after` |
 | `<mark>` | `color: black` and `background-color: yellow` |
 | `<small>` | `font-size: smaller` |
@@ -2459,6 +2483,7 @@ The remaining features accept a colon and one value. Galley rejects range compar
 | `overflow-block` | `paged` | `none`, `scroll` |
 | `overflow-inline` | `none` | `scroll` |
 | `update` | `none` | `slow`, `fast` |
+| [`scripting`](#fallback-content) | `none` | `initial-only`, `enabled` |
 | `pointer`, `any-pointer` | `none` | `coarse`, `fine` |
 | `hover`, `any-hover` | `none` | `hover` |
 | `color-gamut` | `srgb` | `p3`, `rec2020` |
@@ -2521,7 +2546,7 @@ An inline text element accepts [block properties](#block-layout) such as `width`
 
 Wherever `list-item` is accepted, it can appear with `block` and either `flow` or `flow-root` in any order. Both additions are optional. For example, `display: flow-root list-item` keeps the marker and the automatic counter step. On `li`, a block value without `list-item` removes the marker and the automatic counter step. Adding `flow` to a display value leaves its behavior unchanged. Any winning `display` declaration overrides the HTML default. Even `p { display: block }` makes a paragraph with `hidden` visible if all its ancestors are visible.
 
-Stylesheet rules that match `head`, `title`, `style`, `meta` or `link` can set `display: none`, `color`, `text-transform`, `white-space`, `white-space-collapse`, `tab-size`, `text-wrap`, `text-wrap-mode`, `overflow-wrap`, `word-wrap`, `word-break`, `hyphens`, `hyphenate-character`, `direction`, `writing-mode` and [text decorations](/reference/html/#text-decorations). These elements take up no space on the page and cannot have a `style` attribute. Galley still reads the stylesheets and document metadata. Rules for `head > title` and `head > meta` can also set [`string-set`](#document-metadata-in-page-margins).
+Stylesheet rules that match `head`, `title`, `style`, `meta` or `link` can set `display: none`, `color`, `text-transform`, `white-space`, `white-space-collapse`, `tab-size`, `text-wrap`, `text-wrap-mode`, `overflow-wrap`, `word-wrap`, `word-break`, `hyphens`, `hyphenate-character`, `direction`, `writing-mode` and [text decorations](/reference/html/#text-decorations). These elements take up no space on the page and cannot have a `style` attribute. Galley still reads the stylesheets and document metadata. Rules for `head > title` and `head meta` can also set [`string-set`](#document-metadata-in-page-margins).
 
 ```html
 <style>
@@ -3078,7 +3103,7 @@ head > meta[name="author"] { string-set: author attr(content) }
 }
 ```
 
-The stylesheet can select a `<title>` or `<meta>` directly inside the parsed `<head>`. Neither accepts a `style` attribute. Galley collapses whitespace in the title for `content()`. A `<meta>` has no inner text, so use `attr(content)` to read its value.
+The stylesheet can select a `<title>` directly in the head and any `<meta>` in the head. Use `head meta` to include metadata inside a [fallback](#fallback-content). Neither accepts a `style` attribute. Galley collapses whitespace in the title for `content()`. A `<meta>` has no inner text, so use `attr(content)` to read its value.
 
 On the first sheet, Galley sets these strings in document order before any heading or paragraph, even if the body is empty. With two authors, `string(author, first)` prints the first name and `string(author, last)` prints the second. On later sheets both use the second name until another assignment. Use `string(report, first-except)` to skip the title on the cover. A heading can replace the running title without changing the [PDF properties](#document-metadata).
 
@@ -4309,7 +4334,7 @@ When Galley can bring a color into range by clipping a single channel, the other
 
 The first `<title>` supplies the document title. Galley omits the title and the viewer preference to display it if that title is missing or blank.
 
-Galley reads the following [standard HTML metadata names](https://html.spec.whatwg.org/multipage/semantics.html#standard-metadata-names) from `<meta>` elements directly inside the parsed `<head>`. The `name` attribute ignores ASCII case. The value comes from `content`.
+Galley reads the following [standard HTML metadata names](https://html.spec.whatwg.org/multipage/semantics.html#standard-metadata-names) from `<meta>` elements in the parsed `<head>`, including those inside `<noscript>`. The `name` attribute ignores ASCII case. The value comes from `content`.
 
 | HTML name | PDF property | Multiple entries |
 | --- | --- | --- |

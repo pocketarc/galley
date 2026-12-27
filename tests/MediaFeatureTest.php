@@ -81,6 +81,7 @@ final class MediaFeatureTest extends TestCase
     #[TestWith(['prefers-reduced-data', 9, 'no-preference'])]
     #[TestWith(['forced-colors', 9, 'none'])]
     #[TestWith(['inverted-colors', 8, 'none'])]
+    #[TestWith(['scripting', 7, 'none'])]
     public function testUpstreamPreferenceQuerySyntax(string $feature, int $count, string $value): void
     {
         $html = file_get_contents(dirname(self::WPT).'/'.$feature.'.html');
