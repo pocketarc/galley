@@ -347,6 +347,8 @@ sources:
   - proof/fixtures/relational-selectors-ref.html
   - proof/fixtures/root-line-height-print.html
   - proof/fixtures/root-line-height-ref.html
+  - proof/fixtures/bookmark-variables-print.html
+  - proof/fixtures/bookmark-variables-ref.html
   - proof/fixtures/running-headers-print.html
   - proof/fixtures/running-headers-ref.html
   - proof/fixtures/attribute-fallbacks-print.html
@@ -1515,6 +1517,7 @@ sources:
   - tests/TargetPageTest.php
   - tests/TargetTextTest.php
   - tests/HtmlInputTest.php
+  - tests/BookmarkVariablesTest.php
   - tests/BookmarkLabelTest.php
   - tests/FirstLetterContentTest.php
   - tests/CssStringSpaceTest.php
@@ -1767,7 +1770,13 @@ In `running-headers-print.html`, the names `\53 ection` and `Sect\69 on` both re
 
 Only the third sheet has no new heading. Its left footer shows the title that `first-except` leaves out on the first two sheets. The reference sets each label explicitly. `RunningHeaderTest.php` checks the PDF text, viewer page numbers and bookmark titles separately.
 
-The test also takes the styles and headings from 17 [Web Platform Tests for named strings](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-gcpm). It omits instruction lists and replaces each paragraph with a single letter to preserve the order of the headings and paragraphs without adding page breaks.
+The test also takes the styles and headings from 17 [Web Platform Tests for named strings](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-gcpm). It omits instruction lists and replaces each paragraph with a single letter to preserve the order of the headings and paragraphs without adding page breaks. Each example runs twice, once with its original `string-set` declaration and once with the same value supplied through a variable. The two PDFs must match byte for byte.
+
+## How a heading gets two short labels
+
+In `bookmark-variables-print.html`, both the [running header and the bookmark](/reference/html/#variables-in-bookmarks-and-running-titles) use the same expression for a short name. The first heading supplies `Stock` in an attribute. The second has no such attribute, so the expression takes its text, `Returns`. Evaluating the expression on the root where the variable was declared would lose both names.
+
+The headers count chapters and read `1. Stock` and `2. Returns`. The bookmarks show page numbers and read `Stock / 1 of 2` and `Returns / 2 of 2`. The reference sets all four labels directly. Proof checks the printed pages. `BookmarkVariablesTest.php` compares the PDF bytes and checks each bookmark's destination.
 
 ## Why the second header still shows page 1
 
@@ -3247,7 +3256,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 594 comparisons. In 351 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 59 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 595 comparisons. In 351 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 59 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

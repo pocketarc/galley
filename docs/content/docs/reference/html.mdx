@@ -258,6 +258,7 @@ sources:
   - tests/PageOutlineTest.php
   - tests/PagePaddingTest.php
   - tests/PdfOutlineTest.php
+  - tests/BookmarkVariablesTest.php
   - tests/BookmarkLabelTest.php
   - tests/GeneratedBlockTest.php
   - tests/GeneratedListItemTest.php
@@ -1278,6 +1279,28 @@ A label or state alone won't create an entry. Galley joins the parts of a label 
 ```
 
 The bookmarks panel initially shows `Orders` and `North`. Expanding `North` reveals `Total`. The page still shows all four lines, including `Delivery notes` with its `H3` tag.
+
+#### Variables in bookmarks and running titles
+
+All three bookmark properties accept [custom properties](#custom-properties). A variable can supply the whole label or part of it. When the variable contains `attr()` or `content()`, Galley reads the attribute or text from the element that uses the label.
+
+```html
+<style>
+  :root { --name: attr(data-short, content()) }
+  h2 {
+    string-set: Section var(--name);
+    bookmark-label: var(--name) " / " counter(page);
+    bookmark-state: var(--state, closed);
+  }
+  @page { @top-left { content: string(Section) } }
+</style>
+<h2 data-short="Stock">Inventory</h2>
+<h3>Apples</h3>
+```
+
+The page shows `Inventory` under the [running header](#running-headers-and-footers) `Stock`. The bookmark reads `Stock / 1`. Expand it to see `Apples`. Without `data-short`, the header and bookmark use `Inventory`.
+
+For these properties, `initial`, `unset` and a missing variable without a fallback select the CSS initial value. For `bookmark-label` this is `content(text)`, and for `bookmark-state` it is `open`. The initial value for `bookmark-level` is `none`, even on a heading. To keep a level 2 bookmark when `--level` is missing, use `bookmark-level: var(--level, 2)`.
 
 #### Page numbers in bookmarks
 
@@ -2521,6 +2544,8 @@ Use `var()` in [`font`](#font-shorthand), `color`, `background`, `border`, `outl
 
 Use `var()` in [generated text](#variables-in-generated-text) on `::before`, `::after`, `::marker` and in [margin boxes](#margin-boxes). You can supply the whole `content` value or one part of it.
 
+Use `var()` in [`string-set`, `bookmark-label`, `bookmark-level` and `bookmark-state`](#variables-in-bookmarks-and-running-titles).
+
 Use `var()` in [`list-style` and its longhands](#list-marker-position) and in `counter-reset`, `counter-increment` and `counter-set` for [elements](#element-counters) and [pages](#counter-declarations).
 
 You can also use `var()` with the following text properties wherever Galley supports them.
@@ -3295,6 +3320,8 @@ h2.appendix { string-set: none }
 ```
 
 Galley joins quoted strings, [attribute values](#bookmark-labels-from-attributes), text, [cross-references](#cross-references), [element counters](#numbers-in-titles-and-bookmarks) and [page counters](#page-counters) in order. `content()`, `content(text)` and `contents` use the full original text, including lines that continue on later sheets. Use [`content(before)` or `content(after)`](#generated-text) for a generated prefix or suffix. The margin box applies its own letter case and spacing. Each [attribute fallback](#bookmark-labels-from-attributes) can combine these same parts. A missing attribute with an explicit `raw-string` type and no fallback invalidates the entire assignment list only if Galley reaches that attribute.
+
+A [variable](#variables-in-bookmarks-and-running-titles) can hold several assignments. For example, `--titles: Section content(), Code attr(data-code)` supplies both names in `string-set: var(--titles)`. With no fallback, a missing variable has the same effect as `initial`, `unset` or `none`.
 
 The winning declaration replaces the whole list. `string-set: none` skips the assignment and leaves the previous value in effect. Use `string-set: Section ""` to clear a title.
 

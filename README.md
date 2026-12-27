@@ -223,6 +223,8 @@ Use CSS to control PDF bookmarks for headings and paragraphs without changing th
 
 Use `h2 { bookmark-label: attr(data-short, content()) }` to set a short bookmark label for a heading. For `<h2 data-short="Rates">Shipping rates by region</h2>`, Galley displays `Rates` in the bookmarks panel and prints `Shipping rates by region`. If `data-short` is missing, Galley uses the heading text as the bookmark label.
 
+Use `h2 { --short: attr(data-short, content()); string-set: title var(--short); bookmark-label: var(--short) }` with `@page { @top-left { content: string(title) } }`. For `<h2 data-short="Stock">Inventory</h2>`, the header and bookmark both show `Stock`. The printed heading still shows `Inventory`.
+
 Use `h2 { bookmark-label: attr(data-short, attr(title, content())) }` to try `data-short` first, then `title`, then the heading text. The next choice is used only when the current attribute is missing. The bookmark label is empty when `data-short` is empty.
 
 With `<h2 data-order.id="A17">Orders</h2>`, `h2::before { content: attr(data-order\.id) " " }` prints `A17 Orders`. The backslash escapes the period in the CSS name.
@@ -916,7 +918,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of 594 visual comparisons, 351 use unchanged test and reference pairs from Web Platform Tests (WPT).
+Of 595 visual comparisons, 351 use unchanged test and reference pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

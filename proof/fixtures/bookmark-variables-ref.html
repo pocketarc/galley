@@ -1,0 +1,13 @@
+<!doctype html>
+<style>
+  @page {
+    size: 228px 116px;
+    margin: 32px 12px 12px;
+    @top-left { content: "1. Stock" }
+  }
+  @page :left { @top-left { content: "2. Returns" } }
+  h2 { bookmark-label: "Stock / 1 of 2" }
+  h2 + h2 { break-before: page; bookmark-label: "Returns / 2 of 2" }
+</style>
+<h2 data-short="Stock">Inventory</h2>
+<h2>Returns</h2>

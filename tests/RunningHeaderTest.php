@@ -59,7 +59,12 @@ final class RunningHeaderTest extends TestCase
         foreach ($blocks[0] as $block) {
             $html .= str_starts_with($block, '<p') ? '<p>X</p>' : $block;
         }
-        self::assertSame($expected, $this->margins(Pdf::html($html)));
+        $pdf = Pdf::html($html);
+        self::assertSame($expected, $this->margins($pdf));
+        $variables = preg_replace('/string-set:([^;]+);/', '--title:$1;string-set:var(--title);', $html, count: $count);
+        self::assertSame(1, $count);
+        self::assertIsString($variables);
+        self::assertSame($pdf->output(), Pdf::html($variables)->output());
     }
 
     public function testGeneratedHeadingNumberAndInlineSuffix(): void
