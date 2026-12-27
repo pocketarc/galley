@@ -80,9 +80,9 @@ final class LogicalSelectorWptTest extends TestCase
             ['d', 'h'],
             ['root', 'head', 'body', 'b', 'c', 'e', 'f', 'g'],
             ['root', 'head', 'body', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'],
-            null,
+            [],
             ['root', 'head', 'body', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'],
-            null,
+            [],
             ['a', 'd', 'h'],
             ['a', 'd', 'h'],
             ['root', 'head', 'body', 'a', 'b', 'e', 'f', 'g', 'h'],
@@ -124,7 +124,8 @@ final class LogicalSelectorWptTest extends TestCase
             ['g'],
             ['a'],
             ['a'],
-            null, null,
+            ['root', 'body', 'a', 'b', 'c'],
+            ['root', 'body', 'a', 'b', 'c'],
             null, null, null, null, null, null,
         ], []);
     }
