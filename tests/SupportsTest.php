@@ -254,6 +254,16 @@ final class SupportsTest extends PaginationTestCase
         $this->assertPdfPages($css, '<p>B</p>', ['ABC']);
     }
 
+    public function testNestedFeatureQueriesRequireEveryAlternative(): void
+    {
+        foreach ([':is(.a, :where(.b, :unknown))', ':has(:is(p, :bad))', ':nth-child(2 of :where(.b, :bad))',
+            ':not(:is(.a,,.b))', ':where(:has(:is(:has(p), div)), p)'] as $selector) {
+            $this->assertQuery('selector('.$selector.')', false);
+            $this->assertQuery('not selector('.$selector.')', true);
+        }
+        $this->assertQuery('selector(:has(:is(p, div)):nth-child(1 of :where(.a, .b)))', true);
+    }
+
     public function testDeepAndWideConditions(): void
     {
         $nested = str_repeat('(not ', 10000).'(color:navy)'.str_repeat(')', 10000);

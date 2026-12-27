@@ -33,6 +33,7 @@ final class NamespaceSelectorTest extends TestCase
     #[TestWith(['*|p:last-of-type', ['a', 'c', 'd']])]
     #[TestWith(['*|p:only-of-type', ['a', 'c']])]
     #[TestWith(['|p:nth-last-of-type(2)', ['b']])]
+    #[TestWith([':is(*|p, |/**/ p)', ['a', 'b', 'c', 'd']])]
     public function testNamespaceSelectorsMatchTheExpectedElements(string $source, array $expected): void
     {
         $document = HTMLDocument::createFromString('<!doctype html><div id=host><p id=a></p></div>');
@@ -103,7 +104,6 @@ final class NamespaceSelectorTest extends TestCase
     #[TestWith(['html|p'])]
     #[TestWith(['*|unknown'])]
     #[TestWith([':has(> html|*)'])]
-    #[TestWith([':is(*|p, |/**/ p)'])]
     public function testInvalidNamespaceSelectorsAreRejected(string $source): void
     {
         $this->expectException(InvalidArgumentException::class);
