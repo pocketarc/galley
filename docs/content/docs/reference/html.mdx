@@ -104,6 +104,7 @@ sources:
   - src/PdfWriter.php
   - tests/AbbreviationTest.php
   - tests/AnchorTest.php
+  - tests/NamedAnchorTest.php
   - tests/AbsoluteLengthTest.php
   - tests/AnPlusBTest.php
   - tests/AttributeSelectorTest.php
@@ -606,6 +607,20 @@ Use `:link` or `:any-link` to select anchors with `href`. Both match the same an
 This prints `Guide (/guide) and Notes` in the paragraph's color without an underline. [Generated text](#generated-text) uses the attribute value as written after HTML character references are decoded. A relative path stays relative.
 
 Anchors also accept `target`, `download`, `ping`, `rel`, `hreflang`, `type` and `referrerpolicy`. You can match them with [attribute selectors](#attribute-selectors). Galley sends no requests and adds no clickable links to the PDF.
+
+#### Named anchors
+
+Use `id` for new destinations. Galley also reads the older [`name` attribute on anchors](https://html.spec.whatwg.org/multipage/obsolete.html#obsolete-but-conforming-features) in existing documents.
+
+```html
+<style>
+  nav a::after { content: " " target-text(attr(href)) }
+</style>
+<nav><a href="#fees">See</a></nav>
+<h2><a name="fees">Late fees</a></h2>
+```
+
+The link reads `See Late fees`. The named anchor has no `href`, so it keeps the heading's formatting. You can use the same destination for [page numbers](#page-numbers-in-cross-references) and other [cross-references](#cross-references).
 
 ### Abbreviations
 
@@ -1137,7 +1152,7 @@ In [running titles](#running-headers-and-footers) and [bookmark labels](#pdf-boo
 
 ### Cross-references
 
-Use [`target-text()`](https://drafts.csswg.org/css-content-3/#funcdef-target-text) to copy text from an element with an ID. The element can come before or after the reference.
+Use [`target-text()`](https://drafts.csswg.org/css-content-3/#funcdef-target-text) to copy text from an element with an ID or a [named anchor](#named-anchors). The element can come before or after the reference.
 
 ```html
 <style>
@@ -1157,7 +1172,7 @@ The link reads `See - Payment terms`. The heading reads `1. PAYMENT TERMS`. The 
 | `target-text(attr(data-ref))` | Another attribute containing a fragment such as `#terms` |
 | `target-text("#terms")`, `target-text(url(#terms))` or `target-text(url("#terms"), content)` | A fragment specified in the stylesheet |
 
-Galley checks IDs in document order, with exact letter case. It tries the literal fragment first, then percent-decodes it once. An empty fragment, a missing ID or a URL outside the document contributes an empty string. Galley reads no external resources.
+Galley follows [HTML fragment lookup](https://html.spec.whatwg.org/multipage/browsing-the-web.html#the-indicated-part-of-the-document) for local destinations. It uses the first matching ID in document order. If no ID matches, it checks [anchor names](#named-anchors) in document order. Both comparisons are case-sensitive. Only when neither matches does Galley percent-decode the fragment once and repeat both checks. A hidden match contributes no text and ends the search. An empty fragment, a missing destination or a URL outside the document also contributes an empty string. Galley reads no external resources.
 
 The text includes visible descendants. Spaces, line breaks and block boundaries collapse to a single space. Galley trims both ends and omits hidden elements and document metadata.
 

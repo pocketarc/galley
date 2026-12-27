@@ -37,12 +37,12 @@ final class PageCounters
                 }
                 $target = $item->target;
                 if ($target->page) {
-                    $pages[$target->id] ??= $counters['page'];
+                    $pages[$target->key] ??= $counters['page'];
                 }
                 if ($target->initial) {
-                    $initials[$target->id] = $item->initial ?? '';
+                    $initials[$target->key] = $item->initial ?? '';
                     if ($item instanceof BlockStrings) {
-                        $blocks[$item->id] = $target->id;
+                        $blocks[$item->id] = $target->key;
                     }
                 }
             }

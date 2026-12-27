@@ -1,0 +1,15 @@
+<!doctype html>
+<link rel="match" href="named-anchors-ref.html">
+<style>
+  @page { size: 280px 160px; margin: 20px; }
+  body { font: 20px/25px Courier; }
+  nav a::before { content: target-text(attr(href)); }
+  nav a::after { content: leader(dotted) target-counter(attr(href), page); }
+  h2 { break-before: page; }
+  p::after { content: " " target-text("#terms") " / " target-counter("#terms", page); }
+</style>
+<h1>Contents</h1>
+<nav><a href="#terms"></a><br><a href="#late%20fees"></a></nav>
+<h2><a name="terms">Terms</a></h2>
+<h2><a name="late fees">Late fees</a></h2>
+<p>See</p>
