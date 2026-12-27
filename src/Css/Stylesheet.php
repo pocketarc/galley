@@ -269,6 +269,13 @@ final class Stylesheet
             if (isset($this->styles[$child])) {
                 yield $this->styles[$child];
             }
+            // Generated blocks can cause page breaks.
+            // Pseudo-elements are absent from the document tree and cannot be selected there.
+            foreach ($this->generated[$child] ?? [] as $side) {
+                if ($side instanceof Element) {
+                    yield $this->styles[$side];
+                }
+            }
             if ($child->firstElementChild !== null) {
                 yield from $this->visibleStyles($child);
             }
@@ -776,8 +783,10 @@ final class Stylesheet
         if ($text === null) {
             return null;
         }
-        unset($rules['content'], $rules['display'], $rules['quotes'],
-            $rules['counter-reset'], $rules['counter-increment'], $rules['counter-set']);
+        unset($rules['content'], $rules['quotes'], $rules['counter-reset'], $rules['counter-increment'], $rules['counter-set']);
+        if (($rules['display'][1] ?? null) !== 'block') {
+            unset($rules['display']);
+        }
         if ($rules === []) {
             return $text === '' ? null : $text;
         }
@@ -1068,6 +1077,7 @@ final class Stylesheet
     private function applyRules(): SplObjectStorage
     {
         $pseudo = new SplObjectStorage();
+        $blockProperties = [];
         // A later style element can declare the counter style.
         $this->counterStyles = CounterExtension::resolve($this->counterStyles);
         $allStyles = $this->inactiveStyles === [] ? $this->counterStyles
@@ -1075,7 +1085,7 @@ final class Stylesheet
         foreach ($this->pendingRules as [$list, $blocks, $strings, $media]) {
             $styles = $media === MediaMatch::None ? $allStyles : $this->counterStyles;
             if (is_string($blocks)) {
-                $declarations = $generated = null;
+                $declarations = $generated = $blockProperty = null;
                 foreach (Selector::listFromTokens($list, $strings) as $selector) {
                     $side = $selector->pseudoElement;
                     if ($side === null) {
@@ -1087,7 +1097,7 @@ final class Stylesheet
                     }
                     if ($generated === null) {
                         $generated = Declarations::parse($blocks, strings: $strings, styles: $styles, pseudo: true);
-                        $this->validate($generated, null);
+                        $blockProperty = self::validate($generated, null, $media !== MediaMatch::None);
                     }
                     if ($side === 'marker') {
                         foreach ($generated as [$property]) {
@@ -1109,6 +1119,9 @@ final class Stylesheet
                             $sides[$side] ??= [];
                             $this->cascade($sides[$side], $generated, $selector->specificity);
                             $pseudo[$element] = $sides;
+                            if ($blockProperty !== null) {
+                                $blockProperties[spl_object_id($element).$side] ??= [$element, $side, $blockProperty];
+                            }
                         }
                     }
                 }
@@ -1123,6 +1136,11 @@ final class Stylesheet
             $this->readPage($list, $declarations, $media);
         }
         $this->pendingRules = $this->inactiveStyles = [];
+        foreach ($blockProperties as [$element, $side, $property]) {
+            if (($pseudo[$element][$side]['display'][1] ?? null) !== 'block') {
+                throw new InvalidArgumentException("Galley does not support {$property} on ::before or ::after.");
+            }
+        }
 
         return $pseudo;
     }
@@ -1193,14 +1211,15 @@ final class Stylesheet
         }
     }
 
-    private function validate(array $declarations, ?Element $element, bool $active = false): void
+    private static function validate(array $declarations, ?Element $element, bool $active): ?string
     {
+        $blockProperty = null;
         $tag = $element->localName ?? 'span';
         $display = Markup::defaultDisplay($tag);
         $inline = Markup::isInlineText($tag);
         $content = $inline || ($display === 'block' && $tag !== 'html');
-        // A later rule can turn an inline text element into a block.
-        // The renderer must use the final display value when applying block properties.
+        // A later rule may set `display: block` on inline text or a pseudo-element.
+        // Inspect block properties after the cascade.
         $block = $active && $inline ? null : $display === 'block';
         foreach ($declarations as [$property, $value]) {
             $supported = match ($property) {
@@ -1208,7 +1227,7 @@ final class Stylesheet
                 'quotes', 'counter-reset', 'counter-increment', 'counter-set' => $display === 'block' || $display === 'inline',
                 'list-style-type', 'list-style-position', 'list-style-image' => $element !== null && ($display === 'block' || $inline),
                 'display' => $display !== null && ($value === 'none' || $value === $display
-                    || ($element !== null && $content && ($value === 'block' || $value === 'list-item'))),
+                    || ($content && ($value === 'block' || ($element !== null && $value === 'list-item')))),
                 'writing-mode', 'direction', 'white-space-collapse', 'text-wrap-mode',
                 'overflow-wrap', 'word-break', 'text-transform', 'tab-size', 'color' => $display !== null,
                 'text-decoration-line', 'text-decoration-color', 'text-decoration-style',
@@ -1224,8 +1243,8 @@ final class Stylesheet
                 'print-color-adjust' => $tag === 'html',
                 default => $tag === 'html' ? false : $block,
             };
-            if ($supported === null && $element !== null) {
-                $this->blockProperties[spl_object_id($element)] ??= [$element, $property];
+            if ($supported === null) {
+                $blockProperty ??= $property;
                 continue;
             }
             if (!$supported) {
@@ -1235,6 +1254,8 @@ final class Stylesheet
                 throw new InvalidArgumentException("Unsupported CSS property on <{$tag}>: {$property}.");
             }
         }
+
+        return $blockProperty;
     }
 
     private function apply(
@@ -1243,9 +1264,12 @@ final class Stylesheet
         array $specificity,
         MediaMatch $media = MediaMatch::AnySize,
     ): void {
-        $this->validate($declarations, $element, $media !== MediaMatch::None);
+        $blockProperty = self::validate($declarations, $element, $media !== MediaMatch::None);
         if ($media === MediaMatch::None) {
             return;
+        }
+        if ($blockProperty !== null) {
+            $this->blockProperties[spl_object_id($element)] ??= [$element, $blockProperty];
         }
 
         $properties = $this->styles[$element] ?? [];

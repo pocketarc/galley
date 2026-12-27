@@ -189,6 +189,7 @@ sources:
   - tests/PagePaddingTest.php
   - tests/PdfOutlineTest.php
   - tests/BookmarkLabelTest.php
+  - tests/GeneratedBlockTest.php
   - tests/GeneratedContentTest.php
   - tests/RunningHeaderTest.php
   - tests/FirstLetterContentTest.php
@@ -974,7 +975,8 @@ Both the heading and the page header read `3. Returns`. The default PDF bookmark
 | `content` | One or more [quoted strings](#css-strings), [`attr()` expressions](#bookmark-labels-from-attributes), [quotation marks](#inline-quotations) or [element counters](#element-counters) in any order. `none` and `normal` each suppress the text. |
 | [`quotes`](#inline-quotations) | `auto`, `none`, `match-parent`, one or more pairs of quoted strings, `inherit`, `initial` or `unset` |
 | [Counters](#element-counters) | `counter-reset`, `counter-increment` and `counter-set` |
-| `display` | `inline` (default), `inline flow`, `flow inline` or `none` |
+| `display` | `inline` (default), `inline flow`, `flow inline`, `block`, `flow`, `block flow`, `flow block` or `none` |
+| [Block layout](#block-layout) | With block display, the same dimensions, spacing, borders, alignment and page breaks as a block `span`. |
 | Text styles | The same [fonts](#inline-fonts), [colors](#color), [backgrounds](#inline-backgrounds), [decorations](#text-decorations), [vertical alignment](#inline-vertical-alignment), [letter case](#letter-case), [white space](#white-space) and wrapping rules as a `span`. |
 
 Galley joins the parts without adding spaces. In this context, `attr()` reads the element's own attribute and accepts a quoted fallback. A missing attribute gives an empty string unless you supply a fallback or specify `raw-string`. With `raw-string` and no fallback, a missing attribute suppresses the entire prefix or suffix. Each side can produce up to 65,535 bytes after expansion.
@@ -997,7 +999,19 @@ data::after {
 
 For `<h2 data-code="a3">Returns</h2>`, the prefix prints as `A3.` in bold navy type. The title keeps its own font and color. For `<data value="120" data-unit="3">120 cm</data>`, Galley raises the final `3` above the baseline.
 
-A generated prefix or suffix can wrap across sheets and affect line height. Even `content: ""` creates an inline box. Use `content: none` or `display: none` to remove the box. Set `string-set` and bookmark properties on the element itself, subject to the usual restrictions on those properties.
+A generated prefix or suffix can wrap across sheets and affect line height. Use [block display](https://www.w3.org/TR/CSS22/generate.html#before-after-content) to put the prefix above the text or the suffix below it.
+
+```html
+<style>
+  h2::before { display: block; content: attr(data-code); color: navy }
+  h2::after { display: block; content: ""; border-top: 1px solid }
+</style>
+<h2 data-code="A4">Shipping</h2>
+```
+
+The first line reads `A4` in navy. The next line reads `Shipping`. The empty suffix draws a line below the heading. The default bookmark reads `Shipping`.
+
+With `content: ""`, Galley creates an empty box. A block can still have a height, padding and borders. An inline box can affect the line height. Use `content: none` to remove the box. Block properties require a winning block display value. Set `string-set` and bookmark properties on the element itself, subject to the usual restrictions on those properties.
 
 In [running titles](#running-headers-and-footers) and [bookmark labels](#pdf-bookmarks), `content(before)` and `content(after)` read just that element's prefix or suffix. They keep the original case (`a3.` in this example), collapse ordinary whitespace and trim it at both ends. An absent or suppressed side gives an empty string. Use `content()` or `content(text)` for the element's original text. Both omit generated text, including any on descendants. [`content(first-letter)`](#first-letters) can take its initial from generated text.
 

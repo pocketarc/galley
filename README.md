@@ -172,6 +172,8 @@ To number only the bookmarks, use `h2 { counter-increment: chapter; bookmark-lab
 
 To print a heading number in bold navy type, use `h2::before { content: attr(data-number) ". "; font-weight: bold; color: navy }`. The heading text retains its own font and color. You can apply the same inline text styles to `::after`.
 
+Use `h2::before { display: block; content: attr(data-code) }` to print a code above a heading. A generated block can be empty. With `h2::after { display: block; content: ""; border-top: 1px solid }`, a line appears below the heading. The default bookmark contains only the heading text.
+
 To put a code before the heading text, use `bookmark-label: attr(data-code) " - " content()`.
 
 Use `h2 { bookmark-label: content() " / p. " counter(page) }` to include the destination page number in the bookmarks panel. If the `Returns` heading starts on page 3, the bookmark label is `Returns / p. 3`. The printed heading is still `Returns`.
@@ -654,7 +656,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The test suite uses unmodified test and reference files from Web Platform Tests (WPT) in 108 of 249 visual comparisons.
+Unmodified test and reference files from Web Platform Tests (WPT) are used in 108 of 250 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |
