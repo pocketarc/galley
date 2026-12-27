@@ -255,6 +255,8 @@ final class Declarations
         return self::isFont($name) || $name === 'color' || $name === 'box-sizing'
             || in_array($name, self::ALIGNMENT_PROPERTIES, true)
             || in_array($name, [
+                'list-style', 'list-style-position', 'list-style-type', 'list-style-image',
+                'counter-reset', 'counter-increment', 'counter-set',
                 'text-indent', 'letter-spacing', 'word-spacing', 'text-transform', 'text-underline-offset',
                 'white-space', 'white-space-collapse', 'text-wrap', 'text-wrap-mode', 'tab-size',
                 'overflow-wrap', 'word-wrap', 'word-break', 'line-break', 'hyphens', 'hyphenate-character',
@@ -423,7 +425,7 @@ final class Declarations
             }
             $offset += strlen($token[0]);
             $name = Tokenizer::identifierValue($token[1], $strings);
-            if ($value === $token[1] && strtolower($name) === 'none') {
+            if ($value === $token[1] && in_array(strtolower($name), ['none', 'initial', 'unset'], true)) {
                 break;
             }
             $reversedList = $amount === null && $name === 'list-item';

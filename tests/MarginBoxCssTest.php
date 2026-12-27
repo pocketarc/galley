@@ -556,7 +556,7 @@ final class MarginBoxCssTest extends TestCase
     private static function unsupportedRules(): iterable
     {
         foreach ([
-            '', 'initial', 'inherit', 'unset', 'chapter,', 'chapter 2.0', 'none 2', 'none page',
+            '', 'initial 2', 'inherit', 'unset 2', 'chapter,', 'chapter 2.0', 'none 2', 'none page',
             'page none', 'page 1.5', 'page 1e2', 'page + 1', 'page -', 'page +',
             'page ++2', 'page 2px', 'page 1 2', 'page 1 page 2px', 'page 1 chapter,',
             'page 2/**/3', 'page 1/**/2', 'page +/**/2', '1page', '-2page',

@@ -139,8 +139,7 @@ final class Stylesheet
             $properties = $this->styles[$element] ?? [];
             $properties += ListHints::forElement($element, $this->counterStyles);
             $this->styles[$element] = $properties;
-            $this->hasAutomaticStart = $this->hasAutomaticStart
-                || array_any($properties['counter-reset'][1] ?? [], static fn (array $reset) => $reset[1] === null);
+            $this->checkCounterReset($properties);
         }
         $root = $document->documentElement;
         $style = $root === null ? [] : ($this->styles[$root] ?? []);
@@ -1265,7 +1264,7 @@ final class Stylesheet
     {
         // Substitution results are inherited by child elements. If a child dependency changes, the inherited
         // value remains the parent's value.
-        $parse = static fn (string $css) => Declarations::parse($css, strings: $strings);
+        $parse = fn (string $css) => Declarations::parse($css, strings: $strings, styles: $this->counterStyles);
         $parsePseudo = fn (string $css) => Declarations::parse($css, strings: $strings,
             styles: $this->counterStyles, pseudo: true);
         $inherited = new SplObjectStorage();
@@ -1307,6 +1306,7 @@ final class Stylesheet
     private function computeSubstitutions(array &$style, array $inherited, Closure $parse): array
     {
         $values = CustomProperties::compute($style, $inherited, $parse);
+        $this->checkCounterReset($style);
         $this->hasFontRelativeColors = $this->hasFontRelativeColors
             || array_any($style, static fn (array $entry) => $entry[1] instanceof FontRelativeColor);
 
@@ -2044,6 +2044,14 @@ final class Stylesheet
         $this->hasListItems = $this->hasListItems || in_array($display, self::LIST_DISPLAYS, true);
     }
 
+    private function checkCounterReset(array $properties): void
+    {
+        $resets = $properties['counter-reset'][1] ?? null;
+        if (!$this->hasAutomaticStart && is_array($resets)) {
+            $this->hasAutomaticStart = array_any($resets, static fn (array $reset) => $reset[1] === null);
+        }
+    }
+
     private function cascade(array &$properties, array $declarations, array $specificity): void
     {
         foreach ($declarations as [$property, $value, $important]) {
@@ -2052,8 +2060,8 @@ final class Stylesheet
                 $properties[$property] = [$rank, $value];
                 $this->hasVariables = $this->hasVariables || $value instanceof VariableValue || str_starts_with($property, '--');
                 $this->hasFontRelativeColors = $this->hasFontRelativeColors || $value instanceof FontRelativeColor;
-                if ($property === 'counter-reset' && !$this->hasAutomaticStart) {
-                    $this->hasAutomaticStart = array_any($value, static fn (array $reset) => $reset[1] === null);
+                if ($property === 'counter-reset') {
+                    $this->checkCounterReset($properties);
                 }
             }
         }
