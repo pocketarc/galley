@@ -7,6 +7,10 @@ namespace PocketArc\Galley\Tests;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Font;
+use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Layout\TextLayout;
+use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
 
 final class CustomPropertiesTest extends TestCase
@@ -22,6 +26,55 @@ final class CustomPropertiesTest extends TestCase
         $this->compare(':root{--Ink:navy;--ink:red;--色2:lime}p{color:VAR(--Ink);background:var(--ink);outline:solid var(--色2)}',
             'p{color:navy;background:red;outline:solid lime}');
         $this->compare('p{--\49 nk:navy;--ink:red;color:var(--I\6e k)}', 'p{color:navy}');
+    }
+
+    #[TestWith(['\2d -ink'])]
+    #[TestWith(['-\2d ink'])]
+    #[TestWith(['\2d \2d ink'])]
+    #[TestWith(['\-\-ink'])]
+    public function testEscapesCanSupplyEitherLeadingDash(string $name): void
+    {
+        $this->compare('p{'.$name.':green;color:var(--ink)}', 'p{color:green}');
+        $this->compare('p{--ink:green;color:var('.$name.')}', 'p{color:green}');
+        $this->compare('@supports ('.$name.':green){p{color:green}}', 'p{color:green}');
+    }
+
+    public function testEscapedNamesRemainCaseSensitiveAcrossScopes(): void
+    {
+        $this->compare(':root{\2d -Ink:navy;--ink:red}p{--ink:gold;background:var(--ink);color:var(--Ink)}',
+            'p{color:navy;background:gold}');
+        $this->compare('@page{\-\-ink:navy;@top-left{content:"A";color:var(--ink)}}',
+            '@page{@top-left{content:"A";color:navy}}');
+    }
+
+    #[TestWith(['\2d -'])]
+    #[TestWith(['-\2d'])]
+    #[TestWith(['\2d \2d'])]
+    #[TestWith(['\2d ink'])]
+    #[TestWith(['-\61 ink'])]
+    public function testEscapedNamesMustStillIdentifyCustomProperties(string $name): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<p style="'.$name.':green">X</p>');
+    }
+
+    public function testUpstreamVariableDeclarationsProduceGreenText(): void
+    {
+        $paths = glob(__DIR__.'/../proof/wpt/css/css-variables/variable-declaration-[0-9][0-9].html');
+        self::assertIsArray($paths);
+        self::assertCount(40, $paths);
+        foreach ($paths as $path) {
+            $html = file_get_contents($path);
+            self::assertIsString($html);
+            $flow = Flow::read($html, new Paper(480, 288, 48), Font::TimesRoman);
+            $pages = iterator_to_array(TextLayout::pages($flow));
+            self::assertCount(1, $pages, $path);
+            self::assertCount(1, $pages[0], $path);
+            $line = $pages[0][0];
+            self::assertSame('This text must be green.', $line->text, $path);
+            self::assertSame('008000', $line->color, $path);
+            self::assertSame([], $line->colorChanges, $path);
+        }
     }
 
     public function testSpecificityAndImportanceApplyToEachCustomProperty(): void

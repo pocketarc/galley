@@ -55,6 +55,9 @@ $suites = [
     'Web Platform Tests for selector queries' => [
         'wpt/css/css-conditional/at-supports-selector-*[0-9s].html', Font::TimesRoman, new Paper(480, 960, 48),
     ],
+    'CSS Custom Properties Web Platform Tests' => [
+        'wpt/css/css-variables/variable-declaration-[0-9][0-9].html', Font::TimesRoman, null,
+    ],
     'CSS Color Web Platform Tests' => [
         [
             'wpt/css/css-color/*-[0-9][0-9][0-9].html',

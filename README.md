@@ -912,12 +912,13 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of the 533 visual comparisons, 292 compare unchanged test/reference pairs from the Web Platform Tests (WPT).
+Of 573 visual comparisons, 332 use unchanged test and reference pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
 | [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) | 45 |
 | CSS Color | 181 |
+| CSS Custom Properties | 40 |
 | CSS Conditional Rules | 37 |
 | CSS Values and Units | 1 |
 | CSS Text | 1 |
@@ -946,6 +947,8 @@ Proof uses its default print settings for the CSS Page tests.
 - In one test for [page borders](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-011-print.html), the sheet remains visible even with `display: none` in `@page`. In the reference, `body` has the same black border.
 
 In the CSS Media Queries test, the upstream input would hide its message if `(scripting)` matched. Galley does not match `(scripting)`. The unchanged reference uses `<noscript>`. Both pages show `Script is disabled`.
+
+The 40 CSS Custom Properties tests use the same reference paragraph rendered in green. They check escaped names, case sensitivity, inheritance, cycles and fallbacks.
 
 The CSS Conditional Rules tests check declaration and selector queries, nested groups, and how parsing resumes after an invalid query. Each test must print green boxes without any red. PHPUnit also runs 52 queries from three WPT files. Six results differ from browser expectations because Galley lacks `@import`, `@swash`, `@starting-style`, flex layout and OpenType support.
 

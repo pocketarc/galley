@@ -2455,6 +2455,12 @@ In the root element's own `font-size` and `line-height`, `lh` and `rlh` use the 
 
 Use [CSS custom properties](https://www.w3.org/TR/css-variables-1/) on elements, `::before`, `::after`, `::marker`, [pages and margin boxes](#page-variables). Start each name with `--` followed by at least one more identifier character. Names are case-sensitive. For example, `--Ink` and `--ink` can hold different colors.
 
+CSS escapes can represent either leading dash or any character in the rest of the name. In the following rule, `\2d ` stands for a dash. The space ends the hexadecimal escape. The declaration and the reference both name `--ink`, so the paragraph prints in green.
+
+```css
+p { -\2d ink: green; color: var(\2d -ink) }
+```
+
 ```html
 <style>
   :root { --accent: navy; --rule: 2px solid var(--accent) }

@@ -67,7 +67,10 @@ final class Declarations
             if ($declaration === '') {
                 continue;
             }
-            $custom = str_starts_with($declaration, '--');
+            // A CSS escape can represent either leading dash in a custom property name. Decode the name before
+            // checking its prefix.
+            $custom = str_starts_with($declaration, '--') || str_starts_with($declaration, "-\x1e")
+                || str_starts_with($declaration, "\x1e");
             $pattern = $custom
                 ? '/(*UTF)\A('.Tokenizer::ESCAPABLE_IDENTIFIER.')\s*:\s*([^!]*+)(?:!\s*(important))?\z/ir'
                 : '/\A([a-z-]+)\s*:\s*([^!]+?)(?:\s*!\s*(important))?\z/i';
@@ -76,6 +79,9 @@ final class Declarations
             }
 
             $name = $custom ? Tokenizer::identifierValue($parts[1], $strings) : strtolower($parts[1]);
+            if ($custom && !str_starts_with($name, '--')) {
+                throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}.");
+            }
             $value = trim($parts[2]);
             if (str_contains($value, "\x1e")
                 && ($custom || preg_match('/\A(?:color|background|border|outline|text-decoration)(?:-|\z)/', $name))) {
