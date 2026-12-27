@@ -437,6 +437,7 @@ sources:
   - proof/wpt/css/css-color/rgba-006.html
   - proof/wpt/css/css-color/rgba-007.html
   - proof/wpt/css/css-color/rgba-008.html
+  - proof/wpt/css/css-conditional/container-queries/container-units-basic.html
   - proof/wpt/css/css-display/display-flow-root-001-ref.html
   - proof/wpt/css/css-display/display-flow-root-001.html
   - proof/wpt/css/css-display/display-flow-root-list-item-001-ref.html
@@ -1479,9 +1480,11 @@ The reference gives the bands fixed heights of 36 and 54 pixels. If either [perc
 
 ## Why the box stays the same size on a taller sheet
 
-In `viewport-sides-print.html`, the first sheet has a printable area of 200 by 100 pixels. The second has 160 by 300. Both boxes use `width: 50lvmax` and `min-height: 40svmin`. The [viewport units](/reference/html/#viewport-units) keep their first-sheet values, so the content in each box measures 100 by 40 pixels. Recalculating on the second sheet would make the second box 150 by 64 pixels before padding and borders.
+In `viewport-sides-print.html`, the first sheet has a printable area of 200 by 100 pixels. The second has 160 by 300. The first box uses `width: 50lvmax` and `min-height: 40svmin`. The second uses `width: 50cqmax` and `min-height: 40cqmin`. Without a size container, [container units](/reference/html/#container-units) use the small viewport. Both boxes therefore use the first sheet's printable dimensions and have a content area of 100 by 40 pixels. Recalculating on the second sheet would make the second box 150 by 64 pixels before padding and borders.
 
 The reference uses pixel lengths for both boxes. Ten pixels of left padding, five pixels of top padding and a two-pixel border on every side bring each box to 114 by 49 pixels. The second sheet's margins are ten pixels narrower, so `Paper` starts ten pixels farther left than `Books`.
+
+`ViewportUnitTest.php` also reads 12 padding examples from the [WPT container unit test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-conditional/container-queries/container-units-basic.html). The original uses nested containers to supply a width of 300 pixels and a height of 400 pixels. Galley uses a printable area of that size to check the same calculations against fixed pixel values. For example, `calc(10cqi + 10cqb)` gives 70 pixels. This test covers the length calculations only. It does not check container selection.
 
 ## Why the centering test uses two page widths
 

@@ -106,12 +106,12 @@ final class Length
 
     private static function viewportUnit(string $unit): ?string
     {
-        // Galley uses a fixed print viewport and horizontal writing mode.
+        // With no size container, these units resolve against the small viewport on each axis. In print, all viewport variants share its dimensions.
         return match ($unit) {
-            'vw', 'svw', 'lvw', 'dvw', 'vi', 'svi', 'lvi', 'dvi' => 'vw',
-            'vh', 'svh', 'lvh', 'dvh', 'vb', 'svb', 'lvb', 'dvb' => 'vh',
-            'vmin', 'svmin', 'lvmin', 'dvmin' => 'vmin',
-            'vmax', 'svmax', 'lvmax', 'dvmax' => 'vmax',
+            'vw', 'svw', 'lvw', 'dvw', 'vi', 'svi', 'lvi', 'dvi', 'cqw', 'cqi' => 'vw',
+            'vh', 'svh', 'lvh', 'dvh', 'vb', 'svb', 'lvb', 'dvb', 'cqh', 'cqb' => 'vh',
+            'vmin', 'svmin', 'lvmin', 'dvmin', 'cqmin' => 'vmin',
+            'vmax', 'svmax', 'lvmax', 'dvmax', 'cqmax' => 'vmax',
             default => null,
         };
     }

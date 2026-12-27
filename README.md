@@ -660,6 +660,8 @@ With a parent font size of 20 pixels, `font: calc(50% + 2px)/calc(100% + 4px) Co
 
 Use `lh` and `rlh` to specify block sizes and page margins in lines of text. One `lh` is the element's line height. One `rlh` is the root element's line height. When both are 24 pixels, `min-height: 3lh` gives the block a minimum height of 72 pixels. With `@page { margin: 1rlh }`, each page has a 24-pixel margin on every side. In media queries, Galley uses the initial line height of 20 pixels for both units. Galley uses the same value for both units in the root element's `font-size` and `line-height` properties.
 
+Galley uses the first sheet's printable area as the fallback for container units because it has no size containers. In a 120-pixel column on a sheet with a 200-pixel printable width, `width: 50cqw` gives 100 pixels. `width: 50%` gives 60 pixels.
+
 For block dimensions, `100vw` and `100vi` equal the first sheet's printable width. `100vh` and `100vb` equal its printable height. Use `50vmin` for half the shorter side of the printable area and `50vmax` for half the longer side. These lengths stay the same even if a later sheet has a different size. In print, the small, large and dynamic variants of each viewport unit equal the base unit. For example, `svh`, `lvh` and `dvh` all equal `vh`.
 
 Use `@media print` or `<style media="print">` for print styles. Galley evaluates media queries against the full paper size you pass to `Pdf::html()` before applying any `@page` rules. For example, `@media (400px <= width < 700px)` matches sheets at least 400 pixels wide and less than 700 pixels wide. Use `@media (aspect-ratio > 1)` for sheets wider than they are tall.
