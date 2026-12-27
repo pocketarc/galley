@@ -13,6 +13,8 @@ final class Row
     public array $stringsBefore = [];
     public array $stringsAfter = [];
     public int $minimumBottom = 0;
+    public array $maximumBottoms = [];
+    public array $contentBottoms = [];
     public int $leadingMargin = 0;
     public bool $canBreakBefore = true;
     public bool $softWrapAfter = false;

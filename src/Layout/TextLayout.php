@@ -86,7 +86,24 @@ final class TextLayout
         // Once we yield a page, we can't revise its breaks.
         $layout = new self($flow);
         $sections = $flow->needsSectionPlan() ? $layout->planSections() : null;
+        // Final page breaks are required to determine which margins disappear and how much space the rewrapped lines use.
+        $limits = [];
+        $used = 0;
         foreach ($layout->groups($sections) as $rows) {
+            if ($rows !== []) {
+                $offset = $used - $rows[0]->top;
+                foreach ($rows as $row) {
+                    foreach (array_reverse($row->maximumBottoms) as $bottom) {
+                        $limits[] = $offset + $bottom;
+                    }
+                    foreach ($row->contentBottoms as $bottom) {
+                        if ($offset + $bottom > array_pop($limits)) {
+                            throw new InvalidArgumentException("Content exceeds the block's maximum height.");
+                        }
+                    }
+                }
+                $used = $offset + $rows[array_key_last($rows)]->bottom;
+            }
             $name = $rows[0]->pageName ?? $flow->firstPageName;
             $paper = $flow->paperFor($name, $layout->sheetIndex);
             yield [$paper, $rows === [] ? $layout->pendingStrings : Paginator::place($rows, $paper), $name];
@@ -848,7 +865,7 @@ final class TextLayout
         }
         $children = $this->contents($block->children, $box, $block->pageName);
         if (!$reservesSpace && !$block->paints && !$block->flowRoot && $block->height === null
-            && $block->breakInside === PageBreak::Auto) {
+            && $block->maximumHeight === null && $block->breakInside === PageBreak::Auto) {
             yield from $children;
         } else {
             yield from $this->blockRows($block, $children, $box);
@@ -882,6 +899,7 @@ final class TextLayout
         $start = $block->topInset > 0 || $block->flowRoot ? $this->applyMargins() : null;
         $this->cursor += $block->topInset;
         $minimumBottom = $this->cursor + $block->minimumHeight;
+        $maximum = $block->height === null ? $block->maximumHeight : null;
         if ($block->paints) {
             $this->boxes[] = $box;
         }
@@ -921,6 +939,9 @@ final class TextLayout
                 $start ??= $row->top;
                 $box->top = $row->top = $start;
                 $minimumBottom = $start + $block->topInset + $block->minimumHeight;
+                if ($maximum !== null) {
+                    $row->maximumBottoms[] = $start + $block->topInset + $maximum;
+                }
                 if ($block->reservedHeight > 0) {
                     $row->minimumBottom = max($row->minimumBottom, $start + $block->reservedHeight);
                 }
@@ -974,12 +995,18 @@ final class TextLayout
                 $this->boxes, error: $error);
             $this->pendingBefore = PageBreak::Auto;
             $this->advance($last);
+            if ($maximum !== null) {
+                $last->maximumBottoms[] = $start + $block->topInset + $maximum;
+            }
         }
         if ($block->paints) {
             $box->bottom = $this->cursor;
             array_pop($this->boxes);
         }
         if ($last !== null) {
+            if ($maximum !== null) {
+                $last->contentBottoms[] = $this->cursor - $block->bottomInset;
+            }
             $last->bottom = $this->cursor;
             yield $last;
         }

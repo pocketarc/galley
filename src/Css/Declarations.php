@@ -823,10 +823,10 @@ final class Declarations
             return self::spacing($parts[1], $parts[2] ?? null, $value);
         }
         if (($value === 'auto' && in_array($name, ['width', 'min-width', 'height', 'min-height'], true))
-            || ($name === 'max-width' && $value === 'none')) {
+            || (in_array($name, ['max-width', 'max-height'], true) && $value === 'none')) {
             return [$name => null];
         }
-        if (!in_array($name, ['width', 'min-width', 'max-width', 'height', 'min-height'], true)) {
+        if (!in_array($name, ['width', 'min-width', 'max-width', 'height', 'min-height', 'max-height'], true)) {
             return [];
         }
         $length = Length::parse($value, percentage: true, viewport: true);

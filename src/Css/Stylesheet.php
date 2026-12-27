@@ -927,7 +927,11 @@ final class Stylesheet
         if (isset($style['marker'])) {
             return true;
         }
+        $maximum = $style['max-height'][1] ?? null;
         foreach (['height', 'min-height', 'padding-top', 'padding-bottom'] as $name) {
+            if ($name === 'height' && $maximum?->isZero() && (!$maximum->isPercentage() || $parentHeight)) {
+                continue;
+            }
             $length = $style[$name][1] ?? null;
             if ($length !== null && !$length->isZero() && (!$length->isPercentage() || $parentHeight)) {
                 return true;
@@ -999,7 +1003,7 @@ final class Stylesheet
             } elseif ($name === 'tab-size' && $value instanceof Length && $value->isNumber()) {
                 $properties[$name] = $value;
                 continue;
-            } elseif ($value instanceof Length && $value->isPercentage() && ($name === 'height' || $name === 'min-height')) {
+            } elseif ($value instanceof Length && $value->isPercentage() && in_array($name, ['height', 'min-height', 'max-height'], true)) {
                 // Even `0%` behaves like `auto` when the containing block's height depends on its contents.
                 $properties[$name] = $value;
                 continue;
@@ -1253,7 +1257,7 @@ final class Stylesheet
 
     public static function rootBoxProperty(string $property): bool
     {
-        return in_array($property, ['box-sizing', 'width', 'min-width', 'max-width', 'height', 'min-height'], true)
+        return in_array($property, ['box-sizing', 'width', 'min-width', 'max-width', 'height', 'min-height', 'max-height'], true)
             || str_starts_with($property, 'margin-') || str_starts_with($property, 'padding-')
             || str_starts_with($property, 'border-');
     }

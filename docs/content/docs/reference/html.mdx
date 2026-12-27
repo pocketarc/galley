@@ -167,6 +167,7 @@ sources:
   - tests/MarginBoxSizeLimitTest.php
   - tests/MarginBoxStackingTest.php
   - tests/MarginBoxTest.php
+  - tests/MaximumHeightTest.php
   - tests/MediaConditionTest.php
   - tests/MediaFeatureTest.php
   - tests/MediaRangeTest.php
@@ -2965,6 +2966,7 @@ Use these properties on `body` and [content blocks](/reference/html/#content-blo
 | `margin`, `padding` | One to four values | Set all four sides. Each value must be valid for every side it sets. |
 | `height` | `auto` (default), a length or a [percentage](#percentage-heights) | `auto` grows with the contents. A fixed height reserves space on one page. |
 | `min-height` | `auto` (default), a length or a [percentage](#percentage-heights) | Reserves space even for an empty block. It can raise a smaller fixed height. `auto` removes the minimum. |
+| `max-height` | `none` (default), a length or a [percentage](#percentage-heights) | Caps the [height](#height-limits). `none` removes the maximum. |
 | `break-before`, `break-after` | `auto`, `avoid`, `avoid-page`, `page`, `always` or `all` | Allow, discourage or force a break at the start or end of the block. |
 | `break-inside` | `auto`, `avoid` or `avoid-page` | Allow or discourage breaks between lines or child blocks. |
 | `page-break-before`, `page-break-after` | `auto`, `avoid` or `always` | Legacy aliases for `break-before` and `break-after`. |
@@ -2972,7 +2974,7 @@ Use these properties on `body` and [content blocks](/reference/html/#content-blo
 
 ### Percentage heights
 
-On `html`, a [percentage height](https://www.w3.org/TR/CSS22/visudet.html#the-height-property) uses the first sheet's printable height. On a child, it uses the containing block's content height after the minimum, padding and borders take effect. Each result must be a whole number of pixels.
+On `html`, a [percentage height](https://www.w3.org/TR/CSS22/visudet.html#the-height-property) uses the first sheet's printable height. On a child, it uses the containing block's content height after the height limits, padding and borders take effect. Each result must be a whole number of pixels.
 
 ```css
 @page { size: 240px 160px; margin: 10px }
@@ -2982,7 +2984,7 @@ body { height: 75% }
 
 The printable area is 140 pixels tall. The root's padding and borders take 10 pixels at each end, leaving 120 pixels for content. The body gets 90 pixels.
 
-If the containing block's height depends on its contents, a percentage `height` behaves like `auto` and a percentage `min-height` adds no minimum. This includes `0%`. Setting only `min-height` on a parent leaves its height dependent on its contents.
+If the containing block's height depends on its contents, a percentage `height` behaves like `auto`. Percentage values for `min-height` and `max-height` impose no limit. These rules include `0%`. Setting only a minimum or maximum on a parent leaves its height dependent on its contents.
 
 ### Logical sizes, margins and padding
 
@@ -3001,7 +3003,7 @@ The shorthands `margin-inline`, `margin-block`, `padding-inline` and `padding-bl
 
 The logical and physical names for each dimension or side share a [cascade](/reference/html/#css-rules). With `padding-inline: 8px 16px; padding-left: 12px`, the left padding becomes 12 pixels and the right stays at 16.
 
-- On `html`, `body` and content blocks, Galley rejects `max-block-size` and nonzero percentages for top and bottom margins and padding.
+- On `html`, `body` and content blocks, Galley rejects nonzero percentages for top and bottom margins and padding.
 - In [`@page`](/reference/html/#page-size-and-margins), `inline-size` and `block-size` set the width and height of the [selected page box](/reference/html/#page-box-sizing). Their `min-` and `max-` forms limit those dimensions. Page margins and padding accept nonnegative lengths and percentages. Page margins also accept [`auto`](/reference/html/#automatic-page-margins).
 - In [margin boxes](/reference/html/#margin-box-dimensions), all six size properties apply. For example, `max-block-size: 1lh` limits the height to one line. The [box sizing rules](/reference/html/#margin-box-size-limits) determine whether that height includes padding and borders. Margins accept `auto` and negative values.
 
@@ -3112,11 +3114,17 @@ For all three properties, Galley calculates percentages from the parent's conten
 
 Galley checks the final width against the available space. In a 140-pixel parent, the 144-pixel minimum makes this paragraph too wide and `Pdf::html()` throws `InvalidArgumentException`.
 
+### Height limits
+
+Galley applies [`max-height`](https://www.w3.org/TR/CSS22/visudet.html#min-max-heights) first, then `min-height`. For example, `height: 100px; max-height: 60px` gives a block a height of 60 pixels. Adding `min-height: 80px` raises that to 80 pixels. A child with `height: 50%` gets 40 pixels if the parent uses `content-box`.
+
+With `height: auto`, a maximum leaves shorter content at its natural height. The limit applies to [the whole block across all sheets](/explanation/pagination/#how-a-height-limit-spans-sheets). If the content exceeds the limit, `Pdf::html()` throws `InvalidArgumentException`.
+
 ### Box sizing
 
 Each block defaults to `content-box`, even inside a parent with `box-sizing: border-box`. Both keywords are case-insensitive. Margins always sit outside the box. Galley calculates automatic dimensions the same way for both keywords, then applies any limits using the chosen box.
 
-| Value | Specified width and width limits | Specified height and minimum height |
+| Value | Specified width and width limits | Specified height and height limits |
 | --- | --- | --- |
 | `content-box` | Content only | Content only |
 | `border-box` | Content, left and right padding, and side borders | Content, top and bottom padding, and top and bottom borders |

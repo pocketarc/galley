@@ -39,6 +39,7 @@ final readonly class Block
     public int|Length|null $maximumWidth;
     public ?int $height;
     public int $minimumHeight;
+    public ?int $maximumHeight;
     public int $reservedHeight;
     public PageBreak $breakBefore;
     public PageBreak $breakAfter;
@@ -88,7 +89,12 @@ final readonly class Block
         $insets = $this->topInset + $this->bottomInset;
         $includedHeight = $this->borderBox ? $insets : 0;
         $height = self::resolveHeight($style['height'] ?? null, $containingHeight);
-        $minimum = max($height ?? 0, self::resolveHeight($style['min-height'] ?? null, $containingHeight) ?? 0);
+        $minimum = self::resolveHeight($style['min-height'] ?? null, $containingHeight) ?? 0;
+        $maximum = self::resolveHeight($style['max-height'] ?? null, $containingHeight);
+        if ($height !== null) {
+            $minimum = max($minimum, min($height, $maximum ?? $height));
+        }
+        $this->maximumHeight = $maximum === null ? null : max(0, max($minimum, $maximum) - $includedHeight);
         $this->minimumHeight = max(0, $minimum - $includedHeight);
         // A percentage height needs a definite content height. A percentage `min-height` alone still lets the parent grow with its contents.
         $this->height = $height === null ? null : $this->minimumHeight;

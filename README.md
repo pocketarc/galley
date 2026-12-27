@@ -280,11 +280,13 @@ Use `padding` to set the space inside a block. In `<p style="padding: 7px 12px 1
 
 Use `background: yellow content-box` to fill a paragraph's content box with yellow and leave its padding clear. If you set the background color separately, put `background-clip: content-box` after the color declaration. If you later use the `background` shorthand without a box value, you reset `background-clip` to `border-box`.
 
-With `box-sizing: border-box`, a block's width, height and minimum height include its padding and borders.
+Set `box-sizing: border-box` to include padding and borders in a block's dimensions and limits.
 
 For example, `<p style="box-sizing: border-box; width: 100%; padding: 0 10px; border: 2px solid">Total 42</p>` is exactly as wide as its parent's content area. On each side, 10 pixels of padding and a 2-pixel border leave 12 fewer pixels for text. With the default `content-box`, `width: 100%` applies to the paragraph's content alone. The padding and borders would require 24 extra pixels, so Galley rejects the paragraph for overflow. Margins are always outside the border box.
 
 To frame one sheet, use `html { box-sizing: border-box; height: 100%; border: 1px solid }`. The border fits inside the printable area. A percentage height on a child uses its containing block's content height. If that height depends on the content, a percentage `height` behaves like `auto` and a percentage `min-height` adds no minimum. A fixed height must fit on one sheet.
+
+Set `height: 120px; max-height: 80px` to limit a block to 80 pixels. A larger `min-height` overrides `max-height`. With `height: auto`, the block grows to the height of its contents. Content that exceeds the limit is rejected even when it spans multiple sheets. Set `max-block-size: none` to remove the limit.
 
 `min-width` and `max-width` apply to `html`, `body` and every block inside `body`. For example, `<p style="width: 50%; min-width: 144px; max-width: 168px">Order 1042</p>` is 144 pixels wide when its parent is 180 pixels wide. When the parent is 360 pixels wide, the paragraph is 168 pixels wide. If the minimum exceeds the maximum, Galley uses the minimum.
 
@@ -303,6 +305,7 @@ Use logical properties to set sizes, margins and padding on `html`, `body` and t
 | `max-inline-size` | `max-width` |
 | `block-size` | `height` |
 | `min-block-size` | `min-height` |
+| `max-block-size` | `max-height` |
 
 To center a paragraph horizontally and add padding above and below the text, use the following HTML.
 
@@ -664,7 +667,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of the 254 visual comparisons, 111 use unmodified test and reference files from Web Platform Tests (WPT).
+Of the 255 visual comparisons, 111 are unmodified upstream test and reference file pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
