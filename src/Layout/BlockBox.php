@@ -238,12 +238,12 @@ final class BlockBox
             $outerTop = $top + $offset - $first;
             $outerHeight = $height + $first + $last;
             $fillBorderBox = $block->background !== null && $block->backgroundClip === 'border-box'
-                && (in_array(Color::TRANSPARENT, $block->borderColors, true)
+                && (array_any($block->borderColors, Color::hasTransparency(...))
                     || array_intersect($block->borderStyles, ['double', 'dotted', 'dashed']) !== []);
             if ($fillBorderBox && $outerHeight > 0) {
                 yield new Rectangle($block->background, $this->left, $outerTop, $this->width, $outerHeight);
             }
-            foreach (BorderSide::shapes($block->borderColors, [$first, $block->borderRight, $last, $block->borderLeft],
+            foreach (BorderGroup::layers($block->borderColors, [$first, $block->borderRight, $last, $block->borderLeft],
                 $this->left, $outerTop, $this->width, $outerHeight, $block->borderStyles) as $shape) {
                 yield $shape;
             }

@@ -11,6 +11,7 @@ use PocketArc\Galley\Html\ElementStrings;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Html\TextRun;
 use PocketArc\Galley\Layout\BlockStrings;
+use PocketArc\Galley\Layout\BorderGroup;
 use PocketArc\Galley\Layout\BorderSide;
 use PocketArc\Galley\Layout\Bullet;
 use PocketArc\Galley\Layout\Clip;
@@ -35,7 +36,7 @@ final class PdfWriter
 
     private bool $usesWave = false;
     private array $opacities = [];
-    private array $outlineForms = [];
+    private array $groups = [];
 
     public static function write(iterable $pages, Flow $flow): array
     {
@@ -111,13 +112,13 @@ final class PdfWriter
                     $paper->widthInsideMarginsPx, $paper->heightInsideMarginsPx), $paper);
             }
             if ($paper->hasBorder()) {
-                $stream .= self::drawPageBorder($paper, $flow->pageBorderColorsFor($pageName, $pageIndex),
+                $stream .= $this->drawPageBorder($paper, $flow->pageBorderColorsFor($pageName, $pageIndex),
                     $flow->pageBorderStylesFor($pageName, $pageIndex));
             }
             $paragraphs = [];
             $outlines = [];
             foreach ($page as $item) {
-                if ($item instanceof Rectangle || $item instanceof BorderSide) {
+                if ($item instanceof Rectangle || $item instanceof BorderSide || $item instanceof BorderGroup) {
                     $stream .= $this->drawPaint($item, $paper);
                 } elseif ($item instanceof Outline) {
                     $outlines[] = $item;
@@ -246,7 +247,7 @@ final class PdfWriter
             $objects[] = self::waveForm();
             $xObjects[] = '/Wave '.count($objects).' 0 R';
         }
-        foreach ($this->outlineForms as $form => $name) {
+        foreach ($this->groups as $form => $name) {
             $objects[] = $form;
             $xObjects[] = $name.' '.count($objects).' 0 R';
         }
@@ -269,7 +270,7 @@ final class PdfWriter
     {
         $stream = '';
         foreach ($items as $item) {
-            if ($item instanceof Rectangle || $item instanceof BorderSide) {
+            if ($item instanceof Rectangle || $item instanceof BorderSide || $item instanceof BorderGroup) {
                 $stream .= $this->drawPaint($item, $paper);
             } elseif ($item instanceof Outline) {
                 $stream .= $this->drawOutline($paper, $item);
@@ -437,7 +438,7 @@ final class PdfWriter
 
     private static function colorOperator(string $color, bool $stroke = false): string
     {
-        if (!preg_match('/\A[0-9a-f]{6}\z/i', $color)) {
+        if (!preg_match('/\A[0-9a-f]{6}(?:[0-9a-f]{2})?\z/i', $color)) {
             throw new InvalidArgumentException('The PDF fill color is invalid.');
         }
 
@@ -450,16 +451,16 @@ final class PdfWriter
         );
     }
 
-    private static function drawPageBorder(Paper $paper, array $colors, array $styles): string
+    private function drawPageBorder(Paper $paper, array $colors, array $styles): string
     {
         $widths = [$paper->borderTopPx, $paper->borderRightPx, $paper->borderBottomPx, $paper->borderLeftPx];
         $visible = array_intersect_key($colors, array_filter($widths));
         if (count(array_unique($visible)) > 1
             || array_diff(array_intersect_key($styles, $visible), ['solid']) !== []) {
             $stream = '';
-            foreach (BorderSide::shapes($colors, $widths, $paper->marginLeftPx, $paper->marginTopPx,
+            foreach (BorderGroup::layers($colors, $widths, $paper->marginLeftPx, $paper->marginTopPx,
                 $paper->widthInsideMarginsPx, $paper->heightInsideMarginsPx, $styles) as $shape) {
-                $stream .= self::drawShape($shape, $paper);
+                $stream .= $this->drawPaint($shape, $paper);
             }
 
             return $stream;
@@ -473,25 +474,17 @@ final class PdfWriter
         $right = $paper->widthPx - $paper->marginRightPx;
         $top = $paper->heightPx - $paper->marginTopPx;
 
-        return self::drawFrame($color, [$left, $bottom, $right, $top], [
+        $stream = self::drawFrame($color, [$left, $bottom, $right, $top], [
             $left + $paper->borderLeftPx, $bottom + $paper->borderBottomPx,
             $right - $paper->borderRightPx, $top - $paper->borderTopPx,
         ]);
+
+        return $this->paintOpacity($stream, $color);
     }
 
     private function drawOutline(Paper $paper, Outline $outline): string
     {
-        if (!preg_match('/\A([0-9a-f]{6})([0-9a-f]{2})\z/', $outline->color, $rgba)) {
-            return $this->outlineStream($paper, $outline, $outline->color);
-        }
-
-        $stream = $this->outlineStream($paper, $outline, $rgba[1], partial: true);
-
-        return $stream === '' ? '' : $this->withOpacity($stream, $rgba[2]);
-    }
-
-    private function outlineStream(Paper $paper, Outline $outline, string $color, bool $partial = false): string
-    {
+        $color = $outline->color;
         $width = $outline->thicknessPx;
         $left = $outline->leftPx;
         $top = $paper->heightPx - $outline->topPx;
@@ -505,28 +498,18 @@ final class PdfWriter
             $outerWidth = $outline->widthPx + 2 * ($width - $x);
             $outerHeight = $outline->heightPx + 2 * ($width - $y);
             $clip ??= new Clip(0, 0, $paper->widthPx, $paper->heightPx);
-            // The sides of a shaded outline overlap to hide gaps. Applying opacity to each side would darken
-            // the corners.
-            $area = null;
-            if ($partial && in_array($outline->style, ['ridge', 'groove', 'inset', 'outset'], true)) {
-                $area = (new Rectangle($color, $outerLeft, $outerTop, $outerWidth, $outerHeight))->clipped($clip);
-                if ($area === null) {
-                    return '';
-                }
-                $outerLeft -= $area->leftPx;
-                $outerTop += $paper->heightPx - $area->heightPx - $area->topPx;
-                $clip = new Clip(0, $paper->heightPx - $area->heightPx, $area->widthPx, $paper->heightPx);
-            }
             $stream = '';
-            foreach (BorderSide::shapes(array_fill(0, 4, $color), array_fill(0, 4, $width),
+            foreach (BorderGroup::layers(array_fill(0, 4, $color), array_fill(0, 4, $width),
                 $outerLeft, $outerTop, $outerWidth, $outerHeight, array_fill(0, 4, $outline->style)) as $shape) {
                 $visible = $shape->clipped($clip);
-                if ($visible !== null) {
+                if ($visible instanceof BorderGroup) {
+                    $stream .= $this->drawBorderGroup($visible, $paper, 'Outline');
+                } elseif ($visible !== null) {
                     $stream .= self::drawShape($visible, $paper);
                 }
             }
 
-            return $area === null || $stream === '' ? $stream : $this->outlineGroup($stream, $area, $paper);
+            return $stream;
         }
         $minX = $clip->left ?? 0;
         $maxX = $clip->right ?? $paper->widthPx;
@@ -538,23 +521,50 @@ final class PdfWriter
             max($minX, min($maxX, $left + $outline->widthPx - $x + $distance)),
             max($minY, min($maxY, $top - $y + $distance)),
         ];
-        if ($outline->style === 'double') {
-            return self::drawFrame($color, $edge($width / 3), $edge(0))
-                .self::drawFrame($color, $edge($width), $edge(2 * $width / 3));
-        }
+        $stream = $outline->style === 'double'
+            ? self::drawFrame($color, $edge($width / 3), $edge(0))
+                .self::drawFrame($color, $edge($width), $edge(2 * $width / 3))
+            : self::drawFrame($color, $edge($width), $edge(0));
 
-        return self::drawFrame($color, $edge($width), $edge(0));
+        return $this->paintOpacity($stream, $color);
     }
 
-    private function outlineGroup(string $stream, Rectangle $area, Paper $paper): string
+    private function drawBorderGroup(BorderGroup $border, Paper $paper, string $prefix = 'Border'): string
     {
-        $box = '[0 0 '.self::points($area->widthPx).' '.self::points($area->heightPx).']';
+        $stream = '';
+        $states = [];
+        foreach ($border->shapes($paper->heightPx) as $shape) {
+            $paint = $this->drawPaint($shape, $paper);
+            if ($paint === '') {
+                continue;
+            }
+            $stream .= $paint;
+            $color = $shape instanceof Rectangle ? $shape->color : $shape->bounds->color;
+            if (strlen($color) === 8) {
+                $alpha = substr($color, 6);
+                $states[$alpha] = $this->opacities[$alpha];
+            }
+        }
+        if ($stream === '') {
+            return '';
+        }
+
+        $group = $this->paintGroup($stream, $border->visible, $paper, $prefix, $states);
+
+        return $border->alpha === null ? $group : $this->withOpacity($group, $border->alpha);
+    }
+
+    private function paintGroup(string $stream, Clip $area, Paper $paper, string $prefix, array $states = []): string
+    {
+        $box = '[0 0 '.self::points($area->right - $area->left).' '.self::points($area->bottom - $area->top).']';
+        $knockout = $states === [] ? '' : ' /K true';
+        $resources = $states === [] ? '' : ' /ExtGState << '.implode(' ', $states).' >>';
         $form = "<< /Type /XObject /Subtype /Form /BBox {$box}"
-            .' /Group << /S /Transparency /I true /CS /DeviceRGB >> /Resources << >> /Length '
+            ." /Group << /S /Transparency /I true{$knockout} /CS /DeviceRGB >> /Resources <<{$resources} >> /Length "
             .strlen($stream)." >>\nstream\n{$stream}endstream";
-        $name = $this->outlineForms[$form] ??= '/Outline'.count($this->outlineForms);
-        $x = self::points($area->leftPx);
-        $y = self::points($paper->heightPx - $area->topPx - $area->heightPx);
+        $name = $this->groups[$form] ??= '/'.$prefix.count($this->groups);
+        $x = self::points($area->left);
+        $y = self::points($paper->heightPx - $area->bottom);
 
         return "/Artifact BMC\n1 0 0 1 {$x} {$y} cm\n{$name} Do\nEMC\n";
     }
@@ -677,27 +687,31 @@ final class PdfWriter
         return [$backgrounds.$underlines.$overlines, $strikes];
     }
 
-    private function drawPaint(Rectangle|PatternedLine|BorderSide $shape, Paper $paper, ?Clip $clip = null): string
-    {
-        if ($shape instanceof BorderSide) {
-            return self::drawShape($shape, $paper);
+    private function drawPaint(
+        Rectangle|PatternedLine|BorderSide|BorderGroup $shape, Paper $paper, ?Clip $clip = null,
+    ): string {
+        if ($shape instanceof BorderGroup) {
+            return $this->drawBorderGroup($shape, $paper);
         }
-        $bounds = $shape instanceof Rectangle ? $shape : $shape->bounds;
         if ($shape instanceof Rectangle && $clip !== null) {
-            $bounds = $bounds->clipped($clip);
-            if ($bounds === null) {
+            $shape = $shape->clipped($clip);
+            if ($shape === null) {
                 return '';
             }
         }
 
-        $alpha = null;
-        if (preg_match('/\A([0-9a-f]{6})([0-9a-f]{2})\z/', $bounds->color, $rgba)) {
-            $alpha = $rgba[2];
-            $bounds = new Rectangle($rgba[1], $bounds->leftPx, $bounds->topPx, $bounds->widthPx, $bounds->heightPx);
-        }
-        $stream = $shape instanceof Rectangle ? self::drawShape($bounds, $paper)
-            : self::clipped($this->drawPattern($shape->style, $bounds, $paper, $alpha !== null), $clip, $paper);
-        return $alpha === null ? $stream : $this->withOpacity($stream, $alpha);
+        $color = $shape instanceof Rectangle ? $shape->color : $shape->bounds->color;
+        $partial = strlen($color) === 8;
+        $stream = $shape instanceof PatternedLine
+            ? self::clipped($this->drawPattern($shape->style, $shape->bounds, $paper, $partial), $clip, $paper)
+            : self::drawShape($shape, $paper);
+
+        return $this->paintOpacity($stream, $color);
+    }
+
+    private function paintOpacity(string $stream, string $color): string
+    {
+        return $stream !== '' && strlen($color) === 8 ? $this->withOpacity($stream, substr($color, 6)) : $stream;
     }
 
     private function withOpacity(string $stream, string $alpha): string

@@ -116,6 +116,11 @@ final class Color
         'yellowgreen' => '9acd32',
     ];
 
+    public static function hasTransparency(string $resolved): bool
+    {
+        return $resolved === self::TRANSPARENT || strlen($resolved) === 8;
+    }
+
     public static function resolve(?string $color, string $inherited): string
     {
         if ($color !== null && str_contains($color, 'color-mix(')) {

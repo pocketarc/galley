@@ -107,9 +107,9 @@ final class TransparentBorderTest extends PaginationTestCase
 
     #[TestWith(['p {border-left:solid transparent red}'])]
     #[TestWith(['p {border:solid transparent transparent}'])]
-    #[TestWith(['p {border:solid #fff1}'])]
-    #[TestWith(['p {border-color:rgb(255 0 0 / 0.001)}'])]
-    #[TestWith(['p {border-top-color:rgba(0,0,0,.2)}'])]
+    #[TestWith(['p {border:solid #fff1a}'])]
+    #[TestWith(['p {border-color:rgb(255 0 0 / 0.001px)}'])]
+    #[TestWith(['p {border-top-color:rgba(0,0,0,.2,.3)}'])]
     #[TestWith(['@page {outline:2px solid transparent red}'])]
     public function testUnsupportedColorsFailEvenInInactiveRules(string $rule): void
     {

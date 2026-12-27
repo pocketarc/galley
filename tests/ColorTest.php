@@ -158,7 +158,6 @@ final class ColorTest extends TestCase
         }
         foreach (['#1231', '#123e', '#123456fe'] as $value) {
             yield ['color: '.$value];
-            yield ['border: solid 2px '.$value];
         }
         yield ['color: transparent'];
         yield ['color: #1230'];

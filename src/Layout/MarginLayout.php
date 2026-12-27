@@ -137,7 +137,7 @@ final class MarginLayout
                 }
             }
             if ($width > 0 && $height > 0 && array_sum($box['border-width']) > 0) {
-                foreach (BorderSide::shapes($box['border-color'], $box['border-width'], $left, $top,
+                foreach (BorderGroup::layers($box['border-color'], $box['border-width'], $left, $top,
                     $width, $height, $box['border-style']) as $shape) {
                     $items[] = $shape;
                 }
