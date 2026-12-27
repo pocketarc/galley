@@ -286,6 +286,7 @@ final readonly class Flow implements IteratorAggregate
             $inlineChild = Markup::isInlineText($tag);
             if ($inlineChild || $tag === 'html' || $tag === 'body' || Markup::isContentBlock($tag)) {
                 $style = $this->styles->properties($node, $this->paper, $color, $alignment, $collapse);
+                $inlineChild = $inlineChild && ($style['display'] ?? null) !== 'list-item';
                 $childWrapping = WrapContext::child($wrapping, $style);
                 $childTabSize = $style['tab-size'] ?? $tabSize;
                 if ($tag === 'html') {

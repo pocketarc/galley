@@ -95,6 +95,7 @@ sources:
   - tests/BlockFontTest.php
   - tests/BlockFontSizeTest.php
   - tests/BlockLanguageTest.php
+  - tests/BlockListItemTest.php
   - tests/BlockSpacingTest.php
   - tests/BlockWidthTest.php
   - tests/BorderColorTest.php
@@ -668,9 +669,31 @@ Use `list-style-type` on a list or an individual item. All three list elements a
 
 By default, a bullet uses the item's text color and font size. At 16 pixels, the bullet is 6 pixels across. Its center sits 12 pixels to the left of the item's border and 5 pixels above the first baseline. These distances scale with the font size. The PDF draws each [bullet as a shape](https://www.w3.org/TR/css-counter-styles-3/#simple-symbolic). Copying the text omits the shape. The `list-item` counter still advances, so `li::before { content: counter(list-item) }` can show the number alongside the bullet.
 
+### CSS list items
+
+Set [`display: list-item`](https://www.w3.org/TR/css-display-3/#list-items) on `body`, a [content block](#content-blocks) or an [inline text element](#inline-fonts). Galley lays out the element as a block. The element takes a step in the `list-item` counter even when its [marker](#list-markers) is hidden. An element with `display: none` takes no step.
+
+```html
+<style>
+  section { counter-reset: list-item; list-style: decimal inside }
+  h2 { display: list-item }
+</style>
+<section>
+  <h2>Pack</h2>
+  <p>Check the label.</p>
+  <h2>Send</h2>
+</section>
+```
+
+The headings print as `1. Pack` and `2. Send`. The paragraph takes no number. Each section restarts the numbering. The PDF keeps both heading tags and the default bookmarks read `Pack` and `Send`.
+
+Set `list-style` or its longhands on the item or an ancestor, including `html`. Without a style on the item or its ancestors, the marker is a solid disc outside the block. HTML lists supply their own [numbering](#ordered-lists) or [bullet shape](#bulleted-lists).
+
+An inline text element such as `span` accepts block properties such as `width` and `height` when its winning display value is `list-item`. Galley rejects `inline list-item` and `flow-root list-item`.
+
 ### List marker position
 
-Set [`list-style-position`](https://www.w3.org/TR/css-lists-3/#list-style-position-property) on `ol`, `ul`, `menu` or `li`. Items and nested lists inherit the position. The list keeps its default padding unless you change it.
+Set [`list-style-position`](https://www.w3.org/TR/css-lists-3/#list-style-position-property) on a [list item](#css-list-items) or an ancestor. Items and nested lists inherit the position. The list keeps its default padding unless you change it.
 
 | Value | Where the marker appears |
 | --- | --- |
@@ -704,7 +727,7 @@ Use `list-style-position: inside` to keep the current marker type. The shorthand
 
 ### Custom list labels
 
-Set [`list-style-type`](https://www.w3.org/TR/css-lists-3/#list-style-type-property) on `ol`, `ul`, `menu` or `li`. The following values work alongside the built-in [numbers](#ordered-lists) and [bullets](#bulleted-lists).
+Set [`list-style-type`](https://www.w3.org/TR/css-lists-3/#list-style-type-property) on a [list item](#css-list-items) or an ancestor. The following values work alongside the built-in [numbers](#ordered-lists) and [bullets](#bulleted-lists).
 
 | Value | First three labels | Spacing |
 | --- | --- | --- |
@@ -1806,12 +1829,14 @@ Galley rejects `hidden="until-found"` in any combination of uppercase and lowerc
 
 | Elements | Default without `hidden` | Other accepted values |
 | --- | --- | --- |
-| `html`, `body` and [content blocks](/reference/html/#content-blocks) except `li` | `block` | `none`, `flow`, `block flow`, `flow block` |
-| `li` | `list-item` | `none`, the block values above, or `list-item` with `block`, `flow` or both in any order |
-| [Inline text elements](/reference/html/#inline-fonts), `br`, `wbr` | `inline` | `none`, `inline flow`, `flow inline` |
+| `html` | `block` | `none`, `flow`, `block flow`, `flow block` |
+| `body` and [content blocks](#content-blocks) except `li` | `block` | The values for `html` and [`list-item`](#css-list-items) |
+| `li` | `list-item` | `none`, `block`, `flow`, `block flow`, `flow block` |
+| [Inline text elements](#inline-fonts) | `inline` | `none`, `inline flow`, `flow inline`, [`list-item`](#css-list-items) |
+| `br`, `wbr` | `inline` | `none`, `inline flow`, `flow inline` |
 | `head`, `title`, `style`, `meta`, `link` | `none` | None |
 
-On `li`, a block value without `list-item` removes the marker and the automatic counter step. Adding `flow` to a display value leaves its behavior unchanged. Any winning `display` declaration overrides the HTML default. Even `p { display: block }` makes a paragraph with `hidden` visible if all its ancestors are visible.
+Wherever `list-item` is accepted, it can appear with `block`, `flow` or both in any order. On `li`, a block value without `list-item` removes the marker and the automatic counter step. Adding `flow` to a display value leaves its behavior unchanged. Any winning `display` declaration overrides the HTML default. Even `p { display: block }` makes a paragraph with `hidden` visible if all its ancestors are visible.
 
 Stylesheet rules that match `head`, `title`, `style`, `meta` or `link` can set `display: none`, `color`, `text-transform`, `white-space`, `white-space-collapse`, `tab-size`, `text-wrap`, `text-wrap-mode`, `overflow-wrap`, `word-wrap`, `word-break`, `direction`, `writing-mode` and [text decorations](/reference/html/#text-decorations). These elements take up no space on the page and cannot have a `style` attribute. Galley still reads the stylesheets and document metadata. Rules for `head > title` and `head > meta` can also set [`string-set`](#document-metadata-in-page-margins).
 

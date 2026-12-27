@@ -60,6 +60,8 @@ final class Stylesheet
     private SplObjectStorage $generated;
     private bool $mayHideElements;
     private bool $hasElementCounters = false;
+    private bool $hasListItems = false;
+    private array $blockProperties = [];
     private bool $hasAutomaticStart = false;
     // Quotation depth follows document order even when a quotation spans paragraphs.
     private int $quoteDepth = 0;
@@ -90,6 +92,12 @@ final class Stylesheet
             $declarations = Declarations::parse(str_replace("\v", ' ', $css), strings: $strings, styles: $this->counterStyles);
             $this->apply($element, $declarations, [1, 0, 0, 0]);
         }
+        foreach ($this->blockProperties as [$element, $property]) {
+            if (!$this->isListItem($element)) {
+                throw new InvalidArgumentException("Unsupported CSS property on <{$element->localName}>: {$property}.");
+            }
+        }
+        $this->blockProperties = [];
         foreach ($document->querySelectorAll('ol, ul, menu, li') as $element) {
             $properties = $this->styles[$element] ?? [];
             $properties += ListHints::forElement($element, $this->counterStyles);
@@ -212,6 +220,13 @@ final class Stylesheet
         $assignments = GeneratedText::resolveAssignments($sources, $element);
 
         return $assignments === [] ? null : new ElementStrings($assignments, $element, $this);
+    }
+
+    public function isListItem(Element $element): bool
+    {
+        $display = $this->styles[$element]['display'][1] ?? null;
+
+        return $display === null ? $element->localName === 'li' : $display === 'list-item';
     }
 
     public function hidesSubtree(Element $element): bool
@@ -629,7 +644,8 @@ final class Stylesheet
     {
         $this->generated = new SplObjectStorage();
         $root = $this->document->documentElement;
-        if ($root === null || (count($pseudo) === 0 && (!$this->hasElementCounters || !$this->needsPageNumbers)
+        if ($root === null || (count($pseudo) === 0 && !$this->hasListItems
+            && (!$this->hasElementCounters || !$this->needsPageNumbers)
             && $this->document->querySelector('q, ol, ul, menu') === null)) {
             return;
         }
@@ -651,7 +667,7 @@ final class Stylesheet
     ): bool {
         $hidden = $this->hidesSubtree($element);
         $properties = $this->styles[$element] ?? [];
-        $item = $element->localName === 'li' && ($properties['display'][1] ?? 'list-item') === 'list-item';
+        $item = $this->isListItem($element);
         if (!$hidden) {
             $counters->apply($properties, $depth, $item);
         }
@@ -1064,7 +1080,7 @@ final class Stylesheet
                     }
                     if ($generated === null) {
                         $generated = Declarations::parse($blocks, strings: $strings, styles: $styles, pseudo: true);
-                        self::validate($generated, null);
+                        $this->validate($generated, null);
                     }
                     if ($side === 'marker') {
                         foreach ($generated as [$property]) {
@@ -1075,10 +1091,10 @@ final class Stylesheet
                     }
                     foreach ($selector->elements($this->document) as $element) {
                         $tag = $element->localName;
-                        if ($side === 'marker' && $tag !== 'li') {
-                            continue;
-                        }
                         if ($tag !== 'body' && !Markup::isContentBlock($tag) && !Markup::isInlineText($tag)) {
+                            if ($side === 'marker') {
+                                continue;
+                            }
                             throw new InvalidArgumentException("Galley cannot generate text on <{$tag}>.");
                         }
                         if ($media !== MediaMatch::None) {
@@ -1170,32 +1186,41 @@ final class Stylesheet
         }
     }
 
-    private static function validate(array $declarations, ?Element $element): void
+    private function validate(array $declarations, ?Element $element, bool $active = false): void
     {
         $tag = $element->localName ?? 'span';
         $display = Markup::defaultDisplay($tag);
+        $inline = Markup::isInlineText($tag);
+        $content = $inline || ($display === 'block' && $tag !== 'html');
+        // Validation is deferred until after the cascade because a later rule can turn an inline text element into a block
+        // list item with `display: list-item`.
+        $block = $active && $inline ? null : $display === 'block';
         foreach ($declarations as [$property, $value]) {
             $supported = match ($property) {
                 'content' => $element === null,
                 'quotes', 'counter-reset', 'counter-increment', 'counter-set' => $display === 'block' || $display === 'inline',
-                'list-style-type', 'list-style-position', 'list-style-image' => in_array($tag, ['ol', 'ul', 'menu', 'li'], true),
+                'list-style-type', 'list-style-position', 'list-style-image' => $element !== null && ($display === 'block' || $inline),
                 'display' => $display !== null && ($value === 'none' || $value === $display
-                    || ($tag === 'li' && $value === 'list-item')),
+                    || ($value === 'list-item' && $element !== null && $content)),
                 'writing-mode', 'direction', 'white-space-collapse', 'text-wrap-mode',
                 'overflow-wrap', 'word-break', 'text-transform', 'tab-size', 'color' => $display !== null,
                 'text-decoration-line', 'text-decoration-color', 'text-decoration-style',
                 'text-decoration-thickness', 'text-underline-offset' => $display !== null,
-                'vertical-align' => Markup::isInlineText($tag),
-                'background-color', 'background-clip' => ($display === 'block' && $tag !== 'html') || Markup::isInlineText($tag),
+                'vertical-align' => $inline,
+                'background-color', 'background-clip' => $content,
                 'bookmark-level', 'bookmark-label', 'bookmark-state' => TextRole::tryFrom($tag) !== null,
-                'string-set' => $element !== null && (($display === 'block' && $tag !== 'html') || Markup::isInlineText($tag)
+                'string-set' => $element !== null && ($content
                     || (($tag === 'title' || $tag === 'meta') && $element->parentElement?->localName === 'head')),
-                'font-family', 'font-weight', 'font-style', 'font-size', 'line-height' => $display === 'block' || Markup::isInlineText($tag),
+                'font-family', 'font-weight', 'font-style', 'font-size', 'line-height' => $display === 'block' || $inline,
                 'page', 'text-align-all', 'text-align-last', 'text-justify', 'text-indent',
-                'letter-spacing', 'word-spacing', 'line-break' => $display === 'block',
+                'letter-spacing', 'word-spacing', 'line-break' => $block,
                 'print-color-adjust' => $tag === 'html',
-                default => $display === 'block' && $tag !== 'html',
+                default => $tag === 'html' ? false : $block,
             };
+            if ($supported === null && $element !== null) {
+                $this->blockProperties[spl_object_id($element)] ??= [$element, $property];
+                continue;
+            }
             if (!$supported) {
                 if ($element === null) {
                     throw new InvalidArgumentException("Galley does not support {$property} on ::before or ::after.");
@@ -1211,7 +1236,7 @@ final class Stylesheet
         array $specificity,
         MediaMatch $media = MediaMatch::AnySize,
     ): void {
-        self::validate($declarations, $element);
+        $this->validate($declarations, $element, $media !== MediaMatch::None);
         if ($media === MediaMatch::None) {
             return;
         }
@@ -1222,7 +1247,9 @@ final class Stylesheet
         $this->hasElementCounters = $this->hasElementCounters || isset($properties['counter-reset'])
             || isset($properties['counter-increment']) || isset($properties['counter-set']);
         $this->needsPageNumbers = $this->needsPageNumbers || ($properties['bookmark-label'][1]->hasCounters ?? false);
-        $this->mayHideElements = $this->mayHideElements || ($properties['display'][1] ?? null) === 'none';
+        $display = $properties['display'][1] ?? null;
+        $this->mayHideElements = $this->mayHideElements || $display === 'none';
+        $this->hasListItems = $this->hasListItems || $display === 'list-item';
     }
 
     private function cascade(array &$properties, array $declarations, array $specificity): void

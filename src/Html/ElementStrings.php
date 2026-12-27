@@ -97,7 +97,7 @@ final readonly class ElementStrings
                 if ($node->localName === 'br') {
                     $text .= "\n";
                 } elseif (Markup::isInlineText($node->localName) || Markup::isContentBlock($node->localName)) {
-                    $block = Markup::isContentBlock($node->localName);
+                    $block = Markup::isContentBlock($node->localName) || $styles->isListItem($node);
                     if ($block) {
                         $text .= "\r";
                     }

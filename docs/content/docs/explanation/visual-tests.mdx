@@ -24,6 +24,8 @@ sources:
   - proof/fixtures/block-font-size-ref.html
   - proof/fixtures/block-languages-print.html
   - proof/fixtures/block-languages-ref.html
+  - proof/fixtures/block-list-items-print.html
+  - proof/fixtures/block-list-items-ref.html
   - proof/fixtures/block-spacing-print.html
   - proof/fixtures/block-spacing-ref.html
   - proof/fixtures/border-colors-print.html
@@ -405,6 +407,8 @@ sources:
   - proof/wpt/css/css-lists/counters-scope-003.html
   - proof/wpt/css/css-lists/counters-scope-003-ref.html
   - proof/wpt/css/css-lists/counter-10-ref.html
+  - proof/wpt/css/css-lists/counter-reset-reversed-list-item-start.html
+  - proof/wpt/css/css-lists/counter-reset-reversed-list-item.html
   - proof/wpt/css/css-lists/counter-reset-reversed-not-list-item-start.html
   - proof/wpt/css/css-lists/counter-reset-reversed-not-list-item.html
   - proof/wpt/css/css-lists/counter-7-ref.html
@@ -749,6 +753,7 @@ sources:
   - tests/BlockFontTest.php
   - tests/BlockFontSizeTest.php
   - tests/BlockLanguageTest.php
+  - tests/BlockListItemTest.php
   - tests/BlockSpacingTest.php
   - tests/BlockWidthTest.php
   - tests/BorderColorTest.php
@@ -1042,7 +1047,9 @@ The reference spells out the marks and the source `A3` in ordinary text. `Inline
 
 In `reversed-counters-print.html`, four headings share a [reversed counter](/reference/html/#reversed-counters). Only three appear in the PDF. If Galley counted the hidden heading, the first line would read `4. Pack` and the final line would read `2. Send`.
 
-The reference writes the three numbers directly in the headings and sets the headers to `Step 3` and `Step 1`. `ReversedCounterTest.php` compares both PDFs, including the bookmarks. It also checks the drawing commands from two [WPT countdowns](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists). One supplies a starting value of 7. The other subtracts 2 on each of seven spans and displays the third value, 10.
+The reference writes the three numbers directly in the headings and sets the headers to `Step 3` and `Step 1`. `ReversedCounterTest.php` compares both PDFs, including the bookmarks. It also checks the drawing commands from four [WPT countdowns](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists). One starts at 7. Another subtracts 2 on each of seven spans and displays the third value, 10.
+
+The other two turn seven spans into [block list items](/reference/html/#css-list-items) and hide their markers. Both print `7`. With an automatic start, the first span displays the number of items. With a starting value of 10, the first three spans each subtract 1 and the third displays the result. Counting only visible markers would give the wrong number in both cases.
 
 ## How the reference checks alternating heights
 
@@ -1628,6 +1635,12 @@ A hidden rule still counts for the `hr + hr` selector. The next visible rule get
 
 `HorizontalRuleTest.php` checks the [WPT reference styles](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/html/rendering/non-replaced-elements/the-hr-element-0/hr.html) for block display, color, border widths and horizontal margins. The WPT reference uses inset borders and vertical margins of half an em. Galley uses solid borders and zero vertical margins.
 
+## Why three different elements share one count
+
+In `block-list-items-print.html`, a heading, a span and a paragraph each use [`display: list-item`](/reference/html/#css-list-items). The heading and paragraph inherit letter markers from the body. The span prints the same counter as a number in parentheses. The three markers read `A.`, `(2)` and `C.`.
+
+The reference spells out each marker and puts a line break after `Pack it`. The word `well` starts the second sheet at the left edge. Repeating the marker there would shift the word to the right. `BlockListItemTest.php` also checks the heading tag and the bookmark, which reads `Start` without the letter.
+
 ## How the marker affects the first line
 
 The 120-pixel lines in `inside-markers-print.html` hold ten characters each. The first [inside marker](/reference/html/#list-marker-position) uses three of those places. The words `Pack it` fill the other seven. The next line starts with `carefully` at the left edge. The reference uses a line break after `it` and spells out the Roman numeral.
@@ -1798,7 +1811,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 245 comparisons. In 106 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, five [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 248 comparisons. In 108 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Eleven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other six check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors), [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

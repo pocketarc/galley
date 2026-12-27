@@ -40,7 +40,7 @@ final class ElementCounters
         }
         // Only an explicit increment for list-item replaces its automatic increment.
         if ($listItem && !in_array('list-item', array_column($rules['counter-increment'][1] ?? [], 0), true)) {
-            $step = $this->listDirections[array_key_last($this->listDirections)] ?? 1;
+            $step = $this->listDirections === [] ? 1 : $this->listDirections[array_key_last($this->listDirections)];
             $rules['counter-increment'][1][] = ['list-item', $step];
         }
         if ($this->counting) {
