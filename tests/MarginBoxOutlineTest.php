@@ -16,6 +16,18 @@ use PocketArc\Galley\Pdf;
 
 final class MarginBoxOutlineTest extends TestCase
 {
+    public function testTheLabelUsesItsOwnFontForCalculatedOutlines(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/calculated-outlines-print.html');
+        self::assertIsString($html);
+        $flow = Flow::read($html, new Paper());
+        foreach ([2, 4] as $index => $width) {
+            self::assertSame(['800000', 3, 6, 'solid'], $flow->pageOutlineFor('', $index));
+            $header = $flow->marginsFor('', $index)['boxes']['top-center'];
+            self::assertSame(['008000', $width, -$width, 'solid'], $header['outline']);
+        }
+    }
+
     public static function upstreamValues(): iterable
     {
         foreach (['width' => [7, 3], 'offset' => [5, 5], 'style' => [10, 3]] as $part => [$valid, $invalid]) {
@@ -26,8 +38,11 @@ final class MarginBoxOutlineTest extends TestCase
                     throw new InvalidArgumentException($name.'-'.$kind);
                 }
                 foreach ($values[1] as $value) {
-                    $supported = $kind === 'valid' && in_array($value,
-                        ['0', '1px', '2em', 'thin', 'medium', 'thick', 'solid', 'double', 'none'], true);
+                    $supported = $kind === 'valid' && match ($part) {
+                        'style' => in_array($value, ['solid', 'double', 'none'], true),
+                        'offset' => $value !== 'calc(3rem + 4vw)',
+                        'width' => true,
+                    };
                     yield $name.':'.$value => [$name.':'.$value, $supported];
                 }
             }
@@ -37,7 +52,7 @@ final class MarginBoxOutlineTest extends TestCase
     #[DataProvider('upstreamValues')]
     public function testUpstreamOutlineSyntaxInAMarginBox(string $css, bool $supported): void
     {
-        $rule = 'outline:6px solid navy;'.$css;
+        $rule = 'font:20px Times;outline:6px solid navy;'.$css;
         if (!$supported) {
             $this->expectException(InvalidArgumentException::class);
         }
@@ -140,6 +155,9 @@ final class MarginBoxOutlineTest extends TestCase
     }
 
     #[TestWith(['outline-color:#0001'])]
+    #[TestWith(['outline-width:calc(1vw + 3px)'])]
+    #[TestWith(['outline-offset:calc(1px + 1%)'])]
+    #[TestWith(['outline:solid calc(1lh / 0)'])]
     #[TestWith(['outline-width:1vw'])]
     #[TestWith(['outline-offset:1vh'])]
     #[TestWith(['outline:2px solid solid'])]

@@ -1,0 +1,28 @@
+<!doctype html>
+<style>
+  @page {
+    size: 220px 140px;
+    margin: 40px 20px;
+    font: 20px/24px Courier;
+    outline: 3px solid maroon;
+    outline-offset: 6px;
+    @top-center {
+      content: "Orders";
+      width: 100px;
+      height: 24px;
+      margin: auto;
+      font: 16px/20px Courier;
+      outline-offset: -2px;
+      outline: solid 2px green;
+    }
+  }
+  @page :left { @top-center { outline-width: 4px; outline-offset: -4px } }
+  section {
+    font: 20px/30px Courier;
+    padding: 0 10px;
+    outline-offset: -6px;
+    outline: 6px double navy;
+  }
+</style>
+<section>Paper<br>Labels</section>
+<section style="break-before: page">Cards<br>Ink</section>

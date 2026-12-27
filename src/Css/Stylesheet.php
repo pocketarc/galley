@@ -189,14 +189,15 @@ final class Stylesheet
         if ($style === 'none') {
             return null;
         }
-        $width = $this->pixels($font, $rules[$prefix.'outline-width'][1] ?? null, viewport: $viewport) ?? Declarations::MEDIUM_LINE_WIDTH_PX;
-        if ($width === 0) {
+        $length = $rules[$prefix.'outline-width'][1] ?? null;
+        $width = $length?->pixels($font, $this->rootFont, null, $viewport) ?? Declarations::MEDIUM_LINE_WIDTH_PX;
+        if ($width <= 0) {
             return null;
         }
         $color = Color::resolve($rules[$prefix.'outline-color'][1] ?? null, $current);
-        [$offset, $sign] = $rules[$prefix.'outline-offset'][1] ?? [null, 1];
-
-        $distance = $sign * ($this->pixels($font, $offset, viewport: $viewport) ?? 0);
+        $offset = $rules[$prefix.'outline-offset'][1] ?? null;
+        // The inset follows the final outline width, including changes from a later shorthand or a more specific declaration.
+        $distance = $offset === 'inset' ? -$width : ($offset?->pixels($font, $this->rootFont, null, $viewport) ?? 0);
 
         return $color === Color::TRANSPARENT ? null : [$color, $width, $distance, $style];
     }

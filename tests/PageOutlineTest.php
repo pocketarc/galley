@@ -46,9 +46,9 @@ final class PageOutlineTest extends TestCase
         }
     }
 
-    #[TestWith(['width', 'valid', 7, 6])]
+    #[TestWith(['width', 'valid', 7, 7])]
     #[TestWith(['width', 'invalid', 3, 0])]
-    #[TestWith(['offset', 'valid', 5, 3])]
+    #[TestWith(['offset', 'valid', 5, 4])]
     #[TestWith(['offset', 'invalid', 5, 0])]
     public function testUpstreamWidthsAndOffsets(string $part, string $kind, int $total, int $supported): void
     {
@@ -59,11 +59,14 @@ final class PageOutlineTest extends TestCase
         preg_match_all('/test_'.$kind.'_value\("'.$name.'", "([^"]+)"/', $html, $matches);
         self::assertCount($total, $matches[1]);
 
-        $pixels = ['0' => 0, '1px' => 1, '2em' => 32, 'thin' => 1, 'medium' => 3, 'thick' => 5];
+        $pixels = [
+            '0' => 0, '1px' => 1, '2em' => 40, 'thin' => 1, 'medium' => 3, 'thick' => 5,
+            'calc(2em + 3ex)' => 67, 'inset' => -3,
+        ];
         $accepted = 0;
         foreach ($matches[1] as $value) {
             $css = $name.':'.$value;
-            $source = '<style>@page {outline:solid; '.$css.'}</style>A';
+            $source = '<style>@page {font:20px Times; outline:solid; '.$css.'}</style>A';
             if ($kind === 'valid' && isset($pixels[$value])) {
                 $flow = Flow::read($source, new Paper());
                 $width = $part === 'width' ? $pixels[$value] : 3;
@@ -105,6 +108,59 @@ final class PageOutlineTest extends TestCase
                 self::assertStringContainsString($css, $error->getMessage());
             }
         }
+    }
+
+    #[TestWith(['width', 8])]
+    #[TestWith(['offset', 6])]
+    public function testUpstreamComputedOutlineLengths(string $part, int $count): void
+    {
+        $name = 'outline-'.$part;
+        $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-ui/parsing/'.$name.'-computed.html');
+        self::assertIsString($html);
+        self::assertStringContainsString('font-size: 40px', $html);
+        preg_match_all('/test_computed_value\("'.$name.'", "([^"]+)"/', $html, $cases);
+        self::assertCount($count, $cases[1]);
+        foreach ($cases[1] as $value) {
+            $source = '<style>@page {font-size:40px;outline:solid;'.$name.':'.$value.'}</style>A';
+            if ($value === '2.5px') {
+                try {
+                    Pdf::html($source);
+                    self::fail($value);
+                } catch (InvalidArgumentException $error) {
+                    self::assertStringContainsString('whole number of pixels', $error->getMessage());
+                }
+                continue;
+            }
+            $expected = match ($value) {
+                'thin' => 1,
+                'medium' => 3,
+                'thick' => 5,
+                '10px' => 10,
+                '0.5em' => 20,
+                'calc(10px + 0.5em)' => 30,
+                'calc(10px - 0.5em)' => $part === 'width' ? 0 : -10,
+                'inset' => -3,
+                default => self::fail($value),
+            };
+            $outline = Flow::read($source, new Paper())->pageOutlineFor('', 0);
+            if ($part === 'width' && $expected === 0) {
+                self::assertNull($outline);
+            } else {
+                self::assertSame($expected, $outline[$part === 'width' ? 1 : 2], $value);
+            }
+        }
+    }
+
+    public function testInsetUsesTheFinalWidthOnEachSheet(): void
+    {
+        $html = '<style>@page {outline-offset:inset; outline:solid calc(.25em) navy}'
+            .'@page :first {font-size:20px; outline-width:calc(.1em + 1px)!important;outline:6px double maroon}'
+            .'@page :left {outline:double; outline-offset:calc(1rem - 1lh)}</style>X';
+        $flow = Flow::read($html, new Paper());
+        self::assertSame(['800000', 3, -3, 'double'], $flow->pageOutlineFor('', 0));
+        self::assertSame(['000000', 3, -4, 'double'], $flow->pageOutlineFor('', 1));
+        self::assertSame(['000080', 4, -4, 'solid'], $flow->pageOutlineFor('', 2));
+        self::assertSame($flow->paper, $flow->paperFor('', 2));
     }
 
     public function testDoubleAloneUsesThePageColorAndMediumWidth(): void
@@ -285,6 +341,11 @@ final class PageOutlineTest extends TestCase
     #[TestWith(['@page {outline:solid thick thin}'])]
     #[TestWith(['@page {outline:solid red blue}'])]
     #[TestWith(['@page {outline:1vw solid}'])]
+    #[TestWith(['@page {outline:calc(0% + 1px) solid}'])]
+    #[TestWith(['@page {outline-width:calc(2em + 1vw)}'])]
+    #[TestWith(['@page {outline-offset:calc(1vh - 2px)}'])]
+    #[TestWith(['@page {outline-offset:calc(2px - 1%)}'])]
+    #[TestWith(['@page {outline-offset:inset 3px}'])]
     #[TestWith(['@page {outline-width:-1px}'])]
     #[TestWith(['@page {outline-width:1vh}'])]
     #[TestWith(['@page {outline-width:1px 2px}'])]

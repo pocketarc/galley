@@ -2228,11 +2228,13 @@ These properties apply to `@page`, individual [margin boxes](#margin-box-outline
 | Property | Values | Default |
 | --- | --- | --- |
 | `outline-style` | `solid`, `double` or `none` | `none` |
-| `outline-width` | A nonnegative [length](/reference/html/#lengths), `thin` (1 pixel), `medium` (3 pixels) or `thick` (5 pixels) | `medium` |
+| `outline-width` | A nonnegative [length](/reference/html/#lengths), a [calculation](#calculations-for-text), `thin` (1 pixel), `medium` (3 pixels) or `thick` (5 pixels) | `medium` |
 | `outline-color` | One [color](/reference/html/#color) | `currentColor`, the text color of the page, margin box or block |
-| `outline-offset` | A signed or unsigned length | `0` |
+| `outline-offset` | A signed length, a length calculation or `inset` | `0` |
 
 The `outline` shorthand takes a width, style or color, or any combination of the three in any order. It resets omitted values to their defaults and leaves `outline-offset` unchanged. A zero width, `outline-style: none` or `outline-color: transparent` hides the outline. Galley rejects percentages for both width and offset. It accepts viewport units on blocks only.
+
+For a 20-pixel font, `outline: calc(.1em + 1px) solid maroon` sets a three-pixel line. A negative result for `outline-width` becomes zero. A negative length written directly, such as `outline-width: -1px`, is invalid. For `outline-offset`, a negative result moves the outline inward.
 
 ```css
 @page { margin: 24px; outline: 2px solid navy; outline-offset: 6px }
@@ -2245,6 +2247,8 @@ With `outline: 6px double navy`, each navy line is 2 pixels thick and the gap be
 At offset zero the line starts just outside the area enclosed by the margins. A positive offset moves it toward the sheet edge. In this example the line's inner edge is 18 pixels from the sheet edge and its outer edge is 16 pixels away. Galley clips each side at the sheet edge. With these margins an offset of `24px` puts the whole outline outside the sheet.
 
 A negative offset moves the line inward, where it can cover text. Changing the example to `outline-offset: -2px` puts the outer edge 24 pixels from the sheet edge and the inner edge 26 pixels away. If opposite sides meet, they stop at the center of that axis. The other two sides can keep moving inward.
+
+With [`outline-offset: inset`](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/outline-offset), the outline's outer edge follows the border edge. For a six-pixel outline, the offset is `-6px`. If a later rule changes the width to four pixels, the offset becomes `-4px`. In a double outline, this distance covers both lines and the gap. The keyword belongs to `outline-offset` alone.
 
 ## Page fonts
 
@@ -2326,7 +2330,7 @@ Each box accepts the properties in this table and their [logical equivalents](/r
 | [`max-width`, `max-height`](/reference/html/#margin-box-size-limits) | One nonnegative length, a percentage or `none` | `none` |
 | [`margin`](/reference/html/#spacing-between-margin-boxes) | One to four signed lengths, percentages or `auto`, or one value per physical side with `margin-top`, `margin-right`, `margin-bottom` and `margin-left` | `0` on every side |
 | [`outline`](/reference/html/#margin-box-outlines) | Width, style and color in any order, or `outline-width`, `outline-style` and `outline-color` separately | `medium none currentColor` |
-| [`outline-offset`](/reference/html/#margin-box-outlines) | One signed or unsigned length | `0` |
+| [`outline-offset`](/reference/html/#margin-box-outlines) | A signed length, a length calculation or `inset` | `0` |
 | [`padding`](/reference/html/#margin-box-padding) | One to four lengths or percentages, or one value per physical side with `padding-top`, `padding-right`, `padding-bottom` and `padding-left` | `0` on every side |
 | [`text-align`](/reference/html/#text-alignment) | A position, `justify`, `justify-all` or `match-parent` | See the table above |
 | `text-align-all` | A position, `justify` or `match-parent` | The box's default horizontal alignment |

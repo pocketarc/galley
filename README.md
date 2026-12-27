@@ -310,6 +310,8 @@ Use `overflow-clip-margin: content-box calc(4px - 0.5em)` to move the clip insid
 
 Use `section { outline: 2px solid navy; outline-offset: 4px }` to frame a section while keeping its text in place. The outline starts 4 pixels outside the border. A negative offset moves the line inward and can cover text. Galley draws a separate outline on each sheet occupied by the section. A block with no height has no outline.
 
+Use `outline-offset: inset` to draw the outline just inside the border edge. With `outline: calc(0.2em + 2px) double navy` and a font size of 20 pixels, the outline width is 6 pixels. The offset tracks the final outline width when a later declaration sets a different outline width.
+
 To frame one sheet, use `html { box-sizing: border-box; height: 100%; border: 1px solid }`. The border fits inside the printable area. A percentage height on a child uses its containing block's content height. If that height depends on the content, a percentage `height` behaves like `auto` and a percentage `min-height` adds no minimum. A fixed height must fit on one sheet.
 
 Set `height: 120px; max-height: 80px` to limit a block to 80 pixels. A larger `min-height` overrides `max-height`. With `height: auto`, the block grows to the height of its contents. Content that exceeds the limit is rejected even when it spans multiple sheets. Set `max-block-size: none` to remove the limit.
@@ -695,7 +697,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-115 of 272 visual comparisons use unmodified test and reference files from Web Platform Tests (WPT).
+Of 273 visual comparisons, 115 use unmodified test and reference files from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

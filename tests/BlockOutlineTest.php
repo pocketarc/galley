@@ -14,6 +14,47 @@ final class BlockOutlineTest extends PaginationTestCase
 {
     private const string SHEET = '@page {size:160px 120px;margin:10px}';
 
+    public function testTheBlockOffsetUsesTheFirstPrintableWidth(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-ui/parsing/outline-offset-valid.html');
+        self::assertIsString($html);
+        self::assertSame(1, preg_match('/"outline-offset", "(calc\([^)]+\))"/', $html, $match));
+        $rules = '@page {size:420px 160px;margin:10px}@page:first {size:220px 160px}';
+        $css = 'div {outline:calc(1vw + 2px) solid;outline-offset:'.$match[1].'}div + div {break-before:page}';
+        $pages = $this->pages('<div>A</div><div>B</div>', $css, $rules);
+        foreach ([200, 400] as $index => $width) {
+            self::assertEquals(new Outline(10, 10, $width, 20, '000000', 4, 56, 'solid'), $pages[$index][0]);
+        }
+    }
+
+    public function testInsetMatchesTheNegativeWidthsFromWebPlatformTests(): void
+    {
+        $base = __DIR__.'/../proof/wpt/css/css-ui/outline-offset-inset-001';
+        $test = file_get_contents($base.'.html');
+        $ref = file_get_contents($base.'-ref.html');
+        self::assertIsString($test);
+        self::assertIsString($ref);
+        $test = str_replace('display: inline-block', 'display: block', $test);
+        $ref = str_replace('display: inline-block', 'display: block', $ref);
+        $pages = $this->pages($test, '', '@page {margin:0}');
+        self::assertSame([-3, -8, -12], array_column($pages[0], 'offsetPx'));
+        self::assertSame(Pdf::html($ref)->output(), Pdf::html($test)->output());
+    }
+
+    public function testCalculatedOutlinesDoNotChangePageBreaks(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/calculated-outlines-print.html');
+        self::assertIsString($html);
+        $pages = $this->pages($html, '', '');
+        self::assertSame([
+            [['Paper', 30, 61], ['Labels', 30, 91]],
+            [['Cards', 30, 61], ['Ink', 30, 91]],
+        ], $this->lines($pages));
+        foreach ($pages as [$outline]) {
+            self::assertEquals(new Outline(20, 40, 180, 60, '000080', 6, -6, 'double'), $outline);
+        }
+    }
+
     public function testOutlineFramesTheBorderBox(): void
     {
         $html = file_get_contents(__DIR__.'/../proof/fixtures/block-outlines-print.html');
@@ -24,6 +65,9 @@ final class BlockOutlineTest extends PaginationTestCase
         self::assertEquals(new Outline(30, 86, 160, 20, '008000', 6, 0, 'double'), $pages[0][6]);
     }
 
+    #[TestWith(['outline-offset:inset;outline:calc(1em / 4) solid', '112233', 4, -4, 'solid'])]
+    #[TestWith(['outline:calc(1em - 12px)double rgb(0 128 0);outline-offset:calc(2px - 1rem)', '008000', 4, -14, 'double'])]
+    #[TestWith(['outline-width:calc(1lh / 4)!important;outline:2px solid;outline-offset:INSET', '112233', 5, -5, 'solid'])]
     #[TestWith(['outline:solid', '112233', 3, 0, 'solid'])]
     #[TestWith(['outline-width:thick;outline-style:double;outline-color:red', 'ff0000', 5, 0, 'double'])]
     #[TestWith(['outline:red 2px solid;outline-offset:3px;outline:double', '112233', 3, 3, 'double'])]
@@ -79,6 +123,8 @@ final class BlockOutlineTest extends PaginationTestCase
             .'0\.000000 0\.501961 0\.000000 rg.*1\.000000 0\.000000 0\.000000 rg/s', $pdf);
     }
 
+    #[TestWith(['outline:solid calc(2px - 1em);outline-offset:inset'])]
+    #[TestWith(['outline:double calc(1em - 16px)'])]
     #[TestWith(['outline:0 solid'])]
     #[TestWith(['outline:transparent double'])]
     #[TestWith(['outline:solid;outline-style:none'])]
@@ -128,6 +174,12 @@ final class BlockOutlineTest extends PaginationTestCase
     #[TestWith(['p {outline-style:hidden}'])]
     #[TestWith(['html {outline:1px dashed}'])]
     #[TestWith(['body {outline:1% solid}'])]
+    #[TestWith(['p {outline:solid calc(2px +/**/1px)}'])]
+    #[TestWith(['p {outline:solid calc(2px + 1px) 3px}'])]
+    #[TestWith(['p {outline-offset:calc(0 + 2px)}'])]
+    #[TestWith(['p {outline:solid;outline-offset:calc(1em / 3)}'])]
+    #[TestWith(['p {outline:solid calc(19200px + 1px)}'])]
+    #[TestWith(['p {outline:solid;outline-offset:calc(-19200px - 1px)}'])]
     #[TestWith(['p {outline-width:-1px}'])]
     #[TestWith(['p {outline:solid;outline-offset:1.5px}'])]
     #[TestWith(['p {outline:solid #0004}'])]

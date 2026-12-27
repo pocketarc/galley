@@ -142,6 +142,8 @@ sources:
   - proof/fixtures/margin-box-negative-margins-ref.html
   - proof/fixtures/block-outlines-print.html
   - proof/fixtures/block-outlines-ref.html
+  - proof/fixtures/calculated-outlines-print.html
+  - proof/fixtures/calculated-outlines-ref.html
   - proof/fixtures/margin-box-outlines-print.html
   - proof/fixtures/margin-box-outlines-ref.html
   - proof/fixtures/margin-box-padding-print.html
@@ -655,6 +657,10 @@ sources:
   - proof/wpt/css/css-text/word-break/word-break-break-all-001.html
   - proof/wpt/css/css-text/word-spacing/word-spacing-002.html
   - proof/wpt/css/css-text/word-spacing/word-spacing-002-ref.html
+  - proof/wpt/css/css-ui/outline-offset-inset-001-ref.html
+  - proof/wpt/css/css-ui/outline-offset-inset-001.html
+  - proof/wpt/css/css-ui/parsing/outline-offset-computed.html
+  - proof/wpt/css/css-ui/parsing/outline-width-computed.html
   - proof/wpt/css/css-ui/parsing/outline-offset-invalid.html
   - proof/wpt/css/css-ui/parsing/outline-offset-valid.html
   - proof/wpt/css/css-ui/parsing/outline-style-invalid.html
@@ -1283,6 +1289,14 @@ Separately, `RootLineHeightTest.php` reads 31 examples from the [WPT line-height
 In `block-outlines-print.html`, a 2-pixel navy [outline](/reference/html/#block-outlines) surrounds the maroon border of the invoice. The offset leaves 4 pixels of clear space between the lines. The reference uses an extra block with a 2-pixel navy border and 4 pixels of padding. Its outer margin is 6 pixels smaller to keep the text in place.
 
 The total has a 6-pixel double green outline. The reference gives it a double border and adjusts its margins. If either outline takes up space, the words move. `BlockOutlineTest.php` also checks the baselines and verifies that each sheet gets an outline when a block spans pages.
+
+## Why the header frame grows inward
+
+In `calculated-outlines-print.html`, the header has a green [inset outline](/reference/html/#page-outlines). Its thickness changes from one eighth of a 16-pixel font on the first sheet to one quarter on the second. The outside edge stays put. The inner edge moves two pixels closer to the label.
+
+Both sheets have a three-pixel maroon outline six pixels outside the page area. The section has a six-pixel double navy outline on each sheet. Two 30-pixel lines fill the 60 pixels between the margins. The reference sets the widths and offsets in pixels and starts a new section on the second sheet. Reserving space for any of the outlines would change the line positions or the page count.
+
+`BlockOutlineTest.php` also compares the [WPT inset example](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-ui/outline-offset-inset-001.html) with its reference. The test changes `inline-block` to `block` in both documents so the boxes stack vertically. The three offsets must match the reference's `-3px`, `-8px` and `-12px`.
 
 ## Why the blue frame stays visible
 
@@ -2036,7 +2050,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 272 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 273 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -2291,7 +2305,9 @@ In [`page-box-010`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf
 
 The [reference](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-010-print-ref.html) sets the page margins to zero. A block fills the sheet with a 10-pixel green border and 40 pixels of padding. The two measurements add up to the same 50 pixels. If Galley reserved space for the outline, the text would move in the test alone.
 
-`PageOutlineTest.php` checks the four green strips and the position and wording of the sentence in each PDF. It also reads 20 width and offset cases from the [WPT parsing files](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-ui/parsing). Galley accepts nine values and rejects eight invalid ones. The other three use `calc()` or `inset`, which Galley doesn't support.
+`PageOutlineTest.php` checks the four green strips and the position and wording of the sentence in each PDF. It also reads 20 width and offset cases from the [WPT parsing files](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-ui/parsing). Pages and margin boxes accept 11 of the 12 valid values and reject all eight invalid values. At 20 pixels in Times, `calc(2em + 3ex)` gives a 67-pixel width. The remaining offset, `calc(3rem + 4vw)`, uses a viewport unit. The block test checks that offset on two different sheets. Both use the first sheet's 200-pixel printable width, giving 56 pixels with a 16-pixel root font.
+
+PHPUnit also checks 14 computed widths and offsets with a 40-pixel font and a solid outline. The expression `calc(10px - 0.5em)` gives a zero width or a negative ten-pixel offset. Galley rejects the two `2.5px` examples because it requires whole pixels.
 
 The test also checks 13 `outline-style` examples. Galley accepts `none`, `solid` and `double`. It rejects the other seven valid styles and all three invalid examples, including `hidden`. CSS allows `hidden` for borders and excludes it from [outline styles](https://www.w3.org/TR/css-ui-4/#outline-style).
 
