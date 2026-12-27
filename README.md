@@ -445,7 +445,7 @@ For a paragraph with horizontal, left-to-right text, set `border-inline-style: s
 
 Galley applies the same cascade rules to logical properties and their physical equivalents. For example, `padding-left: 8px; padding-inline-start: 12px` sets the left padding to 12 pixels because `padding-inline-start` comes last.
 
-Supported color inputs include all 148 [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), hex values, `rgb()`, `rgba()`, `hsl()`, `hsla()`, `hwb()`, `lab()`, `oklab()`, `lch()`, `oklch()`, `color(srgb ...)` and `color(srgb-linear ...)`. Three-digit and six-digit hex colors are opaque. In a four-digit color, the last digit specifies alpha. In an eight-digit color, the last two digits specify alpha. Use `F` or `FF` for full opacity and `0` or `00` for full transparency.
+Supported color inputs include all 148 [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), hex values, `rgb()`, `rgba()`, `hsl()`, `hsla()`, `hwb()`, `lab()`, `oklab()`, `lch()` and `oklch()`. Valid `color()` color spaces are `srgb`, `srgb-linear`, `display-p3` and `display-p3-linear`. Three-digit and six-digit hex colors are opaque. In a four-digit color, the last digit specifies alpha. In an eight-digit color, the last two digits specify alpha. Use `F` or `FF` for full opacity and `0` or `00` for full transparency.
 
 Galley prints only in the light color scheme. It prints `light-dark(navy, white)` as navy, even when `color-scheme: dark` is set. If a valid `color-scheme` list includes light, Galley uses light directly. Otherwise, Galley falls back to light. Both `light-dark()` arguments must parse as colors that Galley supports.
 
@@ -469,7 +469,9 @@ Use `lab(50% 0 0)` or `oklab(50% 0 0)` for neutral gray. In Galley output, the `
 
 Use `lch()` or `oklch()` to set lightness, chroma and hue. For example, `oklch(55% 0.2 270)` is equivalent to `oklab(55% 0 -0.2)`. The `100%` chroma value is `150` for `lch()` and `0.4` for `oklch()`.
 
-Use `color(srgb-linear ...)` for linear-light values. Galley converts these values to sRGB for the PDF. `color(srgb-linear .5 .5 .5)` prints as `#bcbcbc`. `color(srgb .5 .5 .5)` prints as `#808080`. Each HWB or linear sRGB channel accepts up to 1,024 significant digits.
+Use `color(srgb-linear ...)` for linear-light values. Galley converts these values to sRGB for the PDF. `color(srgb-linear .5 .5 .5)` prints as `#bcbcbc`. `color(srgb .5 .5 .5)` prints as `#808080`. The maximum is 1,024 significant digits for each HWB, linear sRGB or linear Display P3 channel.
+
+Use `color(display-p3 ...)` or `color(display-p3-linear ...)` for Display P3 colors. For example, Galley converts `color(display-p3 0.21604 0.49418 0.13151)` and `color(display-p3-linear 0.0383 0.2087 0.0156)` to the same sRGB value, `#008000`.
 
 For borders, backgrounds, text decorations and outlines, use `transparent`, `#0000` or a color with zero alpha, such as `rgb(0 0 0 / 0)`. Galley rejects partial opacity for all paints and requires fully opaque text.
 
@@ -820,12 +822,12 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 432 visual comparisons include 219 Web Platform Test pairs that match their references.
+The 450 visual comparisons include 237 unchanged test and reference pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
 | [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) | 45 |
-| CSS Color | 110 |
+| CSS Color | 128 |
 | CSS Conditional Rules | 37 |
 | CSS Values and Units | 1 |
 | CSS Text | 1 |
@@ -863,7 +865,7 @@ PHPUnit also checks 18 examples of valid and invalid media query syntax. In 12 o
 
 PHPUnit checks 123 more examples from the WPT media query suite. They cover color, resolution, page overflow, display updates and input devices. Galley accepts negative resolution limits as valid under [Media Queries Level 4](https://www.w3.org/TR/mediaqueries-4/#mq-range-context). In the WPT version in this repository, those limits are invalid.
 
-The 110 [CSS Color tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) include cases for `rebeccapurple`, the four hex formats, RGB, HSL, HWB, Lab, Oklab, LCH, OKLCH, `light-dark()`, `currentColor`, linear sRGB and system colors. Most references use six-digit hex values. Three HSL cases outside the sRGB gamut use `color(srgb …)` references, and five HWB cases use hex or RGB references. The two `light-dark()` tests use a 100-pixel green square as their reference, while the two `currentColor` tests use a separate 192-pixel green square as their reference. In each of the 23 alias cases, a deprecated system color is compared with its replacement. The instructions and square fit on one 5-by-4-inch sheet in every test.
+The 128 [CSS Color tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) include cases for `rebeccapurple`, the four hex formats, RGB, HSL, HWB, Lab, Oklab, LCH, OKLCH, `light-dark()`, `currentColor`, linear sRGB, Display P3 and system colors. Most references use six-digit hex values. Three HSL cases outside the sRGB gamut use `color(srgb …)` references, and five HWB cases use hex or RGB references. The two `light-dark()` tests use a 100-pixel green square as their reference, while the two `currentColor` tests use a separate 192-pixel green square as their reference. In each of the 23 alias cases, a deprecated system color is compared with its replacement. The instructions and square fit on one 5-by-4-inch sheet in every test.
 
 The [CSS Text test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align/text-align-006.html) checks that `text-align: start` places "Filler Text" at the left edge of a blue box.
 
