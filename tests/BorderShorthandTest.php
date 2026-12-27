@@ -8,6 +8,8 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PocketArc\Galley\Css\Declarations;
 use PocketArc\Galley\Css\Length;
+use PocketArc\Galley\Css\LengthCalculation;
+use PocketArc\Galley\Font;
 use PocketArc\Galley\Layout\Rectangle;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
@@ -23,37 +25,40 @@ final class BorderShorthandTest extends PaginationTestCase
         $sides = [
             'border' => ['top', 'right', 'bottom', 'left'],
             'border-top' => ['top'], 'border-right' => ['right'], 'border-bottom' => ['bottom'],
+            'border-left' => ['left'],
             'border-block' => ['top', 'bottom'], 'border-inline' => ['left', 'right'],
             'border-block-start' => ['top'], 'border-block-end' => ['bottom'],
             'border-inline-start' => ['left'], 'border-inline-end' => ['right'],
         ];
-        $accepted = $invalid = $unsupported = 0;
+        $accepted = $invalid = 0;
         foreach ($cases as $source => $pairs) {
             foreach ($pairs as $case) {
                 [$name, $value] = $case;
                 $css = $name.':'.$value;
-                if (!in_array($value, ['thin', 'green', 'double', 'green double thin'], true)) {
+                if ($source === 'border-invalid.html' || ($source === 'border-shorthand.html' && !isset($case[2]))) {
                     try {
                         Declarations::parse($css);
                         self::fail($css);
                     } catch (InvalidArgumentException $error) {
                         self::assertStringContainsString($css, $error->getMessage());
                     }
-                    if ($source === 'border-invalid.html' || ($source === 'border-shorthand.html' && !isset($case[2]))) {
-                        ++$invalid;
-                    } else {
-                        ++$unsupported;
-                    }
+                    ++$invalid;
                     continue;
                 }
 
-                $expected = $case[2] ?? [];
+                // Border images are also reset by the WPT shorthand. Only the widths, styles and colors used
+                // in that example are supported by Galley.
+                $expected = array_filter($case[2] ?? [], static fn (string $key) => !str_starts_with($key, 'border-image-'),
+                    ARRAY_FILTER_USE_KEY);
                 if ($expected === []) {
                     $components = match ($value) {
+                        '1px dotted red' => ['1px', 'dotted', 'red'],
+                        'calc(10px - 0.5em) dotted red' => ['2px', 'dotted', 'red'],
                         'green double thin' => ['thin', 'double', 'green'],
                         'double' => ['medium', 'double', 'currentcolor'],
                         'green' => ['medium', 'none', 'green'],
                         'thin' => ['thin', 'none', 'currentcolor'],
+                        default => self::fail($css),
                     };
                     foreach (['width', 'style', 'color'] as $index => $property) {
                         foreach ($sides[$name] as $side) {
@@ -61,16 +66,21 @@ final class BorderShorthandTest extends PaginationTestCase
                         }
                     }
                 }
-                $map = ['thin' => 1, 'medium' => 3, 'green' => '008000'];
+                $map = ['thin' => 1, 'medium' => 3, '1px' => 1, '2px' => 2, '5px' => 5,
+                    'green' => '008000', 'red' => 'ff0000', 'blue' => '0000ff'];
                 $actual = [];
                 foreach (Declarations::parse($css) as [$key, $parsed]) {
-                    $actual[$key] = $parsed instanceof Length ? $parsed->resolve() : $parsed;
+                    $actual[$key] = match (true) {
+                        $parsed instanceof Length => $parsed->resolve(),
+                        $parsed instanceof LengthCalculation => $parsed->fontPixels(16, Font::Courier, 20, null),
+                        default => $parsed,
+                    };
                 }
                 self::assertSame(array_map(static fn ($v) => $map[$v] ?? $v, $expected), $actual, $css);
                 ++$accepted;
             }
         }
-        self::assertSame([15, 5, 8], [$accepted, $invalid, $unsupported]);
+        self::assertSame([23, 5], [$accepted, $invalid]);
     }
 
     #[TestWith(['top', ['top']])]

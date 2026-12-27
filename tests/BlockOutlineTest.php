@@ -177,7 +177,7 @@ final class BlockOutlineTest extends PaginationTestCase
 
     #[TestWith(['span {outline:solid}'])]
     #[TestWith(['p {outline-style:hidden}'])]
-    #[TestWith(['html {outline:1px dashed}'])]
+    #[TestWith(['html {outline:1px outset}'])]
     #[TestWith(['body {outline:1% solid}'])]
     #[TestWith(['p {outline:solid calc(2px +/**/1px)}'])]
     #[TestWith(['p {outline:solid calc(2px + 1px) 3px}'])]

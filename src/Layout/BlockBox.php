@@ -239,7 +239,7 @@ final class BlockBox
             $outerHeight = $height + $first + $last;
             $fillBorderBox = $block->background !== null && $block->backgroundClip === 'border-box'
                 && (in_array(Color::TRANSPARENT, $block->borderColors, true)
-                    || in_array('double', $block->borderStyles, true));
+                    || array_intersect($block->borderStyles, ['double', 'dotted', 'dashed']) !== []);
             if ($fillBorderBox && $outerHeight > 0) {
                 yield new Rectangle($block->background, $this->left, $outerTop, $this->width, $outerHeight);
             }

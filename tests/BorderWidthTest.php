@@ -65,9 +65,9 @@ final class BorderWidthTest extends TestCase
                 'thinWidth' => '1px', 'mediumWidth' => '3px', 'thickWidth' => '5px', '"' => '', ' + ' => '',
             ]);
             $render = static fn (string $width) => Pdf::html(
-                '<style>@page {margin:100px; font-size:40px; border:solid; '.$name.':'.$width.';'
-                .' @top-center {content:"A"; border:solid; '.$name.':'.$width.'}}'
-                .' p {font-size:40px; border:solid; '.$name.':'.$width.'}</style><p>Line</p>'
+                '<style>@page {margin:100px; font-size:40px; border:dotted; '.$name.':'.$width.';'
+                .' @top-center {content:"A"; border:dotted; '.$name.':'.$width.'}}'
+                .' p {font-size:40px; border:dotted; '.$name.':'.$width.'}</style><p>Line</p>'
             )->output();
             self::assertSame($render($expected), $render($value), $name.':'.$value);
         }
@@ -373,14 +373,14 @@ final class BorderWidthTest extends TestCase
     #[TestWith(['p {border: 2px 1px}'])]
     #[TestWith(['p {border: solid none}'])]
     #[TestWith(['p {border: red blue}'])]
-    #[TestWith(['p {border-style: dotted}'])]
+    #[TestWith(['p {border-style: ridge}'])]
     #[TestWith(['p {border-style: solid none solid none solid}'])]
     #[TestWith(['p {border-color: red, blue}'])]
     #[TestWith(['p {border-left-color: blue red}'])]
     #[TestWith(['body {border-width:0%}'])]
     #[TestWith(['head {border-color:navy}'])]
     #[TestWith(['span {border-right-width:0}'])]
-    #[TestWith(['@page {border-style:dashed}'])]
+    #[TestWith(['@page {border-style:outset}'])]
     #[TestWith(['@page {@top-left {border-width:1vw}}'])]
     public function testUnsupportedPropertiesAndValuesFailEvenInInactiveRules(string $css): void
     {

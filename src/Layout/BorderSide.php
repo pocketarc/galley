@@ -9,18 +9,39 @@ use PocketArc\Galley\Css\Color;
 
 final readonly class BorderSide
 {
-    private function __construct(public Rectangle $bounds, public array $corners) {}
+    private function __construct(
+        public Rectangle $bounds,
+        public array $corners,
+        public ?PatternedLine $pattern = null,
+        public bool $vertical = false,
+    ) {}
 
     public function clipped(Clip $clip): ?self
     {
         $bounds = $this->bounds->clipped($clip);
 
-        return $bounds === null ? null : new self($bounds, $this->corners);
+        // The renderer uses the original length and position to place each dot or dash.
+        return $bounds === null ? null : new self($bounds, $this->corners, $this->pattern, $this->vertical);
     }
 
     public static function shapes(
         array $colors, array $widths, int|float $x, int|float $y, int|float $width, int|float $height, array $styles = [],
     ): Generator {
+        foreach ($styles as $index => $style) {
+            if (($style !== 'dotted' && $style !== 'dashed') || $widths[$index] === 0 || $colors[$index] === Color::TRANSPARENT) {
+                continue;
+            }
+            // Paint each side separately to keep adjoining colors and patterns on their own sides of the
+            // corner diagonal.
+            $side = array_fill(0, 4, Color::TRANSPARENT);
+            $side[$index] = $colors[$index];
+            $colors[$index] = Color::TRANSPARENT;
+            foreach (self::frame($side, $widths, $x, $y, $width, $height) as $shape) {
+                $bounds = $shape instanceof self ? $shape->bounds : $shape;
+                yield new self($bounds, $shape->corners ?? [], new PatternedLine($bounds, $style), $index % 2 === 1);
+            }
+        }
+
         $solid = $colors;
         foreach ($styles as $index => $style) {
             if ($style === 'double' && $widths[$index] > 0) {
