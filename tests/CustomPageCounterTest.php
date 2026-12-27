@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Css\Declarations;
+use PocketArc\Galley\Css\Tokenizer;
 use PocketArc\Galley\Pdf;
 
 final class CustomPageCounterTest extends TestCase
@@ -22,6 +23,7 @@ final class CustomPageCounterTest extends TestCase
         $expected = [
             'none' => [],
             'chapter' => [['chapter', $default]],
+            'a\ 8 9' => [['a 8', 9]],
             'section -1' => [['section', -1]],
             'section calc(1)' => [['section', 1]],
             'section calc(-2.5)' => [['section', -2]],
@@ -47,31 +49,32 @@ final class CustomPageCounterTest extends TestCase
             self::assertCount($count, $matches[1]);
             foreach ($matches[1] as $input) {
                 $value = str_replace('\\\\', '\\', $input);
-                $css = $property.':'.$value;
+                $strings = [];
+                $css = Tokenizer::prepare($property.':'.$value, $strings);
                 if ($kind === 'valid' && isset($expected[$value])) {
                     $list = $expected[$value];
-                    self::assertSame([[$property, $list, false]], Declarations::parse($css), $css);
+                    self::assertSame([[$property, $list, false]], Declarations::parse($css, strings: $strings), $value);
                     if ($increment) {
                         $list[] = ['page', 1];
                     }
-                    self::assertSame([[$property, $list, false]], Declarations::parse($css, page: true), $css);
+                    self::assertSame([[$property, $list, false]], Declarations::parse($css, true, $strings), $value);
                     unset($expected[$value]);
                     continue;
                 }
                 if ($kind === 'valid' && isset($reversed[$value])) {
-                    self::assertSame([[$property, $reversed[$value], false]], Declarations::parse($css), $css);
+                    self::assertSame([[$property, $reversed[$value], false]], Declarations::parse($css, strings: $strings), $value);
                     unset($reversed[$value]);
                 } else {
                     try {
-                        Declarations::parse($css);
-                        self::fail($css);
+                        Declarations::parse($css, strings: $strings);
+                        self::fail($value);
                     } catch (InvalidArgumentException $error) {
                         self::assertStringContainsString('counter declaration', $error->getMessage(), $css);
                     }
                 }
                 try {
-                    Declarations::parse($css, page: true);
-                    self::fail($css);
+                    Declarations::parse($css, true, $strings);
+                    self::fail($value);
                 } catch (InvalidArgumentException $error) {
                     self::assertStringContainsString('page counter declaration', $error->getMessage(), $css);
                 }
@@ -79,6 +82,67 @@ final class CustomPageCounterTest extends TestCase
         }
         self::assertSame([], $expected);
         self::assertSame([], $reversed);
+    }
+
+    #[TestWith(['part\ 8', 'part\20 8'])]
+    #[TestWith(['\31 23', '\00003123'])]
+    #[TestWith(['a\,b', 'a\2c b'])]
+    #[TestWith(['a\)b', 'a\29 b'])]
+    #[TestWith(['\7b step\7d', '\{step\}'])]
+    #[TestWith(['\7ae0', '章'])]
+    #[TestWith(['\50 art', 'Part'])]
+    #[TestWith(['\31', '\000031'])]
+    #[TestWith(['\31 8', '\31\38'])]
+    public function testEscapedCounterNamesMatchAcrossDeclarationsAndReferences(string $declared, string $read): void
+    {
+        $format = '<style>body {counter-reset:%1$s  3 part 10} h2 {counter-increment:%2$s;'
+            .'bookmark-label:counter(%1$s) " " content(); string-set:Title counter(%2$s)}'
+            .'h2::before {content:counters(%2$s, ".") "/" counter(part) " "}'
+            .'@page {@top-center {content:string(Title)}}'
+            .'@supports (counter-set:%2$s  9) {h2 + h2 {counter-set:%1$s  9}}</style>'
+            .'<h2>Orders</h2><h2>Returns</h2>';
+        $pdf = Pdf::html(sprintf($format, $declared, $read))->output();
+        self::assertSame(Pdf::html(sprintf($format, 'Item', 'Item'))->output(), $pdf);
+        self::assertStringContainsString('/Title <'.bin2hex('4 Orders').'>', $pdf);
+        self::assertStringContainsString('/Title <'.bin2hex('9 Returns').'>', $pdf);
+    }
+
+    public function testEscapedPageCountersControlLabelsAndMargins(): void
+    {
+        $html = '<style>@page {counter-increment:\70 age 3 part\ 8 2; counter-set:\70 ages 99;'
+            .'@top-center {content:counter(pa\67 e) "/" counter(\70 ages) " " counter(part\20 8)}}'
+            .'p + p {break-before:page}</style><p>A</p><p>B</p>';
+        self::assertSame(['3/2 2', '6/2 4'], $this->labels($html));
+        $plain = strtr($html, ['\70 age' => 'page', 'pa\67 e' => 'page', 'part\ 8' => 'item', 'part\20 8' => 'item']);
+        self::assertSame(Pdf::html($plain)->output(), Pdf::html($html)->output());
+    }
+
+    public function testEscapedNoneClearsTheDeclaration(): void
+    {
+        foreach (['counter-reset', 'counter-increment', 'counter-set'] as $property) {
+            $html = '<style>@page {'.$property.':page 7;'.$property.':\4e one; @top-left {content:counter(page)}}'
+                .'body {'.$property.':A 7;'.$property.':n\6f ne} p::before {content:counter(A)}</style><p>X</p>';
+            self::assertSame(Pdf::html(str_replace(['\4e one', 'n\6f ne'], 'none', $html))->output(), Pdf::html($html)->output());
+        }
+    }
+
+    #[TestWith(['p {counter-increment:\70 age}'])]
+    #[TestWith(['p {counter-reset:reversed(\70 ages)}'])]
+    #[TestWith(['p {counter-reset:reversed(\6e one)}'])]
+    #[TestWith(['p {counter-set:a 2\61}'])]
+    #[TestWith(['p {counter-set:a \6e one}'])]
+    #[TestWith(['p {counter-set:\6e one 3}'])]
+    #[TestWith(['p {counter-set:\69 nherit}'])]
+    #[TestWith(['p {counter-set:\44 efault}'])]
+    #[TestWith(['p::before {content:counter(\70 age)}'])]
+    #[TestWith(['p::before {content:counter(\6e one)}'])]
+    #[TestWith(['p::before {content:target-counter("#x", \70 ages)}'])]
+    #[TestWith(['@page {counter-set:pages 3 \6e one}'])]
+    #[TestWith(['@page {@top-left {content:counter(\52 evert-layer)}}'])]
+    public function testEscapedNamesCannotBypassCounterRestrictions(string $rule): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>'.$rule.'</style><p id=x>Orders</p>');
     }
 
     public function testCalculatedCountersNumberPagesAndHeadings(): void

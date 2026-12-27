@@ -326,7 +326,7 @@ final class Stylesheet
         }
         $levels = $this->counterTargets[$target][$counter->name] ?? null;
 
-        return $levels === null ? '' : new CounterValue($counter, $levels);
+        return is_array($levels) ? new CounterValue($counter, $levels) : '';
     }
 
     public function targetText(Element $target): string
@@ -817,7 +817,7 @@ final class Stylesheet
             }
             $this->counterTargets ??= new SplObjectStorage();
             $names = $this->counterTargets[$target] ??= new ArrayObject();
-            $names[$reference->counter->name] = null;
+            $names[$reference->counter->name] = $reference->counter->name;
         }
     }
 
@@ -885,7 +885,7 @@ final class Stylesheet
             if ($this->recordingTargets && isset($this->counterTargets[$element])) {
                 // Capture only the requested counters after updating the target and before processing its marker or prefix.
                 $names = $this->counterTargets[$element];
-                foreach ($names as $name => $_) {
+                foreach ($names as $name) {
                     $names[$name] = $counters->levels($name);
                 }
             }

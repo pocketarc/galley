@@ -38,7 +38,7 @@ final class Declarations
     private const array BACKGROUND_PROPERTIES = ['background', 'background-color', 'background-clip'];
     private const array VISUAL_BOXES = ['border-box', 'padding-box', 'content-box'];
 
-    private const string REVERSED_COUNTER = '/(*UTF)reversed\(\s*('.Tokenizer::IDENTIFIER.')\s*\)\s*/Air';
+    private const string REVERSED_COUNTER = '/(*UTF)reversed\(\s*('.Tokenizer::ESCAPABLE_IDENTIFIER.')\s*\)\s*/Air';
     private const string DESCRIPTOR_PART = '/(*UTF)\A(?:\x1f\d++\x1f|[+-]?\d++(?=\s|[+\x1f]|-\d)|'
         .Tokenizer::IDENTIFIER.'(?=\s|\+))/';
 
@@ -101,7 +101,7 @@ final class Declarations
             if ($defaults !== null) {
                 $properties = $defaults;
             } elseif (in_array($name, ['counter-reset', 'counter-increment', 'counter-set'], true)) {
-                $properties = [$name => self::counters($value, $name, $page)];
+                $properties = [$name => self::counters($value, $name, $page, $strings)];
             } elseif (!$page && ($name === 'list-style' || str_starts_with($name, 'list-style-'))) {
                 $properties = ListStyle::parse($name, $value, $strings, $styles);
             } elseif (!$page && $name === 'hyphenate-character') {
@@ -316,7 +316,7 @@ final class Declarations
         return [];
     }
 
-    private static function counters(string $value, string $property, bool $page): array
+    private static function counters(string $value, string $property, bool $page, array $strings): array
     {
         $error = $page ? 'Galley does not support this page counter declaration.'
             : 'Galley does not support this counter declaration on an element.';
@@ -327,26 +327,29 @@ final class Declarations
         $allowReversed = !$page && $property === 'counter-reset';
         $counters = [];
         $hasPage = false;
-        $offset = strtolower($value) === 'none' ? strlen($value) : 0;
+        $offset = 0;
         while ($offset < strlen($value)) {
             if ($allowReversed && preg_match(self::REVERSED_COUNTER, $value, $token, 0, $offset)) {
                 $amount = null;
-            } elseif (preg_match(Tokenizer::IDENTIFIER_TOKEN, $value, $token, 0, $offset)) {
+            } elseif (preg_match(Tokenizer::ESCAPABLE_IDENTIFIER_TOKEN, $value, $token, 0, $offset)) {
                 $amount = $increment ? 1 : 0;
             } else {
                 throw new InvalidArgumentException($error);
             }
             $offset += strlen($token[0]);
-            $name = $token[1];
+            $name = Tokenizer::identifierValue($token[1], $strings);
+            if ($value === $token[1] && strtolower($name) === 'none') {
+                break;
+            }
             $reversedList = $amount === null && $name === 'list-item';
-            if (!self::isCounterName($name)) {
+            if (self::isReservedCounterName($name)) {
                 throw new InvalidArgumentException($error);
             }
             if (!$page && ($name === 'page' || $name === 'pages')) {
                 throw new InvalidArgumentException('Use the page and pages counters only in page margins, running titles or bookmarks.');
             }
             // A reversed counter can follow a counter with no explicit amount. Apply `reversed()` to the next name.
-            if (preg_match('/([+-]?\d++)(?![a-z0-9_\x80-\xff-])\s*/Ai', $value, $token, 0, $offset)) {
+            if (preg_match('/([+-]?\d++)(?![a-z0-9_\x1e\x80-\xff-])\s*/Ai', $value, $token, 0, $offset)) {
                 $offset += strlen($token[0]);
                 $number = $token[1];
                 if ($number < -2147483648 || $number > 2147483647) {
@@ -875,9 +878,16 @@ final class Declarations
         return $font;
     }
 
+    public static function isReservedCounterName(string $name): bool
+    {
+        $keyword = strtolower($name);
+
+        return $keyword === 'none' || in_array($keyword, self::RESERVED_IDENTIFIERS, true);
+    }
+
     public static function isCounterName(string $value): bool
     {
-        return strtolower($value) !== 'none' && self::isCustomIdentifier($value);
+        return preg_match('/\A'.Tokenizer::IDENTIFIER.'\z/u', $value) === 1 && !self::isReservedCounterName($value);
     }
 
     public static function isCustomIdentifier(string $value): bool

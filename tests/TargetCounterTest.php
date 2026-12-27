@@ -21,6 +21,8 @@ final class TargetCounterTest extends PaginationTestCase
         self::assertSame(Pdf::html($reference)->output(), $pdf->output());
     }
 
+    #[TestWith(['target-counter(attr(href), \50 art)', '3'])]
+    #[TestWith(['target-counters("#fees", Pa\72 t, ".")', '2.3'])]
     #[TestWith(['target-counter(attr(href), Part)', '3'])]
     #[TestWith(['TARGET-COUNTER( ATTR( |HREF URL ), Part, upper-roman )', 'III'])]
     #[TestWith(['target-counter("#fees", part)', '0'])]
@@ -53,6 +55,21 @@ final class TargetCounterTest extends PaginationTestCase
         $ascii = strtr($html, ['章' => 'part', '番号' => 'code', 'Étape' => 'step']);
         self::assertSame(Pdf::html($ascii)->output(), Pdf::html($html)->output());
         self::assertStringContainsString(bin2hex('B.B'), Pdf::html($html)->output());
+    }
+
+    #[TestWith(['a\ b', 'a\20 b'])]
+    #[TestWith(['\31', '\000031'])]
+    #[TestWith(['\30', '\000030'])]
+    #[TestWith(['-\32', '\2d 2'])]
+    public function testEscapedNamesWorkInReversedCountersAndCrossReferences(string $reset, string $step): void
+    {
+        $style = '<style>body {counter-reset:reversed(%1$s)} p {counter-increment:%2$s  -1}'
+            .'nav::before {content:target-counter("#first", %1$s) "/" target-counter("#last", %2$s)}'
+            .'p::before {content:counter(%2$s) " "}</style>';
+        $html = '<nav></nav><p id=first>Orders</p><p id=last>Returns</p>';
+        $pdf = Pdf::html(sprintf($style, $reset, $step).$html)->output();
+        self::assertSame(Pdf::html(sprintf($style, 'part', 'part').$html)->output(), $pdf);
+        self::assertStringContainsString(bin2hex('2/1'), $pdf);
     }
 
     public function testReferencesIncludeReversedAndExplicitListNumbers(): void
