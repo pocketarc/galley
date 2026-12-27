@@ -33,6 +33,7 @@ sources:
   - src/Css/Color.php
   - src/Css/ColorCoordinates.php
   - src/Css/ColorMix.php
+  - src/Css/RgbCalculation.php
   - src/Css/SrgbHue.php
   - src/Css/ColorDecimal.php
   - src/Css/SrgbGamut.php
@@ -137,6 +138,7 @@ sources:
   - tests/ColorTest.php
   - tests/ContrastColorTest.php
   - tests/CalculatedColorMixTest.php
+  - tests/CalculatedRgbTest.php
   - tests/ColorMixTest.php
   - tests/CombinatorTest.php
   - tests/CssTest.php
@@ -4627,6 +4629,12 @@ A nested element can paint its own background over its parent's. A [raised or lo
 
 Numbers and percentages can include a sign, a decimal fraction and an exponent, as in `+1.28e2`. Galley limits each color channel to the range 0–255 or 0%–100%, then rounds to the nearest integer on the 0–255 scale. Halfway values round up. In the first example, `50%` gives 127.5, which rounds to 128. Both examples give `#008000`.
 
+Each channel can be a [calculation](#calculations-for-text) that gives a number or a percentage. In `rgb(calc(255 / 2) 0 0 / calc(100% / 4))`, the red channel is 127.5 and the opacity is 25%. The printed color is `#80000040`. Inside a [color mix](#mixing-colors), Galley keeps the fractional values until it has mixed the colors.
+
+The separator rule applies to the units of the results. For example, `rgb(calc(20% + 30%), 0%, 0%)` is valid. Changing the two zeros to unitless numbers makes the comma form invalid. The space form accepts both. A calculation cannot add a number to a percentage.
+
+Galley accepts `calc(infinity)`, `calc(-infinity)`, `calc(NaN)` and a literal number or percentage divided by zero in `calc()`. Positive infinity gives the highest channel value. Negative infinity and NaN give zero. Galley rejects longer expressions that involve these nonfinite values and calculations that need the element’s font size or container width.
+
 ### HSL functions
 
 `hsl()` and `hsla()` take hue, saturation and lightness, in that order. Hue accepts a number in degrees or an angle in `deg`, `grad`, `rad` or `turn`. It wraps at each full turn, so `-90deg`, `270` and `0.75turn` give the same hue.
@@ -4781,7 +4789,7 @@ Examples of unsupported input include `<img>`, `<table>`, `<p hidden="until-foun
 
 Galley skips rules inside a [feature query](#feature-queries) that fails. It checks all other selectors and declarations, including those in inactive media groups such as `@media screen`. An unsupported declaration is an error even if its selector matches nothing or another declaration overrides it. Galley also checks property support on every matching element, so `p { display: inline }` fails even inside `@media screen`.
 
-Galley rejects transparent text. Partially transparent [colors](/reference/html/#color) such as `#639E`, `#663399FE` and `rgb(0 0 0 / 50%)` work on [backgrounds](#partially-transparent-backgrounds), [borders](#block-borders), [outlines](#page-outlines) and [text decorations](#partially-transparent-lines). Galley also rejects `calc()` in color channels and color spaces outside the [supported set](#color). The same limits apply in `@page` and its margin boxes.
+Galley rejects transparent text. Partially transparent [colors](/reference/html/#color) such as `#639E`, `#663399FE` and `rgb(0 0 0 / 50%)` work on [backgrounds](#partially-transparent-backgrounds), [borders](#block-borders), [outlines](#page-outlines) and [text decorations](#partially-transparent-lines). Galley accepts calculations in [RGB channels](#rgb-functions) and [color mix percentages](#mixing-colors). It rejects calculations in other color channels and color spaces outside the [supported set](#color). The same limits apply in `@page` and its margin boxes.
 
 Galley rejects the page names `initial`, `inherit`, `unset`, `revert`, `revert-layer` and `default` regardless of case. Quoted names, names starting with a digit and lists such as `page: Report, Notes` are invalid. The `page` property is invalid inside an `@page` rule.
 

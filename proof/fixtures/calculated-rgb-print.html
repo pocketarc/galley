@@ -1,0 +1,13 @@
+<!doctype html>
+<link rel="match" href="calculated-rgb-ref.html">
+<style>
+  @page { size: 160px 96px; margin: 0; background: white }
+  div { height: 24px; background: rgb(calc(255 / 2) 0 0) }
+  div + div { background: rgb(0 0 0 / calc(2 / 5)) }
+  div + div + div { background: rgba(calc(100 * 4), min(127, 128), calc(20 - 35), 1) }
+  div + div + div + div { background: color-mix(in srgb, rgb(calc(126.6) 0 0), black) }
+</style>
+<div></div>
+<div></div>
+<div></div>
+<div></div>
