@@ -74,6 +74,9 @@ final class OverflowClipMarginTest extends PaginationTestCase
     #[TestWith(['-0.2lh', [16, 16, 144, 36]])]
     #[TestWith(['10in', [0, 0, 160, 120]])]
     #[TestWith(['0', [12, 12, 148, 40]])]
+    #[TestWith(['clamp(2px, .25em, 3px) content-box', [13, 13, 147, 39]])]
+    #[TestWith(['border-box max(-2px, -.25lh)', [12, 12, 148, 40]])]
+    #[TestWith(['min(6px, max(1px, .25em))', [8, 8, 152, 44]])]
     #[TestWith(['calc(1em / 4 - 1px) content-box', [13, 13, 147, 39]])]
     #[TestWith(['border-box/**/CALC(2px - 1em/4)', [12, 12, 148, 40]])]
     #[TestWith(['calc(1em - 16px)', [12, 12, 148, 40]])]
@@ -115,6 +118,9 @@ final class OverflowClipMarginTest extends PaginationTestCase
         self::assertEquals([new Clip(13, 13, 127, 47), new Clip(13, 13, 127, 47)], array_column($pages[1], 'clip'));
     }
 
+    #[TestWith(['min(0%, 2px)'])]
+    #[TestWith(['border-box max(-1px, 10%)'])]
+    #[TestWith(['min(2px, 3px)clamp(1px, 4px, 5px)'])]
     #[TestWith(['calc(0% + 2px)'])]
     #[TestWith(['calc(2 * 10%) content-box'])]
     #[TestWith(['calc(2px +/**/1px)'])]

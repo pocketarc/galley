@@ -284,6 +284,8 @@ On blocks and in `@page`, use `border-top`, `border-right`, `border-bottom` or `
 
 With `border-width: 1px 2px 3px`, the top border is 1 pixel wide, the left and right borders are 2 pixels wide and the bottom border is 3 pixels wide. To set the left border width separately, add a fourth value.
 
+With `border: clamp(3px, .25em, 5px) solid navy`, the border is 3 pixels wide at a font size of 12 pixels, 4 pixels wide at a font size of 16 pixels and 5 pixels wide at a font size of 24 pixels. `min()`, `max()` and `clamp()` are supported for outline widths and clipping offsets.
+
 With `border: calc(.2em + 2px) solid navy`, a 20-pixel font size gives a 6-pixel border. The calculation uses the font on the block, page, or margin box where the border is set. A negative result produces a zero-width border.
 
 Use `border-style: solid none` to draw only the top and bottom borders. To hide just the left border, set `border-left-style: none`. Borders with a style of `none` or `hidden` take up no space. You can also set these styles in `@page`.
@@ -713,7 +715,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 281 visual comparisons include 115 unmodified test/reference pairs from Web Platform Tests (WPT).
+The 282 visual comparisons include 115 unmodified test/reference pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

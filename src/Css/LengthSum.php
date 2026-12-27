@@ -17,44 +17,6 @@ final readonly class LengthSum implements LengthCalculation
         public bool $hasPercentage,
     ) {}
 
-    public static function components(string $value, int $limit): ?array
-    {
-        $tokens = [];
-        $offset = 0;
-        $whitespace = " \t\r\n\f\v";
-        while ($offset < strlen($value)) {
-            if (count($tokens) === $limit) {
-                return null;
-            }
-            $start = $offset;
-            $depth = 0;
-            do {
-                $offset += strcspn($value, $depth === 0 ? '()'.$whitespace : '()', $offset);
-                $delimiter = $value[$offset] ?? '';
-                if ($delimiter === '(') {
-                    ++$depth;
-                } elseif ($delimiter === ')') {
-                    --$depth;
-                } else {
-                    break;
-                }
-                ++$offset;
-            } while ($depth > 0);
-
-            if ($depth !== 0 || $offset === $start) {
-                return null;
-            }
-            $tokens[] = substr($value, $start, $offset - $start);
-            $spaces = strspn($value, $whitespace, $offset);
-            if ($spaces === 0 && $offset < strlen($value)) {
-                return null;
-            }
-            $offset += $spaces;
-        }
-
-        return $tokens;
-    }
-
     public static function parse(string $value, bool $viewport, bool $percentage = true): ?self
     {
         if (!$percentage && str_contains($value, '%')) {

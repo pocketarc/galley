@@ -2227,7 +2227,7 @@ With the default US Letter paper, the width query matches. Each sheet measures 4
 
 Use `@page` to draw a border on every matching sheet. A border on `body` follows the [block across page breaks](/explanation/pagination/#where-the-background-and-borders-end). Its top edge appears once at the start of the body and its bottom edge once at the end.
 
-Page borders accept [physical](/reference/html/#block-borders) and [logical](/reference/html/#logical-border-widths-styles-and-colors) properties, including separate widths, styles and colors for each side. Page border widths accept [calculations](#block-borders) with lengths. For example, `border: calc(.25em - 1px) solid maroon` gives a 3-pixel border on a page with a 16-pixel font. A left page with a 24-pixel font gets a 5-pixel border, leaving 4 fewer pixels on each axis for content. Galley rejects percentages and viewport units for page border widths. The default color is `currentColor`, which uses the [page's text color](/reference/html/#margin-boxes).
+Page borders accept [physical](/reference/html/#block-borders) and [logical](/reference/html/#logical-border-widths-styles-and-colors) properties, including separate widths, styles and colors for each side. Page border widths accept [calculations](#block-borders) and [comparisons](#size-comparisons) with lengths. For example, `border: calc(.25em - 1px) solid maroon` gives a 3-pixel border on a page with a 16-pixel font. A left page with a 24-pixel font gets a 5-pixel border, leaving 4 fewer pixels on each axis for content. Galley rejects percentages and viewport units for page border widths. The default color is `currentColor`, which uses the [page's text color](/reference/html/#margin-boxes).
 
 With the default paper, a width alone draws nothing. Use `border-style: solid` for a 3-pixel line or specify the width in `border`. A [Paper with border widths](/reference/php/#css-overrides) supplies its own defaults. Setting `border-style: none` removes all four borders and frees the space they occupied.
 
@@ -2252,9 +2252,9 @@ These properties apply to `@page`, individual [margin boxes](#margin-box-outline
 | Property | Values | Default |
 | --- | --- | --- |
 | `outline-style` | `solid`, `double` or `none` | `none` |
-| `outline-width` | A nonnegative [length](/reference/html/#lengths), a [calculation](#calculations-for-text), `thin` (1 pixel), `medium` (3 pixels) or `thick` (5 pixels) | `medium` |
+| `outline-width` | A nonnegative [length](/reference/html/#lengths), a [calculation](#calculations-for-text), a [comparison](#size-comparisons), `thin` (1 pixel), `medium` (3 pixels) or `thick` (5 pixels) | `medium` |
 | `outline-color` | One [color](/reference/html/#color) | `currentColor`, the text color of the page, margin box or block |
-| `outline-offset` | A signed length, a length calculation or `inset` | `0` |
+| `outline-offset` | A signed length, a calculation, a [comparison](#size-comparisons) or `inset` | `0` |
 
 The `outline` shorthand takes a width, style or color, or any combination of the three in any order. It resets omitted values to their defaults and leaves `outline-offset` unchanged. A zero width, `outline-style: none` or `outline-color: transparent` hides the outline. Galley rejects percentages for both width and offset. It accepts viewport units on blocks only.
 
@@ -3165,7 +3165,9 @@ On `html`, `body` and each [content block](/reference/html/#content-blocks), you
 | `border` | A width, style or color, or any combination of the three in any order | Sets all four sides and resets omitted values to their defaults. |
 | `border-top`, `border-right`, `border-bottom`, `border-left` | The same values as `border` | Sets one side and resets omitted values on that side alone. |
 
-A width can be a [length](/reference/html/#lengths), a [calculation](#calculations-for-text) with lengths, `thin` (1 pixel), `medium` (3 pixels, the default) or `thick` (5 pixels). Galley rejects percentages, negative lengths outside `calc()` and styles such as `dashed` and `dotted`.
+A width can be a [length](/reference/html/#lengths), a [calculation](#calculations-for-text) or [comparison](#size-comparisons) with lengths, `thin` (1 pixel), `medium` (3 pixels, the default) or `thick` (5 pixels). Galley rejects percentages, negative literal widths and styles such as `dashed` and `dotted`.
+
+For example, `border: clamp(3px, .25em, 5px) solid navy` sets the width to a quarter of the font size, with a minimum of 3 pixels and a maximum of 5. The [page](#page-borders), [margin box](#margin-box-borders) and block each use their own font size.
 
 With a 20-pixel font, `border-inline-width: calc(.5em + 2px) calc(8px - .5em)` gives a 12-pixel left border and a zero-width right border. A negative result becomes zero. Use `border-inline-style: solid` to draw the left border.
 
@@ -3223,7 +3225,7 @@ The shorthands `border-inline` and `border-block` take one combination of width,
 
 ### Size comparisons
 
-Use [`min()`, `max()` and `clamp()`](https://www.w3.org/TR/css-values-4/#comp-func) on `width`, `height`, their minimum and maximum limits and the corresponding [logical properties](#logical-sizes-margins-and-padding). You can also use them for margins and padding. They apply to blocks, pages and margin boxes.
+Use [`min()`, `max()` and `clamp()`](https://www.w3.org/TR/css-values-4/#comp-func) on `width`, `height`, their minimum and maximum limits and the corresponding [logical properties](#logical-sizes-margins-and-padding). They also work for margins, padding, border widths, outline widths and outline offsets on blocks, pages and margin boxes. Blocks accept them for [clipping](#overflow-clip-margin) too.
 
 | Declaration | Result |
 | --- | --- |
@@ -3235,7 +3237,7 @@ Use [`min()`, `max()` and `clamp()`](https://www.w3.org/TR/css-values-4/#comp-fu
 
 Each argument can be a length, a percentage, an [arithmetic expression](#calculations-for-text) or another complete function. For example, `min(280px, max(120px, 75%))` works. Galley accepts up to 32 numeric terms in total and 32 levels of nesting. It rejects arithmetic around a function, such as `calc(min(100%, 280px) - 2em)`.
 
-Every argument must resolve to whole pixels, even when another argument determines the size. A percentage in any argument makes a block's height depend on its [parent's height](#height-limits). Page and margin box dimensions exclude viewport units.
+Border and outline widths, outline offsets and clipping offsets accept lengths only. A negative result sets a width to zero and moves an offset inward. Every argument must resolve to whole pixels, even when another argument determines the size. A percentage in any argument makes a block's height depend on its [parent's height](#height-limits). Page and margin box dimensions exclude viewport units.
 
 ### Width limits
 
@@ -3327,7 +3329,7 @@ Use [`overflow-clip-margin`](https://drafts.csswg.org/css-overflow-3/#overflow-c
 | `border-box -2px` | 2 pixels inside the outer edge of the border |
 | `content-box calc(4px - 0.5em)` | 6 pixels inside the content edge with a 20-pixel font |
 
-You can put the box keyword before or after `calc()`. The offset uses the same [arithmetic rules](#calculations-for-text) as a length in `text-indent`. A font unit such as `em` uses the block's font. Viewport units use the first sheet's printable area. Percentages are invalid even when multiplied by zero.
+You can put the box keyword before or after `calc()` or a [comparison function](#size-comparisons). With a 20-pixel font, `content-box max(2px, .2em)` extends the clip 4 pixels beyond the content edge. The offset uses the same [arithmetic rules](#calculations-for-text) as a length in `text-indent`. A font unit such as `em` uses the block's font. Viewport units use the first sheet's printable area. Percentages are invalid even when multiplied by zero.
 
 Galley follows the editor's draft for negative offsets. The [published Level 3 specification](https://www.w3.org/TR/css-overflow-3/#overflow-clip-margin) rejects them.
 

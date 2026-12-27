@@ -17,7 +17,7 @@ final readonly class TextIndent
     {
         $length = null;
         $mayBeNegative = $hanging = $eachLine = false;
-        $tokens = LengthSum::components($value, 3);
+        $tokens = Tokenizer::components($value, 3);
         if ($tokens === null) {
             return null;
         }
