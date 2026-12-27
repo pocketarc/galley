@@ -1719,7 +1719,8 @@ final class Stylesheet
                 'display' => $display !== null && ($value === 'none' || $value === $display
                     || (($content || $tag === 'html') && in_array($value, self::BLOCK_DISPLAYS, true))
                     || ($content && in_array($value, self::LIST_DISPLAYS, true))),
-                'color-scheme', 'writing-mode', 'direction', 'white-space-collapse', 'text-wrap-mode',
+                'color-scheme', 'print-color-adjust', 'forced-color-adjust',
+                'writing-mode', 'direction', 'white-space-collapse', 'text-wrap-mode',
                 'overflow-wrap', 'word-break', 'hyphens', 'hyphenate-character', 'text-transform', 'tab-size', 'color' => $display !== null,
                 'text-decoration-line', 'text-decoration-color', 'text-decoration-style',
                 'text-decoration-thickness', 'text-underline-offset' => $display !== null,
@@ -1733,7 +1734,6 @@ final class Stylesheet
                 'font-family', 'font-weight', 'font-style', 'font-size', 'line-height' => $display === 'block' || $inline,
                 'page', 'text-align-all', 'text-align-last', 'text-justify', 'text-indent',
                 'letter-spacing', 'word-spacing', 'line-break' => $block,
-                'print-color-adjust' => $tag === 'html',
                 default => $tag === 'html' ? self::rootBoxProperty($property) : $block,
             };
             if ($supported === null) {

@@ -83,6 +83,9 @@ final class Declarations
                 && !str_starts_with($name, 'counter-')) {
                 $value = strtolower($value);
             }
+            if ($name === 'color-adjust' || $name === '-webkit-print-color-adjust') {
+                $name = 'print-color-adjust';
+            }
             $defaults = self::textDefaults($name, $value, $page);
             if ($defaults !== null) {
                 $properties = $defaults;
@@ -242,6 +245,8 @@ final class Declarations
             'hyphenate-character' => [$name => $initial ? '-' : null],
             'line-break' => [$name => $initial ? false : null],
             'tab-size' => [$name => $initial ? Length::parse('8', unitless: true) : null],
+            'print-color-adjust' => [$name => $initial ? 'economy' : null],
+            'forced-color-adjust' => [$name => $initial ? 'auto' : null],
             'writing-mode' => [$name => 'horizontal-tb'],
             'direction' => [$name => 'ltr'],
             default => null,
@@ -1067,8 +1072,11 @@ final class Declarations
         if ($name === 'box-sizing') {
             return in_array($value, ['content-box', 'border-box'], true) ? [$name => $value] : [];
         }
-        if ($name === 'print-color-adjust' && $value === 'exact') {
-            return [$name => $value];
+        if ($name === 'print-color-adjust') {
+            return in_array($value, ['exact', 'economy'], true) ? [$name => $value] : [];
+        }
+        if ($name === 'forced-color-adjust') {
+            return in_array($value, ['auto', 'none', 'preserve-parent-color'], true) ? [$name => $value] : [];
         }
         if (preg_match('/\A(margin|padding)(?:-(.+))?\z/', $name, $parts)) {
             return self::spacing($parts[1], $parts[2] ?? null, $value);

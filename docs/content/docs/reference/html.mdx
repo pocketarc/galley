@@ -732,7 +732,7 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 
 | Element | Additional attributes | Effect |
 | --- | --- | --- |
-| `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), [element counters](#element-counters), [`quotes`](#inline-quotations), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`display`](/reference/html/#display), [`font`](/reference/html/#font-shorthand), [`font-family`](/reference/html/#root-font-family), [`font-size`](/reference/html/#root-font-size), [`font-style`](/reference/html/#font-style), [`font-weight`](/reference/html/#font-weight), [`line-break`](/reference/html/#wrapping-between-characters), [`line-height`](/reference/html/#root-line-height), [`overflow-wrap`](/reference/html/#long-words), [`word-break`](#breaks-within-words), [`hyphens`](#conditional-hyphens), [`hyphenate-character`](#hyphen-strings), `page`, `print-color-adjust`, [`text-transform`](/reference/html/#letter-case), [letter and word spacing](/reference/html/#letter-and-word-spacing), [text decorations](/reference/html/#text-decorations), [text indentation](/reference/html/#text-indentation), the [white space properties](/reference/html/#white-space) and the [text alignment properties](/reference/html/#text-alignment). |
+| `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), [element counters](#element-counters), [`quotes`](#inline-quotations), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`display`](/reference/html/#display), [`font`](/reference/html/#font-shorthand), [`font-family`](/reference/html/#root-font-family), [`font-size`](/reference/html/#root-font-size), [`font-style`](/reference/html/#font-style), [`font-weight`](/reference/html/#font-weight), [`line-break`](/reference/html/#wrapping-between-characters), [`line-height`](/reference/html/#root-line-height), [`overflow-wrap`](/reference/html/#long-words), [`word-break`](#breaks-within-words), [`hyphens`](#conditional-hyphens), [`hyphenate-character`](#hyphen-strings), `page`, [color adjustment hints](#color-adjustment-hints), [`text-transform`](/reference/html/#letter-case), [letter and word spacing](/reference/html/#letter-and-word-spacing), [text decorations](/reference/html/#text-decorations), [text indentation](/reference/html/#text-indentation), the [white space properties](/reference/html/#white-space) and the [text alignment properties](/reference/html/#text-alignment). |
 | `<head>` | None | Groups document metadata. |
 | `<body>` | [`lang`](/reference/html/#block-languages), `style` | Contains the page content. Its background covers the area inside the page margins, including any page padding. |
 | `<title>` | None | Sets the PDF title. A stylesheet can also use the title in [page margins](#document-metadata-in-page-margins). |
@@ -4213,7 +4213,8 @@ Text defaults to black. After the [cascade](/reference/html/#css-rules), an elem
 | [`background-clip`](/reference/html/#background-clipping) | `body`, [content blocks](/reference/html/#content-blocks) and [inline text elements](/reference/html/#inline-fonts) | `border-box`, `padding-box` or `content-box`. Only a content block with padding shows a difference. |
 | `background`, `background-color` | [Inline text elements](/reference/html/#inline-fonts) | One color. Fills the area behind each [part of the text](/reference/html/#inline-backgrounds). |
 | `border-color`, [`border`](/reference/html/#block-borders) | [`@page`](/reference/html/#page-borders), [margin boxes](/reference/html/#margin-box-borders), `html`, `body` and [content blocks](/reference/html/#content-blocks) | `border-color` takes one to four colors. `border` sets one color for all sides and resets it to `currentColor` if omitted. |
-| `print-color-adjust` | `html` | `exact`. Galley already prints the specified colors by default. |
+| [`print-color-adjust`](#color-adjustment-hints), `color-adjust`, `-webkit-print-color-adjust` | Elements and generated text in `::before` and `::after` | `economy` (default) or `exact` |
+| [`forced-color-adjust`](#color-adjustment-hints) | Elements and generated text in `::before` and `::after` | `auto` (default), `none` or `preserve-parent-color` |
 
 ```html
 <p style="color: navy">Order <span style="color: green">17</span> shipped</p>
@@ -4240,6 +4241,20 @@ body { background: white }
 The printable area is white on every sheet. The 24-pixel margins are navy on the first sheet and pale blue on subsequent sheets. Without the `body` rule, the page color also shows behind the text.
 
 When a block spans pages, its background and side borders continue on each page. The top border appears only at the start of the block and the bottom border only at the end. Each line must fit on a page with any padding and borders that accompany it.
+
+### Color adjustment hints
+
+[`print-color-adjust`](https://www.w3.org/TR/css-color-adjust-1/#propdef-print-color-adjust) tells a renderer whether it may change colors to save ink. Galley keeps the text and background colors in the PDF for both `economy` and `exact`. The PDF carries no instructions for the printer to change those colors.
+
+The deprecated `color-adjust` shorthand and the WebKit spelling `-webkit-print-color-adjust` set the same property. All three names work in [feature queries](#feature-queries).
+
+```html
+<p style="print-color-adjust: exact; background: navy; color: white">Order 17</p>
+```
+
+[`forced-color-adjust`](https://www.w3.org/TR/css-color-adjust-1/#propdef-forced-color-adjust) controls color substitutions in forced colors mode. Galley reports [`forced-colors: none`](#print-capabilities), so all three values leave the colors unchanged.
+
+Both properties accept `initial`, `inherit` and `unset` as the entire value. They apply to elements and to `::before` and `::after`. Galley rejects them in `@page`, margin boxes and `::marker`.
 
 ### System colors
 
