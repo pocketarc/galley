@@ -19,8 +19,8 @@ final readonly class TextDecoration
         private array $lines,
         private string $color,
         private string $lineStyle,
-        private Length|int|string $thickness,
-        private array|int|string $offset,
+        private ComputedLength|string $thickness,
+        private ComputedLength|string $offset,
         public array $active,
     ) {}
 
@@ -74,13 +74,12 @@ final readonly class TextDecoration
 
     private static function colorOrThickness(string $part, bool $viewport): array
     {
-        $color = Color::parsePaint($part);
+        $color = Color::parsePaint(str_replace("\v", ' ', $part));
         if ($color !== null) {
             return ['text-decoration-color', $color];
         }
-        $length = str_starts_with($part, '+') ? substr($part, 1) : $part;
 
-        return ['text-decoration-thickness', Length::parse($length, percentage: true, viewport: $viewport)];
+        return ['text-decoration-thickness', LengthSum::parse($part, $viewport)];
     }
 
     public static function forElement(
@@ -136,16 +135,13 @@ final readonly class TextDecoration
             if ($line === 'blink') {
                 continue;
             }
-            $width = $thickness instanceof Length ? $thickness->resolve(percentOf: $size) : $thickness;
-            $top = null;
-            if ($line === 'underline' && $offset !== 'auto') {
-                $top = is_array($offset) ? $offset[1] * $offset[0]->resolve(percentOf: $size) : $offset;
-            }
+            $width = $thickness instanceof ComputedLength ? max(1, $thickness->pixels($size)) : null;
+            $top = $line === 'underline' && $offset instanceof ComputedLength ? $offset->pixels($size) : null;
             if ($color === Color::TRANSPARENT) {
                 continue;
             }
             $active[] = new InlinePaint($line, Color::resolve($color, $style['color']), $size, $rise ?? 0,
-                $top, is_int($width) ? max(1, $width) : null, $lineStyle);
+                $top, $width, $lineStyle);
         }
 
         return new self($lines, $color, $lineStyle, $thickness, $offset, $active);

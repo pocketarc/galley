@@ -50,6 +50,8 @@ sources:
   - proof/fixtures/wavy-overline-ref.html
   - proof/fixtures/decoration-metrics-print.html
   - proof/fixtures/decoration-metrics-ref.html
+  - proof/fixtures/calculated-decorations-print.html
+  - proof/fixtures/calculated-decorations-ref.html
   - proof/fixtures/description-list-print.html
   - proof/fixtures/description-list-ref.html
   - proof/fixtures/ordered-list-print.html
@@ -587,6 +589,18 @@ sources:
   - proof/wpt/css/css-text-decor/parsing/text-decoration-line-valid.html
   - proof/wpt/css/css-text-decor/parsing/text-decoration-style-values.json
   - proof/wpt/css/css-text-decor/parsing/text-decoration-valid.html
+  - proof/wpt/css/css-text-decor/text-decoration-thickness-calc-ref.html
+  - proof/wpt/css/css-text-decor/text-decoration-thickness-calc.html
+  - proof/wpt/css/css-text-decor/text-decoration-thickness-computed.html
+  - proof/wpt/css/css-text-decor/text-decoration-thickness-invalid.html
+  - proof/wpt/css/css-text-decor/text-decoration-thickness-valid.html
+  - proof/wpt/css/css-text-decor/text-underline-offset-calc-ref.html
+  - proof/wpt/css/css-text-decor/text-underline-offset-calc.html
+  - proof/wpt/css/css-text-decor/text-underline-offset-computed.html
+  - proof/wpt/css/css-text-decor/text-underline-offset-decorating-element.html
+  - proof/wpt/css/css-text-decor/text-underline-offset-decorating-element-ref.html
+  - proof/wpt/css/css-text-decor/text-underline-offset-invalid.html
+  - proof/wpt/css/css-text-decor/text-underline-offset-valid.html
   - proof/wpt/css/css-position/parsing/z-index-invalid.html
   - proof/wpt/css/css-position/parsing/z-index-valid.html
   - proof/wpt/css/css-text/line-break/line-break-anywhere-003.html
@@ -742,6 +756,7 @@ sources:
   - src/Css/CounterSymbols.php
   - src/Css/CounterExtension.php
   - src/Css/ComputedFont.php
+  - src/Css/ComputedLength.php
   - src/Css/Declarations.php
   - src/Css/FontSizeKeyword.php
   - src/Css/FontWeight.php
@@ -1579,6 +1594,18 @@ In `decoration-metrics-print.html`, two paragraphs inherit a [20% underline offs
 
 The reference sets the paragraph widths to 48 and 72 pixels and uses bottom borders. The two baselines sit 21 and 57 pixels from the top of the sheet. The borders start at 25 and 63 pixels. If Galley resolved either percentage against the body's font size, the borders and underlines would land on different pixels.
 
+In the unmodified WPT pair `text-underline-offset-decorating-element.html` and its reference, one underline crosses two font sizes. The element that starts the underline uses 20-pixel text and sets an offset of 100%. The word `bar` inside a span uses 40-pixel text. The underline stays 20 pixels below the baseline across both words. The reference specifies that distance in pixels.
+
+## How a parent and child share an underline calculation
+
+In `calculated-decorations-print.html`, both paragraphs inherit `calc(10% + .05em)` for thickness and `calc(10% + .1em)` for offset. The body uses 20-pixel type, so it contributes one pixel to the thickness and two to the offset. Each paragraph adds 10% of its own font size to both measurements.
+
+The 20-pixel word `FARE` gets a three-pixel line four pixels below its baseline. The 30-pixel word `PASS` gets a four-pixel line five pixels below its baseline. The reference uses bottom borders starting at 25 and 62 pixels from the top of the sheet. Applying the paragraph's font size to both terms would move the second line.
+
+PHPUnit also reads 24 valid, 15 invalid and 31 computed examples from [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor). The parsing tests check the syntax alone. The computed tests pass each value from a 16-pixel parent to a 20-pixel child and compare the result with the upstream expectation applied directly to the child.
+
+Two more WPT files each supply five calculations. The thicknesses must equal 8 pixels and the offsets must equal 22 pixels. PHPUnit checks the dimensions of the painted lines in Courier. The original pages use Flexbox, and the thickness page also uses Ahem, so Proof skips those page comparisons.
+
 ## Where the color changes inside a heading
 
 In `inline-color-print.html`, the heading prints `INV-` in navy, `2026-012345-` in maroon and `PAID` in green. The two [color changes](/reference/html/#color) come from nested spans. All 20 characters fit on a single 240-pixel line in 20-pixel Courier.
@@ -2009,7 +2036,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 270 comparisons. In 114 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 272 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

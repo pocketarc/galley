@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Css\Declarations;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\PatternedLine;
@@ -18,6 +19,128 @@ use PocketArc\Galley\Pdf;
 
 final class TextDecorationTest extends TestCase
 {
+    #[TestWith(['text-decoration-thickness', 'valid', 12])]
+    #[TestWith(['text-decoration-thickness', 'invalid', 7])]
+    #[TestWith(['text-decoration-thickness', 'computed', 16])]
+    #[TestWith(['text-underline-offset', 'valid', 12])]
+    #[TestWith(['text-underline-offset', 'invalid', 8])]
+    #[TestWith(['text-underline-offset', 'computed', 15])]
+    public function testUpstreamDecorationMetrics(string $name, string $kind, int $count): void
+    {
+        $path = __DIR__.'/../proof/wpt/css/css-text-decor/'.$name.'-'.$kind.'.html';
+        $html = file_get_contents($path);
+        self::assertIsString($html);
+        preg_match_all('/test_'.$kind.'_value\("'.$name.'", "([^"]+)"(?:, "([^"]+)")?\);/', $html, $cases, PREG_SET_ORDER);
+        self::assertCount($count, $cases);
+        foreach ($cases as $case) {
+            $value = $case[1];
+            if ($kind === 'invalid') {
+                try {
+                    Declarations::parse($name.':'.$value);
+                    self::fail($value);
+                } catch (InvalidArgumentException $error) {
+                    self::assertNotEmpty($error->getMessage());
+                }
+                continue;
+            }
+            self::assertCount(1, Declarations::parse($name.':'.$value), $value);
+            if ($kind === 'computed') {
+                $actual = '<p style="font-size:16px;'.$name.':'.$value.'"><u style="font-size:20px;'.$name.':inherit">A</u></p>';
+                $expected = '<p style="font-size:16px"><u style="font-size:20px;'.$name.':'.($case[2] ?? $value).'">A</u></p>';
+                self::assertSame(Pdf::html($expected)->output(), Pdf::html($actual)->output(), $value);
+            }
+        }
+    }
+
+    #[TestWith(['text-decoration-thickness', 8])]
+    #[TestWith(['text-underline-offset', 22])]
+    public function testUpstreamCalculationsMatchTheReferenceDistances(string $name, int $size): void
+    {
+        $base = __DIR__.'/../proof/wpt/css/css-text-decor/'.$name.'-calc';
+        $test = file_get_contents($base.'.html');
+        $ref = file_get_contents($base.'-ref.html');
+        self::assertIsString($test);
+        self::assertIsString($ref);
+        self::assertStringContainsString('font-size: '.$size.'px', $test);
+        self::assertSame(1, preg_match('/\.ref\s*\{\s*'.$name.': ([^;]+);/', $ref, $matches));
+        preg_match_all('/'.$name.': (calc\([^)]+\));/', $test, $cases);
+        self::assertCount(5, $cases[1]);
+        foreach ($cases[1] as $value) {
+            $html = '<u style="font-size:'.$size.'px;'.$name.':'.$value.'">X</u>';
+            $expected = str_replace($value, $matches[1], $html);
+            self::assertSame(Pdf::html($expected)->output(), Pdf::html($html)->output(), $value);
+            [[$line]] = $this->pages($html);
+            [$stroke] = $line->decorations()['underline'];
+            $actual = $name === 'text-underline-offset' ? $stroke->topPx - $line->baselinePx : $stroke->heightPx;
+            self::assertEquals($size, $actual);
+        }
+    }
+
+    public function testTheUnderlineKeepsDecoratingElementsOffsetAcrossFontChanges(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-text-decor/text-underline-offset-decorating-element.html');
+        self::assertIsString($html);
+        $flow = Flow::read($html, new Paper(480, 288, 48), Font::TimesRoman);
+        [$lines] = iterator_to_array(TextLayout::pages($flow));
+        $last = $lines[array_key_last($lines)];
+        self::assertSame('foo bar', $last->text);
+        self::assertSame(20, $last->fontSizePx);
+        self::assertSame([4 => 40], $last->sizeChanges);
+        $marks = $last->decorations()['underline'];
+        self::assertCount(1, $marks);
+        self::assertSame(20, $marks[0]->topPx - $last->baselinePx);
+        self::assertSame(2, $marks[0]->heightPx);
+        self::assertEqualsWithDelta(82.74, $marks[0]->widthPx, 0.001);
+    }
+
+    public function testMixedOffsetsAndThicknessesAtTwoFontSizes(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/calculated-decorations-print.html');
+        self::assertIsString($html);
+        [[$first, $second]] = $this->pages($html);
+        self::assertSame([21, 57], [$first->baselinePx, $second->baselinePx]);
+        self::assertEquals([new Rectangle('000080', 12, 25, 48, 3)], $first->decorations()['underline']);
+        self::assertEquals([new Rectangle('000080', 12, 62, 72, 4)], $second->decorations()['underline']);
+    }
+
+    #[TestWith(['calc(10% + 1px)', 3])]
+    #[TestWith(['calc(1ch / 3 - 5%)', 3])]
+    #[TestWith(['calc(1px - 2px)', 1])]
+    #[TestWith(['-2px', 1])]
+    #[TestWith(['-10%', 1])]
+    public function testTheShorthandCalculatesThicknessForEveryLine(string $value, int $expected): void
+    {
+        $html = '<p style="font:20px Courier;text-decoration:'.$value.' underline overline line-through rgb(0, 0, 128)">AB</p>';
+        [[$line]] = $this->pages($html);
+        $layers = $line->decorations();
+        foreach (['underline', 'overline', 'line-through'] as $kind) {
+            self::assertSame($expected, $layers[$kind][0]->heightPx);
+            self::assertSame('000080', $layers[$kind][0]->color);
+        }
+    }
+
+    public function testEachChildUsesTheOriginalLengthAndItsOwnPercentage(): void
+    {
+        $html = '<style>section {font:20px Courier; text-decoration-thickness:calc(20% - .2em);'
+            .'text-underline-offset:calc(1ch / 2 - 20%)} u {text-decoration-thickness:inherit}</style>'
+            .'<section><u style="font-size:10px">A</u><u style="font-size:40px">B</u></section>';
+        [[$line]] = $this->pages($html);
+        self::assertEquals([
+            new Rectangle('000000', 48, $line->baselinePx + 4, 6, 1),
+            new Rectangle('000000', 54, $line->baselinePx - 2, 24, 4),
+        ], $line->decorations()['underline']);
+    }
+
+    public function testCalculatedMetricsDoNotChangeLineBreaks(): void
+    {
+        $html = '<style>@page {size:60px 50px; margin:0} p {font:20px Courier;'
+            .'text-decoration:underline double calc(10% + .05em); text-underline-offset:calc(1lh - 1em)}</style>'
+            .'<p>ABCDE FGHIJ KLMNO</p>';
+        $fixed = str_replace(['calc(10% + .05em)', 'calc(1lh - 1em)'], ['3px', '5px'], $html);
+        self::assertCount(2, $this->pages($html));
+        self::assertSame(Pdf::html($fixed)->output(), Pdf::html($html)->output());
+    }
+
     public static function upstreamValues(): iterable
     {
         $path = __DIR__.'/../proof/wpt/css/css-text-decor/parsing/';
@@ -398,7 +521,13 @@ final class TextDecorationTest extends TestCase
     #[TestWith(['text-decoration-style:double solid'])]
     #[TestWith(['text-decoration:double underline solid'])]
     #[TestWith(['text-decoration-thickness:1px 2px'])]
-    #[TestWith(['text-decoration-thickness:-2px'])]
+    #[TestWith(['text-decoration-thickness:--2px'])]
+    #[TestWith(['text-decoration:underline calc(10% + 1px) 4px'])]
+    #[TestWith(['text-decoration:underline calc(1 + 2)'])]
+    #[TestWith(['text-decoration-thickness:calc(1em +/**/1px)'])]
+    #[TestWith(['text-decoration:calc(1px/**/+ 5%) underline'])]
+    #[TestWith(['text-underline-offset:calc(1em / 0)'])]
+    #[TestWith(['text-underline-offset:calc(0 + 1em)'])]
     #[TestWith(['text-decoration:underline 2px auto'])]
     #[TestWith(['text-decoration:from-font 4%'])]
     #[TestWith(['text-underline-offset:from-font'])]
@@ -504,6 +633,8 @@ final class TextDecorationTest extends TestCase
         self::assertEquals([new Rectangle('000000', 48, 58.5, 12, 4)], $layers['line-through']);
     }
 
+    #[TestWith(['text-underline-offset:calc(1% + 2px)'])]
+    #[TestWith(['text-decoration:underline calc(0.1em + 2px)'])]
     #[TestWith(['text-underline-offset:1%'])]
     #[TestWith(['text-underline-offset:-0.5px'])]
     #[TestWith(['text-decoration-thickness:10%'])]

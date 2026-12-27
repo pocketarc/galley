@@ -107,6 +107,8 @@ ins {
 
 A child element inherits the `4px` offset regardless of its font size. To scale the offset with the font size, use a percentage. For example, `text-underline-offset: 20%` gives a `4px` offset at a font size of `20px`. A child with a font size of `30px` inherits `20%`, so its own underline sits `6px` below the baseline.
 
+With `text-underline-offset: calc(10% + 0.1em)` on a 20-pixel parent, a child with a 30-pixel font has its own underline 5 pixels below the baseline. The percentage contributes 3 pixels based on the child's font size. The remaining 2 pixels come from the parent's fixed length.
+
 Use the `font` shorthand to set several font properties in one declaration. If you omit the style, weight or line height, Galley resets each omitted property to `normal`.
 
 For example, with `h1 { font: italic bold 24px/1.5 serif }`, Galley prints headings in 24-pixel Times Bold Italic with a 36-pixel line height.
@@ -693,7 +695,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-114 of 270 visual comparisons use unmodified test and reference files from Web Platform Tests (WPT).
+115 of 272 visual comparisons use unmodified test and reference files from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
@@ -701,6 +703,7 @@ Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. 
 | CSS Color | 45 |
 | CSS Values and Units | 1 |
 | CSS Text | 1 |
+| CSS Text Decoration | 1 |
 | CSS Logical Properties | 1 |
 | CSS Generated Content | 1 |
 | CSS Lists and Counters | 7 |

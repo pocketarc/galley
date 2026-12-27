@@ -149,6 +149,7 @@ final class GeneratedContentTest extends TestCase
     #[TestWith(['font:inherit; text-transform:initial; color:unset; vertical-align:inherit'])]
     #[TestWith(['white-space:pre-wrap; tab-size:2; word-break:break-all'])]
     #[TestWith(['text-decoration:inherit; text-underline-offset:2px; color:red'])]
+    #[TestWith(['text-decoration:underline calc(25% - 2px); text-underline-offset:calc(.5em - 25%)'])]
     #[TestWith(['overflow-wrap:anywhere; display:flow inline; direction:ltr'])]
     public function testNestedInlineFormattingMatchesASpan(string $rules): void
     {

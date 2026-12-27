@@ -51,7 +51,7 @@ final class Stylesheet
     public private(set) bool $needsPageNumbers = false;
     private readonly ComputedFont $rootFont;
     private readonly TextTransform $rootTransform;
-    private readonly array|string $rootUnderlineOffset;
+    private readonly LengthSum|string $rootUnderlineOffset;
     private array $pendingRules = [];
     private array $counterStyles = [];
     private array $inactiveStyles = [];
@@ -525,7 +525,8 @@ final class Stylesheet
         $style = ['color' => $color, 'text-decoration-line' => $lines];
         foreach (['text-decoration-color', 'text-decoration-style', 'text-decoration-thickness'] as $property) {
             $value = $rules[$prefix.$property][1] ?? null;
-            $style[$property] = $value instanceof Length ? $this->boxLength($font, $value) : $value;
+            $style[$property] = $value instanceof LengthSum
+                ? new ComputedLength($value, $font, $this->rootFont, $viewport) : $value;
         }
         if (in_array('underline', $lines, true)) {
             $offset = $rules[$prefix.'text-underline-offset'][1] ?? 'inherit';
@@ -538,8 +539,8 @@ final class Stylesheet
                 $offset = $this->rootUnderlineOffset;
                 $source = $this->rootFont;
             }
-            $style['text-underline-offset'] = is_array($offset) && !$offset[0]->isPercentage()
-                ? $offset[1] * $source->pixels($offset[0], $this->rootFont, viewport: $viewport) : $offset;
+            $style['text-underline-offset'] = $offset instanceof LengthSum
+                ? new ComputedLength($offset, $source, $this->rootFont, $viewport) : $offset;
         }
 
         return TextDecoration::forElement($prefix, $style, $font->sizePx, null)->active ?? [];
@@ -992,10 +993,8 @@ final class Stylesheet
                 $value = [$edge, $length?->pixels($font, $this->rootFont, null, $paper) ?? 0];
             } elseif ($name === 'vertical-align' && $value instanceof LengthSum) {
                 $value = $value->pixels($font, $this->rootFont, $font->lineHeightPx, $paper);
-            } elseif ($name === 'text-underline-offset' && is_array($value) && !$value[0]->isPercentage()) {
-                // Children inherit computed lengths but resolve percentage offsets
-                // against their own font size.
-                $value = $value[1] * $font->pixels($value[0], $this->rootFont, viewport: $paper);
+            } elseif (($name === 'text-underline-offset' || $name === 'text-decoration-thickness') && $value instanceof LengthSum) {
+                $value = new ComputedLength($value, $font, $this->rootFont, $paper);
             } elseif ($name === 'tab-size' && $value instanceof LengthSum) {
                 // A negative calculation is clamped to zero by CSS. A negative literal is invalid.
                 $value = max(0, $value->pixels($font, $this->rootFont, null, $paper));
