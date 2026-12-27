@@ -121,7 +121,7 @@ final class Declarations
                 'counter-reset', 'counter-set', 'counter-increment', 'bookmark-level', 'z-index',
                 'system', 'pad', 'range', 'additive-symbols',
                 'text-underline-offset', 'text-decoration-thickness', 'text-decoration',
-                'outline', 'outline-width', 'outline-offset', 'size',
+                'outline', 'outline-width', 'outline-offset', 'size', 'bleed',
                 'width', 'min-width', 'max-width', 'inline-size', 'min-inline-size', 'max-inline-size',
                 'height', 'min-height', 'max-height', 'block-size', 'min-block-size', 'max-block-size',
             ], true)) {
@@ -405,6 +405,14 @@ final class Declarations
         }
         if (preg_match('/\A(margin|padding)(?:-(.+))?\z/', $name, $parts)) {
             return self::spacing($parts[1], $parts[2] ?? null, $value, page: true);
+        }
+        if ($name === 'bleed') {
+            if (in_array($value, ['auto', 'initial', 'unset', 'inherit'], true)) {
+                return [$name => 'auto'];
+            }
+            $length = CalculationParser::physicalLength($value);
+
+            return $length === null ? [] : [$name => $length];
         }
         if ($name === 'page-orientation') {
             $orientation = match ($value) {

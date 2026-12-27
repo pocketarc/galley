@@ -19,6 +19,9 @@ final readonly class Paper
     public LengthScale $exactHeightPx;
     public float $widthPt;
     public float $heightPt;
+    public float $bleedPt;
+    public float $mediaWidthPt;
+    public float $mediaHeightPt;
     public int $displayWidthPx;
     public int $displayHeightPx;
     public ?int $marginPx;
@@ -54,6 +57,7 @@ final readonly class Paper
         ?float $heightPt = null,
         ?LengthScale $exactWidthPx = null,
         ?LengthScale $exactHeightPx = null,
+        float $bleedPt = 0.0,
     ) {
         if (min($widthPx, $heightPx) < self::MIN_DIMENSION_PX || max($widthPx, $heightPx) > self::MAX_DIMENSION_PX) {
             throw new InvalidArgumentException('The sheet width and height, including margins, must each be between 4 and 19,200 pixels.');
@@ -61,6 +65,14 @@ final readonly class Paper
 
         [$this->exactWidthPx, $this->widthPt] = self::dimension($widthPx, $widthPt, $exactWidthPx);
         [$this->exactHeightPx, $this->heightPt] = self::dimension($heightPx, $heightPt, $exactHeightPx);
+        $this->bleedPt = round($bleedPt, 6);
+        $extra = 2 * max(0.0, $this->bleedPt);
+        $this->mediaWidthPt = round($this->widthPt + $extra, 6);
+        $this->mediaHeightPt = round($this->heightPt + $extra, 6);
+        if (!is_finite($bleedPt) || min($this->widthPt, $this->heightPt) + 2 * $this->bleedPt <= 0
+            || max($this->mediaWidthPt, $this->mediaHeightPt) > self::MAX_DIMENSION_PX * self::POINTS_PER_PX) {
+            throw new InvalidArgumentException('Bleed must leave a visible page area. Each full-sheet dimension must be 14,400 points or less.');
+        }
         $this->displayWidthPx = $orientation === PageOrientation::Upright ? $widthPx : $heightPx;
         $this->displayHeightPx = $orientation === PageOrientation::Upright ? $heightPx : $widthPx;
         $this->marginTopPx = $marginTopPx ?? $marginPx;

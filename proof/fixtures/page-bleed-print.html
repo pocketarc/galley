@@ -1,0 +1,10 @@
+<!doctype html>
+<link rel="match" href="page-bleed-ref.html">
+<style>
+  @page { size: 96px 64px; margin: 8px; bleed: 6pt; background: navy }
+  @page :left { bleed: calc(1em / 4); page-orientation: rotate-right }
+  body { background: yellow }
+  div { width: 24px; height: 16px; background: red }
+  div + div { break-before: page }
+</style>
+<div></div><div></div>

@@ -50,7 +50,7 @@ final class PdfWriter
         $lang = $defaultLanguage === '' ? '' : " /Lang ({$defaultLanguage})";
         $bodyBackground = $flow->background;
         // Pages inherit the first sheet's MediaBox from the page tree.
-        $mediaBox = self::mediaBox($flow->paper);
+        $mediaBox = self::pageBox($flow->paper, max(0.0, $flow->paper->bleedPt));
         $papers = [];
         $objects = [
             1 => '',
@@ -92,8 +92,11 @@ final class PdfWriter
             $contentId = $pageId + 1;
             $kids[] = "{$pageId} 0 R";
             $papers[] = $paper;
-            $override = $paper->widthPt !== $flow->paper->widthPt || $paper->heightPt !== $flow->paper->heightPt
-                ? ' /MediaBox '.self::mediaBox($paper) : '';
+            $sheet = self::pageBox($paper, max(0.0, $paper->bleedPt));
+            $override = $sheet === $mediaBox ? '' : ' /MediaBox '.$sheet;
+            if ($paper->bleedPt !== 0.0) {
+                $override .= ' /TrimBox '.self::pageBox($paper).' /BleedBox '.self::pageBox($paper, $paper->bleedPt);
+            }
             if ($paper->orientation !== PageOrientation::Upright) {
                 $override .= ' /Rotate '.$paper->orientation->clockwiseDegrees();
             }
@@ -106,13 +109,17 @@ final class PdfWriter
             $stream = $delta === 0.0 ? '' : sprintf("1 0 0 1 0 %.6F cm\n", $delta);
             $pageBackground = $flow->pageBackgroundFor($pageName, $pageIndex);
             if ($pageBackground !== null) {
-                $stream .= $this->drawPaint(new Rectangle($pageBackground, 0, 0,
-                    $paper->widthPt / self::POINTS_PER_PX, $paper->heightPt / self::POINTS_PER_PX), $paper);
+                $extension = max(0.0, $paper->bleedPt) / self::POINTS_PER_PX;
+                $stream .= $this->drawPaint(new Rectangle($pageBackground, -$extension, -$extension,
+                    $paper->mediaWidthPt / self::POINTS_PER_PX, $paper->mediaHeightPt / self::POINTS_PER_PX), $paper);
             }
             $backgroundLength = strlen($stream);
             if ($bodyBackground !== null) {
-                $stream .= $this->drawPaint(new Rectangle($bodyBackground, $paper->marginLeftPx, $paper->marginTopPx,
-                    $paper->widthInsideMarginsPx, $paper->heightInsideMarginsPx), $paper);
+                $body = new Rectangle($bodyBackground, $paper->marginLeftPx, $paper->marginTopPx,
+                    $paper->widthInsideMarginsPx, $paper->heightInsideMarginsPx);
+                $trim = $paper->bleedPt > 0 ? new Clip(0, 0, $paper->widthPt / self::POINTS_PER_PX,
+                    $paper->heightPt / self::POINTS_PER_PX) : null;
+                $stream .= $this->drawPaint($body, $paper, $trim);
             }
             if ($paper->hasBorder()) {
                 $stream .= $this->drawPageBorder($paper, $flow->pageBorderColorsFor($pageName, $pageIndex),
@@ -200,7 +207,7 @@ final class PdfWriter
             }
             $parentTree[] = $pageIndex.' ['.implode(' ', $parents).']';
             if (!$needsPageNumbers) {
-                $objects[$contentId] = self::contentStream($stream);
+                $objects[$contentId] = self::pageStream($stream, $paper);
                 continue;
             }
             // Keep each page's body stream so we can free its layout before counter(pages) is known.
@@ -239,7 +246,7 @@ final class PdfWriter
                     $stream = substr_replace($stream, $below, $backgroundLength, 0);
                 }
             }
-            $objects[$contentId] = self::contentStream($stream);
+            $objects[$contentId] = self::pageStream($stream, $paper);
             ++$index;
         }
         unset($deferred);
@@ -354,9 +361,27 @@ final class PdfWriter
             CMAP;
     }
 
-    private static function mediaBox(Paper $paper): string
+    private static function pageBox(Paper $paper, float $extension = 0.0): string
     {
-        return sprintf('[0 0 %s %s]', self::formatPoints($paper->widthPt), self::formatPoints($paper->heightPt));
+        // Use the trim corner as the origin so text and bookmark destinations retain their original positions with bleed.
+        $start = $extension === 0.0 ? '0' : self::formatPoints(-$extension);
+
+        return sprintf('[%s %s %s %s]', $start, $start,
+            self::formatPoints(round($paper->widthPt + $extension, 6)),
+            self::formatPoints(round($paper->heightPt + $extension, 6)));
+    }
+
+    private static function pageStream(string $stream, Paper $paper): string
+    {
+        // When bleed is negative, it clips the entire page, including margin labels.
+        if ($paper->bleedPt < 0) {
+            $inset = self::formatPoints(-$paper->bleedPt);
+            $width = self::formatPoints(round($paper->widthPt + 2 * $paper->bleedPt, 6));
+            $height = self::formatPoints(round($paper->heightPt + 2 * $paper->bleedPt, 6));
+            $stream = "q\n{$inset} {$inset} {$width} {$height} re W n\n".$stream."Q\n";
+        }
+
+        return self::contentStream($stream);
     }
 
     private static function documentKids(array &$objects, array $parts): string

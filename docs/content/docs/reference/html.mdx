@@ -247,6 +247,7 @@ sources:
   - tests/NonbreakingSpaceTest.php
   - tests/OverflowWrapTest.php
   - tests/PageBackgroundTest.php
+  - tests/PageBleedTest.php
   - tests/PageBorderTest.php
   - tests/PaginationVariablesTest.php
   - tests/NamedPageProofTest.php
@@ -3095,7 +3096,7 @@ A missing variable without a fallback has the same effect as `unset`. For exampl
 
 ## Page size and margins
 
-From the sheet edge inward, each side has a margin, a [page border](/reference/html/#page-borders) and padding. The margins hold [page labels](/reference/html/#margin-boxes). Galley lays out the document in the printable area inside the padding. Each sheet starts with the supplied [paper](/reference/php/#paper) and uses the declarations from its [matching page rules](/reference/html/#page-selectors).
+From the trim line inward, each side has a margin, a [page border](/reference/html/#page-borders) and padding. The margins hold [page labels](/reference/html/#margin-boxes). Galley lays out the document in the printable area inside the padding. Each sheet starts with the supplied [paper](/reference/php/#paper) and uses the declarations from its [matching page rules](/reference/html/#page-selectors).
 
 | Property | Values | Effect |
 | --- | --- | --- |
@@ -3108,6 +3109,7 @@ From the sheet edge inward, each side has a margin, a [page border](/reference/h
 | `size` | `legal` | 8.5 by 14 inches in portrait. |
 | `size` | `ledger` | 11 by 17 inches in portrait. |
 | `size` | One or two positive lengths or [calculations](#calculations-for-text) | One value gives a square. Two give width then height. |
+| [`bleed`](#page-bleed) | `auto` or one length | Sets the distance from the trim line to the edge of the printed area. |
 | [`page-orientation`](/reference/html/#page-rotation) | `upright`, `rotate-left` or `rotate-right` | Turns the entire sheet after layout. |
 | `margin` | One to four lengths, percentages, calculations or `auto` values | Sets all four page margins. |
 | `margin-top`, `margin-right`, `margin-bottom`, `margin-left` | A length, percentage, calculation or `auto` | Sets the margin on that edge. |
@@ -3288,6 +3290,29 @@ Printable width can change at an automatic break from sheet one to sheet two. La
 ```
 
 Both sides have 96 pixels of printable width. In the default 16-pixel Courier, the paragraph wraps to eight lines, each 20 pixels high. Sheets one and three have 60 pixels of printable height and hold three lines each. Sheets two and four have 20 pixels and hold one line each.
+
+### Page bleed
+
+The [`bleed` property](https://www.w3.org/TR/css-page-3/#bleed) applies directly inside `@page`. A positive length extends the page background past all four trim lines. The body background stays inside the page margins. Bleed leaves the printable area, line breaks and page breaks unchanged.
+
+```html
+<style>
+  @page {
+    size: A4;
+    margin: 10mm;
+    bleed: 3mm;
+    background: navy;
+  }
+  body { background: white }
+</style>
+<p>Order 17</p>
+```
+
+The PDF sheet measures 216 by 303 mm. After a printer cuts 3 mm from each edge, the page measures 210 by 297 mm. The navy margin reaches the edge even if the cut falls slightly outside the trim line.
+
+A negative length clips the whole page, including margin labels, inside the trim lines. It leaves the sheet size unchanged. The clipped area must have positive width and height. Each dimension of the full sheet must fit within 14,400 PDF points (200 inches).
+
+Galley accepts fractional lengths and calculations such as `calc(1em / 2)`. It rejects percentages and viewport units. Omitting `bleed` keeps the value from [`Paper`](/reference/php/#paper). The keywords `auto`, `initial`, `unset` and `inherit` give zero bleed.
 
 ### Page rotation
 
