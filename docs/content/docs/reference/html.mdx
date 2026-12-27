@@ -2494,7 +2494,8 @@ The remaining features accept a colon and one value. Galley rejects range compar
 | [`scripting`](#fallback-content) | `none` | `initial-only`, `enabled` |
 | `pointer`, `any-pointer` | `none` | `coarse`, `fine` |
 | `hover`, `any-hover` | `none` | `hover` |
-| `color-gamut` | `srgb` | `p3`, `rec2020` |
+| `color-gamut`, `video-color-gamut` | `srgb` | `p3`, `rec2020` |
+| `dynamic-range`, `video-dynamic-range` | `standard` | `high` |
 | `prefers-color-scheme` | `light` | `dark` |
 | `prefers-contrast` | `no-preference` | `less`, `more`, `custom` |
 | `prefers-reduced-motion`, `prefers-reduced-transparency`, `prefers-reduced-data` | `no-preference` | `reduce` |
@@ -2502,6 +2503,8 @@ The remaining features accept a colon and one value. Galley rejects range compar
 | `inverted-colors` | `none` | `inverted` |
 | `grid` | `0` | `1` |
 | `scan` | Neither value | `progressive`, `interlace` |
+
+Galley evaluates [dynamic range](https://www.w3.org/TR/mediaqueries-5/#dynamic-range) and color gamut against the PDF output. Each sRGB channel has eight bits. A document can use [Display P3](#display-p3-coordinates) colors and still match `(color-gamut: srgb)` and `(dynamic-range: standard)`. Galley converts the colors to sRGB before printing. It has no separate video output, so the [video queries](https://www.w3.org/TR/mediaqueries-5/#video-dynamic-range) give the same results. All four queries match when written without a value.
 
 For `grid`, a literal must be 0 or 1. Galley rounds a calculated value to an integer and limits it to the range from 0 to 1. For example, `(grid: calc(-2))` matches and `(grid: calc(2))` does not.
 

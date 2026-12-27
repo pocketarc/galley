@@ -74,15 +74,18 @@ final class MediaFeatureTest extends TestCase
         }
     }
 
-    #[TestWith(['prefers-color-scheme', 10, 'light'])]
-    #[TestWith(['prefers-contrast', 15, 'no-preference'])]
-    #[TestWith(['prefers-reduced-motion', 9, 'no-preference'])]
-    #[TestWith(['prefers-reduced-transparency', 9, 'no-preference'])]
-    #[TestWith(['prefers-reduced-data', 9, 'no-preference'])]
-    #[TestWith(['forced-colors', 9, 'none'])]
-    #[TestWith(['inverted-colors', 8, 'none'])]
-    #[TestWith(['scripting', 7, 'none'])]
-    public function testUpstreamPreferenceQuerySyntax(string $feature, int $count, string $value): void
+    #[TestWith(['prefers-color-scheme', 10, ['(prefers-color-scheme: light)', '(prefers-color-scheme)']])]
+    #[TestWith(['prefers-contrast', 15, ['(prefers-contrast: no-preference)']])]
+    #[TestWith(['prefers-reduced-motion', 9, ['(prefers-reduced-motion: no-preference)']])]
+    #[TestWith(['prefers-reduced-transparency', 9, ['(prefers-reduced-transparency: no-preference)']])]
+    #[TestWith(['prefers-reduced-data', 9, ['(prefers-reduced-data: no-preference)']])]
+    #[TestWith(['forced-colors', 9, ['(forced-colors: none)']])]
+    #[TestWith(['inverted-colors', 8, ['(inverted-colors: none)']])]
+    #[TestWith(['scripting', 7, ['(scripting: none)']])]
+    #[TestWith(['dynamic-range', 12, [
+        '(dynamic-range)', '(dynamic-range: standard)', '(video-dynamic-range)', '(video-dynamic-range: standard)',
+    ]])]
+    public function testUpstreamDiscreteQueries(string $feature, int $count, array $matching): void
     {
         $html = file_get_contents(dirname(self::WPT).'/'.$feature.'.html');
         self::assertIsString($html);
@@ -98,8 +101,7 @@ final class MediaFeatureTest extends TestCase
                 }
                 continue;
             }
-            $matches = $query === "($feature: $value)" || ($query === "($feature)" && $value === 'light');
-            $this->assertOutputMatches($query, $matches);
+            $this->assertOutputMatches($query, in_array($query, $matching, true));
         }
     }
 
@@ -163,6 +165,11 @@ final class MediaFeatureTest extends TestCase
     #[TestWith(['(grid:-00) and (grid: +0)', true])]
     #[TestWith(['(color-gamut) and (COLOR-GAMUT: sRGB)', true])]
     #[TestWith(['(color-gamut: p3) or (color-gamut: rec2020)', false])]
+    #[TestWith(['(video-color-gamut) and (VIDEO-COLOR-GAMUT: sRGB)', true])]
+    #[TestWith(['(video-color-gamut: p3) or (video-color-gamut: rec2020)', false])]
+    #[TestWith(['print and (DYNAMIC-RANGE: Standard) and (not (video-dynamic-range: high))', true])]
+    #[TestWith(['(video-dynamic-range: high) or (dynamic-range: high)', false])]
+    #[TestWith(['(dynamic-range) and (video-dynamic-range) and (color-gamut: srgb)', true])]
     #[TestWith(['(color) and (color:8) and (min-color:08) and (max-color:+8)', true])]
     #[TestWith(['(color:calc(.8e1)) and (grid:calc(4e-1))', true])]
     #[TestWith(['(color-index) or (monochrome) or (max-color: 7)', false])]
@@ -395,6 +402,13 @@ final class MediaFeatureTest extends TestCase
     #[TestWith(['resolution: calc(6x / 2dpi)'])]
     #[TestWith(['infinite < resolution < 100'])]
     #[TestWith(['color-gamut: rgb'])]
+    #[TestWith(['video-color-gamut: rgb'])]
+    #[TestWith(['video-color-gamut: display-p3'])]
+    #[TestWith(['dynamic-range: hdr'])]
+    #[TestWith(['min-dynamic-range: high'])]
+    #[TestWith(['max-video-color-gamut: p3'])]
+    #[TestWith(['video-dynamic-range = standard'])]
+    #[TestWith(['standard < dynamic-range'])]
     #[TestWith(['grid: 1.0'])]
     #[TestWith(['grid = 0'])]
     #[TestWith(['scan: none'])]

@@ -88,7 +88,10 @@ final readonly class MediaFeature
             'scripting' => ['none', ['none', 'initial-only', 'enabled']],
             'pointer', 'any-pointer' => ['none', ['none', 'coarse', 'fine']],
             'hover', 'any-hover' => ['none', ['none', 'hover']],
-            'color-gamut' => ['srgb', ['srgb', 'p3', 'rec2020']],
+            // Media Queries Level 5 requires video and graphics to use the same values when the renderer has
+            // no separate video plane.
+            'color-gamut', 'video-color-gamut' => ['srgb', ['srgb', 'p3', 'rec2020']],
+            'dynamic-range', 'video-dynamic-range' => ['standard', ['standard', 'high']],
             'prefers-color-scheme' => ['light', ['light', 'dark']],
             'prefers-contrast' => ['no-preference', ['no-preference', 'less', 'more', 'custom']],
             'prefers-reduced-motion', 'prefers-reduced-transparency', 'prefers-reduced-data'
