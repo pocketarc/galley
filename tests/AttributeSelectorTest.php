@@ -22,10 +22,10 @@ final class AttributeSelectorTest extends TestCase
         self::assertIsString($html);
         preg_match_all('/test_valid_selector\((["\'])(.*?)\1/', $html, $matches);
         $document = HTMLDocument::createFromString('<!doctype html><h1 id=a att=val title=hello></h1>'
-            .'<p id=b att="one val" hreflang=FR title="say hello!"></p>'
-            .'<p id=c att=val-ue hreflang=en-GB href="guide.html"></p>'
+            .'<a id=b att="one val" hreflang=FR></a>'
+            .'<a id=c att=val-ue hreflang=en-GB href="guide.html"></a>'
             .'<span id=d att=invalid class=example></span><span id=e att class="example other"></span>'
-            .'<div id=f type="image/png"></div>');
+            .'<div id=f type="image/png"></div><p id=g title="say hello!"></p>');
         $all = ['a', 'b', 'c', 'd', 'e'];
         $expected = [
             '[att]' => $all,
@@ -41,13 +41,13 @@ final class AttributeSelectorTest extends TestCase
             '[att*=val]' => ['a', 'b', 'c', 'd'],
             'object[type^="image/"]' => ['f'],
             'a[href$=".html"]' => ['c'],
-            'p[title*="hello"]' => ['b'],
+            'p[title*="hello"]' => ['g'],
             '[*|att]' => $all,
             '[|att]' => $all,
         ];
         self::assertSame(array_keys($expected), $matches[2]);
         foreach ($matches[2] as $input) {
-            $selector = strtr($input, ['a[' => 'p[', 'object[' => 'div[']);
+            $selector = str_replace('object[', 'div[', $input);
             self::assertSame($expected[$input], self::ids($document, $selector), $input);
         }
     }

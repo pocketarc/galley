@@ -10,6 +10,8 @@ sources:
   - proof/Rasterizer.php
   - proof/fixtures/abbreviation-print.html
   - proof/fixtures/abbreviation-ref.html
+  - proof/fixtures/anchors-print.html
+  - proof/fixtures/anchors-ref.html
   - proof/fixtures/absolute-lengths-print.html
   - proof/fixtures/absolute-lengths-ref.html
   - proof/fixtures/length-exponents-print.html
@@ -771,6 +773,8 @@ sources:
   - proof/wpt/css/selectors/has-specificity.html
   - proof/wpt/css/selectors/heading.html
   - proof/wpt/css/selectors/heading-prefixed.html
+  - proof/wpt/css/selectors/invalidation/any-link-attribute-removal.html
+  - proof/wpt/css/selectors/invalidation/any-link-pseudo.html
   - proof/wpt/css/selectors/is-specificity.html
   - proof/wpt/css/selectors/not-specificity.html
   - proof/wpt/css/selectors/nth-child-of-compound-selector.html
@@ -830,6 +834,7 @@ sources:
   - proof/wpt/html/editing/the-hidden-attribute/hidden-1e.html
   - proof/wpt/html/editing/the-hidden-attribute/hidden-1f.html
   - proof/wpt/html/editing/the-hidden-attribute/hidden-1g.html
+  - proof/wpt/html/semantics/selectors/pseudo-classes/link.html
   - proof/wpt/html/semantics/text-level-semantics/the-wbr-element/wbr-element-ref.html
   - proof/wpt/html/semantics/text-level-semantics/the-wbr-element/wbr-element.html
   - proof/wpt/html/rendering/non-replaced-elements/flow-content-0/search-styles.html
@@ -937,6 +942,7 @@ sources:
   - src/PdfOutline.php
   - src/PdfWriter.php
   - tests/AbbreviationTest.php
+  - tests/AnchorTest.php
   - tests/AbsoluteLengthTest.php
   - tests/AnPlusBTest.php
   - tests/AttributeSelectorTest.php
@@ -2063,13 +2069,21 @@ The `Ink` paragraph sits inside another `div`. It keeps black text and starts 12
 
 The reference uses explicit paragraph styles and forces a break before the total. `CombinatorTest.php` also checks each line's text, color and left edge. It checks which elements match all 11 examples from four [WPT selector files](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/parsing), substituting supported element names where needed. In `div p *[href]`, only the link inside the paragraph matches.
 
+## Why Index has an underline and Notes does not
+
+In `anchors-print.html`, both labels use [anchors](/reference/html/#anchors). Index has an empty `href`, so it prints in blue with an underline. Notes has no `href`. It keeps the paragraph's color and has no underline.
+
+A rule for `:any-link` turns Terms green and removes its underline. Another rule adds ` (/guide)` to Guide with `attr(href)`. The reference uses styled spans and spells out the destination. A rule for `:visited` would turn Guide and Index red if Galley treated either destination as visited.
+
+`AnchorTest.php` checks the matching element IDs in the WPT [link test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/html/semantics/selectors/pseudo-classes/link.html). It also adds and removes `href` in the DOMs from two [selector invalidation tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/invalidation) and checks which elements match before and after each change. It runs no JavaScript. The DOM tests include `<area>`, which Galley does not accept as printable HTML.
+
 ## Why only one order has an indented line
 
 Both orders in `attribute-selectors-print.html` have an item code containing the letters `ink`. The [attribute selector](/reference/html/#attribute-selectors) `[data-items~=ink]` looks for a whole word. It indents `Books and ink` by 12 pixels because the attribute reads `books ink`. The second order uses `inkpads`, so its item stays at the left margin.
 
 All four lines would fit on one sheet. The second order starts on a new sheet because its number begins with `B-`. The reference forces that break directly and sets the paragraph styles by hand. If the renderer used a substring match for `~=`, the second sheet would show the extra indentation.
 
-`AttributeSelectorTest.php` checks the text, color and left edge of each line on both sheets. Separately, it reads all 16 selectors from [`parse-attribute.html`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/parsing/parse-attribute.html) and compares the matching element IDs with explicit lists. The test substitutes supported element names where needed and runs against a DOM tree so it can also check attributes outside Galley's HTML subset.
+`AttributeSelectorTest.php` checks the text, color and left edge of each line on both sheets. Separately, it reads all 16 selectors from [`parse-attribute.html`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/parsing/parse-attribute.html) and compares the matching element IDs with explicit lists. The test replaces `object` with `div` and runs against a DOM tree so it can also check attributes outside Galley's HTML subset.
 
 ## Why the draft keeps its indentation
 
@@ -2079,7 +2093,7 @@ Both lines start 12 pixels inside the left margin. The indentation rule uses `p:
 
 All four lines fit on one sheet. The selector `p:is(.draft + .shipped, #refund)` starts a new sheet at `Paper sent` because the shipped order immediately follows the draft. The reference puts the break and the expected styles directly on the paragraphs. `LogicalSelectorTest.php` checks each sheet's text, colors and line positions, then removes the break and checks that the report fits on one sheet.
 
-Separately, `LogicalSelectorWptTest.php` reads 38 selectors from the [WPT parsing tests for `:is()`, `:where()` and `:not()`](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/parsing). It substitutes supported tag names in some selectors, checks matching element IDs for 19 cases and expects Galley to reject the other 19.
+Separately, `LogicalSelectorWptTest.php` reads 38 selectors from the [WPT parsing tests for `:is()`, `:where()` and `:not()`](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/parsing). It substitutes supported tag names in some selectors, checks matching element IDs for 20 cases and expects Galley to reject the other 18.
 
 Two more WPT files test which declaration wins. For [`:is()`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/is-specificity.html), PHPUnit checks all three results in the original file. The target is 30 pixels wide and 20 pixels high, with a font size of 10 pixels. For [`:not()`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/not-specificity.html), it substitutes `article` for `li` and uses green and red text in place of custom properties to check eight pairs of competing rules. Both tests run outside Proof.
 
@@ -2089,7 +2103,7 @@ In `relational-selectors-print.html`, the refund paragraph belongs to the second
 
 A hidden draft in the first section gives `Books` 12 pixels of left padding. If Galley removed hidden elements before matching selectors, the two sheets would still have the expected text and colors, but `Books` would move to the margin. The reference sets that line's margin directly. `RelationalSelectorTest.php` checks the text, color and position of every line and verifies that the report fits on one sheet without the break.
 
-`LogicalSelectorWptTest.php` checks 15 lists of matching elements in [the basic WPT cases](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/has-basic.html) and 35 more in [the relative selector cases](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/has-relative-argument.html). It also reads [29 parsing examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/parsing/parse-has.html), using `p` in place of `a` in one selector. It expects Galley to reject the six invalid examples and three valid ones that use `:hover` or namespace syntax.
+`LogicalSelectorWptTest.php` checks 15 lists of matching elements in [the basic WPT cases](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/has-basic.html) and 35 more in [the relative selector cases](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/has-relative-argument.html). It also reads [29 parsing examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/parsing/parse-has.html) without changing the selectors. It expects Galley to reject the six invalid examples and three valid ones that use `:hover` or namespace syntax.
 
 For [eight pairs of competing rules](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/has-specificity.html), the test replaces `li` with `article` after the paragraph in an in-memory copy. Green and red text stand in for the custom properties so the test can check the winning declaration.
 
@@ -2307,7 +2321,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 299 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 300 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

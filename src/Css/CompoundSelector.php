@@ -16,14 +16,14 @@ final readonly class CompoundSelector
         private array $positions = [],
         private array $attributes = [],
         private array $conditions = [],
-        private ?array $headingTags = null,
+        private ?array $allowedTags = null,
         private bool $empty = false,
     ) {}
 
     public function query(): ?string
     {
         if ($this->requiredPrefixes !== [0] || $this->positions !== [] || $this->attributes !== [] || $this->conditions !== []
-            || $this->headingTags !== null || $this->empty) {
+            || $this->allowedTags !== null || $this->empty) {
             return null;
         }
 
@@ -40,8 +40,8 @@ final readonly class CompoundSelector
         if ($this->tag !== '' && $this->tag !== $element->localName) {
             return false;
         }
-        if ($this->headingTags !== null
-            && ($element->namespaceURI !== 'http://www.w3.org/1999/xhtml' || !isset($this->headingTags[$element->localName]))) {
+        if ($this->allowedTags !== null
+            && ($element->namespaceURI !== 'http://www.w3.org/1999/xhtml' || !isset($this->allowedTags[$element->localName]))) {
             return false;
         }
         if ($this->empty && !self::isEmpty($element)) {

@@ -98,6 +98,7 @@ sources:
   - src/PdfPageLabels.php
   - src/PdfWriter.php
   - tests/AbbreviationTest.php
+  - tests/AnchorTest.php
   - tests/AbsoluteLengthTest.php
   - tests/AnPlusBTest.php
   - tests/AttributeSelectorTest.php
@@ -573,9 +574,27 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 | `<meta>` | `charset`, `name`, `content` | Sets [document properties](/reference/html/#document-metadata) in the head. A stylesheet can use `attr(content)` in [page margins](#document-metadata-in-page-margins). The input encoding remains UTF-8. |
 | `<link>` | `rel`, `href` | Accepts `author`, `help`, `match` or `mismatch` as `rel`. Proof uses the last two. The renderer follows no links. |
 | [Content blocks](/reference/html/#content-blocks) | [`lang`](/reference/html/#block-languages), `style` and, on `<blockquote>`, `cite` | Start and end a block. Each block can set its own [font family](/reference/html/#block-fonts). An empty block can reserve space without adding a line. |
-| [Inline text elements](/reference/html/#inline-fonts) | [`lang`](/reference/html/#inline-languages), `style` and [element-specific attributes](/reference/html/#dates-values-and-edits) | Continue the surrounding text without inserting a space. Accept the same properties as `<br>`, plus [`word-break`](#breaks-within-words), [`hyphens`](#conditional-hyphens), [`hyphenate-character`](#hyphen-strings), [`overflow-wrap`](#long-words), `font`, its [five properties](/reference/html/#inline-fonts), [`vertical-align`](/reference/html/#inline-vertical-alignment), [background colors](/reference/html/#inline-backgrounds) and [`string-set`](#inline-values-in-page-margins). |
+| [Inline text elements](/reference/html/#inline-fonts) | [`lang`](/reference/html/#inline-languages), `style` and attributes for [anchors](#anchors), [dates, values and edits](#dates-values-and-edits) | Continue the surrounding text without inserting a space. Accept the same properties as `<br>`, plus [`word-break`](#breaks-within-words), [`hyphens`](#conditional-hyphens), [`hyphenate-character`](#hyphen-strings), [`overflow-wrap`](#long-words), `font`, its [five properties](/reference/html/#inline-fonts), [`vertical-align`](/reference/html/#inline-vertical-alignment), [background colors](/reference/html/#inline-backgrounds) and [`string-set`](#inline-values-in-page-margins). |
 | `<br>` | `style` | Ends the current line. Accepts [`color`](/reference/html/#color), [element counters](#element-counters), [`quotes`](#inline-quotations), [`display`](/reference/html/#display), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`text-transform`](/reference/html/#letter-case), [text decorations](/reference/html/#text-decorations) and the [white space properties](/reference/html/#white-space). |
 | `<wbr>` | `style` | Marks an [optional line break](/reference/html/#optional-line-breaks). Accepts the same properties as `<br>`. |
+
+### Anchors
+
+An `<a>` with an `href` attribute prints in blue with a solid underline. Without `href`, the anchor takes its formatting from the surrounding text. An empty `href=""` still counts as a link.
+
+Use `:link` or `:any-link` to select anchors with `href`. Both match the same anchors in print. Galley has no browsing history, so `:visited` matches nothing. The metadata element `<link>` matches none of these selectors.
+
+```html
+<style>
+  a:link { color: inherit; text-decoration: none }
+  a:link::after { content: " (" attr(href) ")" }
+</style>
+<p><a href="/guide">Guide</a> and <a>Notes</a></p>
+```
+
+This prints `Guide (/guide) and Notes` in the paragraph's color without an underline. [Generated text](#generated-text) uses the attribute value as written after HTML character references are decoded. A relative path stays relative.
+
+Anchors also accept `target`, `download`, `ping`, `rel`, `hreflang`, `type` and `referrerpolicy`. You can match them with [attribute selectors](#attribute-selectors). Galley sends no requests and adds no clickable links to the PDF.
 
 ### Abbreviations
 
@@ -647,7 +666,7 @@ Galley supports `<p>`, `<div>`, [`<pre>`](/reference/html/#preformatted-text), [
 
 CSS selectors use the HTML element names. For example, `article + article { break-before: page }` starts a new page between adjacent articles. The selector `section:nth-of-type(2)` matches the second `<section>` under each parent, even if an `<aside>` comes between the two sections.
 
-Each `<header>` and `<footer>` prints once in document order. Use [margin boxes](/reference/html/#margin-boxes) to repeat a label on every page. A `<nav>` or `<search>` can contain plain text. Galley rejects links (`<a>`) and forms (`<form>`), even inside these blocks.
+Each `<header>` and `<footer>` prints once in document order. Use [margin boxes](/reference/html/#margin-boxes) to repeat a label on every page. A `<nav>` or `<search>` can contain plain text and [anchors](#anchors). Galley rejects forms (`<form>`), even inside these blocks.
 
 ### Preformatted text
 
@@ -1035,6 +1054,8 @@ You can omit `type` on `<style>`. Galley also accepts an empty value or `text/cs
 ```
 
 Selectors can combine a type with classes, IDs and attribute selectors, as in `p.note#total[data-status]`. The type is optional. You can use the name of any [supported element](/reference/html/#elements-and-attributes) as a type selector. Class and ID names start with an ASCII letter or underscore and can also contain digits and hyphens after the first character.
+
+Use [`:link` or `:any-link`](#anchors) to select anchors that have a destination.
 
 You can select content based on document metadata. For example, `html:has(> head > meta[name="author"]) body { color: green }` makes the body text green when the head contains an author entry. The [PDF document properties](/reference/html/#document-metadata) keep the author's name.
 
@@ -1668,6 +1689,7 @@ Inline text elements accept the [`font` shorthand](/reference/html/#font-shortha
 | `<strong>`, `<b>` | `font-weight: bolder` |
 | `<em>`, `<i>`, `<cite>`, `<dfn>`, `<var>` | `font-style: italic` |
 | `<code>`, `<kbd>`, `<samp>` | `font-family: monospace` |
+| [`<a>`](#anchors) | Blue with a solid underline when `href` is present. Otherwise no default formatting. |
 | `<abbr>` | [`text-decoration: underline dotted`](/reference/html/#text-decorations) with a `title` attribute, otherwise none |
 | `<u>`, `<ins>` | [`text-decoration-line: underline`](/reference/html/#text-decorations) |
 | `<s>`, `<del>` | [`text-decoration-line: line-through`](/reference/html/#text-decorations) |

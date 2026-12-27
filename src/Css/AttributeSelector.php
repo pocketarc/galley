@@ -38,6 +38,11 @@ final readonly class AttributeSelector
         private bool $insensitive,
     ) {}
 
+    public static function presence(string $name): self
+    {
+        return new self($name, null, '', false);
+    }
+
     public static function read(string $selector, int &$offset, array $strings): self
     {
         if (!preg_match(self::PATTERN, $selector, $parts, PREG_UNMATCHED_AS_NULL, $offset)) {
@@ -46,7 +51,7 @@ final readonly class AttributeSelector
         $offset += strlen($parts[0]);
         $name = strtolower($parts['name']);
         if ($parts['operator'] === null) {
-            return new self($name, null, '', false);
+            return self::presence($name);
         }
 
         $operator = str_replace("\v", '', $parts['operator']);

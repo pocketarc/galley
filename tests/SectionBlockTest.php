@@ -159,7 +159,7 @@ final class SectionBlockTest extends TestCase
     #[TestWith(['<aside align="right">Text</aside>'])]
     #[TestWith(['<footer/>'])]
     #[TestWith(['<main><h7>Heading</h7></main>'])]
-    #[TestWith(['<nav hidden><a href="home">Home</a></nav>'])]
+    #[TestWith(['<nav hidden><a href="home" onclick="">Home</a></nav>'])]
     #[TestWith(['<style>@media screen {sectional {color:navy}}</style>'])]
     #[TestWith(['<style>head {display:block}</style>'])]
     #[TestWith(['<figure cite="book">Text</figure>'])]
