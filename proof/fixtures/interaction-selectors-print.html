@@ -1,0 +1,12 @@
+<!doctype html>
+<link rel="match" href="interaction-selectors-ref.html">
+<style>
+  @page { size: 304px 180px; margin: 20px; }
+  body { font: 20px/25px Courier; }
+  a:link:not(:hover, :active) { color: green; text-decoration: none; }
+  a:local-link::after { content: " / " target-text(attr(href)); }
+  nav:focus-within, a:is(:hover, :focus, :focus-visible, :active), h2:target { color: red !important; }
+  nav:has(:focus) { padding-left: 12px; }
+</style>
+<nav><a href="#fees">Order</a> <a href="/gate">Gate</a></nav>
+<h2 id="fees">Fees</h2>
