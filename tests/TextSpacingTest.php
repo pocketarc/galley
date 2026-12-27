@@ -416,6 +416,76 @@ final class TextSpacingTest extends TestCase
         self::assertStringContainsString('1.500000 Tw 19.687500 Tc /F1 7.50 Tf', $pdf);
     }
 
+    public function testSpacingAndDecorationsAtTwoFontSizes(): void
+    {
+        $path = __DIR__.'/../proof/fixtures/text-comparisons-';
+        $html = file_get_contents($path.'print.html');
+        $reference = file_get_contents($path.'ref.html');
+        self::assertIsString($html);
+        self::assertIsString($reference);
+        [$first, $tab, $second, $nextTab] = $this->lines($html);
+        self::assertSame([40, 32], [$first->leftPx, $second->leftPx]);
+        self::assertEquals([6, 5], [$first->wordSpacingPx, $second->wordSpacingPx]);
+        self::assertEquals([2, 1], [$first->letterSpacingPx, $second->letterSpacingPx]);
+        self::assertSame([[4 => 6], [4 => 4]], [$first->riseChanges, $second->riseChanges]);
+        self::assertEquals([[1 => 16], [1 => 12]], [$tab->tabAdjustments, $nextTab->tabAdjustments]);
+        foreach ([[$first, 2, 4], [$second, 1, 2]] as [$line, $thickness, $offset]) {
+            [$mark] = $line->decorations()['underline'];
+            self::assertSame($thickness, $mark->heightPx);
+            self::assertSame($line->baselinePx + $offset, $mark->topPx);
+        }
+        self::assertSame(Pdf::html($reference)->output(), Pdf::html($html)->output());
+    }
+
+    public function testInheritedComparisonsUseTheDeclaringFontAndTheChildPercentageBasis(): void
+    {
+        $html = '<style>section {font:20px Courier;word-spacing:min(.2em, 30%);letter-spacing:max(.1em, 20%)}'
+            .'p {font-size:10px}</style><section>A B<p>A B</p></section>';
+        $lines = $this->lines($html);
+        self::assertEquals([4, 3], array_column($lines, 'wordSpacingPx'));
+        self::assertEquals([4, 2], array_column($lines, 'letterSpacingPx'));
+    }
+
+    #[TestWith(['minmax', 50])]
+    #[TestWith(['clamp', 18])]
+    public function testUpstreamLetterSpacingComparisons(string $kind, int $count): void
+    {
+        $source = file_get_contents(__DIR__.'/../proof/wpt/css/css-values/'.$kind.'-length-computed.html');
+        self::assertIsString($source);
+        preg_match_all("/^test_length_equals\\('([^']+)', '([^']+)'(.*)/m", $source, $cases, PREG_SET_ORDER);
+        $matched = 0;
+        foreach ($cases as [, $value, $expected, $detail]) {
+            if (str_starts_with($value, 'calc(') || str_contains($value, '/ 1rem') || preg_match('/1(cm|mm|Q|pt|ex)\b/', $value)) {
+                continue;
+            }
+            $size = str_starts_with($expected, '-') ? '60px' : (str_contains($detail, 'fontSize=10px') ? '10px' : '20px');
+            $doc = static fn (string $gap) => '<style>@page {size:400px 200px;margin:0}'
+                .'p {font:'.$size.' Courier;letter-spacing:'.$gap.'}</style><p>AB</p>';
+            self::assertSame(Pdf::html($doc($expected))->output(), Pdf::html($doc($value))->output(), $value);
+            ++$matched;
+        }
+        self::assertSame($count, $matched);
+    }
+
+    #[TestWith(['p {word-spacing:min(1, 1px)}'])]
+    #[TestWith(['p {letter-spacing:max(1px, 0)}'])]
+    #[TestWith(['p {text-indent:clamp(1%, 2%, 3%)each-line}'])]
+    #[TestWith(['p {text-indent:clamp(1em, 5%)}'])]
+    #[TestWith(['span {vertical-align:min(super, 1px)}'])]
+    #[TestWith(['pre {tab-size:min(0%, 1ch)}'])]
+    #[TestWith(['pre {tab-size:max(1, 2em)}'])]
+    #[TestWith(['p {text-decoration:underline min(2px, max(1px, 5%)) 3px}'])]
+    #[TestWith(['p {text-decoration-thickness:max(10%, 1px/**/+ 1px)}'])]
+    #[TestWith(['p {text-underline-offset:clamp(1px, none, 4px)}'])]
+    #[TestWith(['@page {letter-spacing:min(1vw, 1em)}'])]
+    #[TestWith(['@page {@top-left {text-indent:max(1vh, 3px)}}'])]
+    #[TestWith(['@page {@top-left {text-decoration:underline min(1vw, 3px)}}'])]
+    public function testInvalidTextComparisons(string $rule): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>'.$rule.'</style><p>A <span>B</span></p><pre>C</pre>');
+    }
+
     public function testCalculatedSpacingUsesTheDeclaringFontAndTheCurrentSize(): void
     {
         $html = '<style>section {font-size:20px;word-spacing:calc(1ch - 10%);letter-spacing:calc(.5em - 20%)}'

@@ -1,0 +1,36 @@
+<!doctype html>
+<style>
+  html { font: 20px/30px Courier }
+  @page {
+    size: 240px 180px;
+    margin: 36px 20px 20px;
+    @top-left {
+      content: "Paper box";
+      width: 200px;
+      text-indent: 20px;
+      letter-spacing: 2px;
+      word-spacing: 6px;
+    }
+  }
+  section + section { font: 10px/20px Courier; width: 100px }
+  p {
+    text-indent: 20px;
+    letter-spacing: 2px;
+    word-spacing: 6px;
+    text-decoration: underline 2px navy;
+    text-underline-offset: 4px;
+  }
+  span { vertical-align: 6px }
+  pre { tab-size: 40px }
+  section + section p {
+    text-indent: 12px;
+    letter-spacing: 1px;
+    word-spacing: 5px;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
+  }
+  section + section span { vertical-align: 4px }
+  section + section pre { tab-size: 24px }
+</style>
+<section><p>Box <span>1</span></p><pre>A&#9;B</pre></section>
+<section><p>Box <span>2</span></p><pre>A&#9;B</pre></section>

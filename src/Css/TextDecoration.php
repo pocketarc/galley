@@ -36,8 +36,8 @@ final readonly class TextDecoration
             return $shorthand ? $values : [$name => $values[$name]];
         }
 
-        $parts = preg_split('/\([^()]*+\)(*SKIP)(*F)|\s+|(?=#)|(?<=\))/', $value, 8, PREG_SPLIT_NO_EMPTY);
-        if (!$parts || count($parts) > 7) {
+        $parts = Tokenizer::components($value, 7, paint: true);
+        if (!$parts) {
             return [];
         }
         $properties = [];
@@ -79,7 +79,7 @@ final readonly class TextDecoration
             return ['text-decoration-color', $color];
         }
 
-        return ['text-decoration-thickness', LengthSum::parse($part, $viewport)];
+        return ['text-decoration-thickness', LengthComparison::parse($part, $viewport)];
     }
 
     public static function forElement(

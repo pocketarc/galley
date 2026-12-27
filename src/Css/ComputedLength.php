@@ -8,5 +8,5 @@ interface ComputedLength
 {
     public function keys(): iterable;
 
-    public function pixels(int $basis): int;
+    public function pixels(?int $basis, int $denominator = 1): int;
 }

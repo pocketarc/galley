@@ -18,6 +18,15 @@ final readonly class LengthComparison implements LengthCalculation
         $this->hasPercentage = array_any($arguments, static fn (LengthCalculation $arg) => $arg->hasPercentage);
     }
 
+    public static function lengthOrNumber(string $value, bool $viewport, bool $percentage): LengthCalculation|Length|null
+    {
+        if (preg_match('/\Acalc\(([^a-z%()]++)\)\z/', $value, $match)) {
+            return LengthSum::number($match[1]);
+        }
+
+        return self::parse($value, $viewport, $percentage);
+    }
+
     public static function parse(string $value, bool $viewport, bool $percentage = true): ?LengthCalculation
     {
         if (!$percentage && str_contains($value, '%')) {

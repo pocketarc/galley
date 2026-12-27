@@ -244,6 +244,16 @@ final class TextIndentTest extends TestCase
         self::assertSame([32, 22], array_column($this->lines($html), 'leftPx'));
     }
 
+    public function testEachPageUsesItsOwnColumnWidthForTheIndent(): void
+    {
+        $html = '<style>@page {size:104px 100px;margin:0} @page :first {size:224px 25px}'
+            .'html {font-size:20px} p {margin-left:24px;text-indent:clamp(-6px, 20% - 20px, 12px) each-line}</style>'
+            .'<p>Order<br>ABCDEFG</p>';
+        $lines = $this->lines($html);
+        self::assertSame(['Order', 'ABCDEFG'], array_column($lines, 'text'));
+        self::assertSame([36, 20], array_column($lines, 'leftPx'));
+    }
+
     public function testCalculatedIndentsCanChangeSign(): void
     {
         $html = '<style>@page {size:104px 100px;margin:0} @page :first {size:224px 25px}'

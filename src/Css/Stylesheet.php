@@ -54,7 +54,7 @@ final class Stylesheet
     public private(set) bool $needsViewportCheck = false;
     private readonly ComputedFont $rootFont;
     private readonly TextTransform $rootTransform;
-    private readonly LengthSum|string $rootUnderlineOffset;
+    private readonly LengthCalculation|string $rootUnderlineOffset;
     private array $pendingRules = [];
     private array $counterStyles = [];
     private array $inactiveStyles = [];
@@ -461,8 +461,8 @@ final class Stylesheet
                 'text-align' => $boxAlignment,
                 'word-spacing' => $boxAlignment->wordSpacing?->pixels($this->rootFont, $boxFont->sizePx, $viewport) ?? 0,
                 'letter-spacing' => $boxAlignment->letterSpacing?->pixels($this->rootFont, $boxFont->sizePx, $viewport) ?? 0,
-                'text-indent' => $indent?->length->pixels(
-                    $boxAlignment->indentFont ?? $this->rootFont, $this->rootFont, null, $viewport,
+                'text-indent' => $indent?->length->compute(
+                    $boxAlignment->indentFont ?? $this->rootFont, $this->rootFont, $viewport,
                 ) ?? 0,
                 'text-transform' => $rules[$prefix.'text-transform'][1] ?? $transform,
                 'vertical-align' => $rules[$prefix.'vertical-align'][1] ?? $vertical,
@@ -527,7 +527,7 @@ final class Stylesheet
         $style = ['color' => $color, 'text-decoration-line' => $lines];
         foreach (['text-decoration-color', 'text-decoration-style', 'text-decoration-thickness'] as $property) {
             $value = $rules[$prefix.$property][1] ?? null;
-            $style[$property] = $value instanceof LengthSum
+            $style[$property] = $value instanceof LengthCalculation
                 ? $value->compute($font, $this->rootFont, $viewport) : $value;
         }
         if (in_array('underline', $lines, true)) {
@@ -541,7 +541,7 @@ final class Stylesheet
                 $offset = $this->rootUnderlineOffset;
                 $source = $this->rootFont;
             }
-            $style['text-underline-offset'] = $offset instanceof LengthSum
+            $style['text-underline-offset'] = $offset instanceof LengthCalculation
                 ? $offset->compute($source, $this->rootFont, $viewport) : $offset;
         }
 
@@ -1130,11 +1130,11 @@ final class Stylesheet
                     $pixels = $value->pixels($font, $this->rootFont, null, $paper);
                     $value = str_starts_with($name, 'margin-') ? Length::nonnegativeMargin($pixels) : max(0, $pixels);
                 }
-            } elseif ($name === 'vertical-align' && $value instanceof LengthSum) {
+            } elseif ($name === 'vertical-align' && $value instanceof LengthCalculation) {
                 $value = $value->pixels($font, $this->rootFont, $font->lineHeightPx, $paper);
-            } elseif (($name === 'text-underline-offset' || $name === 'text-decoration-thickness') && $value instanceof LengthSum) {
+            } elseif (($name === 'text-underline-offset' || $name === 'text-decoration-thickness') && $value instanceof LengthCalculation) {
                 $value = $value->compute($font, $this->rootFont, $paper);
-            } elseif ($name === 'tab-size' && $value instanceof LengthSum) {
+            } elseif ($name === 'tab-size' && $value instanceof LengthCalculation) {
                 // A negative calculation is clamped to zero by CSS. A negative literal is invalid.
                 $value = max(0, $value->pixels($font, $this->rootFont, null, $paper));
             } elseif ($name === 'tab-size' && $value instanceof Length && $value->isNumber()) {
