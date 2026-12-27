@@ -23,6 +23,7 @@ final readonly class TextRun
         public ?WrapContext $wrapping = null,
         public SpaceMode $spaces = SpaceMode::Collapse,
         public Length|int|null $tabSize = null,
+        public bool $leader = false,
     ) {}
 
     public function hyphen(): string

@@ -99,8 +99,8 @@ final readonly class TextLine
                 if ($this->text[$i] === ' ') {
                     $adjustment += $wordDelta;
                     ++$spaces;
-                    $tabs += $this->tabAdjustments[$i] ?? 0;
                 }
+                $tabs += $this->tabAdjustments[$i] ?? 0;
             }
             $x = $this->leftPx + $advance / 1000 + $tabs + $adjustment
                 + $spaces * $this->wordSpacingPx + $at * $this->letterSpacingPx;

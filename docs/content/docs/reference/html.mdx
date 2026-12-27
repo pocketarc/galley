@@ -76,6 +76,7 @@ sources:
   - src/Layout/InlineBox.php
   - src/Layout/InlinePaint.php
   - src/Layout/InlineText.php
+  - src/Layout/Leader.php
   - src/Layout/LineBreaker.php
   - src/Layout/MarginDimension.php
   - src/Layout/MarginLayout.php
@@ -215,6 +216,7 @@ sources:
   - tests/GeneratedContentTest.php
   - tests/TargetCounterTest.php
   - tests/TargetInitialTest.php
+  - tests/LeaderTest.php
   - tests/TargetLabelTest.php
   - tests/TargetPageTest.php
   - tests/TargetTextTest.php
@@ -1256,6 +1258,43 @@ A block takes the number of the page where its first row starts. An inline eleme
 A longer number can wrap and move the destination. Galley recalculates the page numbers until they match the layout. If the numbers alternate or still differ after 16 passes, Galley throws an `InvalidArgumentException`. Leave more room for the number or put a forced page break before the destination.
 
 Only `target-counter()` accepts `page`. Neither cross-reference function accepts `pages`. Use `counter(pages)` for the total number of sheets in a margin box, a running title or a bookmark.
+
+#### Leaders in a table of contents
+
+Use [`leader()`](https://www.w3.org/TR/css-content-3/#leaders) at the start of the `content` value for an inline `::after`. Follow it with the page number or another label. Put each entry on its own line.
+
+```html
+<style>
+  @page { size: 280px 160px; margin: 20px }
+  @page :first { counter-set: page 8 }
+  body { font: 20px/25px Courier }
+  nav a::after { content: leader(dotted) target-counter(attr(href), page) }
+  h2 { break-before: page }
+</style>
+<nav><a href="#terms">Terms</a><br><a href="#fees">Late fees</a></nav>
+<h2 id="terms">Terms</h2>
+<h2 id="fees">Late fees</h2>
+```
+
+The content area fits 20 Courier characters. Each number ends at the right edge.
+
+```text
+Terms..............9
+Late fees.........10
+```
+
+| Value | Pattern |
+| --- | --- |
+| `leader(dotted)` | A period |
+| `leader(solid)` | An underscore |
+| `leader(space)` | A space |
+| `leader(".-")` | A period followed by a hyphen |
+
+A quoted pattern can contain [CSS string escapes](#css-strings). Galley drops line breaks, collapses runs of ordinary whitespace and repeats only complete copies. The pattern must have a positive width. The repeated text can contain up to 65,535 bytes.
+
+The text before the leader wraps first. When the last line has too little room for a complete pattern and the label, Galley moves them together to the next line if wrapping is allowed. The leader uses the width available on that sheet. An empty label, such as a missing page reference, leaves no dots.
+
+Use one leader between the entry and the label. All text from the leader to the next forced break must fit on one line. Preserved tabs in the label, leaders in markers and leaders on generated blocks are unsupported.
 
 ### Inline quotations
 

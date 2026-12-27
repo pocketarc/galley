@@ -14,7 +14,7 @@ final readonly class GeneratedText
     public bool $hasCounters;
     private bool $hasTargets;
 
-    private function __construct(private array $parts)
+    private function __construct(private array $parts, public ?string $leader = null)
     {
         $this->hasCounters = array_any($parts, static fn ($part) => $part instanceof CounterReference);
         $this->hasTargets = array_any($parts, static fn ($part) => $part instanceof TargetReference
@@ -54,7 +54,22 @@ final readonly class GeneratedText
     public static function parse(string $value, array $strings, array $styles = [], bool $pseudo = false): ?self
     {
         $offset = 0;
-        $text = self::read($value, $strings, $offset, $styles, false, $pseudo);
+        $leader = null;
+        if ($pseudo && preg_match('/\Aleader\(\s*(?:(dotted|solid|space)|\x1f(\d++)\x1f)\s*\)\s*/i', $value, $match)) {
+            $leader = match (strtolower($match[1])) {
+                'dotted' => '.',
+                'solid' => '_',
+                'space' => ' ',
+                default => $strings[$match[2]] ?? '',
+            };
+            $leader = self::normalize(str_replace(["\n", "\r", "\f"], '', $leader), true);
+            if ($leader === '') {
+                return null;
+            }
+            self::checkLength(strlen($leader));
+            $offset = strlen($match[0]);
+        }
+        $text = self::read($value, $strings, $offset, $styles, false, $pseudo, $leader);
 
         return $offset === strlen($value) ? $text : null;
     }
@@ -89,6 +104,7 @@ final readonly class GeneratedText
 
     private static function read(
         string $value, array $strings, int &$offset, array $styles, bool $named, bool $pseudo = false,
+        ?string $leader = null,
     ): ?self {
         $parts = [];
         // Counter capture depends on a flat fallback list and the last fallback index to skip unused values in nested attributes.
@@ -131,7 +147,7 @@ final readonly class GeneratedText
             $offset += strlen($token[0]);
         }
 
-        return $parts === [] || $fallbacks !== [] ? null : new self($parts);
+        return $parts === [] || $fallbacks !== [] ? null : new self($parts, $leader);
     }
 
     private static function source(string $argument): TextSource
@@ -155,7 +171,7 @@ final readonly class GeneratedText
             }
         }
 
-        return new self($parts);
+        return new self($parts, $this->leader);
     }
 
     public static function checkLength(int $bytes): void

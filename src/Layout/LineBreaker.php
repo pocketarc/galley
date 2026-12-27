@@ -169,14 +169,15 @@ final readonly class LineBreaker
         int $restIndent = 0,
         int $markerAdvance = 0,
         bool $breakAfterMarker = false,
+        ?array $leader = null,
     ): Generator {
         $limit = $this->limit($width);
         $first = $firstWidth === null ? $limit : $this->limit($firstWidth);
-        $lines = $markerAdvance === 0 && $this->widths === null && $this->fonts === [] && $breaks === [] && $wrapModes === []
-            && $spaceModes === [] && $this->wordSpacingPx === 0 && !$this->anywhere
+        $lines = $leader === null && $markerAdvance === 0 && $this->widths === null && $this->fonts === []
+            && $breaks === [] && $wrapModes === [] && $spaceModes === [] && $this->wordSpacingPx === 0 && !$this->anywhere
             ? $this->courierLines($text, intdiv($first, $this->minimumAdvance), intdiv($limit, $this->minimumAdvance))
             : $this->measuredLines($text, $first - $markerAdvance, $limit, $breaks, $wrapModes, $spaceModes,
-                $firstIndent * 1000 + $markerAdvance, $restIndent * 1000, $markerAdvance > 0 && $breakAfterMarker);
+                $firstIndent * 1000 + $markerAdvance, $restIndent * 1000, $markerAdvance > 0 && $breakAfterMarker, $leader);
         $offset = 0;
         foreach ($lines as $result) {
             [$line, $advance] = $result;
@@ -188,6 +189,10 @@ final readonly class LineBreaker
             $spaceAfter = $spaceAfter || ($keepEmpty && $line !== '' && $offset === strlen($text));
             $widthPx = $line === '' || ($result[4] ?? 0) === strlen($line)
                 ? 0 : ($advance - 1000 * $this->letterSpacingPx) / 1000;
+            if (isset($result[6])) {
+                yield [$line, $spaceAfter, $widthPx, $result[3], $result[4], null, $result[6]];
+                continue;
+            }
             if (isset($result[5])) {
                 yield [$line, $spaceAfter, $widthPx, $result[3], $result[4], $result[5]];
                 continue;
@@ -284,7 +289,9 @@ final readonly class LineBreaker
         int $firstIndent,
         int $restIndent,
         bool $breakAfterMarker,
+        ?array $leader,
     ): Generator {
+        [$leaderAt, $patternLength, $mayWrap] = $leader ?? [PHP_INT_MAX, 0, false];
         $start = 0;
         $font = $this->base;
         $mode = WrapMode::AllowSplits;
@@ -295,6 +302,7 @@ final readonly class LineBreaker
             $first = $rest;
             $firstIndent = $restIndent;
             $used = $hanging = $hung = 0;
+            $period = $patternEnd = 0;
             $tabs = [];
             $previous = null;
             $previousFont = null;
@@ -310,7 +318,10 @@ final readonly class LineBreaker
                 $current = $glyph === ' ' || $glyph === "\t" ? $spaces[0] : null;
                 $afterSpace = $previous === SpaceMode::BreakAfter
                     || ($previous === SpaceMode::Hang && $current !== SpaceMode::Hang);
-                if ($end > $start && $previous !== SpaceMode::Collapse
+                // Keep one complete pattern with the label when the leader wraps.
+                if ($end === $leaderAt && $mayWrap && $end > $start && $previous !== SpaceMode::Collapse) {
+                    $break = [$end, $used - $hanging, $font, $mode, $spaces, false, $hung, null];
+                } elseif ($end < $leaderAt && $end > $start && $previous !== SpaceMode::Collapse
                     && ($mode !== WrapMode::NoWrap || $afterSpace || isset($breaks[$end]))) {
                     $candidate = $breaks[$end] ?? null;
                     $extra = 0;
@@ -339,10 +350,19 @@ final readonly class LineBreaker
                 }
                 $gap = $this->gapAdjustment($previousFont, $font);
                 if ($glyph === "\t") {
+                    // Tab stops in the label move as the leader grows.
+                    if ($end >= $leaderAt) {
+                        throw new InvalidArgumentException('Tabs and optional breaks are not allowed after leader().');
+                    }
                     $advance = $this->tabAdvance($indent + $used + $gap, $spaces[1]);
                     $tabs[$end - $start] = $advance - $this->advance(' ', $font);
                 } else {
                     $advance = $this->advance($glyph, $font);
+                }
+                if ($end >= $leaderAt && $end - $leaderAt < $patternLength) {
+                    // Repeat leader text at the generated text's font size and apply its letter spacing to new gaps.
+                    $period += $advance + 1000 * ($this->spacingDeltas[$font->sizePx][1] ?? 0);
+                    $patternEnd = $used + $advance + $gap;
                 }
                 $advance += $gap;
                 $previousFont = $glyph === "\t" ? null : $font;
@@ -350,6 +370,9 @@ final readonly class LineBreaker
                     $hanging += $advance;
                     ++$hung;
                 } elseif ($used + $advance > $limit) {
+                    if ($end >= $leaderAt && $break === null) {
+                        throw new InvalidArgumentException('The leader and its label must fit on one line.');
+                    }
                     if ($end === $start && $break === null) {
                         throw new InvalidArgumentException('The next glyph is wider than the block.');
                     }
@@ -374,7 +397,8 @@ final readonly class LineBreaker
                 $used = min($used, $limit);
                 $hung = 0;
             }
-            yield [substr($text, $start, $end - $start), $used, $skip, $tabs, $hung, $hyphen];
+            $fill = $end > $leaderAt ? [$leaderAt - $start, $patternLength, $limit - $used, $period, $used - $patternEnd] : null;
+            yield [substr($text, $start, $end - $start), $used, $skip, $tabs, $hung, $hyphen, $fill];
             $start = $skip ? $end + 1 : $end;
         } while ($start < strlen($text));
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Layout;
 
+use InvalidArgumentException;
 use PocketArc\Galley\Html\ElementStrings;
 use PocketArc\Galley\Html\Language;
 use PocketArc\Galley\Html\SpaceMode;
@@ -19,6 +20,7 @@ final class InlineText
     public private(set) string $text = '';
     public private(set) ?string $original = null;
     private array $breaks = [];
+    public private(set) ?array $leader = null;
     private bool|TextRun $pendingBreak = false;
     public private(set) bool $hasHyphens = false;
     private ?WrapContext $wrapping = null;
@@ -133,6 +135,14 @@ final class InlineText
         if ($part instanceof InlineBox) {
             return;
         }
+        if ($part instanceof TextRun && $part->leader) {
+            if (trim($this->text) === '') {
+                return;
+            }
+            if ($this->leader !== null) {
+                throw new InvalidArgumentException('Only one leader is allowed per line.');
+            }
+        }
         $raw = is_string($part) ? $part : $part->text;
         $display = is_string($part) ? $part : $part->display($this->original ?? $this->text, $this->language);
         $spaces = $part->spaces ?? SpaceMode::Collapse;
@@ -153,6 +163,9 @@ final class InlineText
 
         // Style offsets refer to text after whitespace collapses across inline elements.
         $offset = strlen($this->text);
+        if ($part instanceof TextRun && $part->leader) {
+            $this->leader = [$offset, strlen($piece), $mode !== WrapMode::NoWrap];
+        }
         $tabSize = $spaces === SpaceMode::Collapse ? null : ($part->tabSize ?? null);
         if ($spaces !== $this->lastSpaces[0] || $tabSize !== $this->lastSpaces[1]) {
             $this->spaceModes[$offset] = $this->lastSpaces = [$spaces, $tabSize];

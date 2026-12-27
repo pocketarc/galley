@@ -972,6 +972,12 @@ final class Stylesheet
 
             return null;
         }
+        if ($content->leader !== null) {
+            if ($item || in_array($rules['display'][1] ?? null, self::BLOCK_DISPLAYS, true)) {
+                throw new InvalidArgumentException('The content value for an inline ::after must start with leader() and be followed by a label.');
+            }
+            $rules['leader'] = [[], $content->leader];
+        }
         $text = GeneratedText::expand($parts, $counters, $depth, $quotes, $this->quoteDepth);
         unset($rules['content'], $rules['quotes'], $rules['counter-reset'], $rules['counter-increment'], $rules['counter-set']);
         if (!$item && !in_array($rules['display'][1] ?? null, self::BLOCK_DISPLAYS, true)) {
@@ -1494,6 +1500,13 @@ final class Stylesheet
                     if ($generated === null) {
                         $generated = Declarations::parse($blocks, strings: $strings, styles: $styles, pseudo: true);
                         $blockProperty = self::validate($generated, null, $media !== MediaMatch::None);
+                    }
+                    if ($side !== 'after') {
+                        foreach ($generated as [, $value]) {
+                            if ($value instanceof GeneratedText && $value->leader !== null) {
+                                throw new InvalidArgumentException('The content value for an inline ::after must start with leader() and be followed by a label.');
+                            }
+                        }
                     }
                     $marker = $side === 'marker' || str_ends_with($side, '::marker');
                     if ($marker) {

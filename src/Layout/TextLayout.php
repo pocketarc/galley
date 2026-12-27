@@ -1096,7 +1096,11 @@ final class TextLayout
         // by byte offset because ASCII case changes preserve byte length.
         $offset = 0;
         $spaceModes = $inline->spaceModesFrom($start, strlen($text));
-        $preservesSpaces = $spaceModes !== [] || str_contains($text, InlineText::NO_BREAK_SPACE);
+        $leader = $inline->leader;
+        if ($leader !== null) {
+            $leader[0] -= $start;
+        }
+        $preservesSpaces = $leader !== null || $spaceModes !== [] || str_contains($text, InlineText::NO_BREAK_SPACE);
         try {
             $firstIndent = $restIndent = 0;
             if ($alignment->indent !== null && ($text !== '' || $inside !== null)) {
@@ -1128,7 +1132,7 @@ final class TextLayout
                 $breakAfterMarker = isset($breaks[0]) || $mode->allowsEmergencyBreak();
             }
             $lines = $breaker->wrap($text, $width - $restIndent, $keepEmpty, $width - $firstIndent,
-                $breaks, $wrapModes, $spaceModes, $firstIndent, $restIndent, $markerAdvance, $breakAfterMarker);
+                $breaks, $wrapModes, $spaceModes, $firstIndent, $restIndent, $markerAdvance, $breakAfterMarker, $leader);
             $firstLine = true;
             foreach ($lines as $result) {
                 [$line, $spaceAfter, $lineWidth] = $result;
@@ -1153,6 +1157,13 @@ final class TextLayout
                 }
                 $offset = $next;
                 $free = $width - $indent - $advance / 1000 - $lineWidth;
+                $gaps = [];
+                $leaderShift = $leaderBytes = 0;
+                if (isset($result[6])) {
+                    [$line, $source, $styles, $gaps, $leaderShift, $leaderBytes] =
+                        Leader::fill($result[6], $line, $source, $styles);
+                    $free = 0;
+                }
                 // Use ordinary spaces after line breaking so that PDF word spacing applies and readers can copy the text easily.
                 if (str_contains($line, InlineText::NO_BREAK_SPACE)) {
                     $line = str_replace(InlineText::NO_BREAK_SPACE, ' ', $line);
@@ -1178,12 +1189,13 @@ final class TextLayout
                 if (strlen($line) > 1) {
                     $letterSpacing += $letter;
                 }
-                $position = $left + $indent + $shift;
+                $position = $left + $indent + $shift + $leaderShift;
                 $lineError = $position < $paper->printableLeftPx
                     ? 'With this value of text-indent, the text extends beyond the printable area.' : null;
                 $row = $this->line($line, $position, $spaceAfter, $error ?? $lineError, $parent,
                     $constraint, $wordSpacing, $letterSpacing, $source === $line ? null : $source, $styles, $tabs, strlen($suffix),
-                    $deltas);
+                    $deltas, $gaps);
+                $row->leaderBytes = $leaderBytes;
                 $inline->placeStrings($row, $lineStart, $lineStart + $length, !$wraps);
                 $row->breaker = $breaker;
                 $row->softWrapAfter = $wraps;
@@ -1249,6 +1261,7 @@ final class TextLayout
         array $tabs = [],
         int $hyphenLength = 0,
         array $deltas = [],
+        array $gaps = [],
     ): Row {
         $top = $this->applyMargins();
         $breaker = $parent->breaker ?? $this->breaker;
@@ -1271,6 +1284,9 @@ final class TextLayout
                 }
                 $tabs[$offset] = $adjustment - $letterDelta;
             }
+        }
+        foreach ($gaps as $at => $extra) {
+            $tabs[$at] = ($tabs[$at] ?? 0) + $extra;
         }
         $line = new TextLine($text, $left, $top + $above, $font->sizePx,
             $this->paragraph, $spaceAfter, $color, $wordSpacing, $letterSpacing, $original,
