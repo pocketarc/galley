@@ -26,6 +26,7 @@ final class Tokenizer
     // patterns.
     public const string ESCAPABLE_IDENTIFIER_TOKEN = '/(*UTF)('.self::ESCAPABLE_IDENTIFIER.')\s*+/A';
 
+    private const int MAX_DIAGNOSTIC_STRING_BYTES = 65536;
     private const string STRING_ERROR = 'The CSS string contains a character outside Galley\'s supported text range.';
 
     public static function components(string $value, int $limit, bool $paint = false): ?array
@@ -191,6 +192,39 @@ final class Tokenizer
         }
 
         return trim(str_replace("\f", " ", $clean));
+    }
+
+    public static function diagnostic(string $source, array $strings): string
+    {
+        if (strpbrk($source, "\v\x1e\x1f") === false) {
+            return $source;
+        }
+
+        $remaining = self::MAX_DIAGNOSTIC_STRING_BYTES;
+
+        return preg_replace_callback('/\x1f(\d++)\x1f|\x1e(\d++)\x1e/',
+            static function (array $match) use ($strings, &$remaining): string {
+                if (isset($match[2])) {
+                    return strtr($strings[$match[2]], ["\\\x1e" => '\\1e ', "\\\x1f" => '\\1f ', "\\\v" => '\\b ']);
+                }
+
+                $value = $strings[$match[1]];
+                if (strlen($value) > $remaining) {
+                    return '"..."';
+                }
+                $remaining -= strlen($value);
+
+                return json_encode($value, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+            },
+            str_replace("\v", '/**/', $source));
+    }
+
+    public static function unsupportedDeclaration(
+        string $declaration, array $strings, ?InvalidArgumentException $previous = null,
+    ): InvalidArgumentException {
+        $source = self::diagnostic($declaration, $strings);
+
+        return new InvalidArgumentException("Unsupported CSS declaration: {$source}.", previous: $previous);
     }
 
     public static function dimensionUnits(string $source, array $strings): string

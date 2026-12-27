@@ -5294,6 +5294,17 @@ For the document, [blocks](/reference/html/#block-languages) and [inline text](/
 
 Examples of unsupported input include `<img>`, `<table>`, `<p hidden="until-found">`, `<p align="right">`, `<p style="display: inline">` and `<style>p { display: grid }</style>`. Galley checks the original markup before parsing so that even a stray `<td>` cannot disappear silently.
 
+When an error names an unsupported declaration or [media query](#media-queries), the message keeps the spelling of [escapes](#css-rules) in identifiers. In a comma-separated list, the message shows the invalid query. An invalid priority appears with its declaration.
+
+| Input | Exception message |
+| --- | --- |
+| `<p style="d\69 splay:\67 rid">Order</p>` | `Unsupported CSS declaration: d\69 splay:\67 rid.` |
+| `<style>@media print, (width: 2\31 0mm), screen {}</style>` | `Unsupported CSS media query: (width: 2\31 0mm).` |
+| `<style>p { color:green !im/**/portant; padding:8px }</style>` | `Unsupported CSS declaration: color:green !im/**/portant.` |
+| `<style>p { display:'Grid / Test' }</style>` | `Unsupported CSS declaration: display:"Grid / Test".` |
+
+Galley displays decoded [CSS strings](#css-strings) in double quotes and escapes embedded quotes and control characters. A comment that separates tokens can appear as `/**/`. Each expression has a budget of 65,536 bytes for decoded string contents. If a string exceeds the remaining space, the message shows `"..."` in its place.
+
 Galley skips rules inside a [feature query](#feature-queries) that fails. It checks all other selectors and declarations, including those in inactive media groups such as `@media screen`. An unsupported declaration is an error even if its selector matches nothing or another declaration overrides it. For [custom properties](#custom-properties), Galley checks the syntax of each reference and substitutes values only in winning declarations. Galley also checks property support on every matching element, so `p { display: inline }` fails even inside `@media screen`.
 
 Galley rejects transparent text. Partially transparent [colors](/reference/html/#color) such as `#639E`, `#663399FE` and `rgb(0 0 0 / 50%)` work on [backgrounds](#partially-transparent-backgrounds), [borders](#block-borders), [outlines](#page-outlines) and [text decorations](#partially-transparent-lines). Galley accepts calculations in [RGB channels](#rgb-functions), [hue and opacity](#calculated-hue-and-opacity), [HSL](#hsl-functions), [HWB](#hwb-colors), [color coordinates](#calculated-color-coordinates) and [color mix percentages](#mixing-colors). It rejects color spaces outside the [supported set](#color). The same limits apply in `@page` and its margin boxes.

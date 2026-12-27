@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
-use InvalidArgumentException;
-
 final readonly class VariableValue
 {
     private const int MAX_BYTES = 65536;
@@ -17,19 +15,20 @@ final readonly class VariableValue
         public array $references,
     ) {}
 
-    public static function parse(string $property, string $source, array $strings, int $depth = 0): self
-    {
-        $invalid = "Unsupported CSS declaration: {$property}: {$source}.";
+    public static function parse(
+        string $property, string $source, array $strings, int $depth = 0, ?string $declaration = null,
+    ): self {
+        $declaration ??= $property.': '.$source;
         if ($depth > 32 || strlen($source) > self::MAX_BYTES) {
-            throw new InvalidArgumentException($invalid);
+            throw Tokenizer::unsupportedDeclaration($declaration, $strings);
         }
         $ordinary = $depth === 0 && !str_starts_with($property, '--');
         if ($ordinary && str_starts_with($source, '{')) {
             if (Tokenizer::declarationBoundary($source, '}', 1) !== strlen($source) - 1) {
-                throw new InvalidArgumentException($invalid);
+                throw Tokenizer::unsupportedDeclaration($declaration, $strings);
             }
         } elseif (Tokenizer::declarationBoundary($source, $ordinary ? ';!{' : ';!') !== strlen($source)) {
-            throw new InvalidArgumentException($invalid);
+            throw Tokenizer::unsupportedDeclaration($declaration, $strings);
         }
         $parts = $references = [];
         $offset = 0;
@@ -38,21 +37,21 @@ final readonly class VariableValue
             $parts[] = substr($source, $offset, $start - $offset);
             $end = Tokenizer::functionEnd($source, $start + 3);
             if ($end === null) {
-                throw new InvalidArgumentException($invalid);
+                throw Tokenizer::unsupportedDeclaration($declaration, $strings);
             }
             $arguments = explode(',', substr($source, $start + 4, $end - $start - 5), 2);
             $name = trim($arguments[0]);
             if (!preg_match('/(*UTF)\A'.Tokenizer::ESCAPABLE_IDENTIFIER.'\z/', $name)) {
-                throw new InvalidArgumentException($invalid);
+                throw Tokenizer::unsupportedDeclaration($declaration, $strings);
             }
             $name = Tokenizer::identifierValue($name, $strings);
             if (!str_starts_with($name, '--') || $name === '--') {
-                throw new InvalidArgumentException($invalid);
+                throw Tokenizer::unsupportedDeclaration($declaration, $strings);
             }
             $references[$name] = true;
             $fallback = null;
             if (isset($arguments[1])) {
-                $fallback = self::parse($property, $arguments[1], $strings, $depth + 1);
+                $fallback = self::parse($property, $arguments[1], $strings, $depth + 1, $declaration);
                 $references += $fallback->references;
             }
             $parts[] = [$name, $fallback];
@@ -60,7 +59,7 @@ final readonly class VariableValue
         }
         $parts[] = substr($source, $offset);
         if ($ordinary && $references === []) {
-            throw new InvalidArgumentException($invalid);
+            throw Tokenizer::unsupportedDeclaration($declaration, $strings);
         }
 
         return new self($property, $parts, $references);
