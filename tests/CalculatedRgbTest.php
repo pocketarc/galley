@@ -19,17 +19,14 @@ final class CalculatedRgbTest extends TestCase
         $source = file_get_contents(self::WPT.'color-computed-rgb.html');
         self::assertIsString($source);
         self::assertSame(96, preg_match_all('/^\s*\[("[^"]+",\s*"[^"]+")/m', $source, $rows));
-        $pdf = static fn (string $color) => Pdf::html('<style>p{background:'.$color.'}</style><p>X</p>')->output();
-        $checked = 0;
+        self::assertSame(1, preg_match('/:root\s*\{[^}]+\}/', $source, $root));
+        $pdf = static fn (string $color) => Pdf::html(
+            '<style>'.$root[0].'p{background:'.$color.'}</style><p>X</p>'
+        )->output();
         foreach ($rows[1] as $row) {
             [$value, $expected] = json_decode('['.$row.']', true, flags: JSON_THROW_ON_ERROR);
-            if (str_contains($value, 'var(')) {
-                continue;
-            }
             self::assertSame($pdf($expected), $pdf($value), $value);
-            ++$checked;
         }
-        self::assertSame(94, $checked);
     }
 
     #[TestWith(['rgb(calc(255 / 2) 0 0)', '800000'])]

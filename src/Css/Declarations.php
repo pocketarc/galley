@@ -67,14 +67,18 @@ final class Declarations
             if ($declaration === '') {
                 continue;
             }
-            if (!preg_match('/\A([a-z-]+)\s*:\s*([^!]+?)(?:\s*!\s*(important))?\z/i', $declaration, $parts)) {
+            $custom = str_starts_with($declaration, '--');
+            $pattern = $custom
+                ? '/(*UTF)\A('.Tokenizer::ESCAPABLE_IDENTIFIER.')\s*:\s*([^!]*+)(?:!\s*(important))?\z/ir'
+                : '/\A([a-z-]+)\s*:\s*([^!]+?)(?:\s*!\s*(important))?\z/i';
+            if (!preg_match($pattern, $declaration, $parts)) {
                 throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}.");
             }
 
-            $name = strtolower($parts[1]);
+            $name = $custom ? Tokenizer::identifierValue($parts[1], $strings) : strtolower($parts[1]);
             $value = trim($parts[2]);
             if (str_contains($value, "\x1e")
-                && preg_match('/\A(?:color|background|border|outline|text-decoration)(?:-|\z)/', $name)) {
+                && ($custom || preg_match('/\A(?:color|background|border|outline|text-decoration)(?:-|\z)/', $name))) {
                 $value = preg_replace_callback(self::PAINT_KEYWORD,
                     static fn (array $token) => Tokenizer::keyword($token[0], $strings), $value)
                     ?? throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}.");
@@ -83,7 +87,7 @@ final class Declarations
             if ($name !== 'font' && $name !== 'font-family') {
                 Tokenizer::checkStrings($value, $strings);
             }
-            if (!preg_match('/\A(?:border|margin|padding)(?:-|\z)/', $name) && !in_array($name, [
+            if (!$custom && !preg_match('/\A(?:border|margin|padding)(?:-|\z)/', $name) && !in_array($name, [
                 'word-spacing', 'letter-spacing', 'text-indent', 'tab-size', 'overflow-clip-margin',
                 'font-size', 'font-weight', 'font-style', 'line-height', 'font', 'vertical-align', 'baseline-shift',
                 'counter-reset', 'counter-set', 'counter-increment', 'bookmark-level', 'z-index',
@@ -108,6 +112,27 @@ final class Declarations
     ): array {
         $declarations = [];
         foreach (self::split($css, $strings) as $declaration => [$name, $value, $important]) {
+            if (!$page && str_starts_with($name, '--')) {
+                if ($name === '--') {
+                    throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}.");
+                }
+                $custom = match (strtolower($value)) {
+                    'initial' => 'initial',
+                    'inherit', 'unset', 'revert', 'revert-layer' => 'inherit',
+                    default => VariableValue::parse($name, $value, $strings),
+                };
+                $declarations[] = [$name, $custom, $important];
+                continue;
+            }
+            if (!$page && stripos($value, 'var(') !== false
+                && preg_match('/\A(?:color\z|(?:background|border|outline|text-decoration)(?:-|\z))/', $name)) {
+                $pending = VariableValue::parse($name, $value, $strings);
+                foreach (self::parse($name.':initial') as [$longhand]) {
+                    $declarations[] = [$longhand, $pending, $important];
+                }
+                continue;
+            }
+
             if (!in_array($name, ['page', 'content', 'string-set', 'bookmark-label', 'list-style', 'list-style-type'], true)
                 && !str_starts_with($name, 'counter-')) {
                 $value = strtolower($value);

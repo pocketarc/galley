@@ -38,11 +38,6 @@ final class ContrastColorTest extends TestCase
         $reference = strstr($reference, '<style>');
         self::assertIsString($input);
         self::assertIsString($reference);
-        $input = str_replace(['background: var(--bgcolor);', 'color: contrast-color(var(--bgcolor));'], '', $input, $removed);
-        self::assertSame(2, $removed);
-        $input = preg_replace('/--bgcolor: (\w+);/', 'background: $1; color: contrast-color($1);', $input, -1, $replaced);
-        self::assertIsString($input);
-        self::assertSame(10, $replaced);
         self::assertSame(Pdf::html($reference)->output(), Pdf::html($input)->output());
     }
 

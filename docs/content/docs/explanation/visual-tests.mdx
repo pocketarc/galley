@@ -134,6 +134,8 @@ sources:
   - proof/fixtures/calculated-fonts-ref.html
   - proof/fixtures/font-comparisons-print.html
   - proof/fixtures/font-comparisons-ref.html
+  - proof/fixtures/css-variables-print.html
+  - proof/fixtures/css-variables-ref.html
   - proof/fixtures/font-relative-colors-print.html
   - proof/fixtures/font-relative-colors-ref.html
   - proof/fixtures/font-size-keywords-print.html
@@ -1295,6 +1297,8 @@ sources:
   - src/Css/ComputedLength.php
   - src/Css/ComputedFraction.php
   - src/Css/Declarations.php
+  - src/Css/CustomProperties.php
+  - src/Css/VariableValue.php
   - src/Css/FontRelativeColor.php
   - src/Css/FontSizeKeyword.php
   - src/Css/FontWeight.php
@@ -1449,6 +1453,7 @@ sources:
   - tests/FontFamilyTest.php
   - tests/FontMetricTest.php
   - tests/FontShorthandTest.php
+  - tests/CustomPropertiesTest.php
   - tests/FontRelativeColorTest.php
   - tests/FontSizeKeywordTest.php
   - tests/FontStyleTest.php
@@ -2418,7 +2423,7 @@ In [WPT case 001](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74
 
 In `contrast-color-print.html`, the first two labels use [`contrast-color()`](/reference/html/#contrasting-colors) on navy and yellow. The reference prints the labels in white and black. The third label sets its background to `contrast-color(currentColor)` before it sets the text to maroon. The background should be white no matter which declaration comes first.
 
-`ContrastColorTest.php` also compares the ten backgrounds from [WPT case 001](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color/contrast-color-001.html) with the explicit text colors in its reference. The test reads both files starting at the style element and substitutes each background for the CSS variable in the input. This comparison runs in PHPUnit and stays outside Proof's count of unchanged pairs.
+`ContrastColorTest.php` also compares the ten backgrounds from [WPT case 001](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color/contrast-color-001.html) with the explicit text colors in its reference. Both files begin with malformed HTML. The test reads each from the style element onward and uses the original CSS. Each paragraph supplies its own `--bgcolor` for the background and `contrast-color()`. This comparison runs in PHPUnit and stays outside Proof's count of unchanged pairs.
 
 The WPT parsing and computed value files each supply 17 valid examples. Galley supports 11 parsing examples and 12 computed values. The extra case uses `calc()` for all three sRGB channels. Its background maps to white, so Galley chooses black text. The rest require transparency or color syntax outside Galley's supported set. All nine invalid examples fail. A separate test checks the contrast ratio of every 8-bit gray against the text color Galley chooses.
 
@@ -3122,7 +3127,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 528 comparisons. In 292 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 529 comparisons. In 292 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -3346,9 +3351,11 @@ Only `rebeccapurple` has a visual test of its own among the 148 [color names](/r
 
 The green squares all use valid colors. They would still match if Galley accepted a mixture of numbers and percentages in the [comma-separated form](/reference/html/#rgb-functions). `RgbColorTest.php` checks that Galley rejects all 30 examples in `parsing/color-invalid-rgb.html`, including `rgb(10%, 50%, 0)`. It also compares 12 literal colors in `parsing/color-valid-rgb.html` with their expected RGB values.
 
-`CalculatedRgbTest.php` compares the PDFs for 94 of the 96 rows in the [computed RGB tests](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color/parsing/color-computed-rgb.html). Each pair uses the input and expected colors as paragraph backgrounds so the test can check partial opacity. In 18 rows, `sign(1em - 10px)` gives 1 at the default font size of 16 pixels. The test skips two rows that use custom properties and two examples outside the array that change the container width.
+`CalculatedRgbTest.php` compares the PDFs for all 96 rows in the [computed RGB tests](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color/parsing/color-computed-rgb.html). Each pair uses the input and expected colors as paragraph backgrounds so the test can check partial opacity. In 18 rows, `sign(1em - 10px)` gives 1 at the default font size of 16 pixels. Two rows use the original `:root` rule. `--high` supplies 500 and `--negative` supplies −100, so the red channel reaches 255 and zero respectively. Two examples outside the array change the container width and remain outside this test.
 
 `FontRelativeColorTest.php` checks 72 examples from the WPT parsing files at 9, 10 and 11 pixels. These include 22 RGB examples, 18 HSL, four HWB, eight from the Lab family and two for each of the ten predefined color spaces. Each PDF must match the one that uses the corresponding number in place of `sign(1em - 10px)`.
+
+In `css-variables-print.html`, the root sets `--ink` to navy and uses it in a four-pixel border. Each paragraph inherits the computed border. The second paragraph overrides `--ink` with gold. The third makes `--ink` and `--loop` depend on each other, so the background uses its lime fallback. The last uses a fallback for the red channel and switches the left border to white. The reference sets each color directly. `CustomPropertiesTest.php` also checks [variable substitution](/reference/html/#custom-properties) in generated text and list markers.
 
 The first three bands of `font-relative-colors-print.html` use the same [font-relative color](/reference/html/#font-relative-colors). As the font size increases from 9 to 11 pixels, the red channel rises from 40% to 50% to 60%. In the last band a child with a 9-pixel font inherits a background from a parent with an 11-pixel font. The parent supplies the 60% share and the child supplies lime for `currentColor`. Mixing that lime with 40% blue gives `#009966`.
 

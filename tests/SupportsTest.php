@@ -46,6 +46,8 @@ final class SupportsTest extends PaginationTestCase
         }
     }
 
+    #[TestWith(['(--x: 2px)'])]
+    #[TestWith(['(color: var(--x))'])]
     #[TestWith(['(margin: 0)'])]
     #[TestWith(['((display:block) and (color: green !important))'])]
     #[TestWith(['(color:color(srgb 0 1 0))or (color:invalid)'])]
@@ -82,7 +84,6 @@ final class SupportsTest extends PaginationTestCase
     #[TestWith(['(background:url("A"))'])]
     #[TestWith(['(content:"\2603")'])]
     #[TestWith(['(content:"☃") and (display:block)'])]
-    #[TestWith(['(--x: 2px)'])]
     #[TestWith(['(width: var(--x))'])]
     #[TestWith(['selector(:where(:unknown, .a))'])]
     #[TestWith(['selector(p, span)'])]

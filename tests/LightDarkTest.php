@@ -96,7 +96,7 @@ final class LightDarkTest extends TestCase
     #[TestWith(['light-dark(rgb(1,2,3),rgb(1,2,3'])]
     #[TestWith(['light-dark(rgb(1,2,3)blue,red)'])]
     #[TestWith(['light-dark(#fff,inherit)'])]
-    #[TestWith(['light-dark(var(--color),#fff)'])]
+    #[TestWith(['light-dark(var(color),#fff)'])]
     #[TestWith(['light-dark (red,blue)'])]
     public function testInvalidPair(string $value): void
     {

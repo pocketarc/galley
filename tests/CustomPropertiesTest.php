@@ -1,0 +1,150 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PocketArc\Galley\Tests;
+
+use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Pdf;
+
+final class CustomPropertiesTest extends TestCase
+{
+    private function compare(string $css, string $reference, string $body = '<p>X</p>'): void
+    {
+        $pdf = static fn (string $rules) => Pdf::html('<style>'.$rules.'</style>'.$body)->output();
+        self::assertSame($pdf($reference), $pdf($css));
+    }
+
+    public function testCustomPropertyNamesAreCaseSensitive(): void
+    {
+        $this->compare(':root{--Ink:navy;--ink:red;--色2:lime}p{color:VAR(--Ink);background:var(--ink);outline:solid var(--色2)}',
+            'p{color:navy;background:red;outline:solid lime}');
+        $this->compare('p{--\49 nk:navy;--ink:red;color:var(--I\6e k)}', 'p{color:navy}');
+    }
+
+    public function testSpecificityAndImportanceApplyToEachCustomProperty(): void
+    {
+        $this->compare('p{color:var(--x);background:var(--y)}#i{--x:navy!important;--y:red}'
+            .'p{--x:red!important;--y:blue}@media screen{#i{--x:red!important}}', 'p{color:navy;background:lime}',
+            '<p id=i style="--x:blue;--y:lime">X</p>');
+        $this->compare('p{color:var(--a);--a:red;--a:green}', 'p{color:green}');
+    }
+
+    public function testChildrenInheritComputedValues(): void
+    {
+        $this->compare('body{--a:navy;--b:var(--a)}p{color:var(--b);background:var(--a);--a:lime}',
+            'p{color:navy;background:lime}', '<section><div><p>A</p></div><p>B</p></section>');
+        $this->compare('body{--a:navy;--b:lime}p{--a:unset;--b:inherit;color:var(--a);background:var(--b)}',
+            'p{color:navy;background:lime}');
+        $this->compare('body{--a:green}p{--a:initial;color:var(--a, navy)}', 'p{color:navy}');
+        $this->compare('div{background:navy}p{background:var(--missing,inherit)}',
+            'div{background:navy}p{background:navy}', '<div><p>A</p></div>');
+    }
+
+    public function testFallbacksCanContainCommasAndOtherVariables(): void
+    {
+        $this->compare('p{--blue:30;color:rgb(var(--absent,10,20,var(--blue,0)));background:var(--x,var(--y,gold))}',
+            'p{color:rgb(10,20,30);background:gold}');
+        $this->compare('p{--c:navy;--p:25%;color:color-mix(in srgb,var(--c) var(--p),white)}',
+            'p{color:#bfbfdf}');
+    }
+
+    public function testCyclesIncludeUnusedFallbacks(): void
+    {
+        $this->compare('body{--a:red}p{--c:green;--a:var(--c,var(--a));color:var(--a,navy)}', 'p{color:navy}');
+        $this->compare('p{--a:var(--b,var(--c));--b:var(--a);--c:var(--b,red);--d:var(--a,green);'
+            .'color:var(--c,navy);background:var(--d,red)}', 'p{color:navy;background:green}');
+        $this->compare('body{--a:navy;--b:var(--a)}p{--a:var(--b);color:var(--a)}', 'p{color:navy}');
+    }
+
+    public function testMissingVariablesUseTheUnsetValue(): void
+    {
+        $this->compare('body{color:navy}p{color:red;background:red;color:var(--missing);background:var(--missing)}',
+            'body{color:navy}');
+        $this->compare('p{--c:var(--missing);color:var(--c,navy)}', 'p{color:navy}');
+    }
+
+    public function testShorthandsCompeteWithIndividualProperties(): void
+    {
+        $this->compare('p{--line:1px solid navy;--fill:lime content-box;--dec:underline double red;'
+            .'border-right-color:gold!important;border:var(--line);border-left-color:red;'
+            .'outline:var(--line);background:var(--fill);background-clip:border-box;'
+            .'text-decoration:var(--dec);text-decoration-color:navy}',
+            'p{border:1px solid navy;border-right-color:gold;border-left-color:red;'
+            .'outline:1px solid navy;background:lime;text-decoration:underline double navy}');
+        $this->compare('p{--a:red;border-inline:solid var(--a);border-inline-start-color:lime}',
+            'p{border-left:solid lime;border-right:solid red}');
+    }
+
+    public function testPseudoElementsInheritAndOverrideCustomProperties(): void
+    {
+        $this->compare('li{--c:navy}li::marker{color:var(--c)}li::before{--c:green;content:"A";color:var(--c)}'
+            .'li::after{content:"B";color:var(--c)}',
+            'li::marker{color:navy}li::before{content:"A";color:green}li::after{content:"B";color:navy}',
+            '<ul><li>X</li></ul>');
+    }
+
+    #[TestWith(['--n:1;border:var(--n)px solid red'])]
+    #[TestWith(['--n:100;color:rgb(var(--n)% 0 0)'])]
+    #[TestWith(['--n:1;color:rgb(calc(1 +var(--n)) 0 0)'])]
+    #[TestWith(['--c:nav;color:var(--c)y'])]
+    #[TestWith(['--c:rgb;color:var(--c)(0 0 0)'])]
+    public function testVariablesPreserveTokenBoundaries(string $declaration): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<p style="'.$declaration.'">X</p>');
+    }
+
+    public function testFeatureQueriesCheckVariableSyntax(): void
+    {
+        $this->compare('@supports (--ink:navy) and (color:var(--ink)){p{--ink:navy;color:var(--ink)}}'
+            .'@supports (background:var(ink)){p{display:none}}', 'p{color:navy}');
+    }
+
+    #[TestWith(['--:red'])]
+    #[TestWith(['--a:var(black)'])]
+    #[TestWith(['--a:var(--x, var())'])]
+    #[TestWith(['color:var(--)'])]
+    #[TestWith(['color:var(--a --b)'])]
+    #[TestWith(['color:var(--a, rgb(0 0 0)'])]
+    #[TestWith(['color:var(--a))'])]
+    #[TestWith(['unknown:var(--x)'])]
+    public function testInvalidReferencesFailInInactiveRules(string $declaration): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style media="screen">p{'.$declaration.'}</style>X');
+    }
+
+    public function testVariableExpansionHasALimit(): void
+    {
+        $css = '--v0:red;';
+        for ($i = 1; $i <= 30; ++$i) {
+            $css .= '--v'.$i.':'.str_repeat('var(--v'.($i - 1).')', 2).';';
+        }
+        $this->compare('p{'.$css.'color:var(--v30,navy)}', 'p{color:navy}');
+    }
+
+    public function testVariablesUseTheFontSizeWhereTheColorIsApplied(): void
+    {
+        $this->compare(':root{--c:rgb(calc(50% + 10% * sign(1em - 10px)) 0 0)}'
+            .'p{font-size:9px;color:var(--c)}p+p{font-size:11px}',
+            'p{font-size:9px;color:#600}p+p{font-size:11px;color:#900}', '<p>A</p><p>B</p>');
+    }
+
+    public function testEmptyValuesAreDifferentFromMissingValues(): void
+    {
+        $this->compare('p{--none:;color:rgb(var(--none, 1) 0 0 255);border:1px var(--x,) solid navy}',
+            'p{color:blue;border:1px solid navy}');
+    }
+
+    #[TestWith(['--a:1px;color:var(--a,red)'])]
+    #[TestWith(['--a:#fff8;color:var(--a)'])]
+    #[TestWith(['--a:rgb(calc(1/**/+/**/2) 0 0);color:var(--a)'])]
+    public function testInvalidPaintStillFailsAfterSubstitution(string $declaration): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<p style="'.$declaration.'">X</p>');
+    }
+}

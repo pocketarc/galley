@@ -78,6 +78,7 @@ final class Stylesheet
     private ?SplObjectStorage $discardingSubtrees = null;
     private bool $mayHideElements;
     private bool $hasInheritedBackground = false;
+    private bool $hasVariables = false;
     private bool $hasFontRelativeColors = false;
     private bool $hasElementCounters = false;
     private bool $hasListItems = false;
@@ -114,6 +115,10 @@ final class Stylesheet
             $declarations = Declarations::parse($css, strings: $strings, styles: $this->counterStyles);
             $this->apply($element, $declarations, [1, 0, 0, 0]);
         }
+        if ($this->hasVariables) {
+            $this->computeVariables($pseudo);
+        }
+
         foreach ($this->blockProperties as [$element, $property]) {
             if (!$this->isBlock($element)) {
                 throw new InvalidArgumentException("Unsupported CSS property on <{$element->localName}>: {$property}.");
@@ -1205,6 +1210,52 @@ final class Stylesheet
         return !($this->styles[$element]['text-wrap-mode'][1] ?? $inheritedNoWrap);
     }
 
+    private function computeVariables(SplObjectStorage $pseudo): void
+    {
+        // Substitution results are inherited by child elements. If a child dependency changes, the inherited
+        // value remains the parent's value.
+        $inherited = new SplObjectStorage();
+        foreach ($this->document->querySelectorAll('*') as $element) {
+            $parent = $element->parentElement;
+            $values = $parent === null ? [] : ($inherited[$parent] ?? []);
+            if ($parent !== null && $element->nextElementSibling === null && isset($inherited[$parent])) {
+                unset($inherited[$parent]);
+            }
+            if (isset($this->styles[$element])) {
+                $style = $this->styles[$element];
+                $values = $this->computeSubstitutions($style, $values);
+                $this->styles[$element] = $style;
+                $this->hasInheritedBackground = $this->hasInheritedBackground || self::inheritsBackground($style);
+            }
+            if ($values !== [] && $element->firstElementChild !== null) {
+                $inherited[$element] = $values;
+            }
+            if (!isset($pseudo[$element])) {
+                continue;
+            }
+            $sides = $pseudo[$element];
+            foreach (['before', 'after', 'marker'] as $side) {
+                $origin = $values;
+                if (isset($sides[$side])) {
+                    $origin = $this->computeSubstitutions($sides[$side], $values);
+                }
+                if (isset($sides[$side.'::marker'])) {
+                    $this->computeSubstitutions($sides[$side.'::marker'], $origin);
+                }
+            }
+            $pseudo[$element] = $sides;
+        }
+    }
+
+    private function computeSubstitutions(array &$style, array $inherited): array
+    {
+        $values = CustomProperties::compute($style, $inherited);
+        $this->hasFontRelativeColors = $this->hasFontRelativeColors
+            || array_any($style, static fn (array $entry) => $entry[1] instanceof FontRelativeColor);
+
+        return $values;
+    }
+
     private function computeColors(array &$style, ComputedFont $font, string $prefix = ''): void
     {
         if (!$this->hasFontRelativeColors) {
@@ -1736,7 +1787,8 @@ final class Stylesheet
                     $marker = $side === 'marker' || str_ends_with($side, '::marker');
                     if ($marker) {
                         foreach ($generated as [$property]) {
-                            if (!in_array($property, ['content', 'color', 'quotes', ...Declarations::FONT_LONGHANDS], true)) {
+                            if (!str_starts_with($property, '--')
+                                && !in_array($property, ['content', 'color', 'quotes', ...Declarations::FONT_LONGHANDS], true)) {
                                 throw new InvalidArgumentException("Galley does not support {$property} on ::marker.");
                             }
                         }
@@ -1866,6 +1918,9 @@ final class Stylesheet
         // Inspect block properties after the cascade.
         $block = $active && $inline ? null : $display === 'block';
         foreach ($declarations as [$property, $value]) {
+            if (str_starts_with($property, '--')) {
+                continue;
+            }
             $supported = match ($property) {
                 'content' => $element === null,
                 'quotes', 'counter-reset', 'counter-increment', 'counter-set' => $display === 'block' || $display === 'inline',
@@ -1937,6 +1992,7 @@ final class Stylesheet
             $rank = [$important, ...$specificity];
             if (!isset($properties[$property]) || $rank >= $properties[$property][0]) {
                 $properties[$property] = [$rank, $value];
+                $this->hasVariables = $this->hasVariables || $value instanceof VariableValue || str_starts_with($property, '--');
                 $this->hasFontRelativeColors = $this->hasFontRelativeColors || $value instanceof FontRelativeColor;
                 if ($property === 'counter-reset' && !$this->hasAutomaticStart) {
                     $this->hasAutomaticStart = array_any($value, static fn (array $reset) => $reset[1] === null);
