@@ -93,6 +93,7 @@ sources:
   - tests/AnPlusBTest.php
   - tests/AttributeSelectorTest.php
   - tests/BlockBackgroundClipTest.php
+  - tests/BlockOutlineTest.php
   - tests/BlockFontTest.php
   - tests/BlockFontSizeTest.php
   - tests/BlockDisplayTest.php
@@ -1419,7 +1420,7 @@ The available relative units depend on where the length appears. Galley measures
 | [Margin box borders](/reference/html/#margin-box-borders), [outline width and offset](/reference/html/#margin-box-outlines) | Box font size | Box line height | None |
 | [Margin box dimensions](/reference/html/#margin-box-dimensions), [padding](/reference/html/#margin-box-padding) and [margins](/reference/html/#spacing-between-margin-boxes) | Box font size | Box line height | `%` of the margin's width or height between the corners, or of the corner itself |
 | `@page` margins, padding, width, height and size limits | Page font size | Page line height | `%` of the [sheet dimension](/reference/html/#page-size-and-margins) |
-| Block dimensions, spacing and borders | Local font size | Local line height | [Viewport units](/reference/html/#viewport-units) use the first sheet's printable area. [Widths and their limits](/reference/html/#width-limits) and [horizontal margins and padding](/reference/html/#block-margins-and-padding) accept `%` of the parent's content width on the current sheet. [Percentage heights](#percentage-heights) use the containing block's content height. |
+| Block dimensions, spacing, borders and [outlines](#block-outlines) | Local font size | Local line height | [Viewport units](/reference/html/#viewport-units) use the first sheet's printable area. [Widths and their limits](/reference/html/#width-limits) and [horizontal margins and padding](/reference/html/#block-margins-and-padding) accept `%` of the parent's content width on the current sheet. [Percentage heights](#percentage-heights) use the containing block's content height. |
 | [Text indentation](/reference/html/#text-indentation) | Local font size | Local line height | Viewport units on HTML elements use the first sheet's printable area. Percentages use the block's or [margin box's](/reference/html/#margin-label-indentation) own content width on the current sheet. |
 | [Letter and word spacing](/reference/html/#letter-and-word-spacing) on elements | Local font size | Local line height | Viewport units use the first sheet's printable area. |
 | Letter and word spacing in `@page` or a margin box | Local font size | Local line height | None |
@@ -2161,16 +2162,16 @@ Use `@page { border: 6px double navy }` for two navy lines around each sheet. Th
 
 An outline frames the area inside the page margins, including any border and padding. It takes up no space. Changing the outline leaves the printable dimensions, line breaks and page breaks unchanged. Galley draws it over the document content. By default, [margin boxes](/reference/html/#margin-box-paint-order) appear above the outline.
 
-These properties apply to `@page` and to individual [margin boxes](/reference/html/#margin-box-outlines). All four sides share the same width, style, color and offset.
+These properties apply to `@page`, individual [margin boxes](#margin-box-outlines) and [blocks](#block-outlines). All four sides share the same width, style, color and offset.
 
 | Property | Values | Default |
 | --- | --- | --- |
 | `outline-style` | `solid`, `double` or `none` | `none` |
 | `outline-width` | A nonnegative [length](/reference/html/#lengths), `thin` (1 pixel), `medium` (3 pixels) or `thick` (5 pixels) | `medium` |
-| `outline-color` | One [color](/reference/html/#color) | `currentColor`, the text color of the page or margin box |
+| `outline-color` | One [color](/reference/html/#color) | `currentColor`, the text color of the page, margin box or block |
 | `outline-offset` | A signed or unsigned length | `0` |
 
-The `outline` shorthand takes a width, style or color, or any combination of the three in any order. It resets omitted values to their defaults and leaves `outline-offset` unchanged. A zero width, `outline-style: none` or `outline-color: transparent` hides the outline. Galley rejects percentages and viewport units for both width and offset.
+The `outline` shorthand takes a width, style or color, or any combination of the three in any order. It resets omitted values to their defaults and leaves `outline-offset` unchanged. A zero width, `outline-style: none` or `outline-color: transparent` hides the outline. Galley rejects percentages for both width and offset. It accepts viewport units on blocks only.
 
 ```css
 @page { margin: 24px; outline: 2px solid navy; outline-offset: 6px }
@@ -2954,7 +2955,7 @@ Galley lays out each line from left to right and stacks lines from top to bottom
 
 ## Block layout
 
-Use these properties on `body` and [content blocks](/reference/html/#content-blocks). The root element (`html`) also accepts dimensions, `box-sizing`, margins, padding and [borders](#block-borders). Galley rejects break and background properties on `html`. The [lengths](/reference/html/#lengths) in the table accept all 24 [viewport units](/reference/html/#viewport-units).
+Use these properties on `body` and [content blocks](/reference/html/#content-blocks). The root element (`html`) also accepts dimensions, `box-sizing`, margins, padding, [borders](#block-borders) and [outlines](#block-outlines). Galley rejects break and background properties on `html`. The [lengths](/reference/html/#lengths) in the table accept all 24 [viewport units](/reference/html/#viewport-units).
 
 | Property | Values | Effect |
 | --- | --- | --- |
@@ -3031,6 +3032,20 @@ Galley treats automatic margins as zero when calculating the block's width. Afte
 ```
 
 In a 200-pixel parent the paragraph fills the width. In a 300-pixel parent it stops at 240 pixels, leaving 30 pixels on each side. The block moves as a unit. [Text alignment](/reference/html/#text-alignment) controls where each line sits inside it.
+
+### Block outlines
+
+Use [`outline`](https://www.w3.org/TR/css-ui-4/#outline-props) on `html`, `body` and [content blocks](#content-blocks). The [outline properties](#page-outlines) use the block's own text color, font size and line height. Widths and offsets can also use [viewport units](#viewport-units). Children do not inherit outlines.
+
+```css
+section { border: 2px solid maroon; outline: 2px solid navy; outline-offset: 4px }
+```
+
+The maroon border adds 2 pixels on each side. A 4-pixel gap separates the border from the navy outline. Neither the gap nor the outline takes up space. A negative offset draws the outline farther inward. Use `outline: none` to remove the outline.
+
+Galley draws a rectangle around the border box on each sheet the block occupies. A block with no height has no outline. A block's own [overflow clip](#clipping-text-and-decorations) leaves its outline visible. An ancestor's clip can hide it.
+
+Block outlines appear above the document text in document order. A child's outline can cover a parent's outline. The page outline appears above both.
 
 ### Block borders
 
@@ -3327,7 +3342,7 @@ Text defaults to black. After the [cascade](/reference/html/#css-rules), an elem
 | `background`, `background-color` | [Margin boxes](/reference/html/#margin-box-backgrounds) | One color. Fills the whole box behind its label by default. |
 | `background-clip` | [Margin boxes](/reference/html/#margin-box-backgrounds) | `border-box` covers the entire box. `padding-box` excludes the border. `content-box` excludes the padding and border. |
 | `background-clip` | `@page` | `border-box`, `padding-box` or `content-box`. The page background covers the full sheet with all three values. |
-| `outline-color`, [`outline`](/reference/html/#page-outlines) | `@page` and [margin boxes](/reference/html/#margin-box-outlines) | One color. Omitting the color in `outline` resets it to `currentColor`. |
+| `outline-color`, [`outline`](/reference/html/#page-outlines) | `@page`, [margin boxes](#margin-box-outlines) and [blocks](#block-outlines) | One color. Omitting the color in `outline` resets it to `currentColor`. |
 | `background`, `background-color` | `body` | One color. Covers the area inside the page margins, including page padding, even on a page without text. Galley draws the page border over this background. |
 | `background`, `background-color` | [Content blocks](/reference/html/#content-blocks) | One color. Fills the content and padding by default. The underlying background shows through the margins and any block without a background. |
 | [`background-clip`](/reference/html/#background-clipping) | `body`, [content blocks](/reference/html/#content-blocks) and [inline text elements](/reference/html/#inline-fonts) | `border-box`, `padding-box` or `content-box`. Only a content block with padding shows a difference. |

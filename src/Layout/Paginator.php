@@ -352,6 +352,10 @@ final class Paginator
                     // The box may already have the next fragment's dimensions when Galley paints the previous sheet.
                     $box->measure($paper);
                     $painted[$id] = $box->clip($clip, $paper, $top, $bottom);
+                    $outline = $box->outline($top, $bottom, $printableTop, $clip);
+                    if ($outline !== null) {
+                        $page[] = $outline;
+                    }
                     // The block's own border and background stay visible. Only the ancestor's clip applies to them.
                     foreach ($box->shapes($top, $bottom, $printableTop) as $shape) {
                         if ($clip !== null) {

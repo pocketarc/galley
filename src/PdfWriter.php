@@ -105,9 +105,12 @@ final class PdfWriter
                     $flow->pageBorderStylesFor($pageName, $pageIndex));
             }
             $paragraphs = [];
+            $outlines = [];
             foreach ($page as $item) {
                 if ($item instanceof Rectangle || $item instanceof BorderSide) {
                     $stream .= self::drawShape($item, $paper);
+                } elseif ($item instanceof Outline) {
+                    $outlines[] = $item;
                 } elseif ($item instanceof Bullet) {
                     $stream .= self::clipped(self::drawBullet($item, $paper), $item->clip, $paper);
                 } elseif ($item instanceof ElementStrings || $item instanceof BlockStrings) {
@@ -171,6 +174,10 @@ final class PdfWriter
                     }
                 }
                 $stream .= self::clipped("BT\n".$text."ET\n", $clip, $paper)."EMC\n".$strikes;
+            }
+            // Outlines paint after all text on each sheet and can overlap nearby text.
+            foreach ($outlines as $item) {
+                $stream .= self::drawOutline($paper, $item);
             }
             $outline = $flow->pageOutlineFor($pageName, $pageIndex);
             if ($outline !== null) {
@@ -461,11 +468,16 @@ final class PdfWriter
         // A large negative offset can close the gap on just one axis.
         $x = min(-$outline->offsetPx, $outline->widthPx / 2);
         $y = min(-$outline->offsetPx, $outline->heightPx / 2);
+        $clip = $outline->clip;
+        $minX = $clip->left ?? 0;
+        $maxX = $clip->right ?? $paper->widthPx;
+        $minY = $paper->heightPx - ($clip->bottom ?? $paper->heightPx);
+        $maxY = $paper->heightPx - ($clip->top ?? 0);
         $edge = static fn (int|float $distance) => [
-            max(0, $left + $x - $distance),
-            max(0, $top - $outline->heightPx + $y - $distance),
-            min($paper->widthPx, $left + $outline->widthPx - $x + $distance),
-            min($paper->heightPx, $top - $y + $distance),
+            min($maxX, max($minX, $left + $x - $distance)),
+            min($maxY, max($minY, $top - $outline->heightPx + $y - $distance)),
+            max($minX, min($maxX, $left + $outline->widthPx - $x + $distance)),
+            max($minY, min($maxY, $top - $y + $distance)),
         ];
         if ($outline->style === 'double') {
             return self::drawFrame($color, $edge($width / 3), $edge(0))

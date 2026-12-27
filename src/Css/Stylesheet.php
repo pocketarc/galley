@@ -178,20 +178,25 @@ final class Stylesheet
         return $this->outline($rules, $font, $this->pageColor($rules));
     }
 
-    private function outline(array $rules, ComputedFont $font, string $current, string $prefix = ''): ?array
-    {
+    private function outline(
+        array $rules,
+        ComputedFont $font,
+        string $current,
+        string $prefix = '',
+        ?Paper $viewport = null,
+    ): ?array {
         $style = $rules[$prefix.'outline-style'][1] ?? 'none';
         if ($style === 'none') {
             return null;
         }
-        $width = $this->pixels($font, $rules[$prefix.'outline-width'][1] ?? null) ?? Declarations::MEDIUM_LINE_WIDTH_PX;
+        $width = $this->pixels($font, $rules[$prefix.'outline-width'][1] ?? null, viewport: $viewport) ?? Declarations::MEDIUM_LINE_WIDTH_PX;
         if ($width === 0) {
             return null;
         }
         $color = Color::resolve($rules[$prefix.'outline-color'][1] ?? null, $current);
         [$offset, $sign] = $rules[$prefix.'outline-offset'][1] ?? [null, 1];
 
-        $distance = $sign * ($this->pixels($font, $offset) ?? 0);
+        $distance = $sign * ($this->pixels($font, $offset, viewport: $viewport) ?? 0);
 
         return $color === Color::TRANSPARENT ? null : [$color, $width, $distance, $style];
     }
@@ -557,9 +562,9 @@ final class Stylesheet
         return $length?->isPercentage() ? $length : $this->pixels($font, $length);
     }
 
-    private function pixels(ComputedFont $font, ?Length $length, ?int $percentOf = null): ?int
+    private function pixels(ComputedFont $font, ?Length $length, ?int $percentOf = null, ?Paper $viewport = null): ?int
     {
-        return $length === null ? null : $font->pixels($length, $this->rootFont, $percentOf);
+        return $length === null ? null : $font->pixels($length, $this->rootFont, $percentOf, $viewport);
     }
 
     private static function reservesBorderWidth(?string $style): bool
@@ -977,7 +982,7 @@ final class Stylesheet
             if ($name === 'text-align-last' && $value === 'match-parent') {
                 continue;
             }
-            if (!$hasBorder && str_starts_with($name, 'border-')) {
+            if (str_starts_with($name, 'outline-') || (!$hasBorder && str_starts_with($name, 'border-'))) {
                 continue;
             }
             if ($name === 'overflow-wrap' && $value === null && $element === $this->document->documentElement) {
@@ -1027,6 +1032,12 @@ final class Stylesheet
             $properties['font-weight'] = $font->weight;
         }
         $properties['color'] = Color::resolve($properties['color'] ?? null, $parentColor);
+        if (isset($style['outline-style'])) {
+            $outline = $this->outline($style, $font, $properties['color'], viewport: $paper);
+            if ($outline !== null) {
+                $properties['outline'] = $outline;
+            }
+        }
         if (isset($properties['marker'])) {
             [$content, $rules, $inside] = $properties['marker'];
             $properties['marker'] = new ListMarker($content, Color::resolve($rules['color'][1] ?? null, $properties['color']),
@@ -1262,7 +1273,7 @@ final class Stylesheet
     {
         return in_array($property, ['box-sizing', 'width', 'min-width', 'max-width', 'height', 'min-height', 'max-height'], true)
             || str_starts_with($property, 'margin-') || str_starts_with($property, 'padding-')
-            || str_starts_with($property, 'border-');
+            || str_starts_with($property, 'border-') || $property === 'outline' || str_starts_with($property, 'outline-');
     }
 
     private static function validate(array $declarations, ?Element $element, bool $active): ?string

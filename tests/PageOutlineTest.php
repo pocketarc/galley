@@ -296,8 +296,8 @@ final class PageOutlineTest extends TestCase
     #[TestWith(['@page {outline-style:auto}'])]
     #[TestWith(['@page {outline-top-width:4px}'])]
     #[TestWith(['@page {@top-left {outline:hidden}}'])]
-    #[TestWith(['p {outline:solid}'])]
-    #[TestWith(['html {outline-offset:0}'])]
+    #[TestWith(['p {outline:dotted}'])]
+    #[TestWith(['html {outline-offset:5%}'])]
     public function testUnsupportedOutlinesAreRejectedInInactiveMedia(string $css): void
     {
         $this->expectException(InvalidArgumentException::class);

@@ -134,6 +134,8 @@ sources:
   - proof/fixtures/margin-box-margins-ref.html
   - proof/fixtures/margin-box-negative-margins-print.html
   - proof/fixtures/margin-box-negative-margins-ref.html
+  - proof/fixtures/block-outlines-print.html
+  - proof/fixtures/block-outlines-ref.html
   - proof/fixtures/margin-box-outlines-print.html
   - proof/fixtures/margin-box-outlines-ref.html
   - proof/fixtures/margin-box-padding-print.html
@@ -760,6 +762,7 @@ sources:
   - src/Layout/MarginLayout.php
   - src/Layout/RunningStrings.php
   - src/Layout/Paginator.php
+  - src/Layout/Outline.php
   - src/Layout/PatternedLine.php
   - src/Layout/Rectangle.php
   - src/Layout/Row.php
@@ -777,6 +780,7 @@ sources:
   - tests/AttributeSelectorTest.php
   - tests/AutomaticPageMarginTest.php
   - tests/BlockBackgroundClipTest.php
+  - tests/BlockOutlineTest.php
   - tests/BlockFontTest.php
   - tests/BlockFontSizeTest.php
   - tests/BlockDisplayTest.php
@@ -1214,6 +1218,12 @@ In `root-line-height-print.html`, [`line-height: 1.5`](/reference/html/#root-lin
 The reference keeps the normal 20-pixel lines and adds two pixels of padding above and below each item. That puts the text on the same baselines without using `line-height`. It also forces the break before the second header and prints the labels as ordinary text. A misplaced label or a sixth item on the first page changes the image.
 
 Separately, `RootLineHeightTest.php` reads 31 examples from the [WPT line-height tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-inline/parsing). It applies the values to the root element and checks the resulting line height or the expected error. Galley rejects all eight invalid examples. It also rejects some valid CSS, including zero heights, fractional pixel results and `calc()` expressions.
+
+## Why the invoice stays in place
+
+In `block-outlines-print.html`, a 2-pixel navy [outline](/reference/html/#block-outlines) surrounds the maroon border of the invoice. The offset leaves 4 pixels of clear space between the lines. The reference uses an extra block with a 2-pixel navy border and 4 pixels of padding. Its outer margin is 6 pixels smaller to keep the text in place.
+
+The total has a 6-pixel double green outline. The reference gives it a double border and adjusts its margins. If either outline takes up space, the words move. `BlockOutlineTest.php` also checks the baselines and verifies that each sheet gets an outline when a block spans pages.
 
 ## Why the blue frame stays visible
 
@@ -1905,7 +1915,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 257 comparisons. In 112 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 43 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 258 comparisons. In 112 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 43 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

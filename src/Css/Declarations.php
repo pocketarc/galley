@@ -125,6 +125,8 @@ final class Declarations
                 $properties = $label === null ? [] : [$name => $label];
             } elseif ($name === 'border' || str_starts_with($name, 'border-')) {
                 $properties = self::borderOrOutline($name, $value, viewport: !$page);
+            } elseif ($name === 'outline' || str_starts_with($name, 'outline-')) {
+                $properties = self::outline($name, $value, viewport: !$page);
             } elseif ($name === 'color') {
                 $color = Color::parse($value);
                 $properties = $color === null ? [] : [$name => $color];
@@ -234,18 +236,20 @@ final class Declarations
         return $length === null ? null : [$length, str_starts_with($value, '-') ? -1 : 1];
     }
 
+    private static function outline(string $name, string $value, bool $viewport): array
+    {
+        if ($name !== 'outline-offset') {
+            return self::borderOrOutline($name, $value, $viewport);
+        }
+        $offset = self::signedLength($value === 'initial' || $value === 'unset' ? '0' : $value, $viewport);
+
+        return $offset === null ? [] : [$name => $offset];
+    }
+
     private static function page(string $name, string $value): array
     {
         if ($name === 'box-sizing' || in_array($name, self::ALIGNMENT_PROPERTIES, true)) {
             return self::element($name, $value);
-        }
-        if ($name === 'outline-offset') {
-            $offset = self::signedLength($value === 'initial' || $value === 'unset' ? '0' : $value, viewport: false);
-
-            return $offset === null ? [] : [$name => $offset];
-        }
-        if ($name === 'outline' || str_starts_with($name, 'outline-')) {
-            return self::borderOrOutline($name, $value, viewport: false);
         }
         $name = self::physicalDimension($name);
         if (preg_match('/\A(?:(?:min|max)-)?(?:width|height)\z/', $name)) {
@@ -502,7 +506,7 @@ final class Declarations
             } elseif ($name === 'border' || str_starts_with($name, 'border-')) {
                 $properties = self::borderOrOutline($name, strtolower($value), viewport: false);
             } elseif ($name === 'outline' || str_starts_with($name, 'outline-')) {
-                $properties = self::page($name, strtolower($value));
+                $properties = self::outline($name, strtolower($value), viewport: false);
             } elseif (preg_match('/\A(margin|padding)(?:-(.+))?\z/', $name, $parts)) {
                 $properties = self::spacing($parts[1], $parts[2] ?? null, strtolower($value), marginBox: true);
             } elseif ($name === 'text-underline-offset') {
