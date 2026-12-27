@@ -59,6 +59,9 @@ final class AutomaticPageMarginTest extends TestCase
         }
     }
 
+    #[TestWith(['margin:auto min(10%, 2em) max(25%, 1lh) auto; width:200px; height:120px',
+        [30, 32, 50, 168], [200, 120]])]
+    #[TestWith(['margin:clamp(16px, 10%, 36px); padding:0 min(5%, 1em)', [20, 36, 20, 36], [296, 160]])]
     #[TestWith(['margin:auto calc(10% + 8px) calc(25% - 10px) auto; width:200px; height:120px',
         [40, 48, 40, 152], [200, 120]])]
     #[TestWith(['margin-block:calc(5% + 10px); margin-inline:auto calc(1em / 2); max-inline-size:60%',

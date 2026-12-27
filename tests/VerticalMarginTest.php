@@ -15,6 +15,7 @@ final class VerticalMarginTest extends PaginationTestCase
 {
     private const string SHEET = '@page {size:96px 160px; margin:0}';
 
+    #[TestWith(['<div style="margin-block:min(8px, 1em) max(13px, .5lh)"></div>', 13])]
     #[TestWith(['<div style="margin-block:calc(1em - 7px) calc(.5lh + 3px)"></div>', 13])]
     #[TestWith(['<div></div>', 11])]
     #[TestWith(['<div style="margin-block:9px 13px"></div>', 13])]
@@ -164,6 +165,7 @@ final class VerticalMarginTest extends PaginationTestCase
         self::assertSame([[['A', 0, 14]], [['1234567890', 0, 14], ['B', 0, 43]]], $this->lines($pages));
     }
 
+    #[TestWith(['margin:clamp(8px, 10vh, 20px) auto min(10px, .5lh)', 16, 10])]
     #[TestWith(['margin:1em auto 1lh', 16, 20])]
     #[TestWith(['margin-block:8px 7px; margin-top:10px', 10, 7])]
     #[TestWith(['margin:4px 0; margin-block-start:auto; margin-block-end:8px', 0, 8])]

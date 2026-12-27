@@ -21,13 +21,35 @@ final readonly class LengthSum implements LengthCalculation
     {
         $tokens = [];
         $offset = 0;
+        $whitespace = " \t\r\n\f\v";
         while ($offset < strlen($value)) {
-            if (count($tokens) === $limit
-                || !preg_match('/\G(calc\([^()]*+\)|\S++)(?:\s++|\z)/', $value, $matches, 0, $offset)) {
+            if (count($tokens) === $limit) {
                 return null;
             }
-            $offset += strlen($matches[0]);
-            $tokens[] = $matches[1];
+            $start = $offset;
+            $depth = 0;
+            do {
+                $offset += strcspn($value, $depth === 0 ? '()'.$whitespace : '()', $offset);
+                $delimiter = $value[$offset] ?? '';
+                if ($delimiter === '(') {
+                    ++$depth;
+                } elseif ($delimiter === ')') {
+                    --$depth;
+                } else {
+                    break;
+                }
+                ++$offset;
+            } while ($depth > 0);
+
+            if ($depth !== 0 || $offset === $start) {
+                return null;
+            }
+            $tokens[] = substr($value, $start, $offset - $start);
+            $spaces = strspn($value, $whitespace, $offset);
+            if ($spaces === 0 && $offset < strlen($value)) {
+                return null;
+            }
+            $offset += $spaces;
         }
 
         return $tokens;

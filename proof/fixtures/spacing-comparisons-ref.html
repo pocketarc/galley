@@ -1,0 +1,28 @@
+<!doctype html>
+<style>
+  @page {
+    size: 340px 140px;
+    margin: 35px 30px;
+    padding: 5px 20px;
+    @top-center {
+      content: "";
+      margin: 0 -20px;
+      padding: 5px 14px;
+      background: navy content-box;
+    }
+  }
+  @page :first {
+    size: 200px 140px;
+    margin: 35px 20px;
+    @top-center { margin: 0 -16px; padding: 5px 10px }
+  }
+  p {
+    font: 20px/24px Courier;
+    margin: 10px 12px;
+    padding: 6px 8px;
+    background: yellow content-box;
+  }
+  p + p { break-before: page; margin: 10px 18px; padding: 6px 10px }
+</style>
+<p>Paper</p>
+<p>Labels</p>

@@ -150,6 +150,8 @@ sources:
   - proof/fixtures/calculated-margins-ref.html
   - proof/fixtures/calculated-padding-print.html
   - proof/fixtures/calculated-padding-ref.html
+  - proof/fixtures/spacing-comparisons-print.html
+  - proof/fixtures/spacing-comparisons-ref.html
   - proof/fixtures/calculated-page-size-print.html
   - proof/fixtures/calculated-page-size-ref.html
   - proof/fixtures/calculated-widths-print.html
@@ -1859,6 +1861,21 @@ The header uses `margin-inline: calc(10px - 20%)`. Its navy background extends 1
 
 `AutomaticPageMarginTest.php` checks eight physical and twelve logical margin values from WPT. It applies the declarations to a 200-pixel square sheet with a 40-pixel font so the percentages and font units have the same basis as in WPT. The test compares the four margins with the expected pixel values. It skips the original HTML positioning rules.
 
+### Which width the spacing comparisons use
+
+In `spacing-comparisons-print.html`, the sheet widens from 200 to 340 pixels. The [page margins](/reference/html/#page-size-and-margins) on either side use `clamp(20px, 10%, 30px)`. The first sheet leaves 160 pixels between the margins and the second leaves 280.
+
+The navy header uses that whole gap. Its side margins of `max(-20px, -10%)` let it extend 16 pixels into each corner on the first sheet and 20 on the second. Padding takes back 10 and 14 pixels on each side. That leaves a navy strip 172 pixels wide on the first sheet and 292 on the second.
+
+The paragraph uses the space left after 20 pixels of page padding on each side. The yellow background covers just the text area.
+
+| Printable width | Margin per side | Padding per side | Yellow strip |
+| --- | --- | --- | --- |
+| 120 pixels | 12 pixels | 8 pixels | 80 pixels |
+| 240 pixels | 18 pixels | 10 pixels | 184 pixels |
+
+The reference sets each distance in pixels. `BlockSpacingTest.php` checks that both PDFs are identical and reads the positions of the text and colored strips. It also checks 13 [WPT clamp examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values/clamp-length-computed.html) with positive results as margins and padding.
+
 ### How padding changes the line break
 
 In `calculated-padding-print.html`, the sheet widens from 160 to 260 pixels. [Page padding](/reference/html/#page-size-and-margins) on each side takes 10% of that width minus 6 pixels. After two 10-pixel margins and the padding, the printable width grows from 120 to 200 pixels.
@@ -2141,7 +2158,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 280 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 281 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
