@@ -529,7 +529,9 @@ Set `--ink: green`, then use `color: var(--ink, (;))` to keep the text green. In
 
 Use `color: contrast-color(navy)` for white text on a navy background. CSS leaves the contrast algorithm up to the renderer. Galley returns black or white for the supplied opaque color. Set the background separately. The argument must be opaque.
 
-Galley keeps text and background colors in the PDF for both `print-color-adjust: exact` and `print-color-adjust: economy`. The `economy` hint allows a rendering engine to save ink. Galley does not remove colors or pass CSS print hints to the printer.
+Use `print-color-adjust: var(--ink, exact)` to supply a print hint. The specified colors appear in the PDF for both `exact` and `economy`. When `color-scheme: var(--scheme)` has the value `only dark`, the PDF contains the light colors.
+
+The `economy` hint allows a rendering engine to save ink. Galley does not remove colors or pass CSS print hints to the printer.
 
 Both `rgb()` and `rgba()` accept spaces or commas between channels. With spaces, you can mix numbers and percentages, as in `rgb(0 50% 0 / 1)`. With commas, use three numbers or three percentages. In either syntax, omit the alpha channel or set it to `1` or `100%` for full opacity.
 
@@ -930,7 +932,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The original Web Platform Tests (WPT) test-reference pairs make up 354 of 603 visual comparisons.
+Of 604 visual comparisons, 354 use the original test and reference pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

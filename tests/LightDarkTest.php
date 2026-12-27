@@ -70,6 +70,28 @@ final class LightDarkTest extends TestCase
         Pdf::html('<style>html { color-scheme: '.$scheme.' }</style>');
     }
 
+    #[TestWith(['valid', 22])]
+    #[TestWith(['invalid', 16])]
+    public function testVariableColorSchemesMatchTheUpstreamExamples(string $kind, int $count): void
+    {
+        $html = file_get_contents(self::WPT.'css-color-adjust/parsing/color-scheme-'.$kind.'.html');
+        self::assertIsString($html);
+        self::assertSame($count, preg_match_all('/test_'.$kind.'_value\("color-scheme", "([^"]+)"/', $html, $cases));
+        $reference = Pdf::html('<p style="color:navy">X</p>')->output();
+        foreach ($cases[1] as $scheme) {
+            $css = 'p {color-scheme:var(--scheme,'.$scheme.');color:light-dark(navy,red)}';
+            try {
+                $pdf = Pdf::html('<style>'.$css.'</style><p>X</p>')->output();
+            } catch (InvalidArgumentException $error) {
+                self::assertSame('invalid', $kind, $scheme);
+                self::assertStringContainsString('color-scheme', $error->getMessage());
+                continue;
+            }
+            self::assertSame('valid', $kind, $scheme);
+            self::assertSame($reference, $pdf, $scheme);
+        }
+    }
+
     public function testPrintUsesLightColors(): void
     {
         $base = __DIR__.'/../proof/fixtures/light-dark-';

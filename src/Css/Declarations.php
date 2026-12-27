@@ -258,35 +258,19 @@ final class Declarations
         if ($name === 'content' && ($pseudo || $marginBox)) {
             return [$name => VariableValue::parse($name, $value, $strings)];
         }
-        $pageProperty = $page && ($marginBox ? $name === 'z-index' : $name === 'size' || $name === 'page-orientation');
-        if (!$pageProperty && !self::allowsVariables($name)) {
-            return null;
-        }
 
         $pending = VariableValue::parse($name, $value, $strings);
-        $defaults = $marginBox ? self::marginBox(null, $name.':initial', []) : self::parse($name.':initial', $page);
+        if ($marginBox) {
+            $defaults = self::marginBox(null, $name.':initial', []);
+        } else {
+            try {
+                $defaults = self::parse($name.':initial', $page);
+            } catch (InvalidArgumentException $error) {
+                throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}.", previous: $error);
+            }
+        }
 
         return array_fill_keys(array_column($defaults, 0), $pending);
-    }
-
-    private static function allowsVariables(string $name): bool
-    {
-        return self::isFont($name) || $name === 'color' || $name === 'box-sizing'
-            || in_array($name, self::ALIGNMENT_PROPERTIES, true)
-            || $name === 'vertical-align' || isset(self::VERTICAL_DEFAULTS[$name])
-            || in_array($name, [
-                'list-style', 'list-style-position', 'list-style-type', 'list-style-image',
-                'counter-reset', 'counter-increment', 'counter-set',
-                'display', 'quotes', 'string-set', 'bookmark-label', 'bookmark-level', 'bookmark-state',
-                'page', 'break-before', 'break-after', 'break-inside',
-                'page-break-before', 'page-break-after', 'page-break-inside',
-                'overflow', ...self::OVERFLOW_AXES, 'overflow-clip-margin',
-                'text-indent', 'letter-spacing', 'word-spacing', 'text-transform', 'text-underline-offset',
-                'white-space', 'white-space-collapse', 'text-wrap', 'text-wrap-mode', 'tab-size',
-                'overflow-wrap', 'word-wrap', 'word-break', 'line-break', 'hyphens', 'hyphenate-character',
-            ], true)
-            || preg_match('/\A(?:background|border|outline|text-decoration|margin|padding)(?:-|\z)/', $name)
-            || preg_match('/\A(?:(?:min|max)-)?(?:width|height)\z/', self::physicalDimension($name));
     }
 
     private static function hyphenateCharacter(string $value, array $strings): array
