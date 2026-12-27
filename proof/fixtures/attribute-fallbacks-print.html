@@ -1,0 +1,22 @@
+<!doctype html>
+<link rel="match" href="attribute-fallbacks-ref.html">
+<style>
+  @page {
+    size: 360px 144px;
+    margin: 40px 20px;
+    @top-left { content: string(Section) }
+  }
+  body { counter-reset: Part }
+  h2 {
+    counter-increment: Part;
+    bookmark-label: attr(data-short, attr(title, content()));
+    string-set: Section attr(data-short, attr(title, content()));
+  }
+  h2::before { content: attr(data-code, counter(Part) ". ") }
+  .one { page: First }
+  .two { page: Second }
+  .three { page: Third }
+</style>
+<h2 class="one" data-short="Orders" title="Shipping" data-code="A. ">Orders by region</h2>
+<h2 class="two" title="Returns">Returned items</h2>
+<h2 class="three">Standard shipping</h2>

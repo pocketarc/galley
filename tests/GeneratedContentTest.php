@@ -64,6 +64,46 @@ final class GeneratedContentTest extends TestCase
         self::assertSame(Pdf::html($css.$control)->output(), Pdf::html($css.$rules.$html)->output());
     }
 
+    public function testOnlyTheSelectedFallbackChangesQuoteDepth(): void
+    {
+        $style = '<style>body {quotes:"[" "]" "(" ")"} p::before {content:attr(title, open-quote)}'
+            .'p::after {content:close-quote}</style>';
+        $html = '<p title=""><q>Orders</q></p><p><q>Returns</q></p>';
+        self::assertSame(Pdf::html('<p>[Orders]</p><p>[(Returns)]</p>')->output(), Pdf::html($style.$html)->output());
+    }
+
+    public function testMissingTypedAttributesInvalidateOnlyTheSelectedBranch(): void
+    {
+        $style = '<style>body {counter-reset: A} p::before {content:attr(title, "X" attr(data-id raw-string));'
+            .'counter-increment:A} p::after {content:counter(A)}</style>';
+        $html = '<p title="Y">A</p><p>B</p><p data-id="0">C</p>';
+        self::assertSame(Pdf::html('<p>YA1</p><p>B1</p><p>X0C2</p>')->output(), Pdf::html($style.$html)->output());
+    }
+
+    public function testGeneratedTextLimitAppliesOnlyToTheSelectedFallback(): void
+    {
+        $style = '<style>p::before {content:attr(title, attr(data-id) attr(data-id))}</style>';
+        $html = '<p title="A" data-id="'.str_repeat('X', 32768).'">B</p>';
+        self::assertSame(Pdf::html('<p>AB</p>')->output(), Pdf::html($style.$html)->output());
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html($style.str_replace(' title="A"', '', $html));
+    }
+
+    #[TestWith(['p::before {content:attr(title, attr(data-code, content()))}'])]
+    #[TestWith(['p::before {content:attr(title, attr(data-code, counter(page)))}'])]
+    #[TestWith(['p::after {content:attr(title, attr(data-code, ))}'])]
+    #[TestWith(['p::after {content:attr(title, attr(data-code, "A"), "B")}'])]
+    #[TestWith(['p::after {content:attr(title, attr(data-code, "A")}'])]
+    #[TestWith(['p::after {content:attr(title, attr(data-code)))}'])]
+    #[TestWith(['p {bookmark-label:attr(title, attr(data-code, open-quote))}'])]
+    #[TestWith(['p {string-set:S attr(title, attr(data-code), T "x")}'])]
+    #[TestWith(['p {string-set:S attr(title, attr(data-code, content(marker)))}'])]
+    public function testInvalidNestedValuesFailInInactiveRules(string $rule): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>@media screen {'.$rule.'}</style><p title="A">B</p>');
+    }
+
     public function testOnlyWinningVisibleValuesAreExpanded(): void
     {
         $html = <<<'HTML'

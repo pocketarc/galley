@@ -710,10 +710,10 @@ final class Stylesheet
         // The label must use the counter value before the prefix or a child can change it.
         if (!$counters->counting && (isset($properties['bookmark-label']) || isset($properties['string-set']))) {
             if (isset($properties['bookmark-label'])) {
-                $properties['bookmark-label'][1] = $properties['bookmark-label'][1]->capture($counters);
+                $properties['bookmark-label'][1] = $properties['bookmark-label'][1]->capture($counters, $element);
             }
             foreach ($properties['string-set'][1] ?? [] as $index => [, $source]) {
-                $properties['string-set'][1][$index][1] = $source->capture($counters);
+                $properties['string-set'][1][$index][1] = $source->capture($counters, $element);
             }
             $this->styles[$element] = $properties;
         }

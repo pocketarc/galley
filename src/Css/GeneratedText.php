@@ -9,12 +9,7 @@ use InvalidArgumentException;
 
 final readonly class GeneratedText
 {
-    private const string ATTRIBUTE = <<<'REGEX'
-        ~attr\(\s*\|?((?:--|-?[a-z_])[a-z0-9_-]*+)
-          (?:\s+(raw-string))?\s*
-          (?:,\s*(?:\x1f(\d+)\x1f|(content\(\s*(?:(text|first-letter|before|after)\s*)?\)))\s*)?
-        \)\s*~Aix
-        REGEX;
+    private const string ATTRIBUTE = '~attr\(\s*\|?((?:--|-?[a-z_])[a-z0-9_-]*+)(?:\s+(raw-string))?\s*([,)])\s*~Ai';
 
     public bool $hasCounters;
 
@@ -68,7 +63,19 @@ final readonly class GeneratedText
         string $value, array $strings, int &$offset, array $styles, bool $named, bool $pseudo = false,
     ): ?self {
         $parts = [];
+        // Counter capture depends on a flat fallback list and the last fallback index to skip unused values in nested attributes.
+        $fallbacks = [];
         while ($offset < strlen($value) && $value[$offset] !== ',') {
+            if ($value[$offset] === ')') {
+                $start = array_pop($fallbacks);
+                $end = count($parts) - 1;
+                if ($start === null || $start === $end) {
+                    return null;
+                }
+                $parts[$start][1] = $end;
+                $offset += 1 + strspn($value, " \t\r\n\f\v", $offset + 1);
+                continue;
+            }
             if (preg_match('/\x1f(\d+)\x1f\s*/A', $value, $token, 0, $offset) && isset($strings[$token[1]])) {
                 $parts[] = $pseudo ? $strings[$token[1]] : self::normalize($strings[$token[1]], $named);
             } elseif ($pseudo && preg_match('/((?:no-)?(?:open|close)-quote)(?![a-z0-9_-])\s*/Ai', $value, $token, 0, $offset)) {
@@ -76,17 +83,11 @@ final readonly class GeneratedText
             } elseif (!$pseudo && (preg_match('/content\(\s*(?:(text|first-letter|before|after)\s*)?\)\s*/Ai', $value, $token, 0, $offset)
                 || ($named && preg_match('/contents(?![a-z0-9_-])\s*/Ai', $value, $token, 0, $offset)))) {
                 $parts[] = self::source($token[1] ?? '');
-            } elseif (preg_match(self::ATTRIBUTE, $value, $token, PREG_UNMATCHED_AS_NULL, $offset)) {
-                if (($token[3] !== null && !isset($strings[$token[3]])) || ($pseudo && $token[4] !== null)) {
-                    return null;
+            } elseif (preg_match(self::ATTRIBUTE, $value, $token, 0, $offset)) {
+                if ($token[3] === ',') {
+                    $fallbacks[] = count($parts);
                 }
-                $fallback = match (true) {
-                    $token[3] !== null => $pseudo ? $strings[$token[3]] : self::normalize($strings[$token[3]], $named),
-                    $token[4] !== null => self::source($token[5] ?? ''),
-                    $token[2] !== null => false,
-                    default => '',
-                };
-                $parts[] = [strtolower($token[1]), $fallback];
+                $parts[] = [strtolower($token[1]), $token[2] === '' ? '' : false];
             } elseif (($counter = CounterReference::read($value, $offset, $strings, $styles)) !== null) {
                 if ($pseudo && ($counter->name === 'page' || $counter->name === 'pages')) {
                     throw new InvalidArgumentException('Use the page and pages counters only in page margins, running titles or bookmarks.');
@@ -99,7 +100,7 @@ final readonly class GeneratedText
             $offset += strlen($token[0]);
         }
 
-        return $parts === [] ? null : new self($parts);
+        return $parts === [] || $fallbacks !== [] ? null : new self($parts);
     }
 
     private static function source(string $argument): TextSource
@@ -107,16 +108,19 @@ final readonly class GeneratedText
         return $argument === '' ? TextSource::Text : TextSource::from(strtolower($argument));
     }
 
-    public function capture(ElementCounters $counters): self
+    public function capture(ElementCounters $counters, ?Element $element = null): self
     {
         if (!$this->hasCounters) {
             return $this;
         }
 
         $parts = $this->parts;
-        foreach ($parts as $index => $part) {
+        for ($index = 0; $index < count($parts); ++$index) {
+            $part = $parts[$index];
             if ($part instanceof CounterReference) {
                 $parts[$index] = $counters->capture($part);
+            } elseif (is_array($part) && is_int($part[1]) && $element?->hasAttribute($part[0])) {
+                $index = $part[1];
             }
         }
 
@@ -182,12 +186,20 @@ final readonly class GeneratedText
         Element $element, array &$attributes, bool $collapse, array $generated, bool $raw = false,
     ): ?array {
         $parts = [];
-        foreach ($this->parts as $part) {
+        for ($index = 0; $index < count($this->parts); ++$index) {
+            $part = $this->parts[$index];
             if (is_array($part)) {
                 [$name, $fallback] = $part;
                 if (!array_key_exists($name, $attributes)) {
                     $value = $element->getAttribute($name);
                     $attributes[$name] = $value === null || $raw ? $value : self::normalize($value, $collapse);
+                }
+                // A present empty attribute remains selected. Do not expand quotes or inspect later attributes.
+                if (is_int($fallback)) {
+                    if ($attributes[$name] === null) {
+                        continue;
+                    }
+                    $index = $fallback;
                 }
                 $part = $attributes[$name] ?? $fallback;
                 // If attr() has an explicit type and no fallback, a missing attribute invalidates the entire declaration at computed-value time.

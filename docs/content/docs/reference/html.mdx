@@ -1010,7 +1010,9 @@ The bookmarks read `Rates`, `A1 - North` and `Returns`. All three headings print
 | `attr(title raw-string)` | The whole label reverts to the element's text |
 | `attr(title raw-string, "Details")` | `Details` |
 
-Use an unescaped ASCII identifier for the attribute name. HTML attribute names ignore case. A leading `|` selects the empty namespace. Galley accepts the optional `raw-string` type and a single quoted string, `content()`, `content(text)`, `content(first-letter)`, [`content(before)` or `content(after)`](#generated-text) as the fallback.
+Use an unescaped ASCII identifier for the attribute name. HTML attribute names ignore case. A leading `|` selects the empty namespace. Galley accepts the optional `raw-string` type. After the comma, supply one or more parts allowed in the same label, including another `attr()`. Galley checks the syntax of the whole expression but reads only the attributes it needs.
+
+For example, `bookmark-label: attr(data-short, attr(title, content()))` uses the first attribute present, even if its value is empty. If both are missing, the bookmark uses the heading text. To number only the headings that lack a short label, use `bookmark-label: attr(data-short, counter(Part) ". " content())`.
 
 The HTML parser decodes character references before Galley reads the value. CSS escapes in an attribute value stay literal. The value must use the [supported characters](#text). The 65,535-character limit applies to the combined label.
 
@@ -1064,7 +1066,7 @@ Both the heading and the page header read `3. Returns`. The default PDF bookmark
 | [Block layout](#block-layout) | With block display, the same dimensions, spacing, borders, alignment and page breaks as a block `span`. |
 | Text styles | The same [fonts](#inline-fonts), [colors](#color), [backgrounds](#inline-backgrounds), [decorations](#text-decorations), [vertical alignment](#inline-vertical-alignment), [letter case](#letter-case), [white space](#white-space) and wrapping rules as a `span`. |
 
-Galley joins the parts without adding spaces. In this context, `attr()` reads the element's own attribute and accepts a quoted fallback. A missing attribute gives an empty string unless you supply a fallback or specify `raw-string`. With `raw-string` and no fallback, a missing attribute suppresses the entire prefix or suffix. Each side can produce up to 65,535 bytes after expansion.
+Galley joins the parts without adding spaces. In this context, `attr()` reads the element's own attribute. Its fallback accepts the same parts as generated text, including nested attributes, quotation marks and element counters. For example, `li::marker { content: attr(data-code, counter(list-item) ")") " " }` prints the item number followed by a closing parenthesis when `data-code` is missing. A missing attribute gives an empty string unless you supply a fallback or specify `raw-string`. With `raw-string` and no fallback, a missing attribute suppresses the entire prefix or suffix. Each side can produce up to 65,535 bytes after expansion.
 
 Generated text inherits text styles from its element. Each side has its own [cascade](#css-rules). Selectors such as `:empty` and `:has(span)` see only the source HTML. A hidden element prints neither prefix nor suffix.
 
@@ -2462,7 +2464,7 @@ h2 { string-set: Section content(), Code "Part " attr(data-code) }
 h2.appendix { string-set: none }
 ```
 
-Galley joins quoted strings, [attribute values](#bookmark-labels-from-attributes), text, [element counters](#numbers-in-titles-and-bookmarks) and [page counters](#page-counters) in order. `content()`, `content(text)` and `contents` use the full original text, including lines that continue on later sheets. Use [`content(before)` or `content(after)`](#generated-text) for a generated prefix or suffix. The margin box applies its own letter case and spacing. A missing attribute with an explicit `raw-string` type and no fallback invalidates the entire assignment list.
+Galley joins quoted strings, [attribute values](#bookmark-labels-from-attributes), text, [element counters](#numbers-in-titles-and-bookmarks) and [page counters](#page-counters) in order. `content()`, `content(text)` and `contents` use the full original text, including lines that continue on later sheets. Use [`content(before)` or `content(after)`](#generated-text) for a generated prefix or suffix. The margin box applies its own letter case and spacing. Each [attribute fallback](#bookmark-labels-from-attributes) can combine these same parts. A missing attribute with an explicit `raw-string` type and no fallback invalidates the entire assignment list only if Galley reaches that attribute.
 
 The winning declaration replaces the whole list. `string-set: none` skips the assignment and leaves the previous value in effect. Use `string-set: Section ""` to clear a title.
 
