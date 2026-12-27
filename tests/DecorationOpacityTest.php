@@ -106,7 +106,7 @@ final class DecorationOpacityTest extends PaginationTestCase
 
     #[TestWith(['color:#1234'])]
     #[TestWith(['border:solid #aabbcc01'])]
-    #[TestWith(['outline:solid rgb(255 0 0 / 0.4)'])]
+    #[TestWith(['outline:solid rgb(255 0 0 / 0.4 / 1)'])]
     #[TestWith(['text-decoration:underline color-mix(in srgb,red,transparent)'])]
     public function testUnsupportedAlphaValuesStillFail(string $style): void
     {

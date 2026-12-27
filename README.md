@@ -425,6 +425,8 @@ Use `overflow-clip-margin: content-box calc(4px - 0.5em)` to move the clip insid
 
 Use `section { outline: 2px solid navy; outline-offset: 4px }` to frame a section while keeping its text in place. The outline starts 4 pixels outside the border. A negative offset moves the line inward and can cover text. Galley draws a separate outline on each sheet occupied by the section. A block with no height has no outline.
 
+Use `outline: 6px solid rgb(0 0 0 / 40%)` to set a black outline with 40% opacity. Set `outline-offset: inset` to place the outline inside the border edge. The background shows through it.
+
 Use `outline: auto` for a three-pixel solid line in Galley's accent color (`#b3d7ff`). Use `outline: auto navy` to set a different color. When `outline-style: auto` is set, `outline-width` is ignored, including a value of zero. For other styles, set `outline-color: auto` to use the text color.
 
 Use `outline-offset: inset` to draw the outline just inside the border edge. With `outline: calc(0.2em + 2px) double navy` and a font size of 20 pixels, the outline width is 6 pixels. The offset tracks the final outline width when a later declaration sets a different outline width.
@@ -519,7 +521,7 @@ Use `color(display-p3 ...)` or `color(display-p3-linear ...)` for Display P3 col
 
 Use `xyz` or `xyz-d65` for the D65 white point. Use `xyz-d50` for D50. Both `color(xyz 0.216595 0.1459994 0.594365)` and `color(xyz-d50 0.2004941 0.140872 0.4470838)` print as `#7654cd`.
 
-For borders, backgrounds, text decorations and outlines, use `transparent`, `#0000` or a color with zero alpha, such as `rgb(0 0 0 / 0)`. For backgrounds, underlines, overlines and strikethroughs, specify partial opacity with hexadecimal colors or color functions such as `rgb()` and `hsl()`. Galley rounds alpha to the nearest of 256 levels. Text colors must be fully opaque. Use fully opaque or fully transparent colors for borders and outlines.
+For borders, backgrounds, text decorations and outlines, use `transparent`, `#0000` or a color with zero alpha, such as `rgb(0 0 0 / 0)`. For backgrounds, outlines, underlines, overlines and strikethroughs, use hexadecimal colors or color functions such as `rgb()` and `hsl()` to set partial opacity. Galley rounds alpha to the nearest of 256 levels. Text colors must be fully opaque. Use fully opaque or fully transparent colors for borders.
 
 Text is black by default. Set `color` on `html` to change the text color throughout the document, including headers and footers.
 
@@ -880,7 +882,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of the 517 visual comparisons, 292 are based on unchanged test and reference pairs from Web Platform Tests (WPT).
+The 518 visual comparisons include 292 unchanged test and reference pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

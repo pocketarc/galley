@@ -1262,7 +1262,7 @@ final class Declarations
         if (str_starts_with($name, 'outline-')) {
             $parsed = match ($name) {
                 'outline-style' => $value === 'auto' || in_array($value, self::OUTLINE_STYLES, true) ? $value : null,
-                'outline-color' => $value === 'auto' ? $value : Color::parsePaint($value),
+                'outline-color' => $value === 'auto' ? $value : Color::parsePaint($value, partial: true),
                 'outline-width' => self::lineWidth($value, $viewport),
                 default => null,
             };
@@ -1294,7 +1294,7 @@ final class Declarations
             } elseif ($width === null && ($length = self::lineWidth($part, $viewport)) !== null) {
                 $width = $length;
             } elseif ($color === null) {
-                $color = Color::parsePaint(str_replace("\v", ' ', $part));
+                $color = Color::parsePaint(str_replace("\v", ' ', $part), partial: $name === 'outline');
                 if ($color === null) {
                     return [];
                 }

@@ -35,6 +35,7 @@ final class PdfWriter
 
     private bool $usesWave = false;
     private array $opacities = [];
+    private array $outlineForms = [];
 
     public static function write(iterable $pages, Flow $flow): array
     {
@@ -186,11 +187,11 @@ final class PdfWriter
             }
             // Outlines paint after all text on each sheet and can overlap nearby text.
             foreach ($outlines as $item) {
-                $stream .= self::drawOutline($paper, $item);
+                $stream .= $this->drawOutline($paper, $item);
             }
             $outline = $flow->pageOutlineFor($pageName, $pageIndex);
             if ($outline !== null) {
-                $stream .= self::drawOutline($paper, new Outline($paper->marginLeftPx, $paper->marginTopPx,
+                $stream .= $this->drawOutline($paper, new Outline($paper->marginLeftPx, $paper->marginTopPx,
                     $paper->widthInsideMarginsPx, $paper->heightInsideMarginsPx, ...$outline));
             }
             $parentTree[] = $pageIndex.' ['.implode(' ', $parents).']';
@@ -240,11 +241,16 @@ final class PdfWriter
         unset($deferred);
 
         $fonts = self::fontResources($objects, $fontIds, $mapped);
-        $forms = '';
+        $xObjects = [];
         if ($this->usesWave) {
             $objects[] = self::waveForm();
-            $forms = ' /XObject << /Wave '.count($objects).' 0 R >>';
+            $xObjects[] = '/Wave '.count($objects).' 0 R';
         }
+        foreach ($this->outlineForms as $form => $name) {
+            $objects[] = $form;
+            $xObjects[] = $name.' '.count($objects).' 0 R';
+        }
+        $forms = $xObjects === [] ? '' : ' /XObject << '.implode(' ', $xObjects).' >>';
         $states = $this->opacities === [] ? '' : ' /ExtGState << '.implode(' ', $this->opacities).' >>';
         $objects[2] = '<< /Type /Pages /Count '.count($kids).' /Kids ['.implode(' ', $kids).']'
             ." /MediaBox {$mediaBox} /Resources << /Font << {$fonts} >>{$forms}{$states} >> >>";
@@ -266,7 +272,7 @@ final class PdfWriter
             if ($item instanceof Rectangle || $item instanceof BorderSide) {
                 $stream .= $this->drawPaint($item, $paper);
             } elseif ($item instanceof Outline) {
-                $stream .= self::drawOutline($paper, $item);
+                $stream .= $this->drawOutline($paper, $item);
             } else {
                 [$behind, $strikes] = $this->drawDecorations([$item], $paper);
                 $stream .= $behind."/Artifact << /Type /Pagination >> BDC\nBT\n"
@@ -473,10 +479,20 @@ final class PdfWriter
         ]);
     }
 
-    private static function drawOutline(Paper $paper, Outline $outline): string
+    private function drawOutline(Paper $paper, Outline $outline): string
+    {
+        if (!preg_match('/\A([0-9a-f]{6})([0-9a-f]{2})\z/', $outline->color, $rgba)) {
+            return $this->outlineStream($paper, $outline, $outline->color);
+        }
+
+        $stream = $this->outlineStream($paper, $outline, $rgba[1], partial: true);
+
+        return $stream === '' ? '' : $this->withOpacity($stream, $rgba[2]);
+    }
+
+    private function outlineStream(Paper $paper, Outline $outline, string $color, bool $partial = false): string
     {
         $width = $outline->thicknessPx;
-        $color = $outline->color;
         $left = $outline->leftPx;
         $top = $paper->heightPx - $outline->topPx;
         // A large negative offset can close the gap on just one axis.
@@ -489,6 +505,18 @@ final class PdfWriter
             $outerWidth = $outline->widthPx + 2 * ($width - $x);
             $outerHeight = $outline->heightPx + 2 * ($width - $y);
             $clip ??= new Clip(0, 0, $paper->widthPx, $paper->heightPx);
+            // The sides of a shaded outline overlap to hide gaps. Applying opacity to each side would darken
+            // the corners.
+            $area = null;
+            if ($partial && in_array($outline->style, ['ridge', 'groove', 'inset', 'outset'], true)) {
+                $area = (new Rectangle($color, $outerLeft, $outerTop, $outerWidth, $outerHeight))->clipped($clip);
+                if ($area === null) {
+                    return '';
+                }
+                $outerLeft -= $area->leftPx;
+                $outerTop += $paper->heightPx - $area->heightPx - $area->topPx;
+                $clip = new Clip(0, $paper->heightPx - $area->heightPx, $area->widthPx, $paper->heightPx);
+            }
             $stream = '';
             foreach (BorderSide::shapes(array_fill(0, 4, $color), array_fill(0, 4, $width),
                 $outerLeft, $outerTop, $outerWidth, $outerHeight, array_fill(0, 4, $outline->style)) as $shape) {
@@ -498,7 +526,7 @@ final class PdfWriter
                 }
             }
 
-            return $stream;
+            return $area === null || $stream === '' ? $stream : $this->outlineGroup($stream, $area, $paper);
         }
         $minX = $clip->left ?? 0;
         $maxX = $clip->right ?? $paper->widthPx;
@@ -516,6 +544,19 @@ final class PdfWriter
         }
 
         return self::drawFrame($color, $edge($width), $edge(0));
+    }
+
+    private function outlineGroup(string $stream, Rectangle $area, Paper $paper): string
+    {
+        $box = '[0 0 '.self::points($area->widthPx).' '.self::points($area->heightPx).']';
+        $form = "<< /Type /XObject /Subtype /Form /BBox {$box}"
+            .' /Group << /S /Transparency /I true /CS /DeviceRGB >> /Resources << >> /Length '
+            .strlen($stream)." >>\nstream\n{$stream}endstream";
+        $name = $this->outlineForms[$form] ??= '/Outline'.count($this->outlineForms);
+        $x = self::points($area->leftPx);
+        $y = self::points($paper->heightPx - $area->topPx - $area->heightPx);
+
+        return "/Artifact BMC\n1 0 0 1 {$x} {$y} cm\n{$name} Do\nEMC\n";
     }
 
     private static function drawFrame(string $color, array $outer, array $inner): string
@@ -656,10 +697,11 @@ final class PdfWriter
         }
         $stream = $shape instanceof Rectangle ? self::drawShape($bounds, $paper)
             : self::clipped($this->drawPattern($shape->style, $bounds, $paper, $alpha !== null), $clip, $paper);
-        if ($alpha === null) {
-            return $stream;
-        }
+        return $alpha === null ? $stream : $this->withOpacity($stream, $alpha);
+    }
 
+    private function withOpacity(string $stream, string $alpha): string
+    {
         // Restore both opacity settings before drawing the next shape or any text because either persists and
         // could tint later content.
         $opacity = hexdec($alpha) / 255;

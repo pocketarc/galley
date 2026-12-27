@@ -187,7 +187,7 @@ final class BlockOutlineTest extends PaginationTestCase
     #[TestWith(['p {outline:solid calc(19200px + 1px)}'])]
     #[TestWith(['p {outline:solid;outline-offset:calc(-19200px - 1px)}'])]
     #[TestWith(['p {outline-width:-1px}'])]
-    #[TestWith(['p {outline:solid #0004}'])]
+    #[TestWith(['p {outline:solid #0004 #0005}'])]
     #[TestWith(['p {outline:solid double}'])]
     #[TestWith(['p {outline-top:solid}'])]
     public function testUnsupportedBlockOutlines(string $css): void

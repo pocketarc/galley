@@ -95,19 +95,18 @@ final class AutomaticOutlineTest extends PaginationTestCase
         }
     }
 
-    #[TestWith(['outline', 'valid', 20, 17])]
-    #[TestWith(['outline', 'invalid', 4, 0])]
-    #[TestWith(['outline-color', 'valid', 2, 1])]
-    #[TestWith(['outline-color', 'invalid', 3, 0])]
-    public function testUpstreamOutlineAndColorDeclarations(string $name, string $kind, int $count, int $supported): void
+    #[TestWith(['outline', 'valid', 20])]
+    #[TestWith(['outline', 'invalid', 4])]
+    #[TestWith(['outline-color', 'valid', 2])]
+    #[TestWith(['outline-color', 'invalid', 3])]
+    public function testUpstreamOutlineAndColorDeclarations(string $name, string $kind, int $count): void
     {
         $source = file_get_contents(self::PARSING.$name.'-'.$kind.'.html');
         self::assertIsString($source);
         self::assertSame($count, preg_match_all('/test_'.$kind.'_value\("'.$name.'", "([^"]+)"/', $source, $matches));
-        $accepted = 0;
+        $valid = $kind === 'valid';
         foreach ($matches[1] as $value) {
             $css = $name.':'.$value;
-            $valid = $kind === 'valid' && !str_contains($value, 'rgba(');
             foreach (['p {'.$css.'}', '@page {'.$css.'}', '@page {@top-center {content:"A";'.$css.'}}'] as $rule) {
                 try {
                     Pdf::html('<style>'.$rule.'</style><p>A</p>');
@@ -116,11 +115,7 @@ final class AutomaticOutlineTest extends PaginationTestCase
                     self::assertFalse($valid, $rule.' '.$e->getMessage());
                 }
             }
-            if ($valid) {
-                ++$accepted;
-            }
         }
-        self::assertSame($supported, $accepted);
     }
 
     public function testComputedOutlineStylesKeepTheirNames(): void
