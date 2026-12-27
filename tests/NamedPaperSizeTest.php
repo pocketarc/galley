@@ -45,6 +45,122 @@ final class NamedPaperSizeTest extends TestCase
         }
     }
 
+    public function testMetricPaperMatchesTheUpstreamReferenceInBothOrientations(): void
+    {
+        $sizes = [
+            'a5' => [148, 210], 'a4' => [210, 297], 'a3' => [297, 420],
+            'b5' => [176, 250], 'b4' => [250, 353], 'jis-b5' => [182, 257], 'jis-b4' => [257, 364],
+        ];
+        $sheets = [];
+        foreach ($sizes as $name => [$width, $height]) {
+            $sheets[] = [$name, $width, $height];
+            $sheets[] = [$name.' landscape', $height, $width];
+        }
+
+        foreach (['-print', '-print-ref'] as $suffix) {
+            $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-page/page-size-011'.$suffix.'.html');
+            self::assertIsString($html);
+            $pdf = Pdf::html($html, new Paper(480, 288, 48), Font::TimesRoman);
+            self::assertCount(14, $pdf->papers);
+            $output = $pdf->output();
+            self::assertSame(14, preg_match_all('~/MediaBox \[0 0 ([\d.]+ [\d.]+)\]~', $output, $boxes));
+            self::assertSame(14, preg_match_all('/^stream\n(.*?)endstream$/ms', $output, $streams));
+            foreach ($sheets as $index => [$label, $width, $height]) {
+                $paper = $pdf->papers[$index];
+                self::assertSame(38, $paper->marginPx);
+                self::assertEqualsWithDelta($width, $paper->widthPt * 25.4 / 72, 0.000001);
+                self::assertEqualsWithDelta($height, $paper->heightPt * 25.4 / 72, 0.000001);
+                self::assertSame(sprintf('%.6F %.6F', $width * 72 / 25.4, $height * 72 / 25.4), $boxes[1][$index]);
+                self::assertStringContainsString('<'.bin2hex('Page size: '.$label).'> Tj', $streams[1][$index]);
+            }
+        }
+    }
+
+    #[TestWith(['A4', '10mm'])]
+    #[TestWith(['portrait a4', '1cm'])]
+    #[TestWith(['a\34  portrait', '40Q'])]
+    #[TestWith(['210mm 297mm', '1e1mm'])]
+    #[TestWith(['21cm 29.7cm', '1\63 m'])]
+    #[TestWith(['840Q 1188Q', '4e1Q'])]
+    public function testMetricSheetAndMarginUnitsMatchA4(string $size, string $margin): void
+    {
+        $pdf = Pdf::html('<style>@page { size:'.$size.'; margin:'.$margin.' }</style>X');
+        $paper = $pdf->paper;
+        self::assertSame([794, 1123, 38], [$paper->widthPx, $paper->heightPx, $paper->marginPx]);
+        self::assertSame([718, 1047], [$paper->printableWidthPx, $paper->printableHeightPx]);
+        self::assertStringContainsString('/MediaBox [0 0 595.275591 841.889764]', $pdf->output());
+    }
+
+    public function testMetricAndPixelSheetsCanShareLayoutDimensionsButDifferInPrint(): void
+    {
+        $html = '<style>@page{size:A4;margin:10mm}@page :left{size:794px 1123px}p+p{break-before:page}</style>'
+            .'<p>One</p><p>Two</p><p>Three</p>';
+        $pdf = Pdf::html($html);
+        self::assertSame([794, 794, 794], array_column($pdf->papers, 'widthPx'));
+        self::assertSame([595.275591, 595.5, 595.275591], array_column($pdf->papers, 'widthPt'));
+        self::assertSame(2, substr_count($pdf->output(), '/MediaBox'));
+        self::assertStringContainsString('/MediaBox [0 0 595.50 842.25] /StructParents 1', $pdf->output());
+    }
+
+    public function testMetricSheetLimitsChangeOnlyTheConstrainedAxis(): void
+    {
+        $html = '<style>@page{size:A4;margin:0;max-width:300px}</style>X';
+        self::assertStringContainsString('/MediaBox [0 0 225.00 841.889764]', Pdf::html($html)->output());
+    }
+
+    public function testReusingMetricPaperPreservesItsPhysicalSizeAndSwapsAxesForLandscape(): void
+    {
+        $paper = Pdf::html('<style>@page{size:A4;margin:10mm}</style>X')->paper;
+        self::assertEquals($paper, Pdf::html('X', $paper)->paper);
+        $pdf = Pdf::html('<style>@page{size:landscape}</style>X', $paper);
+        self::assertSame([1123, 794], [$pdf->paper->widthPx, $pdf->paper->heightPx]);
+        self::assertStringContainsString('/MediaBox [0 0 841.889764 595.275591]', $pdf->output());
+        self::assertEquals($pdf->paper, Pdf::html('<style>@page{size:landscape A4;margin:10mm}</style>X')->paper);
+    }
+
+    #[TestWith([4, 2.99])]
+    #[TestWith([794, 612.0])]
+    #[TestWith([19200, 14400.01])]
+    #[TestWith([794, INF])]
+    #[TestWith([794, NAN])]
+    public function testInconsistentSheetDimensionsAreRejected(int $pixels, float $points): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        new Paper($pixels, 100, 0, widthPt: $points);
+    }
+
+    #[TestWith(['width:210mm'])]
+    #[TestWith(['margin:10mm'])]
+    #[TestWith(['padding:1cm'])]
+    public function testMetricPageUnitsDoNotChangeBlockLengthRules(string $declaration): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>@page{size:A4;margin:10mm}p{'.$declaration.'}</style><p>X</p>');
+    }
+
+    public function testMetricPageVariablesSetTheSheetMarginsAndPadding(): void
+    {
+        $html = '<style>@page{--sheet:A4;--gap:1cm;size:var(--sheet);margin:var(--gap);padding:2mm 3mm;'
+            .'@top-center{content:counter(page)}}</style>Test';
+        $pdf = Pdf::html($html);
+        $paper = $pdf->paper;
+        self::assertSame([38, 8, 11], [$paper->marginPx, $paper->paddingTopPx, $paper->paddingLeftPx]);
+        self::assertSame([49, 46], [$paper->printableLeftPx, $paper->printableTopPx]);
+        self::assertStringContainsString('1 0 0 1 0 -0.360236 cm', $pdf->output());
+        self::assertStringContainsString('<31> Tj', $pdf->output());
+    }
+
+    public function testRotatedMetricSheetsKeepTheBackgroundAndBookmarkAtThePageEdge(): void
+    {
+        $pdf = Pdf::html('<style>@page{size:A4;margin:0;background:navy;page-orientation:rotate-left}</style><h1>Title</h1>');
+        self::assertSame([1123, 794], [$pdf->paper->displayWidthPx, $pdf->paper->displayHeightPx]);
+        $output = $pdf->output();
+        self::assertStringContainsString('/Rotate 270', $output);
+        self::assertStringContainsString('1 0 0 1 0 -0.360236 cm', $output);
+        self::assertStringContainsString('0.00 0.360236 595.275591 841.889764 re f', $output);
+        self::assertStringContainsString('/XYZ 595.28 841.89 null', $output);
+    }
+
     public function testUpstreamPageSizeDescriptors(): void
     {
         $base = __DIR__.'/../proof/wpt/css/css-page/parsing/size-';
@@ -62,21 +178,23 @@ final class NamedPaperSizeTest extends TestCase
             '3in 10in' => [288, 960],
             'auto' => [200, 300],
             'landscape' => [300, 200],
+            'A5' => [559, 794],
+            'A4' => [794, 1123],
+            'A3' => [1123, 1587],
+            'B5' => [665, 945],
+            'B4' => [945, 1334],
+            'jis-B5' => [688, 971],
+            'jis-B4' => [971, 1376],
             'letter portrait' => [816, 1056],
             'legal landscape' => [1344, 816],
         ];
         $defaults = new Paper(200, 300, 0);
         foreach ($sizes[1] as $size) {
-            if (isset($dimensions[$size])) {
-                $paper = Pdf::html('<style>@page {size:'.$size.'}</style>X', $defaults)->paper;
-                self::assertSame($dimensions[$size], [$paper->widthPx, $paper->heightPx], $size);
-                unset($dimensions[$size]);
-            } else {
-                $rejected[1][] = $size;
-            }
+            $paper = Pdf::html('<style>@page {size:'.$size.'}</style>X', $defaults)->paper;
+            self::assertSame($dimensions[$size], [$paper->widthPx, $paper->heightPx], $size);
+            unset($dimensions[$size]);
         }
         self::assertSame([], $dimensions);
-        self::assertCount(13, $rejected[1]);
         foreach ($rejected[1] as $size) {
             try {
                 Pdf::html('<style>@page {size:'.$size.'}</style>X', $defaults);
@@ -197,7 +315,8 @@ final class NamedPaperSizeTest extends TestCase
             'calc(1in) auto', 'letter calc(1px)', 'calc(2in) portrait', 'calc(1in) calc(2in) calc(3in)',
             'letter letter', 'legal ledger', 'auto legal', 'ledger auto', 'letter 8in', '10px letter',
             'letter landscape portrait', 'landscape letter landscape', 'legal landscape 1in', 'landscapelegal',
-            'landscape portrait', 'legal wide', 'A4', 'tabloid', '"ledger"'] as $value) {
+            'landscape portrait', 'legal wide', 'A2', 'A4 B5', 'JIS-A4', 'A4 210mm', 'landscape A5 portrait',
+            'tabloid', '"ledger"'] as $value) {
             yield [$value];
         }
     }

@@ -813,15 +813,20 @@ final class Stylesheet
         $defaults = $this->defaults;
         $width = $defaults->widthPx;
         $height = $defaults->heightPx;
+        $widthPt = $defaults->widthPt;
+        $heightPt = $defaults->heightPt;
         $size = $page['size'] ?? 'auto';
         if (is_array($size)) {
             $width = $this->pixels($font, $size[0]);
             $height = $this->pixels($font, $size[1]);
+            $widthPt = $size[0]->pagePoints ?? null;
+            $heightPt = $size[1]->pagePoints ?? null;
             if ($width <= 0 || $height <= 0) {
                 throw new InvalidArgumentException('Each length in the page size descriptor must resolve to a positive pixel value.');
             }
         } elseif (($size === 'portrait' && $width > $height) || ($size === 'landscape' && $height > $width)) {
             [$width, $height] = [$height, $width];
+            [$widthPt, $heightPt] = [$heightPt, $widthPt];
         }
         $top = $this->pageMargin($font, $page, 'margin-top', $height, $defaults->marginTopPx);
         $right = $this->pageMargin($font, $page, 'margin-right', $width, $defaults->marginRightPx);
@@ -832,6 +837,8 @@ final class Stylesheet
         $paddingBottom = max(0, $this->pixels($font, $page['padding-bottom'] ?? null, $height) ?? $defaults->paddingBottomPx);
         $paddingLeft = max(0, $this->pixels($font, $page['padding-left'] ?? null, $width) ?? $defaults->paddingLeftPx);
         [$borderTop, $borderRight, $borderBottom, $borderLeft] = $this->pageBorderWidths($page, $font);
+        $initialWidth = $width;
+        $initialHeight = $height;
         [$width, $left, $right] = $this->pageAxis($font, $page, 'width', $width, $left, $right,
             $borderLeft + $paddingLeft + $paddingRight + $borderRight);
         [$height, $top, $bottom] = $this->pageAxis($font, $page, 'height', $height, $top, $bottom,
@@ -841,7 +848,9 @@ final class Stylesheet
             paddingTopPx: $paddingTop, paddingRightPx: $paddingRight,
             paddingBottomPx: $paddingBottom, paddingLeftPx: $paddingLeft,
             borderTopPx: $borderTop, borderRightPx: $borderRight, borderBottomPx: $borderBottom, borderLeftPx: $borderLeft,
-            orientation: $orientation);
+            orientation: $orientation,
+            widthPt: $width === $initialWidth ? $widthPt : null,
+            heightPt: $height === $initialHeight ? $heightPt : null);
     }
 
     private function pageMargin(ComputedFont $font, array $page, string $edge, int $size, int $default): ?int

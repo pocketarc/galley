@@ -60,6 +60,7 @@ sources:
   - tests/MarginBoxTest.php
   - tests/MetadataTest.php
   - tests/MirroredMarginsTest.php
+  - tests/NamedPaperSizeTest.php
   - tests/PageBorderTest.php
   - tests/PageFontTest.php
   - tests/PageFontSizeTest.php
@@ -167,7 +168,7 @@ The methods `$font->xHeight(): int` and `$font->capHeight(): int` return the fon
 
 ### Constructor parameters
 
-All dimensions are in CSS pixels. The sheet width and height, including margins, borders and padding, must each be at least 4 pixels (`Paper::MIN_DIMENSION_PX`) and at most 19,200 pixels (`Paper::MAX_DIMENSION_PX`). Each margin that you omit or pass as `null` takes the value of `$marginPx`. Each side's padding and border width default to zero.
+Dimensions ending in `Px` are in CSS pixels. The sheet width and height, including margins, borders and padding, must each be at least 4 pixels (`Paper::MIN_DIMENSION_PX`) and at most 19,200 pixels (`Paper::MAX_DIMENSION_PX`). Each margin that you omit or pass as `null` takes the value of `$marginPx`. Each side's padding and border width default to zero.
 
 | Parameter in call order | Default | Meaning |
 | --- | --- | --- |
@@ -187,12 +188,17 @@ All dimensions are in CSS pixels. The sheet width and height, including margins,
 | `int $borderBottomPx` | `0` | Width of the bottom page border |
 | `int $borderLeftPx` | `0` | Width of the left page border |
 | `PageOrientation $orientation` | `PageOrientation::Upright` | Default [page rotation](/reference/php/#pageorientation) after layout |
+| `?float $widthPt` | `null` | Physical sheet width in PDF points before rotation |
+| `?float $heightPt` | `null` | Physical sheet height in PDF points before rotation |
+
+By default, each CSS pixel measures `Paper::POINTS_PER_PX` (0.75) points. A supplied point dimension must be finite, between 3 and 14,400 inclusive and round to the corresponding whole pixel count. Galley stores up to six decimal places. Invalid dimensions raise `InvalidArgumentException`.
 
 ### Read-only properties
 
 | Property | Value |
 | --- | --- |
-| `widthPx`, `heightPx` | Full sheet dimensions before rotation |
+| `widthPx`, `heightPx` | Layout dimensions before rotation, in whole CSS pixels |
+| `widthPt`, `heightPt` | Physical sheet dimensions before rotation, in PDF points |
 | `orientation` | The `PageOrientation` the PDF viewer applies to the sheet |
 | `displayWidthPx`, `displayHeightPx` | Full sheet dimensions after rotation, in CSS pixels |
 | `marginTopPx`, `marginRightPx`, `marginBottomPx`, `marginLeftPx` | Actual margin on each side |
@@ -204,7 +210,9 @@ All dimensions are in CSS pixels. The sheet width and height, including margins,
 | `printableWidthPx` | Width between the margins minus the left and right borders and padding |
 | `printableHeightPx` | Height between the margins minus the top and bottom borders and padding |
 
-All properties are public. Only `marginPx` can be `null`. All values except `orientation` are integers when present. Margins, borders, padding and the printable area use the coordinates before rotation.
+All properties are public. Only `marginPx` can be `null`. `widthPt` and `heightPt` are floats. The other dimensions are integers when present. Margins, borders, padding and the printable area use the coordinates before rotation.
+
+With [A4 paper](/reference/html/#page-size-and-margins), `widthPx` and `heightPx` are 794 and 1,123. The PDF dimensions are 595.275591 by 841.889764 points. Passing this `Paper` to another call to `Pdf::html()` preserves both dimensions unless CSS changes them.
 
 `$paper->hasBorder()` returns `true` if at least one page border has a positive width. A border on an HTML element has no effect on this method.
 

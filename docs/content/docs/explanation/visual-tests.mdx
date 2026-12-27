@@ -1066,6 +1066,8 @@ sources:
   - proof/wpt/css/css-page/page-size-009-print-ref.html
   - proof/wpt/css/css-page/page-size-010-print.html
   - proof/wpt/css/css-page/page-size-010-print-ref.html
+  - proof/wpt/css/css-page/page-size-011-print.html
+  - proof/wpt/css/css-page/page-size-011-print-ref.html
   - proof/wpt/css/css-page/page-size-013-print.html
   - proof/wpt/css/css-page/page-size-013-print-ref.html
   - proof/wpt/css/css-page/page-size-014-print.html
@@ -3265,7 +3267,7 @@ The first paragraph adds `1.2e1px` to half the 16-pixel font size. Its 20 pixels
 
 A [media query](/reference/html/#media-queries) checks the original sheet width and print resolution. If it matches, a hue of `120deg` turns both lines green. The reference sets the sheet size and padding in pixels and uses the named color `green`.
 
-Outside Proof, PHPUnit compares PDFs from 69 Web Platform Tests with copies that use escaped units. It also tries all 24 viewport units and 44 size comparisons for each of `width`, `height`, `device-width` and `device-height`. Each comparison runs in both `@media` and the `media` attribute of `<style>`.
+Outside Proof, PHPUnit compares PDFs from 70 Web Platform Tests with copies that use escaped units. It also tries all 24 viewport units and 44 size comparisons for each of `width`, `height`, `device-width` and `device-height`. Each comparison runs in both `@media` and the `media` attribute of `<style>`.
 
 ## How escaped functions position the item numbers
 
@@ -3291,7 +3293,7 @@ In `escaped-at-rules-print.html`, a print media query contains a [feature query]
 
 Both sheets measure 220 by 120 pixels and show `Order 17` at the top left. The test defines a cyclic [counter style](/reference/html/#named-counter-styles) called `Side`. The page number selects `Front` on the first sheet and `Back` on the second. The reference sets the footer text directly and uses `@page :left` to change it on the second sheet.
 
-The pixels show the footer text, but a PDF viewer also reads page labels from the document catalog. `SupportsTest.php` checks that the labels there agree with the footers. It also compares PDFs before and after escaping at-rule names in copies of 30 CSS Page tests, two margin box tests and 37 CSS Conditional Rules tests. These 69 checks run outside Proof.
+The pixels show the footer text, but a PDF viewer also reads page labels from the document catalog. `SupportsTest.php` checks that the labels there agree with the footers. It also compares PDFs before and after escaping at-rule names in copies of 31 CSS Page tests, two margin box tests and 37 CSS Conditional Rules tests. These 70 checks run outside Proof.
 
 ## Why both fruit names print in navy
 
@@ -3407,11 +3409,11 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 614 comparisons. In 356 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 615 comparisons. In 357 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 46 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
-Of the 45 CSS Page pairs, 15 check named pages, five check pagination, ten check page sizing, three check orientation after the first page and four check margins relative to the root font size. The remaining eight check [facing pages](#why-the-yellow-squares-change-corners), a print media query, [a background across body margins](#why-yellow-reaches-the-edges), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [page padding](/explanation/visual-tests/#why-the-pink-strips-have-four-different-widths), [page outlines](/explanation/visual-tests/#why-the-green-line-reaches-the-sheet-edge) and [a page border with `display: none`](/explanation/visual-tests/#why-the-page-stays-visible).
+Of the 46 CSS Page pairs, 15 check named pages, five check pagination, eleven check page sizing, three check orientation after the first page and four check margins relative to the root font size. The remaining eight check [facing pages](#why-the-yellow-squares-change-corners), a print media query, [a background across body margins](#why-yellow-reaches-the-edges), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [page padding](/explanation/visual-tests/#why-the-pink-strips-have-four-different-widths), [page outlines](/explanation/visual-tests/#why-the-green-line-reaches-the-sheet-edge) and [a page border with `display: none`](/explanation/visual-tests/#why-the-page-stays-visible).
 
 ### Named pages
 
@@ -3463,6 +3465,10 @@ Case 010 prints the same paragraph on six sheets, one portrait and one landscape
 
 On Legal paper, the reference paragraph is 624 pixels wide in portrait and 1,152 in landscape. If Galley turned the sheet but kept the portrait line width, the sheet dimensions would still match. The paragraph would wrap to six lines in the test and three in the reference. `NamedPaperSizeTest.php` also checks each sheet's PDF dimensions, label and total line count in both documents. That count includes the label.
 
+[Case 011](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-size-011-print.html) prints each of the seven metric sizes twice, once in portrait and once in landscape. The reference gives the dimensions in millimeters. Both files place a border around each label inside 10 mm page margins.
+
+At 96 dpi, an A5 sheet is just over 559 pixels wide. Poppler includes the partial column and produces 560 columns. Ghostscript rounds to 559. Proof checks the dimensions for the selected program before it compares the pixels. Two slightly different physical sizes can produce the same image dimensions, so PHPUnit also checks the PDF page boxes against the millimeter measurements for all 14 sheets.
+
 Cases 013 and 014 start with a square sheet 500 pixels across. Case 013 asks for a printable area of 200 by 300 pixels with 50-pixel margins. Case 014 asks for `width: 40%`, `height: 60%` and `margin: 10%`. All three percentages use the original 500 pixels.
 
 Both references set the sheet directly to 300 by 400 pixels. If Galley kept the original square, Proof would report a size difference before comparing any pixels. The yellow block fills the printable area on page one, so the text that follows belongs on page two.
@@ -3473,7 +3479,7 @@ In `calculated-page-size-print.html`, the same [page size rule](/reference/html/
 
 The reference fixes the sheets at 200 by 120 and 240 by 140 pixels. The navy header fills the space between the corners. Its width grows from 160 to 192 pixels after the 10% margins come off each side. The yellow paragraph uses `100vw`, so it stays 160 pixels wide on both sheets. PHPUnit compares the PDF bytes and checks the dimensions in the two PDF page dictionaries.
 
-`NamedPaperSizeTest.php` also reads 20 [WPT page size examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/parsing). Seven give supported sheet dimensions. Galley rejects six invalid declarations and seven valid paper names that it doesn't support. The test checks the sheet dimensions directly and skips the browser's CSS serialization.
+`NamedPaperSizeTest.php` also reads 20 [WPT page size examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/parsing). Galley accepts all 14 valid declarations and rejects the six invalid ones. The test checks the sheet dimensions directly and skips the browser's CSS serialization.
 
 ### Why the orientation tests select page two
 

@@ -26,7 +26,7 @@ use RuntimeException;
 
 final class PdfWriter
 {
-    private const float POINTS_PER_PX = 72 / 96;
+    private const float POINTS_PER_PX = Paper::POINTS_PER_PX;
     private const int WAVE_WIDTH = 96;
 
     // Acrobat limits strings to 65,535 decoded bytes (PDF Reference 1.4, Table C.1).
@@ -92,7 +92,7 @@ final class PdfWriter
             $contentId = $pageId + 1;
             $kids[] = "{$pageId} 0 R";
             $papers[] = $paper;
-            $override = $paper->widthPx !== $flow->paper->widthPx || $paper->heightPx !== $flow->paper->heightPx
+            $override = $paper->widthPt !== $flow->paper->widthPt || $paper->heightPt !== $flow->paper->heightPt
                 ? ' /MediaBox '.self::mediaBox($paper) : '';
             if ($paper->orientation !== PageOrientation::Upright) {
                 $override .= ' /Rotate '.$paper->orientation->clockwiseDegrees();
@@ -101,10 +101,13 @@ final class PdfWriter
             $objects[$contentId] = '';
 
             $parents = [];
-            $stream = '';
+            // PDF coordinates start at the bottom left. Keep the top edge fixed when the physical height differs from the layout height.
+            $delta = $paper->heightPt - $paper->heightPx * self::POINTS_PER_PX;
+            $stream = $delta === 0.0 ? '' : sprintf("1 0 0 1 0 %.6F cm\n", $delta);
             $pageBackground = $flow->pageBackgroundFor($pageName, $pageIndex);
             if ($pageBackground !== null) {
-                $stream .= $this->drawPaint(new Rectangle($pageBackground, 0, 0, $paper->widthPx, $paper->heightPx), $paper);
+                $stream .= $this->drawPaint(new Rectangle($pageBackground, 0, 0,
+                    $paper->widthPt / self::POINTS_PER_PX, $paper->heightPt / self::POINTS_PER_PX), $paper);
             }
             $backgroundLength = strlen($stream);
             if ($bodyBackground !== null) {
@@ -166,12 +169,12 @@ final class PdfWriter
                 foreach ($lines as $index => $line) {
                     if ($bookmark !== null && $line->text !== '') {
                         // PDF destinations use unrotated page coordinates.
-                        $left = $paper->orientation === PageOrientation::RotateLeft ? $paper->widthPx : 0;
+                        $left = $paper->orientation === PageOrientation::RotateLeft ? $paper->widthPt : 0;
                         $offset = $paper->orientation === PageOrientation::RotateRight
                             ? -$line->belowBaselinePx : $line->baselineOffsetPx;
-                        $top = $paper->heightPx - $line->baselinePx + $offset;
+                        $top = $paper->heightPt - ($line->baselinePx - $offset) * self::POINTS_PER_PX;
                         $bookmarks->add($id, $bookmark, $pageId,
-                            $left * self::POINTS_PER_PX, $top * self::POINTS_PER_PX, $line, $initial);
+                            $left, $top, $line, $initial);
                     }
                     $next = $lines[$index + 1] ?? null;
                     $endOfBlock = $next !== null && $line->paragraph !== $next->paragraph && $line->text !== '';
@@ -353,7 +356,7 @@ final class PdfWriter
 
     private static function mediaBox(Paper $paper): string
     {
-        return sprintf('[0 0 %.2F %.2F]', $paper->widthPx * self::POINTS_PER_PX, $paper->heightPx * self::POINTS_PER_PX);
+        return sprintf('[0 0 %s %s]', self::formatPoints($paper->widthPt), self::formatPoints($paper->heightPt));
     }
 
     private static function documentKids(array &$objects, array $parts): string
@@ -757,7 +760,11 @@ final class PdfWriter
 
     private static function points(int|float $pixels): string
     {
-        $points = round($pixels * self::POINTS_PER_PX, 6);
+        return self::formatPoints(round($pixels * self::POINTS_PER_PX, 6));
+    }
+
+    private static function formatPoints(float $points): string
+    {
 
         return sprintf($points === round($points, 2) ? '%.2F' : '%.6F', $points);
     }

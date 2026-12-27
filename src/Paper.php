@@ -8,9 +8,12 @@ use InvalidArgumentException;
 
 final readonly class Paper
 {
+    public const float POINTS_PER_PX = 72 / 96;
     public const int MIN_DIMENSION_PX = 4;
     public const int MAX_DIMENSION_PX = 19200;
 
+    public float $widthPt;
+    public float $heightPt;
     public int $displayWidthPx;
     public int $displayHeightPx;
     public ?int $marginPx;
@@ -42,11 +45,15 @@ final readonly class Paper
         public int $borderBottomPx = 0,
         public int $borderLeftPx = 0,
         public PageOrientation $orientation = PageOrientation::Upright,
+        ?float $widthPt = null,
+        ?float $heightPt = null,
     ) {
         if (min($widthPx, $heightPx) < self::MIN_DIMENSION_PX || max($widthPx, $heightPx) > self::MAX_DIMENSION_PX) {
             throw new InvalidArgumentException('The sheet width and height, including margins, must each be between 4 and 19,200 pixels.');
         }
 
+        $this->widthPt = self::points($widthPx, $widthPt);
+        $this->heightPt = self::points($heightPx, $heightPt);
         $this->displayWidthPx = $orientation === PageOrientation::Upright ? $widthPx : $heightPx;
         $this->displayHeightPx = $orientation === PageOrientation::Upright ? $heightPx : $widthPx;
         $this->marginTopPx = $marginTopPx ?? $marginPx;
@@ -78,6 +85,21 @@ final readonly class Paper
         $this->printableTopPx = $this->marginTopPx + $borderTopPx + $paddingTopPx;
         $this->printableWidthPx = $width - $borderLeftPx - $borderRightPx;
         $this->printableHeightPx = $height - $borderTopPx - $borderBottomPx;
+    }
+
+    private static function points(int $pixels, ?float $points): float
+    {
+        if ($points === null) {
+            return $pixels * self::POINTS_PER_PX;
+        }
+        $points = round($points, 6);
+        if (!is_finite($points) || $points < self::MIN_DIMENSION_PX * self::POINTS_PER_PX
+            || $points > self::MAX_DIMENSION_PX * self::POINTS_PER_PX
+            || $points < ($pixels - 0.5) * self::POINTS_PER_PX || $points >= ($pixels + 0.5) * self::POINTS_PER_PX) {
+            throw new InvalidArgumentException('The sheet size in points must round to the supplied CSS pixel size and stay between 3 and 14,400 points.');
+        }
+
+        return $points;
     }
 
     public function hasBorder(): bool

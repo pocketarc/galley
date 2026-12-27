@@ -593,7 +593,9 @@ The page context inherits its text color from `html`. Each margin box inherits i
 
 Use `currentColor` to match a background or border to the text color. If you specify only a border width and the `solid` style, the border color defaults to `currentColor`. For example, Galley renders `<p style="color: navy; border: 2px solid">Total</p>` as navy text inside a navy border.
 
-Use `@page { size: legal landscape }` to print on 14-by-8.5-inch paper. Galley supports `letter`, `legal`, and `ledger`. All three default to portrait. You can put `portrait` or `landscape` before or after the size name.
+Use `@page { size: A4; margin: 10mm }` to print on a sheet that is 210 mm wide and 297 mm tall. For landscape output, use `size: A4 landscape`. Galley accepts `A3`, `A5`, `B4`, `B5`, `JIS-B4`, `JIS-B5`, `letter`, `legal` and `ledger`. Each size defaults to portrait. You can put `portrait` or `landscape` before or after the name.
+
+For A4, the Galley layout is 794 by 1,123 CSS pixels. Each 10 mm page margin is 38 pixels. Read `$pdf->paper->widthPt` and `$pdf->paper->heightPt` for the physical sheet size in PDF points before rotation.
 
 With `@page { font-size: 20px; size: calc(2in + 1em) calc(3in - 8px) }`, the sheet measures 212 by 280 CSS pixels. A single calculation can set both dimensions of a square sheet.
 
@@ -948,11 +950,11 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 614 visual comparisons include 356 test/reference pairs from the original Web Platform Tests (WPT).
+The 615 visual comparisons include 357 test/reference pairs from the original Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
-| [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) | 45 |
+| [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) | 46 |
 | CSS Color | 181 |
 | CSS Custom Properties | 64 |
 | CSS Conditional Rules | 37 |
@@ -970,7 +972,7 @@ Proof uses its default print settings for the CSS Page tests.
 
 - 15 cover named pages.
 - 5 cover pagination.
-- The suite includes 10 tests that check page sizes. In [case 006](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-size-006-print.html), the top margin of `body` shifts the first label down eight pixels. The next two labels start at the top of the printable area.
+- The suite includes 11 tests that check page sizes. In [case 006](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-size-006-print.html), the top margin of `body` shifts the first label down eight pixels. The next two labels start at the top of the printable area.
 - 3 check which page rules apply after the first page.
 - 4 check how the root font size affects page margins.
 - 1 covers print media queries.

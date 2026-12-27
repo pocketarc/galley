@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Proof;
 
+use PocketArc\Galley\PageOrientation;
+use PocketArc\Galley\Paper;
 use RuntimeException;
 
 enum Rasterizer: string
@@ -52,7 +54,17 @@ enum Rasterizer: string
     {
         $pages = [];
         foreach ($papers as $index => $paper) {
-            $size = "{$paper->displayWidthPx} {$paper->displayHeightPx}";
+            $width = $paper->widthPx;
+            $height = $paper->heightPx;
+            // Poppler renders a partial pixel at the edge of a sheet. Ghostscript rounds to the nearest pixel.
+            if ($this === self::Poppler) {
+                $width += $paper->widthPt > $width * Paper::POINTS_PER_PX ? 1 : 0;
+                $height += $paper->heightPt > $height * Paper::POINTS_PER_PX ? 1 : 0;
+            }
+            if ($paper->orientation !== PageOrientation::Upright) {
+                [$width, $height] = [$height, $width];
+            }
+            $size = "{$width} {$height}";
             $magic = fgets($output);
             // Ghostscript writes a comment before each page's dimensions in PPM output.
             do {
@@ -64,7 +76,7 @@ enum Rasterizer: string
 
             $digest = hash_init('sha256');
             $blank = true;
-            $remaining = $paper->displayWidthPx * $paper->displayHeightPx * 3;
+            $remaining = $width * $height * 3;
             while ($remaining > 0) {
                 $pixels = fread($output, min(65536, $remaining));
                 if ($pixels === false || $pixels === '') {

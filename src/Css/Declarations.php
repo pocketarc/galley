@@ -60,6 +60,13 @@ final class Declarations
         .Tokenizer::ESCAPABLE_IDENTIFIER.'(?=\s|\+))/';
 
     private const array PAPER_SIZES = [
+        'a5' => ['148mm', '210mm'],
+        'a4' => ['210mm', '297mm'],
+        'a3' => ['297mm', '420mm'],
+        'b5' => ['176mm', '250mm'],
+        'b4' => ['250mm', '353mm'],
+        'jis-b5' => ['182mm', '257mm'],
+        'jis-b4' => ['257mm', '364mm'],
         'letter' => ['8.5in', '11in'],
         'legal' => ['8.5in', '14in'],
         'ledger' => ['11in', '17in'],
@@ -517,7 +524,7 @@ final class Declarations
         foreach ($dimensions as $dimension) {
             $length = str_contains($dimension, '(')
                 ? LengthComparison::parse($dimension, viewport: false, percentage: false)
-                : Length::parse($dimension);
+                : Length::parse($dimension, pageMetric: true);
             if ($length === null || ($length instanceof Length && $length->isZero())) {
                 return [];
             }
@@ -1504,7 +1511,8 @@ final class Declarations
             $block = !$page && !$marginBox;
             $length = str_contains($token, '(')
                 ? LengthComparison::parse($token, viewport: $block)
-                : Length::parse($token, percentage: true, viewport: $block, signed: $marginBox && $property === 'margin');
+                : Length::parse($token, percentage: true, viewport: $block,
+                    signed: $marginBox && $property === 'margin', pageMetric: $page);
             if ($length === null) {
                 return [];
             }
