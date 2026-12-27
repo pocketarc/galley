@@ -402,6 +402,8 @@ Use `currentColor` to match a background or border to the text color. If you spe
 
 Use `@page { size: legal landscape }` to print on 14-by-8.5-inch paper. Galley supports `letter`, `legal`, and `ledger`. All three default to portrait. You can put `portrait` or `landscape` before or after the size name.
 
+With `@page { font-size: 20px; size: calc(2in + 1em) calc(3in - 8px) }`, the sheet measures 212 by 280 CSS pixels. A single calculation can set both dimensions of a square sheet.
+
 Use `@page { size: 400px 200px; margin: 20px; max-width: 300px }` to limit the printable width to 300 pixels. The resulting sheet is 340 pixels wide, with a 20-pixel margin on each side. You can also set `min-width`, `min-height` and `max-height`. If the minimum exceeds the maximum, the computed size is the minimum.
 
 With `box-sizing: border-box` in `@page`, the specified width and height include padding and borders. The same applies to minimum and maximum widths and heights. For example, consider `@page { width: 300px; padding: 8px; border: 2px solid; margin: 20px; box-sizing: border-box }`. Subtract 8 pixels of padding and 2 pixels of border on each side from the 300-pixel width. That leaves 280 pixels for text. The two 20-pixel margins bring the sheet width to 340 pixels.
@@ -707,7 +709,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of the 278 visual comparisons, 115 use unmodified test and reference pairs from Web Platform Tests (WPT).
+Of the 279 visual comparisons, 115 are unmodified test/reference pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

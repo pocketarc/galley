@@ -150,6 +150,8 @@ sources:
   - proof/fixtures/calculated-margins-ref.html
   - proof/fixtures/calculated-padding-print.html
   - proof/fixtures/calculated-padding-ref.html
+  - proof/fixtures/calculated-page-size-print.html
+  - proof/fixtures/calculated-page-size-ref.html
   - proof/fixtures/calculated-widths-print.html
   - proof/fixtures/calculated-widths-ref.html
   - proof/fixtures/calculated-outlines-print.html
@@ -592,6 +594,8 @@ sources:
   - proof/wpt/css/css-page/page-size-013-print-ref.html
   - proof/wpt/css/css-page/page-size-014-print.html
   - proof/wpt/css/css-page/page-size-014-print-ref.html
+  - proof/wpt/css/css-page/parsing/size-invalid.html
+  - proof/wpt/css/css-page/parsing/size-valid.html
   - proof/wpt/css/css-sizing/parsing/box-sizing-invalid.html
   - proof/wpt/css/css-sizing/parsing/box-sizing-valid.html
   - proof/wpt/css/css-sizing/parsing/height-invalid.html
@@ -2118,7 +2122,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 278 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 279 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -2169,6 +2173,14 @@ On Legal paper, the reference paragraph is 624 pixels wide in portrait and 1,152
 Cases 013 and 014 start with a square sheet 500 pixels across. Case 013 asks for a printable area of 200 by 300 pixels with 50-pixel margins. Case 014 asks for `width: 40%`, `height: 60%` and `margin: 10%`. All three percentages use the original 500 pixels.
 
 Both references set the sheet directly to 300 by 400 pixels. If Galley kept the original square, Proof would report a size difference before comparing any pixels. The yellow block fills the printable area on page one, so the text that follows belongs on page two.
+
+### How the page font changes the sheet size
+
+In `calculated-page-size-print.html`, the same [page size rule](/reference/html/#page-size-and-margins) applies to both sheets. The width is ten times the page font size plus 40 pixels. The height is five times the page line height plus 20 pixels. The first page uses 16-pixel type on 20-pixel lines. The second uses 20-pixel type on 24-pixel lines.
+
+The reference fixes the sheets at 200 by 120 and 240 by 140 pixels. The navy header fills the space between the corners. Its width grows from 160 to 192 pixels after the 10% margins come off each side. The yellow paragraph uses `100vw`, so it stays 160 pixels wide on both sheets. PHPUnit compares the PDF bytes and checks the dimensions in the two PDF page dictionaries.
+
+`NamedPaperSizeTest.php` also reads 20 [WPT page size examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/parsing). Seven give supported sheet dimensions. Galley rejects six invalid declarations and seven valid paper names that it doesn't support. The test checks the sheet dimensions directly and skips the browser's CSS serialization.
 
 ### Why the orientation tests select page two
 

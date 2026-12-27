@@ -2024,7 +2024,7 @@ From the sheet edge inward, each side has a margin, a [page border](/reference/h
 | `size` | `letter` | 8.5 by 11 inches in portrait. |
 | `size` | `legal` | 8.5 by 14 inches in portrait. |
 | `size` | `ledger` | 11 by 17 inches in portrait. |
-| `size` | One or two positive lengths | One length gives a square. Two give width then height. |
+| `size` | One or two positive lengths or [calculations](#calculations-for-text) | One value gives a square. Two give width then height. |
 | [`page-orientation`](/reference/html/#page-rotation) | `upright`, `rotate-left` or `rotate-right` | Turns the entire sheet after layout. |
 | `margin` | One to four lengths, percentages, calculations or `auto` values | Sets all four page margins. |
 | `margin-top`, `margin-right`, `margin-bottom`, `margin-left` | A length, percentage, calculation or `auto` | Sets the margin on that edge. |
@@ -2035,6 +2035,19 @@ From the sheet edge inward, each side has a margin, a [page border](/reference/h
 | `width`, `height` | `auto`, a positive length, a positive percentage or a calculation | Sets the selected dimension before limits apply. With `auto`, the content takes the space left inside the padding. |
 | `min-width`, `min-height` | `auto` (default), a nonnegative length, a nonnegative percentage or a calculation | Sets a lower limit on the selected dimension. `auto` removes the limit. |
 | `max-width`, `max-height` | `none` (default), a nonnegative length, a nonnegative percentage or a calculation | Sets an upper limit on the selected dimension. `none` removes the limit. |
+
+Use `size` to set the starting sheet dimensions. A [calculation](https://www.w3.org/TR/css-page-3/#page-size-prop) may combine absolute lengths with units based on the page or root font. Galley rejects percentages and viewport units in `size`. Each dimension must resolve to a positive whole number of CSS pixels before Galley calculates the margins.
+
+```css
+@page {
+  font: 20px/24px Courier;
+  size: calc(10em + 40px) calc(5lh + 20px);
+  margin: 10%;
+}
+@page :first { font: 16px/20px Courier }
+```
+
+The first sheet measures 200 by 120 pixels. Its margins take 20 pixels on each side and 12 at the top and bottom. Later sheets measure 240 by 140 pixels, with 24 pixels on each side and 14 at the top and bottom. For a square measuring 200 pixels on each side, use `size: calc(2in + 8px)`.
 
 You can use [logical sizes, margins and padding](/reference/html/#logical-sizes-margins-and-padding) and [logical borders](/reference/html/#logical-border-widths-styles-and-colors) in `@page`. The same sides apply on left and right pages, even when you rotate the sheet after layout.
 
