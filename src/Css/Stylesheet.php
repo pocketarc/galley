@@ -1242,9 +1242,10 @@ final class Stylesheet
             }
             $offset += strlen($block[0]);
 
+            $body = substr($source, $start + strlen($rule[0]), strlen($block[1]));
             if (preg_match('/\A@counter-style\s+(\S+)\z/i', $prelude, $parts)) {
                 $name = CounterStyle::key($parts[1]);
-                $style = Declarations::counterStyle($name, $block[1], $strings);
+                $style = Declarations::counterStyle($name, $body, $strings);
                 if ($media === MediaMatch::None) {
                     $this->inactiveStyles[$name] = $style;
                 } else {
@@ -1254,7 +1255,6 @@ final class Stylesheet
             }
 
             $selectors = substr($source, $start, strlen($rule[1]));
-            $body = substr($source, $start + strlen($rule[0]), strlen($block[1]));
             $this->pendingRules[] = [$selectors, $body, $strings, $media];
         }
         if ($parents !== []) {

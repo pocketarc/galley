@@ -616,6 +616,8 @@ Define `@counter-style Side { system: cyclic; symbols: Front Back }` once. Use `
 
 Define `@counter-style Folio { system: extends decimal; pad: 3 "0"; }`. Use `counter(page, Folio)` to print page numbers as `001`, `002` and `003`. To print `-2` as `(2)`, add `negative: "(" ")";` to `Folio`. Both parentheses count toward the minimum length of three characters.
 
+In `@counter-style`, you can calculate the start of a `fixed` sequence, either the lower or upper bound of a `range`, the width in `pad`, and the weights in `additive-symbols`. For example, `pad: calc(5 / 2) "0"` rounds the width to 3. With a decimal style, page 7 is formatted as `007`.
+
 Define `@counter-style Opening { system: alphabetic; symbols: A B; range: 1 2; fallback: decimal-leading-zero }`. Use `counter(page, Opening)` to label the first four sheets `A`, `B`, `03` and `04`. The page counter continues to increase when the style changes.
 
 Define `Tally` with `@counter-style Tally { system: additive; additive-symbols: 5 V, 1 I }`. List the weights in descending order. Galley starts with the largest weight that fits. Use `counter(page, Tally)` to print `IIII`, `V` and `VI` on sheets 4 through 6.
@@ -747,7 +749,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 297 visual comparisons include 115 unchanged pairs from Web Platform Tests (WPT).
+The 298 visual comparisons include 115 unchanged pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
