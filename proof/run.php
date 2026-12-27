@@ -55,7 +55,15 @@ $suites = [
     'Web Platform Tests for selector queries' => [
         'wpt/css/css-conditional/at-supports-selector-*[0-9s].html', Font::TimesRoman, new Paper(480, 960, 48),
     ],
-    'CSS Color Web Platform Tests' => ['wpt/css/css-color/*-[0-9][0-9][0-9].html', Font::TimesRoman, new Paper(480, 384, 48)],
+    'CSS Color Web Platform Tests' => [
+        [
+            'wpt/css/css-color/*-[0-9][0-9][0-9].html',
+            'wpt/css/css-color/light-dark-currentcolor.html',
+            'wpt/css/css-color/light-dark-inheritance.html',
+        ],
+        Font::TimesRoman,
+        new Paper(480, 384, 48),
+    ],
     'CSS Text Decoration Web Platform Tests' => [
         'wpt/css/css-text-decor/text-underline-offset-decorating-element.html', Font::TimesRoman, null,
     ],
@@ -84,11 +92,15 @@ $suites = [
 
 $passed = 0;
 $failed = 0;
-foreach ($suites as $name => [$pattern, $font, $paper]) {
-    $tests = glob(__DIR__.'/'.$pattern);
-    if (!$tests) {
-        fwrite(STDERR, "No tests matched the file pattern \"proof/{$pattern}\".\n");
-        exit(1);
+foreach ($suites as $name => [$patterns, $font, $paper]) {
+    $tests = [];
+    foreach (is_array($patterns) ? $patterns : [$patterns] as $pattern) {
+        $matches = glob(__DIR__.'/'.$pattern);
+        if (!$matches) {
+            fwrite(STDERR, "No tests matched the file pattern \"proof/{$pattern}\".\n");
+            exit(1);
+        }
+        array_push($tests, ...$matches);
     }
 
     printf("%s\n", $name);

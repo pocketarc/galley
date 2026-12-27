@@ -806,12 +806,12 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 361 visual comparisons include 154 unchanged pairs from Web Platform Tests (WPT).
+The 363 visual comparisons include 156 unchanged upstream WPT test/reference pairs. Seven more comparisons use unchanged inputs with local references.
 
 | WPT group | Tests |
 | --- | ---: |
 | [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) | 45 |
-| CSS Color | 45 |
+| CSS Color | 47 |
 | CSS Conditional Rules | 37 |
 | CSS Values and Units | 1 |
 | CSS Text | 1 |
@@ -849,7 +849,7 @@ PHPUnit also checks 18 examples of valid and invalid media query syntax. In 12 o
 
 PHPUnit checks 123 more examples from the WPT media query suite. They cover color, resolution, page overflow, display updates and input devices. Galley accepts negative resolution limits as valid under [Media Queries Level 4](https://www.w3.org/TR/mediaqueries-4/#mq-range-context). In the WPT version in this repository, those limits are invalid.
 
-Proof checks `rebeccapurple`, all four hex formats, RGB, HSL and HWB in the 45 [CSS Color tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color). Most reference colors are six-digit hex values. In three tests, Proof compares HSL colors outside the sRGB gamut with `color(srgb …)` references. In five others, it compares HWB colors with hex or RGB references. Proof uses 5-by-4-inch sheets for all 45 tests so that the instructions and the colored square fit on one page.
+Proof checks `rebeccapurple`, all four hex formats, RGB, HSL, HWB and `light-dark()` across the 47 [CSS Color tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color). Most reference colors are six-digit hex values. In three tests, Proof compares HSL colors outside the sRGB gamut with `color(srgb …)` references. In five other tests, it compares HWB colors with hex or RGB references. The two `light-dark()` tests share a green square reference from the local WPT copy. Proof renders all 47 tests on 5-by-4-inch sheets. The instructions and colored square fit on one page for each test.
 
 The [CSS Text test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align/text-align-006.html) checks that `text-align: start` places "Filler Text" at the left edge of a blue box.
 
