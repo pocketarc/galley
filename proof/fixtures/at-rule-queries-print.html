@@ -1,0 +1,17 @@
+<!doctype html>
+<link rel="match" href="at-rule-queries-ref.html">
+<style>
+  @page { size: 192px 96px; margin: 24px 16px; }
+  @supports at-rule(@page) and at-rule(@top-center) {
+    @page { @top-center { content: "Report"; color: navy; } }
+  }
+  @supports at-rule(@bottom-center) {
+    @page { @bottom-center { content: "Page " counter(page); color: green; } }
+  }
+  @supports not at-rule(@font-face) {
+    p { font-weight: bold; }
+  }
+  p + p { break-before: page; }
+</style>
+<p>Order 17</p>
+<p>Total</p>

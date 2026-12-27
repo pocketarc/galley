@@ -22,6 +22,8 @@ sources:
   - proof/fixtures/length-exponents-ref.html
   - proof/fixtures/automatic-page-margins-print.html
   - proof/fixtures/automatic-page-margins-ref.html
+  - proof/fixtures/at-rule-queries-print.html
+  - proof/fixtures/at-rule-queries-ref.html
   - proof/fixtures/attribute-selectors-print.html
   - proof/fixtures/attribute-selectors-ref.html
   - proof/fixtures/block-background-clip-print.html
@@ -512,6 +514,9 @@ sources:
   - proof/wpt/css/css-conditional/at-supports-selector-detecting-invalid-in-logical-combinations-ref.html
   - proof/wpt/css/css-conditional/at-supports-selector-detecting-invalid-in-logical-combinations.html
   - proof/wpt/css/css-conditional/at-supports-whitespace.html
+  - proof/wpt/css/css-conditional/js/CSS-supports-L4.html
+  - proof/wpt/css/css-conditional/js/CSS-supports-L5.html
+  - proof/wpt/css/css-conditional/js/supports-at-rule.html
   - proof/wpt/css/css-conditional/container-queries/container-units-basic.html
   - proof/wpt/css/css-display/display-flow-root-001-ref.html
   - proof/wpt/css/css-display/display-flow-root-001.html
@@ -2535,7 +2540,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 354 comparisons. In 153 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 355 comparisons. In 153 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -2648,6 +2653,10 @@ The 32 numbered comparisons also cover nested `@media` groups, unknown functions
 Five more comparisons test `selector()`. Proof uses a 480-by-960-pixel sheet for these cases so all eight boxes in the [logical selector test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-conditional/at-supports-selector-detecting-invalid-in-logical-combinations.html) fit on one page. A selector with an unknown pseudo-class must fail the query even when another argument in the same list is valid.
 
 `SupportsTest.php` checks the PDF colors and runs the [16 whitespace examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-conditional/at-supports-whitespace.html) with a color rule inside each group. It also tests whether guarded grid rules leave the fallback in effect and whether a nested feature query preserves the outer media query's page size limits.
+
+The [at-rule query](/reference/html/#at-rule-queries) in `at-rule-queries-print.html` checks the page and margin rules before printing a navy header and a green footer. The header reads `Report` on both sheets. The footer uses a counter to print `Page 1` and `Page 2`. The reference writes each label out. Both versions use bold body text because Galley has no `@font-face` support.
+
+Three more WPT files supply [25 at-rule queries](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-conditional/js/supports-at-rule.html), [18 selector queries](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-conditional/js/CSS-supports-L4.html) and [nine font queries](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-conditional/js/CSS-supports-L5.html). PHPUnit takes each condition from the source and uses it in `@supports` to change a paragraph's color. The browser tests expect six conditions to match that Galley evaluates as false. Three need `@import`, `@swash` or `@starting-style`, one needs flex layout and two need OpenType support.
 
 ## Which sheet a media query measures
 

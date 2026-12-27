@@ -1,0 +1,14 @@
+<!doctype html>
+<style>
+  @page {
+    size: 192px 96px;
+    margin: 24px 16px;
+    @top-center { content: "Report"; color: navy; }
+    @bottom-center { content: "Page 2"; color: green; }
+  }
+  @page :first { @bottom-center { content: "Page 1"; } }
+  p { font-weight: bold; }
+  p + p { break-before: page; }
+</style>
+<p>Order 17</p>
+<p>Total</p>
