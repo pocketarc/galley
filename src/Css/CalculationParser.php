@@ -21,6 +21,7 @@ final class CalculationParser
         private readonly string $value,
         private readonly bool $viewport,
         private readonly ?Font $mediaFont = null,
+        private readonly bool $angles = false,
     ) {}
 
     public static function parse(string $value, bool $viewport): LengthCalculation|LengthScale|null
@@ -28,7 +29,7 @@ final class CalculationParser
         $parser = new self($value, $viewport);
         $result = $parser->group(1);
 
-        if ($parser->offset !== strlen($value) || $result instanceof Resolution) {
+        if ($parser->offset !== strlen($value) || $result instanceof CalculatedDimension) {
             return null;
         }
         // Parse the entire expression before validating an absolute calculation, including inactive rules.
@@ -38,6 +39,14 @@ final class CalculationParser
         }
 
         return $result;
+    }
+
+    public static function angle(string $value): ?LengthScale
+    {
+        $parser = new self($value, false, angles: true);
+        $result = $parser->group(1);
+
+        return $parser->offset === strlen($value) && $result instanceof CalculatedDimension ? $result->value : null;
     }
 
     public static function integer(string $value, ?Font $mediaFont = null): ?int
@@ -53,7 +62,7 @@ final class CalculationParser
         return $rounded === null ? null : $rounded->sign * $rounded->numerator;
     }
 
-    public static function media(string $value, Font $font): LengthCalculation|LengthScale|Resolution|null
+    public static function media(string $value, Font $font): LengthCalculation|LengthScale|CalculatedDimension|null
     {
         if (str_contains($value, '%')) {
             return null;
@@ -89,18 +98,18 @@ final class CalculationParser
         return $length->fractions($size, $font, Length::normalLineHeight($size), null, null)->evaluate(null, 1);
     }
 
-    private function sign(LengthCalculation|LengthScale|Resolution $argument): LengthScale
+    private function sign(LengthCalculation|LengthScale|CalculatedDimension $argument): LengthScale
     {
         $value = match (true) {
             $argument instanceof LengthCalculation => self::pixels($argument, $this->mediaFont ?? Font::Courier),
-            $argument instanceof Resolution => $argument->dpi,
+            $argument instanceof CalculatedDimension => $argument->value,
             default => $argument,
         };
 
         return new LengthScale($value->numerator === 0 ? 0 : 1, 1, $value->sign);
     }
 
-    private function group(int $depth): LengthCalculation|LengthScale|Resolution|null
+    private function group(int $depth): LengthCalculation|LengthScale|CalculatedDimension|null
     {
         if ($depth > self::MAX_DEPTH || !preg_match('/\G(min|max|clamp|calc|abs|sign|round|mod|rem)?\(/', $this->value, $match, 0, $this->offset)) {
             return null;
@@ -128,7 +137,7 @@ final class CalculationParser
 
             return match ($operator) {
                 'abs' => match (true) {
-                    $argument instanceof Resolution => new Resolution($argument->dpi->absolute()),
+                    $argument instanceof CalculatedDimension => new CalculatedDimension($argument->value->absolute(), $argument->unit),
                     $argument instanceof LengthScale => $argument->absolute(),
                     default => new LengthComparison('abs', [$argument]),
                 },
@@ -178,8 +187,8 @@ final class CalculationParser
             }
         }
 
-        if (array_any($arguments, static fn ($arg) => $arg instanceof Resolution)) {
-            return Resolution::combine($strategy ?? $operator, $arguments);
+        if (array_any($arguments, static fn ($arg) => $arg instanceof CalculatedDimension)) {
+            return CalculatedDimension::combine($strategy ?? $operator, $arguments);
         }
 
         if ($stepped) {
@@ -208,11 +217,11 @@ final class CalculationParser
         return new LengthComparison($operator, $arguments);
     }
 
-    private function sum(int $depth): LengthCalculation|LengthScale|Resolution|null
+    private function sum(int $depth): LengthCalculation|LengthScale|CalculatedDimension|null
     {
         $terms = [];
         $number = null;
-        $resolution = false;
+        $unit = null;
         $sign = 1;
         while (true) {
             $product = $this->product($depth);
@@ -220,11 +229,13 @@ final class CalculationParser
                 return null;
             }
             if (!$product instanceof LengthCalculation) {
-                if ($terms !== [] || ($number !== null && $resolution !== ($product instanceof Resolution))) {
+                // CSS forbids adding a number to an angle or resolution, even when the number is zero.
+                $nextUnit = $product instanceof CalculatedDimension ? $product->unit : null;
+                if ($terms !== [] || ($number !== null && $unit !== $nextUnit)) {
                     return null;
                 }
-                $resolution = $product instanceof Resolution;
-                $amount = $product instanceof Resolution ? $product->dpi : $product;
+                $unit = $nextUnit;
+                $amount = $product instanceof CalculatedDimension ? $product->value : $product;
                 $number = ($number ?? new LengthScale(0))->plus($amount, $sign);
                 if ($number === null) {
                     return null;
@@ -250,10 +261,10 @@ final class CalculationParser
             return LengthSum::fromTerms($terms);
         }
 
-        return $resolution ? new Resolution($number) : $number;
+        return $unit === null ? $number : new CalculatedDimension($number, $unit);
     }
 
-    private function product(int $depth): LengthCalculation|LengthScale|Resolution|null
+    private function product(int $depth): LengthCalculation|LengthScale|CalculatedDimension|null
     {
         $scale = new LengthScale();
         $unit = $length = null;
@@ -279,12 +290,12 @@ final class CalculationParser
                     return null;
                 }
                 $this->skipSpaces();
-                if ($group instanceof Resolution) {
+                if ($group instanceof CalculatedDimension) {
                     if ($unit !== null || $length !== null || $divide) {
                         return null;
                     }
-                    $unit = 'dpi';
-                    $group = $group->dpi;
+                    $unit = $group->unit;
+                    $group = $group->value;
                 }
                 if ($group instanceof LengthScale) {
                     if ($divide && $group->numerator === 0) {
@@ -313,7 +324,11 @@ final class CalculationParser
         if ($unit !== null) {
             $term = Length::product($scale, $unit, $this->viewport);
             if ($term === null) {
-                return $this->mediaFont === null ? null : Resolution::from($scale, $unit);
+                if ($this->angles) {
+                    return CalculatedDimension::angle($scale, $unit);
+                }
+
+                return $this->mediaFont === null ? null : CalculatedDimension::resolution($scale, $unit);
             }
             $basis = $term->calculationUnit();
             if ($this->signUnit === null) {

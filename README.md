@@ -32,6 +32,8 @@ To make bold text the default for the document, pass `font: Font::CourierBold`, 
 
 Set `font-style: italic` or `font-style: oblique` on a heading or any other block. With either value, Galley uses Times Italic, Courier Oblique or Helvetica Oblique, depending on the font family. For bold italics, add `font-weight: bold`. To return to upright text without changing the weight, set `font-style: normal`.
 
+For `font-style: oblique 10deg`, Galley selects the family's built-in italic or oblique face. The selected face retains its built-in slant. Zero and negative angles use the upright face because standard PDF fonts have no backslanted face. The `font` shorthand also accepts `font: oblique calc(20deg / 2) bold 16px Times`.
+
 | Inline elements | Default formatting |
 |---|---|
 | `<strong>`, `<b>` | Heavier font weight |

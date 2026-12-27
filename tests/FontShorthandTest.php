@@ -221,6 +221,14 @@ final class FontShorthandTest extends PaginationTestCase
         self::assertSame([24, 20, 20], array_column($pages[0], 'fontSizePx'));
     }
 
+    #[TestWith(['oblique 14deg 16px serif', Font::TimesItalic, 20])]
+    #[TestWith(['OBLIQUE/**/+1e1DEG/**/16px Times', Font::TimesItalic, 20])]
+    #[TestWith(['oblique calc(30deg * 2) 700 16px/1.5 monospace', Font::CourierBoldOblique, 24])]
+    #[TestWith(['700 oblique -.1turn 16px serif', Font::TimesBold, 20])]
+    #[TestWith(['oblique 0deg bold 16px/2 Helvetica', Font::HelveticaBold, 32])]
+    #[TestWith(['oblique calc(400 + 300) 16px serif', Font::TimesBoldItalic, 20])]
+    #[TestWith(['oblique calc(8px + 8px)/1.5 serif', Font::TimesItalic, 24])]
+    #[TestWith(['oblique 10deg calc(400 + 300) calc(8px + 8px) serif', Font::TimesBoldItalic, 20])]
     #[TestWith(['16px serif', Font::TimesRoman, 20])]
     #[TestWith(['calc(2em / 2)/calc(5 / 4) serif', Font::TimesRoman, 20])]
     #[TestWith(['16px/calc(1 +/**/ .25) serif', Font::TimesRoman, 20])]
@@ -290,7 +298,11 @@ final class FontShorthandTest extends PaginationTestCase
     #[TestWith(['italic oblique 12px serif'])]
     #[TestWith(['bold lighter 12px serif'])]
     #[TestWith(['normal normal normal normal normal 12px serif'])]
-    #[TestWith(['oblique 14deg 12px serif'])]
+    #[TestWith(['oblique 91deg 12px serif'])]
+    #[TestWith(['oblique bold 10deg 12px serif'])]
+    #[TestWith(['oblique 10deg 20deg 12px serif'])]
+    #[TestWith(['oblique calc(3deg/**/+ 1deg) 16px Courier'])]
+    #[TestWith(['oblique calc(3deg + 1px) 16px Courier'])]
     #[TestWith(['small-caps 12px serif'])]
     #[TestWith(['condensed 12px serif'])]
     #[TestWith(['1001 12px serif'])]

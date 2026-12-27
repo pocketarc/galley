@@ -121,7 +121,7 @@ final readonly class MediaFeature
             }
             // Galley's vector output has infinite resolution. Even a finite resolution that overflows a float is lower.
             if (preg_match('/\A[+-]?(?:\d++(?:\.\d++)?|\.\d++)(?:e[+-]?\d++)?(?:dpi|dpcm|dppx|x)\z/', $value)
-                || CalculationParser::media($value, $font) instanceof Resolution) {
+                || CalculationParser::media($value, $font) instanceof CalculatedDimension) {
                 return 1;
             }
         }
