@@ -15,6 +15,7 @@ use PocketArc\Galley\Layout\Bullet;
 use PocketArc\Galley\Layout\Clip;
 use PocketArc\Galley\Layout\MarginLayout;
 use PocketArc\Galley\Layout\Outline;
+use PocketArc\Galley\Layout\PageCounters;
 use PocketArc\Galley\Layout\PatternedLine;
 use PocketArc\Galley\Layout\Rectangle;
 use PocketArc\Galley\Layout\RunningStrings;
@@ -201,19 +202,7 @@ final class PdfWriter
         foreach ($deferred as $contentId => [$pageId, $name, $backgroundLength]) {
             $paper = $papers[$index];
             $rules = $flow->marginsFor($name, $index);
-            foreach ($rules['reset'] as [$counter, $value]) {
-                $counters[$counter] = $value;
-            }
-            foreach ($rules['increment'] as [$counter, $step]) {
-                $next = ($counters[$counter] ?? 0) + $step;
-                if (!is_int($next)) {
-                    throw new InvalidArgumentException('The page counter is outside the supported integer range.');
-                }
-                $counters[$counter] = $next;
-            }
-            foreach ($rules['set'] as [$counter, $value]) {
-                $counters[$counter] = $value;
-            }
+            PageCounters::advance($counters, $rules);
             $number = $counters['page'];
             $boxes = $rules['boxes'];
             $labels->add($index, $number, $boxes);

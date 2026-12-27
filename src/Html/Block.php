@@ -65,6 +65,7 @@ final readonly class Block
         public bool $continuesParagraph = false,
         ?int $containingHeight = null,
         bool $root = false,
+        public ?string $targetId = null,
     ) {
         $this->flowRoot = $root || in_array($style['display'] ?? null, ['flow-root', 'flow-root list-item'], true);
         $this->marginTop = $style['margin-top'] ?? 0;

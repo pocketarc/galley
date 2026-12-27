@@ -302,6 +302,8 @@ sources:
   - proof/fixtures/structural-selectors-ref.html
   - proof/fixtures/target-counters-print.html
   - proof/fixtures/target-counters-ref.html
+  - proof/fixtures/target-pages-print.html
+  - proof/fixtures/target-pages-ref.html
   - proof/fixtures/target-text-print.html
   - proof/fixtures/target-text-ref.html
   - proof/fixtures/text-align-print.html
@@ -924,6 +926,7 @@ sources:
   - src/Layout/Bullet.php
   - src/Layout/Clip.php
   - src/Layout/BlockStrings.php
+  - src/Layout/PageCounters.php
   - src/Layout/BlockWidth.php
   - src/Layout/BorderSide.php
   - src/Layout/InlineBox.php
@@ -986,6 +989,7 @@ sources:
   - tests/GeneratedListItemTest.php
   - tests/GeneratedContentTest.php
   - tests/TargetCounterTest.php
+  - tests/TargetPageTest.php
   - tests/TargetTextTest.php
   - tests/HtmlInputTest.php
   - tests/BookmarkLabelTest.php
@@ -1263,6 +1267,14 @@ The second sheet refers back to the first. It takes `Index` from the navigation 
 In `target-counters-print.html`, the link on the first sheet points to the last heading on the second. The link reads `2.2 Late fees`. [Nested counters](/reference/html/#section-and-list-numbers) supply both numbers. The hidden heading between Rates and Late fees leaves the inner counter unchanged.
 
 The final paragraph points back to the first heading. It prints `See Section II` with the outer number in Roman numerals. The reference uses literal numbers and labels. `TargetCounterTest.php` compares both PDFs byte for byte and checks that earlier and later references agree on the numbers of reversed list items.
+
+## Why the contents page points to pages 10 and 11
+
+The first sheet of `target-pages-print.html` resets the page counter to 8. The usual increment brings it to 9. The [page references](/reference/html/#page-numbers-in-cross-references) beside Terms and Fees point to the next two sheets, numbered 10 and 11. A link on the last sheet points back to the contents page and prints `See ix`.
+
+The reference spells out all three numbers in the body. Both documents print the page counter in the footer. `TargetPageTest.php` compares their PDF bytes and tests what happens when a wider number moves the destination.
+
+In the narrow example, a line fits five Courier characters. `See 1` leaves room for Terms on the second line of the same sheet. With the first page numbered 10, the digits in `See 10` wrap onto the second line and push Terms to page 11. The final reference reads `See 11`. A separate test numbers the second page 2. The shorter reference would move Terms back to page 10, so Galley reports the cycle.
 
 ## How a heading supplies a short label
 
@@ -2340,7 +2352,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 302 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 303 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

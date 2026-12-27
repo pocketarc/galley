@@ -20,6 +20,8 @@ use PocketArc\Galley\Css\TextDecoration;
 use PocketArc\Galley\Css\TextTransform;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Layout\InlineBox;
+use PocketArc\Galley\Layout\PageCounters;
+use PocketArc\Galley\PageLimitExceeded;
 use PocketArc\Galley\Paper;
 use SplObjectStorage;
 
@@ -64,7 +66,41 @@ final readonly class Flow implements IteratorAggregate
         foreach ($document->querySelectorAll('[lang]') as $element) {
             $languages[$element] = new Language($element->getAttribute('lang') ?? '');
         }
-        $styles = new Stylesheet($document, $paper, $font);
+        // Stop when the references match the resulting layout.
+        $previous = $numbers = null;
+        for ($pass = 0; $pass < 16; ++$pass) {
+            $styles = new Stylesheet($document, $paper, $font, $numbers);
+            $flow = self::compose($document, $styles, $languages);
+            if (!$styles->hasPageTargets()) {
+                return $flow;
+            }
+            try {
+                $actual = PageCounters::targets($flow);
+            } catch (PageLimitExceeded $limit) {
+                $flow = $flow->withoutAvoidance() ?? throw $limit;
+                try {
+                    $actual = PageCounters::targets($flow);
+                } catch (InvalidArgumentException) {
+                    throw $limit;
+                }
+            }
+            if ($actual === $numbers) {
+                $styles->finishPageTargets();
+
+                return $flow;
+            }
+            if ($actual === $previous) {
+                break;
+            }
+            $previous = $numbers;
+            $numbers = $actual;
+        }
+
+        throw new InvalidArgumentException('Page references did not settle. Leave more space for page numbers or insert a page break before the destination.');
+    }
+
+    private static function compose(HTMLDocument $document, Stylesheet $styles, SplObjectStorage $languages): self
+    {
         $root = $document->documentElement;
         $visibleRoot = $root !== null && !$styles->hidesSubtree($root);
         $rootName = $visibleRoot ? ($styles->pageName($root) ?? '') : '';
@@ -313,6 +349,10 @@ final readonly class Flow implements IteratorAggregate
             }
 
             $tag = $node->localName;
+            $targetId = $this->styles->targetId($node);
+            if ($targetId !== null && ($tag === 'html' || $tag === 'br' || $tag === 'wbr')) {
+                yield new ElementStrings([], $node, $this->styles, inline: true, targetId: $targetId);
+            }
             $textElement = Markup::isInlineText($tag);
             if ($textElement || $tag === 'html' || $tag === 'body' || Markup::isContentBlock($tag)) {
                 $style = $this->styles->properties($node, $this->paper, $color, $alignment, $collapse);
@@ -342,9 +382,10 @@ final readonly class Flow implements IteratorAggregate
                 $language = $this->languages[$node] ?? $inlineLanguage;
                 if ($inlineChild) {
                     $childCollapse = $this->styles->whiteSpaceCollapse($node, $collapse);
-                    if (($style['string-set'] ?? []) !== [] && $this->styles->needsPageNumbers) {
-                        yield new ElementStrings($style['string-set'], $node, $this->styles,
-                            inline: true, collapse: $childCollapse);
+                    // An inline target is assigned to the page containing the first line of its text.
+                    if ($targetId !== null || (($style['string-set'] ?? []) !== [] && $this->styles->needsPageNumbers)) {
+                        yield new ElementStrings($style['string-set'] ?? [], $node, $this->styles,
+                            inline: true, collapse: $childCollapse, targetId: $targetId);
                     }
                     yield from $this->children($node, $name, $style['color'], $childAlignment,
                         $childCollapse, $style['text-transform'] ?? $transform,
@@ -365,7 +406,8 @@ final readonly class Flow implements IteratorAggregate
                     $continues ? $language : null, $childDecoration, wrapping: $childWrapping, tabSize: $childTabSize,
                     inParagraph: $continues || $role !== null, containingHeight: $height);
                 yield new Block($style, $children, $pageName, $childAlignment, $role ?? TextRole::P,
-                    $continues ? null : $language, $childWrapping->mode ?? WrapMode::AllowSplits, $continues, $containingHeight);
+                    $continues ? null : $language, $childWrapping->mode ?? WrapMode::AllowSplits, $continues,
+                    $containingHeight, targetId: $targetId);
             } elseif ($tag === 'br') {
                 $empty = false;
                 if ($inline !== null) {
