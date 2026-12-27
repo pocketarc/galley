@@ -23,6 +23,7 @@ final class ContrastColorTest extends TestCase
         'contrast-color(contrast-color(pink))' => 'ffffff',
         'contrast-color(currentcolor)' => 'ffffff',
         'contrast-color(buttonface)' => '000000',
+        'color-mix(in srgb, contrast-color(blue) 100%, purple)' => 'ffffff',
     ];
 
     public function testUpstreamContrastExamples(): void

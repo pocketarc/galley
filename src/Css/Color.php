@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
+use LogicException;
+
 final class Color
 {
     private const array PREDEFINED = [
@@ -115,6 +117,10 @@ final class Color
 
     public static function resolve(?string $color, string $inherited): string
     {
+        if ($color !== null && str_contains($color, 'color-mix(')) {
+            return self::composite($color, $inherited) ?? throw new LogicException();
+        }
+
         return match ($color) {
             null, self::CURRENT => $inherited,
             self::CONTRAST_CURRENT => SrgbGamut::contrastColor($inherited),
@@ -145,28 +151,54 @@ final class Color
     {
         $value = strtolower($value);
 
-        if (!str_starts_with($value, 'light-dark(') && !str_starts_with($value, 'contrast-color(')) {
-            return self::simplePaint($value);
+        if (str_contains($value, 'color-mix(')) {
+            // An inherited background uses the child's text color. A mix containing `currentColor` can be
+            // resolved only after the cascade completes.
+            $color = self::composite($value, self::BLACK);
+
+            return $color !== null && $color !== self::TRANSPARENT && str_contains($value, self::CURRENT) ? $value : $color;
         }
 
+        return str_starts_with($value, 'light-dark(') || str_starts_with($value, 'contrast-color(')
+            ? self::composite($value, null) : self::simplePaint($value);
+    }
+
+    private static function composite(string $value, ?string $current): ?string
+    {
         // Use a stack because nested calls must validate both branches independently.
         $whitespace = " \t\r\n\f";
         $offset = 0;
         $pending = [];
         while (true) {
-            while (preg_match('/(light-dark|contrast-color)\([ \t\r\n\f]*/A', $value, $function, 0, $offset)) {
-                $pending[] = $function[1];
+            while (true) {
+                $parent = end($pending);
+                if ($parent instanceof ColorMix && !$parent->readPercentage($value, $offset)) {
+                    return null;
+                }
+                if (!preg_match('/(light-dark|contrast-color|color-mix)\([ \t\r\n\f]*/A', $value, $function, 0, $offset)) {
+                    break;
+                }
                 $offset += strlen($function[0]);
+                if ($function[1] === 'color-mix') {
+                    if (!preg_match('/in[ \t\r\n\f]++srgb[ \t\r\n\f]*+,[ \t\r\n\f]*+/A', $value, $space, 0, $offset)) {
+                        return null;
+                    }
+                    $offset += strlen($space[0]);
+                    $pending[] = new ColorMix();
+                } else {
+                    $pending[] = $function[1];
+                }
             }
             $start = $offset;
-            $offset += strcspn($value, '(),', $offset);
+            $offset += strcspn($value, '(),'.$whitespace, $offset);
             if (($value[$offset] ?? '') === '(') {
                 $offset = Tokenizer::functionEnd($value, $offset);
                 if ($offset === null) {
                     return null;
                 }
             }
-            $color = self::simplePaint(rtrim(substr($value, $start, $offset - $start), $whitespace));
+            $token = substr($value, $start, $offset - $start);
+            $color = $current === null ? self::simplePaint($token) : self::mixInput($token, $current);
             if ($color === null) {
                 return null;
             }
@@ -174,6 +206,22 @@ final class Color
             while ($pending !== []) {
                 $offset += strspn($value, $whitespace, $offset);
                 $parent = array_pop($pending);
+                if ($parent instanceof ColorMix) {
+                    if (!$parent->readPercentage($value, $offset) || !$parent->add($color)) {
+                        return null;
+                    }
+                    $delimiter = $value[$offset] ?? '';
+                    ++$offset;
+                    if ($delimiter === ',') {
+                        $pending[] = $parent;
+                        $offset += strspn($value, $whitespace, $offset);
+                        continue 2;
+                    }
+                    if ($delimiter !== ')' || ($color = $parent->result()) === null) {
+                        return null;
+                    }
+                    continue;
+                }
                 $expected = $parent === 'light-dark' ? ',' : ')';
                 if (($value[$offset] ?? '') !== $expected) {
                     return null;
@@ -184,14 +232,59 @@ final class Color
                     $offset += strspn($value, $whitespace, $offset);
                     continue 2;
                 }
-                $color = $parent === 'contrast-color' ? self::contrast($color) : $parent;
+                $color = $parent === 'contrast-color' ? self::contrast(self::paintValue($color)) : $parent;
                 if ($color === null) {
                     return null;
                 }
             }
 
-            return $offset === strlen($value) ? $color : null;
+            return $offset === strlen($value) ? self::paintValue($color) : null;
         }
+    }
+
+    // Keep fractional channel values through the last mix. Rounding a nested mix can change the printed color
+    // by one channel value.
+    private static function paintValue(array|string $color): string
+    {
+        return is_array($color) ? sprintf('%02x%02x%02x', ...array_map(round(...), $color)) : $color;
+    }
+
+    private static function mixInput(string $token, string $current): array|string|null
+    {
+        if ($token === self::CURRENT) {
+            return $current;
+        }
+        if (!str_contains($token, '(')) {
+            return self::simplePaint($token);
+        }
+        if (!preg_match('/\A(rgba?\(|color\([ \t\r\n\f]*srgb[ \t\r\n\f]++)([^()]*+)\)\z/', $token, $match)) {
+            return null;
+        }
+        $normalized = str_starts_with($match[1], 'color');
+        $model = $normalized ? 'srgb' : 'rgb';
+        $parts = self::arguments($model, $match[2]);
+        if ($parts === null) {
+            return null;
+        }
+        [$channels, $legacy, $opacity] = $parts;
+        $rgb = [];
+        foreach ($channels as $channel) {
+            $percent = str_ends_with($channel, '%');
+            if (($legacy && $percent !== str_ends_with($channels[0], '%'))
+                || !preg_match('/\A([+-]?'.LengthScale::NUMBER.')%?\z/', $channel, $number)) {
+                return null;
+            }
+            $component = ColorDecimal::number($number[1]);
+            if ($percent) {
+                $component /= 100;
+            }
+            if ($normalized && ($component < 0 || $component > 1)) {
+                return null;
+            }
+            $rgb[] = max(0, min(255, $percent || $normalized ? $component * 255 : $component));
+        }
+
+        return $opacity === 0 ? self::TRANSPARENT : $rgb;
     }
 
     private static function simplePaint(string $value): ?string
@@ -231,7 +324,7 @@ final class Color
         return null;
     }
 
-    private static function functional(string $model, string $arguments): ?string
+    private static function arguments(string $model, string $arguments): ?array
     {
         $trim = static fn (string $part): string => trim($part, " \t\r\n\f");
         $legacy = str_contains($arguments, ',');
@@ -251,9 +344,16 @@ final class Color
             !$legacy && $alpha === 'none' => 0,
             default => self::component($alpha, alpha: true),
         };
-        if (count($channels) !== 3 || $opacity === null) {
+        return count($channels) === 3 && $opacity !== null ? [$channels, $legacy, $opacity] : null;
+    }
+
+    private static function functional(string $model, string $arguments): ?string
+    {
+        $parts = self::arguments($model, $arguments);
+        if ($parts === null) {
             return null;
         }
+        [$channels, $legacy, $opacity] = $parts;
         $color = self::channels($model, $channels, $legacy);
 
         return $color !== null && $opacity === 0 ? self::TRANSPARENT : $color;
