@@ -519,6 +519,8 @@ In `color-mix(in xyz, color(display-p3 1 0 0), white)`, `display-p3` identifies 
 
 Set `:root { --accent: navy }`. Use `p { background: var(--accent); color: contrast-color(var(--accent)) }` for white text on navy. Override `--accent` on a paragraph to change both colors. Use `var(--accent, navy)` to supply a fallback when the property is missing or depends on itself.
 
+Set `--ink: green`, then use `color: var(--ink, (;))` to keep the text green. Inner parentheses keep the semicolon inside the fallback. When `--ink` is missing, Galley rejects `(;)` as a color.
+
 Use `color: contrast-color(navy)` for white text on a navy background. CSS leaves the contrast algorithm up to the renderer. Galley returns black or white for the supplied opaque color. Set the background separately. The argument must be opaque.
 
 Galley keeps text and background colors in the PDF for both `print-color-adjust: exact` and `print-color-adjust: economy`. The `economy` hint allows a rendering engine to save ink. Galley does not remove colors or pass CSS print hints to the printer.
@@ -920,13 +922,13 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of 596 visual comparisons, 351 are based on unchanged test and reference pairs from Web Platform Tests (WPT).
+Of 599 visual comparisons, 354 are unchanged WPT test/reference pairs.
 
 | WPT group | Tests |
 | --- | ---: |
 | [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) | 45 |
 | CSS Color | 181 |
-| CSS Custom Properties | 59 |
+| CSS Custom Properties | 62 |
 | CSS Conditional Rules | 37 |
 | CSS Values and Units | 1 |
 | CSS Text | 1 |
@@ -956,7 +958,7 @@ Proof uses its default print settings for the CSS Page tests.
 
 In the CSS Media Queries test, the upstream input would hide its message if `(scripting)` matched. Galley does not match `(scripting)`. The unchanged reference uses `<noscript>`. Both pages show `Script is disabled`.
 
-The 59 CSS Custom Properties tests cover declarations and references. In 57 cases, the reference is a green paragraph. One test combines two strings into a generated prefix. Another reverses the order of two border shorthands to check which style takes precedence.
+The set contains 62 CSS Custom Properties tests for declarations and references. In 60 cases, the reference is a green paragraph. One test forms a generated prefix from two strings. Another test reverses two border shorthands to check which style takes precedence.
 
 The CSS Conditional Rules tests check declaration and selector queries, nested groups, and how parsing resumes after an invalid query. Each test must print green boxes without any red. PHPUnit also runs 52 queries from three WPT files. Six results differ from browser expectations because Galley lacks `@import`, `@swash`, `@starting-style`, flex layout and OpenType support.
 

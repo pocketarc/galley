@@ -20,7 +20,8 @@ final readonly class VariableValue
     public static function parse(string $property, string $source, array $strings, int $depth = 0): self
     {
         $invalid = "Unsupported CSS declaration: {$property}: {$source}.";
-        if ($depth > 32 || strlen($source) > self::MAX_BYTES || strpbrk($source, '[]{}') !== false) {
+        if ($depth > 32 || strlen($source) > self::MAX_BYTES || strpbrk($source, '[]{}') !== false
+            || ($depth > 0 && Tokenizer::declarationBoundary($source, ';!') < strlen($source))) {
             throw new InvalidArgumentException($invalid);
         }
         $parts = $references = [];

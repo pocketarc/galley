@@ -104,6 +104,78 @@ final class CustomPropertiesTest extends TestCase
             'p{color:#bfbfdf}');
     }
 
+    #[TestWith(['09'])]
+    #[TestWith(['10'])]
+    #[TestWith(['17'])]
+    public function testNestedPunctuationInVariableFallbacksPreservesTheTextColor(string $id): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-variables/variable-reference-'.$id.'.html');
+        self::assertIsString($html);
+        [$lines] = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper(480, 288, 48), Font::TimesRoman)));
+        self::assertCount(1, $lines);
+        self::assertSame('This text must be green.', $lines[0]->text);
+        self::assertSame('008000', $lines[0]->color);
+        self::assertSame([], $lines[0]->colorChanges);
+    }
+
+    public function testVariableColorsOnGeneratedPrefixesAndSuffixes(): void
+    {
+        $source = file_get_contents(__DIR__.'/../proof/wpt/css/css-variables/variable-pseudo-element.html');
+        self::assertIsString($source);
+        self::assertSame(1, preg_match('~<style>.*?</style>~s', $source, $style));
+        self::assertSame(3, preg_match_all('~<div id="div[1-3]">.*?</div>~s', $source, $blocks));
+        $html = $style[0].implode('', $blocks[0]);
+        [$lines] = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertCount(3, $lines);
+        foreach ($lines as $index => $line) {
+            self::assertSame('[before]div'.($index + 1).'[after]', $line->text);
+            self::assertSame('008000', $line->color);
+            self::assertSame($index === 2 ? [] : [8 => 'ff0000', 12 => '008000'], $line->colorChanges);
+        }
+    }
+
+    public function testNestedPunctuationLeavesTheDeclarationPriorityIntact(): void
+    {
+        $this->compare('p{--ink:green;--alias:var(--ink,f((;!) !important));color:var(--alias,(!))!IMPORTANT;color:red;background:navy}',
+            'p{color:green;background:navy}');
+        $this->compare('@page{--ink:navy;--a:var(--ink,(;));@top-left{content:"A";color:var(--a,(!)) ! important;color:red}}',
+            '@page{@top-left{content:"A";color:navy}}');
+        $this->compare('p{--x:green;--f:fun(; !);color:var(--x,var(--f))}', 'p{color:green}');
+        $this->compare('p{--x:green;color:var(--x,f(;color:red!important))}', 'p{color:green}');
+        $this->compare('p{--x:green;color:var(--x,<!--) !important;color:red}', 'p{color:green}');
+    }
+
+    public function testFeatureQueriesDistinguishNestedAndTrailingSemicolons(): void
+    {
+        $this->compare('@supports (color:var(--ink,(;))) {p{color:green}}@supports (color:var(--ink,(;));) {p{color:red}}',
+            'p{color:green}');
+    }
+
+    #[TestWith(['color:var(--x,;)'])]
+    #[TestWith(['color:var(--x,!)'])]
+    #[TestWith(['color:var(--x,!important)'])]
+    #[TestWith(['--y:var(--x,!)'])]
+    #[TestWith(['--y:var(--x,;)'])]
+    #[TestWith(['--y:var(--x,!important)'])]
+    #[TestWith(['--y:var(--x,(;)) !important !important'])]
+    #[TestWith(['color:var(--x,(!)) !important !important'])]
+    #[TestWith(['color:var(--x,(;)'])]
+    #[TestWith(['color:var(--x,var(--y,!))'])]
+    public function testInvalidFallbacksAndDuplicatePrioritiesStillFail(string $rule): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>p{--x:green;'.$rule.'}</style><p>X</p>');
+    }
+
+    #[TestWith(['(;)'])]
+    #[TestWith(['(!)'])]
+    #[TestWith(['f(;color:red!important)'])]
+    public function testSelectedFallbacksMustMatchThePropertyGrammar(string $fallback): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<p style="color:var(--missing,'.$fallback.')">X</p>');
+    }
+
     public function testCyclesIncludeUnusedFallbacks(): void
     {
         $this->compare('body{--a:red}p{--c:green;--a:var(--c,var(--a));color:var(--a,navy)}', 'p{color:navy}');

@@ -1188,18 +1188,22 @@ sources:
   - proof/wpt/css/css-variables/variable-declaration-56.html
   - proof/wpt/css/css-variables/variable-declaration-57.html
   - proof/wpt/css/css-variables/variable-declaration-58.html
+  - proof/wpt/css/css-variables/variable-pseudo-element.html
   - proof/wpt/css/css-variables/variable-reference-01.html
   - proof/wpt/css/css-variables/variable-reference-02.html
   - proof/wpt/css/css-variables/variable-reference-03.html
   - proof/wpt/css/css-variables/variable-reference-04.html
   - proof/wpt/css/css-variables/variable-reference-05.html
   - proof/wpt/css/css-variables/variable-reference-06.html
+  - proof/wpt/css/css-variables/variable-reference-09.html
+  - proof/wpt/css/css-variables/variable-reference-10.html
   - proof/wpt/css/css-variables/variable-reference-11.html
   - proof/wpt/css/css-variables/variable-reference-12-ref.html
   - proof/wpt/css/css-variables/variable-reference-12.html
   - proof/wpt/css/css-variables/variable-reference-13.html
   - proof/wpt/css/css-variables/variable-reference-14.html
   - proof/wpt/css/css-variables/variable-reference-16.html
+  - proof/wpt/css/css-variables/variable-reference-17.html
   - proof/wpt/css/css-variables/variable-reference-20.html
   - proof/wpt/css/css-variables/variable-reference-21.html
   - proof/wpt/css/css-variables/variable-reference-22.html
@@ -3259,7 +3263,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 596 comparisons. In 351 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 59 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 599 comparisons. In 354 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 62 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -3465,7 +3469,11 @@ The 40 [variable declaration tests](https://github.com/web-platform-tests/wpt/tr
 
 In case 41, `-\2d a` and `--a` name the same property. Cases 38 and 39 give `--a` and `--A` different colors. Case 50 introduces a cycle. The paragraph inherits green from the body because the variable it uses depends on that cycle. In case 52, the body resolves a fallback to green before the paragraph defines its own variables.
 
-Seventeen more tests use the same green paragraph to check variable references. Two have their own references. In [case 12](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-variables/variable-reference-12.html), two variables and a space produce `hello there` before the content of an empty paragraph. In [case 38](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-variables/variable-reference-38.html), `border-left` and `border-style` appear in opposite orders. The left border is dotted on the first paragraph and solid on the second.
+Twenty more tests use the same green paragraph to check variable references. Cases 09 and 10 put a semicolon and an exclamation mark inside parentheses in an unused [fallback](/reference/html/#custom-properties). In case 17, the exclamation mark belongs to the CSS token `<!--`. Splitting at any of these characters would prevent the paragraph from using its green variable.
+
+Two tests have their own references. In [case 12](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-variables/variable-reference-12.html), two variables and a space produce `hello there` before the content of an empty paragraph. In [case 38](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-variables/variable-reference-38.html), `border-left` and `border-style` appear in opposite orders. The left border is dotted on the first paragraph and solid on the second.
+
+The [pseudo-element test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-variables/variable-pseudo-element.html) uses JavaScript to check the colors of three prefixes and three suffixes. `CustomPropertiesTest.php` takes its style rules and three blocks and checks the colors in the laid-out lines. All six labels must be green. The text between the labels stays red in the first two blocks and green in the third. This test has no reference image and adds nothing to the visual comparison count.
 
 ## How generated labels change on the next sheet
 

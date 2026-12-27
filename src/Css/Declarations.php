@@ -62,8 +62,19 @@ final class Declarations
 
     private static function split(string $css, array $strings): iterable
     {
-        foreach (explode(';', $css) as $declaration) {
-            $declaration = trim($declaration);
+        $offset = 0;
+        while ($offset < strlen($css)) {
+            $end = Tokenizer::declarationBoundary($css, ';!', $offset);
+            $declaration = trim(substr($css, $offset, $end - $offset));
+            $important = ($css[$end] ?? '') === '!';
+            if ($important) {
+                if ($declaration === '' || !preg_match('/!\s*important\s*(?:;|\z)/Ai', $css, $priority, 0, $end)) {
+                    throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}.");
+                }
+                $offset = $end + strlen($priority[0]);
+            } else {
+                $offset = $end + 1;
+            }
             if ($declaration === '') {
                 continue;
             }
@@ -72,8 +83,8 @@ final class Declarations
             $custom = str_starts_with($declaration, '--') || str_starts_with($declaration, "-\x1e")
                 || str_starts_with($declaration, "\x1e");
             $pattern = $custom
-                ? '/(*UTF)\A('.Tokenizer::ESCAPABLE_IDENTIFIER.')\s*:\s*([^!]*+)(?:!\s*(important))?\z/ir'
-                : '/\A([a-z-]+)\s*:\s*([^!]+?)(?:\s*!\s*(important))?\z/i';
+                ? '/(*UTF)\A('.Tokenizer::ESCAPABLE_IDENTIFIER.')\s*:\s*(.*+)\z/isr'
+                : '/\A([a-z-]+)\s*:\s*(.++)\z/is';
             if (!preg_match($pattern, $declaration, $parts)) {
                 throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}.");
             }
@@ -105,7 +116,7 @@ final class Declarations
             ], true)) {
                 $value = Color::normalizeComments($value);
             }
-            yield str_replace("\v", ' ', $declaration) => [$name, $value, isset($parts[3])];
+            yield str_replace("\v", ' ', $declaration) => [$name, $value, $important];
         }
     }
 
