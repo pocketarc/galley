@@ -28,7 +28,7 @@ final readonly class MediaFeature
             $name = $parts[2];
             $value = $parts[3] ?? null;
             if ($parts[1] === '' && !in_array($name, self::RANGES, true)) {
-                return new self($name, self::discrete($name, $value, $paper, $term));
+                return new self($name, self::discrete($name, $value, $paper, $font, $term));
             }
             if ($value === null) {
                 if ($parts[1] !== '') {
@@ -67,9 +67,13 @@ final readonly class MediaFeature
         throw new InvalidArgumentException("Unsupported CSS media query: {$term}.");
     }
 
-    private static function discrete(string $name, ?string $value, Paper $paper, string $term): bool
+    private static function discrete(string $name, ?string $value, Paper $paper, Font $font, string $term): bool
     {
         if ($name === 'grid') {
+            // Calculated integers for the grid feature are limited to zero or one. Literal integers must already be in range.
+            if ($value !== null && str_contains($value, '(')) {
+                return self::integer($value, $font, $term) <= 0;
+            }
             if ($value !== null && !preg_match('/\A(?:[+-]?0++|\+?0*+1)\z/', $value)) {
                 throw new InvalidArgumentException("Unsupported CSS media query: {$term}.");
             }
@@ -98,33 +102,47 @@ final readonly class MediaFeature
         return $value === $actual;
     }
 
+    private static function integer(string $value, Font $font, string $term): int
+    {
+        $result = CalculationParser::media($value, $font);
+        if (!$result instanceof LengthScale) {
+            throw new InvalidArgumentException("Unsupported CSS media query: {$term}.");
+        }
+        // Round only the final value of an integer feature. Halfway values go toward positive infinity.
+        $rounded = $result->stepped('nearest', new LengthScale())
+            ?? throw new InvalidArgumentException("Unsupported CSS media query: {$term}.");
+
+        return $rounded->sign * $rounded->numerator;
+    }
+
     private static function compare(string $name, string $value, Paper $paper, Font $font, string $term): int
     {
-        if (isset(self::INTEGERS[$name]) && preg_match('/\A[+-]?\d++\z/', $value)) {
-            return self::INTEGERS[$name] <=> $value;
+        if (isset(self::INTEGERS[$name])) {
+            $limit = preg_match('/\A[+-]?\d++\z/', $value) ? $value : self::integer($value, $font, $term);
+
+            return self::INTEGERS[$name] <=> $limit;
         }
         if ($name === 'resolution') {
             if ($value === 'infinite') {
                 return 0;
             }
             // Galley's vector output has infinite resolution. Even a finite resolution that overflows a float is lower.
-            if (preg_match('/\A[+-]?(?:\d++(?:\.\d++)?|\.\d++)(?:e[+-]?\d++)?(?:dpi|dpcm|dppx|x)\z/', $value)) {
+            if (preg_match('/\A[+-]?(?:\d++(?:\.\d++)?|\.\d++)(?:e[+-]?\d++)?(?:dpi|dpcm|dppx|x)\z/', $value)
+                || CalculationParser::media($value, $font) instanceof Resolution) {
                 return 1;
             }
         }
         if ($name === 'aspect-ratio') {
-            return AspectRatio::compare($paper, $value)
+            return AspectRatio::compare($paper, $value, $font)
                 ?? throw new InvalidArgumentException("Unsupported CSS media query: {$term}.");
         }
-        if (($name !== 'width' && $name !== 'height') || ($limit = CalculationParser::mediaLength($value)) === null) {
+        if (($name !== 'width' && $name !== 'height') || ($limit = CalculationParser::mediaLength($value, $font)) === null) {
             throw new InvalidArgumentException("Unsupported CSS media query: {$term}.");
         }
         // Compare sheet size with a fractional-pixel limit without placing content at that position.
-        $size = Length::INITIAL_FONT_SIZE;
-        $length = $limit->fractions($size, $font, Length::normalLineHeight($size), null, null);
         $actual = $name === 'width' ? $paper->widthPx : $paper->heightPx;
 
-        return (new LengthScale($actual))->compare($length->evaluate(null, 1));
+        return (new LengthScale($actual))->compare($limit);
     }
 
     private static function matches(int $comparison, string $operator): bool

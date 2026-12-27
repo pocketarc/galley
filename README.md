@@ -318,7 +318,7 @@ With 20px text, `width: calc(100% - 2em)` subtracts 40px from the parent width. 
 
 With `width: calc((min(100%, 240px) - 20px) / 2)`, the paragraph is 90 pixels wide in a 200-pixel column and 110 pixels wide in a 300-pixel column. Galley evaluates the grouped expression by subtracting 20 pixels before dividing by two.
 
-For `text-indent: abs(10% - 20px)`, a 100-pixel column produces a 10-pixel indent, 200 pixels produces none, and 400 pixels produces a 20-pixel indent. `sign()` accepts unitless numbers and returns -1, 0, or 1.
+For `text-indent: abs(10% - 20px)`, a 100-pixel column produces a 10-pixel indent, 200 pixels produces none, and 400 pixels produces a 20-pixel indent. For text properties, `sign()` accepts unitless numbers and returns -1, 0, or 1. In media queries, it also accepts lengths and resolutions.
 
 With Courier set to 20px, `width: round(down, 100%, 1ch)` fits as many whole characters as the column can hold. Each character is 12 pixels wide. A 130-pixel column leaves the paragraph 120 pixels wide. `mod(-18px, 5px)` gives 2 pixels, and `rem(-18px, 5px)` gives -3 pixels.
 
@@ -656,6 +656,8 @@ Use `@media print and ((width < 5in) or (height < 3in))` to select sheets narrow
 
 Use `@media (overflow-block: paged)` to select styles for paginated output. In Galley, `(color: 8)` matches because each sRGB channel has eight bits. `(resolution: infinite)` matches because Galley writes vector graphics. Galley evaluates these queries against the PDF regardless of which printer or viewer you use.
 
+Galley matches `(color: calc(15 / 2))` because 7.5 rounds to 8 bits per channel. Galley also matches `(resolution >= calc(2x - 96dpi))`. The limit is 96 dots per inch. Galley produces vector output.
+
 Use `@media print { .screen-only { display: none } }` to hide a block, span or line break in the PDF. The hidden element and its contents take up no space. Galley still counts hidden siblings when matching selectors such as `p:nth-child(even)`.
 
 Use `<p hidden>Draft</p>` to hide a paragraph by default. Galley also hides elements with unrecognized `hidden` values, including `hidden="false"`. To print a hidden receipt, use `<p class="receipt" hidden>Total 42</p>` and add `@media print { .receipt { display: block } }` to your stylesheet. Galley rejects `hidden="until-found"`.
@@ -733,7 +735,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 291 visual comparisons include 115 unchanged pairs from Web Platform Tests (WPT).
+The 292 visual comparisons include 115 unchanged pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

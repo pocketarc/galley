@@ -4,16 +4,17 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
+use PocketArc\Galley\Font;
 use PocketArc\Galley\Paper;
 
 final class AspectRatio
 {
-    public static function compare(Paper $paper, string $value): ?int
+    public static function compare(Paper $paper, string $value, Font $font): ?int
     {
         // A slash separates ratio components only when it is outside a function.
         $parts = [];
         foreach (Tokenizer::splitList($value, '/') as $part) {
-            if (count($parts) === 2 || ($component = self::component($part)) === null) {
+            if (count($parts) === 2 || ($component = self::component($part, $font)) === null) {
                 return null;
             }
             $parts[] = $component;
@@ -36,10 +37,10 @@ final class AspectRatio
             ?: strcmp(rtrim($left, '0'), rtrim($right, '0'));
     }
 
-    private static function component(string $number): ?array
+    private static function component(string $number, Font $font): ?array
     {
         if (str_contains($number, '(')) {
-            $value = CalculationParser::parse($number, false);
+            $value = CalculationParser::media($number, $font);
             if (!$value instanceof LengthScale) {
                 return null;
             }

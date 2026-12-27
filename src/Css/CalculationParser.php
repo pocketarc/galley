@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
+use PocketArc\Galley\Font;
+
 final class CalculationParser
 {
     private const string SPACE = " \t\r\n\f\v";
@@ -13,33 +15,71 @@ final class CalculationParser
     private int $remaining = 32;
     private bool $space = false;
 
-    private function __construct(private readonly string $value, private readonly bool $viewport) {}
+    private function __construct(
+        private readonly string $value,
+        private readonly bool $viewport,
+        private readonly ?Font $mediaFont = null,
+    ) {}
 
     public static function parse(string $value, bool $viewport): LengthCalculation|LengthScale|null
     {
         $parser = new self($value, $viewport);
         $result = $parser->group(1);
 
-        return $parser->offset === strlen($value) ? $result : null;
+        return $parser->offset === strlen($value) && !$result instanceof Resolution ? $result : null;
     }
 
-    public static function mediaLength(string $value): ?LengthCalculation
+    public static function media(string $value, Font $font): LengthCalculation|LengthScale|Resolution|null
     {
-        if (in_array($value, ['0', '+0', '-0'], true)) {
-            $value = '0px';
-        }
         if (str_contains($value, '%')) {
             return null;
         }
-        $parser = new self($value, false);
-        $length = strpbrk($value, '*/(') === false
-            ? $parser->product(1, true)
-            : $parser->group(1, true);
+        $parser = new self($value, false, $font);
+        $result = $parser->group(1, true);
 
-        return $parser->offset === strlen($value) && $length instanceof LengthCalculation ? $length : null;
+        return $parser->offset === strlen($value) ? $result : null;
     }
 
-    private function group(int $depth, bool $fractional = false): LengthCalculation|LengthScale|null
+    public static function mediaLength(string $value, Font $font): ?LengthScale
+    {
+        if (in_array($value, ['0', '+0', '-0'], true)) {
+            return new LengthScale(0);
+        }
+        if (strpbrk($value, '*/(%') === false) {
+            $parser = new self($value, false, $font);
+            $length = $parser->product(1, true);
+            if ($parser->offset !== strlen($value)) {
+                return null;
+            }
+        } else {
+            $length = self::media($value, $font);
+        }
+
+        return $length instanceof LengthCalculation ? self::pixels($length, $font) : null;
+    }
+
+    private static function pixels(LengthCalculation $length, Font $font): LengthScale
+    {
+        $size = Length::INITIAL_FONT_SIZE;
+
+        return $length->fractions($size, $font, Length::normalLineHeight($size), null, null)->evaluate(null, 1);
+    }
+
+    private function sign(LengthCalculation|LengthScale|Resolution $argument): ?LengthScale
+    {
+        if ($argument instanceof LengthCalculation) {
+            // Media query evaluation uses the initial font. Galley evaluates the sign of a length before applying the stylesheet.
+            if ($this->mediaFont === null) {
+                return null;
+            }
+            $argument = self::pixels($argument, $this->mediaFont);
+        }
+        $value = $argument instanceof Resolution ? $argument->dpi : $argument;
+
+        return new LengthScale($value->numerator === 0 ? 0 : 1, 1, $value->sign);
+    }
+
+    private function group(int $depth, bool $fractional = false): LengthCalculation|LengthScale|Resolution|null
     {
         if ($depth > self::MAX_DEPTH || !preg_match('/\G(min|max|clamp|calc|abs|sign|round|mod|rem)?\(/', $this->value, $match, 0, $this->offset)) {
             return null;
@@ -58,11 +98,12 @@ final class CalculationParser
             ++$this->offset;
 
             return match ($operator) {
-                'abs' => $argument instanceof LengthScale
-                    ? $argument->absolute()
-                    : new LengthComparison('abs', [$argument]),
-                'sign' => $argument instanceof LengthScale
-                    ? new LengthScale($argument->numerator === 0 ? 0 : 1, 1, $argument->sign) : null,
+                'abs' => match (true) {
+                    $argument instanceof Resolution => new Resolution($argument->dpi->absolute()),
+                    $argument instanceof LengthScale => $argument->absolute(),
+                    default => new LengthComparison('abs', [$argument]),
+                },
+                'sign' => $this->sign($argument),
                 default => $argument,
             };
         }
@@ -108,6 +149,10 @@ final class CalculationParser
             }
         }
 
+        if (array_any($arguments, static fn ($arg) => $arg instanceof Resolution)) {
+            return Resolution::combine($strategy ?? $operator, $arguments);
+        }
+
         if ($stepped) {
             if ($operator === 'round' && count($arguments) === 1 && $arguments[0] instanceof LengthScale) {
                 $arguments[] = new LengthScale();
@@ -134,21 +179,24 @@ final class CalculationParser
         return new LengthComparison($operator, $arguments);
     }
 
-    private function sum(int $depth, bool $fractional): LengthCalculation|LengthScale|null
+    private function sum(int $depth, bool $fractional): LengthCalculation|LengthScale|Resolution|null
     {
         $terms = [];
         $number = null;
+        $resolution = false;
         $sign = 1;
         while (true) {
             $product = $this->product($depth, $fractional);
             if ($product === null) {
                 return null;
             }
-            if ($product instanceof LengthScale) {
-                if ($terms !== []) {
+            if (!$product instanceof LengthCalculation) {
+                if ($terms !== [] || ($number !== null && $resolution !== ($product instanceof Resolution))) {
                     return null;
                 }
-                $number = ($number ?? new LengthScale(0))->plus($product, $sign);
+                $resolution = $product instanceof Resolution;
+                $amount = $product instanceof Resolution ? $product->dpi : $product;
+                $number = ($number ?? new LengthScale(0))->plus($amount, $sign);
                 if ($number === null) {
                     return null;
                 }
@@ -169,10 +217,14 @@ final class CalculationParser
             }
         }
 
-        return $number ?? LengthSum::fromTerms($terms);
+        if ($number === null) {
+            return LengthSum::fromTerms($terms);
+        }
+
+        return $resolution ? new Resolution($number) : $number;
     }
 
-    private function product(int $depth, bool $fractional): LengthCalculation|LengthScale|null
+    private function product(int $depth, bool $fractional): LengthCalculation|LengthScale|Resolution|null
     {
         $scale = new LengthScale();
         $unit = $length = null;
@@ -202,6 +254,13 @@ final class CalculationParser
                     return null;
                 }
                 $this->skipSpaces();
+                if ($group instanceof Resolution) {
+                    if ($unit !== null || $length !== null || $divide) {
+                        return null;
+                    }
+                    $unit = 'dpi';
+                    $group = $group->dpi;
+                }
                 if ($group instanceof LengthScale) {
                     if ($divide && $group->numerator === 0) {
                         return null;
@@ -229,8 +288,11 @@ final class CalculationParser
 
         if ($unit !== null) {
             $term = Length::product($scale, $unit, $this->viewport, $fractional);
+            if ($term !== null) {
+                return LengthSum::single($term);
+            }
 
-            return $term === null ? null : LengthSum::single($term);
+            return $this->mediaFont === null ? null : Resolution::from($scale, $unit);
         }
 
         // Keep the scale separate until the percentage basis is available.
