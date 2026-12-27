@@ -105,10 +105,10 @@ final class BookmarkLabelTest extends TestCase
     public function testUnusedAttributesSkipTextValidation(): void
     {
         $css = '<style>h2 {bookmark-label:attr(data-short, attr(title))}</style>';
-        $heading = '<h2 title="Café" data-short="Orders">Other</h2>';
+        $heading = '<h2 title="Cafē" data-short="Orders">Other</h2>';
         self::assertSame(['Orders'], self::labels(Pdf::html($css.$heading)));
         $this->expectException(InvalidArgumentException::class);
-        Pdf::html($css.'<h2 title="Café">Orders</h2>');
+        Pdf::html($css.'<h2 title="Cafē">Orders</h2>');
     }
 
     #[TestWith(['attr(title)', ''])]
@@ -240,7 +240,7 @@ final class BookmarkLabelTest extends TestCase
 
     public function testOnlyTheWinningAttributeValueNeedsSupportedCharacters(): void
     {
-        $html = '<h1 title="Café">Orders</h1>';
+        $html = '<h1 title="Cafē">Orders</h1>';
         $style = '<style>h1 {bookmark-label:attr(title);bookmark-label:content()}</style>';
         self::assertSame(['Orders'], self::labels(Pdf::html($style.$html)));
         $this->expectException(InvalidArgumentException::class);

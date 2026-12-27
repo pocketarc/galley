@@ -46,7 +46,7 @@ final class GeneratedContentTest extends TestCase
     public function testSuppression(string $rule): void
     {
         $html = '<style>p::before {content:"Old";'.$rule.'} p::after {display:none;content:attr(title)}</style>'
-            .'<p data-empty>Text</p><div hidden><p title="Café">Hidden</p></div>';
+            .'<p data-empty>Text</p><div hidden><p title="Cafē">Hidden</p></div>';
         self::assertSame(Pdf::html('<p>Text</p>')->output(), Pdf::html($html)->output());
     }
 
@@ -113,9 +113,9 @@ final class GeneratedContentTest extends TestCase
               p::after {content:attr(title);display:none}
               .visible::after {display:inline;content:"!"}
             </style>
-            <p id="winner" class="visible" title="Café">A</p>
-            <p title="Café" style="display:none">Hidden</p>
-            <section hidden><p title="Café">Hidden</p></section>
+            <p id="winner" class="visible" title="Cafē">A</p>
+            <p title="Cafē" style="display:none">Hidden</p>
+            <section hidden><p title="Cafē">Hidden</p></section>
             HTML;
         self::assertSame(Pdf::html('<p>0A!</p>')->output(), Pdf::html($html)->output());
     }

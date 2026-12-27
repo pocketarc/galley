@@ -6,15 +6,37 @@ namespace PocketArc\Galley;
 
 final class WinAnsi
 {
-    private const string EXTRA = '¢£¤¥€‚„…‹‘’“”•–—›«»';
+    private const string EXTRA = '¢£¤¥€‚„…‹‘’“”•–—›«»À-ÖØ-Þà-öø-ÿŠŒŽŸšœž';
     public const string UNSUPPORTED_TEXT = '/[^\t\n\f\r\x20-\x7e'.self::EXTRA.'\x{00a0}\x{00ad}\x{200b}]/u';
     public const string NONPRINTING = '/[^\x20-\x7e'.self::EXTRA.']/u';
+
+    // Use one byte per glyph for case changes to preserve the PDF mapping from displayed letters to source text.
+    public const string UPPER = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+        ."\xc0\xc1\xc2\xc3\xc4\xc5\xc6\xc7\xc8\xc9\xca\xcb\xcc\xcd\xce\xcf"
+        ."\xd0\xd1\xd2\xd3\xd4\xd5\xd6\xd8\xd9\xda\xdb\xdc\xdd\xde\x8a\x8c\x8e\x9f";
+    public const string LOWER = 'abcdefghijklmnopqrstuvwxyz'
+        ."\xe0\xe1\xe2\xe3\xe4\xe5\xe6\xe7\xe8\xe9\xea\xeb\xec\xed\xee\xef"
+        ."\xf0\xf1\xf2\xf3\xf4\xf5\xf6\xf8\xf9\xfa\xfb\xfc\xfd\xfe\x9a\x9c\x9e\xff";
 
     private const array GLYPHS = [
         '€' => "\x80", '‚' => "\x82", '„' => "\x84", '…' => "\x85", '‹' => "\x8b",
         '‘' => "\x91", '’' => "\x92", '“' => "\x93", '”' => "\x94", '•' => "\x95",
         '–' => "\x96", '—' => "\x97", '›' => "\x9b", '¢' => "\xa2", '£' => "\xa3",
         '¤' => "\xa4", '¥' => "\xa5", '«' => "\xab", '»' => "\xbb",
+        'Š' => "\x8a", 'Œ' => "\x8c", 'Ž' => "\x8e", 'š' => "\x9a", 'œ' => "\x9c",
+        'ž' => "\x9e", 'Ÿ' => "\x9f", 'À' => "\xc0", 'Á' => "\xc1", 'Â' => "\xc2",
+        'Ã' => "\xc3", 'Ä' => "\xc4", 'Å' => "\xc5", 'Æ' => "\xc6", 'Ç' => "\xc7",
+        'È' => "\xc8", 'É' => "\xc9", 'Ê' => "\xca", 'Ë' => "\xcb", 'Ì' => "\xcc",
+        'Í' => "\xcd", 'Î' => "\xce", 'Ï' => "\xcf", 'Ð' => "\xd0", 'Ñ' => "\xd1",
+        'Ò' => "\xd2", 'Ó' => "\xd3", 'Ô' => "\xd4", 'Õ' => "\xd5", 'Ö' => "\xd6",
+        'Ø' => "\xd8", 'Ù' => "\xd9", 'Ú' => "\xda", 'Û' => "\xdb", 'Ü' => "\xdc",
+        'Ý' => "\xdd", 'Þ' => "\xde", 'à' => "\xe0", 'á' => "\xe1", 'â' => "\xe2",
+        'ã' => "\xe3", 'ä' => "\xe4", 'å' => "\xe5", 'æ' => "\xe6", 'ç' => "\xe7",
+        'è' => "\xe8", 'é' => "\xe9", 'ê' => "\xea", 'ë' => "\xeb", 'ì' => "\xec",
+        'í' => "\xed", 'î' => "\xee", 'ï' => "\xef", 'ð' => "\xf0", 'ñ' => "\xf1",
+        'ò' => "\xf2", 'ó' => "\xf3", 'ô' => "\xf4", 'õ' => "\xf5", 'ö' => "\xf6",
+        'ø' => "\xf8", 'ù' => "\xf9", 'ú' => "\xfa", 'û' => "\xfb", 'ü' => "\xfc",
+        'ý' => "\xfd", 'þ' => "\xfe", 'ÿ' => "\xff",
     ];
 
     // PDF bookmarks and page labels use PDFDocEncoding. The same characters have different codes in WinAnsi page text.
@@ -22,21 +44,54 @@ final class WinAnsi
         '€' => "\xa0", '•' => "\x80", '…' => "\x83", '—' => "\x84", '–' => "\x85",
         '‹' => "\x88", '›' => "\x89", '„' => "\x8c", '“' => "\x8d", '”' => "\x8e",
         '‘' => "\x8f", '’' => "\x90", '‚' => "\x91",
+        'Œ' => "\x96", 'Š' => "\x97", 'Ÿ' => "\x98", 'Ž' => "\x99",
+        'œ' => "\x9c", 'š' => "\x9d", 'ž' => "\x9e",
     ] + self::GLYPHS;
+
+    private const array TEXT = self::GLYPHS + ["\u{00a0}" => "\xa0"];
 
     // One byte is assigned to each glyph. Line breaks and style changes have the same offsets.
     public static function encode(string $text): string
     {
-        return strtr($text, self::GLYPHS);
+        return strtr($text, self::TEXT);
     }
 
     public static function decode(string $bytes): string
     {
-        return strtr($bytes, array_flip(self::GLYPHS));
+        static $characters = array_flip(self::TEXT);
+
+        return strtr($bytes, $characters);
     }
 
     public static function pdfText(string $text): string
     {
         return strtr($text, self::DOCUMENT);
+    }
+
+    public static function labelHex(string $bytes): string
+    {
+        // The first two bytes of a PDF text string can be mistaken for a Unicode byte order mark.
+        if (!str_starts_with($bytes, "\xfe\xff") && !str_starts_with($bytes, "\xff\xfe")) {
+            return bin2hex($bytes);
+        }
+
+        $limit = intdiv(PdfWriter::MAX_STRING_BYTES - 2, 2);
+        if (strlen($bytes) > $limit) {
+            $bytes = substr($bytes, 0, $limit - 3).'...';
+        }
+
+        $unicode = [
+            0x80 => 0x2022, 0x83 => 0x2026, 0x84 => 0x2014, 0x85 => 0x2013,
+            0x88 => 0x2039, 0x89 => 0x203a, 0x8c => 0x201e, 0x8d => 0x201c, 0x8e => 0x201d,
+            0x8f => 0x2018, 0x90 => 0x2019, 0x91 => 0x201a, 0x96 => 0x0152, 0x97 => 0x0160,
+            0x98 => 0x0178, 0x99 => 0x017d, 0x9c => 0x0153, 0x9d => 0x0161, 0x9e => 0x017e, 0xa0 => 0x20ac,
+        ];
+        $result = "\xfe\xff";
+        for ($i = 0; $i < strlen($bytes); ++$i) {
+            $code = ord($bytes[$i]);
+            $result .= pack('n', $unicode[$code] ?? $code);
+        }
+
+        return bin2hex($result);
     }
 }

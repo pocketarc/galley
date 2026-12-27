@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Css\TextTransform;
 use PocketArc\Galley\Layout\InlineBox;
+use PocketArc\Galley\WinAnsi;
 
 final readonly class TextRun
 {
@@ -37,8 +38,8 @@ final readonly class TextRun
         $primary = $language === null ? '' : strtolower(substr($language, 0, strcspn($language, '-')));
         $display = match ($this->transform) {
             TextTransform::None => $this->text,
-            TextTransform::Uppercase => strtoupper($this->text),
-            TextTransform::Lowercase => strtolower($this->text),
+            TextTransform::Uppercase => strtr($this->text, WinAnsi::LOWER, WinAnsi::UPPER),
+            TextTransform::Lowercase => strtr($this->text, WinAnsi::UPPER, WinAnsi::LOWER),
             TextTransform::Capitalize => $this->capitalize($before, in_array($primary, ['nl', 'nld', 'dut'], true)),
         };
         if (in_array($primary, ['tr', 'tur', 'az', 'aze'], true)) {
@@ -57,10 +58,14 @@ final readonly class TextRun
         // Recognizing an apostrophe within a word or a Dutch IJ can
         // require letters from an adjacent span.
         $prefix = substr($before, -3);
-        $initial = $dutch ? '(?:[Ii][Jj]|[a-z])' : '[a-z]';
+        $word = '['.WinAnsi::UPPER.WinAnsi::LOWER.'0-9_]';
+        $initial = '['.WinAnsi::LOWER.']';
+        if ($dutch) {
+            $initial = '(?:[Ii][Jj]|'.$initial.')';
+        }
         $result = preg_replace_callback(
-            "/(?<![A-Za-z0-9_])(?<![A-Za-z0-9_]['\x91\x92])".$initial.'/',
-            static fn (array $match) => strtoupper($match[0]),
+            "/(?<!$word)(?<!{$word}['\x91\x92])".$initial.'/',
+            static fn (array $match) => strtr($match[0], WinAnsi::LOWER, WinAnsi::UPPER),
             $prefix.$this->text,
         );
 

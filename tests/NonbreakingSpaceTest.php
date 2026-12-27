@@ -135,7 +135,7 @@ final class NonbreakingSpaceTest extends PaginationTestCase
     #[TestWith(['<p style="white-space:nowrap">A&nbsp;B</p>'])]
     #[TestWith(['<p style="overflow-wrap:normal">A&nbsp;B</p>'])]
     #[TestWith(['<p style="overflow-wrap:normal">A<span>&nbsp;</span>B</p>'])]
-    #[TestWith(['<p>caf&eacute;&nbsp;</p>'])]
+    #[TestWith(['<p>caf&#x113;&nbsp;</p>'])]
     #[TestWith(['<p>&nbsp;&#x202f;</p>'])]
     public function testOtherCharacterAndWrappingLimitsStillApply(string $html): void
     {

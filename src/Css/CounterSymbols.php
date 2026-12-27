@@ -181,7 +181,7 @@ final readonly class CounterSymbols
 
     private static function codePoints(string $value): int
     {
-        return strlen(str_replace(["\u{00a0}", "\u{00ad}", "\u{200b}"], ' ', WinAnsi::encode($value)));
+        return strlen(WinAnsi::encode(str_replace(["\u{00a0}", "\u{00ad}", "\u{200b}"], ' ', $value)));
     }
 
     private function initial(int $number): ?string

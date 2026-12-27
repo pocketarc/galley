@@ -139,31 +139,14 @@ final class Tokenizer
                     return '';
                 }
                 $code = hexdec($escape[1]);
-                return match ($code) {
-                    0x00a0 => "\u{00a0}",
-                    0x00a2 => '¢',
-                    0x00a3 => '£',
-                    0x00a4 => '¤',
-                    0x00a5 => '¥',
-                    0x00ad => "\u{00ad}",
-                    0x200b => "\u{200b}",
-                    0x00ab => '«',
-                    0x00bb => '»',
-                    0x2013 => '–',
-                    0x2014 => '—',
-                    0x2018 => '‘',
-                    0x2019 => '’',
-                    0x201a => '‚',
-                    0x201c => '“',
-                    0x201d => '”',
-                    0x201e => '„',
-                    0x2022 => '•',
-                    0x2026 => '…',
-                    0x2039 => '‹',
-                    0x203a => '›',
-                    0x20ac => '€',
-                    default => $code <= 127 ? chr($code) : throw new InvalidArgumentException(self::STRING_ERROR),
-                };
+                if ($code <= 127) {
+                    return chr($code);
+                }
+                if ($code < 0xa0 || $code > 0x20ac) {
+                    throw new InvalidArgumentException(self::STRING_ERROR);
+                }
+
+                return html_entity_decode('&#'.$code.';', ENT_HTML5, 'UTF-8');
             }, $raw);
         if ($value === null || preg_match(WinAnsi::UNSUPPORTED_TEXT, $value) !== 0) {
             throw new InvalidArgumentException(self::STRING_ERROR);

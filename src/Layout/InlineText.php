@@ -94,8 +94,6 @@ final class InlineText
 
     private static function normalize(string $text, SpaceMode $spaces, bool $trim): string
     {
-        $text = str_replace("\u{00a0}", self::NO_BREAK_SPACE, $text);
-
         return $spaces === SpaceMode::Collapse
             ? preg_replace('/[ \t\n\r\f]+/', ' ', $trim ? ltrim($text) : $text)
             : strtr($text, "\r\f", '  ');
