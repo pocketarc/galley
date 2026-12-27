@@ -8,7 +8,9 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Css\Declarations;
+use PocketArc\Galley\Css\Stylesheet;
 use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Html\Markup;
 use PocketArc\Galley\Layout\Rectangle;
 use PocketArc\Galley\Layout\TextLayout;
 use PocketArc\Galley\Paper;
@@ -16,9 +18,11 @@ use PocketArc\Galley\Pdf;
 
 final class DisplayTest extends TestCase
 {
-    #[TestWith(['valid', 108, 30])]
-    #[TestWith(['invalid', 55, 0])]
-    public function testUpstreamDisplayValues(string $kind, int $count, int $accepted): void
+    #[TestWith(['valid', 108, 30, false])]
+    #[TestWith(['valid', 108, 30, true])]
+    #[TestWith(['invalid', 55, 0, false])]
+    #[TestWith(['invalid', 55, 0, true])]
+    public function testUpstreamDisplayValues(string $kind, int $count, int $accepted, bool $variable): void
     {
         $path = __DIR__.'/../proof/wpt/css/css-display/parsing/display-'.$kind.'.html';
         $html = file_get_contents($path);
@@ -30,21 +34,102 @@ final class DisplayTest extends TestCase
         foreach ($cases as $case) {
             $css = 'display:'.$case[1];
             $expected = $case[2] ?? $case[1];
-            if ($kind === 'valid' && in_array($expected, [
+            $supported = $kind === 'valid' && in_array($expected, [
                 'none', 'inline', 'block', 'list-item', 'flow-root', 'flow-root list-item',
-            ], true)) {
-                self::assertSame([['display', $expected, false]], Declarations::parse($css));
-                ++$parsed;
-                continue;
-            }
+            ], true);
             try {
-                Declarations::parse($css);
-                self::fail($css);
+                if ($variable) {
+                    $doc = Markup::parse('<span style="--row:'.$case[1].';display:var(--row)">A</span>');
+                    $span = $doc->querySelector('span');
+                    self::assertNotNull($span);
+                    $paper = new Paper();
+                    $style = (new Stylesheet($doc, $paper))->properties($span, $paper);
+                    self::assertSame($expected, $style['display'], $css);
+                } else {
+                    self::assertSame([['display', $expected, false]], Declarations::parse($css));
+                }
+                self::assertTrue($supported, $css);
+                ++$parsed;
             } catch (InvalidArgumentException $error) {
+                self::assertFalse($supported, $css);
                 self::assertStringContainsString($css, $error->getMessage());
             }
         }
         self::assertSame($accepted, $parsed);
+    }
+
+    public function testDisplayVariablesSetBlockLabelsAndNumberOnlyVisibleItems(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/display-variables-print.html');
+        self::assertIsString($html);
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertCount(1, $pages);
+        self::assertCount(6, $pages[0]);
+        self::assertSame(['Route', 'North', 'South', 'End'], array_column($pages[0], 'text'));
+        self::assertSame([24, 44, 64, 84], array_column($pages[0], 'baselinePx'));
+        self::assertSame(['1.', '2.'], [$pages[0][2]->markers[0]->text, $pages[0][3]->markers[0]->text]);
+        self::assertEquals(new Rectangle('add8e6', 10, 10, 180, 20), $pages[0][0]);
+        self::assertEquals(new Rectangle('add8e6', 10, 70, 180, 20), $pages[0][4]);
+    }
+
+    #[TestWith(['var(--absent)'])]
+    #[TestWith(['var(--cycle)'])]
+    #[TestWith(['initial'])]
+    #[TestWith(['unset'])]
+    public function testVariableDisplayRespectsTheCascadeAndHiddenAttribute(string $value): void
+    {
+        $html = '<style>p {--hide:none;--cycle:var(--cycle);display:var(--missing,block)}'
+            .'span {display:none;display:'.$value.'} br {display:var(--hide)!important}'
+            .'i {display:var(--missing,grid);display:var(--hide)}</style>'
+            .'<p hidden>A<span hidden>B</span><br style="display:inline"><i>X</i>C</p>';
+        self::assertSame(Pdf::html('<p>ABC</p>')->output(), Pdf::html($html)->output());
+    }
+
+    public function testVariableListItemsKeepFractionalMarkerWidths(): void
+    {
+        $html = '<style>span {--row:list-item;display:var(--row);list-style:decimal inside}</style><span>AB</span>';
+        [$wide] = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper(48, 60, 0))));
+        [$narrow] = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper(47, 60, 0))));
+        self::assertSame(['AB'], array_column($wide, 'text'));
+        self::assertSame(['', 'AB'], array_column($narrow, 'text'));
+        self::assertSame(28.8, $wide[0]->leftPx);
+        self::assertSame(28.8, $narrow[0]->leftPx);
+        self::assertSame(0, $narrow[1]->leftPx);
+        self::assertSame('1.', $wide[0]->markers[0]->text);
+        self::assertSame('1.', $narrow[0]->markers[0]->text);
+    }
+
+    public function testDisplayVariablesApplyBeforePageSelection(): void
+    {
+        $html = '<style>@page {size:1px} @page Cover:first {size:120px 60px;margin:10px}'
+            .'section {--mode:none;display:var(--mode);page:Draft} p {page:Cover}</style>'
+            .'<section>Draft</section><p>A</p>';
+        self::assertEquals([new Paper(120, 60, 10)], Pdf::html($html)->papers);
+    }
+
+    public function testGeneratedBlocksUseTheWinningDisplayValue(): void
+    {
+        $html = '<style>p::before {content:"A";padding-left:6px;display:var(--type) flow}'
+            .'p::after {content:"C";display:var(--skip,none)}</style><p style="--type:block">B</p>';
+        [$lines] = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertSame(['A', 'B'], array_column($lines, 'text'));
+        self::assertSame([54, 48], array_column($lines, 'leftPx'));
+    }
+
+    #[TestWith(['<p style="display:var(--missing)">A</p>'])]
+    #[TestWith(['<div style="--type:inline;display:var(--type,block)">A</div>'])]
+    #[TestWith(['<span style="--type:grid;display:var(--type,block)">A</span>'])]
+    #[TestWith(['<span style="display:var(--mode,none);width:20px">A</span>'])]
+    #[TestWith(['<style>br {display:var(--type,block)}</style>A<br>B'])]
+    #[TestWith(['<style>meta {display:var(--type,inline)}</style><meta name="x" content="Y">A'])]
+    #[TestWith(['<style>p::before {display:var(--type,inline);width:12px;content:"A"}</style><p>B</p>'])]
+    #[TestWith(['<style>p::after {display:var(--type,block);display:inline;padding:2px}</style><p>B</p>'])]
+    #[TestWith(['<style>li::marker {display:var(--type,none)}</style><ul><li>A</li></ul>'])]
+    #[TestWith(['<style>@page {@top-center {display:var(--type,none)}}</style>A'])]
+    public function testUnsupportedDisplayValuesAndContextsFailAfterSubstitution(string $html): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html($html);
     }
 
     public function testHiddenNotesCountForShadingButLeaveNoSpaceOrParagraphTag(): void

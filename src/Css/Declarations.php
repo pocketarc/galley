@@ -176,7 +176,7 @@ final class Declarations
                 $properties = match (implode(' ', $keywords)) {
                     'none' => [$name => 'none'],
                     'block', 'flow', 'block flow' => [$name => 'block'],
-                    'inline', 'flow inline' => [$name => 'inline'],
+                    'inline', 'flow inline', 'initial', 'unset' => [$name => 'inline'],
                     'flow-root', 'block flow-root' => [$name => 'flow-root'],
                     'list-item', 'flow list-item', 'block list-item', 'block flow list-item' => [$name => 'list-item'],
                     'flow-root list-item', 'block flow-root list-item' => [$name => 'flow-root list-item'],
@@ -277,7 +277,7 @@ final class Declarations
             || in_array($name, [
                 'list-style', 'list-style-position', 'list-style-type', 'list-style-image',
                 'counter-reset', 'counter-increment', 'counter-set',
-                'quotes', 'string-set', 'bookmark-label', 'bookmark-level', 'bookmark-state',
+                'display', 'quotes', 'string-set', 'bookmark-label', 'bookmark-level', 'bookmark-state',
                 'page', 'break-before', 'break-after', 'break-inside',
                 'page-break-before', 'page-break-after', 'page-break-inside',
                 'overflow', ...self::OVERFLOW_AXES, 'overflow-clip-margin',
