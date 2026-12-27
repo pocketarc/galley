@@ -122,11 +122,12 @@ final class ColorDecimal
 
     public static function hslRoundsUp(array $channels, int $offset, int $lower): bool
     {
-        $factor = self::hueFactor($channels[0], $offset);
+        [$factor, $unit] = self::hueFactor($channels[0], $offset);
         [$lightness, $amplitude] = self::lightnessAndAmplitude($channels);
-        $channel = $lightness->times(self::SCALE)->minus($amplitude->times($factor));
+        $scale = $unit->times(self::SCALE);
+        $channel = $lightness->times($scale)->minus($amplitude->times($factor));
 
-        return !$channel->times(255)->lessThan((2 * $lower + 1) * 50 * self::SCALE);
+        return !$channel->times(255)->lessThan($scale->times((2 * $lower + 1) * 50));
     }
 
     public static function hwbRoundsUp(array $channels, int $offset, int $lower): bool
@@ -139,26 +140,41 @@ final class ColorDecimal
         }
 
         // Dividing the hue weight by 60 can force rounding before the byte comparison.
-        $weight = (new self([30]))->minus(self::hueFactor($channels[0], $offset, places: null));
-        $channel = $white->times(60)->minus($total->minus(100)->times($weight));
+        [$factor, $unit] = self::hueFactor($channels[0], $offset, places: null);
+        $weight = $unit->times(30)->minus($factor);
+        $scale = $unit->times(60);
+        $channel = $white->times($scale)->minus($total->minus(100)->times($weight));
 
-        return !$channel->times(255)->lessThan((2 * $lower + 1) * 50 * 60);
+        return !$channel->times(255)->lessThan($scale->times((2 * $lower + 1) * 50));
     }
 
-    private static function hueFactor(string $hue, int $offset, ?int $places = self::PLACES): self
+    private static function hueFactor(string|LengthScale $hue, int $offset, ?int $places = self::PLACES): array
     {
-        $angle = self::angle($hue, $places)->minus(-$offset);
-        if (!$angle->lessThan(360)) {
-            $angle = $angle->minus(360);
+        // Keep the denominator through the byte comparison. Decimal rounding can move a fractional hue across
+        // a color midpoint.
+        if ($hue instanceof LengthScale) {
+            $unit = new self([$hue->denominator]);
+            $angle = new self([$hue->sign * $hue->numerator]);
+        } else {
+            $unit = new self([1]);
+            $angle = self::angle($hue, $places);
+        }
+        $angle = $angle->minus($unit->times(-$offset));
+        if ($angle->lessThan(0)) {
+            $angle = $angle->minus($unit->times(-360));
+        } elseif (!$angle->lessThan($unit->times(360))) {
+            $angle = $angle->minus($unit->times(360));
         }
 
-        return match (true) {
-            $angle->lessThan(60) => new self([-30]),
-            $angle->lessThan(120) => $angle->minus(90),
-            $angle->lessThan(240) => new self([30]),
-            $angle->lessThan(300) => $angle->minus(270)->times(-1),
-            default => new self([-30]),
+        $factor = match (true) {
+            $angle->lessThan($unit->times(60)) => $unit->times(-30),
+            $angle->lessThan($unit->times(120)) => $angle->minus($unit->times(90)),
+            $angle->lessThan($unit->times(240)) => $unit->times(30),
+            $angle->lessThan($unit->times(300)) => $unit->times(270)->minus($angle),
+            default => $unit->times(-30),
         };
+
+        return [$factor, $unit];
     }
 
     private static function angle(string $value, ?int $places = self::PLACES): self
@@ -251,7 +267,7 @@ final class ColorDecimal
         return new self($digits ?: [0]);
     }
 
-    private function lessThan(int $value): bool
+    private function lessThan(self|int $value): bool
     {
         $digits = $value === 0 ? $this->digits : $this->minus($value)->digits;
 

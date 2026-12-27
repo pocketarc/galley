@@ -1,0 +1,13 @@
+<!doctype html>
+<link rel="match" href="calculated-hue-alpha-ref.html">
+<style>
+  @page { size: 160px 96px; margin: 0; background: white }
+  div { height: 24px; background: hsl(calc(1turn / 3) 100% 50% / calc(2 / 5)) }
+  div + div { background: hwb(calc(320deg - 1turn) 30% 40%) }
+  div + div + div { background: color(srgb 0 0 0 / min(80%, 60%)) }
+  div + div + div + div { background: hsl(calc(2deg / 17) 100% 50%) }
+</style>
+<div></div>
+<div></div>
+<div></div>
+<div></div>

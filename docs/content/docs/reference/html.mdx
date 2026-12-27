@@ -33,7 +33,7 @@ sources:
   - src/Css/Color.php
   - src/Css/ColorCoordinates.php
   - src/Css/ColorMix.php
-  - src/Css/RgbCalculation.php
+  - src/Css/ColorCalculation.php
   - src/Css/SrgbHue.php
   - src/Css/ColorDecimal.php
   - src/Css/SrgbGamut.php
@@ -138,6 +138,7 @@ sources:
   - tests/ColorTest.php
   - tests/ContrastColorTest.php
   - tests/CalculatedColorMixTest.php
+  - tests/CalculatedHueAlphaTest.php
   - tests/CalculatedRgbTest.php
   - tests/ColorMixTest.php
   - tests/CombinatorTest.php
@@ -4640,6 +4641,14 @@ The separator rule applies to the units of the results. For example, `rgb(calc(2
 
 Galley accepts `calc(infinity)`, `calc(-infinity)`, `calc(NaN)` and a literal number or percentage divided by zero in `calc()`. Positive infinity gives the highest channel value. Negative infinity and NaN give zero. Galley rejects longer expressions that involve these nonfinite values and calculations that need the element’s font size or container width.
 
+### Calculated hue and opacity
+
+In `hsl()`, `hsla()`, `hwb()`, `lch()` and `oklch()`, a [calculated hue](https://www.w3.org/TR/css-color-4/#the-hue-syntax) can give a number in degrees or an angle. For example, `hsl(calc(1turn / 3) 100% 50% / calc(2 / 5))` gives lime green at 40% opacity. Its hue is 120 degrees. Galley wraps angles at 360 degrees, so `calc(-240deg)` gives the same hue. Infinite hues and `calc(NaN)` give zero degrees.
+
+You can combine degrees, gradians and turns in a calculation. Keep radians separate. Galley rejects percentages for hue and sums such as `calc(90deg + 30)` that mix angles with numbers. When the result is a fraction of a degree, Galley retains the fraction for the final rounding step in HSL and HWB. Radians use floating-point precision.
+
+Every color function with an alpha channel accepts a calculated number or percentage for opacity. Galley limits the result to 0–1 or 0%–100%. For example, `color(srgb 0 0 0 / min(80%, 60%))` gives black at 60% opacity. Text requires full opacity before rounding. The same [calculation limits](#rgb-functions) apply as in RGB.
+
 ### HSL functions
 
 `hsl()` and `hsla()` take hue, saturation and lightness, in that order. Hue accepts a number in degrees or an angle in `deg`, `grad`, `rad` or `turn`. It wraps at each full turn, so `-90deg`, `270` and `0.75turn` give the same hue.
@@ -4794,7 +4803,7 @@ Examples of unsupported input include `<img>`, `<table>`, `<p hidden="until-foun
 
 Galley skips rules inside a [feature query](#feature-queries) that fails. It checks all other selectors and declarations, including those in inactive media groups such as `@media screen`. An unsupported declaration is an error even if its selector matches nothing or another declaration overrides it. Galley also checks property support on every matching element, so `p { display: inline }` fails even inside `@media screen`.
 
-Galley rejects transparent text. Partially transparent [colors](/reference/html/#color) such as `#639E`, `#663399FE` and `rgb(0 0 0 / 50%)` work on [backgrounds](#partially-transparent-backgrounds), [borders](#block-borders), [outlines](#page-outlines) and [text decorations](#partially-transparent-lines). Galley accepts calculations in [RGB channels](#rgb-functions) and [color mix percentages](#mixing-colors). It rejects calculations in other color channels and color spaces outside the [supported set](#color). The same limits apply in `@page` and its margin boxes.
+Galley rejects transparent text. Partially transparent [colors](/reference/html/#color) such as `#639E`, `#663399FE` and `rgb(0 0 0 / 50%)` work on [backgrounds](#partially-transparent-backgrounds), [borders](#block-borders), [outlines](#page-outlines) and [text decorations](#partially-transparent-lines). Galley accepts calculations in [RGB channels](#rgb-functions), [hue and opacity](#calculated-hue-and-opacity) and [color mix percentages](#mixing-colors). It rejects calculations in other color channels and color spaces outside the [supported set](#color). The same limits apply in `@page` and its margin boxes.
 
 Galley rejects the page names `initial`, `inherit`, `unset`, `revert`, `revert-layer` and `default` regardless of case. Quoted names, names starting with a digit and lists such as `page: Report, Notes` are invalid. The `page` property is invalid inside an `@page` rule.
 

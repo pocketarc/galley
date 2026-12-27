@@ -48,7 +48,7 @@ final class CalculationParser
     {
         $end = $offset;
         $result = self::colorComponent($value, $end);
-        if (!$result instanceof CalculatedDimension) {
+        if (!$result instanceof CalculatedDimension || $result->unit !== '%') {
             return null;
         }
         $offset = $end;
@@ -65,7 +65,7 @@ final class CalculationParser
         } catch (InvalidArgumentException) {
             return null;
         }
-        if (!$result instanceof LengthScale && !($result instanceof CalculatedDimension && $result->unit === '%')) {
+        if (!$result instanceof LengthScale && !$result instanceof CalculatedDimension) {
             return null;
         }
         $parser->skipSpaces();
