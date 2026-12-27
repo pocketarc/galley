@@ -7,8 +7,11 @@ namespace PocketArc\Galley\Tests;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Css\ComputedFont;
 use PocketArc\Galley\Css\Declarations;
 use PocketArc\Galley\Css\Length;
+use PocketArc\Galley\Css\LengthSum;
+use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\Rectangle;
 use PocketArc\Galley\Layout\TextLayout;
@@ -45,15 +48,24 @@ final class BlockSpacingTest extends TestCase
             'padding-right:20px' => ['padding-right' => 20],
             'padding-bottom:30px' => ['padding-bottom' => 30],
             'padding-left:40px' => ['padding-left' => 40],
+            'padding:calc(2em + 3ex)' => [
+                'padding-top' => 67, 'padding-right' => 67, 'padding-bottom' => 67, 'padding-left' => 67,
+            ],
+            'padding-right:calc(2em + 3%)' => ['padding-right' => 49],
             'padding-right:20%' => ['padding-right' => 60],
         ];
+        $font = ComputedFont::root(['font-size' => [[], Length::parse('20px')]], Font::TimesRoman);
         $accepted = 0;
         foreach ($matches as [, $name, $value]) {
             $css = $name.':'.$value;
             if ($kind === 'valid' && isset($supported[$css])) {
                 $sides = [];
                 foreach (Declarations::parse($css) as [$side, $length]) {
-                    $sides[$side] = $length instanceof Length ? $length->resolve(percentOf: 300) : $length;
+                    $sides[$side] = match (true) {
+                        $length instanceof LengthSum => $length->pixels($font, $font, 300, null),
+                        $length instanceof Length => $length->resolve(percentOf: 300),
+                        default => $length,
+                    };
                 }
                 self::assertSame($supported[$css], $sides);
                 ++$accepted;
@@ -66,8 +78,23 @@ final class BlockSpacingTest extends TestCase
                 self::assertStringContainsString($css, $error->getMessage());
             }
         }
-        $valid = $property === 'padding' ? 7 : 5;
+        $valid = $property === 'padding' ? 9 : 5;
         self::assertSame($kind === 'valid' ? $valid : 0, $accepted);
+    }
+
+    public function testCalculatedPaddingTracksTheParentWidthAcrossSheets(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/calculated-padding-print.html');
+        self::assertIsString($html);
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertCount(2, $pages);
+        self::assertSame(['Order 1', 'Order 2'], array_column($pages[0], 'text'));
+        self::assertSame(['Packed today', 'Ready'], array_column($pages[1], 'text'));
+        self::assertEquals(new Rectangle('000080', 36, 44, 88, 48), $pages[0][0]);
+        self::assertEquals(new Rectangle('000080', 54, 40, 152, 48), $pages[1][0]);
+        self::assertSame([36, 36, 36], array_column($pages[0], 'leftPx'));
+        self::assertSame([54, 54, 54], array_column($pages[1], 'leftPx'));
+        self::assertSame(1, substr_count(Pdf::html($html)->output(), '/S /P '));
     }
 
     public function testNestedBlocksMoveAndRewrapAcrossSheets(): void
@@ -140,10 +167,25 @@ final class BlockSpacingTest extends TestCase
         ));
     }
 
-    public function testFractionalSpacingOnTheCoverCanResolveOnTheNextSheet(): void
+    public function testRepeatedEmptyBlocksShareTheSamePaddingCheck(): void
+    {
+        $html = '<style>@page {size:48px 60px; margin:0} @page Wide {size:200px 60px}'
+            .'.item {padding-inline:calc(5% + 8px) calc(20% - 4px)}</style>'
+            .'A<div style="width:50%">'.str_repeat('<div class="item"></div>', 5000).'<p style="page:Wide">B</p></div>';
+        $flow = Flow::read($html, new Paper());
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $pages = iterator_to_array(TextLayout::pages($flow));
+        self::assertLessThan(1024 * 1024, memory_get_peak_usage() - $before);
+        self::assertSame([['A'], ['B']], array_map(static fn (array $page) => array_column($page, 'text'), $pages));
+    }
+
+    #[TestWith(['10%'])]
+    #[TestWith(['calc(10% + 1px)'])]
+    public function testFractionalSpacingOnTheCoverCanResolveOnTheNextSheet(string $padding): void
     {
         $html = '<style>@page {size:100px 40px; margin:0} @page :first {size:51px 20px}</style>'
-            .'A<div><p style="padding-left:10%"></p><p style="margin-left:20%">B</p></div>';
+            .'A<div><p style="padding-left:'.$padding.'"></p><p style="margin-left:20%">B</p></div>';
         [$first, $second] = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
         self::assertSame(['A'], array_column($first, 'text'));
         self::assertSame(['B'], array_column($second, 'text'));
@@ -152,6 +194,10 @@ final class BlockSpacingTest extends TestCase
 
     #[TestWith(['margin-left:90%', 'margin-left:80%'])]
     #[TestWith(['margin-right:90%', 'margin-right:auto'])]
+    #[TestWith(['padding-right:calc(80% + 5px)', 'padding-right:calc(80% + 0px)'])]
+    #[TestWith(['padding-left:calc(35px + 20%)', 'padding-left:calc(35px - 20%)'])]
+    #[TestWith(['padding-left:calc(20% + 70%)', 'padding-left:calc(20% + 60%)'])]
+    #[TestWith(['padding-inline:calc(40% + 5px) calc(40% + 0px)', 'padding-inline:calc(40% + 0px) calc(40% + 0px)'])]
     #[TestWith(['padding-right:90%', 'padding-right:80%'])]
     #[TestWith(['padding-left:90%', 'padding-left:9px'])]
     #[TestWith([
@@ -167,6 +213,12 @@ final class BlockSpacingTest extends TestCase
         Pdf::html($html);
     }
 
+    #[TestWith(['padding-bottom:calc(10% - 2px)'])]
+    #[TestWith(['padding:calc(10% + 1px) 0'])]
+    #[TestWith(['padding:calc(1px/**/+ 2px)'])]
+    #[TestWith(['padding:calc(1px +/**/2px)'])]
+    #[TestWith(['padding-inline:calc(2px + 1px) 3px 4px'])]
+    #[TestWith(['padding-inline-end:calc(20px + 0.5%)'])]
     #[TestWith(['width:100%; margin:0 auto; padding-left:1%'])]
     #[TestWith(['margin:0 5% 0 auto; min-width:96%'])]
     #[TestWith(['padding-right:0.5%'])]

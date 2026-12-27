@@ -302,6 +302,8 @@ Use `background: yellow content-box` to fill a paragraph's content box with yell
 
 Set `box-sizing: border-box` to include padding and borders in a block's dimensions and limits.
 
+`padding-inline: calc(10% + 4px)` resolves to 16 pixels per side in a 120-pixel column and 24 pixels per side in a 200-pixel column on the next sheet.
+
 For example, `<p style="box-sizing: border-box; width: 100%; padding: 0 10px; border: 2px solid">Total 42</p>` is exactly as wide as its parent's content area. On each side, 10 pixels of padding and a 2-pixel border leave 12 fewer pixels for text. With the default `content-box`, `width: 100%` applies to the paragraph's content alone. The padding and borders would require 24 extra pixels, so Galley rejects the paragraph for overflow. Margins are always outside the border box.
 
 Use `overflow: clip` on a block inside `body` to clip parts of letters, decorations, and list markers that extend past the padding edge. Use `overflow: clip visible` for horizontal-only clipping. The first value controls horizontal clipping and the second controls vertical clipping. Clipping keeps the text in the PDF and preserves page breaks. Galley rejects content that does not fit the block.
@@ -699,7 +701,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of 274 visual comparisons, 115 use unmodified test and reference files from Web Platform Tests (WPT).
+115 of the 275 visual comparisons use unmodified test and reference files from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

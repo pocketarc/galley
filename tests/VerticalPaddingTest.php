@@ -97,6 +97,8 @@ final class VerticalPaddingTest extends TestCase
         self::assertSame([34], array_column($page, 'baselinePx'));
     }
 
+    #[TestWith(['padding-block:calc(25vh - 5px) calc(75vh + 5px)'])]
+    #[TestWith(['padding-top:calc(30vh * 2 + 24px)'])]
     #[TestWith(['padding-top:100vh'])]
     #[TestWith(['padding-bottom:100vh'])]
     #[TestWith(['padding:25vh 0 75vh'])]
@@ -108,6 +110,21 @@ final class VerticalPaddingTest extends TestCase
         [$first, $second] = self::pages($html);
         self::assertEquals([new Rectangle('000080', 0, 0, 80, 60)], $first);
         self::assertSame(['A'], array_column($second, 'text'));
+    }
+
+    public function testAnEmptyBlockCannotChangeItsOwnViewportThroughPadding(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('fixed border width or padding');
+        Pdf::html('<style>@page {size:120px 40px; margin:0} @page Cover:first {size:80px 60px}</style>'
+            .'<div style="page:Cover; padding-top:calc(10vw - 8px)"></div>A');
+    }
+
+    public function testUnprintedPaddingDoesNotReserveACover(): void
+    {
+        $html = '<style>@page {size:120px 40px; margin:0} @page Cover:first {size:80px 60px}'
+            .'body {font-size:20px}</style><div style="page:Cover; padding:calc(20px - 1em) 0 calc(10vh - 6px)"></div>A';
+        self::assertEquals([new Paper(120, 40, 0)], Pdf::html($html)->papers);
     }
 
     public function testZeroPercentagePaddingLeavesAnEmptyCoverInvisible(): void

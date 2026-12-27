@@ -6,8 +6,10 @@ namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
+use PocketArc\Galley\Css\ComputedFont;
 use PocketArc\Galley\Css\Declarations;
 use PocketArc\Galley\Css\Length;
+use PocketArc\Galley\Css\LengthSum;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\Rectangle;
@@ -55,7 +57,7 @@ final class LogicalBoxTest extends PaginationTestCase
 
     #[TestWith(['margin', 'valid', 14, 4])]
     #[TestWith(['margin', 'invalid', 7, 0])]
-    #[TestWith(['padding', 'valid', 9, 5])]
+    #[TestWith(['padding', 'valid', 9, 7])]
     #[TestWith(['padding', 'invalid', 17, 0])]
     public function testUpstreamLogicalSpacing(string $property, string $kind, int $count, int $accepted): void
     {
@@ -71,15 +73,22 @@ final class LogicalBoxTest extends PaginationTestCase
             'padding-block-end:10px' => ['padding-bottom' => 10],
             'padding-inline-start:20%' => ['padding-left' => 40],
             'padding-block:10px' => ['padding-top' => 10, 'padding-bottom' => 10],
+            'padding-inline-end:calc(2em + 2ex)' => ['padding-right' => 58],
+            'padding-inline:20% calc(20% + 10px)' => ['padding-left' => 40, 'padding-right' => 50],
             'padding-inline:20%' => ['padding-left' => 40, 'padding-right' => 40],
         ];
+        $font = ComputedFont::root(['font-size' => [[], Length::parse('20px')]], Font::TimesRoman);
         $parsed = 0;
         foreach ($matches as [, $name, $value]) {
             $css = $name.':'.$value;
             if ($kind === 'valid' && isset($supported[$css])) {
                 $actual = [];
                 foreach (Declarations::parse($css) as [$side, $length]) {
-                    $actual[$side] = $length instanceof Length ? $length->resolve(percentOf: 200) : $length;
+                    $actual[$side] = match (true) {
+                        $length instanceof LengthSum => $length->pixels($font, $font, 200, null),
+                        $length instanceof Length => $length->resolve(percentOf: 200),
+                        default => $length,
+                    };
                 }
                 self::assertSame($supported[$css], $actual, $css);
                 ++$parsed;

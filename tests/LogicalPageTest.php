@@ -7,6 +7,7 @@ namespace PocketArc\Galley\Tests;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Css\ComputedFont;
 use PocketArc\Galley\Css\Declarations;
 use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Css\LengthSum;
@@ -22,6 +23,7 @@ final class LogicalPageTest extends TestCase
     private static function parse(string $css, bool $box): array
     {
         $rules = $box ? Declarations::marginBox('top-left', $css, []) : Declarations::parse($css, page: true);
+        $font = ComputedFont::root(['font-size' => [[], Length::parse('20px')]], Font::TimesRoman);
         $properties = [];
         foreach ($rules as [$name, $value]) {
             if ($box) {
@@ -30,6 +32,7 @@ final class LogicalPageTest extends TestCase
             }
             $properties[$name] = match (true) {
                 $value instanceof Length => $value->resolve(percentOf: 200),
+                $value instanceof LengthSum && str_starts_with($name, 'padding-') => $value->pixels($font, $font, 200, null),
                 $value instanceof LengthSum => $value->fontPixels(16, Font::Courier, 20, null),
                 default => $value,
             };
@@ -62,6 +65,9 @@ final class LogicalPageTest extends TestCase
             'padding-inline-start:20%' => ['padding-left' => 40],
             'padding-block:10px' => ['padding-top' => 10, 'padding-bottom' => 10],
             'padding-block:10px 20%' => ['padding-top' => 10, 'padding-bottom' => 40],
+            'padding-block-start:calc(20% + 10px)' => ['padding-top' => 50],
+            'padding-inline-end:calc(2em + 2ex)' => ['padding-right' => 58],
+            'padding-inline:20% calc(20% + 10px)' => ['padding-left' => 40, 'padding-right' => 50],
             'padding-inline:20%' => ['padding-left' => 40, 'padding-right' => 40],
         ];
         if ($box) {

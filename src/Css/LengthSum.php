@@ -193,6 +193,16 @@ final readonly class LengthSum
         return self::checked($total);
     }
 
+    public function percentageKeys(): iterable
+    {
+        foreach ($this->terms as [$sign, $term]) {
+            if ($term->isPercentage()) {
+                yield $sign;
+                yield $term->key();
+            }
+        }
+    }
+
     public function withPercentages(int $fixed, int $numerator, int $denominator): int
     {
         foreach ($this->terms as [$sign, $term]) {

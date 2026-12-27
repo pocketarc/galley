@@ -1,0 +1,25 @@
+<!doctype html>
+<link rel="match" href="calculated-padding-ref.html">
+<style>
+  @page {
+    size: 260px 132px;
+    margin: 36px 10px;
+    padding: calc(1rem / 4) calc(10% - 6px);
+    @top-left {
+      content: "Orders";
+      font: 20px/24px Courier;
+      padding-inline-start: calc(10% + .5ch);
+      padding-block: calc(25% - 3px);
+      background: yellow content-box;
+    }
+  }
+  @page :first { size: 160px 132px }
+  section {
+    font: 20px/24px Courier;
+    padding-inline: calc(10% + 4px);
+    padding-block: calc(5vw - 2px);
+    background: navy content-box;
+    color: white;
+  }
+</style>
+<section>Order 1 Order 2 Packed today Ready</section>
