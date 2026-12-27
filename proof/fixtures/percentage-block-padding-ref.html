@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<style>
+  @page { size: 200px 120px; margin: 0; }
+  @page :first { width: 100px; }
+  section { background: navy; width: 80%; margin: auto; }
+  p { background: yellow content-box; padding-block: 8px 12px; }
+  section + section { break-before: page; }
+  section + section p { padding-block: 16px 20px; }
+</style>
+<section><p>Packing</p></section>
+<section><p>Dispatch</p></section>

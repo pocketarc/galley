@@ -3729,7 +3729,7 @@ Use these properties on `body` and [content blocks](/reference/html/#content-blo
 | `margin-left`, `margin-right` | `auto`, a length, a percentage or a calculation | Leave space outside the border. Automatic margins take up any remaining width. |
 | `padding-left`, `padding-right` | A length, percentage or calculation | Leave space between the content and the border. |
 | `margin-top`, `margin-bottom` | A nonnegative length, a percentage, a calculation or `auto` | Leave space outside the border. `auto` gives zero space. Adjoining margins collapse to the largest value. |
-| `padding-top`, `padding-bottom` | A nonnegative length, a length calculation or `0%` | Reserve space above or below the content. Galley rejects nonzero percentages on these sides. |
+| `padding-top`, `padding-bottom` | A nonnegative length, a percentage or a calculation | Reserve space above or below the content. Percentages use the containing block's content width. |
 | `margin`, `padding` | One to four values | Set all four sides. Each value must be valid for every side it sets. |
 | `height` | `auto` (default), a length, a [percentage](#percentage-heights) or a calculation | `auto` grows with the contents. A fixed height reserves space on one page. |
 | `min-height` | `auto` (default), a length, a [percentage](#percentage-heights) or a calculation | Reserves space even for an empty block. It can raise a smaller fixed height. `auto` removes the minimum. |
@@ -3772,7 +3772,7 @@ The shorthands `margin-inline`, `margin-block`, `padding-inline` and `padding-bl
 
 The logical and physical names for each dimension or side share a [cascade](/reference/html/#css-rules). With `padding-inline: 8px 16px; padding-left: 12px`, the left padding becomes 12 pixels and the right stays at 16.
 
-- On `html`, `body` and content blocks, top and bottom margins accept percentages of the containing block’s width. Galley rejects nonzero percentages for top and bottom padding.
+- On `html`, `body` and content blocks, percentage margins and padding on all four sides use the containing block's content width.
 - In [`@page`](/reference/html/#page-size-and-margins), `inline-size` and `block-size` set the width and height of the [selected page box](/reference/html/#page-box-sizing). Their `min-` and `max-` forms limit those dimensions. Page margins and padding accept nonnegative lengths, percentages and calculations. Page margins also accept [`auto`](/reference/html/#automatic-page-margins).
 - In [margin boxes](/reference/html/#margin-box-dimensions), all six size properties apply. For example, `max-block-size: 1lh` limits the height to one line. The [box sizing rules](/reference/html/#margin-box-size-limits) determine whether that height includes padding and borders. Margins accept `auto` and negative values.
 
@@ -3794,7 +3794,7 @@ For [percentage margins](https://www.w3.org/TR/css-box-3/#margin-physical), use 
 
 For example, `padding: 0 10% 0 5%` puts 10% on the right and 5% on the left. Both percentages use the parent's content width on the current sheet, even if the block itself is narrower. For `html`, use the sheet's printable width. For `body`, use the content width of `html`. Each percentage must give a whole number of pixels. Galley rejects negative literals and `auto` padding.
 
-Padding accepts [calculations](#calculations-for-text) on all four sides. A negative result becomes zero. Horizontal padding can mix percentages with lengths. For example, `padding-inline: calc(10% + .5em)` on a paragraph with a 20-pixel font in a 120-pixel column leaves 22 pixels on each side. If the column grows to 200 pixels on the next sheet, each side gets 30 pixels. Vertical padding still excludes nonzero percentages.
+Padding accepts [calculations](#calculations-for-text) on all four sides. A negative result becomes zero. All four sides can mix percentages with lengths. For example, `padding-inline: calc(10% + .5em)` on a paragraph with a 20-pixel font in a 120-pixel column leaves 22 pixels on each side. If the column grows to 200 pixels on the next sheet, each side gets 30 pixels. For [percentage padding](https://www.w3.org/TR/css-box-3/#padding-physical) above and below the content, use the containing block's width on the sheet where that edge appears. With `padding-block: 5% 10%`, a paragraph that starts in a 200-pixel column and ends in a 300-pixel column has 10 pixels of top padding and 30 pixels of bottom padding.
 
 [Viewport units](#viewport-units) use the printable area of the first sheet. If the padding on an empty block makes the choice of first sheet depend on its own size, Galley throws an `InvalidArgumentException`. Use a fixed or font-relative length for that padding.
 

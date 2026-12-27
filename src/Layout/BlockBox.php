@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Layout;
 
+use Closure;
 use Generator;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Color;
@@ -21,6 +22,21 @@ final class BlockBox
 {
     public int $top;
     public ?int $bottom = null;
+    public private(set) int $topInset;
+    public private(set) int $bottomInset;
+    public private(set) ?string $topError = null;
+    public private(set) ?string $bottomError = null;
+    public bool $variablePadding { get => !is_int($this->block->paddingTop) || !is_int($this->block->paddingBottom); }
+    private int $includedHeight { get => $this->block->borderBox ? $this->topInset + $this->bottomInset : 0; }
+    public int $minimumHeight { get => max(0, $this->block->minimumHeight - $this->includedHeight); }
+    public ?int $maximumHeight {
+        get => $this->block->maximumHeight === null ? null : max(0, $this->block->maximumHeight - $this->includedHeight);
+    }
+    public int $reservedHeight {
+        get => $this->block->minimumHeight > 0 && !$this->block->borderBox
+            ? $this->block->minimumHeight + $this->topInset + $this->bottomInset
+            : $this->block->minimumHeight;
+    }
     public readonly BlockWidth $constraint;
     public readonly ?Language $language;
     public string $color { get => $this->block->color; }
@@ -40,9 +56,56 @@ final class BlockBox
         public readonly LineBreaker $breaker,
     ) {
         $this->constraint = new BlockWidth($block, $parent?->constraint, $breaker);
+        $this->topInset = $block->borderTop + (is_int($block->paddingTop) ? $block->paddingTop : 0);
+        $this->bottomInset = $block->borderBottom + (is_int($block->paddingBottom) ? $block->paddingBottom : 0);
         $this->language = $block->language ?? $parent?->language;
         $this->role = $block->continuesParagraph && $parent !== null ? $parent->role : $block->role;
         $this->bookmark = $block->continuesParagraph ? $parent?->bookmark : $block->bookmark;
+    }
+
+    public function reservesSpace(): bool
+    {
+        return $this->minimumHeight > 0 || $this->topInset > 0 || $this->bottomInset > 0
+            || $this->topError !== null || $this->bottomError !== null;
+    }
+
+    public function children(): iterable
+    {
+        // Percentage height requires a definite content height. A minimum height does not stop the parent from
+        // growing with its contents.
+        $children = $this->block->children;
+
+        return $children instanceof Closure ? $children($this->block->height === null ? null : $this->minimumHeight) : $children;
+    }
+
+    public function measurePadding(Paper $paper): void
+    {
+        if (!is_int($this->block->paddingTop)) {
+            $this->topError = null;
+            try {
+                $padding = $this->constraint->verticalLength($this->block->paddingTop, $paper->printableWidthPx);
+                $this->topInset = $this->block->borderTop + max(0, $padding);
+            } catch (InvalidArgumentException $error) {
+                $this->topError = $error->getMessage();
+                $this->topInset = $this->block->borderTop;
+            }
+        }
+        $this->measureBottomPadding($paper);
+    }
+
+    public function measureBottomPadding(Paper $paper): void
+    {
+        if (is_int($this->block->paddingBottom)) {
+            return;
+        }
+        $this->bottomError = null;
+        try {
+            $padding = $this->constraint->verticalLength($this->block->paddingBottom, $paper->printableWidthPx);
+            $this->bottomInset = $this->block->borderBottom + max(0, $padding);
+        } catch (InvalidArgumentException $error) {
+            $this->bottomError = $error->getMessage();
+            $this->bottomInset = $this->block->borderBottom;
+        }
     }
 
     public function measure(Paper $paper): ?string
@@ -108,7 +171,7 @@ final class BlockBox
         }
         if ($block->clipY) {
             [$before, $after] = match ($block->clipEdge) {
-                'content-box' => [$block->topInset, $block->bottomInset],
+                'content-box' => [$this->topInset, $this->bottomInset],
                 'border-box' => [0, 0],
                 default => [$block->borderTop, $block->borderBottom],
             };
@@ -197,8 +260,8 @@ final class BlockBox
             return;
         }
 
-        $top = max($this->top + $block->topInset, $pageTop);
-        $bottom = $this->bottom === null ? $pageBottom : min($this->bottom - $block->bottomInset, $pageBottom);
+        $top = max($this->top + $this->topInset, $pageTop);
+        $bottom = $this->bottom === null ? $pageBottom : min($this->bottom - $this->bottomInset, $pageBottom);
         if ($bottom > $top) {
             yield new Rectangle($block->background, $this->contentLeft, $top + $offset,
                 $this->contentWidth, $bottom - $top);

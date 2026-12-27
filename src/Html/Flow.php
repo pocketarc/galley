@@ -144,6 +144,7 @@ final readonly class Flow implements IteratorAggregate
         string $collapse = 'collapse',
         ?Closure $parentHeight = null,
         ?string $viewportName = null,
+        ?PageBreak &$before = null,
     ): ?string {
         if ($styles->hasInsideMarker($parent)) {
             return $name;
@@ -168,16 +169,30 @@ final readonly class Flow implements IteratorAggregate
                 return $name;
             }
             if (Markup::isInlineText($node->localName) || Markup::isContentBlock($node->localName)) {
+                if ($before !== null) {
+                    $before = $before->combine($styles->pageBreak($node, 'break-before'));
+                }
                 $first = self::firstPageName(
-                    $node, $styles, $styles->pageName($node) ?? $name, $font, $collapse, $definite, $viewportName,
+                    $node, $styles, $styles->pageName($node) ?? $name, $font, $collapse, $definite, $viewportName, $before,
                 );
                 if ($first !== null) {
                     return $first;
                 }
+                if ($before !== null) {
+                    $before = $before->combine($styles->pageBreak($node, 'break-after'));
+                }
             }
         }
 
-        return $styles->reservesSpace($parent, $parentHeight, $font, $viewportName ?? $name) ? $name : null;
+        try {
+            return $styles->reservesSpace($parent, $parentHeight, $font, $viewportName ?? $name) ? $name : null;
+        } catch (InvalidArgumentException $error) {
+            if ($before === null) {
+                throw $error;
+            }
+
+            return $name;
+        }
     }
 
     public function metadataStrings(): iterable
@@ -422,9 +437,19 @@ final readonly class Flow implements IteratorAggregate
                     $this->styles->whiteSpaceCollapse($node, $collapse), $style['text-transform'] ?? $transform,
                     $continues ? $language : null, $childDecoration, wrapping: $childWrapping, tabSize: $childTabSize,
                     inParagraph: $continues || $role !== null, containingHeight: $height);
+                $openingPage = null;
+                if (!is_int($style['padding-top'] ?? 0) || !is_int($style['padding-bottom'] ?? 0)) {
+                    $openingPage = function (PageBreak $before) use ($node, $pageName, $alignment, $collapse, $containingHeight): array {
+                        $parent = $containingHeight === null ? null : static fn () => $containingHeight;
+                        $first = self::firstPageName($node, $this->styles, $pageName, $alignment->font,
+                            $collapse, $parent, $this->firstPageName, $before);
+
+                        return [$first ?? $pageName, $before];
+                    };
+                }
                 yield new Block($style, $children, $pageName, $childAlignment, $role ?? TextRole::P,
                     $continues ? null : $language, $childWrapping->mode ?? WrapMode::AllowSplits, $continues,
-                    $containingHeight, target: $target);
+                    $containingHeight, target: $target, openingPage: $openingPage);
             } elseif ($tag === 'br') {
                 $empty = false;
                 if ($inline !== null) {

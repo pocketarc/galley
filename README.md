@@ -365,6 +365,8 @@ Use `border: 4px solid transparent` to reserve space for a border without drawin
 
 Use `padding` to set the space inside a block. In `<p style="padding: 7px 12px 11px">Order 17</p>`, Galley leaves 7 pixels above the text, 12 pixels on each side and 11 pixels below it. When a paragraph spans pages, Galley applies top padding only above the first line and bottom padding only below the last. Vertical padding takes up space even if the block is empty.
 
+Percentage padding on every side of a block is calculated from the containing block's content width. In a 200-pixel-wide column, `padding-block: 5% 10%` adds 10 pixels above the content and 20 pixels below it. If the last line is on the next sheet and the containing block's content width there is 300 pixels, the bottom padding is 30 pixels.
+
 Use `background: yellow content-box` to fill a paragraph's content box with yellow and leave its padding clear. If you set the background color separately, put `background-clip: content-box` after the color declaration. If you later use the `background` shorthand without a box value, you reset `background-clip` to `border-box`.
 
 Set `box-sizing: border-box` to include padding and borders in a block's dimensions and limits.
@@ -860,7 +862,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 502 visual comparisons include 287 unchanged test-reference pairs from Web Platform Tests (WPT).
+Of the 503 visual comparisons, 287 are unchanged test-reference pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
