@@ -3534,7 +3534,7 @@ Both parentheses count toward the minimum length. With `pad: 4 "0"`, the same nu
 
 With repeated descriptors, the last value wins. With repeated definitions of the same name, the last matching rule replaces the whole definition. Galley rejects `!important`, images, escaped identifiers, other descriptors and other systems.
 
-Custom names follow the [counter name rules](#custom-page-counters) and keep their case. For example, `Side` and `side` are different styles. The [predefined names](https://www.w3.org/TR/css-counter-styles-3/#predefined-counters) ignore case. You can redefine a predefined name except `decimal`, `disc`, `square`, `circle`, `disclosure-open` and `disclosure-closed`. A name outside the [built-in table](#counter-styles) needs a matching definition.
+Custom style names use unescaped [CSS identifiers](#css-rules) and keep their case. The same [reserved words](#custom-page-counters) apply. For example, `Side` and `side` are different styles. The [predefined names](https://www.w3.org/TR/css-counter-styles-3/#predefined-counters) ignore case. You can redefine a predefined name except `decimal`, `disc`, `square`, `circle`, `disclosure-open` and `disclosure-closed`. A name outside the [built-in table](#counter-styles) needs a matching definition.
 
 ### Extending a counter style
 
@@ -3644,7 +3644,9 @@ Use a separate counter for a sequence such as appendix letters. Each custom coun
 
 If one ordinary sheet precedes a two-sheet appendix, the headers read `Sheet 01`, `Sheet 02` and `Sheet 03`. The two appendix footers read `A / 2` and `B / 3`. Omitting `sheet` from the appendix rule would leave both appendix headers at `Sheet 01`. Only `page` has an automatic increment.
 
-Counter names are case-sensitive, unescaped [CSS identifiers](#css-rules). For example, `counter-increment: 番号` advances the value that `counter(番号)` prints. Galley reserves `none`, `default`, `inherit`, `initial`, `unset`, `revert` and `revert-layer` in any case. The names `Page` and `PAGES` refer to custom counters. In `@page` rules, Galley rejects escaped names and [`reversed()`](#reversed-counters).
+Counter names are case-sensitive [CSS identifiers](#css-rules). For example, `counter-increment: 番号` advances the value that `counter(番号)` prints. Galley reserves `none`, `default`, `inherit`, `initial`, `unset`, `revert` and `revert-layer` in any case. The names `Page` and `PAGES` refer to custom counters. Galley accepts [`reversed()`](#reversed-counters) only on elements.
+
+Use `counter-set: part\ 8 9` to set a counter named `part 8` to 9. Both `counter(part\ 8)` and `counter(part\20 8)` read that value. The space after `20` ends the hexadecimal escape. Escaping a letter preserves its case, so `\50 art` refers to `Part` and `\70 art` refers to `part`.
 
 When you omit an amount, `counter-reset` and `counter-set` use zero and `counter-increment` adds one. To subtract two from `part`, write `counter-increment: part -2`. Without the space, `part-2` is a counter name.
 

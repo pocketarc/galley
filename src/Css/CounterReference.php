@@ -6,7 +6,7 @@ namespace PocketArc\Galley\Css;
 
 final readonly class CounterReference
 {
-    private const string ARGUMENTS = '~(*UTF)\s*('.Tokenizer::IDENTIFIER.')\s*'
+    private const string ARGUMENTS = '~(*UTF)\s*('.Tokenizer::ESCAPABLE_IDENTIFIER.')\s*'
         .'(?:,\s*\x1f(\d+)\x1f\s*)?(?:,\s*(symbols\([^()]*+\)|'.Tokenizer::IDENTIFIER.')\s*)?\)\s*~Air';
 
     private function __construct(
@@ -35,7 +35,8 @@ final readonly class CounterReference
             return null;
         }
         $separator = $token[2] ?? '';
-        if (!Declarations::isCounterName($token[1]) || $plural !== ($separator !== '')
+        $name = Tokenizer::identifierValue($token[1], $strings);
+        if (Declarations::isReservedCounterName($name) || $plural !== ($separator !== '')
             || ($plural && !isset($strings[$separator]))) {
             return null;
         }
@@ -45,7 +46,7 @@ final readonly class CounterReference
         }
         $offset += strlen($token[0]);
 
-        return new self($token[1], $style, $plural ? $strings[$separator] : null);
+        return new self($name, $style, $plural ? $strings[$separator] : null);
     }
 
     public function format(int $page, int $pages, array $counters): string
