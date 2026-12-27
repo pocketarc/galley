@@ -9,6 +9,13 @@ use PocketArc\Galley\WinAnsi;
 
 final class Tokenizer
 {
+    // CSS Syntax excludes nonbreaking spaces and bidirectional override characters from identifier code
+    // points.
+    private const string NAME_START = 'a-zA-Z_\x{b7}\x{c0}-\x{d6}\x{d8}-\x{f6}\x{f8}-\x{37d}\x{37f}-\x{1fff}'
+        .'\x{200c}\x{200d}\x{203f}\x{2040}\x{2070}-\x{218f}\x{2c00}-\x{2fef}\x{3001}-\x{d7ff}'
+        .'\x{f900}-\x{fdcf}\x{fdf0}-\x{fffd}\x{10000}-\x{10ffff}';
+    public const string IDENTIFIER = '(?:-?['.self::NAME_START.']|--)['.self::NAME_START.'0-9-]*+';
+
     private const string UNSUPPORTED_STRING = "\x1f!\x1f";
     private const string STRING_ERROR = 'The CSS string contains a character outside Galley\'s supported text range.';
 

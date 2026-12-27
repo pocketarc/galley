@@ -735,7 +735,7 @@ Explicit lengths and percentages must resolve to [whole CSS pixels](/reference/h
 
 Every supported element also accepts `id`, `class`, `title`, `data-*`, [`dir`](#writing-mode-and-direction) and [`hidden`](/reference/html/#display). The `<bdo>` element requires `dir="ltr"`. The `title` attribute does not set the PDF title. Galley accepts `<!doctype html>` and ordinary HTML comments.
 
-An [attribute selector](/reference/html/#attribute-selectors) can match a supported attribute only if its name is an unescaped ASCII identifier. For example, Galley accepts `data-order.id` and `data-order:id` in HTML but rejects both names in selectors, even if you escape the punctuation. Use `data-order-id` to match the attribute with `[data-order-id]`.
+Galley accepts only ASCII attribute names in HTML. To use one in an [attribute selector](#attribute-selectors), choose a name that also works as an unescaped CSS identifier. For example, Galley accepts `data-order.id` and `data-order:id` in HTML but rejects both names in selectors, even if you escape the punctuation. Use `data-order-id` to match the attribute with `[data-order-id]`.
 
 | Element | Additional attributes | Effect |
 | --- | --- | --- |
@@ -1827,7 +1827,9 @@ A `:has()` inside another `:has()` is invalid. Galley rejects `section:has(:has(
 
 Attribute names ignore ASCII case. Values are case-sensitive by default except for `charset`, `dir`, `hreflang`, `lang`, `media`, `rel`, `target` and `type` among the [supported attributes](/reference/html/#elements-and-attributes). Use `i` to ignore ASCII case or `s` to require an exact case match. For example, `[lang="en-GB" s]` excludes `en-gb`.
 
-Attribute names and unquoted values use unescaped ASCII identifiers. Start with a letter or underscore, optionally preceded by a hyphen, or with two hyphens. The rest can contain letters, digits, underscores and hyphens. Quote values such as `"18"` or `"office copy"`. Quoted values follow the [CSS string rules](/reference/html/#css-strings). Galley expands character references in HTML, so `[title="A & B"]` matches `title="A &amp; B"`.
+In a selector, attribute names and unquoted values follow the [CSS identifier rules](#css-rules). The selector `[data-city=東京]` matches `<p data-city="東京">Gate</p>`. Only `Gate` needs to fit the PDF font. The `i` flag affects ASCII letters only, so `[data-item=café i]` matches `Café` and skips `CAFÉ`.
+
+Quote values such as `"18"` or `"office copy"`. Quoted values follow the [CSS string rules](/reference/html/#css-strings). Galley expands character references in HTML, so `[title="A & B"]` matches `title="A &amp; B"`.
 
 `[title=""]` matches an empty title. A missing attribute never matches. An empty search value never matches with `~=`, `^=`, `$=` or `*=`. A search value containing ASCII whitespace never matches with `~=`. Nonbreaking and zero-width spaces are part of the word. For example, `[title~="Box\A0 1"]` matches `title="Box&nbsp;1"`, while `[title~="Box"]` misses it.
 
@@ -1851,7 +1853,7 @@ Galley's HTML attributes have no namespace, so `[title]`, `[|title]` and `[*|tit
 
 All three paragraphs print in navy. Only `Gate` has its own `dir` attribute set to `ltr`, so only that word has an underline.
 
-Galley accepts one unquoted ASCII identifier, ignores ASCII case and allows whitespace around the argument. The selector has the specificity of one class. `:dir(rtl)` matches no element in a document Galley can print. Other identifiers, including `:dir(auto)`, match nothing. Use `[dir=auto]` to select the attribute itself.
+Galley accepts one unescaped [CSS identifier](#css-rules), ignores ASCII case and allows whitespace around the argument. The selector has the specificity of one class. `:dir(rtl)` matches no element in a document Galley can print. Other identifiers, including `:dir(auto)`, match nothing. Use `[dir=auto]` to select the attribute itself.
 
 ### Language selectors
 
@@ -1925,7 +1927,7 @@ The step `A` and offset `B` must each be integers from `-2147483648` through `21
 
 #### Filtered sibling positions
 
-Use `of` in [`:nth-child()` or `:nth-last-child()`](https://www.w3.org/TR/selectors-4/#the-nth-child-pseudo) to count only siblings that match a selector list. Each element counts once, even if it matches more than one entry. A sibling that matches none of the entries has no position in this count.
+Use `of` in [`:nth-child()` or `:nth-last-child()`](https://www.w3.org/TR/selectors-4/#the-nth-child-pseudo) to count only siblings that match a selector list. Each element counts once, even if it matches more than one entry. A sibling that matches none of the entries has no position in this count. Leave a space between `of` and a type name. In `:nth-child(1 ofé)`, `ofé` is a single identifier, so the selector is invalid.
 
 ```html
 <style>
@@ -2410,7 +2412,7 @@ A missing `@`, a quoted name, a list or a descriptor makes the query false. For 
 
 A query can contain a media type, a condition or both. The types `print` and `all` match. The type `screen` does not. When a query includes both a type and a condition, put the type first and join them with `and`, as in `print and (width >= 5in)`.
 
-A [media type](https://www.w3.org/TR/mediaqueries-5/#media-types) must be an unescaped ASCII identifier. Galley accepts the deprecated types `tty`, `tv`, `projection`, `handheld`, `braille`, `embossed`, `aural` and `speech`. Like unknown media types, they never match on their own. For example, `handheld, print` matches because of `print`, and `not speech` matches because the PDF is a print document.
+A [media type](https://www.w3.org/TR/mediaqueries-5/#media-types) must be an unescaped [CSS identifier](#css-rules). Galley accepts the deprecated types `tty`, `tv`, `projection`, `handheld`, `braille`, `embossed`, `aural` and `speech`. Like unknown media types, they never match on their own. For example, `handheld, print` matches because of `print`, and `not speech` matches because the PDF is a print document.
 
 The [query grammar](https://www.w3.org/TR/mediaqueries-5/#mq-syntax) reserves `only`, `not`, `and`, `or` and `layer`. Galley rejects these as media type names. A bare `unknown` is a valid type that never matches. In parentheses, `(unknown)` tests an unsupported media feature and raises `InvalidArgumentException`.
 

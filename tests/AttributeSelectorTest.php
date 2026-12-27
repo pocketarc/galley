@@ -16,7 +16,7 @@ use PocketArc\Galley\Pdf;
 
 final class AttributeSelectorTest extends TestCase
 {
-    public function testUpstreamSelectorsWithSupportedElementNames(): void
+    public function testAttributeSelectorsFromWebPlatformTests(): void
     {
         $html = file_get_contents(__DIR__.'/../proof/wpt/css/selectors/parsing/parse-attribute.html');
         self::assertIsString($html);
@@ -25,7 +25,7 @@ final class AttributeSelectorTest extends TestCase
             .'<a id=b att="one val" hreflang=FR></a>'
             .'<a id=c att=val-ue hreflang=en-GB href="guide.html"></a>'
             .'<span id=d att=invalid class=example></span><span id=e att class="example other"></span>'
-            .'<div id=f type="image/png"></div><p id=g title="say hello!"></p>');
+            .'<object id=f type="image/png"></object><p id=g title="say hello!"></p>');
         $all = ['a', 'b', 'c', 'd', 'e'];
         $expected = [
             '[att]' => $all,
@@ -47,8 +47,7 @@ final class AttributeSelectorTest extends TestCase
         ];
         self::assertSame(array_keys($expected), $matches[2]);
         foreach ($matches[2] as $input) {
-            $selector = str_replace('object[', 'div[', $input);
-            self::assertSame($expected[$input], self::ids($document, $selector), $input);
+            self::assertSame($expected[$input], self::ids($document, $input), $input);
         }
     }
 
@@ -86,6 +85,46 @@ final class AttributeSelectorTest extends TestCase
             .'<p id=a data-x></p><p id=b data-X=Paid></p><p id=c class=line data-x=paid-red></p>'
             .'<p id=d data-x="not paid"></p><p id=e data-x=-paid></p><div id=f></div></body></html>');
         self::assertSame($expected, self::ids($document, $selector));
+    }
+
+    #[TestWith(['[données]', ['a', 'b']])]
+    #[TestWith(['[|donnÉes]', []])]
+    #[TestWith(['[*|DONNéES=東京]', ['a']])]
+    #[TestWith(['[données^=東]', ['a']])]
+    #[TestWith(['[données$=京]', ['a']])]
+    #[TestWith(['[données*=都]', ['b']])]
+    #[TestWith(['[data-品|=本]', ['a']])]
+    #[TestWith(['[class~=café i]', ['a']])]
+    #[TestWith(['[class~=café s]', []])]
+    #[TestWith(['[class~=CAFÉ/**/I]', ['b']])]
+    #[TestWith(['[class~=Caféi]', []])]
+    #[TestWith(['[title=--🖋]', ['b']])]
+    #[TestWith(['p:has(+ [données=京都])', ['a']])]
+    public function testNonAsciiAttributeNamesAndValues(string $selector, array $expected): void
+    {
+        $document = HTMLDocument::createFromString('<!doctype html><meta charset=utf-8>'
+            .'<p id=a données=東京 data-品=本-1 class="Café noir"></p>'
+            .'<p id=b données=京都 class=CAFÉ title="--🖋"></p>');
+        self::assertSame($expected, self::ids($document, $selector));
+    }
+
+    #[TestWith(['[data-city=東京]'])]
+    #[TestWith(['[data-city=/**/東京/**/s]'])]
+    #[TestWith(['[data-item=café i]'])]
+    #[TestWith(['[data-地域], [data-city=東京]'])]
+    #[TestWith(['p:nth-child(1 of [data-item=Café])'])]
+    public function testNonAsciiValuesSelectPrintableText(string $selector): void
+    {
+        $html = '<style>@supports selector(:is('.$selector.')) {'.$selector.' {color:navy}}</style>'
+            .'<p data-city=東京 data-item=Café>X</p><p data-city=京都 data-item=CAFÉ>Y</p>';
+        self::assertSame(Pdf::html('<p style="color:navy">X</p><p>Y</p>')->output(), Pdf::html($html)->output());
+    }
+
+    public function testHtmlStillRequiresAsciiAttributeNames(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid HTML markup.');
+        Pdf::html('<style>[data-地域] {color:red}</style><p data-地域=東京>X</p>');
     }
 
     public function testWordMatchingUsesOnlyAsciiWhitespace(): void
@@ -165,6 +204,12 @@ final class AttributeSelectorTest extends TestCase
     #[TestWith(['[data-x^ =a]'])]
     #[TestWith(['[data-x~=a b]'])]
     #[TestWith(['[data-x=123]'])]
+    #[TestWith(['[data-x=-2é]'])]
+    #[TestWith(['[data-x=é ſ]'])]
+    #[TestWith(["[data-x=é\u{a0}i]"])]
+    #[TestWith(["[data-x=\u{2003}é]"])]
+    #[TestWith(["[data-\u{202e}x]"])]
+    #[TestWith(["[data-x=東/**/京]"])]
     #[TestWith(['[data-x=-1]'])]
     #[TestWith(['[data-x=#foo]'])]
     #[TestWith(['[data-x="x" ii]'])]

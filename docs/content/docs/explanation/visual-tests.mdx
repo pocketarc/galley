@@ -2652,9 +2652,11 @@ Both links stay green and the navigation stays at the left margin. Hovering, act
 
 Both orders in `attribute-selectors-print.html` have an item code containing the letters `ink`. The [attribute selector](/reference/html/#attribute-selectors) `[data-items~=ink]` looks for a whole word. It indents `Books and ink` by 12 pixels because the attribute reads `books ink`. The second order uses `inkpads`, so its item stays at the left margin.
 
+Both orders have `data-status="Paid"`. Only the first has `data-city="東京"`, so `[data-status="paid" i][data-city=東京]` turns its two lines green. The second order has `data-city="京都"` and prints in black. Neither city name appears on the page.
+
 All four lines would fit on one sheet. The second order starts on a new sheet because its number begins with `B-`. The reference forces that break directly and sets the paragraph styles by hand. If the renderer used a substring match for `~=`, the second sheet would show the extra indentation.
 
-`AttributeSelectorTest.php` checks the text, color and left edge of each line on both sheets. Separately, it reads all 16 selectors from [`parse-attribute.html`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/parsing/parse-attribute.html) and compares the matching element IDs with explicit lists. The test replaces `object` with `div` and runs against a DOM tree so it can also check attributes outside Galley's HTML subset.
+`AttributeSelectorTest.php` checks the text, color and left edge of each line on both sheets. Separately, it reads all 16 selectors from [`parse-attribute.html`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/parsing/parse-attribute.html) and compares the matching element IDs with explicit lists. The test runs all 16 selectors unchanged against a DOM tree. This lets it match `object[type^="image/"]` even though Galley rejects `<object>` in a print document.
 
 ## Why the draft keeps its indentation
 

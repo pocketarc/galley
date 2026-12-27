@@ -3,15 +3,15 @@
 <style>
   @page { size: 200px 100px; margin: 10px; }
   div[data-order^="B-"] { break-before: page; }
-  [data-status="paid" i] > p { color: green; }
+  [data-status="paid" i][data-city=東京] > p { color: green; }
   p[data-items~=ink] { padding-left: 12px; }
   span[data-internal] { display: none; }
 </style>
-<div data-order="A-17" data-status="Paid">
+<div data-order="A-17" data-status="Paid" data-city="東京">
   <p>Order 17<span data-internal> (draft)</span></p>
   <p data-items="books ink">Books and ink</p>
 </div>
-<div data-order="B-18" data-status="Unpaid">
+<div data-order="B-18" data-status="Paid" data-city="京都">
   <p>Order 18</p>
   <p data-items="inkpads">Ink pads<span> x 2</span></p>
 </div>
