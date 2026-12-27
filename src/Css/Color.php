@@ -246,7 +246,11 @@ final class Color
     // by one channel value.
     private static function paintValue(ColorCoordinates|string $color): string
     {
-        return $color instanceof ColorCoordinates ? SrgbGamut::mixPaint($color->rgb) : $color;
+        if ($color instanceof ColorCoordinates) {
+            return $color->alpha === 255 ? SrgbGamut::mixPaint($color->rgb) : self::TRANSPARENT;
+        }
+
+        return $color;
     }
 
     private static function colorFunction(string $value): ?array
@@ -274,7 +278,14 @@ final class Color
             return $current;
         }
         if (!str_contains($token, '(')) {
-            return self::simplePaint($token);
+            $color = self::simplePaint($token);
+            if ($color === self::TRANSPARENT && str_starts_with($token, '#')) {
+                $opaque = self::simplePaint(substr($token, 0, strlen($token) === 5 ? 4 : 7));
+
+                return $opaque === null ? null : ColorCoordinates::hex($opaque, 0);
+            }
+
+            return $color;
         }
         $function = self::colorFunction($token);
         if ($function === null) {
@@ -286,14 +297,13 @@ final class Color
             return null;
         }
         [$channels, $legacy, $opacity] = $parts;
-        if (in_array('none', $channels, true)) {
-            return null;
-        }
         $values = self::coordinates($model, $channels, $legacy);
         if ($values === null) {
             return null;
         }
-        if ($model === 'rgb') {
+        if ($model === 'xyz') {
+            $model = 'xyz-d65';
+        } elseif ($model === 'rgb') {
             $model = 'srgb';
         } elseif ($model === 'srgb') {
             $values = array_map(static fn (float $value) => $value * 255, $values);
@@ -307,9 +317,14 @@ final class Color
                 $values[1] = max(0, $values[1]);
             }
         }
-        $input = ColorCoordinates::from($model, $values, $channels);
+        foreach ($channels as $index => $channel) {
+            if ($channel === 'none') {
+                $position = $model === 'hsl' || $model === 'hwb' ? ($index + 2) % 3 : $index;
+                $values[$position] = null;
+            }
+        }
 
-        return $input !== null && $opacity === 0 ? self::TRANSPARENT : $input;
+        return ColorCoordinates::from($model, $values, $opacity, $channels);
     }
 
     private static function simplePaint(string $value): ?string
@@ -355,12 +370,15 @@ final class Color
             $channels = preg_split('/[ \t\r\n\f]+/', $parts[0], 4, PREG_SPLIT_NO_EMPTY);
             $alpha = isset($parts[1]) ? $trim($parts[1]) : null;
         }
-        $opacity = match (true) {
-            $alpha === null => 255,
-            !$legacy && $alpha === 'none' => 0,
-            default => self::component($alpha, alpha: true),
-        };
-        return count($channels) === 3 && $opacity !== null ? [$channels, $legacy, $opacity] : null;
+        if (count($channels) !== 3) {
+            return null;
+        }
+        if (!$legacy && $alpha === 'none') {
+            return [$channels, false, null];
+        }
+        $opacity = $alpha === null ? 255 : self::component($alpha, alpha: true);
+
+        return $opacity === null ? null : [$channels, $legacy, $opacity];
     }
 
     private static function functional(string $model, string $arguments): ?string
@@ -372,7 +390,7 @@ final class Color
         [$channels, $legacy, $opacity] = $parts;
         $color = self::channels($model, $channels, $legacy);
 
-        return $color !== null && $opacity === 0 ? self::TRANSPARENT : $color;
+        return $color !== null && $opacity !== 255 ? self::TRANSPARENT : $color;
     }
 
     private static function channels(string $model, array $channels, bool $legacy): ?string
@@ -475,6 +493,10 @@ final class Color
     {
         $values = [];
         foreach ($channels as $index => $channel) {
+            if (!$legacy && $channel === 'none') {
+                $values[] = 0;
+                continue;
+            }
             if ($model === 'rgb') {
                 $percent = str_ends_with($channel, '%');
                 if (($legacy && $percent !== str_ends_with($channels[0], '%'))
@@ -497,9 +519,6 @@ final class Color
 
     private static function coordinate(string $value, string $model, int $index, bool $legacy): ?float
     {
-        if (!$legacy && $value === 'none') {
-            return 0;
-        }
         if (!preg_match('/\A([+-]?(?:\d++(?:\.\d++)?|\.\d++)(?:e[+-]?\d++)?)(deg|grad|rad|turn|%)?\z/', $value, $parts)) {
             return null;
         }

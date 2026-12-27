@@ -251,6 +251,8 @@ final class ColorMixTest extends TestCase
     {
         $start = 'color-mix(in '.$space.', ';
         self::assertSame('808080', Color::parse($start.'rgb(50% 50% 50%), white 0%)'));
+        self::assertSame('808080', Color::parse($start.'rgb(50% 50% 50%), red 0%)'));
+        self::assertSame('808080', Color::parse($start.'blue 0%, rgb(50% 50% 50%))'));
         for ($byte = 0; $byte <= 255; ++$byte) {
             $gray = str_repeat(sprintf('%02x', $byte), 3);
             $delta = $byte === 255 ? -0.01 : 0.01;
@@ -275,6 +277,104 @@ final class ColorMixTest extends TestCase
         self::assertSame('dd69e0', Color::parse('color-mix(in srgb, color-mix(in oklch, red, blue), white)'));
     }
 
+    #[TestWith(['in srgb, rgb(none 0 0), white', 'ff8080'])]
+    #[TestWith(['in srgb, red, rgb(0 none 0)', '800000'])]
+    #[TestWith(['in srgb, rgb(none 0 0), rgb(none 120 0)', '003c00'])]
+    #[TestWith(['in srgb, rgb(0 50% none), blue', '0040ff'])]
+    #[TestWith(['in hsl, hsl(none 100 50), blue', '0000ff'])]
+    #[TestWith(['in hsl, hsl(240 none 50%), red', 'ff00ff'])]
+    #[TestWith(['in hsl, hsl(240 none none), hsl(60 100 50)', '00ff80'])]
+    #[TestWith(['in hwb, hwb(240 none 0), hwb(120 40 0)', '66ffff'])]
+    #[TestWith(['in display-p3, color(display-p3 1 0 none), green', 'a83714'])]
+    #[TestWith(['in oklch, oklch(50% none 60), oklch(50% .1 300)', '904961'])]
+    public function testMissingChannelsTakeValuesFromTheOtherColor(string $items, string $hex): void
+    {
+        self::assertSame($hex, Color::parse('color-mix('.$items.')'));
+    }
+
+    #[TestWith(['in srgb, color(xyz none 0 0), white', '#ff8080'])]
+    #[TestWith(['in srgb, color(xyz-d50 0 none 0), white', '#80ff80'])]
+    #[TestWith(['in srgb, color(srgb-linear 0 0 none), white', '#8080ff'])]
+    #[TestWith(['in srgb, oklab(none none none), red', 'red'])]
+    #[TestWith(['in srgb, hsl(none 100 50), blue', '#800080'])]
+    #[TestWith(['in hsl, rgb(none none none), blue', 'blue'])]
+    #[TestWith(['in lch, lab(50 none none), lch(50 40 20)', 'lch(50 40 20)'])]
+    #[TestWith(['in lab, lch(50 none none), lab(50 20 -10)', 'lab(50 20 -10)'])]
+    #[TestWith(['in oklch, oklab(.6 none none), oklch(.6 .1 30)', 'oklch(.6 .1 30)'])]
+    #[TestWith(['in oklch, hsl(none none 0), oklch(.6 .1 30)', 'oklch(.3 .1 30)'])]
+    public function testConversionsCarryMissingChannelsAcrossSpaces(string $items, string $expected): void
+    {
+        self::assertNotNull(Color::parse($expected));
+        self::assertSame(Color::parse($expected), Color::parse('color-mix('.$items.')'));
+    }
+
+    public function testNestedMixesRetainMissingComponents(): void
+    {
+        $rgb = 'color-mix(in srgb, rgb(none 0 0), rgb(none 0 0))';
+        self::assertSame('000000', Color::parse($rgb));
+        self::assertSame('ff8080', Color::parse('color-mix(in srgb, '.$rgb.', white)'));
+        $alpha = 'color-mix(in srgb, rgb(255 0 0 / none), rgb(0 0 255 / none))';
+        self::assertSame(Color::TRANSPARENT, Color::parsePaint($alpha));
+        self::assertSame('bf80bf', Color::parse('color-mix(in srgb, '.$alpha.', white)'));
+        $xyz = 'color-mix(in xyz, color(xyz none 0 0), color(xyz-d65 none 0 0))';
+        self::assertSame('ff8080', Color::parse('color-mix(in srgb, '.$xyz.', white)'));
+    }
+
+    public function testMissingAlphaTakesTheOtherOpacity(): void
+    {
+        $green = 'rgb(0 255 0 / none)';
+        self::assertSame('808000', Color::parse('color-mix(in srgb, '.$green.', red)'));
+        self::assertSame('808000', Color::parse('color-mix(in srgb, red, '.$green.')'));
+        self::assertSame(Color::TRANSPARENT, Color::parsePaint('color-mix(in srgb, '.$green.', transparent)'));
+        self::assertNull(Color::parsePaint('color-mix(in srgb, rgb(0 255 0 / 0), red)'));
+    }
+
+    public function testMissingComponentsFromWebPlatformTests(): void
+    {
+        $source = file_get_contents(__DIR__.'/../proof/wpt/css/css-color/color-mix-missing-components.html');
+        self::assertIsString($source);
+        $pattern = '/fuzzy_test_computed_color\(`([^`]+)`, `([^`]+)`\)/';
+        self::assertSame(3, preg_match_all($pattern, $source, $rows, PREG_SET_ORDER));
+        self::assertSame('808080', Color::parse($rows[0][2]));
+        self::assertSame(Color::parse($rows[0][2]), Color::parse($rows[0][1]));
+        // The last two examples have partial opacity and are not printable in Galley.
+        foreach (array_slice($rows, 1) as [, $mix, $reference]) {
+            self::assertNull(Color::parsePaint($reference));
+            self::assertNull(Color::parsePaint($mix));
+        }
+    }
+
+    public function testMissingChannelsInPrintedColors(): void
+    {
+        $mix = 'color-mix(in srgb, rgb(none 0 0 / none), currentColor)';
+        $html = '<p style="color:white;background:'.$mix.'">X</p>';
+        self::assertSame(Pdf::html(str_replace($mix, '#ff8080', $html))->output(), Pdf::html($html)->output());
+    }
+
+    public function testZeroWeightColorsCanSupplyAMissingComponent(): void
+    {
+        foreach (['red', '#f000', '#ff000000', 'rgb(255 0 0 / 0)'] as $red) {
+            self::assertSame('ff0000', Color::parse('color-mix(in srgb, rgb(none 0 0) 100%, '.$red.')'));
+            self::assertSame('ff0000', Color::parse('color-mix(in srgb, '.$red.' 0%, rgb(none 0 0))'));
+        }
+    }
+
+    public function testMissingChannelsFollowTheOrderOfTheColors(): void
+    {
+        self::assertSame('aa0000', Color::parse('color-mix(in srgb, rgb(none 0 0), red, black)'));
+        self::assertSame('800000', Color::parse('color-mix(in srgb, red, black, rgb(none 0 0))'));
+    }
+
+    public function testMissingComponentsInLinearSpaces(): void
+    {
+        foreach (['xyz', 'xyz-d65', 'xyz-d50', 'display-p3-linear', 'srgb-linear'] as $space) {
+            $items = 'color('.$space.' none .25 .1), color('.$space.' .2 .5 .5)';
+            $expected = Color::parse('color('.$space.' .2 .375 .3)');
+            self::assertNotNull($expected);
+            self::assertSame($expected, Color::parse('color-mix(in '.$space.', '.$items.')'), $space);
+        }
+    }
+
     #[TestWith(['in srgb,'])]
     #[TestWith(['in srgb, red,'])]
     #[TestWith(['in srgb, , red'])]
@@ -293,12 +393,14 @@ final class ColorMixTest extends TestCase
     #[TestWith(['in srgb, red, #fff8'])]
     #[TestWith(['in srgb, red 100%, bogus 0%'])]
     #[TestWith(['in srgb, red, rgb(1, 0%, 0)'])]
-    #[TestWith(['in srgb, red, rgb(0 none 0)'])]
+    #[TestWith(['in srgb, red, rgb(0, none, 0)'])]
     #[TestWith(['in srgb, red, color(srgb 0 0 1e999)'])]
     #[TestWith(['in xyz, red, color(display-p3 1 0)'])]
     #[TestWith(['in xyz shorter hue, red, blue'])]
     #[TestWith(['in display-p3, red, color(unknown 0 0 1)'])]
-    #[TestWith(['in display-p3, color(display-p3 1 0 none), green'])]
+    #[TestWith(['in display-p3, color(display-p3 1 0 nothing), green'])]
+    #[TestWith(['in hsl, hsl(none, 50%, 50%), blue'])]
+    #[TestWith(['in srgb, rgba(0, 255, 0, none), white'])]
     #[TestWith(['in a98-rgb, color(xyz 0 1 0 / .5), blue'])]
     #[TestWith(['in srgb, red, white)junk('])]
     #[TestWith(['in srgb, color-mix(in srgb, red, bad), blue'])]

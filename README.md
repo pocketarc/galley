@@ -467,6 +467,8 @@ Galley prints CSS system colors with a fixed light palette on every machine. `Ca
 
 Use `background: color-mix(in srgb, currentColor 25%, white)` to create a pale background. With navy text, this produces `#bfbfdf`. If no percentages are given, each color contributes an equal share. Galley rejects mixes that print with partial opacity.
 
+In `color-mix(in srgb, rgb(none 0 0), white)`, the first color's missing red channel is filled from white. Both red channels are now 255. The result is `#ff8080`.
+
 Mixing the same colors in different spaces produces different results. With equal shares of black and white, `color-mix(black, white)` uses Oklab and produces `#636363`. With `in srgb`, it produces `#808080`. With `in srgb-linear`, it produces `#bcbcbc`. You can also mix colors in Lab, LCH, and OKLCH.
 
 In `color-mix(in hsl, red, blue)`, the shorter path between the hues passes through magenta. Use `color-mix(in hsl longer hue, red, blue)` for the path through lime green.
