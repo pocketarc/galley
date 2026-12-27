@@ -163,6 +163,7 @@ sources:
   - tests/LabColorTest.php
   - tests/LchColorTest.php
   - tests/DisplayP3Test.php
+  - tests/PredefinedColorTest.php
   - tests/LinearSrgbTest.php
   - tests/HwbColorTest.php
   - tests/InkClippingTest.php
@@ -4195,7 +4196,7 @@ When a line has no gaps to expand or `text-justify` is `none`, Galley uses `text
 
 ## Color
 
-Text, [text decorations](/reference/html/#text-decorations), backgrounds, borders and [outlines](/reference/html/#page-outlines) accept all 148 opaque [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), [system colors](#system-colors), hexadecimal values, [RGB functions](/reference/html/#rgb-functions), [HSL functions](/reference/html/#hsl-functions), [`hwb()`](/reference/html/#hwb-colors), [`lab()` and `oklab()`](#lab-and-oklab-colors), [`lch()` and `oklch()`](#lch-and-oklch-colors), [`color(srgb …)` and `color(srgb-linear …)`](#srgb-coordinates), [Display P3 and linear Display P3](#display-p3-coordinates), [`light-dark()`](#print-color-scheme), [`contrast-color()`](#contrasting-colors) and the keyword `currentColor`. Color names, function names, hexadecimal digits and keywords are case-insensitive.
+Text, [text decorations](/reference/html/#text-decorations), backgrounds, borders and [outlines](/reference/html/#page-outlines) accept all 148 opaque [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), [system colors](#system-colors), hexadecimal values, [RGB functions](/reference/html/#rgb-functions), [HSL functions](/reference/html/#hsl-functions), [`hwb()`](/reference/html/#hwb-colors), [`lab()` and `oklab()`](#lab-and-oklab-colors), [`lch()` and `oklch()`](#lch-and-oklch-colors), [`color(srgb …)` and `color(srgb-linear …)`](#srgb-coordinates), [Display P3 and linear Display P3](#display-p3-coordinates), [A98 RGB, ProPhoto RGB and Rec. 2020](#a98-rgb-prophoto-rgb-and-rec-2020), [XYZ](#xyz-coordinates), [`light-dark()`](#print-color-scheme), [`contrast-color()`](#contrasting-colors) and the keyword `currentColor`. Color names, function names, hexadecimal digits and keywords are case-insensitive.
 
 For full opacity, omit [alpha](https://www.w3.org/TR/css-color-4/#alpha-syntax) or supply a number of at least `1` or a percentage of at least `100%`. Text must be opaque, including text in margin boxes.
 
@@ -4496,6 +4497,29 @@ When Galley can bring a color into range by clipping a single channel, the other
 Both lines print in `#008000`. The PDF uses sRGB. A Display P3 color can fall outside the sRGB range even when every input lies between zero and one. For example, Galley maps `color(display-p3 0 1 0)` to `#00fb29`.
 
 Each linear Display P3 channel has the same [limits on significant digits and negative exponents](#hwb-colors) as linear sRGB.
+
+### A98 RGB, ProPhoto RGB and Rec. 2020
+
+Use `color()` with a color space and three space-separated red, green and blue channels. Each channel accepts a number, a percentage or `none` (zero). The number `1` equals `100%`. The [alpha rules](#color) apply after a slash.
+
+| CSS input | Printed sRGB |
+| --- | --- |
+| `color(a98-rgb .5 .5 .5)` | `#818181` |
+| `color(prophoto-rgb .5 .5 .5)` | `#929292` |
+| `color(rec2020 .5 .5 .5)` | `#787878` |
+
+The three spaces use different curves to convert channel values to light intensity. Galley follows [CSS Color 4](https://www.w3.org/TR/css-color-4/#predefined) and maps the converted color to sRGB for PDF output. Channels can be negative or greater than one. Each value must fit in a finite PHP float.
+
+### XYZ coordinates
+
+`color(xyz …)` and `color(xyz-d65 …)` use the D65 white point. `color(xyz-d50 …)` uses D50. The three channels give X, Y and Z in order. Each accepts a number, a percentage or `none` (zero). The Y coordinate of diffuse white is `1` or `100%`. X and Z depend on the white point. Values outside zero to one are valid.
+
+```html
+<p style="color: color(xyz 0.216595 0.1459994 0.594365)">D65</p>
+<p style="color: color(xyz-d50 0.2004941 0.140872 0.4470838)">D50</p>
+```
+
+Both lines print in `#7654cd`. To specify the same color under a different white point, change the coordinates along with the name. Galley adapts D50 values to D65 before converting them to sRGB.
 
 ## Document metadata
 

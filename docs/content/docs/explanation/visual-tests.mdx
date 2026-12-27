@@ -130,6 +130,8 @@ sources:
   - proof/fixtures/currency-ref.html
   - proof/fixtures/helvetica/widths-print.html
   - proof/fixtures/helvetica/widths-ref.html
+  - proof/fixtures/xyz-white-points-print.html
+  - proof/fixtures/xyz-white-points-ref.html
   - proof/fixtures/lab-colors-print.html
   - proof/fixtures/lab-colors-ref.html
   - proof/fixtures/linear-srgb-print.html
@@ -455,6 +457,72 @@ sources:
   - proof/wpt/css/css-color/predefined-005.html
   - proof/wpt/css/css-color/predefined-006.html
   - proof/wpt/css/css-color/yellowsquare-ref.html
+  - proof/wpt/css/css-color/a98rgb-001.html
+  - proof/wpt/css/css-color/a98rgb-002.html
+  - proof/wpt/css/css-color/a98rgb-003-ref.html
+  - proof/wpt/css/css-color/a98rgb-003.html
+  - proof/wpt/css/css-color/a98rgb-004-ref.html
+  - proof/wpt/css/css-color/a98rgb-004.html
+  - proof/wpt/css/css-color/predefined-007.html
+  - proof/wpt/css/css-color/predefined-008.html
+  - proof/wpt/css/css-color/predefined-009.html
+  - proof/wpt/css/css-color/predefined-010.html
+  - proof/wpt/css/css-color/predefined-011.html
+  - proof/wpt/css/css-color/predefined-012.html
+  - proof/wpt/css/css-color/predefined-016.html
+  - proof/wpt/css/css-color/prophoto-rgb-001.html
+  - proof/wpt/css/css-color/prophoto-rgb-002.html
+  - proof/wpt/css/css-color/prophoto-rgb-003-ref.html
+  - proof/wpt/css/css-color/prophoto-rgb-003.html
+  - proof/wpt/css/css-color/prophoto-rgb-004-ref.html
+  - proof/wpt/css/css-color/prophoto-rgb-004.html
+  - proof/wpt/css/css-color/prophoto-rgb-005.html
+  - proof/wpt/css/css-color/rec2020-001.html
+  - proof/wpt/css/css-color/rec2020-002.html
+  - proof/wpt/css/css-color/rec2020-003-ref.html
+  - proof/wpt/css/css-color/rec2020-003.html
+  - proof/wpt/css/css-color/rec2020-004-ref.html
+  - proof/wpt/css/css-color/rec2020-004.html
+  - proof/wpt/css/css-color/rec2020-005.html
+  - proof/wpt/css/css-color/rec2020-gamma-001-ref.html
+  - proof/wpt/css/css-color/rec2020-gamma-001.html
+  - proof/wpt/css/css-color/rec2020-gamma-002-ref.html
+  - proof/wpt/css/css-color/rec2020-gamma-002.html
+  - proof/wpt/css/css-color/rec2020-gamma-003-ref.html
+  - proof/wpt/css/css-color/rec2020-gamma-003.html
+  - proof/wpt/css/css-color/rec2020-gamma-004-ref.html
+  - proof/wpt/css/css-color/rec2020-gamma-004.html
+  - proof/wpt/css/css-color/rec2020-gamma-005-ref.html
+  - proof/wpt/css/css-color/rec2020-gamma-005.html
+  - proof/wpt/css/css-color/rec2020-gamma-006-ref.html
+  - proof/wpt/css/css-color/rec2020-gamma-006.html
+  - proof/wpt/css/css-color/rec2020-gamma-007-ref.html
+  - proof/wpt/css/css-color/rec2020-gamma-007.html
+  - proof/wpt/css/css-color/rec2020-gamma-008-ref.html
+  - proof/wpt/css/css-color/rec2020-gamma-008.html
+  - proof/wpt/css/css-color/rec2020-gamma-009-ref.html
+  - proof/wpt/css/css-color/rec2020-gamma-009.html
+  - proof/wpt/css/css-color/rec2020-gamma-010-ref.html
+  - proof/wpt/css/css-color/rec2020-gamma-010.html
+  - proof/wpt/css/css-color/xyz-001.html
+  - proof/wpt/css/css-color/xyz-002.html
+  - proof/wpt/css/css-color/xyz-003-ref.html
+  - proof/wpt/css/css-color/xyz-003.html
+  - proof/wpt/css/css-color/xyz-004-ref.html
+  - proof/wpt/css/css-color/xyz-004.html
+  - proof/wpt/css/css-color/xyz-005.html
+  - proof/wpt/css/css-color/xyz-d50-001.html
+  - proof/wpt/css/css-color/xyz-d50-002.html
+  - proof/wpt/css/css-color/xyz-d50-003-ref.html
+  - proof/wpt/css/css-color/xyz-d50-003.html
+  - proof/wpt/css/css-color/xyz-d50-005.html
+  - proof/wpt/css/css-color/xyz-d65-001.html
+  - proof/wpt/css/css-color/xyz-d65-002.html
+  - proof/wpt/css/css-color/xyz-d65-003-ref.html
+  - proof/wpt/css/css-color/xyz-d65-003.html
+  - proof/wpt/css/css-color/xyz-d65-004-ref.html
+  - proof/wpt/css/css-color/xyz-d65-004.html
+  - proof/wpt/css/css-color/xyz-d65-005.html
   - proof/wpt/css/css-color/lab-001.html
   - proof/wpt/css/css-color/lab-002.html
   - proof/wpt/css/css-color/lab-003.html
@@ -1275,6 +1343,7 @@ sources:
   - tests/LabColorTest.php
   - tests/LchColorTest.php
   - tests/DisplayP3Test.php
+  - tests/PredefinedColorTest.php
   - tests/LinearSrgbTest.php
   - tests/InkClippingTest.php
   - tests/OverflowClipMarginTest.php
@@ -2154,6 +2223,14 @@ Four tests go in the other direction. Case 008 in each of the Lab, Oklab, LCH an
 
 `DisplayP3Test.php` checks the final bytes for grays close to a rounding boundary. It also compares a PDF that uses both color spaces in a header and a label with one that uses hex colors.
 
+## How the white point affects the printed color
+
+The two bands in `xyz-white-points-print.html` use the same [XYZ coordinates](/reference/html/#xyz-coordinates), `0 1 0`. The first uses D50 and the second uses D65. The reference uses `#74ffbc` for D50 and `#73ffbc` for D65. The red channels differ by one byte, so a visual inspection can miss a conversion that treats the two white points as identical.
+
+The upstream [`xyz-d50-004` test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color/xyz-d50-004.html) gives the sRGB coordinates `-1.20716 1.3163 -0.489014` for the D50 band. The [CSS Color 4 conversion](https://www.w3.org/TR/css-color-4/#color-conversion-code) adapts D50 to D65 first and gives approximately `-1.23402 1.32838 -0.51582`. The upstream reference prints as `#73ffbc`. Proof counts the two bands as one local comparison and excludes the upstream pair from the WPT total.
+
+Fifteen unchanged WPT comparisons check XYZ colors, including the `xyz` alias for `xyz-d65`. Another 30 check A98 RGB, ProPhoto RGB and Rec. 2020. Ten of those compare Rec. 2020 grays with hex colors from `#141414` to `#e5e5e5`. Checking intermediate grays catches a wrong transfer curve even if black and white match.
+
 ## Why the two gray bands differ
 
 In `linear-srgb-print.html`, both backgrounds use three channels set to `0.5`. The first uses [sRGB](/reference/html/#srgb-coordinates), so each channel rounds to byte 128. The second uses linear sRGB. A channel at half the light intensity converts to byte 188. The reference sets the backgrounds to `#808080` and `#bcbcbc` and uses hex colors for the blue border and header.
@@ -2802,7 +2879,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 450 comparisons. In 237 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 128 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 496 comparisons. In 282 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 173 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -2994,7 +3071,7 @@ The four hex tests and 16 RGB tests each stack two paragraphs 192 pixels wide an
 
 Proof's default sheet leaves exactly 192 pixels of printable height. The instructions above the square take another 20 pixels. On that sheet, the first half fits below the instructions and the second moves to page two. The reference square moves to page two intact. The images would differ even if Galley got the colors right.
 
-Only the 128 CSS Color pairs start with a 5-by-4-inch sheet (480 by 384 pixels). Proof keeps the 48-pixel margins and Times-Roman font it uses for CSS Page. The taller sheet leaves 288 pixels of printable height, enough for the instructions and the whole square.
+Only the 173 CSS Color pairs start with a 5-by-4-inch sheet (480 by 384 pixels). Proof keeps the 48-pixel margins and Times-Roman font it uses for CSS Page. The taller sheet leaves 288 pixels of printable height, enough for the instructions and the whole square.
 
 In `hex-001`, both halves and the reference use `#008000`. The test can still fail if the earlier red background wins or a gap separates the halves. In `hex-002`, the lower half adds a fully opaque alpha channel (`#008000FF`). In `hex-003` and `hex-004`, the short forms `#070` and `#070F` must match the darker green `#007700`.
 
@@ -3020,11 +3097,11 @@ Only `rebeccapurple` has a visual test of its own among the 148 [color names](/r
 
 The green squares all use valid colors. They would still match if Galley accepted a mixture of numbers and percentages in the [comma-separated form](/reference/html/#rgb-functions). `RgbColorTest.php` checks that Galley rejects all 30 examples in `parsing/color-invalid-rgb.html`, including `rgb(10%, 50%, 0)`. It also compares 12 literal colors in `parsing/color-valid-rgb.html` with their expected RGB values.
 
-`FunctionalColorParsingTest.php` checks 23 invalid HSL values and 65 invalid `color()` examples. It also checks which valid CSS values Galley accepts for text. It accepts 22 of the 60 HSL examples. It runs each of the 34 `color()` examples in sRGB, linear sRGB, Display P3 and linear Display P3. In each space, 14 give opaque colors that Galley can use for text. The others use features such as partial transparency or `calc()`. These PHP tests read the WPT files as text and run separately from Proof without executing JavaScript.
+`FunctionalColorParsingTest.php` checks 23 invalid HSL values and 143 invalid `color()` examples. It also checks that each of the ten color space names is invalid as a function on its own. It also checks which valid CSS values Galley accepts for text. It accepts 22 of the 60 HSL examples. It runs each of the 34 `color()` examples with all ten predefined color space names. In each space, 14 give opaque colors that Galley can use for text. The others use features such as partial transparency or `calc()`. These PHP tests read the WPT files as text and run separately from Proof without executing JavaScript.
 
 The same test checks all six invalid HWB examples and 39 valid ones. Galley accepts 15 of the valid examples for text. One of them, `hwb(320deg 30% 40%)`, has a blue channel of exactly 50%. The expected blue byte is 128. Rounding the hue contribution too early can give 127.
 
-`TransparentPaintTest.php` checks 44 more [color examples](/reference/html/#color) from those files. Six use RGB, seven use HSL, seven use HWB and six each use sRGB, linear sRGB, Display P3 and linear Display P3. Each sets a fully transparent background and must produce the same PDF as a paragraph with no background. The same color would hide the letters if used for text, so Galley rejects it there.
+`TransparentPaintTest.php` checks 80 more [color examples](/reference/html/#color) from those files. Six use RGB, seven use HSL, seven use HWB and six use each of the ten `color()` names. Each sets a fully transparent background and must produce the same PDF as a paragraph with no background. The same color would hide the letters if used for text, so Galley rejects it there.
 
 ## Why page counters use local references
 
