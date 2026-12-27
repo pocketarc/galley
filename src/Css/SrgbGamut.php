@@ -204,11 +204,17 @@ final class SrgbGamut
     private static function toRgbSpace(string $space, array $linear): array
     {
         [$x, $y, $z] = self::toXyz($linear);
+        if ($space === 'xyz' || $space === 'xyz-d65') {
+            return [$x, $y, $z];
+        }
+        if ($space === 'xyz-d50') {
+            return self::toD50([$x, $y, $z]);
+        }
         if ($space === 'prophoto-rgb') {
             [$x, $y, $z] = self::toD50([$x, $y, $z]);
         }
         $channels = match ($space) {
-            'display-p3' => [
+            'display-p3', 'display-p3-linear' => [
                 446124 / 178915 * $x - 333277 / 357830 * $y - 72051 / 178915 * $z,
                 -14852 / 17905 * $x + 63121 / 35810 * $y + 423 / 17905 * $z,
                 11844 / 330415 * $x - 50337 / 660830 * $y + 316169 / 330415 * $z,
@@ -233,6 +239,7 @@ final class SrgbGamut
 
         return array_map(static fn (float $v) => match ($space) {
             'display-p3' => self::encoded($v),
+            'display-p3-linear' => $v,
             'a98-rgb' => self::signedPower($v, 256 / 563),
             'prophoto-rgb' => abs($v) < 1 / 512 ? 16 * $v : self::signedPower($v, 1 / 1.8),
             'rec2020' => self::signedPower($v, 1 / 2.4),

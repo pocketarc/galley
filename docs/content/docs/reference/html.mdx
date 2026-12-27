@@ -4347,7 +4347,7 @@ The [deprecated system colors](https://www.w3.org/TR/css-color-4/#deprecated-sys
 
 ### Mixing colors
 
-[`color-mix()`](https://www.w3.org/TR/css-color-5/#color-mix) takes one or more colors separated by commas. Use a named color, a system color, a hex value, `currentColor`, `rgb()`, `rgba()`, `hsl()`, `hsla()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()`, `color()` with a predefined space or another mix. Supply all three channels. The optional `in` clause selects the space for the calculation independently of the input colors.
+[`color-mix()`](https://www.w3.org/TR/css-color-5/#color-mix) takes one or more colors separated by commas. Use a named color, a system color, a hex value, `currentColor`, `rgb()`, `rgba()`, `hsl()`, `hsla()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()`, `color()` with a predefined space or another mix. Give all three channels, using `none` for a missing value in space-separated syntax. The optional `in` clause selects the space for the calculation independently of the input colors.
 
 | Mix | Result |
 | --- | --- |
@@ -4377,6 +4377,10 @@ p {
 ```
 
 The background prints as `#bfbfdf`. In a background, `currentColor` uses the element's text color, even if the element inherits the mix. In the `color` property, it uses the parent's text color.
+
+A [missing component](https://www.w3.org/TR/css-color-4/#interpolation-missing) takes its value from the other color. In `color-mix(in srgb, rgb(none 0 0), white)`, both red channels become 255, giving `#ff8080`. If both colors lack the same channel, it stays missing for the next mix and counts as zero when printed. A color with 0% weight can still supply a missing value.
+
+When the input and mixing spaces differ, Galley carries over corresponding channels. For example, a missing X in XYZ leaves red missing in sRGB. In a conversion from Lab to LCH, missing `a` and `b` together leave chroma and hue missing. A missing alpha (`/ none`) takes the other color’s alpha. An explicit `/ 0` sets zero opacity.
 
 A percentage from 0% to 100% can precede or follow each color. Colors without a percentage share the remainder equally. For example, `color-mix(in srgb, red 50%, lime, blue)` uses 50% red, 25% lime and 25% blue. If the total exceeds 100%, Galley divides each percentage by the total. Two shares of 80% give equal amounts.
 

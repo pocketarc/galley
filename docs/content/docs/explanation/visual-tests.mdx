@@ -589,6 +589,7 @@ sources:
   - proof/wpt/css/css-color/color-mix-currentcolor-001.html
   - proof/wpt/css/css-color/color-mix-currentcolor-002-ref.html
   - proof/wpt/css/css-color/color-mix-currentcolor-002.html
+  - proof/wpt/css/css-color/color-mix-missing-components.html
   - proof/wpt/css/css-color/color-mix-percents-01-ref.html
   - proof/wpt/css/css-color/color-mix-percents-01.html
   - proof/wpt/css/css-color/color-mix/color-mix-non-srgb-001.html
@@ -2286,6 +2287,8 @@ The [nested mix test](https://github.com/web-platform-tests/wpt/blob/d581171fe9a
 Two more [sRGB mix](/reference/html/#mixing-colors) tests check inheritance. In `color-mix-currentcolor-001`, the inner box inherits the background formula and uses its own green text color. The square must be green. In `color-mix-currentcolor-003`, the inner box inherits the pale green text color that the outer box already mixed with white.
 
 The [LCH percentage test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color/color-mix-percents-01.html) puts six mixtures of purple and plum below a band of the expected color. Each uses equal shares, even the rule that sets both to 80%. The seven bands must form a single square of `#af5cae`. In `color-mix-currentcolor-002`, a child inherits a mix of `currentColor` and blue in LCH. The reference uses green and blue directly.
+
+The [missing component test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color/color-mix-missing-components.html) supplies three more expressions for `ColorMixTest.php`. The first mixes `oklch(0 none none)` with white in sRGB. Neither chroma nor hue corresponds to an individual RGB channel, so the first color converts to black. The result is `#808080`. In the other two expressions, a missing alpha takes the other color’s 50% opacity. Galley rejects both because it cannot print partial opacity. These checks run in PHPUnit and do not add visual comparisons.
 
 The [red and green test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color/color-mix-non-srgb-001.html) creates its nine swatches with JavaScript. `ColorMixTest.php` reads the rows from both files and checks the colors directly. Eight match the reference. The equal LCH mix has a negative blue channel. Clipping it to zero gives the reference color `#917400`. Galley's [gamut mapping](/reference/html/#srgb-coordinates) reduces chroma and gives `#8f7500`. Proof excludes this pair from the visual comparison count.
 

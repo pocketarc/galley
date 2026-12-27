@@ -38,12 +38,7 @@ final class ColorMix
         if (!$polar && !in_array($match[1], [...Color::PREDEFINED, 'lab', 'oklab'], true)) {
             return null;
         }
-        // Weighted averaging commutes with the linear transformations among XYZ, linear Display P3, and linear
-        // sRGB only when all channels are present.
-        $space = match ($match[1]) {
-            'xyz', 'xyz-d50', 'xyz-d65', 'display-p3-linear' => 'srgb-linear',
-            default => $match[1],
-        };
+        $space = $match[1] === 'xyz' ? 'xyz-d65' : $match[1];
 
         return new self($space, $match[2] ?? ($polar ? 'shorter' : null));
     }
@@ -77,13 +72,16 @@ final class ColorMix
             }
             $this->sum = $sum;
         }
+        if (is_string($color)) {
+            $color = $color === Color::TRANSPARENT ? ColorCoordinates::hex(Color::BLACK, 0) : ColorCoordinates::hex($color);
+        }
         $this->items[] = [$color, $this->percentage];
         $this->percentage = null;
 
         return true;
     }
 
-    public function result(): ColorCoordinates|string|null
+    public function result(): ?ColorCoordinates
     {
         $hundred = new LengthScale(100);
         $comparison = $this->sum->compare($hundred);
@@ -96,55 +94,86 @@ final class ColorMix
             $share = $remaining->numerator / $remaining->denominator / $this->omitted;
         }
 
-        $channels = [0, 0, 0];
-        $hue = null;
-        $first = null;
-        $constant = true;
-        $transparent = false;
+        $space = $this->space;
+        // A missing X, Y, or Z must be filled in XYZ before conversion to sRGB. Use a linear sRGB average only
+        // when all components are present.
+        if (in_array($space, ['xyz-d50', 'xyz-d65', 'display-p3-linear'], true)
+            && !array_any($this->items, static fn (array $item) => in_array(null, $item[0]->values, true))) {
+            $space = 'srgb-linear';
+        }
+
+        $result = null;
         $total = 0;
+        // Each pair's result becomes the first color of the next pair. Reordering the colors changes the
+        // result for missing components, including in rectangular spaces.
         foreach ($this->items as [$color, $percentage]) {
             $weight = $percentage === null ? $share : $percentage->numerator / $percentage->denominator;
-            if ($weight == 0) {
-                continue;
+            $next = $color->convert($space);
+            if ($next === null) {
+                return null;
             }
-            if ($color === Color::TRANSPARENT) {
-                $transparent = true;
-                continue;
-            }
-            $input = is_string($color) ? ColorCoordinates::hex($color) : $color;
-            $converted = $input->convert($this->space);
-            $coordinates = $converted->values;
-            $initial = $first === null;
-            if ($initial) {
-                $first = $converted;
-            } elseif ($this->hue === 'longer' || $first->values !== $coordinates || $first->rgb != $converted->rgb) {
-                $constant = false;
+            $result = $result === null ? $next : $this->pair($space, $result, $next, $total, $weight);
+            if ($result === null) {
+                return null;
             }
             $total += $weight;
-            $channels[0] += $weight * $coordinates[0];
-            $channels[1] += $weight * $coordinates[1];
-            if ($this->hue === null) {
-                $channels[2] += $weight * $coordinates[2];
-            } else {
-                $hue = $initial ? $coordinates[2] : $this->interpolateHue($hue, $coordinates[2], $weight / $total);
-            }
+        }
+        if ($result === null) {
+            return null;
         }
         if ($total == 0) {
-            return Color::TRANSPARENT;
+            return ColorCoordinates::from($space, $result->values, 0);
         }
-        if ($transparent || ($comparison < 0 && $this->omitted === 0)) {
+        if ($comparison < 0 && $this->omitted === 0 && $result->alpha === 255) {
             return null;
         }
 
-        if ($constant) {
-            return $first;
+        return $result;
+    }
+
+    private function pair(
+        string $space,
+        ColorCoordinates $a,
+        ColorCoordinates $b,
+        float $left,
+        float $right,
+    ): ?ColorCoordinates {
+        // With an explicit zero, the color has zero opacity. Before interpolation, replace a missing alpha
+        // with the other color's alpha.
+        $fromAlpha = $a->alpha ?? $b->alpha;
+        $toAlpha = $b->alpha ?? $a->alpha;
+        if ($fromAlpha !== $toAlpha && $left > 0 && $right > 0) {
+            return null;
+        }
+        $alpha = $right == 0 ? $fromAlpha : $toAlpha;
+
+        // A missing component can come from a color with zero weight.
+        if ($right == 0 && $left > 0) {
+            return $a->fillFrom($b);
+        }
+        if ($left == 0 && $right > 0) {
+            return $b->fillFrom($a);
+        }
+        if ($this->hue !== 'longer' && $a->values === $b->values && $a->rgb == $b->rgb && $alpha === $a->alpha) {
+            return $a;
         }
 
-        return ColorCoordinates::from($this->space, [
-            $channels[0] / $total,
-            $channels[1] / $total,
-            $this->hue === null ? $channels[2] / $total : $hue,
-        ]);
+        $total = $left + $right;
+        $start = $total == 0 ? 0.5 : $left / $total;
+        $end = $total == 0 ? 0.5 : $right / $total;
+        $values = [];
+        foreach ($a->values as $index => $from) {
+            $to = $b->values[$index];
+            if ($index === 2 && $this->hue !== null) {
+                $values[] = $this->interpolateHue($from, $to, $end);
+            } elseif ($from === null || $to === null || $from === $to) {
+                $values[] = $from ?? $to;
+            } else {
+                $values[] = $from * $start + $to * $end;
+            }
+        }
+
+        return ColorCoordinates::from($space, $values, $alpha);
     }
 
     private function interpolateHue(?float $from, ?float $to, float $progress): ?float
