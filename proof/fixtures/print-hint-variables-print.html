@@ -1,0 +1,13 @@
+<!doctype html>
+<link rel="match" href="print-hint-variables-ref.html">
+<style>
+  @page { size: 200px 80px; margin: 12px }
+  :root { --scheme: only dark; --adjust: exact; --mode: horizontal-tb; --dir: ltr }
+  body { color-scheme: var(--scheme); writing-mode: var(--mode); direction: var(--dir) }
+  p { padding-inline-start: 8px; color: white; background: light-dark(navy, red) }
+  p { print-color-adjust: var(--adjust); forced-color-adjust: var(--force, none) }
+  p + p { --adjust: economy; color-adjust: var(--adjust); background: light-dark(green, red) }
+  @media (forced-colors: active) { p { display: none } }
+</style>
+<p>North</p>
+<p>South</p>

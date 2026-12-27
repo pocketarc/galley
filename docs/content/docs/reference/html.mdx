@@ -275,6 +275,8 @@ sources:
   - tests/FirstLetterContentTest.php
   - tests/PdfPageLabelsTest.php
   - tests/PdfTest.php
+  - tests/LightDarkTest.php
+  - tests/PrintColorAdjustmentTest.php
   - tests/PrintMediaTest.php
   - tests/RelationalSelectorTest.php
   - tests/EscapedColorTest.php
@@ -2577,6 +2579,8 @@ Use `var()` in [`quotes`](#inline-quotations) to select the marks at each nestin
 
 Use `var()` in [generated text](#variables-in-generated-text) on `::before`, `::after`, `::marker` and in [margin boxes](#margin-boxes). You can supply the whole `content` value or one part of it.
 
+Use `var()` in [`color-scheme`](#print-color-scheme), [color adjustment hints](#color-adjustment-hints), [`writing-mode` and `direction`](#writing-mode-and-direction).
+
 Use `var()` in [`display`](#display) on elements and on `::before` and `::after`.
 
 Use `var()` in [`overflow` and its longhands](#clipping-text-and-decorations) and in [`overflow-clip-margin`](#overflow-clip-margin).
@@ -4030,6 +4034,8 @@ If a label would overflow on any sheet, `Pdf::html()` throws `InvalidArgumentExc
 
 Galley lays out each line from left to right and stacks lines from top to bottom. The only supported values are `direction: ltr` and `writing-mode: horizontal-tb`. Both are defaults. You can declare them on `html`, `body`, [content blocks](/reference/html/#content-blocks), [inline text elements](/reference/html/#inline-fonts), `br` and `wbr`.
 
+Both properties accept [variables](#custom-properties). For example, `writing-mode: var(--mode, horizontal-tb)` and `direction: var(--dir, ltr)` use the defaults when the variables are missing. If `--dir` contains `rtl`, Galley raises `InvalidArgumentException`. A fallback applies only when the variable has no usable value.
+
 The HTML [`dir` attribute](https://html.spec.whatwg.org/multipage/dom.html#the-dir-attribute) accepts `ltr` or `auto` on every supported element except `<bdo>`. Values ignore ASCII case. The document defaults to left to right. Most elements inherit their parent's direction when you omit `dir`.
 
 With `auto`, the first character with a strong direction determines the result. Digits at the start of `123 A` leave the choice to `A`. Galley skips `style` and `bdi` descendants and any descendant with its own `dir` attribute. If it finds no strong character, it uses left to right.
@@ -4719,6 +4725,23 @@ The deprecated `color-adjust` shorthand and the WebKit spelling `-webkit-print-c
 ```html
 <p style="print-color-adjust: exact; background: navy; color: white">Order 17</p>
 ```
+
+Use [variables](#custom-properties) with any of the three names and with `forced-color-adjust`. A variable can also supply all or part of a [color scheme](#print-color-scheme).
+
+```html
+<style>
+  :root { --scheme: only dark; --ink: exact }
+  p {
+    color-scheme: var(--scheme);
+    print-color-adjust: var(--ink, economy);
+    forced-color-adjust: var(--palette, auto);
+    color: light-dark(navy, white);
+  }
+</style>
+<p>North</p>
+```
+
+The paragraph prints in navy. Galley uses the light scheme even when the list contains only `dark`. The print hint resolves to `exact`. The missing `--palette` selects `auto`.
 
 [`forced-color-adjust`](https://www.w3.org/TR/css-color-adjust-1/#propdef-forced-color-adjust) controls color substitutions in forced colors mode. Galley reports [`forced-colors: none`](#print-capabilities), so all three values leave the colors unchanged.
 

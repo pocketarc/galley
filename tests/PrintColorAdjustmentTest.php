@@ -8,6 +8,9 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Css\Declarations;
+use PocketArc\Galley\Css\Stylesheet;
+use PocketArc\Galley\Html\Markup;
+use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
 
 final class PrintColorAdjustmentTest extends TestCase
@@ -20,6 +23,12 @@ final class PrintColorAdjustmentTest extends TestCase
         self::assertSame(4, preg_match_all($pattern, $input, $cases, PREG_SET_ORDER));
         foreach ($cases as [, $name, $value, $expected]) {
             self::assertSame([['print-color-adjust', $expected, false]], Declarations::parse($name.':'.$value));
+            $doc = Markup::parse('<p style="--ink:'.$value.';'.$name.':var(--ink)">X</p>');
+            $p = $doc->querySelector('p');
+            self::assertNotNull($p);
+            $paper = new Paper();
+            $style = (new Stylesheet($doc, $paper))->properties($p, $paper);
+            self::assertSame($expected, $style['print-color-adjust']);
         }
     }
 
@@ -71,6 +80,66 @@ final class PrintColorAdjustmentTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
         Pdf::html('<style>@media screen {p {'.$hint.'}}</style><p>X</p>');
+    }
+
+    #[TestWith(['print-color-adjust'])]
+    #[TestWith(['color-adjust'])]
+    #[TestWith(['-webkit-print-color-adjust'])]
+    public function testVariablePrintHintsShareOneCascadeEntry(string $name): void
+    {
+        $css = '--ink:exact;'.$name.':var(--ink)!important;print-color-adjust:economy;'
+            .'forced-color-adjust:var(--fallback,preserve-parent-color)';
+        $doc = Markup::parse('<p style="'.$css.'">X</p>');
+        $p = $doc->querySelector('p');
+        self::assertNotNull($p);
+        $paper = new Paper();
+        $style = (new Stylesheet($doc, $paper))->properties($p, $paper);
+        self::assertSame('exact', $style['print-color-adjust']);
+        self::assertSame('preserve-parent-color', $style['forced-color-adjust']);
+        self::assertArrayNotHasKey('color-adjust', $style);
+        self::assertArrayNotHasKey('-webkit-print-color-adjust', $style);
+    }
+
+    public function testPrintHintVariablesKeepLightColorsAndLeftPadding(): void
+    {
+        $base = __DIR__.'/../proof/fixtures/print-hint-variables-';
+        $html = file_get_contents($base.'print.html');
+        $reference = file_get_contents($base.'ref.html');
+        self::assertIsString($html);
+        self::assertIsString($reference);
+        self::assertSame(Pdf::html($reference)->output(), Pdf::html($html)->output());
+    }
+
+    public function testMissingVariablesRestoreColorAndWritingDefaults(): void
+    {
+        $css = 'p {--cycle:var(--cycle);print-color-adjust:var(--missing);forced-color-adjust:var(--cycle);'
+            .'color-scheme:var(--missing);direction:var(--cycle);writing-mode:var(--missing)}';
+        $doc = Markup::parse('<style>'.$css.'</style><p>X</p>');
+        $p = $doc->querySelector('p');
+        self::assertNotNull($p);
+        $paper = new Paper();
+        $style = (new Stylesheet($doc, $paper))->properties($p, $paper);
+        self::assertSame('light', $style['color-scheme']);
+        self::assertSame('horizontal-tb', $style['writing-mode']);
+        self::assertSame('ltr', $style['direction']);
+        self::assertNull($style['print-color-adjust']);
+        self::assertNull($style['forced-color-adjust']);
+    }
+
+    #[TestWith(['p {--value:rtl;direction:var(--value,ltr)}', 'direction:rtl'])]
+    #[TestWith(['p {writing-mode:var(--mode,vertical-rl)}', 'writing-mode:vertical-rl'])]
+    #[TestWith(['p {color-adjust:var(--ink,none)}', 'color-adjust:none'])]
+    #[TestWith(['p {forced-color-adjust:var(--ink,exact)}', 'forced-color-adjust:exact'])]
+    #[TestWith(['p::before {content:"A";print-color-adjust:var(--x,none)}', 'print-color-adjust:none'])]
+    #[TestWith(['p {position:var(--position,fixed)}', 'position:var(--position,fixed)'])]
+    #[TestWith(['p {content:var(--value,none)}', 'content:var(--value,none)'])]
+    #[TestWith(['@page {color-scheme:var(--scheme,light)}', 'color-scheme:var(--scheme,light)'])]
+    #[TestWith(['@page {@top-left {direction:var(--dir,ltr)}}', 'margin box'])]
+    public function testUnsupportedPropertiesAndValuesStillFailWithVariables(string $css, string $message): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+        Pdf::html('<style>'.$css.'</style><p>X</p>');
     }
 
     public function testPrintedLabel(): void
