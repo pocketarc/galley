@@ -1278,7 +1278,7 @@ final class Stylesheet
                 $style = $this->styles[$element];
                 $values = $this->computeSubstitutions($style, $values, $parse);
                 $this->styles[$element] = $style;
-                $this->hasInheritedBackground = $this->hasInheritedBackground || self::inheritsBackground($style);
+                $this->checkElementStyle($style);
             }
             if ($parent === null && $this->hasPageVariables) {
                 $this->rootVariables = $values;
@@ -2035,13 +2035,18 @@ final class Stylesheet
         $properties = $this->styles[$element] ?? [];
         $this->cascade($properties, $declarations, $specificity);
         $this->styles[$element] = $properties;
-        $this->hasInheritedBackground = $this->hasInheritedBackground || self::inheritsBackground($properties);
+        $this->checkElementStyle($properties);
         $this->hasElementCounters = $this->hasElementCounters || isset($properties['counter-reset'])
             || isset($properties['counter-increment']) || isset($properties['counter-set']);
-        $this->needsPageNumbers = $this->needsPageNumbers || ($properties['bookmark-label'][1]->hasCounters ?? false);
         $display = $properties['display'][1] ?? null;
         $this->mayHideElements = $this->mayHideElements || $display === 'none';
         $this->hasListItems = $this->hasListItems || in_array($display, self::LIST_DISPLAYS, true);
+    }
+
+    private function checkElementStyle(array $properties): void
+    {
+        $this->hasInheritedBackground = $this->hasInheritedBackground || self::inheritsBackground($properties);
+        $this->needsPageNumbers = $this->needsPageNumbers || ($properties['bookmark-label'][1]->hasCounters ?? false);
     }
 
     private function checkCounterReset(array $properties): void

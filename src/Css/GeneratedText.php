@@ -92,7 +92,7 @@ final readonly class GeneratedText
                 return null;
             }
             $name = Tokenizer::identifierValue($token[1], $strings);
-            if ($value === $token[1] && strtolower($name) === 'none') {
+            if ($value === $token[1] && in_array(strtolower($name), ['none', 'initial', 'unset'], true)) {
                 return [];
             }
             if (Declarations::isReservedName($name)) {
@@ -107,7 +107,7 @@ final readonly class GeneratedText
             if ($offset === strlen($value)) {
                 return $assignments;
             }
-            $offset += 1 + strspn($value, " \t\n\r\f", $offset + 1);
+            $offset += 1 + strspn($value, " \t\n\r\f\v", $offset + 1);
         } while ($offset < strlen($value));
 
         return null;

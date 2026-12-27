@@ -193,6 +193,9 @@ final class Declarations
                 $assignments = GeneratedText::assignments($value, $strings, $styles);
                 $properties = $assignments === null ? [] : [$name => $assignments];
             } elseif (!$page && $name === 'bookmark-label') {
+                if (in_array(strtolower($value), ['initial', 'unset'], true)) {
+                    $value = 'content(text)';
+                }
                 $label = GeneratedText::parse($value, $strings, $styles);
                 $properties = $label === null ? [] : [$name => $label];
             } elseif ($name === 'border' || str_starts_with($name, 'border-')) {
@@ -257,6 +260,7 @@ final class Declarations
             || in_array($name, [
                 'list-style', 'list-style-position', 'list-style-type', 'list-style-image',
                 'counter-reset', 'counter-increment', 'counter-set',
+                'string-set', 'bookmark-label', 'bookmark-level', 'bookmark-state',
                 'text-indent', 'letter-spacing', 'word-spacing', 'text-transform', 'text-underline-offset',
                 'white-space', 'white-space-collapse', 'text-wrap', 'text-wrap-mode', 'tab-size',
                 'overflow-wrap', 'word-wrap', 'word-break', 'line-break', 'hyphens', 'hyphenate-character',
@@ -1100,7 +1104,7 @@ final class Declarations
                 ? [] : [$name => $break];
         }
         if ($name === 'bookmark-level') {
-            if ($value === 'none') {
+            if (in_array($value, ['none', 'initial', 'unset'], true)) {
                 return [$name => null];
             }
             $level = self::integerValue($value, 1);
@@ -1108,7 +1112,11 @@ final class Declarations
             return $level === null ? [] : [$name => $level];
         }
         if ($name === 'bookmark-state') {
-            return in_array($value, ['open', 'closed'], true) ? [$name => $value] : [];
+            return match ($value) {
+                'open', 'initial', 'unset' => [$name => 'open'],
+                'closed' => [$name => 'closed'],
+                default => [],
+            };
         }
         if ($name === 'overflow-clip-margin') {
             $parts = Tokenizer::components($value, 2);

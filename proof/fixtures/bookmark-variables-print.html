@@ -1,0 +1,23 @@
+<!doctype html>
+<link rel="match" href="bookmark-variables-ref.html">
+<style>
+  @page {
+    size: 228px 116px;
+    margin: 32px 12px 12px;
+    @top-left { content: string(Section) }
+  }
+  :root {
+    --name: attr(data-short, content());
+    --title: Section counter(chapter) ". " var(--name);
+    --entry: var(--name) " / " counter(page) " of " counter(pages);
+  }
+  body { counter-reset: chapter }
+  h2 {
+    counter-increment: chapter;
+    string-set: var(--title);
+    bookmark-label: var(--entry);
+  }
+  h2 + h2 { break-before: page }
+</style>
+<h2 data-short="Stock">Inventory</h2>
+<h2>Returns</h2>
