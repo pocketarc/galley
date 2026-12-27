@@ -153,6 +153,17 @@ final class Color
         return $color === self::TRANSPARENT ? null : $color;
     }
 
+    public static function paintToken(string $value): ?string
+    {
+        // Tokens can be separated by CSS comments. Binary plus and minus in calculations must have spaces
+        // around them.
+        if (!str_contains($value, 'color-mix(')) {
+            $value = str_replace("\v", ' ', $value);
+        }
+
+        return self::parsePaint($value, partial: true);
+    }
+
     public static function parsePaint(string $value, bool $partial = false): ?string
     {
         $value = strtolower($value);
@@ -172,7 +183,7 @@ final class Color
     private static function composite(string $value, ?string $current, bool $partial): ?string
     {
         // Use a stack because nested calls must validate both branches independently.
-        $whitespace = " \t\r\n\f";
+        $whitespace = " \t\r\n\f\v";
         $offset = 0;
         $pending = [];
         // Contrast calculations require an opaque background because the surrounding property can contain a
@@ -184,7 +195,7 @@ final class Color
                 if ($parent instanceof ColorMix && !$parent->readPercentage($value, $offset)) {
                     return null;
                 }
-                if (!preg_match('/(light-dark|contrast-color|color-mix)\([ \t\r\n\f]*/A', $value, $function, 0, $offset)) {
+                if (!preg_match('/(light-dark|contrast-color|color-mix)\(\s*/A', $value, $function, 0, $offset)) {
                     break;
                 }
                 $offset += strlen($function[0]);
@@ -213,7 +224,7 @@ final class Color
             $allowPartial = $partial && $contrastDepth === 0;
             $color = $current === null
                 ? self::simplePaint($token, $allowPartial)
-                : self::mixInput($token, $current, $allowPartial);
+                : self::mixInput(str_replace("\v", ' ', $token), $current, $allowPartial);
             if ($color === null) {
                 return null;
             }

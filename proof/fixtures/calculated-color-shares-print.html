@@ -1,0 +1,13 @@
+<!doctype html>
+<link rel="match" href="calculated-color-shares-ref.html">
+<style>
+  @page { size: 160px 96px; margin: 0; background: white }
+  div { height: 24px; color: red; background: color-mix(in srgb, currentColor calc(100% / 4), blue) }
+  div + div { background: color-mix(in srgb, clamp(20%, 10%, 80%) black, black calc(50% - 30%)) }
+  div + div + div { background: color-mix(in srgb, blue calc(120%), red 100%) }
+  div + div + div + div { background: color-mix(in srgb, red calc(50% + sign(100em - 1px) * 10%), blue) }
+</style>
+<div></div>
+<div></div>
+<div></div>
+<div></div>

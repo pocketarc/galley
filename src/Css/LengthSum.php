@@ -42,6 +42,41 @@ final readonly class LengthSum extends LengthCalculation
         return self::commonUnit(array_column($this->terms, 1));
     }
 
+    public function constantSign(): ?LengthScale
+    {
+        // For a linear sum of em and absolute lengths, the sign is constant when both ends of the supported
+        // font size range have matching signs. The sign can change between the endpoints if a comparison or
+        // rounding step occurs.
+        $small = $this->atFontSize(1);
+        $large = $this->atFontSize(Length::MAX_PIXELS);
+        if ($small === null || $large === null) {
+            return null;
+        }
+        $zero = new LengthScale(0);
+        $sign = $small->compare($zero);
+
+        return $sign === $large->compare($zero) ? new LengthScale(abs($sign), 1, $sign < 0 ? -1 : 1) : null;
+    }
+
+    private function atFontSize(int $size): ?LengthScale
+    {
+        $sum = new LengthScale(0);
+        foreach ($this->terms as [$sign, $term]) {
+            $value = match (true) {
+                $term instanceof self => $term->atFontSize($size),
+                $term instanceof Length && in_array($term->calculationUnit(), ['px', 'em'], true)
+                    => $term->fraction($size, Font::Courier, 1, null, null),
+                default => null,
+            };
+            if ($value === null || ($sum = $sum->plus($value, $sign)) === null) {
+                return null;
+            }
+        }
+
+        return $this->scale === null ? $sum
+            : $sum->multiply($this->scale->numerator, $this->scale->denominator, $this->scale->sign < 0);
+    }
+
     public function containsPercentage(): bool
     {
         return array_any($this->terms, static fn (array $term) => $term[1] instanceof Length

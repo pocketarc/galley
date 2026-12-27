@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
+use InvalidArgumentException;
 use PocketArc\Galley\Font;
 
 final class CalculationParser
@@ -19,6 +20,7 @@ final class CalculationParser
         private readonly string $value,
         private readonly bool $viewport,
         private readonly ?Font $mediaFont = null,
+        private readonly bool $independentPercentages = false,
     ) {}
 
     public static function parse(string $value, bool $viewport, bool $line = false): LengthCalculation|LengthScale|null
@@ -40,6 +42,24 @@ final class CalculationParser
         }
 
         return $result;
+    }
+
+    public static function percentage(string $value, int &$offset): ?LengthScale
+    {
+        $parser = new self($value, false, independentPercentages: true);
+        $parser->offset = $offset;
+        try {
+            $result = $parser->group(1);
+        } catch (InvalidArgumentException) {
+            return null;
+        }
+        if (!$result instanceof CalculatedDimension || $result->unit !== '%') {
+            return null;
+        }
+        $parser->skipSpaces();
+        $offset = $parser->offset;
+
+        return $result->value;
     }
 
     public static function angle(string $value): ?LengthScale
@@ -126,6 +146,9 @@ final class CalculationParser
 
     private function sign(LengthCalculation|LengthScale|CalculatedDimension $argument): ?LengthScale
     {
+        if ($this->independentPercentages && $argument instanceof LengthSum && $argument->calculationUnit() === null) {
+            return $argument->constantSign();
+        }
         $value = $argument instanceof LengthScale ? $argument : $this->resolve($argument)?->value;
 
         return $value === null ? null : new LengthScale($value->numerator === 0 ? 0 : 1, 1, $value->sign);
@@ -351,6 +374,11 @@ final class CalculationParser
     {
         if ($unit instanceof LengthCalculation) {
             return LengthSum::scaled($unit, $scale);
+        }
+        // A color percentage has no length basis. Keep the percent unit during arithmetic. A unitless result
+        // cannot be used as a color share.
+        if ($this->independentPercentages && $unit === '%') {
+            return new CalculatedDimension($scale, '%');
         }
         $length = Length::product($scale, $unit, $this->viewport);
 

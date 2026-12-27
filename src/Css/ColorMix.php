@@ -6,7 +6,7 @@ namespace PocketArc\Galley\Css;
 
 final class ColorMix
 {
-    private const string PERCENTAGE = '/([+-]?)('.LengthScale::NUMBER.')%[ \t\r\n\f]*/A';
+    private const string PERCENTAGE = '/([+-]?)('.LengthScale::NUMBER.')%\s*/A';
 
     private ?LengthScale $percentage = null;
     private LengthScale $sum;
@@ -20,12 +20,12 @@ final class ColorMix
 
     public static function read(string $value, int &$offset): ?self
     {
-        if (!preg_match('/in[ \t\r\n\f]++/A', $value, $start, 0, $offset)) {
+        if (!preg_match('/in\s++/A', $value, $start, 0, $offset)) {
             return new self('oklab', null);
         }
         $offset += strlen($start[0]);
         $pattern = '/([a-z0-9-]++)'
-            .'(?:[ \t\r\n\f]++(shorter|longer|increasing|decreasing)[ \t\r\n\f]++hue)?[ \t\r\n\f]*+,[ \t\r\n\f]*+/A';
+            .'(?:\s++(shorter|longer|increasing|decreasing)\s++hue)?\s*+,\s*+/A';
         if (!preg_match($pattern, $value, $match, 0, $offset)) {
             return null;
         }
@@ -45,18 +45,25 @@ final class ColorMix
 
     public function readPercentage(string $value, int &$offset): bool
     {
-        if (!preg_match(self::PERCENTAGE, $value, $match, 0, $offset)) {
-            return true;
+        if (preg_match(self::PERCENTAGE, $value, $match, 0, $offset)) {
+            $weight = (new LengthScale())->by($match[2], $match[1] === '-', false);
+            if ($weight === null || $weight->sign < 0 || $weight->compare(new LengthScale(100)) > 0) {
+                return false;
+            }
+            $offset += strlen($match[0]);
+        } else {
+            $weight = CalculationParser::percentage($value, $offset);
+            if ($weight === null) {
+                return true;
+            }
+            // In CSS, a calculated share is limited only after the whole expression is evaluated. A literal
+            // outside 0% to 100% is invalid.
+            $weight = LengthScale::choose('clamp', [new LengthScale(0), $weight, new LengthScale(100)]);
         }
         if ($this->percentage !== null) {
             return false;
         }
-        $weight = (new LengthScale())->by($match[2], $match[1] === '-', false);
-        if ($weight === null || $weight->sign < 0 || $weight->compare(new LengthScale(100)) > 0) {
-            return false;
-        }
         $this->percentage = $weight;
-        $offset += strlen($match[0]);
 
         return true;
     }
