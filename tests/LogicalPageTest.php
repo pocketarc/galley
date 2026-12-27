@@ -117,7 +117,7 @@ final class LogicalPageTest extends TestCase
                 $css = $name.':'.$value;
                 $invalid = str_ends_with($file, '-invalid.html');
                 if ($invalid || !in_array($value, ['0', '10px', '10px 10px', 'thin', 'medium', 'thick',
-                    'none', 'solid', 'double', 'hidden', 'hidden hidden',
+                    'none', 'solid', 'double', 'dotted', 'dashed', 'hidden', 'hidden hidden',
                     'calc(10px + 0.5em)', 'calc(10px - 0.5em)', 'medium calc(10px + 0.5em)'], true)) {
                     self::assertRejected($css, $box);
                     if ($invalid) {
@@ -147,7 +147,7 @@ final class LogicalPageTest extends TestCase
                 ++$accepted;
             }
         }
-        self::assertSame([30, 26, 16], [$accepted, $rejected, $unsupported]);
+        self::assertSame([36, 26, 10], [$accepted, $rejected, $unsupported]);
     }
 
     public function testAlternatingPageMarginsShiftTheHeaderBodyAndFooterTogether(): void

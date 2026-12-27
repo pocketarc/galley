@@ -2892,7 +2892,7 @@ These properties apply to `@page`, individual [margin boxes](#margin-box-outline
 
 | Property | Values | Default |
 | --- | --- | --- |
-| `outline-style` | `solid`, `double` or `none` | `none` |
+| `outline-style` | `solid`, `double`, `dotted`, `dashed` or `none` | `none` |
 | `outline-width` | A nonnegative [length](/reference/html/#lengths), a [calculation](#calculations-for-text), a [comparison](#size-comparisons), `thin` (1 pixel), `medium` (3 pixels) or `thick` (5 pixels) | `medium` |
 | `outline-color` | One [color](/reference/html/#color) | `currentColor`, the text color of the page, margin box or block |
 | `outline-offset` | A signed length, a calculation, a [comparison](#size-comparisons) or `inset` | `0` |
@@ -2908,6 +2908,8 @@ For a 20-pixel font, `outline: calc(.1em + 1px) solid maroon` sets a three-pixel
 Use `initial` or `unset` to restore the defaults in the table. `outline: initial` resets the style, width and color. To reset the offset too, add `outline-offset: initial`.
 
 With `outline: 6px double navy`, each navy line is 2 pixels thick and the gap between them is 2 pixels wide. Galley divides the width into equal thirds even when the result is a fraction of a pixel. The gap shows whatever lies behind the outline. `outline-offset` moves both lines together.
+
+A `dotted` or `dashed` outline follows the same [spacing rules as a border](#block-borders). The offset changes the length of each side, so it can change the number of dots or dashes.
 
 At offset zero the line starts just outside the area enclosed by the margins. A positive offset moves it toward the sheet edge. In this example the line's inner edge is 18 pixels from the sheet edge and its outer edge is 16 pixels away. Galley clips each side at the sheet edge. With these margins an offset of `24px` puts the whole outline outside the sheet.
 
@@ -3378,7 +3380,7 @@ Use a border on the bottom of a header or the top of a footer to separate it fro
 
 Margin boxes accept the same physical and logical properties and width units as [page borders](/reference/html/#page-borders). In `border-block-end: double calc(.5ch) green`, the width is half the advance of a zero in the margin box's font. With 20-pixel Courier the border takes up 6 pixels, even if the page uses a different font. A box starts with no visible border, even on a sheet with a page border. If you specify only `border-style: solid`, Galley draws a 3-pixel border in the box's text color.
 
-Both `solid` and `double` take up the specified width, even with a transparent color. The styles `none` and `hidden` free that space. The border and [padding](/reference/html/#margin-box-padding) must fit alongside the text. The page margins and body dimensions stay the same.
+The styles `solid`, `double`, `dotted` and `dashed` take up the specified width, even with a transparent color. The styles `none` and `hidden` free that space. The border and [padding](/reference/html/#margin-box-padding) must fit alongside the text. The page margins and body dimensions stay the same.
 
 ### Margin box outlines
 
@@ -3404,7 +3406,7 @@ Galley draws the outline over the label, even when a negative offset puts it ins
 
 ### Margin box backgrounds
 
-By default, a background fills the box through the outer edge of its border. The [margins](/reference/html/#spacing-between-margin-boxes) stay clear. This lets the box's color show through a transparent border or the gap in a double border. With `background-clip: padding-box`, the background stops at the inner edge of the border. With `background-clip: content-box`, the padding stays clear too.
+By default, a background fills the box through the outer edge of its border. The [margins](/reference/html/#spacing-between-margin-boxes) stay clear. This lets the box's color show through a transparent border or the gaps in a double, dotted or dashed border. With `background-clip: padding-box`, the background stops at the inner edge of the border. With `background-clip: content-box`, the padding stays clear too.
 
 The following header spans the top margin between the corners. On the first sheet the navy band is blank. On later sheets it contains the title.
 
@@ -3828,7 +3830,7 @@ On `html`, `body` and each [content block](/reference/html/#content-blocks), you
 
 | Property | Values | Effect |
 | --- | --- | --- |
-| `border-style` | One to four values of `none` (default), `hidden`, `solid` or `double` | Sets the styles in the same order as `border-width`. A side with `none` or `hidden` takes up zero space. |
+| `border-style` | One to four values of `none` (default), `hidden`, `solid`, `double`, `dotted` or `dashed` | Sets the styles in the same order as `border-width`. A side with `none` or `hidden` takes up zero space. |
 | `border-top-style`, `border-right-style`, `border-bottom-style`, `border-left-style` | One style each | Sets the style of one side without changing its specified width. |
 | `border-color` | One to four colors, including `transparent`. The default is `currentColor`. | Sets the colors in the same order as `border-width`. |
 | `border-top-color`, `border-right-color`, `border-bottom-color`, `border-left-color` | One color each, including `transparent` | Changes the color of one border without changing its width or style. |
@@ -3837,7 +3839,7 @@ On `html`, `body` and each [content block](/reference/html/#content-blocks), you
 | `border` | A width, style or color, or any combination of the three in any order | Sets all four sides and resets omitted values to their defaults. |
 | `border-top`, `border-right`, `border-bottom`, `border-left` | The same values as `border` | Sets one side and resets omitted values on that side alone. |
 
-A width can be a [length](/reference/html/#lengths), a [calculation](#calculations-for-text) or [comparison](#size-comparisons) with lengths, `thin` (1 pixel), `medium` (3 pixels, the default) or `thick` (5 pixels). Galley rejects percentages, negative literal widths and styles such as `dashed` and `dotted`.
+A width can be a [length](/reference/html/#lengths), a [calculation](#calculations-for-text) or [comparison](#size-comparisons) with lengths, `thin` (1 pixel), `medium` (3 pixels, the default) or `thick` (5 pixels). Galley rejects percentages and negative literal widths.
 
 For example, `border: clamp(3px, .25em, 5px) solid navy` sets the width to a quarter of the font size, with a minimum of 3 pixels and a maximum of 5. The [page](#page-borders), [margin box](#margin-box-borders) and block each use their own font size.
 
@@ -3862,9 +3864,13 @@ Use `initial` or `unset` as the entire value of any supported border property. B
 
 `double` draws two parallel lines. Galley divides the specified width equally between the two lines and the gap. A 6-pixel double border has two 2-pixel lines with 2 pixels between them. The full width must resolve to a whole number of pixels. Each line can be narrower than a pixel.
 
-On a block, the [background clip](/reference/html/#background-clipping) determines which color shows through the gap. The default `border-box` extends the block background through the gap. With `padding-box` or `content-box`, the color behind the block shows through.
+`dashed` draws square-ended dashes with gaps of the same length. For example, `border-left: 4px dashed navy` on an 84-pixel side gives four 12-pixel dashes with three 12-pixel gaps. `dotted` draws round dots as wide as the border. A side shorter than one dot gets a single dot that fits.
 
-A `solid` or `double` border with the color `transparent` keeps its full width. For example, `border: 4px solid transparent` leaves 4 pixels on all four sides. Changing the style to `none` or `hidden` releases that space. The same rules apply to [page borders](/reference/html/#page-borders).
+Galley spaces the marks separately on each side so the pattern starts and ends with a full mark. At a corner, each side stops at the diagonal between the outer and inner corners. A parent that [clips the border](#overflow-clip-margin) hides parts of the pattern without moving the marks.
+
+On a block, the [background clip](/reference/html/#background-clipping) determines which color shows through the gaps. The default `border-box` extends the block background through the gaps. With `padding-box` or `content-box`, the color behind the block shows through.
+
+A `solid`, `double`, `dotted` or `dashed` border with the color `transparent` keeps its full width. For example, `border: 4px solid transparent` leaves 4 pixels on all four sides. Changing the style to `none` or `hidden` releases that space. The same rules apply to [page borders](/reference/html/#page-borders).
 
 If adjacent borders have different colors, they meet along the diagonal from the outer corner to the inner corner. For example, `border: 4px solid navy; border-color: navy teal; border-left-color: red` gives the block navy top and bottom borders, a teal right border and a red left border. All four borders stay 4 pixels wide.
 

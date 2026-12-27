@@ -441,7 +441,8 @@ final class PdfWriter
     {
         $widths = [$paper->borderTopPx, $paper->borderRightPx, $paper->borderBottomPx, $paper->borderLeftPx];
         $visible = array_intersect_key($colors, array_filter($widths));
-        if (count(array_unique($visible)) > 1 || in_array('double', array_intersect_key($styles, $visible), true)) {
+        if (count(array_unique($visible)) > 1
+            || array_intersect(array_intersect_key($styles, $visible), ['double', 'dotted', 'dashed']) !== []) {
             $stream = '';
             foreach (BorderSide::shapes($colors, $widths, $paper->marginLeftPx, $paper->marginTopPx,
                 $paper->widthInsideMarginsPx, $paper->heightInsideMarginsPx, $styles) as $shape) {
@@ -475,6 +476,23 @@ final class PdfWriter
         $x = min(-$outline->offsetPx, $outline->widthPx / 2);
         $y = min(-$outline->offsetPx, $outline->heightPx / 2);
         $clip = $outline->clip;
+        if ($outline->style === 'dotted' || $outline->style === 'dashed') {
+            $outerLeft = $left + $x - $width;
+            $outerTop = $outline->topPx + $y - $width;
+            $outerWidth = $outline->widthPx + 2 * ($width - $x);
+            $outerHeight = $outline->heightPx + 2 * ($width - $y);
+            $clip ??= new Clip(0, 0, $paper->widthPx, $paper->heightPx);
+            $stream = '';
+            foreach (BorderSide::shapes(array_fill(0, 4, $color), array_fill(0, 4, $width),
+                $outerLeft, $outerTop, $outerWidth, $outerHeight, array_fill(0, 4, $outline->style)) as $shape) {
+                $visible = $shape->clipped($clip);
+                if ($visible !== null) {
+                    $stream .= self::drawShape($visible, $paper);
+                }
+            }
+
+            return $stream;
+        }
         $minX = $clip->left ?? 0;
         $maxX = $clip->right ?? $paper->widthPx;
         $minY = $paper->heightPx - ($clip->bottom ?? $paper->heightPx);
@@ -691,6 +709,50 @@ final class PdfWriter
             ."{$k} -{$r} {$r} -{$k} {$r} 0 c h\n";
     }
 
+    private static function drawBorderPattern(
+        PatternedLine $line, bool $vertical, Rectangle $visible, string $clip, Paper $paper,
+    ): string {
+        $bounds = $line->bounds;
+        $length = $vertical ? $bounds->heightPx : $bounds->widthPx;
+        $width = $vertical ? $bounds->widthPx : $bounds->heightPx;
+        if (round(min($length, $width) * self::POINTS_PER_PX, 6) <= 0) {
+            return '';
+        }
+
+        $start = 0;
+        $end = $length;
+        if ($line->style === 'dotted') {
+            // A zero-length dash with a round cap is rendered as a dot. End the path just past the last
+            // center. The final dot can otherwise be omitted during rounding.
+            $diameter = min($length, $width);
+            $span = $length < 2 * $diameter ? 0 : $length - $diameter;
+            $step = $span === 0 ? 2 * $diameter : $span / max(1, round($span / (2 * $diameter)));
+            $start = ($length - $span) / 2;
+            $end = $start + $span + $diameter / 2;
+            $pattern = '1 J [0 '.self::points($step).'] 0 d';
+            $stroke = $diameter;
+        } else {
+            // Use one fewer gap than dashes to give each end of the side a full dash.
+            $count = max(1, round(($length / (3 * $width) + 1) / 2));
+            $pattern = '0 J ['.self::points($length / (2 * $count - 1)).'] 0 d';
+            $stroke = $width;
+        }
+        $x = $bounds->leftPx;
+        $y = $paper->heightPx - $bounds->topPx;
+        $x1 = $x + ($vertical ? $width / 2 : $start);
+        $x2 = $x + ($vertical ? $width / 2 : $end);
+        $y1 = $y - ($vertical ? $start : $width / 2);
+        $y2 = $y - ($vertical ? $end : $width / 2);
+
+        return sprintf(
+            "/Artifact BMC\nq\n%s%s %s %s %s re W n\n%s%s w %s\n%s %s m %s %s l S\nQ\nEMC\n",
+            $clip, self::points($visible->leftPx), self::points($paper->heightPx - $visible->topPx - $visible->heightPx),
+            self::points($visible->widthPx), self::points($visible->heightPx),
+            self::colorOperator($bounds->color, stroke: true), self::points($stroke), $pattern,
+            self::points($x1), self::points($y1), self::points($x2), self::points($y2),
+        );
+    }
+
     private static function drawShape(Rectangle|BorderSide $shape, Paper $paper): string
     {
         $clip = '';
@@ -700,7 +762,12 @@ final class PdfWriter
                 $clip .= sprintf('%s %s %s ', self::points($x),
                     self::points($paper->heightPx - $y), $index === 0 ? 'm' : 'l');
             }
-            $clip .= "h W n\n";
+            if ($clip !== '') {
+                $clip .= "h W n\n";
+            }
+            if ($shape->pattern !== null) {
+                return self::drawBorderPattern($shape->pattern, $shape->vertical, $shape->bounds, $clip, $paper);
+            }
             $rectangle = $shape->bounds;
         } else {
             $rectangle = $shape;

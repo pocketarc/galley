@@ -355,6 +355,8 @@ With `border: calc(.2em + 2px) solid navy`, a 20-pixel font size gives a 6-pixel
 
 Use `border-style: solid none` to draw only the top and bottom borders. To hide just the left border, set `border-left-style: none`. Borders with a style of `none` or `hidden` take up no space. You can also set these styles in `@page`.
 
+Use `border-bottom: 2px dashed navy` for a row of short lines or `outline: 2px dotted navy` for a frame of round dots. Apply either style to blocks, pages and page margin boxes. Background is visible through the gaps. Borders affect layout. Outlines do not affect layout.
+
 By default, solid borders are `3px` wide and match the text color. With `border-color: navy teal`, the top and bottom borders are navy and the left and right borders are teal. Use `border-left-color: red` to change only the color of the left border. You can also set border colors in `@page`.
 
 Use `border: 6px double navy` to draw two 2-pixel navy lines with a 2-pixel gap. The total border width is 6 pixels. By default, the block's background shows through the gap. To show the background behind the block, use `background-clip: padding-box`. You can also use double borders in `@page`.
@@ -862,7 +864,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of the 503 visual comparisons, 287 are unchanged test-reference pairs from Web Platform Tests (WPT).
+The 504 visual comparisons include 287 unchanged test-reference pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
