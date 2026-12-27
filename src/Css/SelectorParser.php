@@ -177,11 +177,12 @@ final class SelectorParser
                     ?? throw Selector::unsupported($selector, $this->strings);
                 $required[] = $this->nextPrefix;
                 ++$specificity[2];
-            } elseif (preg_match('/:(any-link|link|visited)/Ai', $selector, $token, 0, $this->offset)) {
+            } elseif (preg_match('/:(any-link|link|local-link|visited)/Ai', $selector, $token, 0, $this->offset)) {
                 // Galley has no browsing history, so every hyperlink matches `:link` and none matches `:visited`.
-                $tags = strtolower($token[1]) === 'visited' ? [] : ['a' => true, 'area' => true];
+                $name = strtolower($token[1]);
+                $tags = $name === 'visited' ? [] : ['a' => true, 'area' => true];
                 $allowedTags = $allowedTags === null ? $tags : array_intersect_key($allowedTags, $tags);
-                $attributes[] = AttributeSelector::presence('href');
+                $attributes[] = $name === 'local-link' ? new LocalLink() : AttributeSelector::presence('href');
                 ++$specificity[2];
             } elseif (preg_match('/:heading(?:\(([^()]*)\))?/Ai', $selector, $token, 0, $this->offset)) {
                 $tags = $this->headingTags($token[1] ?? null);

@@ -65,6 +65,109 @@ final class AnchorTest extends PaginationTestCase
         self::assertSame($expected, self::ids($document, $selector));
     }
 
+    #[TestWith(['', true])]
+    #[TestWith([" \t\r\n\f", true])]
+    #[TestWith(['#', true])]
+    #[TestWith(['#0', true])]
+    #[TestWith(['#missing', true])]
+    #[TestWith(['#fees?print', true])]
+    #[TestWith(['##fees', true])]
+    #[TestWith(["\x01 \t#fees \x1f", true])]
+    #[TestWith(["\u{00a0}#fees", false])]
+    #[TestWith(['%23fees', false])]
+    #[TestWith(['?', false])]
+    #[TestWith(['?print#fees', false])]
+    #[TestWith(['./#fees', false])]
+    #[TestWith(['//example.invalid/#fees', false])]
+    #[TestWith(['https://example.invalid/#fees', false])]
+    #[TestWith(['about:blank#fees', false])]
+    #[TestWith(['mailto:fees@example.invalid', false])]
+    public function testLocalLinksMatchEmptyAndFragmentHrefs(string $href, bool $local): void
+    {
+        $document = HTMLDocument::createFromString('<!doctype html><a id=a></a>');
+        $document->getElementById('a')->setAttribute('href', $href);
+        self::assertSame($local ? ['a'] : [], self::ids($document, ':LOCAL-link'));
+    }
+
+    #[TestWith([':local-link', ['b', 'd', 'f']])]
+    #[TestWith(['a:local-link:link', ['b', 'd']])]
+    #[TestWith([':any-link:not(:local-link)', ['c']])]
+    #[TestWith(['a:not(:local-link)', ['a', 'c', 'g']])]
+    #[TestWith([':local-link:visited', []])]
+    #[TestWith([':local-link:heading', []])]
+    #[TestWith([':is(:local-link, :visited)[href^="#"]', ['d', 'f']])]
+    #[TestWith(['p:has(> :local-link)', ['p']])]
+    #[TestWith([':local-link + a', ['c']])]
+    #[TestWith([':local-link > span', ['e']])]
+    #[TestWith([':nth-child(2 of :local-link)', ['d']])]
+    #[TestWith([':nth-last-child(2 of :where(:local-link))', ['b']])]
+    public function testLocalLinksCombineWithOtherSelectors(string $selector, array $expected): void
+    {
+        $document = HTMLDocument::createFromString('<!doctype html><link rel=help href="#fees" id=help>'
+            .'<p id=p><a id=a name=fees></a><a id=b href></a><a id=c href="/guide"></a>'
+            .'<a id=d href="#fees"><span id=e></span></a></p><map><area id=f href="#fees"></map>'
+            .'<svg><a id=g href="#fees"></a></svg><span id=h href="#fees"></span>');
+        self::assertSame($expected, self::ids($document, $selector));
+    }
+
+    public function testLocalLinksRespondToHrefChanges(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/wpt/html/semantics/selectors/pseudo-classes/link.html');
+        self::assertIsString($html);
+        $document = HTMLDocument::createFromString($html, LIBXML_NOERROR);
+        $selector = Selector::parse(':local-link');
+        $area = $document->getElementById('link8');
+        self::assertSame([], iterator_to_array($selector->elements($document)));
+        $area->setAttribute('href', '#fees');
+        self::assertSame([$area], iterator_to_array($selector->elements($document)));
+        $area->removeAttribute('href');
+        self::assertSame([], iterator_to_array($selector->elements($document)));
+    }
+
+    public function testLocalLinksKeepClassSpecificity(): void
+    {
+        self::assertSame([0, 0, 1, 1], Selector::parse('a:local-link')->specificity);
+        self::assertSame([0, 0, 0, 1], Selector::parse('a:where(:local-link)')->specificity);
+        self::assertSame([0, 0, 2, 2], Selector::parse('a:link:not(:local-link)::after')->specificity);
+        $rules = '<style>a:local-link{color:green}a{color:red}a:where(:local-link){color:blue}</style>';
+        $link = '<a href="#fees">Fees</a>';
+        self::assertSame(Pdf::html('<style>a{color:green}</style>'.$link)->output(), Pdf::html($rules.$link)->output());
+    }
+
+    public function testPrintedPageNumbersAndAddressesMatchReference(): void
+    {
+        $input = file_get_contents(__DIR__.'/../proof/fixtures/local-link-print.html');
+        $reference = file_get_contents(__DIR__.'/../proof/fixtures/local-link-ref.html');
+        self::assertIsString($input);
+        self::assertIsString($reference);
+        $pdf = Pdf::html($input);
+        self::assertCount(2, $pdf->papers);
+        self::assertSame(Pdf::html($reference)->output(), $pdf->output());
+    }
+
+    #[TestWith([':local-link()'])]
+    #[TestWith([':local-link(0)'])]
+    #[TestWith([':local-link(1)'])]
+    #[TestWith([':local-links'])]
+    #[TestWith(['::local-link'])]
+    public function testInvalidLocalLinkSelectorsAreRejected(string $selector): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>a'.$selector.'{color:red}</style><a href>Index</a>');
+    }
+
+    #[TestWith([' &#35;f&#9;e&#10;es ', 'Fees'])]
+    #[TestWith(['#%66ees', 'Fees'])]
+    #[TestWith(['#missing', ''])]
+    #[TestWith(['#', ''])]
+    #[TestWith(['', ''])]
+    public function testLocalLinksUseCrossReferenceUrlRules(string $href, string $text): void
+    {
+        $rules = 'a:local-link::after{content:"[" target-text(attr(href)) "]"}';
+        $html = '<a href="'.$href.'">See</a><p><a name=fees>Fees</a></p>';
+        $this->assertPdfPages($rules, $html, ['See['.$text.']Fees']);
+    }
+
     public function testPrintedLinksMatchExplicitStylesAndDestinations(): void
     {
         $input = file_get_contents(__DIR__.'/../proof/fixtures/anchors-print.html');

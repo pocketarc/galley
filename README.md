@@ -83,6 +83,8 @@ With `line-height: 32px`, `vertical-align: calc(25% - 2px)` shifts text up by 6 
 
 To print a link destination after its text, use `a:link::after { content: " (" attr(href) ")" }`. For `<a href="/guide">Guide</a>`, the printed text is `Guide (/guide)`. Every hyperlink matches `:link`, and none matches `:visited`. Galley does not fetch link destinations or add clickable links to the PDF.
 
+Use `a:local-link` to select links with an empty `href` or a fragment such as `#fees`. Fragment-only links still match when the destination is missing. To print addresses for links outside the document, add `a:link:not(:local-link)::after { content: " (" attr(href) ")" }`.
+
 To print a heading's text beside a link, use `a::after { content: " - " target-text(attr(href)) }`. With `<a href="#terms">See</a>` and `<h2 id="terms">Payment terms</h2>`, the rendered link text is `See - Payment terms`. Galley resolves IDs in the current document. Generated text and hidden descendants are excluded.
 
 Use `target-text(attr(href), before)` to copy the `::before` text from the destination. If the rendered heading is `Part 2. Fees`, a link can reuse the `Part 2.` prefix without repeating the counter rules. Use `after` to copy the `::after` text.
@@ -774,7 +776,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 307 visual comparisons include 115 unchanged pairs from the Web Platform Tests (WPT).
+The 308 visual comparisons include 115 unchanged pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

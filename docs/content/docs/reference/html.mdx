@@ -14,6 +14,7 @@ sources:
   - src/Css/RelativeSelector.php
   - src/Css/Selector.php
   - src/Css/SelectorParser.php
+  - src/Css/LocalLink.php
   - src/Css/Stylesheet.php
   - src/Css/Tokenizer.php
   - src/Css/GeneratedText.php
@@ -608,6 +609,26 @@ This prints `Guide (/guide) and Notes` in the paragraph's color without an under
 
 Anchors also accept `target`, `download`, `ping`, `rel`, `hreflang`, `type` and `referrerpolicy`. You can match them with [attribute selectors](#attribute-selectors). Galley sends no requests and adds no clickable links to the PDF.
 
+#### Links within the document
+
+Use [`:local-link`](https://www.w3.org/TR/selectors-5/#the-local-link-pseudo) to select links to the current document. Galley receives HTML without a base URL. An empty `href`, `#` and fragments such as `#fees` match. Paths, queries and absolute URLs fall outside the document. An anchor without `href` matches neither `:link` nor `:local-link`.
+
+```html
+<style>
+  a:local-link::after { content: " / " target-counter(attr(href), page) }
+  a:link:not(:local-link)::after { content: " (" attr(href) ")" }
+  h2 { break-before: page }
+</style>
+<nav><a href="#fees">Fees</a><br><a href="/guide#fees">Guide</a></nav>
+<h2 id="fees">Fees</h2>
+```
+
+The first link reads `Fees / 2`. The second reads `Guide (/guide#fees)`. Both URLs end in the same fragment. Only the first refers to the heading in this document.
+
+Matching depends on the URL alone. A link to a missing destination still matches, but its [page number](#page-numbers-in-cross-references) contributes an empty string. Galley trims surrounding spaces and ASCII control characters and removes tabs and line breaks before matching. [`attr(href)`](#generated-text) still prints the attribute value.
+
+The selector has the specificity of one class. Galley rejects the form with a path level, such as `:local-link(1)`.
+
 #### Named anchors
 
 Use `id` for new destinations. Galley also reads the older [`name` attribute on anchors](https://html.spec.whatwg.org/multipage/obsolete.html#obsolete-but-conforming-features) in existing documents.
@@ -1081,7 +1102,7 @@ You can omit `type` on `<style>`. Galley also accepts an empty value or `text/cs
 
 Selectors can combine a type with classes, IDs and attribute selectors, as in `p.note#total[data-status]`. The type is optional. You can use the name of any [supported element](/reference/html/#elements-and-attributes) as a type selector. Class and ID names start with an ASCII letter or underscore and can also contain digits and hyphens after the first character.
 
-Use [`:link` or `:any-link`](#anchors) to select anchors that have a destination.
+Use [`:link` or `:any-link`](#anchors) to select anchors with `href`. Use [`:local-link`](#links-within-the-document) for links within the document.
 
 You can select content based on document metadata. For example, `html:has(> head > meta[name="author"]) body { color: green }` makes the body text green when the head contains an author entry. The [PDF document properties](/reference/html/#document-metadata) keep the author's name.
 
