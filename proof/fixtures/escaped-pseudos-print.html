@@ -1,0 +1,17 @@
+<!doctype html>
+<link rel="match" href="escaped-pseudos-ref.html">
+<style>
+  @page { size: 220px 110px; margin: 16px }
+  p { color: red }
+  @supports selector(section:h\61 s(> p:f\69 rst-child)) {
+    section:h\61 s(> p:f\69 rst-child) > p { color: navy }
+    p:f\69 rst-child::b\65 fore { content: "1. " }
+    p:n\74 h-child(2 of :\69 s(.item))::b\65 fore { content: "2. " }
+    p:l\61 st-child::\61 fter { content: " / Paid" }
+    p:\77 here(#first, .item) { color: red }
+  }
+</style>
+<section>
+  <p id="first" class="item">Apples</p>
+  <p class="item">Pears</p>
+</section>

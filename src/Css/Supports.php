@@ -131,7 +131,7 @@ final class Supports
             if ($function === 'selector') {
                 // Check every argument for `@supports selector()`. Its query syntax is strict, unlike
                 // forgiving `:is()` and `:where()` lists.
-                (new SelectorParser($input, $strings, strict: true))->parse();
+                Selector::fromTokens($input, $strings, strict: true);
 
                 return true;
             }

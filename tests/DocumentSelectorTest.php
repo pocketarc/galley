@@ -138,6 +138,83 @@ final class DocumentSelectorTest extends TestCase
         self::assertSame(Pdf::html('<p lang=fr style="color:green">X</p><p>Y</p>')->output(), Pdf::html($css.$body)->output());
     }
 
+    #[TestWith(['p:f\69 rst-child::b\65 fore', 'p:first-child::before'])]
+    #[TestWith(['p:\77 here(#id,.item)', 'p:where(#id,.item)'])]
+    #[TestWith(['section:h\61 s(>p) > p:n\74 h-child(2 of :\69 s(.item))', 'section:has(>p) > p:nth-child(2 of :is(.item))'])]
+    #[TestWith(['li::b\65 fore::m\61 rker', 'li::before::marker'])]
+    #[TestWith([':r\6f ot', ':root'])]
+    public function testEscapedPseudoNamesKeepTheirSpecificity(string $escaped, string $plain): void
+    {
+        $expected = Selector::parse($plain);
+        $actual = Selector::parse($escaped);
+        self::assertSame($expected->specificity, $actual->specificity);
+        self::assertSame($expected->pseudoElement, $actual->pseudoElement);
+    }
+
+    public function testEscapedPseudoNamesMatchUpstreamSelectorsAndQueries(): void
+    {
+        $root = __DIR__.'/../proof/wpt/css/';
+        $paths = glob($root.'selectors/selectors-4/lang-0[01][01579].html');
+        self::assertIsArray($paths);
+        $paths[] = $root.'selectors/dir-selector-white-space-001.html';
+        foreach (['001', '002', '003', 'detecting-invalid-in-logical-combinations'] as $id) {
+            $paths[] = $root.'css-conditional/at-supports-selector-'.$id.'.html';
+        }
+        self::assertCount(13, $paths);
+        foreach ($paths as $path) {
+            $html = file_get_contents($path);
+            self::assertIsString($html);
+            $escaped = preg_replace_callback('~<style>(.+?)</style>~s', static fn (array $style) => strtr($style[0], [
+                ':lang(' => ':l\61 ng(', ':dir(' => ':d\69 r(', ':link' => ':l\69 nk', ':before' => ':b\65 fore',
+                ':-webkit' => ':-\77 ebkit', ':is(' => ':\69 s(', ':where(' => ':\77 here(', ':has(' => ':h\61 s(',
+                ':not(' => ':n\6f t(', ':foo' => ':f\6f o',
+            ]), $html);
+            self::assertIsString($escaped);
+            self::assertNotSame($html, $escaped, $path);
+            self::assertSame(Pdf::html($html)->output(), Pdf::html($escaped)->output(), $path);
+        }
+    }
+
+    public function testEscapedPseudoNamesSelectAndLabelTheSameParagraphs(): void
+    {
+        $path = __DIR__.'/../proof/fixtures/escaped-pseudos-';
+        $html = file_get_contents($path.'print.html');
+        $reference = file_get_contents($path.'ref.html');
+        self::assertIsString($html);
+        self::assertIsString($reference);
+        self::assertSame(Pdf::html($reference)->output(), Pdf::html($html)->output());
+        [$lines] = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertSame(['1. Apples', '2. Pears / Paid'], array_column($lines, 'text'));
+        self::assertSame(['000080', '000080'], array_column($lines, 'color'));
+    }
+
+    public function testEscapedGeneratedMarkersKeepTheirParentSelector(): void
+    {
+        $html = '<style>ol::before{display:list-item;content:"A"}ol::before::marker{content:"X. "}</style>'
+            .'<ol><li>Y</li></ol>';
+        $escaped = strtr($html, ['::before' => '::b\65 fore', '::marker' => '::m\61 rker']);
+        self::assertSame(Pdf::html($html)->output(), Pdf::html($escaped)->output());
+    }
+
+    public function testSelectorQueriesRejectUnknownEscapedAlternatives(): void
+    {
+        $selector = 'p:\69 s(:m\69 ssing,.item)';
+        $html = '<style>'.$selector.'{color:green}@supports selector('.$selector.'){p{color:red!important}}</style>'
+            .'<p class=item>X</p>';
+        self::assertSame(Pdf::html('<p style="color:green">X</p>')->output(), Pdf::html($html)->output());
+    }
+
+    #[TestWith(['p:f\69 rst-child:\62 ad'])]
+    #[TestWith(['p:\69 s\28 .bad\29'])]
+    #[TestWith(['p:f\69 rst-child\3a before'])]
+    #[TestWith(['p:\69 s/**/(.item)'])]
+    public function testInvalidPseudoNamesPreserveTheirOriginalSpelling(string $selector): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("Unsupported CSS selector: {$selector}.");
+        Selector::parse($selector);
+    }
+
     public function testEscapedPunctuationAddsNoSpecificity(): void
     {
         self::assertSame([0, 0, 1, 1], Selector::parse('\70 .a\#b\.c\:first-child')->specificity);
