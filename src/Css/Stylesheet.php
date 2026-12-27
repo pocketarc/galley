@@ -176,7 +176,7 @@ final class Stylesheet
         [, , $rules] = $this->pageStyle($name, $index);
         $background = $rules['background-color'][1] ?? null;
 
-        return $background === Color::CURRENT ? $this->pageColor($rules) : $background;
+        return $background === null ? null : Color::resolve($background, $this->pageColor($rules));
     }
 
     public function pageBorderColorsFor(string $name, int $index): array
@@ -565,7 +565,7 @@ final class Stylesheet
                 'text-transform' => $rules[$prefix.'text-transform'][1] ?? $transform,
                 'vertical-align' => $rules[$prefix.'vertical-align'][1] ?? $vertical,
                 'color' => $color,
-                'background-color' => $background === Color::CURRENT ? $color : $background,
+                'background-color' => $background === null ? null : Color::resolve($background, $color),
                 'background-clip' => $rules[$prefix.'background-clip'][1] ?? 'border-box',
                 'box-sizing' => $rules[$prefix.'box-sizing'][1] ?? 'content-box',
                 'z-index' => $rules[$prefix.'z-index'][1] ?? 0,
@@ -1418,7 +1418,8 @@ final class Stylesheet
             $properties['font-family'] = $font->face;
             $properties['font-weight'] = $font->weight;
         }
-        $properties['color'] = Color::resolve($properties['color'] ?? null, $parentColor);
+        $properties['color'] = $element === $this->document->documentElement
+            ? $this->rootColor : Color::resolve($properties['color'] ?? null, $parentColor);
         if (isset($style['outline-style'])) {
             $outline = $this->outline($style, $font, $properties['color'], viewport: $paper);
             if ($outline !== null) {
@@ -1434,8 +1435,8 @@ final class Stylesheet
             $properties['marker'] = new ListMarker($content, Color::resolve($rules['color'][1] ?? null, $properties['color']),
                 $rules === [] ? $font : $font->child($rules, $this->rootFont), $inside);
         }
-        if (($properties['background-color'] ?? null) === Color::CURRENT) {
-            $properties['background-color'] = $properties['color'];
+        if (isset($properties['background-color'])) {
+            $properties['background-color'] = Color::resolve($properties['background-color'], $properties['color']);
         }
         if ($hasBorder) {
             foreach (Declarations::BORDER_COLORS as $name) {

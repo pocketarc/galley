@@ -9,6 +9,22 @@ final class SrgbGamut
     private const float JND = 0.02;
     private const float EPSILON = 0.0001;
 
+    public static function contrastColor(string $hex): string
+    {
+        $linear = array_map(static fn (string $byte): float => self::linear(hexdec($byte) / 255), str_split($hex, 2));
+        [$red, $green, $blue] = $linear;
+        $luminance = 0.2126 * $red + 0.7152 * $green + 0.0722 * $blue;
+        if (($luminance + 0.05) / 0.05 < 4.5) {
+            return 'ffffff';
+        }
+        if (1.05 / ($luminance + 0.05) < 4.5) {
+            return Color::BLACK;
+        }
+
+        // Use Oklab lightness difference as the tie-breaker because both candidates can meet the 4.5:1 threshold.
+        return self::toOklab($linear)[0] > 0.5 ? Color::BLACK : 'ffffff';
+    }
+
     public static function map(array $rgb, callable $clip): ?string
     {
         // When clipping alone suffices, reuse the original channel strings

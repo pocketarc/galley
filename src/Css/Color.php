@@ -7,6 +7,8 @@ namespace PocketArc\Galley\Css;
 final class Color
 {
     private const array HUE_OFFSETS = [0, 240, 120];
+    private const string CONTRAST_CURRENT = 'contrast-color(currentcolor)';
+    private const string DOUBLE_CONTRAST_CURRENT = 'contrast-color(contrast-color(currentcolor))';
 
     // Near a rounding boundary, Galley may need to multiply each group of hue
     // digits by every group of digits in whiteness and blackness.
@@ -110,7 +112,23 @@ final class Color
 
     public static function resolve(?string $color, string $inherited): string
     {
-        return $color === null || $color === self::CURRENT ? $inherited : $color;
+        return match ($color) {
+            null, self::CURRENT => $inherited,
+            self::CONTRAST_CURRENT => SrgbGamut::contrastColor($inherited),
+            self::DOUBLE_CONTRAST_CURRENT => SrgbGamut::contrastColor($inherited) === self::BLACK ? 'ffffff' : self::BLACK,
+            default => $color,
+        };
+    }
+
+    private static function contrast(string $color): ?string
+    {
+        // Resolve `currentColor` after the cascade because nesting depth determines candidate parity.
+        return match ($color) {
+            self::TRANSPARENT => null,
+            self::CURRENT, self::DOUBLE_CONTRAST_CURRENT => self::CONTRAST_CURRENT,
+            self::CONTRAST_CURRENT => self::DOUBLE_CONTRAST_CURRENT,
+            default => SrgbGamut::contrastColor($color),
+        };
     }
 
     public static function parse(string $value): ?string
@@ -124,21 +142,18 @@ final class Color
     {
         $value = strtolower($value);
 
-        return str_starts_with($value, 'light-dark(') ? self::lightDark($value) : self::simplePaint($value);
-    }
+        if (!str_starts_with($value, 'light-dark(') && !str_starts_with($value, 'contrast-color(')) {
+            return self::simplePaint($value);
+        }
 
-    private static function lightDark(string $value): ?string
-    {
+        // Use a stack because nested calls must validate both branches independently.
         $whitespace = " \t\r\n\f";
         $offset = 0;
-        // Nested `light-dark()` calls require delimiter tracking to validate both arguments as supported colors.
-        $light = null;
-        $delimiters = [];
+        $pending = [];
         while (true) {
-            while (substr($value, $offset, strlen('light-dark(')) === 'light-dark(') {
-                $delimiters[] = ',';
-                $offset += strlen('light-dark(');
-                $offset += strspn($value, $whitespace, $offset);
+            while (preg_match('/(light-dark|contrast-color)\([ \t\r\n\f]*/A', $value, $function, 0, $offset)) {
+                $pending[] = $function[1];
+                $offset += strlen($function[0]);
             }
             $start = $offset;
             $offset += strcspn($value, '(),', $offset);
@@ -152,23 +167,27 @@ final class Color
             if ($color === null) {
                 return null;
             }
-            $light ??= $color;
 
-            while ($delimiters !== []) {
+            while ($pending !== []) {
                 $offset += strspn($value, $whitespace, $offset);
-                $expected = array_pop($delimiters);
+                $parent = array_pop($pending);
+                $expected = $parent === 'light-dark' ? ',' : ')';
                 if (($value[$offset] ?? '') !== $expected) {
                     return null;
                 }
                 ++$offset;
-                if ($expected === ',') {
-                    $delimiters[] = ')';
+                if ($parent === 'light-dark') {
+                    $pending[] = $color;
                     $offset += strspn($value, $whitespace, $offset);
                     continue 2;
                 }
+                $color = $parent === 'contrast-color' ? self::contrast($color) : $parent;
+                if ($color === null) {
+                    return null;
+                }
             }
 
-            return $offset === strlen($value) ? $light : null;
+            return $offset === strlen($value) ? $color : null;
         }
     }
 

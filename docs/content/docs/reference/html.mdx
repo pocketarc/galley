@@ -129,6 +129,7 @@ sources:
   - tests/BoxSizingTest.php
   - tests/CharacterWidthTest.php
   - tests/ColorTest.php
+  - tests/ContrastColorTest.php
   - tests/CombinatorTest.php
   - tests/CssTest.php
   - tests/CssStringSpaceTest.php
@@ -4189,7 +4190,7 @@ When a line has no gaps to expand or `text-justify` is `none`, Galley uses `text
 
 ## Color
 
-Text, [text decorations](/reference/html/#text-decorations), backgrounds, borders and [outlines](/reference/html/#page-outlines) accept all 148 opaque [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), [system colors](#system-colors), hexadecimal values, [RGB functions](/reference/html/#rgb-functions), [HSL functions](/reference/html/#hsl-functions), [`hwb()`](/reference/html/#hwb-colors), [`color(srgb …)`](/reference/html/#srgb-coordinates), [`light-dark()`](#print-color-scheme) and the keyword `currentColor`. Color names, function names, hexadecimal digits and keywords are case-insensitive.
+Text, [text decorations](/reference/html/#text-decorations), backgrounds, borders and [outlines](/reference/html/#page-outlines) accept all 148 opaque [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), [system colors](#system-colors), hexadecimal values, [RGB functions](/reference/html/#rgb-functions), [HSL functions](/reference/html/#hsl-functions), [`hwb()`](/reference/html/#hwb-colors), [`color(srgb …)`](/reference/html/#srgb-coordinates), [`light-dark()`](#print-color-scheme), [`contrast-color()`](#contrasting-colors) and the keyword `currentColor`. Color names, function names, hexadecimal digits and keywords are case-insensitive.
 
 For full opacity, omit [alpha](https://www.w3.org/TR/css-color-4/#alpha-syntax) or supply a number of at least `1` or a percentage of at least `100%`. Text must be opaque, including text in margin boxes.
 
@@ -4288,6 +4289,21 @@ The [deprecated system colors](https://www.w3.org/TR/css-color-4/#deprecated-sys
 | `ButtonHighlight`, `ButtonShadow`, `ThreeDFace` | `ButtonFace` |
 | `ActiveBorder`, `InactiveBorder`, `ThreeDDarkShadow`, `ThreeDHighlight`, `ThreeDLightShadow`, `ThreeDShadow`, `WindowFrame` | `ButtonBorder` |
 | `InactiveCaptionText` | `GrayText` |
+
+### Contrasting colors
+
+[`contrast-color()`](https://www.w3.org/TR/css-color-5/#contrast-color) takes one opaque [color](#color) and returns black or white. It chooses a color for the argument you supply. It doesn't read the background behind the text.
+
+```html
+<p style="background: navy; color: contrast-color(navy)">Order 17</p>
+<p style="background: Mark; color: contrast-color(Mark)">Paid</p>
+```
+
+The first line prints in white on navy. The second prints in black on yellow. You can nest `contrast-color()` and [`light-dark()`](#print-color-scheme). Galley rejects transparent and partially transparent arguments.
+
+In `color: contrast-color(currentColor)`, the argument is the parent's text color. On `html`, it starts as black. In a border, background, outline or decoration, `currentColor` uses the element's own text color after the cascade.
+
+CSS leaves the contrast calculation to the renderer. Galley uses the printed sRGB bytes and the [WCAG contrast ratio](https://www.w3.org/TR/WCAG22/#dfn-contrast-ratio). If only one of black and white reaches 4.5 to 1, Galley chooses that color. If both do, it takes the larger difference in Oklab lightness, with white winning a tie.
 
 ### Print color scheme
 

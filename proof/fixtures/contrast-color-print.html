@@ -1,0 +1,13 @@
+<!doctype html>
+<link rel="match" href="contrast-color-ref.html">
+<style>
+  @page { size: 272px 184px; margin: 24px; }
+  body { font: 20px/24px Courier; }
+  p { padding: 8px; }
+  p { background: navy; color: contrast-color(navy); }
+  p + p { background: Mark; color: contrast-color(Mark); }
+  p + p + p { background: contrast-color(currentColor); color: maroon; }
+</style>
+<p>Order 17</p>
+<p>Paid</p>
+<p>Total</p>

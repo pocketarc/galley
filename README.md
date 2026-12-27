@@ -449,6 +449,8 @@ Galley prints only in the light color scheme. It prints `light-dark(navy, white)
 
 Galley prints CSS system colors with a fixed light palette on every machine. `Canvas` is white, `CanvasText` is black, and `LinkText` matches the link blue. The `Mark` background and `MarkText` text match `<mark>`'s yellow background and black text.
 
+Use `color: contrast-color(navy)` for white text on a navy background. CSS leaves the contrast algorithm up to the renderer. Galley returns black or white for the supplied opaque color. Set the background separately. The argument must be opaque.
+
 Galley keeps text and background colors in the PDF for both `print-color-adjust: exact` and `print-color-adjust: economy`. The `economy` hint allows a rendering engine to save ink. Galley does not remove colors or pass CSS print hints to the printer.
 
 Both `rgb()` and `rgba()` accept spaces or commas between channels. With spaces, you can mix numbers and percentages, as in `rgb(0 50% 0 / 1)`. With commas, use three numbers or three percentages. In either syntax, omit the alpha channel or set it to `1` or `100%` for full opacity.
@@ -810,7 +812,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The suite contains 388 visual comparisons, including 179 unchanged pairs from Web Platform Tests (WPT).
+The 389 visual comparisons include 179 unchanged pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
