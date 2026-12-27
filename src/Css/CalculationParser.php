@@ -40,6 +40,19 @@ final class CalculationParser
         return $result;
     }
 
+    public static function integer(string $value, ?Font $mediaFont = null): ?int
+    {
+        $result = $mediaFont === null ? self::parse($value, false) : self::media($value, $mediaFont);
+        if (!$result instanceof LengthScale) {
+            return null;
+        }
+
+        // The final result is rounded to the nearest integer. Halfway values round toward positive infinity.
+        $rounded = $result->stepped('nearest', new LengthScale());
+
+        return $rounded === null ? null : $rounded->sign * $rounded->numerator;
+    }
+
     public static function media(string $value, Font $font): LengthCalculation|LengthScale|Resolution|null
     {
         if (str_contains($value, '%')) {

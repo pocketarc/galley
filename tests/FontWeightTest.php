@@ -283,6 +283,8 @@ final class FontWeightTest extends PaginationTestCase
     #[TestWith(['html {font-weight:calc(1 / 0)}'])]
     #[TestWith(['@media screen {p {font-weight:min(1, 2px)}}'])]
     #[TestWith(['span {font-weight:calc(500+ 1)}'])]
+    #[TestWith(['span {font-weight:calc(500/**/+ 1)}'])]
+    #[TestWith(['@page {@top-center {font-weight:calc(500 +/**/1)}}'])]
     #[TestWith(['p {font:calc(500) calc(600) 16px Courier}'])]
     #[TestWith(['html {font-weight:5/**/00}'])]
     #[TestWith(['@media screen {p {font-weight:0}}'])]

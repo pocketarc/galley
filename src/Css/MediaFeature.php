@@ -104,15 +104,8 @@ final readonly class MediaFeature
 
     private static function integer(string $value, Font $font, string $term): int
     {
-        $result = CalculationParser::media($value, $font);
-        if (!$result instanceof LengthScale) {
-            throw new InvalidArgumentException("Unsupported CSS media query: {$term}.");
-        }
-        // Round only the final value of an integer feature. Halfway values go toward positive infinity.
-        $rounded = $result->stepped('nearest', new LengthScale())
+        return CalculationParser::integer($value, $font)
             ?? throw new InvalidArgumentException("Unsupported CSS media query: {$term}.");
-
-        return $rounded->sign * $rounded->numerator;
     }
 
     private static function compare(string $name, string $value, Paper $paper, Font $font, string $term): int
