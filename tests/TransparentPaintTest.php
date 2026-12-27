@@ -111,8 +111,8 @@ final class TransparentPaintTest extends PaginationTestCase
     #[TestWith(['border:solid color(srgb 1 2 / 0)'])]
     #[TestWith(['background:hwb(45% 0 0 / none)'])]
     #[TestWith(['text-decoration:underline transparent #1230'])]
-    #[TestWith(['text-decoration:line-through rgba(1,2,3,.2)'])]
-    #[TestWith(['text-decoration-color:#aabbcc01'])]
+    #[TestWith(['text-decoration:line-through rgba(1,2,3,.2,4)'])]
+    #[TestWith(['text-decoration-color:#aabbcc0g'])]
     #[TestWith(['text-decoration-color:hsl(0 0 0 / 0 / 0)'])]
     public function testMalformedOrUnsupportedColorsStillFail(string $rule): void
     {

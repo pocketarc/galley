@@ -33,7 +33,15 @@ final class PdfWriter
     private const int MAX_ARRAY_ITEMS = 8191;
     public const int MAX_PAGES = self::MAX_ARRAY_ITEMS;
 
+    private bool $usesWave = false;
+    private array $opacities = [];
+
     public static function write(iterable $pages, Flow $flow): array
+    {
+        return (new self())->document($pages, $flow);
+    }
+
+    private function document(iterable $pages, Flow $flow): array
     {
         $font = $flow->font;
         $defaultLanguage = $flow->language ?? '';
@@ -70,7 +78,6 @@ final class PdfWriter
         // with a case mapping that restores the original text on extraction.
         $fontIds = [$font->value => 1];
         $mapped = [];
-        $usesWave = false;
         $deferred = [];
         foreach ($pages as [$paper, $page, $pageName]) {
             $pageIndex = count($kids);
@@ -149,7 +156,7 @@ final class PdfWriter
                 $mcid = count($parents);
                 $parents[] = "{$id} 0 R";
                 $parts[$id]['fragments'][] = "<< /Type /MCR /Pg {$pageId} 0 R /MCID {$mcid} >>";
-                [$behind, $strikes] = self::drawDecorations($lines, $paper, $usesWave);
+                [$behind, $strikes] = $this->drawDecorations($lines, $paper);
                 $stream .= $behind."/{$role} << /MCID {$mcid} >> BDC\n";
                 // PDF clipping paths must be set outside a text object. A single tagged paragraph can have different clips on successive lines.
                 $text = '';
@@ -214,7 +221,7 @@ final class PdfWriter
                 $margins ??= new MarginLayout($flow->language, $strings);
                 $below = '';
                 foreach ($margins->layers($paper, $boxes, $number, count($papers), $counters) as [$level, $items]) {
-                    $layer = self::drawMarginBox($items, $paper, $fontIds, $mapped, $usesWave);
+                    $layer = $this->drawMarginBox($items, $paper, $fontIds, $mapped);
                     if ($level < 0) {
                         $below .= $layer;
                     } else {
@@ -234,12 +241,13 @@ final class PdfWriter
 
         $fonts = self::fontResources($objects, $fontIds, $mapped);
         $forms = '';
-        if ($usesWave) {
+        if ($this->usesWave) {
             $objects[] = self::waveForm();
             $forms = ' /XObject << /Wave '.count($objects).' 0 R >>';
         }
+        $states = $this->opacities === [] ? '' : ' /ExtGState << '.implode(' ', $this->opacities).' >>';
         $objects[2] = '<< /Type /Pages /Count '.count($kids).' /Kids ['.implode(' ', $kids).']'
-            ." /MediaBox {$mediaBox} /Resources << /Font << {$fonts} >>{$forms} >> >>";
+            ." /MediaBox {$mediaBox} /Resources << /Font << {$fonts} >>{$forms}{$states} >> >>";
         $objects[5] = '<< /Type /StructElem /S /Document /P 4 0 R /K ['.self::documentKids($objects, $parts).'] >>';
         $objects[6] = self::numberTree($objects, $parentTree);
         $ranges = $labels->ranges();
@@ -251,9 +259,8 @@ final class PdfWriter
         return [self::serialize($objects, $infoId), $papers];
     }
 
-    private static function drawMarginBox(
-        array $items, Paper $paper, array &$fontIds, array &$mapped, bool &$usesWave,
-    ): string {
+    private function drawMarginBox(array $items, Paper $paper, array &$fontIds, array &$mapped): string
+    {
         $stream = '';
         foreach ($items as $item) {
             if ($item instanceof Rectangle || $item instanceof BorderSide) {
@@ -261,7 +268,7 @@ final class PdfWriter
             } elseif ($item instanceof Outline) {
                 $stream .= self::drawOutline($paper, $item);
             } else {
-                [$behind, $strikes] = self::drawDecorations([$item], $paper, $usesWave);
+                [$behind, $strikes] = $this->drawDecorations([$item], $paper);
                 $stream .= $behind."/Artifact << /Type /Pagination >> BDC\nBT\n"
                     .self::drawLine($item, $paper, $fontIds, $mapped)."ET\nEMC\n".$strikes;
             }
@@ -541,34 +548,46 @@ final class PdfWriter
         return $stream."Q\nEMC\n";
     }
 
-    private static function waveForm(): string
+    private static function wavePath(int|float $width): string
     {
-        $width = self::WAVE_WIDTH;
         $path = "1 w -3 .5 m -2 .5 -1 2.5 0 2.5 c\n";
         // Adjacent copies of the wave meet smoothly when the tangents at both ends are horizontal.
         for ($x = 0; $x < $width; $x += 6) {
             $path .= sprintf("%d 2.5 %d .5 %d .5 c %d .5 %d 2.5 %d 2.5 c\n",
                 $x + 1, $x + 2, $x + 3, $x + 4, $x + 5, $x + 6);
         }
-        $path .= sprintf("%d 2.5 %d .5 %d .5 c S\n", $width + 1, $width + 2, $width + 3);
+        return $path.sprintf("%d 2.5 %d .5 %d .5 c S\n", $x + 1, $x + 2, $x + 3);
+    }
+
+    private static function waveForm(): string
+    {
+        $width = self::WAVE_WIDTH;
+        $path = self::wavePath($width);
 
         // Without a slight overlap at every sixteenth peak, antialiasing can leave a gap between copies of the wave.
         return "<< /Type /XObject /Subtype /Form /BBox [-.25 0 {$width}.25 3] /Resources << >> /Length "
             .strlen($path)." >>\nstream\n{$path}endstream";
     }
 
-    private static function drawWave(Rectangle $bounds, Paper $paper): string
+    private function drawWave(Rectangle $bounds, Paper $paper, bool $partial): string
     {
         $stroke = $bounds->heightPx / 3;
         $unit = $stroke * self::POINTS_PER_PX;
         $bottom = $paper->heightPx - $bounds->topPx - $bounds->heightPx;
         $stream = sprintf(
-            "/Artifact BMC\nq\n%.6F %.6F %.6F %.6F re W n\n%s%.6F 0 0 %.6F %.6F %.6F cm\n/Wave Do\n",
+            "/Artifact BMC\nq\n%.6F %.6F %.6F %.6F re W n\n%s%.6F 0 0 %.6F %.6F %.6F cm\n",
             $bounds->leftPx * self::POINTS_PER_PX, $bottom * self::POINTS_PER_PX,
             $bounds->widthPx * self::POINTS_PER_PX, $bounds->heightPx * self::POINTS_PER_PX,
             self::colorOperator($bounds->color, stroke: true), $unit, $unit,
             $bounds->leftPx * self::POINTS_PER_PX, $bottom * self::POINTS_PER_PX,
         );
+        // Use a single stroke for long translucent waves. Adjacent tiles overlap slightly to hide gaps, and
+        // separate strokes would darken every sixteenth peak.
+        if ($partial && $bounds->widthPx > self::WAVE_WIDTH * $stroke) {
+            return $stream.self::wavePath($bounds->widthPx / $stroke)."Q\nEMC\n";
+        }
+        $this->usesWave = true;
+        $stream .= "/Wave Do\n";
         $width = self::WAVE_WIDTH;
         for ($x = $width; $x * $stroke < $bounds->widthPx; $x += $width) {
             $stream .= "1 0 0 1 {$width} 0 cm\n/Wave Do\n";
@@ -593,7 +612,7 @@ final class PdfWriter
         ).$stream."Q\n";
     }
 
-    private static function drawDecorations(array $lines, Paper $paper, bool &$usesWave): array
+    private function drawDecorations(array $lines, Paper $paper): array
     {
         // CSS Text Decoration Level 3 §5.1 places underlines and overlines
         // behind glyphs and strikethroughs in front.
@@ -601,44 +620,55 @@ final class PdfWriter
         foreach ($lines as $line) {
             $decorations = $line->decorations();
             foreach ($decorations['background'] ?? [] as $rectangle) {
-                $backgrounds .= self::drawDecoration($rectangle, $paper, $usesWave, $line->clip);
+                $backgrounds .= $this->drawDecoration($rectangle, $paper, $line->clip);
             }
             foreach ($decorations['underline'] ?? [] as $rectangle) {
-                $underlines .= self::drawDecoration($rectangle, $paper, $usesWave, $line->clip);
+                $underlines .= $this->drawDecoration($rectangle, $paper, $line->clip);
             }
             foreach ($decorations['overline'] ?? [] as $rectangle) {
-                $overlines .= self::drawDecoration($rectangle, $paper, $usesWave, $line->clip);
+                $overlines .= $this->drawDecoration($rectangle, $paper, $line->clip);
             }
             foreach ($decorations['line-through'] ?? [] as $rectangle) {
-                $strikes .= self::drawDecoration($rectangle, $paper, $usesWave, $line->clip);
+                $strikes .= $this->drawDecoration($rectangle, $paper, $line->clip);
             }
         }
 
         return [$backgrounds.$underlines.$overlines, $strikes];
     }
 
-    private static function drawDecoration(
-        Rectangle|PatternedLine $line,
-        Paper $paper,
-        bool &$usesWave,
-        ?Clip $clip,
-    ): string {
-        if ($line instanceof Rectangle) {
-            $area = $clip === null ? $line : $line->clipped($clip);
-
-            return $area === null ? '' : self::drawShape($area, $paper);
+    private function drawDecoration(Rectangle|PatternedLine $line, Paper $paper, ?Clip $clip): string
+    {
+        $bounds = $line instanceof Rectangle ? $line : $line->bounds;
+        if ($line instanceof Rectangle && $clip !== null) {
+            $bounds = $bounds->clipped($clip);
+            if ($bounds === null) {
+                return '';
+            }
         }
 
-        return self::clipped(self::drawPattern($line, $paper, $usesWave), $clip, $paper);
+        $alpha = null;
+        if (preg_match('/\A([0-9a-f]{6})([0-9a-f]{2})\z/', $bounds->color, $rgba)) {
+            $alpha = $rgba[2];
+            $bounds = new Rectangle($rgba[1], $bounds->leftPx, $bounds->topPx, $bounds->widthPx, $bounds->heightPx);
+        }
+        $stream = $line instanceof Rectangle ? self::drawShape($bounds, $paper)
+            : self::clipped($this->drawPattern($line->style, $bounds, $paper, $alpha !== null), $clip, $paper);
+        if ($alpha === null) {
+            return $stream;
+        }
+
+        // Galley draws solid decorations with PDF fills and patterned decorations with PDF strokes. Restore
+        // the graphics state afterward to keep both alpha settings local to the decoration.
+        $opacity = hexdec($alpha) / 255;
+        $this->opacities[$alpha] ??= sprintf('/A%s << /CA %.6F /ca %.6F >>', $alpha, $opacity, $opacity);
+
+        return "q\n/A{$alpha} gs\n".$stream."Q\n";
     }
 
-    private static function drawPattern(PatternedLine $line, Paper $paper, bool &$usesWave): string
+    private function drawPattern(string $style, Rectangle $bounds, Paper $paper, bool $partial): string
     {
-        $bounds = $line->bounds;
-        if ($line->style === 'wavy') {
-            $usesWave = true;
-
-            return self::drawWave($bounds, $paper);
+        if ($style === 'wavy') {
+            return $this->drawWave($bounds, $paper, $partial);
         }
 
         $x = $bounds->leftPx;
@@ -646,7 +676,7 @@ final class PdfWriter
         $thickness = $bounds->heightPx;
         $y = $paper->heightPx - $bounds->topPx - $thickness / 2;
         $scale = self::POINTS_PER_PX;
-        if ($line->style === 'dotted') {
+        if ($style === 'dotted') {
             $thickness = min($thickness, $bounds->widthPx);
             $step = 2 * $thickness;
             $span = floor(round(($bounds->widthPx - $thickness) / $step, 9)) * $step;
