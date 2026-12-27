@@ -2,8 +2,11 @@
 <link rel="match" href="length-signs-ref.html">
 <style>
   @page { size: 240px 130px; margin: 20px }
-  html { font: 20px/calc(1 + sign(1em) / 2) Courier }
-  p { color: navy; text-indent: calc(24px + 12px * sign(1ch - 2ch)) }
+  html { font: calc(20px * sign(1turn - 350deg))/calc(sign(1s - 999ms) + sign(1em) / 2) Courier }
+  @media (color: calc(7 + sign(1kHz - 999Hz))) and (monochrome: sign(1x - 96dpi)) {
+    p { color: navy }
+  }
+  p { text-indent: calc(24px + 12px * sign(1ch - 2ch)) }
   p + p { text-indent: calc(24px + 12px * sign(1in - 96px)) }
   p + p + p { text-indent: calc(24px + 12px * sign(1pt - 1px)) }
 </style>

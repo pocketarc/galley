@@ -21,7 +21,6 @@ final class CalculationParser
         private readonly string $value,
         private readonly bool $viewport,
         private readonly ?Font $mediaFont = null,
-        private readonly bool $angles = false,
     ) {}
 
     public static function parse(string $value, bool $viewport): LengthCalculation|LengthScale|null
@@ -43,10 +42,11 @@ final class CalculationParser
 
     public static function angle(string $value): ?LengthScale
     {
-        $parser = new self($value, false, angles: true);
+        $parser = new self($value, false);
         $result = $parser->group(1);
 
-        return $parser->offset === strlen($value) && $result instanceof CalculatedDimension ? $result->value : null;
+        return $parser->offset === strlen($value) && $result instanceof CalculatedDimension
+            && in_array($result->unit, ['deg', 'rad'], true) ? $result->value : null;
     }
 
     public static function integer(string $value, ?Font $mediaFont = null): ?int
@@ -70,7 +70,11 @@ final class CalculationParser
         $parser = new self($value, false, $font);
         $result = $parser->group(1);
 
-        return $parser->offset === strlen($value) ? $result : null;
+        if ($parser->offset !== strlen($value) || ($result instanceof CalculatedDimension && $result->unit !== 'dpi')) {
+            return null;
+        }
+
+        return $result;
     }
 
     public static function mediaLength(string $value, Font $font): ?LengthScale
@@ -229,7 +233,7 @@ final class CalculationParser
                 return null;
             }
             if (!$product instanceof LengthCalculation) {
-                // CSS forbids adding a number to an angle or resolution, even when the number is zero.
+                // CSS rejects adding a unitless number to a dimension, including zero.
                 $nextUnit = $product instanceof CalculatedDimension ? $product->unit : null;
                 if ($terms !== [] || ($number !== null && $unit !== $nextUnit)) {
                     return null;
@@ -324,11 +328,7 @@ final class CalculationParser
         if ($unit !== null) {
             $term = Length::product($scale, $unit, $this->viewport);
             if ($term === null) {
-                if ($this->angles) {
-                    return CalculatedDimension::angle($scale, $unit);
-                }
-
-                return $this->mediaFont === null ? null : CalculatedDimension::resolution($scale, $unit);
+                return CalculatedDimension::from($scale, $unit);
             }
             $basis = $term->calculationUnit();
             if ($this->signUnit === null) {

@@ -328,7 +328,7 @@ With `width: calc((min(100%, 240px) - 20px) / 2)`, the paragraph is 90 pixels wi
 
 For `text-indent: abs(10% - 20px)`, a 100-pixel column produces a 10-pixel indent, 200 pixels produces none, and 400 pixels produces a 20-pixel indent.
 
-In layout calculations, `sign()` returns -1, 0, or 1 for a number, a combination of absolute lengths, or lengths that use the same relative unit. For example, `sign(1in - 96px)` gives 0, and `sign(1ch - 2ch)` gives -1. Media queries also accept resolutions and can compare font units with pixels.
+`sign()` returns -1, 0, or 1 for numbers, lengths, angles, times, frequencies, and resolutions. For example, `sign(1s - 1000ms)` returns 0, and `sign(1ch - 2ch)` returns -1. Layout calculations can mix absolute lengths or use one relative unit at a time. Media queries can compare font units with pixels.
 
 With Courier set to 20px, `width: round(down, 100%, 1ch)` fits as many whole characters as the column can hold. Each character is 12 pixels wide. A 130-pixel column leaves the paragraph 120 pixels wide. `mod(-18px, 5px)` gives 2 pixels, and `rem(-18px, 5px)` gives -3 pixels.
 

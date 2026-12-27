@@ -90,13 +90,66 @@ final class AbsoluteValueTest extends TestCase
     #[TestWith(['round(2em, 1px)'])]
     #[TestWith(['1em + 0%'])]
     #[TestWith(['0%'])]
-    #[TestWith(['1dpi'])]
+    #[TestWith(['1s + 0'])]
+    #[TestWith(['0 + 1rad'])]
+    #[TestWith(['1s - 1hz'])]
+    #[TestWith(['1dpi + 1deg'])]
+    #[TestWith(['1rad + 1grad'])]
+    #[TestWith(['1khz + 1px'])]
+    #[TestWith(['1ms + 1%'])]
+    #[TestWith(['min(1dpi, 1hz)'])]
+    #[TestWith(['max(0deg, 0s)'])]
+    #[TestWith(['clamp(0, 1ms, 1s)'])]
+    #[TestWith(['rem(1s, 1hz)'])]
+    #[TestWith(['round(1s)'])]
+    #[TestWith(['1hz * 1s'])]
+    #[TestWith(['1deg / sign(1s - 1000ms)'])]
+    #[TestWith(['1k'])]
+    #[TestWith(['1sec'])]
     #[TestWith(['1px + 1'])]
     #[TestWith(['1ch * 2ch'])]
     #[TestWith(['1em / sign(1in - 96px)'])]
-    public function testLengthSignsRejectUnknownOrMixedBases(string $argument): void
+    public function testSignsRejectIncompatibleUnits(string $argument): void
     {
         self::assertNull(CalculationParser::parse('sign('.$argument.')', true));
+    }
+
+    #[TestWith(['1s - 1e3ms', 0])]
+    #[TestWith(['1ms / 3 + 2ms / 3 - .001s', 0])]
+    #[TestWith(['.999999999999999999s - 1s', -1])]
+    #[TestWith(['abs(-1ms) - .001s', 0])]
+    #[TestWith(['min(1s, -1ms)', -1])]
+    #[TestWith(['max(-.005s, 0ms)', 0])]
+    #[TestWith(['clamp(none, -1s, 0ms)', -1])]
+    #[TestWith(['round(1500ms, 1s) - 2s', 0])]
+    #[TestWith(['1khz - 1e3hz', 0])]
+    #[TestWith(['mod(-1hz, .003khz) - 1hz', 1])]
+    #[TestWith(['rem(-1hz, .003khz)', -1])]
+    #[TestWith(['.25turn - 100grad + 1e-18deg', 1])]
+    #[TestWith(['abs(-.1rad) - 1rad / 10', 0])]
+    #[TestWith(['-.5rad * sign(-1deg)', 1])]
+    #[TestWith(['50dpcm - 127dpi', 0])]
+    #[TestWith(['1x - .5dppx - 48dpi', 0])]
+    #[TestWith(['abs(-2x) * sign(-1khz) + 1dpi', -1])]
+    #[TestWith(['sign(1s - 2ms * sign(1turn)) * -1px', -1])]
+    public function testDimensionSignsMatchInLayoutAndMediaQueries(string $argument, int $expected): void
+    {
+        $value = 'sign('.$argument.')';
+        $sign = new LengthScale(abs($expected), 1, $expected < 0 ? -1 : 1);
+        self::assertEquals($sign, CalculationParser::parse($value, false));
+        self::assertEquals($sign, CalculationParser::media($value, Font::Courier));
+    }
+
+    public function testUpstreamZeroSignsEvaluateToZero(): void
+    {
+        $html = file_get_contents(self::WPT.'computed.html');
+        self::assertIsString($html);
+        preg_match_all("/^test_zero\\('([^']+)'/m", $html, $cases);
+        self::assertCount(44, $cases[1]);
+        // The WPT checks numeric zero and separately uses division by zero to check its sign, which Galley rejects.
+        foreach ($cases[1] as $value) {
+            self::assertEquals(new LengthScale(0), CalculationParser::parse('calc('.strtolower($value).')', true), $value);
+        }
     }
 
     public function testNestedSignsKeepTheirUnitsSeparate(): void
@@ -145,11 +198,15 @@ final class AbsoluteValueTest extends TestCase
         $root = ComputedFont::root([], Font::Courier);
         $font = $root->child(['font-size' => [[], Length::parse('20px')]], $root);
         $paper = new Paper(400, 200, 0);
-        $numbers = $lengths = $fractional = $unsupported = 0;
+        $numbers = $lengths = $dimensions = $fractional = $unsupported = 0;
         foreach ($cases as [, $value, $expected]) {
             try {
                 $result = CalculationParser::parse(strtolower($value), true);
-                if ($result === null) {
+                if (preg_match('/^abs\(-?1(?:s|ms|deg|grad|rad|turn)\)$/', $value)) {
+                    self::assertNull($result, $value);
+                    self::assertEquals(new LengthScale(0), CalculationParser::parse('sign('.$value.' - '.$expected.')', false), $value);
+                    ++$dimensions;
+                } elseif ($result === null) {
                     ++$unsupported;
                 } elseif ($result instanceof LengthScale) {
                     $number = (new LengthScale())->by(ltrim($expected, '-'), $expected[0] === '-', false);
@@ -170,7 +227,7 @@ final class AbsoluteValueTest extends TestCase
                 ++$fractional;
             }
         }
-        self::assertSame([50, 26, 10, 57], [$numbers, $lengths, $fractional, $unsupported]);
+        self::assertSame([62, 26, 12, 10, 33], [$numbers, $lengths, $dimensions, $fractional, $unsupported]);
     }
 
     public function testInvalidAbsoluteValuesAndSigns(): void

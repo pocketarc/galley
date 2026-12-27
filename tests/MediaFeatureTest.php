@@ -145,6 +145,9 @@ final class MediaFeatureTest extends TestCase
     #[TestWith(['(resolution > round(up, 2x, 3dpi))', true])]
     #[TestWith(['(resolution > calc(1000000dpi))', true])]
     #[TestWith(['(resolution > abs(-1dpcm))', true])]
+    #[TestWith(['(resolution > calc(96dpi * sign(1kHz - 1Hz)))', true])]
+    #[TestWith(['(color: calc(7 + sign(1rad)))', true])]
+    #[TestWith(['(grid: sign(1s - 999ms))', false])]
     #[TestWith(['(color: calc(8 + sign(16px - 1rem)))', true])]
     #[TestWith(['(grid: sign(1px / 3 - .3333333333333333px))', false])]
     public function testCalculatedPrintCapabilities(string $query, bool $matches): void
@@ -195,6 +198,13 @@ final class MediaFeatureTest extends TestCase
     #[TestWith(['aspect-ratio: calc(1x)'])]
     #[TestWith(['height: calc(1dpcm)'])]
     #[TestWith(['resolution: sign(1x)'])]
+    #[TestWith(['resolution: calc(1s)'])]
+    #[TestWith(['resolution: abs(-1hz)'])]
+    #[TestWith(['resolution: calc(0deg)'])]
+    #[TestWith(['resolution: min(1rad, 2rad)'])]
+    #[TestWith(['color: calc(8s)'])]
+    #[TestWith(['aspect-ratio: calc(1deg)'])]
+    #[TestWith(['width: calc(1khz)'])]
     #[TestWith(['resolution: calc(1x + 1px)'])]
     #[TestWith(['resolution: calc(1 + 1x)'])]
     #[TestWith(['resolution: calc(1x + 1)'])]
@@ -216,9 +226,13 @@ final class MediaFeatureTest extends TestCase
     }
 
     #[TestWith(['width: calc(1dpi)'])]
-    #[TestWith(['width: calc(1px * sign(1x))'])]
+    #[TestWith(['width: calc(1px * max(1x, 1dpi))'])]
+    #[TestWith(['height: abs(-1s)'])]
+    #[TestWith(['font-style: oblique calc(1dpi)'])]
+    #[TestWith(['font-style: oblique calc(1s)'])]
+    #[TestWith(['font-weight: calc(700hz)'])]
     #[TestWith(['line-height: sign(17px - 1em)'])]
-    public function testMediaCalculationsStayOutOfLayout(string $declaration): void
+    public function testLayoutRejectsUnitsThatRemainAfterCalculation(string $declaration): void
     {
         $this->expectException(InvalidArgumentException::class);
         Pdf::html('<p style="'.$declaration.'">X</p>');
@@ -232,10 +246,13 @@ final class MediaFeatureTest extends TestCase
         MediaMatch::evaluate("(resolution > calc({$terms} + sign(1px) * 1dpi + 1dpi))", new Paper());
     }
 
-    public function testCalculatedSignsKeepTheSizeRestriction(): void
+    #[TestWith(['(width: calc(5in * sign(1001ms - 1s)))'])]
+    #[TestWith(['(aspect-ratio: calc(4 + sign(.25turn)) / 3)'])]
+    #[TestWith(['(aspect-ratio: calc(sign(17px - 1em) * 5) / 3) and (width = calc(sign(1x) * 5in))'])]
+    public function testCalculatedSignsKeepTheSizeRestriction(string $query): void
     {
         $paper = new Paper(480, 288, 48);
-        $query = '(aspect-ratio: calc(sign(17px - 1em) * 5) / 3) and (width = calc(sign(1x) * 5in))';
+        self::assertSame(MediaMatch::BySize, MediaMatch::evaluate($query, $paper));
         $input = '<style media="'.$query.'">@page {size: 4in; margin: 1px}</style>X';
         self::assertEquals(new Paper(480, 288, 1), Pdf::html($input, $paper)->paper);
     }

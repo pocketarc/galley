@@ -8,33 +8,21 @@ final readonly class CalculatedDimension
 {
     public function __construct(public LengthScale $value, public string $unit) {}
 
-    public static function angle(LengthScale $amount, string $unit): ?self
+    public static function from(LengthScale $amount, string $unit): ?self
     {
         // Keep radians separate to avoid rounding values near zero.
-        if ($unit === 'rad') {
-            return new self($amount, 'rad');
-        }
-        $degrees = match ($unit) {
-            'deg' => $amount,
-            'grad' => $amount->multiply(9, 10),
-            'turn' => $amount->multiply(360, 1),
-            default => null,
+        [$value, $base] = match ($unit) {
+            'deg', 'rad', 's', 'hz', 'dpi' => [$amount, $unit],
+            'grad' => [$amount->multiply(9, 10), 'deg'],
+            'turn' => [$amount->multiply(360, 1), 'deg'],
+            'ms' => [$amount->multiply(1, 1000), 's'],
+            'khz' => [$amount->multiply(1000, 1), 'hz'],
+            'dpcm' => [$amount->multiply(127, 50), 'dpi'],
+            'dppx', 'x' => [$amount->multiply(96, 1), 'dpi'],
+            default => [null, $unit],
         };
 
-        return $degrees === null ? null : new self($degrees, 'deg');
-    }
-
-    public static function resolution(LengthScale $amount, string $unit): ?self
-    {
-        // Convert all resolutions to dots per inch. Mixed units then cancel exactly. One inch is 2.54 centimeters or 96 CSS pixels.
-        $dpi = match ($unit) {
-            'dpi' => $amount,
-            'dpcm' => $amount->multiply(127, 50),
-            'dppx', 'x' => $amount->multiply(96, 1),
-            default => null,
-        };
-
-        return $dpi === null ? null : new self($dpi, 'dpi');
+        return $value === null ? null : new self($value, $base);
     }
 
     public static function combine(string $operator, array $arguments): ?self
