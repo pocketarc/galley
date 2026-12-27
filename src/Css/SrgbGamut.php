@@ -132,6 +132,86 @@ final class SrgbGamut
         return self::mapLinear($linear, self::bytes(...), $oklab ? $values : null);
     }
 
+    public static function mixCoordinates(string $space, array $rgb): array
+    {
+        if ($space === 'srgb') {
+            return $rgb;
+        }
+        $linear = array_map(static fn (float $byte) => self::linear($byte / 255), $rgb);
+        if ($space === 'srgb-linear') {
+            return $linear;
+        }
+        $ok = str_starts_with($space, 'ok');
+        $lab = $ok ? self::toOklab($linear) : self::toLab($linear);
+        if (str_ends_with($space, 'lab')) {
+            return $lab;
+        }
+        [$lightness, $a, $b] = $lab;
+        $chroma = hypot($a, $b);
+        if ($chroma <= ($ok ? 0.000004 : 0.0015)) {
+            return [$lightness, 0, null];
+        }
+
+        return [$lightness, $chroma, fmod(rad2deg(atan2($b, $a)) + 360, 360)];
+    }
+
+    public static function mixChannels(string $space, array $coordinates): array
+    {
+        if ($space === 'srgb') {
+            return $coordinates;
+        }
+        if (str_ends_with($space, 'lch')) {
+            $coordinates = self::polarToLab($coordinates[0], $coordinates[1], $coordinates[2] ?? 0);
+        }
+        $linear = match ($space) {
+            'srgb-linear' => $coordinates,
+            'oklab', 'oklch' => self::fromOklab($coordinates),
+            'lab', 'lch' => self::fromLab($coordinates),
+            default => throw new LogicException($space),
+        };
+
+        // Preserve out-of-gamut channels in nested mixes until final paint.
+        return array_map(static fn (float $channel) => 255 * self::encoded($channel), $linear);
+    }
+
+    public static function mixPaint(array $rgb): string
+    {
+        $encoded = array_map(static fn (float $byte) => $byte / 255, $rgb);
+
+        return self::map($encoded, static fn () => self::bytes(self::clip($encoded))) ?? throw new LogicException();
+    }
+
+    private static function toLab(array $linear): array
+    {
+        [$r, $g, $b] = $linear;
+        $x = 506752 / 1228815 * $r + 87881 / 245763 * $g + 12673 / 70218 * $b;
+        $y = 87098 / 409605 * $r + 175762 / 245763 * $g + 12673 / 175545 * $b;
+        $z = 7918 / 409605 * $r + 87881 / 737289 * $g + 1001167 / 1053270 * $b;
+
+        // Adapt sRGB's D65 white point to D50 before converting XYZ to Lab.
+        $d50 = [
+            (1.0479297925449969 * $x + 0.022946870601609652 * $y - 0.05019226628920524 * $z) * (0.3585 / 0.3457),
+            0.02962780877005599 * $x + 0.9904344267538799 * $y - 0.017073799063418826 * $z,
+            (-0.009243040646204504 * $x + 0.015055191490298152 * $y + 0.7518742814281371 * $z) * (0.3585 / 0.2958),
+        ];
+        [$fx, $fy, $fz] = array_map(static fn (float $v) =>
+            $v > 216 / 24389 ? self::cubeRoot($v) : (24389 / 27 * $v + 16) / 116, $d50);
+
+        return [116 * $fy - 16, 500 * ($fx - $fy), 200 * ($fy - $fz)];
+    }
+
+    public static function polarToLab(float $lightness, float $chroma, float $hue): array
+    {
+        // Quarter-turn hues must use exact axis coordinates.
+        return match ($hue) {
+            0.0, 360.0 => [$lightness, $chroma, 0],
+            90.0 => [$lightness, 0, $chroma],
+            180.0 => [$lightness, -$chroma, 0],
+            270.0 => [$lightness, 0, -$chroma],
+            default => [$lightness, $chroma * cos(deg2rad($hue)), $chroma * sin(deg2rad($hue))],
+        };
+    }
+
     private static function fromLab(array $lab): array
     {
         [$lightness, $a, $b] = $lab;
@@ -266,7 +346,11 @@ final class SrgbGamut
 
     private static function encoded(float $channel): float
     {
-        return $channel <= 0.0031308 ? $channel * 12.92 : 1.055 * $channel ** (1 / 2.4) - 0.055;
+        if (abs($channel) <= 0.0031308) {
+            return $channel * 12.92;
+        }
+
+        return ($channel < 0 ? -1 : 1) * (1.055 * abs($channel) ** (1 / 2.4) - 0.055);
     }
 
     private static function cubeRoot(float $number): float

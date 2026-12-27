@@ -467,6 +467,8 @@ Galley prints CSS system colors with a fixed light palette on every machine. `Ca
 
 Use `background: color-mix(in srgb, currentColor 25%, white)` to create a pale background. With navy text, this produces `#bfbfdf`. If no percentages are given, each color contributes an equal share. Galley rejects mixes that print with partial opacity.
 
+Mixing the same colors in different spaces produces different results. With equal shares of black and white, `color-mix(black, white)` uses Oklab and produces `#636363`. With `in srgb`, it produces `#808080`. With `in srgb-linear`, it produces `#bcbcbc`. You can also mix colors in Lab, LCH, and OKLCH.
+
 Use `color: contrast-color(navy)` for white text on a navy background. CSS leaves the contrast algorithm up to the renderer. Galley returns black or white for the supplied opaque color. Set the background separately. The argument must be opaque.
 
 Galley keeps text and background colors in the PDF for both `print-color-adjust: exact` and `print-color-adjust: economy`. The `economy` hint allows a rendering engine to save ink. Galley does not remove colors or pass CSS print hints to the printer.
@@ -852,12 +854,12 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 499 visual comparisons include 285 unchanged test-reference pairs from Web Platform Tests (WPT).
+The 501 visual comparisons include 287 unchanged test-reference pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
 | [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) | 45 |
-| CSS Color | 176 |
+| CSS Color | 178 |
 | CSS Conditional Rules | 37 |
 | CSS Values and Units | 1 |
 | CSS Text | 1 |
@@ -895,7 +897,7 @@ PHPUnit also checks 18 examples of valid and invalid media query syntax. In 12 o
 
 PHPUnit checks 123 more examples from the WPT media query suite. They cover color, resolution, page overflow, display updates and input devices. Galley accepts negative resolution limits as valid under [Media Queries Level 4](https://www.w3.org/TR/mediaqueries-4/#mq-range-context). In the WPT version in this repository, those limits are invalid.
 
-The 176 [CSS Color tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) contain cases for `rebeccapurple`, the four hex formats, RGB, HSL, HWB, Lab, Oklab, LCH, OKLCH, `light-dark()`, `currentColor`, system colors and all ten predefined `color()` names. Most references use six-digit hex values. Three HSL cases outside the sRGB gamut use `color(srgb …)` references, and five HWB cases use hex or RGB references. The two `light-dark()` tests use a 100-pixel green square as their reference, while the two `currentColor` tests use a separate 192-pixel green square as their reference. In each of the 23 alias cases, a deprecated system color is compared with its replacement. The three `color-mix()` pairs cover `currentColor` in inherited backgrounds, inherited text, and nested mixes.
+The 178 [CSS Color tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) contain cases for `rebeccapurple`, the four hex formats, RGB, HSL, HWB, Lab, Oklab, LCH, OKLCH, `light-dark()`, `currentColor`, system colors and all ten predefined `color()` names. Most references use six-digit hex values. Three HSL cases outside the sRGB gamut use `color(srgb …)` references, and five HWB cases use hex or RGB references. The two `light-dark()` tests use a 100-pixel green square as their reference, while the two `currentColor` tests use a separate 192-pixel green square as their reference. In each of the 23 alias cases, a deprecated system color is compared with its replacement. The tests use five `color-mix()` pairs for inherited backgrounds, inherited text, nested mixes, and LCH percentages.
 
 The [CSS Text test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align/text-align-006.html) checks that `text-align: start` places "Filler Text" at the left edge of a blue box.
 

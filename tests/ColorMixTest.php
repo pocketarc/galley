@@ -36,6 +36,80 @@ final class ColorMixTest extends TestCase
         self::assertSame($hex, Color::parse('COLOR-MIX( IN SrGb , '.$items.' )'));
     }
 
+    #[TestWith(['black, white', '636363'])]
+    #[TestWith(['in oklab, black, white', '636363'])]
+    #[TestWith(['in srgb-linear, black, white', 'bcbcbc'])]
+    #[TestWith(['in lab, black, white', '777777'])]
+    #[TestWith(['in lch, black, white', '777777'])]
+    #[TestWith(['in oklch, black, white', '636363'])]
+    #[TestWith(['in lch, purple 80%, plum 80%', 'af5cae'])]
+    #[TestWith(['in srgb-linear, red, blue', 'bc00bc'])]
+    #[TestWith(['red, blue', '8c53a2'])]
+    #[TestWith(['in oklab, red, lime, blue', '869290'])]
+    public function testMixesInDifferentColorSpaces(string $items, string $hex): void
+    {
+        self::assertSame($hex, Color::parse('color-mix('.$items.')'));
+    }
+
+    #[TestWith(['lch', 'lab'])]
+    #[TestWith(['oklch', 'oklab'])]
+    public function testNeutralColorsTakeTheOtherHue(string $polar, string $rectangular): void
+    {
+        foreach (['white', 'gray', 'black'] as $neutral) {
+            $expected = Color::parse('color-mix(in '.$rectangular.', '.$neutral.', red)');
+            self::assertNotNull($expected);
+            self::assertSame($expected, Color::parse('color-mix(in '.$polar.', '.$neutral.', red)'));
+            self::assertSame($expected, Color::parse('color-mix(in '.$polar.', red, '.$neutral.')'));
+        }
+    }
+
+    #[TestWith(['lch', 'cd007e', '006e50'])]
+    #[TestWith(['oklch', 'b700be', '008a0e'])]
+    public function testHuePathsAcrossZeroDegrees(string $space, string $short, string $long): void
+    {
+        $start = 'color-mix(in '.$space;
+        self::assertSame($short, Color::parse($start.', red, blue)'));
+        self::assertSame($short, Color::parse($start.' shorter hue, red, blue)'));
+        self::assertSame($short, Color::parse($start.' decreasing hue, red, blue)'));
+        self::assertSame($short, Color::parse($start.' increasing hue, blue, red)'));
+        self::assertSame($long, Color::parse($start.' longer hue, red, blue)'));
+        self::assertSame($long, Color::parse($start.' increasing hue, red, blue)'));
+        self::assertSame($long, Color::parse($start.' decreasing hue, blue, red)'));
+    }
+
+    #[TestWith(['srgb-linear'])]
+    #[TestWith(['lch'])]
+    #[TestWith(['oklch'])]
+    #[TestWith(['lab'])]
+    #[TestWith(['oklab'])]
+    public function testGrayLevelsSurviveConversion(string $space): void
+    {
+        $start = 'color-mix(in '.$space.', ';
+        self::assertSame('808080', Color::parse($start.'rgb(50% 50% 50%), white 0%)'));
+        for ($byte = 0; $byte <= 255; ++$byte) {
+            $gray = str_repeat(sprintf('%02x', $byte), 3);
+            $delta = $byte === 255 ? -0.01 : 0.01;
+            $close = 'rgb('.implode(' ', array_fill(0, 3, $byte + $delta)).')';
+            self::assertSame($gray, Color::parse($start.'#'.$gray.', '.$close.')'), $gray);
+        }
+    }
+
+    public function testUpstreamLchPercentagesProduceOnePurpleSquare(): void
+    {
+        $file = file_get_contents(__DIR__.'/../proof/wpt/css/css-color/color-mix-percents-01.html');
+        self::assertIsString($file);
+        self::assertSame(7, preg_match_all('/\.t\d \{ background-color: ([^;]+);/', $file, $cases));
+        foreach ($cases[1] as $color) {
+            self::assertSame('af5cae', Color::parse($color), $color);
+        }
+    }
+
+    public function testNestedMixesPreserveOutOfGamutChannels(): void
+    {
+        self::assertSame('fa4dc3', Color::parse('color-mix(in srgb, color-mix(in lch, red, blue), white)'));
+        self::assertSame('dd69e0', Color::parse('color-mix(in srgb, color-mix(in oklch, red, blue), white)'));
+    }
+
     #[TestWith(['in srgb,'])]
     #[TestWith(['in srgb, red,'])]
     #[TestWith(['in srgb, , red'])]
@@ -60,7 +134,12 @@ final class ColorMixTest extends TestCase
     #[TestWith(['in srgb, color-mix(in srgb, red, bad), blue'])]
     #[TestWith(['in srgb, blue, light-dark(green, bad)'])]
     #[TestWith(['in srgb shorter hue, red, blue'])]
-    #[TestWith(['red, blue'])]
+    #[TestWith(['in unknown, red, blue'])]
+    #[TestWith(['in oklab longer hue, red, blue'])]
+    #[TestWith(['in lch longer, red, blue'])]
+    #[TestWith(['in oklch hue, red, blue'])]
+    #[TestWith(['in lch backwards hue, red, blue'])]
+    #[TestWith(['in lab, red, blue,'])]
     public function testInvalidOrUnsupportedMixes(string $items): void
     {
         $value = 'color-mix('.$items.')';
@@ -92,6 +171,7 @@ final class ColorMixTest extends TestCase
     }
 
     #[TestWith(['001'])]
+    #[TestWith(['002'])]
     #[TestWith(['003'])]
     #[TestWith(['nested-for-color-property'])]
     public function testUpstreamMixesMatchTheirReferences(string $name): void
@@ -107,9 +187,10 @@ final class ColorMixTest extends TestCase
         self::assertCount(1, $actual->papers);
         $paint = '/^[0-9.]+ [0-9.]+ [0-9.]+ rg$/m';
         self::assertSame(1, preg_match($paint, $expected->output(), $control));
-        self::assertSame($name === '001' ? 2 : 1, preg_match_all($paint, $actual->output(), $colors));
+        $background = $name === '001' || $name === '002';
+        self::assertSame($background ? 2 : 1, preg_match_all($paint, $actual->output(), $colors));
         self::assertSame($control[0], $colors[0][array_key_last($colors[0])]);
-        if ($name !== '001') {
+        if (!$background) {
             self::assertSame(1, preg_match('/^stream\n(.*?)endstream/ms', $expected->output(), $referenceStream));
             self::assertSame(1, preg_match('/^stream\n(.*?)endstream/ms', $actual->output(), $actualStream));
             self::assertSame($referenceStream[1], $actualStream[1]);

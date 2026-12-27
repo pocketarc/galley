@@ -62,6 +62,7 @@ $suites = [
             'wpt/css/css-color/light-dark-currentcolor.html',
             'wpt/css/css-color/light-dark-inheritance.html',
             'wpt/css/css-color/color-mix-currentcolor-nested-for-color-property.html',
+            'wpt/css/css-color/color-mix-percents-01.html',
         ],
         Font::TimesRoman,
         new Paper(480, 384, 48),

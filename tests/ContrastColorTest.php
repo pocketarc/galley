@@ -24,6 +24,7 @@ final class ContrastColorTest extends TestCase
         'contrast-color(currentcolor)' => 'ffffff',
         'contrast-color(buttonface)' => '000000',
         'color-mix(in srgb, contrast-color(blue) 100%, purple)' => 'ffffff',
+        'contrast-color(color-mix(blue, green))' => 'ffffff',
     ];
 
     public function testUpstreamContrastExamples(): void
@@ -55,7 +56,8 @@ final class ContrastColorTest extends TestCase
         self::assertSame($count, preg_match_all($pattern, $input, $cases));
         foreach ($cases[1] as $value) {
             $color = Color::parsePaint($value);
-            if ($kind === 'invalid' || !isset(self::SUPPORTED[$value])) {
+            if ($kind === 'invalid' || (!isset(self::SUPPORTED[$value])
+                && $value !== 'color-mix(contrast-color(blue) 100%, purple 0%)')) {
                 self::assertNull($color, $value);
             } else {
                 self::assertNotNull($color, $value);
