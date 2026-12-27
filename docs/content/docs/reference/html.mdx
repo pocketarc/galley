@@ -725,7 +725,7 @@ p { text-decoration: underline 4px rgb(0 0 0 / 40%) }
 
 This draws a black line at 40% opacity. The equivalent hexadecimal value is `#00000066`. The line appears gray over white and dark yellow over yellow.
 
-You can use four or eight hexadecimal digits, or specify alpha in `rgb()`, `hsl()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()` and `color()`. The legacy `rgba()` and `hsla()` spellings also work. Galley clamps alpha to the range from 0 to 1 and rounds it to the nearest multiple of 1/255. A tie rounds up. For example, 50% gives `80` in hexadecimal. Partial opacity inside `light-dark()`, `contrast-color()` and `color-mix()` remains unsupported.
+You can use four or eight hexadecimal digits, or specify alpha in `rgb()`, `hsl()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()` and `color()`. The legacy `rgba()` and `hsla()` spellings also work. Galley clamps alpha to the range from 0 to 1 and rounds it to the nearest multiple of 1/255. A tie rounds up. For example, 50% gives `80` in hexadecimal. You can also use [`color-mix()`](#mixing-colors) or [`light-dark()`](#print-color-scheme) to set the opacity of a decoration. `contrast-color()` requires an opaque argument.
 
 ### Spelling and grammar marks
 
@@ -4497,7 +4497,11 @@ When the input and mixing spaces differ, Galley carries over corresponding chann
 
 A percentage from 0% to 100% can precede or follow each color. Colors without a percentage share the remainder equally. For example, `color-mix(in srgb, red 50%, lime, blue)` uses 50% red, 25% lime and 25% blue. If the total exceeds 100%, Galley divides each percentage by the total. Two shares of 80% give equal amounts.
 
-Galley keeps fractional channel values through nested mixes and maps the final color to sRGB. It rejects partial opacity, including mixes with a positive total below 100% when every share is specified and any contributing color is opaque. A mix with all shares set to zero is transparent. Percentages use the same [precision limits](#calculations-for-text) as factors in calculations.
+When all shares are explicit and their sum is below 100%, Galley scales the opacity of the mix by that sum. For example, `color-mix(in srgb, red 20%, blue 30%)` mixes two parts red with three parts blue and prints the result at 50% opacity (`#66009980`). A mix with all shares set to zero is transparent.
+
+For backgrounds, borders, outlines and text decorations, Galley uses [premultiplied alpha](https://www.w3.org/TR/css-color-4/#interpolation-alpha). The more opaque color contributes more to each channel except the hue angle. For example, `color-mix(in srgb, red 40%, transparent)` gives red at 40% opacity (`#ff000066`). A missing alpha takes the other color’s alpha before interpolation.
+
+Galley keeps fractional channels and alpha through nested mixes, maps the final color to sRGB and rounds its alpha to the nearest multiple of 1/255. Text requires an opaque color. Percentages use the same [precision limits](#calculations-for-text) as factors in calculations.
 
 ### Contrasting colors
 
@@ -4516,7 +4520,7 @@ CSS leaves the contrast calculation to the renderer. Galley uses the printed sRG
 
 ### Print color scheme
 
-Galley prints in the light scheme. [`light-dark()`](https://www.w3.org/TR/css-color-5/#light-dark) takes two colors separated by a comma. The first sets the printed color. Both must be [supported colors](#color), and either can contain another `light-dark()` call. The selected color must be opaque for text.
+Galley prints in the light scheme. [`light-dark()`](https://www.w3.org/TR/css-color-5/#light-dark) takes two colors separated by a comma. The first sets the printed color. Both must be [supported colors](#color), and either can contain another `light-dark()` call. For backgrounds, borders, outlines and text decorations, either argument can have partial opacity. For example, `background: light-dark(#0006, white)` prints black at 40% opacity. The selected color must be opaque for text.
 
 ```html
 <style>

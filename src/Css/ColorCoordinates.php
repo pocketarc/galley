@@ -10,10 +10,10 @@ final readonly class ColorCoordinates
         private string $space,
         public array $values,
         public array $rgb,
-        public ?int $alpha,
+        public ?float $alpha,
     ) {}
 
-    public static function from(string $space, array $values, ?int $alpha = 255, ?array $channels = null): ?self
+    public static function from(string $space, array $values, ?float $alpha = 255, ?array $channels = null): ?self
     {
         // Missing components are represented as zero during conversion. Before interpolation, replace them
         // with the corresponding values from the other color.
@@ -23,11 +23,16 @@ final readonly class ColorCoordinates
         return $rgb === null ? null : new self($space, $values, $rgb, $alpha);
     }
 
-    public static function hex(string $color, int $alpha = 255): self
+    public static function hex(string $color, float $alpha = 255): self
     {
         $rgb = array_map(hexdec(...), str_split($color, 2));
 
         return new self('srgb', $rgb, $rgb, $alpha);
+    }
+
+    public function withAlpha(float $alpha): self
+    {
+        return new self($this->space, $this->values, $this->rgb, $alpha);
     }
 
     public function convert(string $space): ?self

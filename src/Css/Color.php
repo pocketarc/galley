@@ -124,7 +124,7 @@ final class Color
     public static function resolve(?string $color, string $inherited): string
     {
         if ($color !== null && str_contains($color, 'color-mix(')) {
-            return self::composite($color, $inherited) ?? throw new LogicException();
+            return self::composite($color, $inherited, partial: true) ?? throw new LogicException();
         }
 
         return match ($color) {
@@ -160,21 +160,24 @@ final class Color
         if (str_contains($value, 'color-mix(')) {
             // An inherited background uses the child's text color. A mix containing `currentColor` can be
             // resolved only after the cascade completes.
-            $color = self::composite($value, self::BLACK);
+            $color = self::composite($value, self::BLACK, $partial);
 
             return $color !== null && $color !== self::TRANSPARENT && str_contains($value, self::CURRENT) ? $value : $color;
         }
 
         return str_starts_with($value, 'light-dark(') || str_starts_with($value, 'contrast-color(')
-            ? self::composite($value, null) : self::simplePaint($value, $partial);
+            ? self::composite($value, null, $partial) : self::simplePaint($value, $partial);
     }
 
-    private static function composite(string $value, ?string $current): ?string
+    private static function composite(string $value, ?string $current, bool $partial): ?string
     {
         // Use a stack because nested calls must validate both branches independently.
         $whitespace = " \t\r\n\f";
         $offset = 0;
         $pending = [];
+        // Contrast calculations require an opaque background because the surrounding property can contain a
+        // translucent color.
+        $contrastDepth = 0;
         while (true) {
             while (true) {
                 $parent = end($pending);
@@ -192,6 +195,9 @@ final class Color
                     }
                     $pending[] = $mix;
                 } else {
+                    if ($function[1] === 'contrast-color') {
+                        ++$contrastDepth;
+                    }
                     $pending[] = $function[1];
                 }
             }
@@ -204,7 +210,10 @@ final class Color
                 }
             }
             $token = substr($value, $start, $offset - $start);
-            $color = $current === null ? self::simplePaint($token) : self::mixInput($token, $current);
+            $allowPartial = $partial && $contrastDepth === 0;
+            $color = $current === null
+                ? self::simplePaint($token, $allowPartial)
+                : self::mixInput($token, $current, $allowPartial);
             if ($color === null) {
                 return null;
             }
@@ -223,7 +232,7 @@ final class Color
                         $offset += strspn($value, $whitespace, $offset);
                         continue 2;
                     }
-                    if ($delimiter !== ')' || ($color = $parent->result()) === null) {
+                    if ($delimiter !== ')' || ($color = $parent->result($partial && $contrastDepth === 0)) === null) {
                         return null;
                     }
                     continue;
@@ -238,9 +247,14 @@ final class Color
                     $offset += strspn($value, $whitespace, $offset);
                     continue 2;
                 }
-                $color = $parent === 'contrast-color' ? self::contrast(self::paintValue($color)) : $parent;
-                if ($color === null) {
-                    return null;
+                if ($parent === 'contrast-color') {
+                    --$contrastDepth;
+                    $color = self::contrast(self::paintValue($color));
+                    if ($color === null) {
+                        return null;
+                    }
+                } else {
+                    $color = $parent;
                 }
             }
 
@@ -252,11 +266,15 @@ final class Color
     // by one channel value.
     private static function paintValue(ColorCoordinates|string $color): string
     {
-        if ($color instanceof ColorCoordinates) {
-            return $color->alpha === 255 ? SrgbGamut::mixPaint($color->rgb) : self::TRANSPARENT;
+        if (is_string($color)) {
+            return $color;
+        }
+        $alpha = round($color->alpha ?? 0);
+        if ($alpha === 0.0) {
+            return self::TRANSPARENT;
         }
 
-        return $color;
+        return SrgbGamut::mixPaint($color->rgb).($alpha === 255.0 ? '' : sprintf('%02x', $alpha));
     }
 
     private static function colorFunction(string $value): ?array
@@ -278,13 +296,16 @@ final class Color
         return null;
     }
 
-    private static function mixInput(string $token, string $current): ColorCoordinates|string|null
+    private static function mixInput(string $token, string $current, bool $partial): ColorCoordinates|string|null
     {
         if ($token === self::CURRENT) {
             return $current;
         }
         if (!str_contains($token, '(')) {
-            $color = self::simplePaint($token);
+            $color = self::simplePaint($token, $partial);
+            if ($color !== null && strlen($color) === 8) {
+                return ColorCoordinates::hex(substr($color, 0, 6), hexdec(substr($color, 6)));
+            }
             if ($color === self::TRANSPARENT && str_starts_with($token, '#')) {
                 $opaque = self::simplePaint(substr($token, 0, strlen($token) === 5 ? 4 : 7));
 
@@ -298,7 +319,7 @@ final class Color
             return null;
         }
         [$model, $arguments] = $function;
-        $parts = self::arguments($model, $arguments);
+        $parts = self::arguments($model, $arguments, $partial, mixing: true);
         if ($parts === null) {
             return null;
         }
@@ -367,7 +388,7 @@ final class Color
         return null;
     }
 
-    private static function arguments(string $model, string $arguments, bool $partial = false): ?array
+    private static function arguments(string $model, string $arguments, bool $partial, bool $mixing = false): ?array
     {
         $trim = static fn (string $part): string => trim($part, " \t\r\n\f");
         $legacy = str_contains($arguments, ',');
@@ -387,6 +408,14 @@ final class Color
         }
         if (!$legacy && $alpha === 'none') {
             return [$channels, false, null];
+        }
+        if ($mixing && $partial && $alpha !== null) {
+            if (!preg_match('/\A([+-]?'.LengthScale::NUMBER.')%?\z/', $alpha, $number)) {
+                return null;
+            }
+            $fraction = ColorDecimal::number($number[1]) / (str_ends_with($alpha, '%') ? 100 : 1);
+
+            return [$channels, $legacy, min(1, max(0, $fraction)) * 255];
         }
         $opacity = $alpha === null ? 255 : self::component($alpha, alpha: !$partial, normalized: $partial);
 
