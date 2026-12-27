@@ -258,8 +258,8 @@ final class Declarations
         if ($name === 'content' && ($pseudo || $marginBox)) {
             return [$name => VariableValue::parse($name, $value, $strings)];
         }
-        $descriptor = $page && !$marginBox && ($name === 'size' || $name === 'page-orientation');
-        if (!$descriptor && !self::allowsVariables($name)) {
+        $pageProperty = $page && ($marginBox ? $name === 'z-index' : $name === 'size' || $name === 'page-orientation');
+        if (!$pageProperty && !self::allowsVariables($name)) {
             return null;
         }
 
@@ -273,6 +273,7 @@ final class Declarations
     {
         return self::isFont($name) || $name === 'color' || $name === 'box-sizing'
             || in_array($name, self::ALIGNMENT_PROPERTIES, true)
+            || $name === 'vertical-align' || isset(self::VERTICAL_DEFAULTS[$name])
             || in_array($name, [
                 'list-style', 'list-style-position', 'list-style-type', 'list-style-image',
                 'counter-reset', 'counter-increment', 'counter-set',
@@ -722,6 +723,8 @@ final class Declarations
                 $properties = self::dimension($name, strtolower($value));
             } elseif ($name === 'content') {
                 $properties = [$name => MarginContent::parse($value, $strings, $styles)];
+            } elseif ($name === 'vertical-align' && in_array(strtolower($value), ['initial', 'unset'], true)) {
+                $properties = [$name => null];
             } else {
                 $value = strtolower($value);
                 $value = match ($name) {

@@ -24,20 +24,40 @@ final class MarginBoxStackingTest extends TestCase
         return $values[1];
     }
 
-    public function testUpstreamStackLevels(): void
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testUpstreamStackLevels(bool $variable): void
     {
         $expected = ['auto' => 0, '-789' => -789, '0' => 0, '123' => 123];
         foreach (self::upstreamValues('valid') as $value) {
-            $flow = Flow::read('<style>@page {@top-left {content:""; z-index:'.$value.'}}</style>X', new Paper());
+            $rule = $variable ? '--level:'.$value.';z-index:var(--level)' : 'z-index:'.$value;
+            $flow = Flow::read('<style>@page {@top-left {content:"";'.$rule.'}}</style>X', new Paper());
             self::assertSame($expected[$value], $flow->marginsFor('', 0)['boxes']['top-left']['z-index']);
         }
         foreach (self::upstreamValues('invalid') as $value) {
             try {
-                Pdf::html('<style>@page {@top-left {content:""; z-index:'.$value.'}}</style>X');
+                $rule = $variable ? '--level:'.$value.';z-index:var(--level)' : 'z-index:'.$value;
+                Pdf::html('<style>@page {@top-left {content:"";'.$rule.'}}</style>X');
                 self::fail($value);
             } catch (InvalidArgumentException $error) {
                 self::assertStringContainsString('margin box', $error->getMessage());
             }
+        }
+    }
+
+    #[TestWith(['var(--missing)'])]
+    #[TestWith(['var(--cycle)'])]
+    #[TestWith(['initial'])]
+    #[TestWith(['unset'])]
+    public function testMissingVariablesRestoreEachMarginBoxAlignmentAndStackLevel(string $value): void
+    {
+        $rule = '{content:"A";vertical-align:bottom;z-index:8;vertical-align:'.$value.';z-index:'.$value.'}';
+        $css = '@page {margin:40px;--cycle:var(--cycle);@top-center'.$rule.'@left-top'.$rule.'@right-bottom'.$rule.'}';
+        $flow = Flow::read('<style>'.$css.'</style>X', new Paper());
+        $boxes = $flow->marginsFor('', 0)['boxes'];
+        foreach (['top-center' => 'middle', 'left-top' => 'top', 'right-bottom' => 'bottom'] as $name => $edge) {
+            self::assertSame($edge, $boxes[$name]['vertical-align']);
+            self::assertSame(0, $boxes[$name]['z-index']);
         }
     }
 

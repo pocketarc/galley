@@ -99,6 +99,8 @@ To align a subscript or superscript with its parent's baseline, set `vertical-al
 
 With `line-height: 32px`, `vertical-align: calc(25% - 2px)` shifts text up by 6 pixels. A child with `vertical-align: inherit` shifts up another 6 pixels even when its line height differs.
 
+Set `--rise: 25%` on a paragraph and `vertical-align: var(--rise)` on a span. With a 16-pixel line height on the span, the 25% shift is 4 pixels. In a page margin box, the label is at the top when `--edge` is missing and `vertical-align: var(--edge, top)` is used. Use `z-index: var(--level, 0)` to control which box appears in front.
+
 Use `vertical-align: text-top` to align the top edges of text at different font sizes. In a 32-pixel paragraph, 16-pixel text is raised by 12 pixels. Add `baseline-shift: 2px` to raise it by another 2 pixels. You can also write `vertical-align: text-top 2px`.
 
 Use `vertical-align: top`, `center` or `bottom` to position a span within its line. A wrapped span is positioned separately on each line. Its position can differ between lines when a neighboring span is taller.
@@ -924,7 +926,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of 600 visual comparisons, 354 use the original test and reference pairs from Web Platform Tests (WPT).
+Of 601 visual comparisons, 354 are based on the original test and reference pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
