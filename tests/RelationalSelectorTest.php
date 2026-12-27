@@ -97,7 +97,7 @@ final class RelationalSelectorTest extends TestCase
     #[TestWith([':has(+ p, )'])]
     #[TestWith([':has(, > p)'])]
     #[TestWith([':has(p,,span)'])]
-    #[TestWith([':has(p, :hover)'])]
+    #[TestWith([':has(p, :hovered)'])]
     #[TestWith([':has(:has(.x))'])]
     #[TestWith([':has(:not(:has(*)))'])]
     #[TestWith([':has(:where(:has(.x), p))'])]

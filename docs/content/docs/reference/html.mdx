@@ -178,6 +178,7 @@ sources:
   - tests/LogicalPageTest.php
   - tests/DirectionSelectorTest.php
   - tests/LanguageSelectorTest.php
+  - tests/InteractionSelectorTest.php
   - tests/LogicalSelectorTest.php
   - tests/LogicalSelectorWptTest.php
   - tests/MarginBackgroundTest.php
@@ -1256,6 +1257,24 @@ Use [`:link` or `:any-link`](#anchors) to select anchors with `href`. Use [`:loc
 You can select content based on document metadata. For example, `html:has(> head > meta[name="author"]) body { color: green }` makes the body text green when the head contains an author entry. The [PDF document properties](/reference/html/#document-metadata) keep the author's name.
 
 Galley chooses a value for each property separately. `!important` beats a normal declaration. At equal importance, inline styles beat selectors. Galley compares the number of IDs first, then the number of classes, attribute selectors and pseudo-classes, then the number of types and pseudo-elements. For example, `p:only-child` has the same specificity as `p.note`. [Logical pseudo-classes](/reference/html/#logical-pseudo-classes) have their own rules. Combinators and `*` add no specificity. The last declaration wins a tie, even if it appears in a later `<style>` element after the text it affects.
+
+### Interaction and target selectors
+
+Galley accepts the [user action pseudo-classes](https://www.w3.org/TR/selectors-4/#useraction-pseudos) `:hover`, `:active`, `:focus`, `:focus-visible` and `:focus-within`. None match an element in print. Each has the specificity of one class.
+
+```html
+<style>
+  a:link:not(:hover) { color: green }
+  a:focus, a:hover { color: red }
+  h2:target { color: navy }
+</style>
+<a href="#fees">Order</a>
+<h2 id="fees">Fees</h2>
+```
+
+Order prints in green. The link points to Fees, but the heading keeps its usual color. [`:target`](https://www.w3.org/TR/selectors-4/#the-target-pseudo) depends on the fragment in the document's own URL. Galley receives HTML without a URL, so no element matches `:target`. You can still use [`:local-link`](#links-within-the-document) to select the anchor and [`target-text()`](#cross-references) to print the heading beside it.
+
+The [feature query](#feature-queries) `@supports selector(a:hover)` succeeds because Galley understands the selector. The [media query](#media-queries) `@media (hover)` fails because a printed page has no pointing device.
 
 ### Generated text
 

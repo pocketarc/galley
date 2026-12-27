@@ -54,15 +54,20 @@ final class LogicalSelectorWptTest extends TestCase
             .'<ul class="c d"><li hidden id=second></li></ul><p class="e f" id=later></p>'
             .'<span class=e></span><p class="c d f" id=next></p>'
             .'<section class="g h"><div class="i j"><p class="a b"></p><p class="k c d" id=deep></p></div></section>'
-            .'<ol><li hidden id=third></li></ol>';
+            .'<ol><li hidden id=third></li></ol><a id=link></a>';
         self::checkSelectors($name, $markup, [
             ['first', 'second', 'third'],
-            null,
-            null,
+            [],
+            ['link'],
             ['a'],
             ['later'],
             ['next', 'deep'],
         ], []);
+    }
+
+    public function testFocusVisibleSelectors(): void
+    {
+        self::checkSelectors('focus-visible', '<a id=link href>Link</a>', [[], [], []], []);
     }
 
     public function testNegationSelectors(): void
@@ -75,7 +80,9 @@ final class LogicalSelectorWptTest extends TestCase
             ['d', 'h'],
             ['root', 'head', 'body', 'b', 'c', 'e', 'f', 'g'],
             ['root', 'head', 'body', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'],
-            null, null, null,
+            null,
+            ['root', 'head', 'body', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'],
+            null,
             ['a', 'd', 'h'],
             ['a', 'd', 'h'],
             ['root', 'head', 'body', 'a', 'b', 'e', 'f', 'g', 'h'],
@@ -102,7 +109,7 @@ final class LogicalSelectorWptTest extends TestCase
             ['root', 'body', 'a', 'b'],
             ['root', 'body', 'a', 'b'],
             ['root', 'body', 'a', 'b'],
-            null,
+            [],
             ['root', 'body'],
             ['a'],
             ['a'],
