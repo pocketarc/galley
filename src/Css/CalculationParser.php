@@ -23,6 +23,22 @@ final class CalculationParser
         return $parser->offset === strlen($value) ? $result : null;
     }
 
+    public static function mediaLength(string $value): ?LengthCalculation
+    {
+        if (in_array($value, ['0', '+0', '-0'], true)) {
+            $value = '0px';
+        }
+        if (str_contains($value, '%')) {
+            return null;
+        }
+        $parser = new self($value, false);
+        $length = strpbrk($value, '*/(') === false
+            ? $parser->product(1, true)
+            : $parser->group(1, true);
+
+        return $parser->offset === strlen($value) && $length instanceof LengthCalculation ? $length : null;
+    }
+
     private function group(int $depth, bool $fractional = false): LengthCalculation|LengthScale|null
     {
         if ($depth > self::MAX_DEPTH || !preg_match('/\G(min|max|clamp|calc|abs|sign|round|mod|rem)?\(/', $this->value, $match, 0, $this->offset)) {

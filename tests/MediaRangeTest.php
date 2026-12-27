@@ -7,6 +7,7 @@ namespace PocketArc\Galley\Tests;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Css\MediaMatch;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
@@ -99,6 +100,115 @@ final class MediaRangeTest extends TestCase
         $this->assertMatchesPaper($query, new Paper(480, 288, 48), $matches);
     }
 
+    public function testCalculatedMediaLengthsUseTheOriginalSheet(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/media-calculations-print.html');
+        $reference = file_get_contents(__DIR__.'/../proof/fixtures/media-calculations-ref.html');
+        self::assertIsString($html);
+        self::assertIsString($reference);
+        $paper = new Paper(480, 288, 48);
+        $pdf = Pdf::html($html, $paper);
+        self::assertEquals([new Paper(240, 120, 0, 12, 24, 12, 24)], $pdf->papers);
+        self::assertSame(Pdf::html($reference, $paper)->output(), $pdf->output());
+    }
+
+    public function testUpstreamCalculatedWidthQueries(): void
+    {
+        $paper = new Paper(480, 288, 48);
+        foreach (range(1, 7) as $case) {
+            $html = file_get_contents(self::WPT.'mq-calc-00'.$case.'.html');
+            self::assertIsString($html);
+            self::assertSame(1, preg_match('/@media\s+([^{]+)\{/', $html, $query));
+            $this->assertMatchesPaper(trim($query[1]), $paper, $case !== 6);
+        }
+    }
+
+    public function testCalculatedLimitsUseTheInitialFont(): void
+    {
+        $input = '<style>html {font: 40px/50px Helvetica}'
+            .'@media (width > calc(470px + 1ch)) and (height = calc(14rlh + .5em)) { @page {margin:1px} }</style>X';
+        $paper = new Paper(479, 288, 0);
+        self::assertSame(0, Pdf::html($input, $paper)->paper->marginPx);
+        self::assertSame(1, Pdf::html($input, $paper, Font::TimesRoman)->paper->marginPx);
+    }
+
+    #[TestWith(['(height > .01in)', true])]
+    #[TestWith(['(height: .01in)', false])]
+    #[TestWith(['(479.9999999999999999px < width < 480.0000000000000001px)', true])]
+    #[TestWith(['(width = calc(480px + .0000000000000001px))', false])]
+    #[TestWith(['(min-width:calc(30em + 1px / 3))', false])]
+    #[TestWith(['(max-height: calc(3in - .1px))', false])]
+    #[TestWith(['(calc(1in / 3 * 15) = width)', true])]
+    #[TestWith(['(480.1px > width >= MAX(12.7cm, 4in))', true])]
+    #[TestWith(['(width:calc(479.5px + mod(3.5px, 1px)))', true])]
+    #[TestWith(['(height:round(up, 287.1px, 1px))', true])]
+    #[TestWith(['(width < abs(-480.5px)) and (height <= calc(18rem))', true])]
+    #[TestWith(['not ((width < min(480px, max(32rem, 1px))) or (height > 3in))', true])]
+    #[TestWith(['(width = calc(1px /**/+ 479px))', true])]
+    #[TestWith(['(width = calc(481px -/**/ 1px))', true])]
+    public function testMediaRangesKeepFractionalPixels(string $query, bool $matches): void
+    {
+        $this->assertMatchesPaper($query, new Paper(480, 288, 48), $matches);
+    }
+
+    #[TestWith(['calc(1px + 0%)'])]
+    #[TestWith(['min(1em, 1vw)'])]
+    #[TestWith(['calc(1px + 1)'])]
+    #[TestWith(['calc(0)'])]
+    #[TestWith(['(480px)'])]
+    #[TestWith(['2 * 240px'])]
+    #[TestWith(['480px / 1'])]
+    #[TestWith(['calc(1px / 0)'])]
+    #[TestWith(['calc(1px / 1px)'])]
+    #[TestWith(['calc(5in) * 1'])]
+    #[TestWith(['calc(19200px + .01px)'])]
+    #[TestWith(['-19200.1px'])]
+    #[TestWith(['calc(1px + )'])]
+    #[TestWith(['max(1px,)'])]
+    #[TestWith(['round(2px, 0px)'])]
+    public function testInvalidCalculationsFailEvenInInactiveQueries(string $length): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>@media print, screen and (1000px < width < '.$length.') {}</style>X');
+    }
+
+    public function testFunctionCommasKeepThePageSizeRestriction(): void
+    {
+        $paper = new Paper(480, 288, 48);
+        $query = '(width = clamp(2in, 5in, 8in))';
+        $rule = '@page {size: 4in; margin: 10px}';
+        self::assertEquals(new Paper(480, 288, 10), Pdf::html('<style>@media screen, '.$query.' {'.$rule.'}</style>X', $paper)->paper);
+        self::assertEquals(new Paper(384, 384, 10), Pdf::html('<style media="'.$query.', print">'.$rule.'</style>X', $paper)->paper);
+    }
+
+    public function testDeepConditionsCanContainCalculations(): void
+    {
+        $query = str_repeat('(not ', 10000).'(width <= max(5in, 2em))'.str_repeat(')', 10000);
+        self::assertSame(MediaMatch::BySize, MediaMatch::evaluate($query, new Paper(480, 288, 0)));
+    }
+
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testCalculatedLimitsRespectTheParserBounds(bool $depth): void
+    {
+        $paper = new Paper(480, 288, 0);
+        $limit = static fn (int $count) => $depth ? str_repeat('calc(', $count).'1px'.str_repeat(')', $count)
+            : 'calc('.implode(' + ', array_fill(0, $count, '1px')).')';
+        $this->assertMatchesPaper('(width > '.$limit(32).')', $paper, true);
+        $this->expectException(InvalidArgumentException::class);
+        MediaMatch::evaluate('(width > '.$limit(33).')', $paper);
+    }
+
+    #[TestWith(['<style media="(width > calc(1px/**/+ 1px))"></style>'])]
+    #[TestWith(['<style>@media (width > calc(1px/**/+ 1px)) {}</style>'])]
+    #[TestWith(['<style media="(width > calc(1px -/**/1px))"></style>'])]
+    #[TestWith(['<style>@media (width > calc(1px -/**/1px)) {}</style>'])]
+    public function testCommentsDoNotReplaceRequiredSpaces(string $style): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html($style.'X');
+    }
+
     public function testLongDecimalRatiosKeepTheLastSignificantDigit(): void
     {
         $zeros = str_repeat('0', 10000);
@@ -163,7 +273,7 @@ final class MediaRangeTest extends TestCase
     #[TestWith(['3 < aspect-ratio <= x'])]
     #[TestWith(['height: + 0'])]
     #[TestWith(['height > 1vw'])]
-    #[TestWith(['height > .01in'])]
+    #[TestWith(['height > .01 in'])]
     public function testBadComparisonsFailEvenInAnInactiveQuery(string $expression): void
     {
         $this->expectException(InvalidArgumentException::class);

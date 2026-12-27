@@ -648,6 +648,8 @@ For block dimensions, `100vw` and `100vi` equal the first sheet's printable widt
 
 Use `@media print` or `<style media="print">` for print styles. Galley evaluates media queries against the full paper size you pass to `Pdf::html()` before applying any `@page` rules. For example, `@media (400px <= width < 700px)` matches sheets at least 400 pixels wide and less than 700 pixels wide. Use `@media (aspect-ratio > 1)` for sheets wider than they are tall.
 
+Galley evaluates `@media (width >= calc(30em - .5px))` with an initial font size of 16 pixels. The limit is 479.5 pixels. A 480-pixel sheet matches the rule even if the document sets a larger font.
+
 Use `@media print and ((width < 5in) or (height < 3in))` to select sheets narrower than 5 inches or shorter than 3 inches. Use `@media not (orientation: portrait)` to select landscape sheets.
 
 Use `@media (overflow-block: paged)` to select styles for paginated output. In Galley, `(color: 8)` matches because each sRGB channel has eight bits. `(resolution: infinite)` matches because Galley writes vector graphics. Galley evaluates these queries against the PDF regardless of which printer or viewer you use.
@@ -729,7 +731,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of the 289 visual comparisons, 115 are unchanged pairs from Web Platform Tests (WPT).
+The 290 visual comparisons include 115 unchanged pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

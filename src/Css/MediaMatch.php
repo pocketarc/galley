@@ -22,8 +22,9 @@ enum MediaMatch
         }
 
         $result = self::None;
-        foreach (explode(',', strtolower($list)) as $query) {
-            $match = self::query(trim($query), $paper, $font);
+        // Commas inside math functions separate arguments, while commas outside the condition start a new query.
+        foreach (Tokenizer::commaList(strtolower($list)) as $query) {
+            $match = self::query($query, $paper, $font);
             if ($match !== self::None && $result !== self::AnySize) {
                 $result = $match;
             }
@@ -71,17 +72,22 @@ enum MediaMatch
                 $operator = 'not';
                 $offset += strlen($token[0]);
             }
-            if (!preg_match('/(\([^()]*+\)|\()\s*/A', $query, $token, 0, $offset)) {
+            $opening = $offset;
+            if (!preg_match('/\(\s*/A', $query, $token, 0, $offset)) {
                 throw new InvalidArgumentException("Unsupported CSS media query: {$query}.");
             }
             $offset += strlen($token[0]);
-            if ($token[1] === '(') {
+            if (preg_match('/(?:\(|not\s+)/A', $query, $token, 0, $offset)) {
                 $parents[] = [$left, $operator];
                 $left = $operator = null;
                 continue;
             }
 
-            $feature = MediaFeature::evaluate($token[1], $paper, $font);
+            // Skip nested functions in one pass because repeatedly scanning nested groups would make the cost grow quadratically.
+            $end = Tokenizer::functionEnd($query, $opening)
+                ?? throw new InvalidArgumentException("Unsupported CSS media query: {$query}.");
+            $feature = MediaFeature::evaluate(substr($query, $opening, $end - $opening), $paper, $font);
+            $offset = $end + strspn($query, " \t\r\n\f\v", $end);
             // A size test inside a negated group still makes the query's page rules size-dependent.
             if ($feature->bySize) {
                 $scope = self::BySize;
