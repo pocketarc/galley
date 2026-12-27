@@ -217,6 +217,7 @@ sources:
   - tests/RootLineHeightTest.php
   - tests/RootSizingTest.php
   - tests/SizeComparisonTest.php
+  - tests/AbsoluteValueTest.php
   - tests/DescriptionListTest.php
   - tests/OrderedListTest.php
   - tests/BulletedListTest.php
@@ -3436,6 +3437,10 @@ In 20-pixel Courier, `word-spacing: -12px` with normal letter spacing closes the
 ## Calculations for text
 
 For `font-size`, `line-height`, `vertical-align`, `text-indent`, `letter-spacing`, `word-spacing`, `text-decoration-thickness` and `text-underline-offset`, [`calc()`](https://www.w3.org/TR/css-values-4/#calc-func) accepts up to 32 numbers, lengths and percentages in total. Galley evaluates multiplication and division from left to right before addition and subtraction. The same rules apply to [tab stops](#tab-stops), which exclude percentages. Only `line-height` and `tab-size` accept calculations made entirely of numbers. `font-size` and `line-height` exclude viewport units.
+
+`abs()` takes one calculation and returns its magnitude in the same units. In `text-indent: abs(10% - 20px)`, Galley resolves the percentage against the content width before taking the absolute value. Columns of 100, 200 and 400 pixels give indents of 10, 0 and 20 pixels respectively.
+
+`sign()` accepts one unitless calculation. It returns −1 for a negative number, 0 for zero and 1 for a positive number. For example, `word-spacing: calc(2px * sign(1 - 3 / 2))` reduces the gap between words by 2 pixels. Galley rejects lengths and percentages inside `sign()`.
 
 For example, `line-height: clamp(1, 3 / 2, 2)` selects a multiplier of 1.5. A block in 20-pixel type has 30-pixel lines. A child in 10-pixel type inherits the multiplier and has 15-pixel lines. With `tab-size: min(4, 5 / 2)`, each block uses two and a half spaces in its own font.
 
