@@ -731,6 +731,8 @@ To print a page number only when the renderer supports a centered footer, wrap `
 
 Use `@media print` or `<style media="print">` for print styles. Galley evaluates media queries against the full paper size you pass to `Pdf::html()` before applying any `@page` rules. For example, `@media (400px <= width < 700px)` matches sheets at least 400 pixels wide and less than 700 pixels wide. Use `@media (aspect-ratio > 1)` for sheets wider than they are tall.
 
+Use `device-width`, `device-height` and `device-aspect-ratio` in older stylesheets with Galley. Galley evaluates these queries against the full sheet size passed to `Pdf::html()`. For new stylesheets, use `width`, `height` and `aspect-ratio`.
+
 Galley evaluates `@media (width >= calc(30em - .5px))` with an initial font size of 16 pixels. The limit is 479.5 pixels. A 480-pixel sheet matches the rule even if the document sets a larger font.
 
 Use `@media (aspect-ratio >= calc(16 / 9))` for sheets at least 16 units wide for every 9 units of height. You can also calculate each part separately, as in `(aspect-ratio: calc(8 * 2) / max(8, 9))`.
@@ -863,7 +865,7 @@ In the CSS Media Queries test, the upstream input would hide its message if `(sc
 
 The CSS Conditional Rules tests check declaration and selector queries, nested groups, and how parsing resumes after an invalid query. Each test must print green boxes without any red. PHPUnit also runs 52 queries from three WPT files. Six results differ from browser expectations because Galley lacks `@import`, `@swash`, `@starting-style`, flex layout and OpenType support.
 
-PHPUnit checks 88 width and height queries and 23 aspect ratio queries from the [WPT media query suite](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/mediaqueries/test_media_queries.html). It also checks six [aspect ratio examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/mediaqueries) with the media type changed from `screen` to `print`.
+PHPUnit checks 176 width and height queries and 39 aspect ratio queries from the [WPT media query suite](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/mediaqueries/test_media_queries.html). These totals include the legacy `device-` forms. PHPUnit also checks ten [aspect ratio examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/mediaqueries) with the media type changed from `screen` to `print`.
 
 PHPUnit also checks 18 examples of valid and invalid media query syntax. In 12 other cases, it checks whether grouped conditions match. In the browser tests, `(height)` is false because the iframe has zero height. A sheet of paper must have a positive height. Galley tests `(height = 0)` on paper to get the same result.
 

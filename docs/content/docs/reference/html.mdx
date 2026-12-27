@@ -2449,6 +2449,10 @@ Each limit can contain up to 32 numeric terms and 32 levels of nested functions 
 
 Galley tests the full [Paper](/reference/php/#paper) passed to `Pdf::html()`, including margins, before applying any `@page` rules. Changing the page size or margins never triggers a second evaluation.
 
+Older stylesheets can use the [device size features](https://www.w3.org/TR/mediaqueries-4/#device-width) `device-width`, `device-height` and `device-aspect-ratio`. On paper these measure the same sheet as `width`, `height` and `aspect-ratio`. Use the shorter names in new stylesheets. For example, `(min-device-width: 5in)`, `(min-width: 5in)` and `(width >= 5in)` all match sheets at least five inches wide.
+
+All three legacy names also accept boolean tests and ranges. Use `orientation` for the sheet's orientation. Galley rejects `device-orientation`. Under [CSS Paged Media](https://www.w3.org/TR/css-page-3/#page-size-prop), a [page rule inside a size query](#page-rules-in-media-queries) can change the margins but cannot resize the sheet.
+
 ### Print capabilities
 
 These features describe the PDF Galley generates. The screen you use to read it and the printer you choose later have no effect on the results.
