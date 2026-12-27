@@ -124,6 +124,13 @@ final class NamedPaperSizeTest extends TestCase
             Pdf::html($html, new Paper(480, 288, 0))->paper);
     }
 
+    public function testPageSizeComparisonsUseTheWinningPageFont(): void
+    {
+        $html = '<style>@page {size:min(0px, 1em); size:min(12em, 240px); margin:0; font-size:24px}'
+            .'@page :first {font-size:max(1rem, 12px)} p + p {break-before:page}</style><p>A</p><p>B</p>';
+        self::assertEquals([new Paper(192, 192, 0), new Paper(240, 240, 0)], Pdf::html($html)->papers);
+    }
+
     public function testOnlyTheWinningSheetSizeMustBePositive(): void
     {
         $html = '<style>@page {size:calc(1em - 16px); size:calc(1in + 4px); margin:0}'
@@ -137,6 +144,8 @@ final class NamedPaperSizeTest extends TestCase
     #[TestWith(['calc(1em - 16px)'])]
     #[TestWith(['calc(1px - 2px) 2in'])]
     #[TestWith(['2in calc(0px)'])]
+    #[TestWith(['min(1in, 0px)'])]
+    #[TestWith(['2in max(-1px, -1em)'])]
     public function testNonpositiveSheetSizesCannotBeRepairedByChangingTheContentWidth(string $size): void
     {
         $this->expectException(InvalidArgumentException::class);
@@ -182,7 +191,8 @@ final class NamedPaperSizeTest extends TestCase
 
     public static function invalidSizes(): iterable
     {
-        foreach (['calc(10% + 2in)', 'calc(1in + 0%)', 'calc(0vw + 20px)', '10px calc(1dvh + 20px)',
+        foreach (['min(0%, 1in)', 'max(1vw, 2in)', 'clamp(1in, 2in, 3in) auto', 'min(2in)max(2in)',
+            'calc(10% + 2in)', 'calc(1in + 0%)', 'calc(0vw + 20px)', '10px calc(1dvh + 20px)',
             'calc(1in/**/+ 20px)', 'calc(1in -/**/20px)', 'calc(10px * 20px)', 'calc(1in + 0)', 'calc(2in / 0)',
             'calc(1in) auto', 'letter calc(1px)', 'calc(2in) portrait', 'calc(1in) calc(2in) calc(3in)',
             'letter letter', 'legal ledger', 'auto legal', 'ledger auto', 'letter 8in', '10px letter',

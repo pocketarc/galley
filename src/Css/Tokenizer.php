@@ -26,21 +26,11 @@ final class Tokenizer
             if ($paint && $value[$offset] === '#') {
                 ++$offset;
             }
-            $depth = 0;
-            do {
-                $offset += strcspn($value, $depth === 0 ? $separators : '()', $offset);
-                $delimiter = $value[$offset] ?? '';
-                if ($delimiter === '(') {
-                    ++$depth;
-                } elseif ($delimiter === ')') {
-                    --$depth;
-                } else {
-                    break;
-                }
-                ++$offset;
-            } while ($depth > 0);
-
-            if ($depth !== 0 || $offset === $start) {
+            $offset += strcspn($value, $separators, $offset);
+            if (($value[$offset] ?? '') === '(') {
+                $offset = self::functionEnd($value, $offset);
+            }
+            if ($offset === null || $offset === $start) {
                 return null;
             }
             $tokens[] = substr($value, $start, $offset - $start);
@@ -52,6 +42,22 @@ final class Tokenizer
         }
 
         return $tokens;
+    }
+
+    public static function functionEnd(string $value, int $opening): ?int
+    {
+        $offset = $opening + 1;
+        $depth = 1;
+        do {
+            $offset += strcspn($value, '()', $offset);
+            if (!isset($value[$offset])) {
+                return null;
+            }
+            $depth += $value[$offset] === '(' ? 1 : -1;
+            ++$offset;
+        } while ($depth > 0);
+
+        return $offset;
     }
 
     public static function prepare(string $css, ?array &$strings = null): string

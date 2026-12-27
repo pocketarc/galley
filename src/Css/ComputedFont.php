@@ -19,12 +19,12 @@ final readonly class ComputedFont
         public string $style,
         public string $weight,
         public int $sizePx,
-        Length|LengthSum|int|string $height,
+        Length|LengthCalculation|int|string $height,
         ?self $parent = null,
         ?self $root = null,
     ) {
         Length::checkFontSize($sizePx);
-        if ($height instanceof LengthSum) {
+        if ($height instanceof LengthCalculation) {
             $height = $height->fontPixels(
                 $sizePx, $face, $parent->lineHeightPx ?? Length::normalLineHeight(Length::INITIAL_FONT_SIZE), $root,
             );
@@ -56,7 +56,7 @@ final readonly class ComputedFont
         $sizePx = match (true) {
             $size === null => $base,
             $size instanceof FontSizeKeyword => $size->pixels($base),
-            $size instanceof LengthSum => $size->fontPixels($base, $initial, Length::normalLineHeight($base), null),
+            $size instanceof LengthCalculation => $size->fontPixels($base, $initial, Length::normalLineHeight($base), null),
             default => $size->resolve(percentOf: $base, font: $initial),
         };
 
@@ -70,7 +70,7 @@ final readonly class ComputedFont
         $sizePx = match (true) {
             $size === null => $this->sizePx,
             $size instanceof FontSizeKeyword => $size->pixels($this->sizePx),
-            $size instanceof LengthSum => $size->pixels($this, $root, $this->sizePx, null),
+            $size instanceof LengthCalculation => $size->pixels($this, $root, $this->sizePx, null),
             default => $this->pixels($size, $root, $this->sizePx),
         };
         if ($face === $this->face && $slant === $this->style && $weight === $this->weight

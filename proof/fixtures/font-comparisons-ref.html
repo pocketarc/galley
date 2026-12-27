@@ -1,0 +1,19 @@
+<!doctype html>
+<style>
+  html { font: 20px/24px Courier }
+  @page {
+    font: 24px/28px Courier;
+    size: 240px 140px;
+    margin: 28px 16px;
+    @top-left { content: "Order 2"; font: 16px/20px Courier }
+  }
+  @page :first {
+    font: 16px/24px Courier;
+    size: 192px 120px;
+    @top-left { content: "Order 1"; font: 12px/16px Courier }
+  }
+  p { font: 16px/20px Courier; width: 160px; background: yellow }
+  p + p { break-before: page }
+</style>
+<p>Paper and ink pads</p>
+<p>Paper and ink pads</p>

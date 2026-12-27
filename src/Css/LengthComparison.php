@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
+use PocketArc\Galley\Font;
 use PocketArc\Galley\Paper;
 
 final readonly class LengthComparison implements LengthCalculation
@@ -111,6 +112,14 @@ final readonly class LengthComparison implements LengthCalculation
             'max' => max($pixels),
             default => max($pixels[0], min($pixels[1], $pixels[2])),
         };
+    }
+
+    public function fontPixels(int $size, Font $face, int $lineHeight, ?ComputedFont $root): int
+    {
+        return $this->choose(array_map(
+            static fn (LengthCalculation $arg) => $arg->fontPixels($size, $face, $lineHeight, $root),
+            $this->arguments,
+        ));
     }
 
     public function pixels(ComputedFont $font, ComputedFont $root, ?int $percentOf, ?Paper $viewport): int

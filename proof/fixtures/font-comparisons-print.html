@@ -1,0 +1,16 @@
+<!doctype html>
+<link rel="match" href="font-comparisons-ref.html">
+<style>
+  html { font: clamp(16px, 125%, 24px)/max(1em + 4px, 1lh) Courier }
+  @page {
+    font: min(120%, 24px)/max(1em + 4px, 1lh) Courier;
+    size: clamp(180px, 12em, 240px) max(120px, 5lh);
+    margin: 28px 16px;
+    @top-left { content: "Order " counter(page); font: clamp(12px, 75%, 16px)/max(1em + 4px, 16px) Courier }
+  }
+  @page :first { font-size: max(80%, 12px) }
+  p { font: clamp(12px, 80%, 18px)/max(1em + 4px, 18px) Courier; width: 100vw; background: yellow }
+  p + p { break-before: page }
+</style>
+<p>Paper and ink pads</p>
+<p>Paper and ink pads</p>

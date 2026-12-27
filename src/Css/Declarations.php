@@ -382,8 +382,8 @@ final class Declarations
         }
         $sizes = [];
         foreach ($dimensions as $dimension) {
-            $length = str_starts_with($dimension, 'calc(')
-                ? LengthSum::parse($dimension, viewport: false, percentage: false)
+            $length = str_contains($dimension, '(')
+                ? LengthComparison::parse($dimension, viewport: false, percentage: false)
                 : Length::parse($dimension);
             if ($length === null || ($length instanceof Length && $length->isZero())) {
                 return [];
@@ -611,6 +611,24 @@ final class Declarations
         return $property === null ? [] : [$name => $property];
     }
 
+    private static function fontPart(string $value, int &$offset): ?string
+    {
+        if (!preg_match('~\G(?:[a-z][a-z0-9_-]*+|[^\s/\x1f%]++%?)~', $value, $match, 0, $offset)) {
+            return null;
+        }
+        $end = $offset + strlen($match[0]);
+        if (($value[$end] ?? '') === '(') {
+            $end = Tokenizer::functionEnd($value, $end);
+            if ($end === null) {
+                return null;
+            }
+        }
+        $part = substr($value, $offset, $end - $offset);
+        $offset = $end + strspn($value, " \t\r\n\f\v", $end);
+
+        return $part;
+    }
+
     private static function fontShorthand(string $value, array $strings): array
     {
         $style = $weight = null;
@@ -618,11 +636,10 @@ final class Declarations
         // Before the font size, each `normal` can fill one unset slot for
         // style, variant, weight or width.
         for ($i = 0; $i <= 4; ++$i) {
-            if (!preg_match('~\G(calc\([^()]*+\)|[a-z][a-z0-9_-]*+|[^\s/\x1f%]++%?)\s*~', $value, $match, 0, $offset)) {
+            $part = self::fontPart($value, $offset);
+            if ($part === null) {
                 break;
             }
-            $offset += strlen($match[0]);
-            $part = $match[1];
             if ($part === 'normal') {
                 continue;
             }
@@ -640,14 +657,16 @@ final class Declarations
             }
             $height = 'normal';
             if (($value[$offset] ?? '') === '/') {
-                if (!preg_match('~\G/\s*(calc\([^()]*+\)|[^\s/\x1f%]++%?)\s*~', $value, $match, 0, $offset)) {
+                ++$offset;
+                $offset += strspn($value, " \t\r\n\f\v", $offset);
+                $part = self::fontPart($value, $offset);
+                if ($part === null) {
                     break;
                 }
-                $height = self::fontProperty('line-height', $match[1], $strings);
+                $height = self::fontProperty('line-height', $part, $strings);
                 if ($height === null) {
                     break;
                 }
-                $offset += strlen($match[0]);
             }
 
             return [
@@ -662,7 +681,7 @@ final class Declarations
         throw new InvalidArgumentException('Unsupported CSS font shorthand.');
     }
 
-    private static function fontProperty(string $name, string $value, array $strings): Font|FontSizeKeyword|string|Length|LengthSum|null
+    private static function fontProperty(string $name, string $value, array $strings): Font|FontSizeKeyword|string|Length|LengthCalculation|null
     {
         if ($name === 'font-size' || $name === 'line-height') {
             if ($name === 'font-size' && ($keyword = FontSizeKeyword::tryFrom($value)) !== null) {
@@ -671,10 +690,12 @@ final class Declarations
             if ($name === 'line-height' && $value === 'normal') {
                 return $value;
             }
-            if (str_starts_with($value, 'calc(')) {
-                return $name === 'font-size'
-                    ? LengthSum::parse($value, viewport: false)
-                    : LengthSum::lengthOrNumber($value, viewport: false, percentage: true);
+            if (str_contains($value, '(')) {
+                if ($name === 'line-height' && str_starts_with($value, 'calc(') && !preg_match('/[a-z%]/', substr($value, 5))) {
+                    return LengthSum::lengthOrNumber($value, viewport: false, percentage: true);
+                }
+
+                return LengthComparison::parse($value, viewport: false);
             }
             $length = Length::parse($value, percentage: true, unitless: $name === 'line-height');
 
