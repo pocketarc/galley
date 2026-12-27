@@ -37,6 +37,11 @@ final readonly class LengthSum extends LengthCalculation
         return $scale->numerator === $scale->denominator && $scale->sign === 1 ? $value : new self([[1, $value]], $scale);
     }
 
+    public function calculationUnit(): ?string
+    {
+        return self::commonUnit(array_column($this->terms, 1));
+    }
+
     public function containsPercentage(): bool
     {
         return array_any($this->terms, static fn (array $term) => $term[1] instanceof Length
@@ -53,13 +58,14 @@ final readonly class LengthSum extends LengthCalculation
         return array_any($this->terms, static fn (array $term) => $term[1]->usesViewport());
     }
 
-    public function fractions(int $size, Font $face, int $lineHeight, ?ComputedFont $root, ?Paper $viewport): ComputedFraction
+    public function fractions(int $size, Font $face, int $lineHeight, ?ComputedFont $root, ?Paper $viewport, bool $coefficient = false): ComputedFraction
     {
         // Resolve font and viewport units before percentages. The percentage basis can change on the next sheet.
         $terms = [];
         foreach ($this->terms as [$sign, $term]) {
             $terms[] = [$sign, match (true) {
-                $term instanceof LengthCalculation => $term->fractions($size, $face, $lineHeight, $root, $viewport),
+                $term instanceof LengthCalculation => $term->fractions($size, $face, $lineHeight, $root, $viewport, $coefficient),
+                $coefficient => $term->fractionOf(1, 1),
                 $term->isPercentage() => $term,
                 default => $term->fraction($size, $face, $lineHeight, $root, $viewport),
             }];

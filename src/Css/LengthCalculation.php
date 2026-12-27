@@ -13,13 +13,29 @@ abstract readonly class LengthCalculation
     {
     }
 
+    abstract public function calculationUnit(): ?string;
+
+    protected static function commonUnit(array $values): ?string
+    {
+        $unit = null;
+        foreach ($values as $value) {
+            $next = $value->calculationUnit();
+            if ($next === null || ($unit !== null && $unit !== $next)) {
+                return null;
+            }
+            $unit = $next;
+        }
+
+        return $unit;
+    }
+
     abstract public function containsPercentage(): bool;
 
     abstract public function usesPageFont(): bool;
 
     abstract public function usesViewport(): bool;
 
-    abstract public function fractions(int $size, Font $face, int $lineHeight, ?ComputedFont $root, ?Paper $viewport): ComputedFraction;
+    abstract public function fractions(int $size, Font $face, int $lineHeight, ?ComputedFont $root, ?Paper $viewport, bool $coefficient = false): ComputedFraction;
 
     public function compute(ComputedFont $font, ComputedFont $root, ?Paper $viewport): ComputedLength
     {

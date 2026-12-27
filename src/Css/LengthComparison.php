@@ -35,6 +35,11 @@ final readonly class LengthComparison extends LengthCalculation
         return $result instanceof LengthScale ? Length::multiplier($result) : $result;
     }
 
+    public function calculationUnit(): ?string
+    {
+        return self::commonUnit($this->arguments);
+    }
+
     public function containsPercentage(): bool
     {
         return array_any($this->arguments, static fn (LengthCalculation $arg) => $arg->containsPercentage());
@@ -50,10 +55,10 @@ final readonly class LengthComparison extends LengthCalculation
         return array_any($this->arguments, static fn (LengthCalculation $arg) => $arg->usesViewport());
     }
 
-    public function fractions(int $size, Font $face, int $lineHeight, ?ComputedFont $root, ?Paper $viewport): ComputedFraction
+    public function fractions(int $size, Font $face, int $lineHeight, ?ComputedFont $root, ?Paper $viewport, bool $coefficient = false): ComputedFraction
     {
         $terms = array_map(
-            static fn (LengthCalculation $arg) => [1, $arg->fractions($size, $face, $lineHeight, $root, $viewport)],
+            static fn (LengthCalculation $arg) => [1, $arg->fractions($size, $face, $lineHeight, $root, $viewport, $coefficient)],
             $this->arguments,
         );
 

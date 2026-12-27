@@ -14,8 +14,6 @@ final class CalculationParser
     private int $offset = 0;
     private int $remaining = 32;
     private bool $space = false;
-    private bool $absolute = true;
-    private ?string $signUnit = null;
 
     private function __construct(
         private readonly string $value,
@@ -31,8 +29,8 @@ final class CalculationParser
         if ($parser->offset !== strlen($value) || $result instanceof CalculatedDimension) {
             return null;
         }
-        // Parse the entire expression before validating an absolute calculation, including inactive rules.
-        if ($parser->absolute && $result instanceof LengthCalculation) {
+        // Check absolute lengths after the full calculation, including inactive rules. Relative units may cancel before this check.
+        if ($result instanceof LengthCalculation && $result->calculationUnit() === 'px') {
             $size = Length::INITIAL_FONT_SIZE;
             $result->fontPixels($size, Font::Courier, Length::normalLineHeight($size), null);
         }
@@ -102,15 +100,31 @@ final class CalculationParser
         return $length->fractions($size, $font, Length::normalLineHeight($size), null, null)->evaluate(null, 1);
     }
 
-    private function sign(LengthCalculation|LengthScale|CalculatedDimension $argument): LengthScale
+    private function resolve(LengthCalculation|CalculatedDimension|null $argument): ?CalculatedDimension
     {
-        $value = match (true) {
-            $argument instanceof LengthCalculation => self::pixels($argument, $this->mediaFont ?? Font::Courier),
-            $argument instanceof CalculatedDimension => $argument->value,
-            default => $argument,
-        };
+        if (!$argument instanceof LengthCalculation) {
+            return $argument;
+        }
+        // Resolve media-query lengths against the initial font before comparing their pixel values.
+        if ($this->mediaFont !== null) {
+            return new CalculatedDimension(self::pixels($argument, $this->mediaFont), 'px');
+        }
+        $unit = $argument->calculationUnit();
+        if ($unit === null || $unit === '%') {
+            return null;
+        }
 
-        return new LengthScale($value->numerator === 0 ? 0 : 1, 1, $value->sign);
+        // A shared relative unit cancels in a ratio.
+        $value = $argument->fractions(1, Font::Courier, 1, null, null, coefficient: $unit !== 'px');
+
+        return new CalculatedDimension($value->evaluate(null, 1), $unit);
+    }
+
+    private function sign(LengthCalculation|LengthScale|CalculatedDimension $argument): ?LengthScale
+    {
+        $value = $argument instanceof LengthScale ? $argument : $this->resolve($argument)?->value;
+
+        return $value === null ? null : new LengthScale($value->numerator === 0 ? 0 : 1, 1, $value->sign);
     }
 
     private function group(int $depth): LengthCalculation|LengthScale|CalculatedDimension|null
@@ -125,15 +139,7 @@ final class CalculationParser
         $operator = $match[1] ?? 'calc';
         if (in_array($operator, ['calc', 'abs', 'sign'], true)) {
             $this->skipSpaces();
-            if ($operator === 'sign' && $this->mediaFont === null) {
-                // Each nested `sign()` resolves its own unit before its result multiplies a length in another unit.
-                $outerUnit = $this->signUnit;
-                $this->signUnit = '';
-                $argument = $this->sum($depth);
-                $this->signUnit = $outerUnit;
-            } else {
-                $argument = $this->sum($depth);
-            }
+            $argument = $this->sum($depth);
             if ($argument === null || ($this->value[$this->offset] ?? '') !== ')') {
                 return null;
             }
@@ -271,7 +277,7 @@ final class CalculationParser
     private function product(int $depth): LengthCalculation|LengthScale|CalculatedDimension|null
     {
         $scale = new LengthScale();
-        $unit = $length = null;
+        $unit = null;
         $operator = '*';
         while (true) {
             $divide = $operator === '/';
@@ -280,40 +286,49 @@ final class CalculationParser
                     return null;
                 }
                 $this->offset += strlen($match[0]);
-                $this->skipSpaces();
-                if (isset($match[3])) {
-                    if ($unit !== null || $length !== null || $divide) {
-                        return null;
-                    }
-                    $unit = $match[3];
-                }
-                $scale = $scale->by($match[2], $match[1] === '-', $divide);
+                $factor = (new LengthScale())->by($match[2], $match[1] === '-', false);
+                $next = $match[3] ?? null;
             } else {
                 $group = $this->group($depth + 1);
                 if ($group === null) {
                     return null;
                 }
-                $this->skipSpaces();
-                if ($group instanceof CalculatedDimension) {
-                    if ($unit !== null || $length !== null || $divide) {
-                        return null;
-                    }
-                    $unit = $group->unit;
-                    $group = $group->value;
-                }
-                if ($group instanceof LengthScale) {
-                    if ($divide && $group->numerator === 0) {
-                        return null;
-                    }
-                    $scale = $divide
-                        ? $scale->multiply($group->denominator, $group->numerator, $group->sign < 0)
-                        : $scale->multiply($group->numerator, $group->denominator, $group->sign < 0);
-                } elseif ($unit === null && $length === null && !$divide) {
-                    $length = $group;
-                } else {
+                [$factor, $next] = match (true) {
+                    $group instanceof LengthScale => [$group, null],
+                    $group instanceof CalculatedDimension => [$group->value, $group->unit],
+                    default => [new LengthScale(), $group],
+                };
+            }
+            if ($factor === null) {
+                return null;
+            }
+            $this->skipSpaces();
+
+            // Retain the unit with the product until division cancels it or a length is required.
+            if ($divide && $next !== null) {
+                if ($unit === null) {
                     return null;
                 }
+                $top = $this->resolve($this->dimension($scale, $unit));
+                $bottom = $this->resolve($this->dimension($factor, $next));
+                if ($top === null || $bottom === null || $top->unit !== $bottom->unit) {
+                    return null;
+                }
+                $scale = $top->value;
+                $factor = $bottom->value;
+                $unit = null;
+            } elseif ($next !== null) {
+                if ($unit !== null) {
+                    return null;
+                }
+                $unit = $next;
             }
+            if ($divide && $factor->numerator === 0) {
+                return null;
+            }
+            $scale = $divide
+                ? $scale->multiply($factor->denominator, $factor->numerator, $factor->sign < 0)
+                : $scale->multiply($factor->numerator, $factor->denominator, $factor->sign < 0);
             if ($scale === null) {
                 return null;
             }
@@ -325,30 +340,17 @@ final class CalculationParser
             $this->skipSpaces();
         }
 
-        if ($unit !== null) {
-            $term = Length::product($scale, $unit, $this->viewport);
-            if ($term === null) {
-                return CalculatedDimension::from($scale, $unit);
-            }
-            $basis = $term->calculationUnit();
-            if ($this->signUnit === null) {
-                $this->absolute = $this->absolute && $basis === 'px';
-            } else {
-                if ($basis === '%' || ($this->signUnit !== '' && $this->signUnit !== $basis)) {
-                    return null;
-                }
-                $this->signUnit = $basis;
-                // For shared relative units, the unit scale is positive and cancels from the sign calculation.
-                if ($basis !== 'px') {
-                    $term = Length::product($scale, 'px', false);
-                }
-            }
+        return $unit === null ? $scale : $this->dimension($scale, $unit);
+    }
 
-            return $term === null ? null : LengthSum::single($term);
+    private function dimension(LengthScale $scale, string|LengthCalculation $unit): LengthCalculation|CalculatedDimension|null
+    {
+        if ($unit instanceof LengthCalculation) {
+            return LengthSum::scaled($unit, $scale);
         }
+        $length = Length::product($scale, $unit, $this->viewport);
 
-        // Keep the scale separate until the percentage basis is available.
-        return $length === null ? $scale : LengthSum::scaled($length, $scale);
+        return $length === null ? CalculatedDimension::from($scale, $unit) : LengthSum::single($length);
     }
 
     private function skipSpaces(): bool
