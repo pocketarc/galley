@@ -171,6 +171,15 @@ final class Tokenizer
         return trim(str_replace("\f", " ", $clean));
     }
 
+    public static function keyword(string $token, array $strings): string
+    {
+        // Decode only complete identifiers. An escaped digit must not become a channel value, and an escaped
+        // comma must not separate channels.
+        $name = self::identifierValue($token, $strings);
+
+        return preg_match('/\A[a-z][a-z0-9-]*+\z/i', $name) ? $name : $token;
+    }
+
     public static function identifierValue(string $name, array $strings): string
     {
         if (!str_contains($name, "\x1e")) {

@@ -74,6 +74,8 @@ sources:
   - proof/fixtures/dashed-underline-ref.html
   - proof/fixtures/wavy-overline-print.html
   - proof/fixtures/wavy-overline-ref.html
+  - proof/fixtures/escaped-color-names-print.html
+  - proof/fixtures/escaped-color-names-ref.html
   - proof/fixtures/error-marks-print.html
   - proof/fixtures/error-marks-ref.html
   - proof/fixtures/background-opacity-print.html
@@ -1525,6 +1527,7 @@ sources:
   - tests/PdfPageLabelsTest.php
   - tests/ReftestTest.php
   - tests/RelationalSelectorTest.php
+  - tests/EscapedColorTest.php
   - tests/RgbColorTest.php
   - tests/RootLineHeightTest.php
   - tests/RootSizingTest.php
@@ -3106,7 +3109,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 523 comparisons. In 292 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 524 comparisons. In 292 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -3330,7 +3333,9 @@ Only `rebeccapurple` has a visual test of its own among the 148 [color names](/r
 
 The green squares all use valid colors. They would still match if Galley accepted a mixture of numbers and percentages in the [comma-separated form](/reference/html/#rgb-functions). `RgbColorTest.php` checks that Galley rejects all 30 examples in `parsing/color-invalid-rgb.html`, including `rgb(10%, 50%, 0)`. It also compares 12 literal colors in `parsing/color-valid-rgb.html` with their expected RGB values.
 
-`CalculatedRgbTest.php` compares the PDFs for 74 of the 96 rows in the [computed RGB tests](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color/parsing/color-computed-rgb.html). Each pair uses the input and expected colors as paragraph backgrounds so the test can check partial opacity. Two rows use escaped function names, two use custom properties and 18 depend on the element’s font size. The test skips those rows and the two examples outside the array that change the container width.
+`CalculatedRgbTest.php` compares the PDFs for 76 of the 96 rows in the [computed RGB tests](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color/parsing/color-computed-rgb.html). Each pair uses the input and expected colors as paragraph backgrounds so the test can check partial opacity. Two rows use custom properties and 18 depend on the element’s font size. The test skips those rows and the two examples outside the array that change the container width.
+
+The first two bands in `escaped-color-names-print.html` use the [escaped function names](/reference/html/#color) from the computed RGB tests. Both must print as `#003366`. The third band spells `rebeccapurple` with a hexadecimal escape for `a`. The last uses escapes in the function name, the color space and both colors. It mixes the red text color with blue in sRGB to give `#800080`.
 
 In `calculated-rgb-print.html`, half of 255 rounds up to 128 in the first band. Black at 40% opacity over white gives `#999` in the second. The third limits the red and blue channels to 255 and zero. The last band mixes equal parts black and red with a red channel of 126.6. Half of 126.6 rounds to 63. Rounding the input first would give 127 and turn the result into 64.
 

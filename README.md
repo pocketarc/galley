@@ -511,6 +511,8 @@ Galley keeps text and background colors in the PDF for both `print-color-adjust:
 
 Both `rgb()` and `rgba()` accept spaces or commas between channels. With spaces, you can mix numbers and percentages, as in `rgb(0 50% 0 / 1)`. With commas, use three numbers or three percentages. In either syntax, omit the alpha channel or set it to `1` or `100%` for full opacity.
 
+CSS escapes work in color names and function names. In `r\67 b(0 51 102)`, the escape `\67` produces `g`. The space ends the escape, and the following `b` remains part of `rgb`. The result is `#003366`.
+
 Use `rgb(calc(255 / 2) 0 0 / calc(100% / 4))` to set the red channel to half intensity and opacity to 25%. Galley prints the red channel as 128 when the calculation yields 127.5.
 
 For example, `rebeccapurple`, `#639`, `#639f`, `#663399`, `#663399ff`, `rgb(102 51 153)`, `rgb(102, 51, 153)` and `rgba(40%, 20%, 60%, 100%)` all specify the same shade of purple.
@@ -892,7 +894,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 523 visual comparisons include 292 unchanged test-reference pairs from Web Platform Tests (WPT).
+Of the 524 visual comparisons, 292 are unchanged test-reference pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
