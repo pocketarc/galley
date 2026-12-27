@@ -75,6 +75,11 @@ final class SrgbGamut
             default => $value / $scale,
         }, $values);
         [$r, $g, $b] = $channels;
+        // Matrix rounding can leave neutral colors with unequal RGB channels, giving them a strong HSL hue
+        // near white.
+        if (!str_starts_with($space, 'xyz') && $r === $g && $g === $b) {
+            return $channels;
+        }
 
         return match ($space) {
             'display-p3', 'display-p3-linear' => self::linearP3ToSrgb($channels),
@@ -297,6 +302,9 @@ final class SrgbGamut
         $y = $lightness / 116;
         $inverse = static fn (float $v): float => $v > 8 / 116
             ? ($v + 16 / 116) ** 3 : $v * 116 * 27 / 24389;
+        if ($a == 0 && $b == 0) {
+            return array_fill(0, 3, $inverse($y));
+        }
         $x = $inverse($y + $a / 500) * (0.3457 / 0.3585);
         $z = $inverse($y - $b / 200) * (0.2958 / 0.3585);
 
@@ -425,6 +433,11 @@ final class SrgbGamut
 
     private static function encoded(float $channel): float
     {
+        // Applying the sRGB transfer formula to 1 can produce a value slightly below 1, and mixing it with
+        // black can round a channel to 127 instead of 128.
+        if (abs($channel) === 1.0) {
+            return $channel;
+        }
         if (abs($channel) <= 0.0031308) {
             return $channel * 12.92;
         }
@@ -455,6 +468,9 @@ final class SrgbGamut
     private static function fromOklab(array $lab): array
     {
         [$lightness, $a, $b] = $lab;
+        if ($a == 0 && $b == 0) {
+            return array_fill(0, 3, $lightness ** 3);
+        }
         $l = ($lightness + 0.3963377774 * $a + 0.2158037573 * $b) ** 3;
         $m = ($lightness - 0.1055613458 * $a - 0.0638541728 * $b) ** 3;
         $s = ($lightness - 0.0894841775 * $a - 1.2914855480 * $b) ** 3;

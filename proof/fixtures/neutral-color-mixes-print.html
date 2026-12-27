@@ -1,0 +1,13 @@
+<!doctype html>
+<link rel="match" href="neutral-color-mixes-ref.html">
+<style>
+  @page { size: 160px 96px; margin: 0 }
+  div { height: 24px; background: color-mix(in hsl, lch(100% 0 0), blue) }
+  div + div { background: color-mix(in hwb, oklch(100% 0 0), blue) }
+  div + div + div { background: color-mix(in hsl, color(rec2020 1 1 1), blue) }
+  div + div + div + div { background: color-mix(in hsl, hsl(0 100% 100%), blue) }
+</style>
+<div></div>
+<div></div>
+<div></div>
+<div></div>

@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Css\Color;
+use PocketArc\Galley\Css\ColorMix;
 use PocketArc\Galley\Css\SrgbGamut;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Paper;
@@ -343,20 +344,91 @@ final class ColorMixTest extends TestCase
         }
     }
 
-    public function testMixesWithExplicitAlphaFromWebPlatformTests(): void
+    public function testLiteralColorMixesFromWebPlatformTests(): void
     {
         $file = __DIR__.'/../proof/wpt/css/css-color/parsing/color-computed-color-mix-function.html';
         $source = file_get_contents($file);
         self::assertIsString($source);
-        $pattern = '~^\s*fuzzy_test_computed_color\(`([^`$]+)`,\s*`([^`$]+ / [^`$]+)`\)~m';
+        $pattern = '~^\s*fuzzy_test_computed_color\(`([^`$]+)`,\s*[`\']([^`\'$]+)[`\'](?:,\s*[.\d]+)?\)~m';
         preg_match_all($pattern, $source, $rows, PREG_SET_ORDER);
         $examples = array_filter($rows, static fn (array $row) => !str_contains($row[0], 'calc('));
-        self::assertCount(144, $examples);
+        self::assertCount(435, $examples);
         foreach ($examples as [, $mix, $reference]) {
+            if ($mix === 'color-mix(in oklch, white, blue)') {
+                // The mix retains chroma beyond the upstream reference's three decimal places and changes the
+                // red channel by one.
+                self::assertSame('73a3ff', Color::parse($reference));
+                self::assertSame('74a3ff', Color::parse($mix));
+                continue;
+            }
             $expected = Color::parsePaint($reference, partial: true);
             self::assertNotNull($expected, $reference);
             self::assertSame($expected, Color::parsePaint($mix, partial: true), $mix);
         }
+    }
+
+    #[TestWith(['lab(100 0 0)'])]
+    #[TestWith(['lch(100% 0 180)'])]
+    #[TestWith(['oklab(1 0 0)'])]
+    #[TestWith(['oklch(100% 0 90)'])]
+    #[TestWith(['color(srgb-linear 1 1 1)'])]
+    #[TestWith(['color(display-p3 1 1 1)'])]
+    #[TestWith(['color(display-p3-linear 1 1 1)'])]
+    #[TestWith(['color(a98-rgb 1 1 1)'])]
+    #[TestWith(['color(prophoto-rgb 1 1 1)'])]
+    #[TestWith(['color(rec2020 1 1 1)'])]
+    public function testConvertedWhiteTakesTheOtherColorHue(string $white): void
+    {
+        self::assertSame('9f9fdf', Color::parse('color-mix(in hsl, '.$white.', blue)'));
+        self::assertSame('8080ff', Color::parse('color-mix(in hwb, blue, '.$white.')'));
+        self::assertSame('808080', Color::parse('color-mix(in srgb, '.$white.', black)'));
+        $mix = 'color-mix(in hsl, '.$white.', rgb(0 0 255 / .5))';
+        self::assertSame(Color::parsePaint(str_replace($white, 'white', $mix), partial: true),
+            Color::parsePaint($mix, partial: true));
+    }
+
+    public function testConvertedGraysHaveEqualChannels(): void
+    {
+        foreach (['lab', 'lch', 'oklab', 'oklch', 'a98-rgb', 'prophoto-rgb', 'rec2020'] as $space) {
+            $values = match ($space) {
+                'lab', 'lch' => [50, 0, 0],
+                'oklab', 'oklch' => [0.5, 0, 0],
+                default => [0.5, 0.5, 0.5],
+            };
+            $rgb = SrgbGamut::mixChannels($space, $values);
+            self::assertNotNull($rgb);
+            self::assertSame([$rgb[0], $rgb[0], $rgb[0]], $rgb, $space);
+            self::assertNull(SrgbGamut::mixCoordinates('hsl', $rgb)[2], $space);
+        }
+    }
+
+    #[TestWith(['xyz', 'ccb7b4'])]
+    #[TestWith(['xyz-d50', 'beb9cf'])]
+    #[TestWith(['xyz-d65', 'ccb7b4'])]
+    public function testEqualXyzValuesCanStillProduceAColor(string $space, string $hex): void
+    {
+        self::assertSame($hex, Color::parse('color-mix(in srgb, color('.$space.' .5 .5 .5))'));
+    }
+
+    public function testWhiteKeepsItsExplicitHueInTheSameColorSpace(): void
+    {
+        self::assertSame('ff80ff', Color::parse('color-mix(in hsl, hsl(0 100% 100%), blue)'));
+        self::assertSame('ff80ff', Color::parse('color-mix(in hwb, hwb(0 100% 0%), blue)'));
+    }
+
+    public function testAnOklchMixKeepsMorePrecisionThanTheRoundedReference(): void
+    {
+        $offset = 0;
+        $mix = ColorMix::read('in oklch, white, blue', $offset);
+        self::assertNotNull($mix);
+        self::assertTrue($mix->add('ffffff'));
+        self::assertTrue($mix->add('0000ff'));
+        $result = $mix->result(partial: false);
+        self::assertNotNull($result);
+        self::assertEqualsWithDelta([0.726, 0.157, 264.052], $result->values, 0.0005);
+        self::assertSame('74a3ff', SrgbGamut::mixPaint($result->rgb));
+        self::assertSame(Color::parse('color-mix(in oklab, white, blue)'),
+            Color::parse('color-mix(in oklch, white, blue)'));
     }
 
     #[TestWith(['in srgb, red, transparent .000000000000001%', 'ff0000'])]

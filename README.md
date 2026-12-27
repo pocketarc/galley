@@ -495,6 +495,8 @@ Set `background` to `color-mix(in srgb, red 40%, transparent)` to print red at 4
 
 In `color-mix(in srgb, rgb(none 0 0), white)`, the first color's missing red channel is filled from white. Both red channels are now 255. The result is `#ff8080`.
 
+In `color-mix(in hsl, lch(100% 0 0), blue)`, conversion to HSL removes white's hue. The mix then uses blue's hue and produces `#9f9fdf`.
+
 Mixing the same colors in different spaces produces different results. With equal shares of black and white, `color-mix(black, white)` uses Oklab and produces `#636363`. With `in srgb`, it produces `#808080`. With `in srgb-linear`, it produces `#bcbcbc`. You can also mix colors in Lab, LCH, and OKLCH.
 
 In `color-mix(in hsl, red, blue)`, the shorter path between the hues passes through magenta. Use `color-mix(in hsl longer hue, red, blue)` for the path through lime green.
@@ -886,7 +888,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 520 visual comparisons include 292 unchanged test and reference pairs from Web Platform Tests (WPT).
+The 521 visual comparisons include 292 unchanged test and reference pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
