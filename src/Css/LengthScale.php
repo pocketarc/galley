@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
+use LogicException;
+
 final readonly class LengthScale
 {
     public function __construct(
@@ -68,6 +70,42 @@ final readonly class LengthScale
         $factor = self::gcd(abs($numerator), $denominator);
 
         return new self(intdiv(abs($numerator), $factor), intdiv($denominator, $factor), $numerator < 0 ? -1 : 1);
+    }
+
+    public function stepped(string $operator, self $step): ?self
+    {
+        if ($step->numerator === 0) {
+            return null;
+        }
+        $ratio = $this->multiply($step->denominator, $step->numerator);
+        if ($ratio === null) {
+            return null;
+        }
+        $remainder = $ratio->numerator % $ratio->denominator;
+        if ($remainder === 0) {
+            return $operator === 'mod' || $operator === 'rem' ? new self(0) : $this;
+        }
+
+        $gap = $ratio->denominator - $remainder;
+        $opposite = $this->sign !== $step->sign;
+        if ($operator === 'mod') {
+            return $step->multiply($opposite ? $gap : $remainder, $ratio->denominator);
+        }
+        if ($operator === 'rem') {
+            return $step->multiply($remainder, $ratio->denominator, $opposite);
+        }
+
+        // Compare the remainder to the distance to the next multiple. Doubling the remainder could overflow.
+        $away = match ($operator) {
+            'nearest' => $remainder > $gap || ($remainder === $gap && $this->sign > 0),
+            'up' => $this->sign > 0,
+            'down' => $this->sign < 0,
+            'to-zero' => false,
+            default => throw new LogicException($operator),
+        };
+        $multiple = intdiv($ratio->numerator, $ratio->denominator) + ($away ? 1 : 0);
+
+        return $step->multiply($multiple, 1, $opposite);
     }
 
     public static function choose(string $operator, array $values): self

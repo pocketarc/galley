@@ -496,6 +496,15 @@ final class TextSpacingTest extends TestCase
         self::assertEquals([42, 55], array_column($lines, 'leftPx'));
     }
 
+    public function testRoundingKeepsTheDeclaringFont(): void
+    {
+        $html = '<style>section {font:20px Courier; word-spacing:round(80%, 1ch); letter-spacing:mod(1ch, 50%)}'
+            .'p {font-size:10px}</style><section>A B<p>A B</p></section>';
+        $lines = $this->lines($html);
+        self::assertEquals([12, 12], array_column($lines, 'wordSpacingPx'));
+        self::assertEquals([2, 2], array_column($lines, 'letterSpacingPx'));
+    }
+
     public function testTheChildKeepsTheDeclaredFontUnitsInsideAbsoluteValues(): void
     {
         $html = '<style>section {font:20px Courier; word-spacing:abs(80% - 1ch); letter-spacing:abs(1ch - 50%)}'
