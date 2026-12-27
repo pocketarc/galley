@@ -1249,7 +1249,7 @@ final class Declarations
                 $parsed = match ($property) {
                     'width' => self::lineWidth($token, $viewport),
                     'style' => in_array($token, self::LINE_STYLES, true) ? $token : null,
-                    'color' => Color::parsePaint(str_replace("\v", ' ', $token)),
+                    'color' => Color::parsePaint(str_replace("\v", ' ', $token), partial: true),
                 };
                 if ($parsed === null) {
                     return [];
@@ -1294,7 +1294,7 @@ final class Declarations
             } elseif ($width === null && ($length = self::lineWidth($part, $viewport)) !== null) {
                 $width = $length;
             } elseif ($color === null) {
-                $color = Color::parsePaint(str_replace("\v", ' ', $part), partial: $name === 'outline');
+                $color = Color::parsePaint(str_replace("\v", ' ', $part), partial: true);
                 if ($color === null) {
                     return [];
                 }

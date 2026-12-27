@@ -408,6 +408,8 @@ sources:
   - proof/fixtures/text-wrap-ref.html
   - proof/fixtures/double-borders-print.html
   - proof/fixtures/double-borders-ref.html
+  - proof/fixtures/border-opacity-print.html
+  - proof/fixtures/border-opacity-ref.html
   - proof/fixtures/transparent-borders-print.html
   - proof/fixtures/transparent-borders-ref.html
   - proof/fixtures/two-pages-ref.html
@@ -449,6 +451,7 @@ sources:
   - proof/fixtures/zero-width-space-ref.html
   - proof/fixtures/wrap-print.html
   - proof/fixtures/wrap-ref.html
+  - proof/wpt/css/css-borders/parsing/border-color-computed.html
   - proof/wpt/css/css-borders/parsing/border-color-values.json
   - proof/wpt/css/css-borders/parsing/border-shorthand-values.json
   - proof/wpt/css/css-borders/parsing/border-width-computed.html
@@ -1327,6 +1330,7 @@ sources:
   - src/Layout/LayoutTarget.php
   - src/Layout/PageCounters.php
   - src/Layout/BlockWidth.php
+  - src/Layout/BorderGroup.php
   - src/Layout/BorderSide.php
   - src/Layout/InlineBox.php
   - src/Layout/AlignedSubtree.php
@@ -1368,6 +1372,7 @@ sources:
   - tests/BlockListItemTest.php
   - tests/BlockSpacingTest.php
   - tests/BlockWidthTest.php
+  - tests/BorderOpacityTest.php
   - tests/BorderColorTest.php
   - tests/BorderShorthandTest.php
   - tests/BorderStyleTest.php
@@ -2590,6 +2595,14 @@ In `double-borders-print.html`, the [page border](/reference/html/#page-borders)
 
 The reference builds each pair of lines from two nested blocks with solid borders. Two pixels of padding separate the blocks. `DoubleBorderTest.php` also checks the coordinates in the PDF for widths of 1, 2 and 5 pixels. Even a 1-pixel border has room for two lines in the PDF because each line and the gap take a quarter of a point.
 
+## Why the same border looks darker on yellow
+
+In `border-opacity-print.html`, two yellow paragraphs have a [six-pixel black border](/reference/html/#block-borders) at 40% opacity. The first paragraph’s background extends to the outer edge of the border, which appears dark yellow (`#999900`). The second paragraph uses `background-clip: padding-box`. Its border sits over the white page and appears gray (`#999999`).
+
+The reference gives each yellow rectangle a wrapper with six pixels of padding in the expected color. Filling only the area inside both borders would leave both frames gray.
+
+`BorderOpacityTest.php` also checks eight computed colors from the [WPT border color test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-borders/parsing/border-color-computed.html). The test sets the text color to lime, so a side that uses `currentColor` must print lime even when the other sides have explicit colors.
+
 ## How a transparent border reveals the background clip
 
 In `transparent-borders-print.html`, three paragraphs have four pixels of transparent border and four pixels of padding on every side. All three lines start 18 pixels from the sheet edge, including the 10-pixel margin. The [background clip](/reference/html/#background-clipping) changes how much of the navy body shows through.
@@ -3064,7 +3077,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 518 comparisons. In 292 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 519 comparisons. In 292 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

@@ -94,11 +94,11 @@ final readonly class BorderSide
         // white borders.
         $target = $light ? 255 : 0;
         $shade = '';
-        foreach (str_split($color, 2) as $channel) {
+        foreach (str_split(substr($color, 0, 6), 2) as $channel) {
             $shade .= sprintf('%02x', round((3 * hexdec($channel) + $target) / 4));
         }
 
-        return $shade;
+        return $shade.substr($color, 6);
     }
 
     private static function frame(
@@ -116,14 +116,17 @@ final readonly class BorderSide
         [$topColor, $rightColor, $bottomColor, $leftColor] = $colors;
         $innerTop = $y + $top;
         $innerBottom = $y + $height - $bottom;
-        $start = $leftColor === Color::TRANSPARENT ? $left : 0;
-        $end = $rightColor === Color::TRANSPARENT ? $right : 0;
         $bands = [[$topColor, $y, $innerTop], [$bottomColor, $y + $height, $innerBottom]];
         foreach ($bands as [$color, $outer, $inner]) {
             if ($outer === $inner || $color === Color::TRANSPARENT) {
                 continue;
             }
             $bounds = new Rectangle($color, $x, min($outer, $inner), $width, abs($inner - $outer));
+            // Clip both sides to the corner diagonal when either side is translucent because overlapping sides
+            // remain visible through the translucent side.
+            $translucent = Color::hasTransparency($color);
+            $start = $leftColor !== $color && ($translucent || Color::hasTransparency($leftColor)) ? $left : 0;
+            $end = $rightColor !== $color && ($translucent || Color::hasTransparency($rightColor)) ? $right : 0;
             if ($start === 0 && $end === 0) {
                 yield $bounds;
             } else {
