@@ -383,6 +383,8 @@ sources:
   - proof/fixtures/section-counters-ref.html
   - proof/fixtures/counter-labels-print.html
   - proof/fixtures/counter-labels-ref.html
+  - proof/fixtures/quote-variables-print.html
+  - proof/fixtures/quote-variables-ref.html
   - proof/fixtures/inline-quotes-print.html
   - proof/fixtures/inline-quotes-ref.html
   - proof/fixtures/reversed-counters-print.html
@@ -859,6 +861,9 @@ sources:
   - proof/wpt/css/css-inline/parsing/vertical-align-valid.html
   - proof/wpt/css/css-content/attr-case-sensitivity-001.html
   - proof/wpt/css/css-content/attr-case-sensitivity-ref-001.html
+  - proof/wpt/css/css-content/parsing/quotes-computed.html
+  - proof/wpt/css/css-content/parsing/quotes-invalid.html
+  - proof/wpt/css/css-content/parsing/quotes-valid.html
   - proof/wpt/css/css-content/quotes-003.html
   - proof/wpt/css/css-content/reference/quotes-003-ref.html
   - proof/wpt/css/css-content/parsing/content-valid.html
@@ -1918,6 +1923,12 @@ The reference gives each header, footer and bookmark a fixed label. `BookmarkLab
 In `inline-quotes-print.html`, the first paragraph opens a [quotation](/reference/html/#inline-quotations) with a square bracket. The second paragraph closes it on the next sheet. Both `Orders` and `Returns` appear inside `<q>` elements, so both take the second pair of marks. Restarting the nesting level at the page break would put square brackets around `Returns`.
 
 The reference spells out the marks and the source `A3` in ordinary text. `InlineQuoteTest.php` compares the full PDFs. It also compares the drawing commands in [WPT case 003](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content/quotes-003.html) with its reference. That case uses angle brackets for the outer quotation and square brackets for two inner quotations.
+
+## Why the inner quotation marks change on the second sheet
+
+In `quote-variables-print.html`, a square bracket opens a quotation before `Read` and closes it after the period on the next sheet. Both paragraphs use [variables for the quotation marks](/reference/html/#inline-quotations). The second paragraph changes only the inner pair. The first sheet shows `[Read (North)` and the second shows `then «South».]`. A reset at the page break would put square brackets around `South`.
+
+`InlineQuoteTest.php` reads 23 [WPT examples for `quotes`](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content/parsing). It checks each value directly and through a variable. Sixteen examples produce the expected marks. Five supply invalid values. The other two use a four-per-em space (U+2005) that the [built-in fonts](/reference/html/#css-strings) cannot encode. Galley rejects those two strings. These checks use the PHP test suite and add no visual comparisons.
 
 ## Why the countdown starts at 3
 
@@ -3277,7 +3288,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 601 comparisons. In 354 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 62 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 602 comparisons. In 354 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 62 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

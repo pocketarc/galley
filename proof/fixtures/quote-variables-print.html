@@ -1,0 +1,12 @@
+<!doctype html>
+<link rel="match" href="quote-variables-ref.html">
+<style>
+  @page { size: 240px 72px; margin: 16px }
+  :root { --outer: "[" "]"; --inner: "(" ")" }
+  p { quotes: var(--outer) var(--inner) }
+  p:first-child::before { content: open-quote }
+  p + p { break-before: page; --inner: "«" "»" }
+  p + p::after { content: close-quote }
+</style>
+<p>Read <q>North</q></p>
+<p>then <q>South</q>.</p>
