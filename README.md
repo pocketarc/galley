@@ -741,6 +741,8 @@ Use `@media print and ((width < 5in) or (height < 3in))` to select sheets narrow
 
 Use `@media (prefers-color-scheme: light)` for the light theme. Galley has no user settings. In Galley, media queries match `no-preference` for contrast, reduced motion, reduced transparency and reduced data use. They match `none` for forced and inverted colors.
 
+Use `@media (dynamic-range: standard) and (color-gamut: srgb)` to select PDF styles. Galley converts wide-gamut colors to eight-bit sRGB. The `video-dynamic-range` and `video-color-gamut` queries use the same values as `dynamic-range` and `color-gamut`.
+
 Use `@media (overflow-block: paged)` to select styles for paginated output. In Galley, `(color: 8)` matches because each sRGB channel has eight bits. `(resolution: infinite)` matches because Galley writes vector graphics. Galley evaluates these queries against the PDF regardless of which printer or viewer you use.
 
 Galley matches `(color: calc(15 / 2))` because 7.5 rounds to 8 bits per channel. Galley also matches `(resolution >= calc(2x - 96dpi))`. The limit is 96 dots per inch. Galley produces vector output.

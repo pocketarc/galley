@@ -1130,6 +1130,7 @@ sources:
   - proof/wpt/css/mediaqueries/mq-calc-sign-function-004.html
   - proof/wpt/css/mediaqueries/mq-calc-sign-function-005.html
   - proof/wpt/css/mediaqueries/mq-calc-sign-function-006.html
+  - proof/wpt/css/mediaqueries/dynamic-range.html
   - proof/wpt/css/mediaqueries/forced-colors.html
   - proof/wpt/css/mediaqueries/inverted-colors.html
   - proof/wpt/css/mediaqueries/prefers-color-scheme.html
@@ -3043,11 +3044,13 @@ The [print preferences](/reference/html/#print-capabilities) make a difference w
 
 ## Why one query can resize the page and another cannot
 
-In `media-features-print.html`, a stylesheet for paginated output checks for a resolution above 600 dots per inch and at least eight bits per color channel. Galley writes vector graphics with eight bits per sRGB channel. Both tests pass, so the stylesheet sets the page size to 4 by 3 inches and turns the text navy.
+In `media-features-print.html`, the `media` attribute selects paginated output with a standard dynamic range. A nested rule checks for a resolution above 600 dots per inch, at least eight bits per color channel and a standard video dynamic range. Galley writes vector graphics with eight bits per sRGB channel. All three conditions match, so the stylesheet sets the page size to 4 by 3 inches and turns the text navy.
+
+The page break before “Paid” requires both color gamut queries to match sRGB. A separate rule hides both lines if either dynamic range query matches `high` or if the video color gamut query matches `p3`. A mistake in any of these conditions changes the page count or the text. PHPUnit checks all 12 [WPT dynamic range queries](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/mediaqueries/dynamic-range.html). Six have valid syntax, including the two queries without a value. The other six have invalid values.
 
 A later rule checks the paper width and color support. It matches, but the width test prevents its `size: 6in !important` declaration from taking effect. Its 36-pixel left margin still applies. The reference sets the final dimensions and margins directly.
 
-The test uses a [print capability query](/reference/html/#print-capabilities) to force a page break before “Paid”. The reference forces a break after “Order 17”. PHPUnit also checks that each sheet contains just the expected line at the correct position.
+The reference forces a break after “Order 17” without testing [print capabilities](/reference/html/#print-capabilities). PHPUnit also checks that each sheet contains just the expected line at the correct position.
 
 PHPUnit reads 50 individual syntax examples from the WPT media query suite, then substitutes feature names in 18 color and 39 resolution examples. Another 16 queries check whether a condition matches. The pinned suite treats a negative resolution as unknown. Galley tests those limits separately because [Media Queries Level 4](https://www.w3.org/TR/mediaqueries-4/#mq-range-context) requires a comparison with a negative resolution to parse. For example, `(min-resolution: -3dpi)` matches and `(max-resolution: -3dpi)` does not.
 
