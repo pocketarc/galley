@@ -93,6 +93,15 @@ final class ReftestTest extends TestCase
         $this->raster($ghostscript, [$paper]);
     }
 
+    public function testFractionalBleedUsesThePrintedSheetSizeForRasterization(): void
+    {
+        $paper = new Paper(4, 5, 0, orientation: PageOrientation::RotateRight, bleedPt: 0.5);
+        $poppler = "P6\n7 6\n255\n".str_repeat("\xff", 126);
+        $ghostscript = "P6\n6 5\n255\n".str_repeat("\xff", 90);
+        self::assertSame('7 6', $this->raster($poppler, [$paper])[0]['size']);
+        self::assertSame('6 5', $this->raster($ghostscript, [$paper], Rasterizer::Ghostscript)[0]['size']);
+    }
+
     public function testMalformedOutputIdentifiesTheSelectedProgram(): void
     {
         $this->expectException(RuntimeException::class);

@@ -302,6 +302,8 @@ sources:
   - proof/fixtures/a4/a4-order-ref.html
   - proof/fixtures/media-ranges-print.html
   - proof/fixtures/media-ranges-ref.html
+  - proof/fixtures/page-bleed-print.html
+  - proof/fixtures/page-bleed-ref.html
   - proof/fixtures/page-box-sizing-print.html
   - proof/fixtures/page-box-sizing-ref.html
   - proof/fixtures/custom-page-counters-print.html
@@ -1663,6 +1665,7 @@ sources:
   - tests/NamedPaperSizeTest.php
   - tests/NonbreakingSpaceTest.php
   - tests/PageBackgroundTest.php
+  - tests/PageBleedTest.php
   - tests/PageBorderTest.php
   - tests/PageBoxSizingTest.php
   - tests/PaginationVariablesTest.php
@@ -3413,7 +3416,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 617 comparisons. In 357 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 46 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 618 comparisons. In 357 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 46 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -3512,6 +3515,14 @@ The four `page-context-inherits-from-root` cases contain no text. Two green bloc
 Three cases use a 10-pixel root font and express the margins in `em`, `rem` or a mixture of both. They share a reference with 20-pixel top and bottom margins and 40-pixel side margins. The fourth doubles the root font size to 20 pixels. Its reference doubles the margins, leaving a green rectangle 240 pixels wide and 120 pixels tall.
 
 Both sides use `100vh`, so a mistake in the block height could affect them equally. A separate PHP test checks the size and position of the green rectangle on both pages.
+
+## Why the navy border gets narrower
+
+In `page-bleed-print.html`, both pages measure 96 by 64 pixels after trimming. Each has an eight-pixel margin around a yellow body. The navy page background fills the margin and continues into the [bleed area](/reference/html/#page-bleed). Six points of bleed add eight pixels to each edge on the first page. The second page uses a quarter of the 16-pixel page font size, so it gains only four pixels per edge.
+
+The reference uses larger sheets with no bleed. Its margins measure 16 pixels on the first sheet and 12 on the second. The red rectangle at the corner of the yellow area shows whether the body moved. Both versions rotate the second sheet clockwise.
+
+The images alone can't tell a printer where to cut. `PageBleedTest.php` checks that the PDF trim box stays the same on both pages while the bleed box changes.
 
 ## How the rotation test distinguishes left from right
 

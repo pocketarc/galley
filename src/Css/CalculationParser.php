@@ -140,6 +140,13 @@ final class CalculationParser
 
     public static function mediaLength(string $value, Font $font): ?LengthScale
     {
+        $length = self::physicalLength($value, $font);
+
+        return $length === null ? null : self::pixels($length, $font);
+    }
+
+    public static function physicalLength(string $value, ?Font $font = null): ?LengthCalculation
+    {
         if (strpbrk($value, '*/(%') === false) {
             $parser = new self($value, false, $font);
             $length = $parser->product(1);
@@ -147,13 +154,15 @@ final class CalculationParser
                 return null;
             }
             if ($length instanceof LengthScale && $length->numerator === 0) {
-                return $length;
+                $length = $parser->dimension($length, 'px');
             }
+        } elseif (str_contains($value, '%')) {
+            return null;
         } else {
-            $length = self::media($value, $font);
+            $length = $font === null ? self::parse($value, false, fractional: true) : self::media($value, $font);
         }
 
-        return $length instanceof LengthCalculation ? self::pixels($length, $font) : null;
+        return $length instanceof LengthCalculation ? $length : null;
     }
 
     private static function pixels(LengthCalculation $length, Font $font): LengthScale

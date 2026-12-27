@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Proof;
 
+use PocketArc\Galley\Css\LengthScale;
 use PocketArc\Galley\PageOrientation;
-use PocketArc\Galley\Paper;
 use RuntimeException;
 
 enum Rasterizer: string
@@ -50,17 +50,21 @@ enum Rasterizer: string
         return $pages;
     }
 
+    private function pixels(float $points): int
+    {
+        $size = (new LengthScale(4, 3))->by(sprintf('%.6F', $points), negative: false, divide: false);
+        // Poppler renders a partial pixel at the edge of a sheet. Ghostscript rounds to the nearest pixel.
+        $pixels = $size?->stepped($this === self::Poppler ? 'up' : 'nearest', new LengthScale());
+
+        return $pixels->numerator ?? throw new RuntimeException('Unexpected raster output from '.$this->value.'.');
+    }
+
     public function readPages($output, array $papers): array
     {
         $pages = [];
         foreach ($papers as $index => $paper) {
-            $width = $paper->widthPx;
-            $height = $paper->heightPx;
-            // Poppler renders a partial pixel at the edge of a sheet. Ghostscript rounds to the nearest pixel.
-            if ($this === self::Poppler) {
-                $width += $paper->widthPt > $width * Paper::POINTS_PER_PX ? 1 : 0;
-                $height += $paper->heightPt > $height * Paper::POINTS_PER_PX ? 1 : 0;
-            }
+            $width = $this->pixels($paper->mediaWidthPt);
+            $height = $this->pixels($paper->mediaHeightPt);
             if ($paper->orientation !== PageOrientation::Upright) {
                 [$width, $height] = [$height, $width];
             }

@@ -525,7 +525,7 @@ final class Stylesheet
             return true;
         }
 
-        return in_array($property, ['size', 'box-sizing', 'width', 'height', 'min-width', 'max-width',
+        return in_array($property, ['size', 'bleed', 'box-sizing', 'width', 'height', 'min-width', 'max-width',
             'min-height', 'max-height'], true)
             || str_starts_with($property, 'margin-') || str_starts_with($property, 'padding-');
     }
@@ -843,13 +843,20 @@ final class Stylesheet
         [$height, $top, $bottom] = $this->pageAxis($font, $page, 'height', $height, $top, $bottom,
             $borderTop + $paddingTop + $paddingBottom + $borderBottom);
 
+        $bleed = $page['bleed'] ?? $defaults->bleedPt;
+        if ($bleed instanceof LengthCalculation) {
+            $fraction = $this->pageFraction($font, $bleed);
+            $bleed = $fraction->sign * $fraction->numerator / $fraction->denominator * Paper::POINTS_PER_PX;
+        }
+
         return new Paper($width, $height, 0, $top, $right, $bottom, $left,
             paddingTopPx: $paddingTop, paddingRightPx: $paddingRight,
             paddingBottomPx: $paddingBottom, paddingLeftPx: $paddingLeft,
             borderTopPx: $borderTop, borderRightPx: $borderRight, borderBottomPx: $borderBottom, borderLeftPx: $borderLeft,
             orientation: $orientation,
             exactWidthPx: $width === $initialWidth ? $exactWidth : null,
-            exactHeightPx: $height === $initialHeight ? $exactHeight : null);
+            exactHeightPx: $height === $initialHeight ? $exactHeight : null,
+            bleedPt: $bleed === 'auto' ? 0.0 : $bleed);
     }
 
     private function sheetDimension(ComputedFont $font, Length|LengthCalculation $length): array
