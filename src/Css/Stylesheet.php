@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
+use ArrayObject;
 use Closure;
 use Dom\Element;
 use Dom\HTMLDocument;
@@ -57,6 +58,8 @@ final class Stylesheet
     private readonly LengthCalculation|string $rootUnderlineOffset;
     private array $pendingRules = [];
     private array $targetTexts = [];
+    private ?SplObjectStorage $counterTargets = null;
+    private bool $recordingTargets = false;
     private array $counterStyles = [];
     private array $inactiveStyles = [];
     private array $pageRules = [];
@@ -233,6 +236,13 @@ final class Stylesheet
         $assignments = GeneratedText::resolveAssignments($sources, $element, $this);
 
         return $assignments === [] ? null : new ElementStrings($assignments, $element, $this);
+    }
+
+    public function targetCounter(Element $target, CounterReference $counter): CounterValue|string
+    {
+        $levels = $this->counterTargets[$target][$counter->name] ?? null;
+
+        return $levels === null ? '' : new CounterValue($counter, $levels);
     }
 
     public function targetText(Element $target): string
@@ -692,11 +702,41 @@ final class Stylesheet
         return [max($required, $size), $start ?? $free, $end ?? $free];
     }
 
+    private function registerTargets(Element $source, GeneratedText $text): void
+    {
+        foreach ($text->counterTargets as $reference) {
+            $target = $reference->element($source);
+            if ($target === null || Markup::isMetadata($target->localName)) {
+                continue;
+            }
+            $this->counterTargets ??= new SplObjectStorage();
+            $names = $this->counterTargets[$target] ??= new ArrayObject();
+            $names[$reference->counter->name] = null;
+        }
+    }
+
     private function generate(SplObjectStorage $pseudo): void
     {
         $this->generated = new SplObjectStorage();
+        foreach ($pseudo as $element) {
+            foreach ($pseudo[$element] as $rules) {
+                $content = $rules['content'][1] ?? null;
+                if ($content instanceof GeneratedText) {
+                    $this->registerTargets($element, $content);
+                }
+            }
+        }
+        foreach ($this->styles as $element) {
+            $properties = $this->styles[$element];
+            if (isset($properties['bookmark-label'])) {
+                $this->registerTargets($element, $properties['bookmark-label'][1]);
+            }
+            foreach ($properties['string-set'][1] ?? [] as [, $text]) {
+                $this->registerTargets($element, $text);
+            }
+        }
         $root = $this->document->documentElement;
-        if ($root === null || (count($pseudo) === 0 && !$this->hasListItems
+        if ($root === null || (count($pseudo) === 0 && $this->counterTargets === null && !$this->hasListItems
             && (!$this->hasElementCounters || !$this->needsPageNumbers)
             && $this->document->querySelector('q, ol, ul, menu') === null)) {
             return;
@@ -710,6 +750,13 @@ final class Stylesheet
             $this->generateSubtree($root, $pseudo, $counters, 0, QuoteMark::DEFAULT_PAIRS);
             $counters->finishCounting();
         }
+        if ($this->counterTargets !== null) {
+            // Both passes must start with the same reversed counters so forward references
+            // use the target's counters before link output.
+            $this->recordingTargets = true;
+            $this->generateSubtree($root, $pseudo, clone $counters, 0, QuoteMark::DEFAULT_PAIRS);
+            $this->recordingTargets = false;
+        }
         $this->generateSubtree($root, $pseudo, $counters, 0, QuoteMark::DEFAULT_PAIRS);
     }
 
@@ -722,9 +769,17 @@ final class Stylesheet
         $item = $this->isListItem($element);
         if (!$hidden) {
             $counters->apply($properties, $depth, $item);
+            if ($this->recordingTargets && isset($this->counterTargets[$element])) {
+                // Capture only the requested counters after updating the target and before processing its marker or prefix.
+                $names = $this->counterTargets[$element];
+                foreach ($names as $name => $_) {
+                    $names[$name] = $counters->levels($name);
+                }
+            }
         }
         // The label must use the counter value before the prefix or a child can change it.
-        if (!$counters->counting && (isset($properties['bookmark-label']) || isset($properties['string-set']))) {
+        if (!$counters->counting && !$this->recordingTargets
+            && (isset($properties['bookmark-label']) || isset($properties['string-set']))) {
             if (isset($properties['bookmark-label'])) {
                 $properties['bookmark-label'][1] = $properties['bookmark-label'][1]->capture($counters, $element);
             }
@@ -798,6 +853,11 @@ final class Stylesheet
             return null;
         }
         $parts = $content instanceof GeneratedText ? $content->pseudoParts($element, $this) : null;
+        if ($this->recordingTargets) {
+            $counters->observeReads($parts ?? [], $depth);
+
+            return null;
+        }
         $text = $parts === null ? null
             : GeneratedText::expand($parts, $counters, $depth, $rules['quotes'][1] ?? $quotes, $this->quoteDepth);
         if ($text === null) {
@@ -843,6 +903,11 @@ final class Stylesheet
             $this->attachMarker($rules, $element, $markerRules, $rules['list-style-type'][1] ?? $listType,
                 $rules['list-style-position'][1] ?? $position, $counters, $depth + 1, $quotes);
             $counters->leave($depth + 1);
+        }
+        if ($this->recordingTargets) {
+            $counters->observeReads($parts, $depth);
+
+            return null;
         }
         $text = GeneratedText::expand($parts, $counters, $depth, $quotes, $this->quoteDepth);
         unset($rules['content'], $rules['quotes'], $rules['counter-reset'], $rules['counter-increment'], $rules['counter-set']);

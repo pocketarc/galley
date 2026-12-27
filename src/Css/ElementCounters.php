@@ -106,6 +106,21 @@ final class ElementCounters
         unset($this->created[$depth], $this->listDirections[$depth]);
     }
 
+    public function levels(string $name): array
+    {
+        return $this->values[$name] ?? [0];
+    }
+
+    public function observeReads(array $parts, int $depth): void
+    {
+        // A local-counter read creates the counter in the current scope even when this pass discards the text.
+        foreach ($parts as $part) {
+            if ($part instanceof CounterReference) {
+                $this->innermost($part->name, $depth);
+            }
+        }
+    }
+
     public function listNumber(): int
     {
         $levels = $this->values['list-item'];
