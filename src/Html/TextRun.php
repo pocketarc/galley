@@ -58,13 +58,14 @@ final readonly class TextRun
         // Recognizing an apostrophe within a word or a Dutch IJ can
         // require letters from an adjacent span.
         $prefix = substr($before, -3);
-        $word = '['.WinAnsi::UPPER.WinAnsi::LOWER.'0-9_]';
+        $letters = WinAnsi::UPPER.WinAnsi::LOWER."\x88\xaa\xb8\xba";
+        $word = '['.$letters.'0-9_]';
         $initial = '['.WinAnsi::LOWER.']';
         if ($dutch) {
             $initial = '(?:[Ii][Jj]|'.$initial.')';
         }
         $result = preg_replace_callback(
-            "/(?<!$word)(?<!{$word}['\x91\x92])".$initial.'/',
+            "/(?<!$word)(?<!{$word}['\x91\x92])(?<![{$letters}]\xb7)".$initial.'/',
             static fn (array $match) => strtr($match[0], WinAnsi::LOWER, WinAnsi::UPPER),
             $prefix.$this->text,
         );
