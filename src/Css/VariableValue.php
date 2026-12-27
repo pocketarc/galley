@@ -20,16 +20,22 @@ final readonly class VariableValue
     public static function parse(string $property, string $source, array $strings, int $depth = 0): self
     {
         $invalid = "Unsupported CSS declaration: {$property}: {$source}.";
-        if ($depth > 32 || strlen($source) > self::MAX_BYTES || strpbrk($source, '[]{}') !== false
-            || ($depth > 0 && Tokenizer::declarationBoundary($source, ';!') < strlen($source))) {
+        if ($depth > 32 || strlen($source) > self::MAX_BYTES) {
+            throw new InvalidArgumentException($invalid);
+        }
+        $ordinary = $depth === 0 && !str_starts_with($property, '--');
+        if ($ordinary && str_starts_with($source, '{')) {
+            if (Tokenizer::declarationBoundary($source, '}', 1) !== strlen($source) - 1) {
+                throw new InvalidArgumentException($invalid);
+            }
+        } elseif (Tokenizer::declarationBoundary($source, $ordinary ? ';!{' : ';!') !== strlen($source)) {
             throw new InvalidArgumentException($invalid);
         }
         $parts = $references = [];
         $offset = 0;
-        $balance = 0;
         while (preg_match(self::CALL, $source, $match, PREG_OFFSET_CAPTURE, $offset)) {
             $start = $match[0][1];
-            $parts[] = self::literal(substr($source, $offset, $start - $offset), $balance);
+            $parts[] = substr($source, $offset, $start - $offset);
             $end = Tokenizer::functionEnd($source, $start + 3);
             if ($end === null) {
                 throw new InvalidArgumentException($invalid);
@@ -52,25 +58,12 @@ final readonly class VariableValue
             $parts[] = [$name, $fallback];
             $offset = $end;
         }
-        $parts[] = self::literal(substr($source, $offset), $balance);
-        if ($balance !== 0 || ($depth === 0 && $references === [] && !str_starts_with($property, '--'))) {
+        $parts[] = substr($source, $offset);
+        if ($ordinary && $references === []) {
             throw new InvalidArgumentException($invalid);
         }
 
         return new self($property, $parts, $references);
-    }
-
-    private static function literal(string $text, int &$balance): string
-    {
-        for ($i = 0; $i < strlen($text); ++$i) {
-            if ($text[$i] === '(') {
-                ++$balance;
-            } elseif ($text[$i] === ')' && --$balance < 0) {
-                throw new InvalidArgumentException('Invalid CSS rule.');
-            }
-        }
-
-        return $text;
     }
 
     public function substitute(array $values): ?string

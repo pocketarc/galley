@@ -1792,12 +1792,7 @@ final class Stylesheet
                 $this->pendingRules[] = [trim(substr($prelude, 5)), $blocks, $media];
                 continue;
             }
-            if (!preg_match('/([^{}]*)\}\s*/A', $css, $block, 0, $offset)) {
-                throw new InvalidArgumentException('Invalid CSS rule.');
-            }
-            $offset += strlen($block[0]);
-
-            $body = substr($source, $start + strlen($rule[0]), strlen($block[1]));
+            $body = self::declarationBlock($source, $offset);
             if (preg_match('/\A@counter-style\s+(\S+)\z/i', $prelude, $parts)) {
                 $name = Declarations::counterStyleName($parts[1], $strings, definition: true);
                 $style = Declarations::counterStyle($body, $strings);
@@ -1890,27 +1885,50 @@ final class Stylesheet
         return [$pseudo, $blockProperties];
     }
 
+    private static function declarationBlock(string $css, int &$offset): string
+    {
+        $end = $offset + strcspn($css, '{}', $offset);
+        if (($css[$end] ?? '') === '{') {
+            $end = Tokenizer::declarationBoundary($css, '}', $offset);
+        }
+        if ($end === null || !isset($css[$end])) {
+            throw new InvalidArgumentException('Invalid CSS rule.');
+        }
+        $body = substr($css, $offset, $end - $offset);
+        $offset = $end + 1 + strspn($css, " \t\r\n\v", $end + 1);
+
+        return $body;
+    }
+
     private static function pageBlocks(string $css, int &$offset): array
     {
         $blocks = [];
-        while (preg_match('/([^{}]*)([{}])\s*/A', $css, $block, 0, $offset)) {
-            $offset += strlen($block[0]);
-            if ($block[2] === '}') {
-                $blocks[] = [null, $block[1]];
+        $start = $offset;
+        while ($offset < strlen($css)) {
+            if ($css[$offset] === '}') {
+                $blocks[] = [null, substr($css, $start, $offset - $start)];
+                ++$offset;
+                $offset += strspn($css, " \t\r\n\v", $offset);
 
                 return $blocks;
             }
-            $start = strrpos($block[1], ';');
-            $start = $start === false ? 0 : $start + 1;
-            $box = trim(substr($block[1], $start));
-            $name = strtolower(substr($box, 1));
-            if (!str_starts_with($box, '@') || !isset(self::MARGIN_BOXES[$name])
-                || !preg_match('/([^{}]*)\}\s*/A', $css, $inner, 0, $offset)) {
-                throw new InvalidArgumentException('The CSS @page rule is invalid.');
+            if ($css[$offset] === '@') {
+                if (!preg_match('/@([a-z-]+)\s*\{\s*/Ai', $css, $box, 0, $offset)
+                    || !isset(self::MARGIN_BOXES[strtolower($box[1])])) {
+                    break;
+                }
+                $blocks[] = [null, substr($css, $start, $offset - $start)];
+                $offset += strlen($box[0]);
+                $blocks[] = [strtolower($box[1]), self::declarationBlock($css, $offset)];
+                $start = $offset;
+                continue;
             }
-            $offset += strlen($inner[0]);
-            $blocks[] = [null, substr($block[1], 0, $start)];
-            $blocks[] = [$name, $inner[1]];
+            $end = Tokenizer::declarationBoundary($css, ';}', $offset);
+            if ($end === null || !isset($css[$end])) {
+                break;
+            }
+            $offset = $css[$end] === '}' ? $end : $end + 1;
+            $offset += strspn($css, " \t\r\n\v", $offset);
         }
 
         throw new InvalidArgumentException('The CSS @page rule is invalid.');

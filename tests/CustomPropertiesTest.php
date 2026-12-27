@@ -118,6 +118,74 @@ final class CustomPropertiesTest extends TestCase
         self::assertSame([], $lines[0]->colorChanges);
     }
 
+    #[TestWith(['18'])]
+    #[TestWith(['19'])]
+    public function testMissingVariablesInsideBalancedValuesRestoreInheritedColor(string $id): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-variables/variable-reference-'.$id.'.html');
+        self::assertIsString($html);
+        foreach (['green' => '008000', 'navy' => '000080'] as $color => $expected) {
+            $source = str_replace('color: green;', 'color: '.$color.';', $html);
+            [$lines] = iterator_to_array(TextLayout::pages(Flow::read($source, new Paper(480, 288, 48), Font::TimesRoman)));
+            self::assertCount(1, $lines);
+            self::assertSame('This text must be green.', $lines[0]->text);
+            self::assertSame($expected, $lines[0]->color);
+            self::assertSame([], $lines[0]->colorChanges);
+        }
+    }
+
+    public function testNestedBlocksKeepPunctuationInsideVariableValues(): void
+    {
+        $this->compare('p{--ink:green;--a:[;] {color:red!important} [var(--ink)];'
+            .'color:var(--ink,{[;] !important})!important;color:red;background:navy}p+p{background:gold}',
+            'p{color:green;background:navy}p+p{background:gold}', '<p>A</p><p>B</p>');
+        $inline = '<p style="--ink:green;color:var(--ink,[{;!}]);background:navy">X</p>';
+        self::assertSame(Pdf::html('<p style="color:green;background:navy">X</p>')->output(), Pdf::html($inline)->output());
+    }
+
+    public function testPageVariablesKeepBlocksSeparateFromMarginBoxes(): void
+    {
+        $this->compare('@page{--ink:navy;--data:{@top-left{content:"B"};};'
+            .'@top-left{content:var(--title,"A");color:var(--ink,{;!})}'
+            .'--title:"A";@bottom-right{--data:[{;!}];content:var(--title,[;])}margin:48px}',
+            '@page{margin:48px;@top-left{content:"A";color:navy}@bottom-right{content:"A"}}');
+    }
+
+    public function testCyclesIncludeReferencesInsideUnusedBlocks(): void
+    {
+        $this->compare('p{--ink:red;--a:var(--ink,[{var(--b)}]);--b:var(--a);color:var(--a,green)}',
+            'p{color:green}');
+    }
+
+    public function testFeatureQueriesAcceptBalancedVariableBlocks(): void
+    {
+        $this->compare('@supports (--data:head {;!} tail) and (color:var(--ink,[;])) {p{color:green}}'
+            .'@supports (color:var(--x) {;}) {p{color:red}}', 'p{color:green}');
+    }
+
+    #[TestWith(['--x:['])]
+    #[TestWith(['--x:}'])]
+    #[TestWith(['--x:{[}]'])]
+    #[TestWith(['--x:[(])'])]
+    #[TestWith(['color:var(--ink,[})'])]
+    #[TestWith(['color:var(--ink,{[}])'])]
+    #[TestWith(['color:var(--ink,[;]!)'])]
+    #[TestWith(['color:var(--ink,[var(bad)])'])]
+    #[TestWith(['color:var(--ink) {}'])]
+    #[TestWith(['color:{var(--ink)} red'])]
+    #[TestWith(['color:{var(--ink)} {}'])]
+    public function testInvalidBlocksFailEvenWhenUnused(string $rule): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style media="screen">p{--ink:green;'.$rule.'}</style><p>X</p>');
+    }
+
+    public function testQuotedAndEscapedDelimitersStayLiteral(): void
+    {
+        $this->compare('p{--ink:green;--data:["}" \] \{];color:var(--ink,{"]" \}})}'
+            .'p::before{content:var(--label,"[}")}', 'p{color:green}p::before{content:"[}"}');
+    }
+
     public function testVariableColorsOnGeneratedPrefixesAndSuffixes(): void
     {
         $source = file_get_contents(__DIR__.'/../proof/wpt/css/css-variables/variable-pseudo-element.html');
@@ -169,6 +237,8 @@ final class CustomPropertiesTest extends TestCase
 
     #[TestWith(['(;)'])]
     #[TestWith(['(!)'])]
+    #[TestWith(['[;]'])]
+    #[TestWith(['{;color:red!important}'])]
     #[TestWith(['f(;color:red!important)'])]
     public function testSelectedFallbacksMustMatchThePropertyGrammar(string $fallback): void
     {

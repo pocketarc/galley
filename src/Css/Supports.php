@@ -8,8 +8,6 @@ use InvalidArgumentException;
 
 final class Supports
 {
-    private const array CLOSING = ['(' => ')', '[' => ']', '{' => '}'];
-
     public static function open(string $source, int &$offset, array $strings): bool
     {
         $offset += strlen('@supports');
@@ -41,8 +39,8 @@ final class Supports
 
                 return false;
             }
-            if (isset(self::CLOSING[$token])) {
-                $closing[] = self::CLOSING[$token];
+            if (isset(Tokenizer::CLOSING[$token])) {
+                $closing[] = Tokenizer::CLOSING[$token];
             } elseif ($token !== ';') {
                 if (end($closing) === $token) {
                     array_pop($closing);
@@ -138,7 +136,7 @@ final class Supports
                 return true;
             }
             // A trailing semicolon makes a declaration query fail.
-            if ($function !== '' || Tokenizer::declarationBoundary($input, ';') < strlen($input)) {
+            if ($function !== '' || Tokenizer::declarationBoundary($input, ';') !== strlen($input)) {
                 return false;
             }
 
