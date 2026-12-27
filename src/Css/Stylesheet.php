@@ -193,14 +193,24 @@ final class Stylesheet
         );
     }
 
-    public static function supportsAtRule(string $keyword): bool
+    private static function atKeyword(string $source, int &$offset, array $strings): ?string
     {
-        if (!str_starts_with($keyword, '@')) {
-            return false;
+        if (($source[$offset] ?? '') !== '@'
+            || !preg_match(Tokenizer::ESCAPABLE_IDENTIFIER_TOKEN, $source, $token, 0, $offset + 1)) {
+            return null;
         }
-        $name = strtolower(substr($keyword, 1));
+        $offset += 1 + strlen($token[1]);
 
-        return in_array($name, ['media', 'supports', 'page', 'counter-style'], true) || isset(self::MARGIN_BOXES[$name]);
+        return strtolower(Tokenizer::keyword($token[1], $strings));
+    }
+
+    public static function supportsAtRule(string $keyword, array $strings = []): bool
+    {
+        $offset = 0;
+        $name = self::atKeyword($keyword, $offset, $strings);
+
+        return $name !== null && $offset === strlen($keyword)
+            && (in_array($name, ['media', 'supports', 'page', 'counter-style'], true) || isset(self::MARGIN_BOXES[$name]));
     }
 
     public function paperFor(string $name, int $index): Paper
@@ -1750,23 +1760,23 @@ final class Stylesheet
 
     private function read(string $source, MediaMatch $media, Font $initialFont, array $strings): void
     {
-        // Replacing a comment with a space can introduce a descendant combinator.
-        $queries = stripos($source, '@supports') !== false;
-        $css = str_replace("\v", ' ', $source);
         $offset = 0;
         $parents = [];
-        while ($offset < strlen($css)) {
-            if ($queries && preg_match('/@supports(?![a-z0-9_-])/Ai', $css, $rule, 0, $offset)) {
+        while ($offset < strlen($source)) {
+            $afterName = $offset;
+            $keyword = self::atKeyword($source, $afterName, $strings);
+            if ($keyword === 'supports') {
+                $offset = $afterName;
                 if (Supports::open($source, $offset, $strings)) {
                     $parents[] = null;
                 }
-                $offset += strspn($css, " \t\r\n", $offset);
+                $offset += strspn($source, " \t\r\n\v", $offset);
                 continue;
             }
-            if (end($parents) === null && preg_match('/;\s*(?=\})/A', $css, $end, 0, $offset)) {
+            if (end($parents) === null && preg_match('/;\s*(?=\})/A', $source, $end, 0, $offset)) {
                 $offset += strlen($end[0]);
             }
-            if (!preg_match('/([^{}]+)\{\s*|\}\s*/A', $css, $rule, 0, $offset)) {
+            if (!preg_match('/([^{}]+)\{\s*|\}\s*/A', $source, $rule, 0, $offset)) {
                 throw new InvalidArgumentException('Invalid CSS rule.');
             }
             $start = $offset;
@@ -1778,22 +1788,21 @@ final class Stylesheet
                 $media = array_pop($parents) ?? $media;
                 continue;
             }
-            $prelude = trim($rule[1]);
-            if (preg_match('/\A@media(?=\s|\(|\z)/i', $prelude)) {
+            $tail = substr($rule[1], $afterName - $start);
+            if ($keyword === 'media' && preg_match('/\A(?:\s|\(|\z)/', $tail)) {
                 $parents[] = $media;
-                $condition = trim(substr($source, $start, strlen($rule[1])));
-                $query = MediaMatch::evaluate(trim(substr($condition, 6)), $this->defaults, $initialFont, $strings);
+                $query = MediaMatch::evaluate(trim($tail), $this->defaults, $initialFont, $strings);
                 $media = $query->within($media);
                 continue;
             }
 
-            if (preg_match('/\A@page(?=\s|:|\z)/i', $prelude)) {
-                $blocks = self::pageBlocks($source, $offset);
-                $this->pendingRules[] = [trim(substr($prelude, 5)), $blocks, $media];
+            if ($keyword === 'page' && preg_match('/\A(?:\s|:|\z)/', $tail)) {
+                $blocks = self::pageBlocks($source, $offset, $strings);
+                $this->pendingRules[] = [trim($tail), $blocks, $media];
                 continue;
             }
             $body = self::declarationBlock($source, $offset);
-            if (preg_match('/\A@counter-style\s+(\S+)\z/i', $prelude, $parts)) {
+            if ($keyword === 'counter-style' && preg_match('/\A\s+(\S+)\s*\z/', $tail, $parts)) {
                 $name = Declarations::counterStyleName($parts[1], $strings, definition: true);
                 $style = Declarations::counterStyle($body, $strings);
                 if ($media === MediaMatch::None) {
@@ -1804,8 +1813,7 @@ final class Stylesheet
                 continue;
             }
 
-            $selectors = substr($source, $start, strlen($rule[1]));
-            $this->pendingRules[] = [$selectors, $body, $media];
+            $this->pendingRules[] = [$rule[1], $body, $media];
         }
         if ($parents !== []) {
             throw new InvalidArgumentException('Invalid CSS rule.');
@@ -1900,7 +1908,7 @@ final class Stylesheet
         return $body;
     }
 
-    private static function pageBlocks(string $css, int &$offset): array
+    private static function pageBlocks(string $css, int &$offset, array $strings): array
     {
         $blocks = [];
         $start = $offset;
@@ -1913,13 +1921,15 @@ final class Stylesheet
                 return $blocks;
             }
             if ($css[$offset] === '@') {
-                if (!preg_match('/@([a-z-]+)\s*\{\s*/Ai', $css, $box, 0, $offset)
-                    || !isset(self::MARGIN_BOXES[strtolower($box[1])])) {
+                $afterName = $offset;
+                $name = self::atKeyword($css, $afterName, $strings);
+                if ($name === null || !isset(self::MARGIN_BOXES[$name])
+                    || !preg_match('/\s*\{\s*/A', $css, $box, 0, $afterName)) {
                     break;
                 }
                 $blocks[] = [null, substr($css, $start, $offset - $start)];
-                $offset += strlen($box[0]);
-                $blocks[] = [strtolower($box[1]), self::declarationBlock($css, $offset)];
+                $offset = $afterName + strlen($box[0]);
+                $blocks[] = [$name, self::declarationBlock($css, $offset)];
                 $start = $offset;
                 continue;
             }

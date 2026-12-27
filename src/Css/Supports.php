@@ -10,7 +10,6 @@ final class Supports
 {
     public static function open(string $source, int &$offset, array $strings): bool
     {
-        $offset += strlen('@supports');
         $start = $offset;
         // Braces and semicolons inside a function remain part of the condition.
         $closing = [];
@@ -126,7 +125,7 @@ final class Supports
     {
         try {
             if ($function === 'at-rule') {
-                return Stylesheet::supportsAtRule($input);
+                return Stylesheet::supportsAtRule($input, $strings);
             }
             if ($function === 'selector') {
                 // Check every argument for `@supports selector()`. Its query syntax is strict, unlike

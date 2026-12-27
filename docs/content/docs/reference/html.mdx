@@ -1354,6 +1354,8 @@ The HTML parser decodes character references before Galley reads the value. CSS 
 
 `<style>` accepts `@page` rules, [`@counter-style` definitions](#named-counter-styles), [`@media`](#media-queries) and [`@supports`](#feature-queries) groups and rules with one selector or a comma-separated list of selectors. A `style` attribute accepts declarations only. An empty declaration list has no effect.
 
+The names of these at-rules and [page margin boxes](#margin-boxes) accept [CSS escapes](https://www.w3.org/TR/css-syntax-3/#escaping). Place the `@` directly before the name. A space or comment after the `@` separates it from the name.
+
 You can omit `type` on `<style>`. Galley also accepts an empty value or `text/css` in any combination of uppercase and lowercase ASCII letters. For example, `<style type="TEXT/CSS" media="print">` applies the same CSS as `<style media="print">`. Galley checks the [type value](https://html.spec.whatwg.org/multipage/semantics.html#update-a-style-block) after HTML character references expand. It rejects other values, including `text/css; charset=utf-8` and `text/css` with leading or trailing spaces, even when the media query doesn't match.
 
 ```html
@@ -2709,6 +2711,20 @@ Galley skips a group if its condition is false or the query syntax is invalid. A
 ```
 
 This prints a centered page number in the bottom margin. The query matches because Galley accepts `@bottom-center` inside `@page`. The margin rule still belongs inside `@page`.
+
+The same escapes work in the query and the rule. In this example, `\75` stands for `u`, `\6f` for `o` and `\61` for `a`. The query matches `@top-left`, so `Orders` prints in the top left margin.
+
+```html
+<style>
+  @s\75 pports at-rule(@t\6f p-left) {
+    @p\61 ge {
+      margin: 40px;
+      @t\6f p-left { content: "Orders" }
+    }
+  }
+</style>
+<p>Apples</p>
+```
 
 A missing `@`, a quoted name, a list or a descriptor makes the query false. For example, `at-rule(@page)` matches and `at-rule(@page; size: letter)` fails. Use `not at-rule(@font-face)` to select a fallback for the [built-in fonts](#inline-fonts). Galley has no downloadable fonts, so `font-format(opentype)` and `font-tech(features-opentype)` are false.
 

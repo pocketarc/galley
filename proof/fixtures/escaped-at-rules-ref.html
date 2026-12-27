@@ -1,0 +1,13 @@
+<!doctype html>
+<style>
+  @page {
+    size: 220px 120px;
+    margin: 32px 16px;
+    @top-left { content: "Order 17" }
+    @bottom-center { content: "Front" }
+  }
+  @page :left { @bottom-center { content: "Back" } }
+  p + p { break-before: page }
+</style>
+<p>Apples</p>
+<p>Pears</p>
