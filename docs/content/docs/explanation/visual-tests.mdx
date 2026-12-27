@@ -254,6 +254,8 @@ sources:
   - proof/fixtures/text-spacing-ref.html
   - proof/fixtures/calculated-spacing-print.html
   - proof/fixtures/calculated-spacing-ref.html
+  - proof/fixtures/scaled-text-print.html
+  - proof/fixtures/scaled-text-ref.html
   - proof/fixtures/percentage-spacing-print.html
   - proof/fixtures/percentage-spacing-ref.html
   - proof/fixtures/page-text-spacing-print.html
@@ -751,6 +753,7 @@ sources:
   - src/Css/TextAlignment.php
   - src/Css/TextDecoration.php
   - src/Css/LengthSum.php
+  - src/Css/LengthScale.php
   - src/Css/TextIndent.php
   - src/Css/TextSpacing.php
   - src/Css/TextTransform.php
@@ -1353,6 +1356,10 @@ In `calculated-spacing-print.html`, the first paragraph and the footer use 20-pi
 
 The first line takes 46 pixels and the second takes 27. Both end 10 pixels from the right edge. The reference places them with left margins of 144 and 163 pixels inside a 190-pixel block.
 
+In `scaled-text-print.html`, the header, footer and first paragraph each have 200 pixels of content width. In [`calc(20% / 2 + 0.5 * 1ch)`](/reference/html/#calculations-for-text), half of 20% gives 20 pixels. Half a digit in the root font adds 6 pixels. The second paragraph has just 100 pixels of content width, so its indent comes to 16 pixels.
+
+The footer and second paragraph use 10-pixel type. For both, `letter-spacing: calc(5px - 20% / 2)` gives 4 pixels. At 20 pixels it gives 3. The reference uses fixed lengths, and PHPUnit compares the complete PDFs.
+
 `TextSpacingTest.php` also checks 25 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing). For each property it measures the start of right-aligned text in a paragraph and a margin box with `normal`, zero, positive and negative lengths, `120%`, `-10%` and three calculations. The calculations use 500-pixel Courier so that even `3ex` is a whole number of pixels (639). Galley accepts all 18 valid examples and rejects all seven invalid examples.
 
 ## Why the same word prints with different capitals
@@ -1397,7 +1404,7 @@ The first sheet in `nonbreaking-space-print.html` has room for one line. `BOX 12
 
 The next line starts with a nonbreaking space. Each space takes 12 pixels in Courier plus 3 pixels of word spacing. The reference uses 15 pixels of left padding and one space with 18 pixels of extra spacing to match the two spaces between `A` and `B`. The trailing space leaves no visible mark, so `NonbreakingSpaceTest.php` also checks the PDF text.
 
-The same test reads the first four rows of the [WPT word spacing example](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/word-spacing/word-spacing-002.html). It checks where each word starts in Courier against the spaces and margins in the reference. In the fourth row, `calc(1ch + 1ch)` adds 24 pixels to each 12-pixel space. The fifth row uses multiplication, which Galley rejects.
+The same test reads all five rows of the [WPT word spacing example](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/word-spacing/word-spacing-002.html). It checks where each word starts in Courier against the spaces and margins in the reference. In the fourth row, `calc(1ch + 1ch)` adds 24 pixels to each 12-pixel space. In the fifth row, `white-space: pre` preserves two spaces between words. Each space gains 12 pixels from `calc(0.5*2ch)`. The two spaces together take the same 48 pixels as four ordinary spaces in the reference.
 
 ## Why a word wraps on the cover
 
@@ -1965,7 +1972,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 265 comparisons. In 114 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 266 comparisons. In 114 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

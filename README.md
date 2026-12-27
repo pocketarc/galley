@@ -258,7 +258,9 @@ On a heading, `letter-spacing: 2px` adds two pixels between adjacent characters.
 
 Set `letter-spacing: 10%` to add two pixels between letters at a font size of 20 pixels. At 10 pixels, the same rule adds one pixel. At a boundary between 20-pixel and 10-pixel text, the gap is 1.5 pixels. `word-spacing` also accepts percentages. Each percentage must resolve to a whole number of pixels for every font size that uses it.
 
-Use `word-spacing: calc(1ch - 10%)` to combine lengths and percentages. In 20-pixel Courier, each space is 10 pixels wider with this value. For a child with a 10-pixel font, the inherited length is 12 pixels, and the percentage term contributes -1 pixel. Sums and differences of up to 32 terms are supported for both spacing properties in Galley. Each term and the result must resolve to whole pixels.
+Use `word-spacing: calc(1ch - 10%)` to combine lengths and percentages. In 20-pixel Courier, each space is 10 pixels wider with this value. For a child with a 10-pixel font, the inherited length is 12 pixels, and the percentage term contributes -1 pixel.
+
+Use `word-spacing: calc(0.5 * 2ch)` to add one digit's width to each space. In 20-pixel Courier, this adds 12 pixels. `text-indent`, `letter-spacing`, and `word-spacing` accept up to 32 number, length, or percentage operands in one calculation. Multiplication and division come first. Each product and the final sum must resolve to whole pixels.
 
 Set `text-align` on `html`, `body` or any block inside `body`. Nested blocks inherit the alignment. Use `left`, `center` or `right` to align each line. For example, use `<p style="text-align: right">Total 42</p>` to align the total with the paragraph's right edge.
 
@@ -683,7 +685,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of the 265 visual comparisons, 114 use unmodified test and reference files from Web Platform Tests (WPT).
+114 of 266 visual comparisons use unmodified Web Platform Tests (WPT) test and reference files.
 
 | WPT group | Tests |
 | --- | ---: |

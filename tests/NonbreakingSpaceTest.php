@@ -73,15 +73,15 @@ final class NonbreakingSpaceTest extends PaginationTestCase
         self::assertIsString($reference);
         self::assertSame(1, preg_match('/div\s+{ font-family: (.*?); font-size: (\d+px); }/', $input, $font));
         self::assertSame(1, preg_match('/\.ws { margin: -1ch; }/', $reference));
-        foreach ([-12, 0, 12, 24] as $index => $spacing) {
+        foreach ([-12, 0, 12, 24, 12] as $index => $spacing) {
             $class = 'ws'.$index;
-            self::assertSame(1, preg_match('/div\.'.$class.'\s+{ word-spacing: (.*?); }/', $input, $rule));
+            self::assertSame(1, preg_match('/div\.'.$class.'\s+{ word-spacing: ([^}]+)}/', $input, $rule));
             $pattern = '~<div class="'.$class.'">(.*?)</div>~';
             self::assertSame(1, preg_match($pattern, $input, $text));
             self::assertSame(1, preg_match($pattern, $reference, $ref));
             $css = 'p {font-family:'.$font[1].';font-size:'.$font[2].';word-spacing:'.$rule[1].'}';
             $marked = preg_replace('/[A-Z][a-z]*/', '<mark>$0</mark>', $text[1]);
-            [[$line]] = $this->pages('<p>'.$marked.'</p>', $css, '@page {size:240px 25px;margin:0}');
+            [[$line]] = $this->pages('<p>'.$marked.'</p>', $css, '@page {size:264px 25px;margin:0}');
             preg_match_all('~</?span[^>]*>|[A-Z][a-z]*|&nbsp;| ~', $ref[1], $tokens);
             $column = 0;
             $starts = [];
@@ -96,7 +96,7 @@ final class NonbreakingSpaceTest extends PaginationTestCase
                 }
             }
             self::assertCount(4, $starts);
-            self::assertSame('A Bc Def Ghij', $line->text);
+            self::assertSame(str_replace('&nbsp;', ' ', $text[1]), $line->text);
             self::assertEquals($spacing, $line->wordSpacingPx);
             self::assertEquals($starts, array_column($line->decorations()['background'], 'leftPx'));
         }

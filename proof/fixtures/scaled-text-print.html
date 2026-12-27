@@ -1,0 +1,19 @@
+<!doctype html>
+<link rel="match" href="scaled-text-ref.html">
+<style>
+  @page {
+    size: 220px 100px;
+    margin: 25px 10px;
+    @top-left { content: "Order 17"; width: 200px }
+    @bottom-left { content: "Page 1"; width: 200px; font-size: 10px }
+  }
+  html {
+    font-size: 20px;
+    text-indent: calc(20% / 2 + 0.5 * 1ch);
+    word-spacing: calc(0.5*2ch);
+    letter-spacing: calc(5px - 20% / 2);
+  }
+  p + p { font-size: 10px; width: 100px }
+</style>
+<p>Blue ink</p>
+<p>A B</p>
