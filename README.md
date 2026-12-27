@@ -662,6 +662,8 @@ Galley evaluates `@media (width >= calc(30em - .5px))` with an initial font size
 
 Use `@media (aspect-ratio >= calc(16 / 9))` for sheets at least 16 units wide for every 9 units of height. You can also calculate each part separately, as in `(aspect-ratio: calc(8 * 2) / max(8, 9))`.
 
+You can write either side of an aspect ratio in scientific notation. For example, `(aspect-ratio: 4.8e2 / 2.88e2)` matches the same sheets as `(aspect-ratio: 5/3)`.
+
 Use `@media print and ((width < 5in) or (height < 3in))` to select sheets narrower than 5 inches or shorter than 3 inches. Use `@media not (orientation: portrait)` to select landscape sheets.
 
 Use `@media (overflow-block: paged)` to select styles for paginated output. In Galley, `(color: 8)` matches because each sRGB channel has eight bits. `(resolution: infinite)` matches because Galley writes vector graphics. Galley evaluates these queries against the PDF regardless of which printer or viewer you use.

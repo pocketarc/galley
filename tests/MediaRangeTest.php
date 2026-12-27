@@ -262,6 +262,50 @@ final class MediaRangeTest extends TestCase
         $this->assertMatchesPaper($query, new Paper(480, 288, 48), $matches);
     }
 
+    #[TestWith(['(aspect-ratio: 4.8e2 / 2.88e2)', true])]
+    #[TestWith(['(+.5E+01 / 30e-1 = aspect-ratio)', true])]
+    #[TestWith(['(aspect-ratio: 5e0 / 3E-000)', true])]
+    #[TestWith(['(1e0 < aspect-ratio < 2E+0)', true])]
+    #[TestWith(['(min-aspect-ratio: 5e-1 / calc(3 / 10))', true])]
+    #[TestWith(['(max-aspect-ratio: calc(1 / 3) / 2e-1)', true])]
+    #[TestWith(['(aspect-ratio: 50e-1/**/ / /**/3)', true])]
+    #[TestWith(['(aspect-ratio = 1.6666666666666667e0)', false])]
+    #[TestWith(['(16666666666666666e-16 < aspect-ratio < 16666666666666667e-16)', true])]
+    #[TestWith(['(aspect-ratio < 1e-999 / -0e-12)', true])]
+    #[TestWith(['(aspect-ratio > -0e100 / 1e-999)', true])]
+    #[TestWith(['(aspect-ratio < 0e-999 / -0e+99)', true])]
+    #[TestWith(['(aspect-ratio < 1e-999)', false])]
+    #[TestWith(['(aspect-ratio > 1e999)', false])]
+    #[TestWith(['(aspect-ratio: 5e-999 / 30e-1000)', true])]
+    #[TestWith(['(aspect-ratio: 50e999 / 3e1000)', true])]
+    public function testAspectRatiosAcceptScientificNotation(string $query, bool $matches): void
+    {
+        $this->assertMatchesPaper($query, new Paper(480, 288, 48), $matches);
+    }
+
+    public function testAdjacentExponentsRemainDistinctBeyondTheIntegerRange(): void
+    {
+        $high = '1'.str_repeat('0', 10000);
+        $low = str_repeat('9', 10000);
+        $paper = new Paper(480, 288, 0);
+        $this->assertMatchesPaper("(aspect-ratio = 50e{$low} / 3e{$high})", $paper, true);
+        $this->assertMatchesPaper("(aspect-ratio = 5e-{$low} / 30e-{$high})", $paper, true);
+        $this->assertMatchesPaper("(aspect-ratio > 5e{$low} / 3e{$high})", $paper, true);
+        $this->assertMatchesPaper("(aspect-ratio < 5e-{$low} / 3e-{$high})", $paper, true);
+        $this->assertMatchesPaper("(aspect-ratio < 5e{$low} / 3e-{$high})", $paper, true);
+        $this->assertMatchesPaper("(aspect-ratio > 5e-{$low} / 3e{$high})", $paper, true);
+    }
+
+    public function testExponentShiftsPreserveTheLastSignificantDigit(): void
+    {
+        $zeros = str_repeat('0', 10000);
+        $paper = new Paper(480, 288, 0);
+        $this->assertMatchesPaper("(aspect-ratio = .{$zeros}5e10001 / 3)", $paper, true);
+        $this->assertMatchesPaper("(aspect-ratio < 5{$zeros}1e-10001 / 3)", $paper, true);
+        $this->assertMatchesPaper("(aspect-ratio > 5 / 3{$zeros}1e-10001)", $paper, true);
+        $this->assertMatchesPaper("(aspect-ratio = 50e-{$zeros}1 / calc(3))", $paper, true);
+    }
+
     public function testLongDecimalsRetainPrecisionBesideCalculations(): void
     {
         $zeros = str_repeat('0', 10000);
@@ -283,6 +327,22 @@ final class MediaRangeTest extends TestCase
 
     #[TestWith(['calc(1 / 0)'])]
     #[TestWith(['calc(1px)'])]
+    #[TestWith(['1e'])]
+    #[TestWith(['1e-'])]
+    #[TestWith(['1.e2 / 3'])]
+    #[TestWith(['2e+ / 3'])]
+    #[TestWith(['2e--1'])]
+    #[TestWith(['2e+-1'])]
+    #[TestWith(['2e3e4'])]
+    #[TestWith(['2e+1.2'])]
+    #[TestWith(['2e 3'])]
+    #[TestWith(['2e/**/3'])]
+    #[TestWith(['2/**/e3'])]
+    #[TestWith(['2e+/**/3'])]
+    #[TestWith(['1 / 3e-2px'])]
+    #[TestWith(['-5e-999 / 3'])]
+    #[TestWith(['0 / -3e999'])]
+    #[TestWith(['5e1 / 3e+'])]
     #[TestWith(['calc(1) / 1%'])]
     #[TestWith(['min(1, 2) / calc(1em)'])]
     #[TestWith(['calc(5) / -3'])]
