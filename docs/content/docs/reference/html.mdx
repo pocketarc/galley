@@ -952,7 +952,7 @@ The following properties apply to `<h1>` through `<h6>` and `<p>`. They follow t
 
 | Property | Values | Default |
 | --- | --- | --- |
-| `bookmark-level` | `none` omits the entry. An integer from 1 through 2,147,483,647 sets its level. | The heading level, or `none` for a paragraph |
+| `bookmark-level` | `none` omits the entry. An integer from 1 through 2,147,483,647 or an [integer calculation](#integer-calculations) sets its level. | The heading level, or `none` for a paragraph |
 | [`bookmark-label`](https://www.w3.org/TR/css-content-3/#bookmark-label) | One or more quoted [CSS strings](/reference/html/#css-strings), `content()`, `content(text)`, [`content(before)` or `content(after)`](#generated-text), [`content(first-letter)`](#first-letters), [`attr()`](#bookmark-labels-from-attributes), [element counters](#numbers-in-titles-and-bookmarks) or [page counters](#page-numbers-in-bookmarks). | `content(text)` |
 | `bookmark-state` | `open` shows child entries. `closed` hides them until the reader expands the bookmark. | `open` |
 
@@ -1157,7 +1157,7 @@ You can set these properties on `html`, `body`, [content blocks](#content-blocks
 | `counter-increment` | Adds to the innermost value | 1 |
 | `counter-set` | Replaces the innermost value | 0 |
 
-Each property takes `none` or a list of [case-sensitive names](#custom-page-counters), each with an optional integer from `-2147483648` to `2147483647`. An increment that goes outside this range stops at the nearest limit. Reading, setting or incrementing a missing counter starts it at zero. For example, `counter-set: part 9` makes the next increment by one give `10`.
+Each property takes `none` or a list of [case-sensitive names](#custom-page-counters), each with an optional integer from `-2147483648` to `2147483647`. An [integer calculation](#integer-calculations) can supply the amount. An increment that goes outside this range stops at the nearest limit. Reading, setting or incrementing a missing counter starts it at zero. For example, `counter-set: part 9` makes the next increment by one give `10`.
 
 Galley processes each element, its prefix, its children and its suffix in order. It skips hidden subtrees and suppressed prefixes and suffixes. An empty string still creates a box and can change a counter.
 
@@ -2398,7 +2398,7 @@ Each box accepts the properties in this table and their [logical equivalents](/r
 | [`text-underline-offset`](/reference/html/#margin-label-decorations) | `auto`, a signed length, a percentage or a [calculation](#calculations-for-text) | Inherited from the page |
 | [`text-transform`](/reference/html/#letter-case) | `none`, `uppercase`, `lowercase` or `capitalize` | Inherited from the page |
 | `vertical-align` | `top`, `middle` or `bottom` within the box | See the table above |
-| [`z-index`](/reference/html/#margin-box-paint-order) | `auto` or a signed integer from `-2147483648` through `2147483647` | `auto` |
+| [`z-index`](/reference/html/#margin-box-paint-order) | `auto`, a signed integer from `-2147483648` through `2147483647` or an [integer calculation](#integer-calculations) | `auto` |
 | [`word-spacing`](/reference/html/#letter-and-word-spacing) | `normal`, a signed length, a signed percentage or a [calculation](#calculations-for-text) | Inherited from the page |
 
 Each margin box has its own alignment. Positions are `left`, `start`, `center`, `right` and `end`. For example, `@top-right` defaults to `right` even when `html`, `body` or `@page` centers the text. Setting `text-align: start` inside `@top-right` puts the label at the left edge of that box.
@@ -2996,7 +2996,7 @@ The fallback receives the original counter value and applies its own range, sign
 
 ### Counter declarations
 
-`counter-reset`, `counter-increment` and `counter-set` apply directly inside `@page`. Each accepts `none` or a space-separated list of names. Each name can take a signed integer from `-2147483648` through `2147483647`. [Element counters](#element-counters) have their own scope. Galley rejects counter declarations inside margin boxes.
+`counter-reset`, `counter-increment` and `counter-set` apply directly inside `@page`. Each accepts `none` or a space-separated list of names. Each name can take a signed integer from `-2147483648` through `2147483647` or an [integer calculation](#integer-calculations). [Element counters](#element-counters) have their own scope. Galley rejects counter declarations inside margin boxes.
 
 The winning declaration replaces the whole list for that property. If a name occurs more than once in a list, increments add together. The last reset or set for that name wins.
 
@@ -3481,6 +3481,22 @@ You can set spacing in [viewport units](/reference/html/#viewport-units) on `htm
 Negative values tighten the text. Galley checks the block font and each font used by the inline text. Adding `letter-spacing` to the narrowest character in the font must leave a positive width. Adding both adjustments to the width of a space must leave zero or more pixels. At a font size of 20 pixels, `letter-spacing: -4px` works in Courier. The narrowest character measures 3.6 pixels in Times-Roman and 3.82 pixels in Helvetica and Helvetica-Oblique. All three accept `-3px` and reject `-4px`. At the same size, Times-Italic, Times-Bold, Times-BoldItalic and both bold Helvetica faces accept `-4px` and reject `-5px`.
 
 In 20-pixel Courier, `word-spacing: -12px` with normal letter spacing closes the gap between words. The PDF still contains the space character. Some PDF readers infer word boundaries from the distance between letters, so copying tightly spaced text can join words.
+
+## Integer calculations
+
+The three [counter declarations](#counter-declarations), `bookmark-level` and the `z-index` of a page margin box accept calculations that return a number. Galley [rounds the final result](https://www.w3.org/TR/css-values-4/#integers) to the nearest integer. Halfway values round toward positive infinity.
+
+| Declaration | Effect |
+| --- | --- |
+| `counter-reset: Part calc(11 / 2)` | Start `Part` at 6. |
+| `counter-increment: Part calc(-3 / 2)` | Subtract 1 from `Part`. |
+| `counter-set: page max(3, 7 / 2)` | Set the running page number to 4. |
+| `bookmark-level: calc(3 / 2)` | Create a level 2 bookmark. |
+| `z-index: calc(-1 / 2)` | Use stacking level 0. |
+
+Galley limits the rounded result to the property's range. A calculated bookmark level below 1 becomes 1. Literal values must already be integers in range. For example, `counter-increment: Part 1.5` is invalid, while `counter-increment: Part calc(1.5)` adds 2.
+
+Counter names keep their case. In `counter-set: Part CALC(1 + 2) part 5`, `Part` gets 3 and `part` gets 5. Each calculation has its own limit of 32 values. As in [text calculations](#calculations-for-text), a comment alone cannot supply the required whitespace around `+` or `-`.
 
 ## Calculations for text
 

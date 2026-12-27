@@ -202,6 +202,22 @@ final class PdfOutlineTest extends TestCase
         self::assertSame(['ID: A1; {x} !important /* */', 'A & B Total: 17', '"Hi" \ (P)', ''], array_values($items));
     }
 
+    public function testCalculatedLevelsSetTheBookmarkHierarchy(): void
+    {
+        $html = '<style>p {bookmark-level:calc(-1)} p + p {bookmark-level:calc(3 / 2)}'
+            .'p + p + p {bookmark-level:calc(5 / 2)} p:last-child {bookmark-level:calc(.5)}</style>'
+            .'<p>A</p><p>B</p><p>C</p><p>D</p>';
+        [$objects, $root, $items] = self::outline(Pdf::html($html));
+        self::assertSame(['A', 'B', 'C', 'D'], array_values($items));
+        [$a, $b, $c, $d] = array_keys($items);
+        foreach ([[$a, $root], [$b, $a], [$c, $b], [$d, $root]] as [$id, $parent]) {
+            self::assertSame($parent, self::reference($objects[$id], 'Parent'));
+        }
+    }
+
+    #[TestWith(['bookmark-level:calc(3 -/**/2)'])]
+    #[TestWith(['bookmark-level:calc(1px)'])]
+    #[TestWith(['bookmark-level:calc(2 / 0)'])]
     #[TestWith(['bookmark-level:0'])]
     #[TestWith(['bookmark-level:-1'])]
     #[TestWith(['bookmark-level:+ 1'])]

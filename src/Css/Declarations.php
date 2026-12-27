@@ -53,7 +53,8 @@ final class Declarations
             $value = trim($parts[2]);
             if (!preg_match('/\A(?:border|margin|padding)(?:-|\z)/', $name) && !in_array($name, [
                 'word-spacing', 'letter-spacing', 'text-indent', 'tab-size', 'overflow-clip-margin',
-                'font-size', 'line-height', 'font', 'vertical-align',
+                'font-size', 'font-weight', 'line-height', 'font', 'vertical-align',
+                'counter-reset', 'counter-set', 'counter-increment', 'bookmark-level', 'z-index',
                 'text-underline-offset', 'text-decoration-thickness', 'text-decoration',
                 'outline', 'outline-width', 'outline-offset', 'size',
                 'width', 'min-width', 'max-width', 'inline-size', 'min-inline-size', 'max-inline-size',
@@ -324,6 +325,7 @@ final class Declarations
             if (!$page && ($name === 'page' || $name === 'pages')) {
                 throw new InvalidArgumentException('Use the page and pages counters only in page margins, running titles or bookmarks.');
             }
+            // A reversed counter can follow a counter with no explicit amount. Apply `reversed()` to the next name.
             if (preg_match('/([+-]?\d++)(?![a-z0-9_-])\s*/Ai', $value, $token, 0, $offset)) {
                 $offset += strlen($token[0]);
                 $number = $token[1];
@@ -331,6 +333,13 @@ final class Declarations
                     throw new InvalidArgumentException($error);
                 }
                 $amount = intval($number);
+            } elseif (preg_match('/(?!reversed\()[a-z]++\(/Ai', $value, $token, 0, $offset)) {
+                $end = Tokenizer::functionEnd($value, $offset + strlen($token[0]) - 1)
+                    ?? throw new InvalidArgumentException($error);
+                // Counter names are case-sensitive. Only the calculation may be lowercased.
+                $expression = strtolower(substr($value, $offset, $end - $offset));
+                $amount = self::calculatedInteger($expression) ?? throw new InvalidArgumentException($error);
+                $offset = $end + strspn($value, " \t\r\n\f\v", $end);
             }
             if ($name !== 'pages') {
                 $counters[] = $reversedList ? [$name, $amount, true] : [$name, $amount];
@@ -575,8 +584,19 @@ final class Declarations
         return $declarations;
     }
 
+    private static function calculatedInteger(string $value, int $minimum = -2147483648): ?int
+    {
+        // The CSS range is checked after rounding the result. Literal integers must already fit the range.
+        $result = CalculationParser::integer($value);
+
+        return $result === null ? null : max($minimum, min(2147483647, $result));
+    }
+
     private static function stackLevel(string $value): ?int
     {
+        if (str_contains($value, '(')) {
+            return self::calculatedInteger($value);
+        }
         if (in_array($value, ['auto', 'initial', 'unset', 'inherit'], true)) {
             return 0;
         }
@@ -832,6 +852,11 @@ final class Declarations
                 ? [] : [$name => $break];
         }
         if ($name === 'bookmark-level') {
+            if (str_contains($value, '(')) {
+                $level = self::calculatedInteger($value, 1);
+
+                return $level === null ? [] : [$name => $level];
+            }
             if ($value === 'none') {
                 return [$name => null];
             }

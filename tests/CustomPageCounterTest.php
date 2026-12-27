@@ -23,6 +23,8 @@ final class CustomPageCounterTest extends TestCase
             'none' => [],
             'chapter' => [['chapter', $default]],
             'section -1' => [['section', -1]],
+            'section calc(1)' => [['section', 1]],
+            'section calc(-2.5)' => [['section', -2]],
             'first -1 second third 99' => [['first', -1], ['second', $default], ['third', 99]],
             'a 1 b 2 c 3 d 4 e 5' => [['a', 1], ['b', 2], ['c', 3], ['d', 4], ['e', 5]],
             'a 1 b 2 c 3 a 4 b 5' => [['a', 1], ['b', 2], ['c', 3], ['a', 4], ['b', 5]],
@@ -77,6 +79,101 @@ final class CustomPageCounterTest extends TestCase
         }
         self::assertSame([], $expected);
         self::assertSame([], $reversed);
+    }
+
+    public function testCalculatedCountersNumberPagesAndHeadings(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/calculated-integers-print.html');
+        self::assertIsString($html);
+        $pdf = Pdf::html($html);
+        self::assertCount(2, $pdf->papers);
+        self::assertSame(['Sheet 2', 'Sheet 4'], $this->labels($html));
+        self::assertStringContainsString('/PageLabels << /Nums [0 << /S /D /St 2 >> 1 << /S /D /St 4 >>]', $pdf->output());
+        preg_match_all('~/Title <([0-9a-f]*)> /Parent ~', $pdf->output(), $titles);
+        self::assertSame(['5 Orders', '4 Returns'], array_map(hex2bin(...), $titles[1]));
+        $fixed = str_replace(['calc(3 / 2)', 'calc(11 / 2)', 'calc(-3 / 2)', 'calc(1 / 2)'], ['2', '6', '-1', '1'], $html);
+        self::assertSame(Pdf::html($fixed)->output(), $pdf->output());
+    }
+
+    #[TestWith(['calc(.5)', 1])]
+    #[TestWith(['calc(-.5)', 0])]
+    #[TestWith(['calc(-1.5)', -1])]
+    #[TestWith(['calc(1 / 3 + 1 / 3)', 1])]
+    #[TestWith(['calc(.499999999999999999)', 0])]
+    #[TestWith(['calc(-.500000000000000001)', -1])]
+    #[TestWith(['max(-5, -5 / 2)', -2])]
+    #[TestWith(['min(5, 5 / 2)', 3])]
+    #[TestWith(['round(down, 7, 2)', 6])]
+    #[TestWith(['clamp(1, 7 / 3, 4)', 2])]
+    #[TestWith(['calc(1e1 * sign(-1px))', -10])]
+    #[TestWith(['calc(2147483647 + 1)', 2147483647])]
+    #[TestWith(['calc(-2147483648 - 1)', -2147483648])]
+    public function testCounterCalculationsRoundTheFinalValue(string $input, int $expected): void
+    {
+        foreach (['counter-increment', 'counter-set', 'counter-reset'] as $property) {
+            $declaration = $property.':Unit '.$input.' Unit calc(3)';
+            $list = [['Unit', $expected], ['Unit', 3]];
+            self::assertSame([[$property, $list, false]], Declarations::parse($declaration));
+            if ($property === 'counter-increment') {
+                $list[] = ['page', 1];
+            }
+            self::assertSame([[$property, $list, false]], Declarations::parse($declaration, page: true));
+        }
+    }
+
+    public function testCalculatedAmountsKeepCaseAndReversedCounters(): void
+    {
+        $input = 'counter-reset: Part CALC(1.5) part reversed(Next) MAX(1, 3) reversed(list-item) calc(-1.5)';
+        self::assertSame([['Part', 2], ['part', 0], ['Next', 3], ['list-item', -1, true]], Declarations::parse($input)[0][1]);
+        self::assertSame([['calc', 0], ['n', 0]], Declarations::parse('counter-reset:calc n')[0][1]);
+    }
+
+    #[TestWith(['calc(1px)'])]
+    #[TestWith(['calc(1%)'])]
+    #[TestWith(['calc(1x)'])]
+    #[TestWith(['calc(1 / 0)'])]
+    #[TestWith(['calc(1 + 2'])]
+    #[TestWith(['calc(1/**/+ 2)'])]
+    #[TestWith(['calc(1) 2'])]
+    #[TestWith(['calc(1) calc(2)'])]
+    #[TestWith(['min(1px, 2)'])]
+    #[TestWith(['max(1,)'])]
+    #[TestWith(['unknown(1)'])]
+    #[TestWith(['1e2'])]
+    public function testInvalidAmountsFailEvenInInactiveRules(string $amount): void
+    {
+        foreach (['p', '@page'] as $selector) {
+            try {
+                Pdf::html('<style>@media screen {'.$selector.' {counter-set:A '.$amount.'}}</style>X');
+                self::fail($amount);
+            } catch (InvalidArgumentException $error) {
+                self::assertNotEmpty($error->getMessage());
+            }
+        }
+    }
+
+    public function testCalculatedPageIncrementsKeepTheDefaultPageStep(): void
+    {
+        $html = '<style>@page {counter-increment:Unit calc(3 / 2) pages calc(9);'
+            .'@top-left {content:counter(Unit) "/" counter(page) "/" counter(pages)}}'
+            .'@page :first {counter-set:Unit max(2, 3)}</style>X<p style="break-before:page">Y</p>';
+        self::assertSame(['3/1/2', '5/2/2'], $this->labels($html));
+    }
+
+    public function testCalculatedAmountsRespectTheParserLimits(): void
+    {
+        $sum = implode(' + ', array_fill(0, 32, '1'));
+        self::assertSame([['A', 32], ['B', 32]], Declarations::parse("counter-set:A calc($sum) B calc($sum)")[0][1]);
+        $this->expectException(InvalidArgumentException::class);
+        Declarations::parse("counter-increment:A calc($sum + 1)");
+    }
+
+    public function testCalculatedCountersFollowTheCascade(): void
+    {
+        $css = '<style>body {counter-reset:x calc(2)} p {counter-increment:x calc(5 / 2) !important}'
+            .'p:before {content:counter(x)} p + p {counter-set:x calc(3 / 2)}</style>';
+        $body = '<p style="counter-increment:x 10">X</p><p>Y</p>';
+        self::assertSame(Pdf::html('<p>5X</p><p>2Y</p>')->output(), Pdf::html($css.$body)->output());
     }
 
     public function testAppendixLettersStartAfterTheSummaryAndFollowAutomaticPageBreaks(): void

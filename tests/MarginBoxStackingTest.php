@@ -139,6 +139,25 @@ final class MarginBoxStackingTest extends TestCase
         self::assertSame(12, $flow->marginsFor('Report', 1)['boxes']['top-left']['z-index']);
     }
 
+    public function testCalculatedLevelsSetThePaintOrder(): void
+    {
+        $html = '<style>@page {@top-left {content:"A";z-index:calc(3 / 2)}'
+            .'@top-right {content:"B";z-index:calc(-3 / 2)}}</style>X';
+        $fixed = str_replace(['calc(3 / 2)', 'calc(-3 / 2)'], ['2', '-1'], $html);
+        self::assertSame(Pdf::html($fixed)->output(), Pdf::html($html)->output());
+    }
+
+    public function testCalculatedLevelsRespectTheIntegerRange(): void
+    {
+        $css = '@page {@top-left {content:"A";z-index:calc(3e9)} @top-right {content:"B";z-index:calc(-3e9)}}';
+        $boxes = Flow::read('<style>'.$css.'</style>X', new Paper())->marginsFor('', 0)['boxes'];
+        self::assertSame(2147483647, $boxes['top-left']['z-index']);
+        self::assertSame(-2147483648, $boxes['top-right']['z-index']);
+    }
+
+    #[TestWith(['@page {@top-left {z-index:calc(1/**/+ 2)}}'])]
+    #[TestWith(['@page {@top-left {z-index:calc(3px)}}'])]
+    #[TestWith(['@page {@top-left {z-index:calc(1 / 0)}}'])]
     #[TestWith(['@page {z-index:1}'])]
     #[TestWith(['p {z-index:1}'])]
     #[TestWith(['@page {@top-right {z-index:1e2}}'])]

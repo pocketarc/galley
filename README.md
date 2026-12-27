@@ -174,6 +174,8 @@ Use `h2::before { content: attr(data-number) ". " }` to print `<h2 data-number="
 
 To number `h2` headings, reset the counter with `body { counter-reset: chapter }`. Increment it with `h2 { counter-increment: chapter }`. Print the number before each heading with `h2::before { content: counter(chapter) ". " }`. Galley skips hidden headings and continues numbering across page breaks. For nested numbers such as `2.1`, use `counters(chapter, ".")`.
 
+You can use calculations in counter declarations, `bookmark-level`, and the `z-index` of a page margin box. For example, `counter-increment: chapter calc(3 / 2)` adds 2 to the chapter number. A step of `calc(-3 / 2)` subtracts 1. The final result is rounded to the nearest integer. Halfway values round toward positive infinity.
+
 To count down, reset the counter with `body { counter-reset: reversed(step) }`. Set the step with `h2 { counter-increment: step -1 }`. Display the number with `h2::before { content: counter(step) ". " }`. Galley numbers three visible headings 3, 2 and 1. To print 10 first, set `counter-reset: reversed(step) 11`. Keep `-1` because the default increment is 1.
 
 To number only the bookmarks, use `h2 { counter-increment: chapter; bookmark-label: counter(chapter) ". " content() }`. You can use the same number in `string-set`. For both properties, Galley reads the counter after applying the heading's counter changes and before processing `::before`. If an element counter and a page counter share a name, Galley uses the element counter for both properties while it is in scope.
@@ -743,7 +745,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 296 visual comparisons include 115 unchanged pairs from Web Platform Tests (WPT).
+The 297 visual comparisons include 115 unchanged pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
