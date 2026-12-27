@@ -88,6 +88,18 @@ final class BlockWidth
         };
     }
 
+    public function verticalMargin(Length|ComputedLength $margin, int $printableWidth): int
+    {
+        $error = $this->parent?->measure($printableWidth);
+        if ($error !== null) {
+            throw new InvalidArgumentException($error);
+        }
+
+        // In horizontal writing, percentage margins on all four sides are calculated from the containing
+        // block's content width.
+        return Length::nonnegativeMargin(self::pixels($margin, $this->parent->content ?? $printableWidth));
+    }
+
     private function resolve(int $basis): void
     {
         $left = Length::nonnegativeMargin(self::pixels($this->marginLeft ?? 0, $basis));

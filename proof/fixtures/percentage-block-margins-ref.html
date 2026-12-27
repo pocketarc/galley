@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<style>
+  @page { size: 200px 120px; margin: 0; }
+  @page :first { width: 100px; }
+  section { background: navy; display: flow-root; width: 80px; margin: 5px auto; }
+  section + section { break-before: page; width: 160px; margin: 10px auto; }
+  p { background: yellow; margin: 8px 0 12px; }
+  section + section p { margin: 16px 0 20px; }
+</style>
+<section><p>Packing</p></section>
+<section><p>Dispatch</p></section>

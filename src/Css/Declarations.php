@@ -1357,7 +1357,7 @@ final class Declarations
             }
             $percentage = $length instanceof LengthCalculation
                 ? $length->hasPercentage : !$length->isZero() && $length->isPercentage();
-            if ($block && ($edge === 'top' || $edge === 'bottom') && $percentage) {
+            if ($block && $property === 'padding' && ($edge === 'top' || $edge === 'bottom') && $percentage) {
                 return [];
             }
             $declarations[$name] = $length;

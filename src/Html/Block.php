@@ -17,8 +17,8 @@ final readonly class Block
 {
     public iterable $children;
     public bool $flowRoot;
-    public int $marginTop;
-    public int $marginBottom;
+    public int|Length|ComputedLength $marginTop;
+    public int|Length|ComputedLength $marginBottom;
     public int|Length|ComputedLength|null $marginLeft;
     public int|Length|ComputedLength|null $marginRight;
     public int|Length|ComputedLength $paddingLeft;

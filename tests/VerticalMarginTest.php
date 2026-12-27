@@ -167,6 +167,8 @@ final class VerticalMarginTest extends PaginationTestCase
 
     #[TestWith(['margin:clamp(8px, 10vh, 20px) auto min(10px, .5lh)', 16, 10])]
     #[TestWith(['margin:1em auto 1lh', 16, 20])]
+    #[TestWith(['margin-bottom:min(0px, 2%)', 0, 0])]
+    #[TestWith(['margin-bottom:calc(12.5% - 2px)', 0, 10])]
     #[TestWith(['margin-block:8px 7px; margin-top:10px', 10, 7])]
     #[TestWith(['margin:4px 0; margin-block-start:auto; margin-block-end:8px', 0, 8])]
     #[TestWith(['margin-bottom:2rem !important; margin:10vh 0 0', 16, 32])]
@@ -174,6 +176,141 @@ final class VerticalMarginTest extends PaginationTestCase
     {
         $pages = $this->pages('<p>A</p>B', 'p {'.$css.'}', self::SHEET);
         self::assertSame([[['A', 0, 14 + $top], ['B', 0, 34 + $top + $bottom]]], $this->lines($pages));
+    }
+
+    #[TestWith(['margin-block:10% 5%'])]
+    #[TestWith(['margin:10% 0 5%'])]
+    #[TestWith(['margin-top:calc(5% + 6px); margin-bottom:min(5%, 1em)'])]
+    #[TestWith(['margin-block-start:clamp(8px, 10%, 20px); margin-block-end:5%'])]
+    public function testPercentageMarginsUseTheParentsContentWidth(string $margin): void
+    {
+        $css = 'div {width:160px; box-sizing:border-box; padding:0 18px; border:2px solid}'
+            .'p {width:60px; '.$margin.'}';
+        $pages = $this->pages('<div><p>A</p>B</div>', $css, '@page {size:200px 100px; margin:0}');
+        self::assertSame([[['A', 20, 28], ['B', 20, 54]]], $this->lines($pages));
+    }
+
+    public function testPercentageMarginsAroundAnEmptyBlockCollapse(): void
+    {
+        $css = 'div {margin-block:10% 15%} p {margin:5% 0}';
+        $body = '<p>A</p><div></div><p>B</p>';
+        $rules = '@page {size:200px 100px; margin:0}';
+        self::assertSame([[['A', 0, 24], ['B', 0, 74]]], $this->lines($this->pages($body, $css, $rules)));
+        $pages = $this->pages($body, $css.'p:last-child {break-before:page}', $rules);
+        self::assertSame([[['A', 0, 24]], [['B', 0, 24]]], $this->lines($pages));
+    }
+
+    #[TestWith(['break-before:page'])]
+    #[TestWith(['page:Wide'])]
+    public function testPercentageMarginsFollowTheWidthOfTheSelectedSheet(string $break): void
+    {
+        $rules = '@page {size:200px 160px; margin:0} @page :first {width:100px}';
+        $css = 'div {display:flow-root; background:red; margin:5% 0; '.$break.'} p {margin:10% 0}';
+        $pages = $this->pages('X<div><p></p></div>', $css, $rules);
+        self::assertEquals([new Rectangle('ff0000', 0, 10, 200, 20)], $pages[1]);
+        $pages = $this->pages('X<div><p></p></div>', $css.'p {height:1px}', $rules);
+        self::assertEquals([new Rectangle('ff0000', 0, 10, 200, 41)], $pages[1]);
+        $pages = $this->pages('X<div><p></p></div>', $css.'p {margin:min(0px, 10%)}', $rules);
+        self::assertCount(1, $pages);
+        $pages = $this->pages('X<div><p></p></div>', $css.'p {margin:calc(20px - 10%) 0}', $rules);
+        self::assertCount(1, $pages);
+        $css = 'section {break-after:page} div {display:flow-root; background:red; margin:5% 0} p {margin:10% 0}';
+        $pages = $this->pages('<section>X</section><div><p></p></div>Y', $css, $rules);
+        self::assertEquals(new Rectangle('ff0000', 0, 10, 200, 20), $pages[1][0]);
+        self::assertSame([[['X', 0, 14]], [['Y', 0, 54]]], $this->lines($pages));
+    }
+
+    #[TestWith(['break-before:page'])]
+    #[TestWith(['page:Wide'])]
+    public function testForcedBreakKeepsTheNextPercentageMargin(string $break): void
+    {
+        $css = 'div {display:flow-root; background:red; margin:5% 0; width:60%} p {margin:10% 0; '.$break.'}';
+        $rules = '@page {size:200px 160px; margin:0} @page :first {width:100px}';
+        $pages = $this->pages('X<div><p>A</p></div>', $css, $rules);
+        self::assertEquals(new Rectangle('ff0000', 0, 10, 120, 44), $pages[1][0]);
+        self::assertSame([[['X', 0, 14]], [['A', 0, 36]]], $this->lines($pages));
+    }
+
+    public function testAutomaticBreakDropsPercentageMargins(): void
+    {
+        $css = 'p {margin-bottom:10%} p + p {margin-top:15%}';
+        $pages = $this->pages('<p>A</p><p>B</p>', $css, '@page {size:100px 50px; margin:0}');
+        self::assertSame([[['A', 0, 14]], [['B', 0, 14]]], $this->lines($pages));
+    }
+
+    public function testPercentageMarginsOnTheRootAndBody(): void
+    {
+        $pages = $this->pages('A', 'html {margin:5%} body {margin:10%}', '@page {size:200px 100px; margin:0}');
+        self::assertSame([[['A', 28, 42]]], $this->lines($pages));
+    }
+
+    #[TestWith(['top'])]
+    #[TestWith(['bottom'])]
+    public function testUpstreamMarginsWithTheFinalContainerWidth(string $edge): void
+    {
+        $path = __DIR__.'/../proof/wpt/css/CSS2/normal-flow/containing-block-percent-margin-'.$edge.'.html';
+        $source = file_get_contents($path);
+        self::assertIsString($source);
+        self::assertSame(1, preg_match('/#container > div \{[^}]+\}/', $source, $rule));
+        self::assertSame(1, preg_match('/data-expected-width="(\d+)" data-expected-height="(\d+)"/', $source, $size));
+        self::assertSame(1, preg_match('/style\.width = "(\d+px)"/', $source, $width));
+        // The WPT script changes the width to 100px before it checks the square. The child's margins remain
+        // inside the container when the parent is a flow root, and overflow clipping is not required.
+        $css = '#container {display:flow-root; background:blue; width:'.$width[1].'}'.$rule[0];
+        $pages = $this->pages('<div id="container"><div></div></div>', $css, '@page {margin:0}');
+        self::assertCount(1, $pages);
+        self::assertCount(1, $pages[0]);
+        $square = $pages[0][0];
+        self::assertInstanceOf(Rectangle::class, $square);
+        self::assertSame('0000ff', $square->color);
+        self::assertEquals([$size[1], $size[2]], [$square->widthPx, $square->heightPx]);
+    }
+
+    public function testPercentageMarginsMatchFixedMarginsInThePdf(): void
+    {
+        $path = __DIR__.'/../proof/fixtures/percentage-block-margins-';
+        $html = file_get_contents($path.'print.html');
+        $reference = file_get_contents($path.'ref.html');
+        self::assertIsString($html);
+        self::assertIsString($reference);
+        $pdf = Pdf::html($html);
+        self::assertSame([100, 200], array_column($pdf->papers, 'printableWidthPx'));
+        self::assertSame(Pdf::html($reference)->output(), $pdf->output());
+    }
+
+    #[TestWith(['margin-top:calc(5% - 6px)'])]
+    #[TestWith(['margin-bottom:calc(20% - 25px)'])]
+    #[TestWith(['margin:0 auto 1.5%'])]
+    #[TestWith(['margin-block:1.5% 0'])]
+    public function testVerticalMarginsRejectFractionalOrNegativeResults(string $rule): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<p style="'.$rule.'">X</p>', new Paper(100, 80, 0));
+    }
+
+    #[TestWith([''])]
+    #[TestWith(['break-before:page'])]
+    public function testPercentageMarginsFollowTheCoverBreak(string $break): void
+    {
+        $rules = '@page {size:200px 160px; margin:0} @page :first {size:99px 20px}';
+        $pages = $this->pages('A<p>B</p>C', 'p {margin:10% 0; '.$break.'}', $rules);
+        $baseline = $break === '' ? 14 : 34;
+        self::assertSame([[['A', 0, 14]], [['B', 0, $baseline], ['C', 0, $baseline + 40]]], $this->lines($pages));
+    }
+
+    public function testPercentageMarginsUseTheFirstAndLastWidthsOfASpanningBlock(): void
+    {
+        $rules = '@page {size:200px 160px; margin:0} @page :first {width:100px}';
+        $css = 'div {margin-block:10% 15%} p {break-before:page}';
+        $pages = $this->pages('<div>A<p>B</p></div>C', $css, $rules);
+        self::assertSame([[['A', 0, 24]], [['B', 0, 14], ['C', 0, 64]]], $this->lines($pages));
+    }
+
+    public function testPercentageMarginsInFeatureQueries(): void
+    {
+        $css = '@supports (margin-block:5% 10%) {p {margin-top:10%}}';
+        $pages = $this->pages('<p>A</p>', $css, '@page {size:200px 100px; margin:0}');
+        self::assertSame([[['A', 0, 34]]], $this->lines($pages));
     }
 
     #[TestWith(['<p style="margin:2% 0">A</p>'])]
