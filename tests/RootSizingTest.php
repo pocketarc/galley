@@ -14,6 +14,75 @@ final class RootSizingTest extends PaginationTestCase
 {
     private const string SHEET = '@page {size:120px 100px; margin:0}';
 
+    public function testCalculatedHeightsUseEachParentsContentBox(): void
+    {
+        $path = __DIR__.'/../proof/fixtures/calculated-heights-';
+        $html = file_get_contents($path.'print.html');
+        $ref = file_get_contents($path.'ref.html');
+        self::assertIsString($html);
+        self::assertIsString($ref);
+        self::assertSame(Pdf::html($ref)->output(), Pdf::html($html)->output());
+        $pages = $this->pages($html, '', '');
+        self::assertSame([[['Paper', 20, 54], ['Labels', 20, 102]]], $this->lines($pages));
+        self::assertContainsEquals(new Rectangle('add8e6', 20, 30, 200, 100), $pages[0]);
+        self::assertContainsEquals(new Rectangle('ffff00', 20, 40, 200, 48), $pages[0]);
+        self::assertContainsEquals(new Rectangle('90ee90', 20, 88, 200, 32), $pages[0]);
+    }
+
+    public function testCalculatedHeightsUseTheFirstPrintableHeight(): void
+    {
+        $rules = '@page {size:200px; margin:10px} @page Cover:first {size:120px 100px}';
+        $css = 'html {height:calc(100% - 1lh)} body {height:calc(100% - 10vh)}'
+            .'p {page:Cover; background:red; block-size:calc(50% + .5em)}';
+        [$items] = $this->pages('<p>A</p>', $css, $rules);
+        self::assertContainsEquals(new Rectangle('ff0000', 10, 10, 100, 34), $items);
+    }
+
+    #[TestWith(['height:calc(100vh - 20px)', [80, 120]])]
+    #[TestWith(['min-height:calc(1lh - 1em)', [80, 120]])]
+    #[TestWith(['height:calc(1em - 16px)', [120]])]
+    #[TestWith(['height:calc(10vh - 20px)', [120]])]
+    #[TestWith(['height:20px; max-height:calc(1lh - 20px)', [120]])]
+    #[TestWith(['height:20px; max-height:calc(1lh - 20px); min-height:calc(2em - 12px)', [80, 120]])]
+    public function testAnEmptyCoverUsesTheCalculatedHeightAfterLimits(string $rule, array $widths): void
+    {
+        $html = '<style>'.self::SHEET.'@page Cover:first {size:80px 60px}</style>'
+            .'<div style="page:Cover; background:red; '.$rule.'"></div>A';
+        self::assertSame($widths, array_column(Pdf::html($html)->papers, 'widthPx'));
+    }
+
+    #[TestWith(['', 'height:calc(10vh - 6px)'])]
+    #[TestWith(['', 'height:60px; max-height:calc(10vh - 6px)'])]
+    #[TestWith(['html {height:100%} body {height:calc(100% - 20px)}', 'min-height:calc(50% - 20px)'])]
+    public function testCalculatedHeightsCannotChangeTheirOwnViewport(string $css, string $rule): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("Selecting the first sheet changes the empty block's size.");
+        Pdf::html('<style>'.self::SHEET.'@page Cover:first {size:80px 60px}'.$css.'</style>'
+            .'<div style="page:Cover; '.$rule.'"></div>A');
+    }
+
+    #[TestWith(['height:80px; box-sizing:border-box; padding-block:6px; border:4px solid'])]
+    #[TestWith(['height:80px; max-height:calc(2lh + 20px)'])]
+    #[TestWith(['height:calc(100vh - 20px); max-height:60px'])]
+    #[TestWith(['height:calc(5lh - 20px); box-sizing:border-box; padding-block:calc(.5lh)'])]
+    public function testTheFirstSheetAccountsForTheParentsPaddingAndBorders(string $parent): void
+    {
+        $html = '<style>'.self::SHEET.'@page Cover:first {size:80px 60px} body {'.$parent.'}'
+            .'div {page:Cover; height:calc(50% - 30px)}</style><div></div>A';
+        self::assertEquals([new Paper(120, 100, 0)], Pdf::html($html)->papers);
+    }
+
+    #[TestWith(['height:calc(0% + 40px)'])]
+    #[TestWith(['min-block-size:calc(50% + 20px)'])]
+    #[TestWith(['height:calc(100% - 100% + 40px)'])]
+    public function testTheFirstSheetSkipsAnEmptyBlockWithAnIndefiniteHeight(string $rule): void
+    {
+        $html = '<style>'.self::SHEET.'@page Cover {size:80px 60px} p {page:Cover}</style>'
+            .'<div style="page:Blank; '.$rule.'"></div><p>A</p>';
+        self::assertEquals([new Paper(80, 60, 0)], Pdf::html($html)->papers);
+    }
+
     public function testPercentageHeightUsesTheContentBox(): void
     {
         $html = file_get_contents(__DIR__.'/../proof/fixtures/root-sizing-print.html');
@@ -26,6 +95,11 @@ final class RootSizingTest extends PaginationTestCase
         $this->assertPdfPages('', $html, ['ReceiptTotal 42']);
     }
 
+    #[TestWith(['height:calc(5lh - 20px)', 'height:calc(50% + 8px)', 48])]
+    #[TestWith(['height:80px', 'block-size:calc(0% + 1lh + 8px)', 28])]
+    #[TestWith(['height:80px', 'height:calc(100% - 100% + 30px)', 30])]
+    #[TestWith(['height:80px; padding:10px; box-sizing:border-box', 'height:calc(50% + .5em)', 38])]
+    #[TestWith(['height:calc(20px - 30px);min-height:80px', 'min-block-size:calc(75% - 10px)', 50])]
     #[TestWith(['height:80px', 'height:25%', 20])]
     #[TestWith(['height:40px; min-height:80px', 'height:50%', 40])]
     #[TestWith(['height:80px; padding:10px; box-sizing:border-box', 'height:50%', 30])]
@@ -44,6 +118,11 @@ final class RootSizingTest extends PaginationTestCase
         self::assertSame([$expected], array_column($fills, 'heightPx'));
     }
 
+    #[TestWith(['height:auto', 'height:calc(50% + 8px)'])]
+    #[TestWith(['height:auto', 'block-size:calc(0% + 50px)'])]
+    #[TestWith(['height:calc(0% + 70px)', 'height:calc(50% + 8px)'])]
+    #[TestWith(['height:auto', 'min-height:calc(0% + 40px);max-height:calc(50% + 8px)'])]
+    #[TestWith(['height:auto', 'height:calc(100% - 100% + 50px)'])]
     #[TestWith(['height:0%', 'height:0%'])]
     #[TestWith(['height:auto', 'height:50%'])]
     #[TestWith(['min-height:80px', 'height:75%'])]
@@ -104,6 +183,12 @@ final class RootSizingTest extends PaginationTestCase
         self::assertEquals([new Paper(120, 100, 0)], Pdf::html($html)->papers);
     }
 
+    #[TestWith(['html {height:calc(100% + 1px)}'])]
+    #[TestWith(['html {height:calc(10px - 25%)}'])]
+    #[TestWith(['body {height:99px} p {height:calc(50% + 1em)}'])]
+    #[TestWith(['p {block-size:calc(1em/**/+ 2px)}'])]
+    #[TestWith(['p {min-height:calc(1em +/**/2px)}'])]
+    #[TestWith(['@page {max-block-size:calc(1vh + 20px)}'])]
     #[TestWith(['html {height:100%;border:1px solid}'])]
     #[TestWith(['html {height:0%}'])]
     #[TestWith(['html {height:100%; padding:1px}'])]

@@ -57,6 +57,7 @@ final class Declarations
                 'text-underline-offset', 'text-decoration-thickness', 'text-decoration',
                 'outline', 'outline-width', 'outline-offset',
                 'width', 'min-width', 'max-width', 'inline-size', 'min-inline-size', 'max-inline-size',
+                'height', 'min-height', 'max-height', 'block-size', 'min-block-size', 'max-block-size',
             ], true)) {
                 $value = str_replace("\v", ' ', $value);
             }
@@ -349,7 +350,7 @@ final class Declarations
         if ($value === (str_starts_with($name, 'max-') ? 'none' : 'auto')) {
             return [$name => null];
         }
-        if (str_ends_with($name, 'width') && str_starts_with($value, 'calc(')) {
+        if (str_starts_with($value, 'calc(')) {
             $length = LengthSum::parse($value, $viewport);
 
             return $length === null ? [] : [$name => $length];

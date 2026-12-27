@@ -25,6 +25,9 @@ final class MaximumHeightTest extends PaginationTestCase
         self::assertEquals(new Rectangle('90ee90', 10, 90, 200, 40), $pages[0][7]);
     }
 
+    #[TestWith(['height:calc(100% - 10px);max-height:calc(50% + .5lh)', 50])]
+    #[TestWith(['height:calc(5lh);max-height:calc(30vh - 5px)', 25])]
+    #[TestWith(['height:calc(25% + 10px);min-block-size:calc(50% + 2px);max-height:calc(2px - 20%)', 42])]
     #[TestWith(['height:120px;max-height:40px', 40])]
     #[TestWith(['height:100%;max-block-size:50%', 40])]
     #[TestWith(['block-size:100%;max-height:62.5%', 50])]
@@ -52,6 +55,8 @@ final class MaximumHeightTest extends PaginationTestCase
         self::assertEquals(new Rectangle('ff0000', 0, 0, 120, 20), $pages[0][0]);
     }
 
+    #[TestWith(['html {max-height:calc(20% - 1px)}'])]
+    #[TestWith(['body {height:60px} div {max-block-size:calc(50% - 11px)}'])]
     #[TestWith(['html {max-height:19%}'])]
     #[TestWith(['body {max-block-size:0}'])]
     #[TestWith(['body {height:60px} div {max-height:30%}'])]

@@ -7,8 +7,10 @@ namespace PocketArc\Galley\Tests;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Css\ComputedFont;
 use PocketArc\Galley\Css\Declarations;
 use PocketArc\Galley\Css\Length;
+use PocketArc\Galley\Css\LengthSum;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\Rectangle;
@@ -53,9 +55,10 @@ final class ViewportUnitTest extends TestCase
         self::assertCount(34, $cases);
 
         $paper = new Paper(240, 140, 20);
-        $plain = 0;
+        $font = ComputedFont::root([], Font::Courier);
+        $plain = $calculated = 0;
         foreach ($cases as [, $value, $pixels]) {
-            if (str_contains($value, '(')) {
+            if (str_starts_with($value, 'min(') || str_starts_with($value, 'max(')) {
                 try {
                     Declarations::parse('height:'.$value);
                     self::fail('Unexpected CSS math support for '.$value);
@@ -67,11 +70,17 @@ final class ViewportUnitTest extends TestCase
 
             [[$property, $length]] = Declarations::parse('height:'.$value);
             self::assertSame('height', $property);
+            if ($length instanceof LengthSum) {
+                self::assertSame($pixels.'px', $length->pixels($font, $font, $paper->printableHeightPx, $paper).'px', $value);
+                ++$calculated;
+                continue;
+            }
             self::assertInstanceOf(Length::class, $length);
             self::assertSame(intval($pixels), $length->resolve(paper: $paper), $value);
             ++$plain;
         }
         self::assertSame(28, $plain);
+        self::assertSame(4, $calculated);
     }
 
     public function testUpstreamBorderFitsExactlyOnOneSheet(): void

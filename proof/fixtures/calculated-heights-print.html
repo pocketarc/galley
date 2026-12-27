@@ -1,0 +1,28 @@
+<!doctype html>
+<link rel="match" href="calculated-heights-ref.html">
+<style>
+  @page {
+    size: 240px 200px;
+    margin: auto 20px;
+    height: calc(80% - 20px);
+    @top-center {
+      content: "Orders";
+      height: calc(100% - 6px);
+      margin: auto;
+      background: navy;
+      color: white;
+    }
+  }
+  html { height: calc(100% - 20px) }
+  body { block-size: calc(100% - 1lh) }
+  section {
+    box-sizing: border-box;
+    height: calc(100% + 10px);
+    max-block-size: calc(90% + 10px);
+    padding-block: 10px;
+    background: lightblue;
+  }
+  p { height: calc(50% + 8px); background: yellow }
+  p + p { height: calc(50% - 8px); background: lightgreen }
+</style>
+<section><p>Paper</p><p>Labels</p></section>

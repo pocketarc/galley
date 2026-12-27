@@ -35,7 +35,10 @@ final class BlockWidthTest extends TestCase
     #[TestWith(['width', 'auto', 4])]
     #[TestWith(['min-width', 'auto', 11])]
     #[TestWith(['max-width', 'none', 4])]
-    public function testUpstreamWidthLimits(string $property, string $reset, int $invalidCount): void
+    #[TestWith(['height', 'auto', 4])]
+    #[TestWith(['min-height', 'auto', 11])]
+    #[TestWith(['max-height', 'none', 4])]
+    public function testUpstreamBlockSizes(string $property, string $reset, int $invalidCount): void
     {
         $valid = $this->upstreamValues($property, 'valid', 10);
         $invalid = $this->upstreamValues($property, 'invalid', $invalidCount);
