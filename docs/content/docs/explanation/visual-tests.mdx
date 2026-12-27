@@ -134,6 +134,8 @@ sources:
   - proof/fixtures/calculated-fonts-ref.html
   - proof/fixtures/font-comparisons-print.html
   - proof/fixtures/font-comparisons-ref.html
+  - proof/fixtures/box-variables-print.html
+  - proof/fixtures/box-variables-ref.html
   - proof/fixtures/css-variables-print.html
   - proof/fixtures/css-variables-ref.html
   - proof/fixtures/font-relative-colors-print.html
@@ -1131,6 +1133,8 @@ sources:
   - proof/wpt/css/css-ui/parsing/outline-style-valid.html
   - proof/wpt/css/css-ui/parsing/outline-width-invalid.html
   - proof/wpt/css/css-ui/parsing/outline-width-valid.html
+  - proof/wpt/css/css-variables/variable-substitution-basic.html
+  - proof/wpt/css/css-variables/variable-substitution-shorthands.html
   - proof/wpt/css/css-values/ch-unit-001.html
   - proof/wpt/css/css-values/minmax-length-computed.html
   - proof/wpt/css/css-values/clamp-length-computed.html
@@ -1453,6 +1457,7 @@ sources:
   - tests/FontFamilyTest.php
   - tests/FontMetricTest.php
   - tests/FontShorthandTest.php
+  - tests/BoxVariablesTest.php
   - tests/CustomPropertiesTest.php
   - tests/FontRelativeColorTest.php
   - tests/FontSizeKeywordTest.php
@@ -2774,6 +2779,16 @@ The second sheet has 300 printable pixels. The navy block grows to 240 pixels, s
 
 The reference gives each sheet its own paragraph with widths, margins and padding in pixels. Proof compares the colored areas and the text on both sheets. Separately, `BlockSpacingTest.php` checks that the PDF keeps one paragraph tag across the break. It also reads 43 declarations from four [WPT parsing files](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-box/parsing). Galley accepts 22. It rejects 17 invalid declarations and four valid declarations that use unsupported CSS.
 
+### Why the same variable gives two padding widths
+
+In `box-variables-print.html`, the root sets [a custom property](/reference/html/#custom-properties) to 5%. Both sections inherit the percentage. Each paragraph uses it for its left and right padding. Only the content area has a colored background, so the width of each band shows how much space the padding took.
+
+The first section is 200 pixels wide. Each side takes 10 pixels of padding. The navy paragraph also leaves 8 pixels of margin on each side, so its band is 164 pixels wide. The gold paragraph fills the column and its band is 180 pixels wide. In the 120-pixel section, the padding on each side drops to 6 pixels. The bands are 92 and 108 pixels wide. The reference gives all four bands explicit widths and left margins.
+
+`BoxVariablesTest.php` checks four of the 13 [basic substitution cases](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-variables/variable-substitution-basic.html). One checks inherited text color. Three distinguish an important width from an important custom property used in a width. The other cases use table spacing or text indentation.
+
+The same test checks 50 of the 51 [shorthand results](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-variables/variable-substitution-shorthands.html). It reads the margin and border declarations from the file and appends the left border that the script sets on the last element. Galley doesn't run the script. The remaining result measures a transition duration.
+
 ### How the paragraph moves on a wider sheet
 
 In `calculated-margins-print.html`, the first sheet is 200 pixels wide and the second is 300. Each [page margin](/reference/html/#page-size-and-margins) on the left and right takes 10% of the sheet width plus 10 pixels. That leaves 140 pixels between the margins on the first sheet and 220 on the second.
@@ -3127,7 +3142,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 529 comparisons. In 292 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 530 comparisons. In 292 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

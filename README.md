@@ -393,6 +393,8 @@ Set `box-sizing: border-box` to include padding and borders in a block's dimensi
 
 When you use `padding-inline: clamp(8px, 5%, 10px)`, each side is 8 pixels in a 120-pixel column and 10 pixels in a 240-pixel column. You can use `min()` and `max()` for `margin` and `padding`.
 
+Define `:root { --gutter: 5% }` and use `p { padding-inline: var(--gutter) }` to set padding on both sides of each paragraph. In a 200-pixel column, each side has 10 pixels of padding. In a 120-pixel column, each side has 6 pixels.
+
 In a 200-pixel column, `margin-inline: auto calc(10% + 4px)` gives a 100-pixel-wide paragraph a 24-pixel right margin. The automatic left margin is 76 pixels.
 
 With 20px text, `width: calc(100% - 2em)` subtracts 40px from the parent width. A 160px parent gives the paragraph a preferred width of 120px. On the next sheet, a 240px parent gives it a preferred width of 200px. `min-width` and `max-width` then determine the used width from that preferred width.
@@ -904,7 +906,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 529 visual comparisons include 292 unchanged test and reference pairs from Web Platform Tests (WPT).
+Of 530 visual comparisons, 292 use unchanged test and reference file pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

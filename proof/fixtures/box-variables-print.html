@@ -1,0 +1,19 @@
+<!doctype html>
+<link rel="match" href="box-variables-ref.html">
+<style>
+  @page { size: 200px 120px; margin: 0 }
+  :root { --gutter: 5%; --space: 8px; --band: 24px; --sides: auto }
+  section { inline-size: var(--column, 100%) }
+  section + section { --column: 120px }
+  p {
+    background: navy content-box;
+    padding-inline: var(--gutter);
+    margin-inline: var(--sides);
+    block-size: var(--band);
+    inline-size: calc(100% - 2 * var(--space));
+    box-sizing: var(--box, border-box)
+  }
+  p + p { --space: 0px; background-color: gold }
+</style>
+<section><p></p><p></p></section>
+<section><p></p><p></p></section>

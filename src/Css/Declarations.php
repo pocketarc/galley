@@ -124,8 +124,7 @@ final class Declarations
                 $declarations[] = [$name, $custom, $important];
                 continue;
             }
-            if (!$page && stripos($value, 'var(') !== false
-                && preg_match('/\A(?:color\z|(?:background|border|outline|text-decoration)(?:-|\z))/', $name)) {
+            if (!$page && stripos($value, 'var(') !== false && self::allowsVariables($name)) {
                 $pending = VariableValue::parse($name, $value, $strings);
                 foreach (self::parse($name.':initial') as [$longhand]) {
                     $declarations[] = [$longhand, $pending, $important];
@@ -225,6 +224,13 @@ final class Declarations
         return $declarations;
     }
 
+    private static function allowsVariables(string $name): bool
+    {
+        return $name === 'color' || $name === 'box-sizing'
+            || preg_match('/\A(?:background|border|outline|text-decoration|margin|padding)(?:-|\z)/', $name)
+            || preg_match('/\A(?:(?:min|max)-)?(?:width|height)\z/', self::physicalDimension($name));
+    }
+
     private static function hyphenateCharacter(string $value, array $strings): array
     {
         if ($value === 'auto') {
@@ -293,6 +299,7 @@ final class Declarations
         }
 
         return match ($name) {
+            'box-sizing' => $value === 'inherit' ? null : [$name => 'content-box'],
             'white-space' => ['white-space-collapse' => $initial ? 'collapse' : null, 'text-wrap-mode' => $initial ? false : null],
             'white-space-collapse' => [$name => $initial ? 'collapse' : null],
             'text-wrap', 'text-wrap-mode' => ['text-wrap-mode' => $initial ? false : null],
@@ -1173,11 +1180,12 @@ final class Declarations
         if ($name === 'forced-color-adjust') {
             return in_array($value, ['auto', 'none', 'preserve-parent-color'], true) ? [$name => $value] : [];
         }
+        $reset = $value === 'initial' || $value === 'unset';
         if (preg_match('/\A(margin|padding)(?:-(.+))?\z/', $name, $parts)) {
-            return self::spacing($parts[1], $parts[2] ?? null, $value);
+            return self::spacing($parts[1], $parts[2] ?? null, $reset ? '0' : $value);
         }
         if (in_array($name, ['width', 'min-width', 'max-width', 'height', 'min-height', 'max-height'], true)) {
-            return self::dimension($name, $value, viewport: true);
+            return $reset ? [$name => null] : self::dimension($name, $value, viewport: true);
         }
 
         return [];
