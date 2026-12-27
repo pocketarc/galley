@@ -44,7 +44,7 @@ sources:
   - src/Css/LengthCalculation.php
   - src/Css/LengthComparison.php
   - src/Css/MediaFeature.php
-  - src/Css/Resolution.php
+  - src/Css/CalculatedDimension.php
   - src/Css/MediaMatch.php
   - src/Css/PageBreak.php
   - src/Css/TextAlign.php
@@ -1555,7 +1555,7 @@ h1 { font: bold 150% "Helvetica", sans-serif }
 
 The body uses 16-pixel Times Italic on 24-pixel lines. The heading uses 24-pixel Helvetica Bold. It prints upright on 30-pixel lines because the shorthand resets the omitted style and line height to `normal`. The page number uses 12-pixel Courier on a 16-pixel line.
 
-- Put the optional [style](/reference/html/#font-style) and [weight](/reference/html/#font-weight) before the size, in either order.
+- Put the optional [style](/reference/html/#font-style) and [weight](/reference/html/#font-weight) before the size, in either order. An angle must follow `oblique` directly, as in `font: oblique 10deg bold 16px Times`.
 - To set the line height, put a slash and the height immediately after the size. Spaces around the slash are optional.
 - Put the family list last. Quote a family name that contains a comma.
 
@@ -1825,7 +1825,13 @@ Set `font-style` on `html`, `body`, a content block or an [inline text element](
 
 The heading prints in Times-BoldItalic, the paragraph in Times-Italic and the footer in Times-Roman. In Times, changing the style can change line breaks. Courier and Helvetica keep the same character widths at a given weight.
 
-Galley uses the built-in faces at their original slant. It rejects angles such as `oblique 10deg` and `font-style` on `br` and `wbr`.
+An [oblique angle](https://www.w3.org/TR/css-fonts-4/#font-style-prop) selects a face. Galley keeps the built-in slant of that face. A positive angle selects the italic or oblique face in the table. The standard PDF fonts have no face with a negative slant, so zero and negative angles select the upright face. Omitting the angle gives `oblique 14deg`.
+
+Write a literal angle from −90 to 90 degrees, inclusive. Use `deg`, `grad`, `turn` or `rad`, including for zero. A right angle is `90deg`, `100grad`, `0.25turn` or about `1.5708rad`. A literal of `1.5708rad` slightly exceeds the limit.
+
+[Calculations](#calculations-for-text) can mix degrees, gradians and turns. Keep radians separate in sums, comparisons and rounding operations. Galley applies the angle limits to the final result. For example, `oblique calc(1turn - 400grad)` selects the upright face and `oblique calc(100deg)` selects the slanted face. The [numeric precision limits](#calculations-for-text) also apply to literal angles.
+
+Galley rejects `font-style` on `br` and `wbr`.
 
 ## Root font size
 
@@ -2380,7 +2386,7 @@ Each box accepts the properties in this table and their [logical equivalents](/r
 | [`font`](/reference/html/#font-shorthand) | Size and family, with optional style, weight and line height | Inherits each property from the page |
 | [`font-family`](/reference/html/#root-font-family) | A list with at least one available family | Page family |
 | [`font-size`](/reference/html/#font-size-and-line-height-in-page-margins) | A [keyword](/reference/html/#font-size-keywords), positive length or positive percentage | Page font size |
-| [`font-style`](/reference/html/#font-style) | `normal`, `italic` or `oblique` | Page style |
+| [`font-style`](/reference/html/#font-style) | `normal`, `italic` or `oblique` with an optional angle | Page style |
 | [`font-weight`](/reference/html/#font-weight) | A number from 1 to 1000, a numeric calculation, `normal`, `bold`, `bolder` or `lighter` | Page weight |
 | [`letter-spacing`](/reference/html/#letter-and-word-spacing) | `normal`, a signed length, a signed percentage or a [calculation](#calculations-for-text) | Inherited from the page |
 | [`line-height`](/reference/html/#font-size-and-line-height-in-page-margins) | `normal`, positive number, length or percentage | Inherited from the page |

@@ -53,7 +53,7 @@ final class Declarations
             $value = trim($parts[2]);
             if (!preg_match('/\A(?:border|margin|padding)(?:-|\z)/', $name) && !in_array($name, [
                 'word-spacing', 'letter-spacing', 'text-indent', 'tab-size', 'overflow-clip-margin',
-                'font-size', 'font-weight', 'line-height', 'font', 'vertical-align',
+                'font-size', 'font-weight', 'font-style', 'line-height', 'font', 'vertical-align',
                 'counter-reset', 'counter-set', 'counter-increment', 'bookmark-level', 'z-index',
                 'system', 'pad', 'range', 'additive-symbols',
                 'text-underline-offset', 'text-decoration-thickness', 'text-decoration',
@@ -700,6 +700,15 @@ final class Declarations
             }
             if ($style === null && ($slant = self::fontProperty('font-style', $part, $strings)) !== null) {
                 $style = $slant;
+                if ($part === 'oblique') {
+                    // A calculation after `oblique` may represent the weight or size. Consume it as an angle only when it evaluates to an angle.
+                    $next = $offset;
+                    $angle = self::fontPart($value, $next);
+                    if ($angle !== null && ($face = self::oblique($angle)) !== null) {
+                        $style = $face;
+                        $offset = $next;
+                    }
+                }
                 continue;
             }
             if ($weight === null && ($number = FontWeight::parse($part)) !== null) {
@@ -758,10 +767,38 @@ final class Declarations
         return match ($name) {
             'font-family' => self::fontFamily($value, $strings)
                 ?? throw new InvalidArgumentException('Use a valid font-family list with at least one supported family.'),
-            'font-style' => in_array($value, ['normal', 'italic', 'oblique'], true) ? $value : null,
+            'font-style' => in_array($value, ['normal', 'italic', 'oblique'], true) ? $value
+                : (preg_match('/\Aoblique(?:\s++|(?=[+.]))(.+)\z/s', $value, $match) ? self::oblique($match[1]) : null),
             'font-weight' => FontWeight::parse($value),
             default => null,
         };
+    }
+
+    private static function oblique(string $angle): ?string
+    {
+        if (str_contains($angle, '(')) {
+            $value = CalculationParser::angle($angle);
+        } elseif (preg_match('/\A([+-]?)('.LengthScale::NUMBER.')(deg|grad|turn|rad)\z/', $angle, $match)) {
+            $value = (new LengthScale())->by($match[2], $match[1] === '-', false);
+            $limit = match ($match[3]) {
+                'deg' => new LengthScale(90),
+                'grad' => new LengthScale(100),
+                'turn' => new LengthScale(1, 4),
+                // At 18 decimal places, this is the largest supported radian literal that does not exceed a right angle.
+                'rad' => new LengthScale(1570796326794896619, 1000000000000000000),
+            };
+            if ($value !== null && $value->absolute()->compare($limit) > 0) {
+                return null;
+            }
+        } else {
+            return null;
+        }
+        if ($value === null) {
+            return null;
+        }
+
+        // Built-in faces have no negative slant, so preserve the angle's sign when clamping to the CSS range.
+        return $value->numerator > 0 && $value->sign > 0 ? 'oblique' : 'normal';
     }
 
     private static function fontFamily(string $value, array $strings): ?Font

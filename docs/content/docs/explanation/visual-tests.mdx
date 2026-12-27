@@ -879,7 +879,7 @@ sources:
   - src/Css/TextSource.php
   - src/Css/FirstLetter.php
   - src/Css/MediaFeature.php
-  - src/Css/Resolution.php
+  - src/Css/CalculatedDimension.php
   - src/Css/MediaMatch.php
   - src/Css/PageBreak.php
   - src/Css/RelativeSelector.php
@@ -1371,11 +1371,11 @@ The heading “Orders” uses `lighter`, which takes the weight from 900 to 700 
 
 ## Why two italic letters fit on one line
 
-In `font-style-print.html`, three paragraphs each have 28 pixels for two capital `W`s. In 16-pixel [Times-Italic](/reference/html/#font-style), the letters need 26.656 pixels. They fit on one line. In Times-Roman they need 30.208 pixels and in Times-BoldItalic they need 28.448 pixels, so each of those paragraphs takes two lines.
+In `font-style-print.html`, three paragraphs each have 28 pixels for two capital `W`s. The root style, `oblique calc(20deg / 2)`, selects the slanted face. The second paragraph asks for `oblique -10deg`, so Galley uses the upright face. In 16-pixel [Times-Italic](/reference/html/#font-style), the letters need 26.656 pixels. They fit on one line. In Times-Roman they need 30.208 pixels and in Times-BoldItalic they need 28.448 pixels, so each of those paragraphs takes two lines.
 
 The reference has no width limit. It inserts a `<br>` in the second and third paragraphs and sets each font directly. The heading, page label and final two blocks also check how the style carries over when the weight or family changes.
 
-PHPUnit reads the [font style examples from WPT](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-fonts/parsing). It checks the three supported keywords and verifies that Galley rejects explicit angles, calculations and invalid values.
+PHPUnit reads the [font style examples from WPT](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-fonts/parsing). Galley accepts 16 of the 17 valid examples and selects the expected face for 16 of the 17 computed values. The remaining example in each set depends on container width units (`cqw`). Galley rejects both invalid examples.
 
 ## Why two bold paragraphs respond differently to `lighter`
 
