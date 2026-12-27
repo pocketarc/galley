@@ -1,0 +1,28 @@
+<!doctype html>
+<link rel="match" href="text-comparisons-ref.html">
+<style>
+  html { font: 20px/30px Courier }
+  @page {
+    size: 240px 180px;
+    margin: 36px 20px 20px;
+    @top-left {
+      content: "Paper box";
+      width: 200px;
+      text-indent: clamp(12px, 10%, 24px);
+      letter-spacing: max(1px, 10%);
+      word-spacing: min(.5em, 6px);
+    }
+  }
+  section + section { font: 10px/20px Courier; width: 100px }
+  p {
+    text-indent: clamp(12px, 10%, 24px);
+    letter-spacing: max(1px, 10%);
+    word-spacing: min(.5em, 6px);
+    text-decoration: underline min(3px, max(1px, 10%))#000080;
+    text-underline-offset: clamp(2px, 20%, 5px);
+  }
+  span { vertical-align: min(6px, 20%) }
+  pre { tab-size: max(24px, 2em) }
+</style>
+<section><p>Box <span>1</span></p><pre>A&#9;B</pre></section>
+<section><p>Box <span>2</span></p><pre>A&#9;B</pre></section>

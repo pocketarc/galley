@@ -14,8 +14,8 @@ final readonly class ComputedSum implements ComputedLength
         yield from $this->length->percentageKeys();
     }
 
-    public function pixels(int $basis): int
+    public function pixels(?int $basis, int $denominator = 1): int
     {
-        return $this->length->withPercentages($this->fixed, $basis, 1);
+        return $basis === null ? $this->fixed : $this->length->withPercentages($this->fixed, $basis, $denominator);
     }
 }

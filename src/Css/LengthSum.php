@@ -70,15 +70,9 @@ final readonly class LengthSum implements LengthCalculation
         return new self($terms, $hasPercentage);
     }
 
-    public static function lengthOrNumber(string $value, bool $viewport, bool $percentage): self|Length|null
+    public static function number(string $expression): ?Length
     {
-        if (!str_starts_with($value, 'calc(') || !str_ends_with($value, ')')) {
-            return null;
-        }
-        if (preg_match('/[a-z%]/', substr($value, 5, -1))) {
-            return self::parse($value, $viewport, $percentage);
-        }
-        $groups = self::groups(substr($value, 5, -1));
+        $groups = self::groups($expression);
         if ($groups === null) {
             return null;
         }

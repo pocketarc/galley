@@ -7,7 +7,7 @@ namespace PocketArc\Galley\Css;
 final readonly class TextIndent
 {
     private function __construct(
-        public LengthSum $length,
+        public LengthCalculation $length,
         public bool $mayBeNegative,
         private bool $hanging,
         private bool $eachLine,
@@ -27,8 +27,8 @@ final readonly class TextIndent
             } elseif ($token === 'each-line' && !$eachLine) {
                 $eachLine = true;
             } elseif ($length === null) {
-                $mayBeNegative = str_starts_with($token, '-') || str_starts_with($token, 'calc(');
-                $length = LengthSum::parse($token, $viewport);
+                $mayBeNegative = str_starts_with($token, '-') || str_contains($token, '(');
+                $length = LengthComparison::parse($token, $viewport);
                 if ($length === null) {
                     return null;
                 }

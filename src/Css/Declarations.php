@@ -248,7 +248,7 @@ final class Declarations
         $offset = match ($value) {
             'initial', 'auto' => 'auto',
             'inherit', 'unset' => 'inherit',
-            default => LengthSum::parse($value, $viewport),
+            default => LengthComparison::parse($value, $viewport),
         };
 
         return $offset === null ? [] : ['text-underline-offset' => $offset];
@@ -691,11 +691,9 @@ final class Declarations
                 return $value;
             }
             if (str_contains($value, '(')) {
-                if ($name === 'line-height' && str_starts_with($value, 'calc(') && !preg_match('/[a-z%]/', substr($value, 5))) {
-                    return LengthSum::lengthOrNumber($value, viewport: false, percentage: true);
-                }
-
-                return LengthComparison::parse($value, viewport: false);
+                return $name === 'line-height'
+                    ? LengthComparison::lengthOrNumber($value, viewport: false, percentage: true)
+                    : LengthComparison::parse($value, viewport: false);
             }
             $length = Length::parse($value, percentage: true, unitless: $name === 'line-height');
 
@@ -766,7 +764,7 @@ final class Declarations
             && !in_array(strtolower($value), ['initial', 'inherit', 'unset', 'revert', 'revert-layer', 'default'], true);
     }
 
-    private static function verticalAlign(string $value): LengthSum|string|null
+    private static function verticalAlign(string $value): LengthCalculation|string|null
     {
         if ($value === 'initial' || $value === 'unset' || $value === 'inherit') {
             return $value === 'inherit' ? 'inherit' : 'baseline';
@@ -786,7 +784,7 @@ final class Declarations
             } elseif ($shift === null) {
                 $shift = match ($part) {
                     'sub', 'super' => $part,
-                    default => LengthSum::parse($part, viewport: true),
+                    default => LengthComparison::parse($part, viewport: true),
                 };
                 if ($shift === null) {
                     return null;
@@ -894,8 +892,8 @@ final class Declarations
             };
         }
         if ($name === 'tab-size') {
-            if (str_starts_with($value, 'calc(')) {
-                $size = LengthSum::lengthOrNumber($value, viewport: true, percentage: false);
+            if (str_contains($value, '(')) {
+                $size = LengthComparison::lengthOrNumber($value, viewport: true, percentage: false);
 
                 return $size === null ? [] : [$name => $size];
             }

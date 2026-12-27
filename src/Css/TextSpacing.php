@@ -11,7 +11,7 @@ final readonly class TextSpacing
     public bool $hasPercentage;
 
     private function __construct(
-        private ?LengthSum $value,
+        private ?LengthCalculation $value,
         private ?ComputedFont $source = null,
     ) {
         $this->hasPercentage = $value->hasPercentage ?? false;
@@ -27,9 +27,9 @@ final readonly class TextSpacing
         if ($value === 'normal') {
             return self::normal();
         }
-        $sum = LengthSum::parse($value, $viewport);
+        $length = LengthComparison::parse($value, $viewport);
 
-        return $sum === null ? null : new self($sum);
+        return $length === null ? null : new self($length);
     }
 
     public function declaredOn(ComputedFont $font): self

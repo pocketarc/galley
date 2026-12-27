@@ -88,6 +88,8 @@ final class TabSizeTest extends PaginationTestCase
     #[TestWith(['+3.5', 21])]
     #[TestWith(['calc(5 / 2)', 15])]
     #[TestWith(['calc(2ch + 6px)', 30])]
+    #[TestWith(['max(24px, 2em)', 40])]
+    #[TestWith(['min(24px, 2em)', 24])]
     #[TestWith(['calc(1.25 * 2em)', 50])]
     #[TestWith(['.5in', 48])]
     #[TestWith(['-0', 0])]
@@ -200,9 +202,12 @@ final class TabSizeTest extends PaginationTestCase
         Pdf::html('<pre style="font-size:20px;tab-size:calc('.$value.')">&#9;X</pre>');
     }
 
-    public function testTheViewportLengthUsesTheFirstSheet(): void
+    #[TestWith(['calc(10vw + 1ch)'])]
+    #[TestWith(['min(20vw, 36px)'])]
+    #[TestWith(['clamp(1ch, 20vw, 4ch)'])]
+    public function testComparisonsKeepTheFirstViewportForTabStops(string $size): void
     {
-        $css = 'pre {font-size:20px;tab-size:calc(10vw + 1ch)} pre + pre {break-before:page}';
+        $css = 'pre {font-size:20px;tab-size:'.$size.'} pre + pre {break-before:page}';
         $page = '@page {size:200px 50px;margin:0} @page :first {size:120px 50px}';
         $pages = $this->pages(str_repeat('<pre>&#9;<mark>A</mark></pre>', 2), $css, $page);
         self::assertCount(2, $pages);

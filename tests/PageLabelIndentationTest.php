@@ -113,6 +113,22 @@ final class PageLabelIndentationTest extends TestCase
         self::assertEquals([92, 150], [$a->leftPx, $b->leftPx]);
     }
 
+    public function testTextComparisonsInMarginBoxes(): void
+    {
+        [$a, $b] = $this->lines('@top-left {content:"A"; text-indent:max(6px, min(30%, 24px))}'
+            .'@top-right {content:"BBB"; text-align:left}');
+        self::assertEquals(70, $a->leftPx);
+        self::assertEqualsWithDelta(50 + 200 / 3, $b->leftPx, 1e-10);
+
+        $line = $this->label('text-indent:min(1em, 25%); text-underline-offset:max(.2em, 20%)',
+            'font-size:10px; text-decoration:underline min(3px, 10%); letter-spacing:max(1px, 20%)');
+        self::assertEquals(70, $line->leftPx);
+        self::assertEquals(2, $line->letterSpacingPx);
+        [$mark] = $line->decorations()['underline'];
+        self::assertSame(1, $mark->heightPx);
+        self::assertEquals($line->baselinePx + 4, $mark->topPx);
+    }
+
     public function testCalculatedIndentsUseTheExactFractionalBoxWidth(): void
     {
         [$a, $b] = $this->lines('@top-left {content:"A"; text-indent:calc(6px + 30%)}'
@@ -136,6 +152,8 @@ final class PageLabelIndentationTest extends TestCase
         self::assertEquals(92, $line->leftPx);
     }
 
+    #[TestWith(['min(1px, 0.5%)'])]
+    #[TestWith(['max(0px, 100%)'])]
     #[TestWith(['calc(50% + 15px)'])]
     #[TestWith(['calc(50% - 101px)'])]
     #[TestWith(['calc(1px + 0.5%)'])]

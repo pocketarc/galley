@@ -18,8 +18,11 @@ final readonly class ComputedComparison implements ComputedLength
         yield ')';
     }
 
-    public function pixels(int $basis): int
+    public function pixels(?int $basis, int $denominator = 1): int
     {
-        return $this->comparison->choose(array_map(static fn (ComputedLength $arg) => $arg->pixels($basis), $this->arguments));
+        return $this->comparison->choose(array_map(
+            static fn (ComputedLength $arg) => $arg->pixels($basis, $denominator),
+            $this->arguments,
+        ));
     }
 }

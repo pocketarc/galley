@@ -2583,6 +2583,8 @@ A length counts toward the space a label needs when [dividing a row](/reference/
 
 For example, `text-indent: calc(6px + 30%)` adds 6 pixels to the width the label needs. If the box then gets a third of a 200-pixel row, the percentage adds exactly 20 pixels. The label starts 26 pixels inside the box with left alignment.
 
+With `text-indent: max(6px, min(30%, 24px))`, the same label contributes 6 pixels of indent when Galley divides the row. Once the label has a third of the row, 30% gives 20 pixels. Galley compares all the arguments again and moves the label 20 pixels.
+
 A negative indent can move a label past the left edge of its box. The text must stay on the sheet and fit on one line. Each label has only a first line, so `hanging` leaves it unindented and `each-line` makes no difference. Galley rejects viewport units in `text-indent` declarations on pages and margin boxes.
 
 ### Margin label decorations
@@ -3351,7 +3353,7 @@ The values `avoid` and `avoid-page` have the same effect.
 
 ## Text indentation
 
-Use `text-indent` on `html`, `body`, [content blocks](/reference/html/#content-blocks), `@page` or [margin boxes](/reference/html/#margin-label-indentation). The default is `0`. Child blocks inherit the value. Supply one [length](/reference/html/#lengths), percentage or `calc()` expression. Add `hanging`, `each-line` or both in any order, before or after the value.
+Use `text-indent` on `html`, `body`, [content blocks](/reference/html/#content-blocks), `@page` or [margin boxes](/reference/html/#margin-label-indentation). The default is `0`. Child blocks inherit the value. Supply one [length](/reference/html/#lengths), percentage or [calculation](#calculations-for-text). Add `hanging`, `each-line` or both in any order, before or after the value.
 
 | Value | Lines that move 24 pixels to the right with left alignment |
 | --- | --- |
@@ -3442,7 +3444,17 @@ For `font-size`, `line-height`, `vertical-align`, `text-indent`, `letter-spacing
 
 In a length or percentage calculation, each product or quotient needs exactly one length or percentage. Its value and the final sum must each resolve to whole pixels from −19,200 through 19,200. For example, `calc(.5px * 2)` gives one pixel. Galley rejects `calc(1px / 2 + 1px / 2)` because each part gives half a pixel.
 
-Galley stores factors as integer fractions. On 64-bit PHP, factors can have up to 18 decimal places after trailing zeros are removed. The digits of each factor and the numerator and denominator after each step must fit in a PHP integer. Nested functions and parentheses inside the calculation are unsupported.
+Galley stores factors as integer fractions. On 64-bit PHP, factors can have up to 18 decimal places after trailing zeros are removed. The digits of each factor and the numerator and denominator after each step must fit in a PHP integer. You can nest [comparison functions](#size-comparisons) and use arithmetic inside their arguments. Galley rejects parentheses for grouping and arithmetic around a function.
+
+| Example | How Galley resolves the comparison |
+| --- | --- |
+| `text-indent: clamp(12px, 10%, 24px)` | Use 10% of the block's content width, with a minimum of 12 pixels and a maximum of 24. |
+| `letter-spacing: max(1px, 10%)` | Add 10% of the current font size between characters, with a minimum of one pixel. Word spacing uses the same percentage basis. |
+| `vertical-align: min(6px, 20%)` | Raise inline text by 20% of its line height, up to 6 pixels. |
+| `text-decoration: underline min(3px, 10%)` | Use 10% of the font size, up to 3 pixels. Underline offsets also use the font size. |
+| `tab-size: max(24px, 2em)` | Use twice the declaring font size, with a minimum of 24 pixels. Tab widths exclude percentages. |
+
+A child that inherits a calculation keeps the declaring element's font units. Percentages in spacing and indentation still use the child's font size and content width respectively.
 
 ## Text alignment
 
