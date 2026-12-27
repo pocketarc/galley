@@ -505,6 +505,8 @@ In `color-mix(in hsl, red, blue)`, the shorter path between the hues passes thro
 
 In `color-mix(in xyz, color(display-p3 1 0 0), white)`, `display-p3` identifies the red input's color space, and `xyz` selects the space for the mix. In the PDF, the result uses sRGB.
 
+Set `:root { --accent: navy }`. Use `p { background: var(--accent); color: contrast-color(var(--accent)) }` for white text on navy. Override `--accent` on a paragraph to change both colors. Use `var(--accent, navy)` to supply a fallback when the property is missing or depends on itself.
+
 Use `color: contrast-color(navy)` for white text on a navy background. CSS leaves the contrast algorithm up to the renderer. Galley returns black or white for the supplied opaque color. Set the background separately. The argument must be opaque.
 
 Galley keeps text and background colors in the PDF for both `print-color-adjust: exact` and `print-color-adjust: economy`. The `economy` hint allows a rendering engine to save ink. Galley does not remove colors or pass CSS print hints to the printer.
@@ -902,7 +904,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 528 visual comparisons include 292 unchanged test and reference pairs from Web Platform Tests (WPT).
+The 529 visual comparisons include 292 unchanged test and reference pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

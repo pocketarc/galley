@@ -28,6 +28,8 @@ sources:
   - src/Css/ComputedLength.php
   - src/Css/ComputedFraction.php
   - src/Css/Declarations.php
+  - src/Css/CustomProperties.php
+  - src/Css/VariableValue.php
   - src/Css/FontRelativeColor.php
   - src/Css/FontSizeKeyword.php
   - src/Css/FontWeight.php
@@ -159,6 +161,7 @@ sources:
   - tests/FontFamilyTest.php
   - tests/FontMetricTest.php
   - tests/FontShorthandTest.php
+  - tests/CustomPropertiesTest.php
   - tests/FontRelativeColorTest.php
   - tests/FontSizeKeywordTest.php
   - tests/FontStyleTest.php
@@ -2429,6 +2432,34 @@ The default, `normal`, is 1.25 times the root font size, rounded up to a whole p
 An explicit value must resolve to a whole number of pixels from 1 through 19,200. For example, at `17px`, `line-height: 1.5` gives 25.5 pixels and Galley rejects it. A line height smaller than the font size can make the text overlap or extend beyond the sheet.
 
 In the root element's own `font-size` and `line-height`, `lh` and `rlh` use the initial 20-pixel line height. For example, `:root { font-size: 24px; line-height: 1.5lh }` sets a 30-pixel line height. With that rule, `@page { margin: 1rlh }` gives 30-pixel margins and `min-height: 3lh` reserves 90 pixels.
+
+## Custom properties
+
+Use [CSS custom properties](https://www.w3.org/TR/css-variables-1/) on elements, `::before`, `::after` and `::marker`. Start each name with `--` followed by at least one more identifier character. Names are case-sensitive. For example, `--Ink` and `--ink` can hold different colors.
+
+```html
+<style>
+  :root { --accent: navy; --rule: 2px solid var(--accent) }
+  p {
+    background: var(--accent, gold);
+    color: contrast-color(var(--accent, gold));
+    border-left: var(--rule);
+  }
+  .paid { --accent: lime }
+</style>
+<p>Due</p>
+<p class="paid">Paid</p>
+```
+
+The first paragraph prints in white on navy. The second prints in black on lime. Both have a navy left border because the root resolves `var(--accent)` in `--rule` before the paragraphs inherit it.
+
+Use `var()` in `color`, `background`, `border`, `outline`, `text-decoration` and their supported longhands and side shorthands. The usual [cascade](#css-rules) selects each longhand separately. For example, `border: var(--rule)` followed by `border-left-color: white` keeps the width and style on the left and changes only its color. Page rules and margin boxes don't accept custom properties or `var()`.
+
+A variable can supply a whole value or part of one. For example, `--channels: 0 51 102` works in `rgb(var(--channels))`. Keep each token intact. Use `--width: 2px` and `border: var(--width) solid`. Writing `--width: 2` and `var(--width)px` leaves two separate tokens.
+
+The first comma in `var()` starts the fallback. It can contain more commas, another `var()` or nothing at all. In `rgb(var(--channels, 0, 51, 102))`, all three numbers form the fallback. A missing property, `initial` or a cycle triggers the fallback. References in unused fallbacks count toward cycles. Without a fallback the declaration acts like `unset`. An empty custom property has a value and skips the fallback.
+
+Galley checks variable names and parentheses even in inactive rules. It checks the resulting paint values after the cascade. A defined value of the wrong type, such as `--ink: 1px` in `color: var(--ink, navy)`, raises `InvalidArgumentException`. Custom property values and fallbacks must be unquoted and cannot include square brackets or braces. Galley accepts up to 32 nested fallbacks and tracks up to 64 unresolved custom properties at once. It limits each variable expression and its expansion to 65,536 bytes, including token separators. An oversized expansion makes the value unavailable.
 
 ## Feature queries
 
@@ -4833,7 +4864,7 @@ For the document, [blocks](/reference/html/#block-languages) and [inline text](/
 
 Examples of unsupported input include `<img>`, `<table>`, `<p hidden="until-found">`, `<p align="right">`, `<p style="display: inline">` and `<style>p { display: grid }</style>`. Galley checks the original markup before parsing so that even a stray `<td>` cannot disappear silently.
 
-Galley skips rules inside a [feature query](#feature-queries) that fails. It checks all other selectors and declarations, including those in inactive media groups such as `@media screen`. An unsupported declaration is an error even if its selector matches nothing or another declaration overrides it. Galley also checks property support on every matching element, so `p { display: inline }` fails even inside `@media screen`.
+Galley skips rules inside a [feature query](#feature-queries) that fails. It checks all other selectors and declarations, including those in inactive media groups such as `@media screen`. An unsupported declaration is an error even if its selector matches nothing or another declaration overrides it. For [custom properties](#custom-properties), Galley checks the syntax of each reference and substitutes values only in winning declarations. Galley also checks property support on every matching element, so `p { display: inline }` fails even inside `@media screen`.
 
 Galley rejects transparent text. Partially transparent [colors](/reference/html/#color) such as `#639E`, `#663399FE` and `rgb(0 0 0 / 50%)` work on [backgrounds](#partially-transparent-backgrounds), [borders](#block-borders), [outlines](#page-outlines) and [text decorations](#partially-transparent-lines). Galley accepts calculations in [RGB channels](#rgb-functions), [hue and opacity](#calculated-hue-and-opacity), [HSL](#hsl-functions), [HWB](#hwb-colors), [color coordinates](#calculated-color-coordinates) and [color mix percentages](#mixing-colors). It rejects color spaces outside the [supported set](#color). The same limits apply in `@page` and its margin boxes.
 

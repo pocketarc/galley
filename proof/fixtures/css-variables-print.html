@@ -1,0 +1,14 @@
+<!doctype html>
+<link rel="match" href="css-variables-ref.html">
+<style>
+  @page { size: 160px 96px; margin: 0 }
+  :root { --ink: navy; --edge: var(--ink); --line: 4px solid var(--edge) }
+  p { height: 24px; box-sizing: border-box; border-left: var(--line); background: var(--ink, lime) }
+  p + p { --ink: gold }
+  p + p + p { --ink: var(--loop); --loop: var(--ink) }
+  p + p + p + p { --ink: rgb(var(--red, 128) 0 0); border-left-color: white }
+</style>
+<p></p>
+<p></p>
+<p></p>
+<p></p>
