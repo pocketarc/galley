@@ -104,6 +104,97 @@ final class EscapedDeclarationTest extends TestCase
             Pdf::html('<style>'.$css.'</style><p>X</p>')->output());
     }
 
+    public function testEscapedFunctionsSetPaddingItemNumbersAndPageLabels(): void
+    {
+        $base = __DIR__.'/../proof/fixtures/escaped-functions-';
+        $html = file_get_contents($base.'print.html');
+        $reference = file_get_contents($base.'ref.html');
+        self::assertIsString($html);
+        self::assertIsString($reference);
+        $pdf = Pdf::html($html);
+        self::assertCount(2, $pdf->papers);
+        $output = $pdf->output();
+        self::assertSame(Pdf::html($reference)->output(), $output);
+        foreach (['17. Apples', '21. Pears', 'Page 1', 'Page 2'] as $label) {
+            self::assertStringContainsString('<'.bin2hex($label).'> Tj', $output);
+        }
+    }
+
+    public function testEscapedVariablesMatchAllUpstreamVariableExamples(): void
+    {
+        $paths = glob(self::WPT.'css-variables/variable-*-[0-9][0-9].html');
+        self::assertIsArray($paths);
+        self::assertCount(64, $paths);
+        foreach ($paths as $path) {
+            $source = file_get_contents($path);
+            self::assertIsString($source);
+            $escaped = str_ireplace('var(', 'v\61 r(', $source);
+            self::assertNotSame($source, $escaped, $path);
+            self::assertSame(Pdf::html($source)->output(), Pdf::html($escaped)->output(), $path);
+        }
+    }
+
+    #[TestWith(['c\61 lc(6px + 2px)'])]
+    #[TestWith(['\4d IN(8px, 10px)'])]
+    #[TestWith(['ma\78 (2px,8px)'])]
+    #[TestWith(['cl\61 mp(2px,8px,12px)'])]
+    #[TestWith(['r\6f und(7px,4px)'])]
+    #[TestWith(['\61 bs(-8px)'])]
+    #[TestWith(['m\6f d(18px,10px)'])]
+    #[TestWith(['r\65 m(18px,10px)'])]
+    #[TestWith(['calc(s\69 gn(12px) * 8px)'])]
+    public function testEscapedMathFunctionsMatchTheirPlainNames(string $value): void
+    {
+        self::assertSame(Pdf::html('<p style="padding-left:8px">X</p>')->output(),
+            Pdf::html('<p style="padding-left:'.$value.'">X</p>')->output());
+    }
+
+    public function testEscapedFunctionsReadRunningTitlesAndLinkTargets(): void
+    {
+        $css = 'h2{string-set:Title c\6f ntent()}@page{@top-left{content:s\74 ring(Title)}}'
+            .'a::after{content:" " t\61 rget-text(\61 ttr(href)) " " t\61 rget-counter(\61 ttr(href),page)}';
+        $body = '<a href="#part">See</a><h2 id=part>Orders</h2>';
+        $plain = strtr($css, ['\6f ' => 'o', '\74 ' => 't', '\61 ' => 'a']);
+        self::assertSame(Pdf::html('<style>'.$plain.'</style>'.$body)->output(),
+            Pdf::html('<style>'.$css.'</style>'.$body)->output());
+    }
+
+    public function testFeatureQueriesRecognizeEscapedFunctions(): void
+    {
+        $css = '@supports (padding-left:c\61 lc(8px)) and (width:\76 ar(--w)){p{color:green}}'
+            .'@supports (width:v\61 r/**/(--w)){p{color:red}}';
+        self::assertSame(Pdf::html('<p style="color:green">X</p>')->output(),
+            Pdf::html('<style>'.$css.'</style><p>X</p>')->output());
+    }
+
+    #[TestWith(['c\61  lc(8px)'])]
+    #[TestWith(['c\61 lc/**/(8px)'])]
+    #[TestWith(['c\61 lc\28 8px\29'])]
+    #[TestWith(['m\61 x(2px\2c 8px)'])]
+    #[TestWith(['v\61 r (--w,8px)'])]
+    #[TestWith(['v\61 r/**/(--w,8px)'])]
+    #[TestWith(['v\61 r(w,8px)'])]
+    public function testEscapesKeepFunctionNamesAndPunctuationSeparate(string $value): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<p style="padding-left:'.$value.'">X</p>');
+    }
+
+    #[TestWith([':root{--Gap:8px;--gap:16px}p{padding-left:V\41 R(--G\61 p)}'])]
+    #[TestWith(['p{--Gap\,16px:8px;--gap\,16px:12px;padding-left:V\41 R(--G\61 p\2c 16px)}'])]
+    public function testEscapedCallsKeepVariableNamesCaseSensitive(string $css): void
+    {
+        self::assertSame(Pdf::html('<p style="padding-left:8px">X</p>')->output(),
+            Pdf::html('<style>'.$css.'</style><p>X</p>')->output());
+    }
+
+    public function testStringsAndLongerNamesDoNotCreateVariableReferences(): void
+    {
+        $css = 'p{--x:foo\76 ar(bad) #\76 ar(bad) @\76 ar(bad);color:green}p::before{content:"v\61 r(--x)"}';
+        self::assertSame(Pdf::html('<p style="color:green">var(--x)X</p>')->output(),
+            Pdf::html('<style>'.$css.'</style><p>X</p>')->output());
+    }
+
     public function testTextIsGreenForTenEscapedIdentifiersFromUpstreamTests(): void
     {
         $input = static function (string $path): string {

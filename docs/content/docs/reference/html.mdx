@@ -1406,6 +1406,18 @@ The paragraph prints in green. The escape `\6f` supplies the first `o` in `color
 
 Write the colon after the name and the exclamation mark before `important` literally. Escaped punctuation belongs to an identifier.
 
+Function names in declarations accept escapes too. In the following example, `\61` stands for `a` in [`calc()`](#calculations-for-text), [`var()`](#custom-properties) and `attr()`.
+
+```html
+<style>
+  p { --gap: 4px; padding-left: c\61 lc(v\61 r(--gap) + 8px) }
+  p::before { content: \61 ttr(data-id) ". " }
+</style>
+<p data-id="17">Apples</p>
+```
+
+The line reads `17. Apples` and starts 12 pixels from the left content edge of the parent. Put the opening parenthesis immediately after the name. In `ma\78 (2px, 8px)`, the space ends the escape for `x`, so this calls `max()`. A second space would separate the name from the parenthesis. A comment between the name and the parenthesis also prevents a function call.
+
 ### Element namespaces
 
 Galley accepts [wildcard and empty namespace prefixes](https://www.w3.org/TR/selectors-4/#typenmsp) on type and universal selectors. A prefix adds no specificity.

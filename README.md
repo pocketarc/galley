@@ -331,6 +331,8 @@ Use `.print\:paid` to match `class="print:paid"` and `[data-order\.id]` to match
 
 To override `style="color: red"` on a paragraph, use `p { c\6f lor: green !\69 mportant }`. In this rule, `\6f` encodes `o` and `\69` encodes `i`. Each escape ends at the following space.
 
+With `--gap: 4px`, `padding-left: c\61 lc(v\61 r(--gap) + 8px)` adds 12 pixels of padding. The `\61` escape supplies the `a` in both `calc()` and `var()`.
+
 Use `p.note:empty { display: none }` to hide blank notes and their padding. A paragraph still matches `:empty` if it contains only spaces, tabs, line feeds or comments. If it contains a child element, even a hidden `span`, it no longer matches. Use either `:root` or `:scope` to select the document's `html` element. To tighten the line spacing only when `html` has the `compact` class, use `html:root.compact { line-height: 18px }`.
 
 Use `p:is(.paid, .shipped):not(.draft) { color: green }` to print paid or shipped orders in green unless they're drafts. Replace `:is(.paid, .shipped)` with `:where(.paid, .shipped)` to match the same orders without counting either class toward specificity. Empty and unsupported entries in `:is()` and `:where()` are skipped. For example, `p:is(.paid, :unknown)` matches paid paragraphs. If every entry is invalid, no element matches the selector. Arguments for `:not()`, `:has()` and `@supports selector()` must all be valid.
@@ -934,7 +936,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-For 356 of the 607 visual comparisons, the original test and reference pairs come from Web Platform Tests (WPT).
+Original test and reference pairs from Web Platform Tests (WPT) account for 356 of 608 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |
