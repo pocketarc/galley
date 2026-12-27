@@ -87,14 +87,14 @@ final readonly class TargetReference
     public function element(Element $source, Stylesheet $styles): ?Element
     {
         $url = $this->attribute === null ? $this->url : $source->getAttribute($this->attribute) ?? '';
-        $url = str_replace(["\t", "\r", "\n"], '', trim($url, "\x00..\x20"));
-        if (!str_starts_with($url, '#') || $url === '#') {
+        $fragment = LocalLink::fragment($url);
+        if ($fragment === null || $fragment === '') {
             return null;
         }
 
         // Literal anchor names take precedence over percent-decoded IDs.
         $fragment = preg_replace_callback('/[\x00-\x20"\x3c\x3e\x60\x7f-\xff]/',
-            static fn (array $match) => rawurlencode($match[0]), substr($url, 1));
+            static fn (array $match) => rawurlencode($match[0]), $fragment);
         $target = $styles->fragmentTarget($fragment);
         if ($target === null && str_contains($fragment, '%')) {
             $target = $styles->fragmentTarget(rawurldecode($fragment));

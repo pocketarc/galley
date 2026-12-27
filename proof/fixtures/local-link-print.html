@@ -1,0 +1,12 @@
+<!doctype html>
+<link rel="match" href="local-link-ref.html">
+<style>
+  @page { size: 304px 180px; margin: 20px; }
+  body { font: 20px/25px Courier; }
+  h2 { break-before: page; }
+  a:local-link { color: green; text-decoration: none; }
+  a:local-link[href^="#"]::after { content: leader(dotted) target-counter(attr(href), page); }
+  a:link:not(:local-link)::after { content: " (" attr(href) ")"; }
+</style>
+<nav><a href="">Index</a> <a>Notes</a><br><a href="#fees">Fees</a><br><a href="/guide#fees">Guide</a></nav>
+<h2 id="fees">Fees</h2>
