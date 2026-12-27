@@ -440,7 +440,7 @@ final class RunningHeaderTest extends TestCase
     {
         $html = '<style>@page { @top-left {content:string(x)} }'
             .'p {display:none; string-set:x attr(title, content())}</style>'
-            .'<p title="Cafe">Caf&eacute;</p><div>Visible</div>';
+            .'<p title="Cafe">Caf&#x113;</p><div>Visible</div>';
         self::assertSame([['Cafe']], $this->margins(Pdf::html($html)));
     }
 
@@ -557,7 +557,7 @@ final class RunningHeaderTest extends TestCase
     public function testPrintCascadeAndMetadataFallbacks(): void
     {
         $html = <<<'HTML'
-            <title data-short="Short">Caf&eacute;</title>
+            <title data-short="Short">Caf&#x113;</title>
             <meta name="region" content="North &amp; West">
             <style>
               @page { @top-left {content:string(Title) " - " string(Area)} }
@@ -575,7 +575,7 @@ final class RunningHeaderTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('named strings');
-        Pdf::html('<title>Caf&eacute;</title><style>title {string-set:x content()}'
+        Pdf::html('<title>Caf&#x113;</title><style>title {string-set:x content()}'
             .'@page {@top-center {content:string(x)}}</style>X');
     }
 

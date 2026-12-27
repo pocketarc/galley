@@ -576,8 +576,8 @@ final class MarginBoxCssTest extends TestCase
             'counter(page', 'counter(page))', 'counter (page)', 'counter/**/(page)',
             'count/**/er(page)', 'counter(p/**/age)', 'counter(page) junk',
             '"A", "B"', '"A" + "B"', '"A" !im/**/portant', '"A" !important !important',
-            '"café"', "\"A\x01B\"", "\"A\x7fB\"", "\"A\nB\"", '"unterminated', "'unterminated",
-            '"\0"', '"\7f"', '"\80"', '"\0000e9"', '"\110000"', "\"\x1f0\x1f\"",
+            '"cafē"', "\"A\x01B\"", "\"A\x7fB\"", "\"A\nB\"", '"unterminated', "'unterminated",
+            '"\0"', '"\7f"', '"\80"', '"\000113"', '"\110000"', "\"\x1f0\x1f\"",
         ] as $value) {
             yield '@page { @top-left { content: '.$value.' } }';
         }

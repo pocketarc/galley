@@ -144,7 +144,7 @@ final class DisplayTest extends TestCase
     public function testStylesInsideHiddenContentStillApplyToVisibleElements(): void
     {
         $html = '<p>Keep</p><div style="display:none"><style>p {color:green}</style>'
-            .'<div style="width:1vw;height:1px">&eacute;</div></div>';
+            .'<div style="width:1vw;height:1px">&#x113;</div></div>';
         self::assertSame(Pdf::html('<p style="color:green">Keep</p>')->output(), Pdf::html($html)->output());
     }
 

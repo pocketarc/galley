@@ -36,7 +36,7 @@ final class HiddenAttributeTest extends TestCase
 
     public function testHiddenElementsLeaveNoTextSpaceOrBreaks(): void
     {
-        $html = 'One co<span HIDDEN="">&eacute;</span><br hidden=false>f'
+        $html = 'One co<span HIDDEN="">&#x113;</span><br hidden=false>f'
             .'<div hidden=" until-found"><p style="display:block">Draft</p></div>'
             .'<p hidden="HIDDEN" style="break-before:page">Internal</p>fee';
 
@@ -118,7 +118,7 @@ final class HiddenAttributeTest extends TestCase
 
     #[TestWith(['<p hidden style="display:grid">Note</p>'])]
     #[TestWith(['<div hidden><img></div>'])]
-    #[TestWith(['<span hidden style="display:inline">&eacute;</span>'])]
+    #[TestWith(['<span hidden style="display:inline">&#x113;</span>'])]
     public function testHiddenContentStillGoesThroughValidation(string $html): void
     {
         $this->expectException(InvalidArgumentException::class);

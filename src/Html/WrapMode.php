@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Html;
 
+use PocketArc\Galley\WinAnsi;
+
 enum WrapMode
 {
     case AllowSplits;
@@ -12,8 +14,8 @@ enum WrapMode
     case BreakAllStrict;
     case NoWrap;
 
-    // Under CSS Text, ASCII characters in Unicode line break classes AL and NU count as letters for word-break.
-    private const string LETTERS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#&*<=>@^_`~'."\x95";
+    // Under CSS Text, characters in Unicode line break classes AL and NU count as letters for word-break.
+    private const string LETTERS = WinAnsi::UPPER.WinAnsi::LOWER.'0123456789#&*<=>@^_`~'."\x95";
 
     public function breaksBetween(string $left, string $right): bool
     {

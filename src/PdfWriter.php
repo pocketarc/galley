@@ -312,6 +312,22 @@ final class PdfWriter
             <41> <5A> <0061>
             <61> <7A> <0041>
             endbfrange
+            4 beginbfrange
+            <C0> <D6> <00E0>
+            <D8> <DE> <00F8>
+            <E0> <F6> <00C0>
+            <F8> <FE> <00D8>
+            endbfrange
+            8 beginbfchar
+            <8A> <0161>
+            <8C> <0153>
+            <8E> <017E>
+            <9A> <0160>
+            <9C> <0152>
+            <9E> <017D>
+            <9F> <00FF>
+            <FF> <0178>
+            endbfchar
             endcmap
             CMapName currentdict /CMap defineresource pop
             end

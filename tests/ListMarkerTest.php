@@ -97,7 +97,7 @@ final class ListMarkerTest extends PaginationTestCase
     public function testOnlyWinningVisibleContentExpands(): void
     {
         $css = '::marker {content:attr(title)} li:first-child::marker {content:"0"}';
-        $html = '<ul><li title="Café">A<li hidden title="Café">B<li style="display:block" title="Café">C</ul>';
+        $html = '<ul><li title="Cafē">A<li hidden title="Cafē">B<li style="display:block" title="Cafē">C</ul>';
         $this->assertPdfPages($css, $html, ['0AC']);
     }
 
@@ -156,7 +156,7 @@ final class ListMarkerTest extends PaginationTestCase
     #[TestWith(['li::before,li::marker {counter-increment:x}'])]
     #[TestWith(['li::marker {background:red}'])]
     #[TestWith(['li::marker {content:"two\a lines"}'])]
-    #[TestWith(['li::marker {content:"Café"}'])]
+    #[TestWith(['li::marker {content:"Cafē"}'])]
     #[TestWith(['li::marker {content:"This label is too wide"}'])]
     public function testUnsupportedRulesAndContent(string $css): void
     {

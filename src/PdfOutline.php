@@ -119,7 +119,7 @@ final class PdfOutline
             }
             $objects[$id] = sprintf(
                 '<< /Title <%s> /Parent %d 0 R /SE %d 0 R /Dest [%d 0 R /XYZ %s %.2F null]',
-                bin2hex($label), $parent, $structureId, $entry['page'],
+                WinAnsi::labelHex($label), $parent, $structureId, $entry['page'],
                 $entry['left'] === 0.0 ? '0' : sprintf('%.2F', $entry['left']), $entry['top'],
             );
             if (isset($last[$parent])) {
