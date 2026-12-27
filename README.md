@@ -26,6 +26,8 @@ Each block inherits its parent's font unless you set `font-family` on the block.
 
 Use `h1 { font-weight: bold }` to print level 1 headings in bold. Courier, Times-Roman and Helvetica each have regular and bold faces. Galley calculates line breaks using the glyph widths of the selected face. Nested blocks inherit the font weight unless you set a different weight. Use `font-weight: normal` to return to the regular face.
 
+Use `font-weight: calc(400 + 100)` for the regular face or `font-weight: calc(500 + 1 / 3)` for the bold face. The final result is limited to the range from 1 to 1000. The calculated weight for a child with `lighter` or `bolder` is based on the parent's calculated weight.
+
 To make bold text the default for the document, pass `font: Font::CourierBold`, `font: Font::TimesBold` or `font: Font::HelveticaBold` to `Pdf::html()`.
 
 Set `font-style: italic` or `font-style: oblique` on a heading or any other block. With either value, Galley uses Times Italic, Courier Oblique or Helvetica Oblique, depending on the font family. For bold italics, add `font-weight: bold`. To return to upright text without changing the weight, set `font-style: normal`.
@@ -741,7 +743,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of the 295 visual comparisons, 115 are unchanged pairs from Web Platform Tests (WPT).
+The 296 visual comparisons include 115 unchanged pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

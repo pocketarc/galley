@@ -1,0 +1,12 @@
+<!doctype html>
+<link rel="match" href="calculated-weights-ref.html">
+<style>
+  @page { size: 100px 120px; margin: 20px }
+  html { font: 16px/20px Helvetica }
+  p { width: 15px; color: navy; font-weight: calc(400 + 100) }
+  p + p { font-weight: calc(500 + 1 / 3) }
+  p + p + p { font: calc(600 - 100) 16px/20px Helvetica }
+</style>
+<p>iiii</p>
+<p>iiii</p>
+<p>iiii</p>

@@ -1760,7 +1760,17 @@ An `h2` directly inside this body uses 24-pixel text. A footer at the same level
 
 ## Font weight
 
-`html`, `body`, content blocks, [inline text elements](/reference/html/#inline-fonts), [pages and margin boxes](/reference/html/#page-fonts) accept `font-weight`. Set it to `normal` (400), `bold` (700), a number from 1 through 1000, `bolder` or `lighter`. Galley rejects `calc()` and weights outside that range.
+`html`, `body`, content blocks, [inline text elements](/reference/html/#inline-fonts), [pages and margin boxes](/reference/html/#page-fonts) accept `font-weight`. Set it to `normal` (400), `bold` (700), a number from 1 through 1000, `bolder` or `lighter`. A literal weight outside that range is invalid.
+
+You can also use a [calculation](#calculations-for-text) that gives a number. Galley limits the final weight to the [range from 1 through 1000](https://www.w3.org/TR/css-values-4/#calc-range). For example, `calc(0)` gives 1, `calc(600 + 700)` gives 1000 and `calc(1300 - 700)` gives 600.
+
+| Declaration | Weight | Face |
+| --- | --- | --- |
+| `font-weight: calc(400 + 100)` | 500 | Regular |
+| `font-weight: calc(500 + 1 / 3)` | 500⅓ | Bold |
+| `font: calc(600 - 100) 16px Helvetica` | 500 | Helvetica |
+
+The weight in the `font` shorthand goes before the size. In `font: calc(400 + 200) calc(12px + 4px) Helvetica`, the first calculation gives a weight of 600 and the second gives a size of 16 pixels.
 
 Each block inherits its parent's numeric weight, even when it changes [font family](/reference/html/#block-fonts). The [initial PHP font](/reference/php/#font) supplies the starting weight. Page labels inherit the root weight by default.
 
@@ -2368,7 +2378,7 @@ Each box accepts the properties in this table and their [logical equivalents](/r
 | [`font-family`](/reference/html/#root-font-family) | A list with at least one available family | Page family |
 | [`font-size`](/reference/html/#font-size-and-line-height-in-page-margins) | A [keyword](/reference/html/#font-size-keywords), positive length or positive percentage | Page font size |
 | [`font-style`](/reference/html/#font-style) | `normal`, `italic` or `oblique` | Page style |
-| [`font-weight`](/reference/html/#font-weight) | A number from 1 to 1000, `normal`, `bold`, `bolder` or `lighter` | Page weight |
+| [`font-weight`](/reference/html/#font-weight) | A number from 1 to 1000, a numeric calculation, `normal`, `bold`, `bolder` or `lighter` | Page weight |
 | [`letter-spacing`](/reference/html/#letter-and-word-spacing) | `normal`, a signed length, a signed percentage or a [calculation](#calculations-for-text) | Inherited from the page |
 | [`line-height`](/reference/html/#font-size-and-line-height-in-page-margins) | `normal`, positive number, length or percentage | Inherited from the page |
 | [`box-sizing`](/reference/html/#margin-box-size-limits) | `content-box` or `border-box` | `content-box` |
@@ -3474,7 +3484,7 @@ In 20-pixel Courier, `word-spacing: -12px` with normal letter spacing closes the
 
 ## Calculations for text
 
-For `font-size`, `line-height`, `vertical-align`, `text-indent`, `letter-spacing`, `word-spacing`, `text-decoration-thickness` and `text-underline-offset`, [`calc()`](https://www.w3.org/TR/css-values-4/#calc-func) accepts up to 32 numbers, lengths and percentages in total. Galley evaluates multiplication and division from left to right before addition and subtraction. The same rules apply to [tab stops](#tab-stops), which exclude percentages. Only `line-height` and `tab-size` accept calculations made entirely of numbers. `font-size` and `line-height` exclude viewport units.
+For `font-size`, `line-height`, `vertical-align`, `text-indent`, `letter-spacing`, `word-spacing`, `text-decoration-thickness` and `text-underline-offset`, [`calc()`](https://www.w3.org/TR/css-values-4/#calc-func) accepts up to 32 numbers, lengths and percentages in total. Galley evaluates multiplication and division from left to right before addition and subtraction. The same rules apply to [tab stops](#tab-stops), which exclude percentages. Of these properties, `line-height` and `tab-size` accept calculations made entirely of numbers. [Font weights](#font-weight) also accept numeric calculations. `font-size` and `line-height` exclude viewport units.
 
 `abs()` takes one calculation and returns its magnitude in the same units. In `text-indent: abs(10% - 20px)`, Galley resolves the percentage against the content width before taking the absolute value. Columns of 100, 200 and 400 pixels give indents of 10, 0 and 20 pixels respectively.
 

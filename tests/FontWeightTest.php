@@ -7,6 +7,7 @@ namespace PocketArc\Galley\Tests;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PocketArc\Galley\Css\FontWeight;
+use PocketArc\Galley\Css\LengthScale;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\GlyphWidths;
 use PocketArc\Galley\Html\Flow;
@@ -16,9 +17,9 @@ use PocketArc\Galley\Pdf;
 
 final class FontWeightTest extends PaginationTestCase
 {
-    #[TestWith(['valid', 22, 17])]
+    #[TestWith(['valid', 22, 21])]
     #[TestWith(['invalid', 5, 0])]
-    #[TestWith(['computed', 21, 15])]
+    #[TestWith(['computed', 21, 20])]
     public function testUpstreamWeights(string $kind, int $count, int $accepted): void
     {
         $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-fonts/parsing/font-weight-'.$kind.'.html');
@@ -29,7 +30,7 @@ final class FontWeightTest extends PaginationTestCase
         foreach ($cases as $case) {
             $value = $case[1];
             $input = '<style>html {font-weight:'.$value.'}</style>X';
-            if ($kind === 'invalid' || str_starts_with($value, 'calc(')) {
+            if ($kind === 'invalid' || str_contains($value, 'cqw')) {
                 try {
                     Flow::read($input, new Paper());
                     self::fail($value);
@@ -41,17 +42,108 @@ final class FontWeightTest extends PaginationTestCase
 
             ++$supported;
             $parsed = FontWeight::parse($value);
-            self::assertSame($value, $parsed);
-            $expected = $case[2] ?? match ($value) {
+            if (!str_starts_with($value, 'calc(')) {
+                self::assertSame($value, $parsed);
+            }
+            $expected = $kind === 'computed' ? ($case[2] ?? $value) : match ($value) {
                 'normal' => '400',
                 'bold', 'bolder' => '700',
-                'lighter' => '100',
+                'lighter', 'calc(100)' => '100',
+                'calc(0)', 'calc(-100)' => '1',
+                'calc(100 + 100)' => '200',
                 default => $value,
             };
             self::assertSame($expected, FontWeight::resolve($parsed, '400'));
             self::assertSame($expected > 500, Flow::read($input, new Paper())->font->isBold(), $value);
         }
         self::assertSame($accepted, $supported);
+    }
+
+    public function testCalculatedWeightsChangeWhereTheFourthLetterWraps(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/calculated-weights-print.html');
+        self::assertIsString($html);
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertSame([[
+            ['iiii', 20, 34], ['iii', 20, 54], ['i', 20, 74], ['iiii', 20, 94],
+        ]], $this->lines($pages));
+        self::assertSame([
+            Font::Helvetica, Font::HelveticaBold, Font::HelveticaBold, Font::Helvetica,
+        ], array_column($pages[0], 'font'));
+        $fixed = str_replace(['calc(400 + 100)', 'calc(500 + 1 / 3)', 'calc(600 - 100)'], ['500', '700', '500'], $html);
+        self::assertSame(Pdf::html($fixed)->output(), Pdf::html($html)->output());
+    }
+
+    #[TestWith(['calc(1000 - 500)', Font::Courier])]
+    #[TestWith(['calc(500 + 1 / 10000000000000000)', Font::CourierBold])]
+    #[TestWith(['calc(500 - 1 / 10000000000000000)', Font::Courier])]
+    #[TestWith(['calc(1300 - 700)', Font::CourierBold])]
+    #[TestWith(['min(501, 1600 / 3)', Font::CourierBold])]
+    #[TestWith(['max(400, 999 / 2)', Font::Courier])]
+    #[TestWith(['clamp(100, 5.01e2, 900)', Font::CourierBold])]
+    #[TestWith(['round(500.5)', Font::CourierBold])]
+    #[TestWith(['abs(-501)', Font::CourierBold])]
+    #[TestWith(['calc(500 + sign(1pt - 1px))', Font::CourierBold])]
+    public function testCalculatedWeightsSelectTheExpectedFace(string $value, Font $face): void
+    {
+        $flow = Flow::read('<html style="font-weight:'.$value.'">X', new Paper());
+        self::assertSame($face, $flow->font);
+    }
+
+    #[TestWith(['calc(350 - 1 / 3)', 'bolder', '400'])]
+    #[TestWith(['calc(350 + 1 / 3)', 'bolder', '700'])]
+    #[TestWith(['calc(550 - 1 / 3)', 'bolder', '700'])]
+    #[TestWith(['calc(550 + 1 / 3)', 'bolder', '900'])]
+    #[TestWith(['calc(750 - 1 / 3)', 'lighter', '400'])]
+    #[TestWith(['calc(750 + 1 / 3)', 'lighter', '700'])]
+    public function testFractionalWeightsKeepTheParentThresholds(string $value, string $relative, string $expected): void
+    {
+        $parent = FontWeight::parse($value);
+        self::assertInstanceOf(LengthScale::class, $parent);
+        self::assertSame($expected, FontWeight::resolve($relative, $parent));
+        $css = 'body {font-weight:'.$value.'} p {font-weight:'.$relative.'}';
+        [$page] = $this->pages('<p>X</p>', $css);
+        self::assertSame($expected > 500 ? Font::CourierBold : Font::Courier, $page[0]->font);
+    }
+
+    public function testCalculatedWeightsApplyToPageLabelsAndInlineText(): void
+    {
+        $html = '<style>@page {font-weight:calc(900 - 1 / 3); @top-left {content:"AB";font-weight:lighter}}'
+            .'p {font-weight:calc(500 + 1 / 3)} span {font-weight:calc(100 - 200)}</style><p>A<span>B</span>C</p>';
+        $fixed = str_replace(['calc(900 - 1 / 3)', 'calc(500 + 1 / 3)', 'calc(100 - 200)'], ['899', '501', '1'], $html);
+        self::assertSame(Pdf::html($fixed)->output(), Pdf::html($html)->output());
+    }
+
+    public function testWeightCalculationsRespectTheNumericLimits(): void
+    {
+        $terms = implode(' + ', array_fill(0, 32, '25'));
+        self::assertSame('800', FontWeight::parse('calc('.$terms.')'));
+        self::assertNull(FontWeight::parse('calc('.$terms.' + 25)'));
+        self::assertNull(FontWeight::parse('calc(1e19)'));
+    }
+
+    public function testLongExponentsCannotTurnAnInvalidWeightIntoABoldFace(): void
+    {
+        $nines = str_repeat('9', 500);
+        self::assertNull(FontWeight::parse('700e'.$nines));
+        self::assertNull(FontWeight::parse('700e-'.$nines));
+        self::assertSame('700', FontWeight::parse('.'.str_repeat('0', 5000).'7e5003'));
+    }
+
+    public function testCalculatedFontShorthandDistinguishesWeightFromSize(): void
+    {
+        $font = 'italic calc(500 + 1 / 3) calc(12px + 4px)/calc(5 / 4) Helvetica';
+        $html = '<p style="font:'.$font.'">A<br>B</p>';
+        $fixed = str_replace($font, 'italic bold 16px/20px Helvetica', $html);
+        self::assertSame(Pdf::html($fixed)->output(), Pdf::html($html)->output());
+    }
+
+    public function testTheCascadeKeepsTheWinningCalculatedWeight(): void
+    {
+        $css = 'body {font-weight:calc(350 + 1 / 3) !important} body {font-weight:300}'
+            .'p {font-weight:bolder} p + p {font-weight:calc(1 / 2)}';
+        [$page] = $this->pages('<p>A</p><p>B</p>', $css);
+        self::assertSame([Font::CourierBold, Font::Courier], array_column($page, 'font'));
     }
 
     public function testUpstreamRelativeWeights(): void
@@ -185,6 +277,13 @@ final class FontWeightTest extends PaginationTestCase
     #[TestWith(['html {font-weight:1e-99999999999999999999999}'])]
     #[TestWith(['html {font-weight:400.}'])]
     #[TestWith(['html {font-weight:700px}'])]
+    #[TestWith(['html {font-weight:calc(700px)}'])]
+    #[TestWith(['html {font-weight:calc(50%)}'])]
+    #[TestWith(['html {font-weight:calc(400 + 1em)}'])]
+    #[TestWith(['html {font-weight:calc(1 / 0)}'])]
+    #[TestWith(['@media screen {p {font-weight:min(1, 2px)}}'])]
+    #[TestWith(['span {font-weight:calc(500+ 1)}'])]
+    #[TestWith(['p {font:calc(500) calc(600) 16px Courier}'])]
     #[TestWith(['html {font-weight:5/**/00}'])]
     #[TestWith(['@media screen {p {font-weight:0}}'])]
     #[TestWith(['span {font-weight:1001}'])]

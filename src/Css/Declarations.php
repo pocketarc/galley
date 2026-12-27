@@ -681,7 +681,7 @@ final class Declarations
         throw new InvalidArgumentException('Unsupported CSS font shorthand.');
     }
 
-    private static function fontProperty(string $name, string $value, array $strings): Font|FontSizeKeyword|string|Length|LengthCalculation|null
+    private static function fontProperty(string $name, string $value, array $strings): Font|FontSizeKeyword|string|Length|LengthCalculation|LengthScale|null
     {
         if ($name === 'font-size' || $name === 'line-height') {
             if ($name === 'font-size' && ($keyword = FontSizeKeyword::tryFrom($value)) !== null) {
