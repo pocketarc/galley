@@ -831,6 +831,8 @@ For block dimensions, `100vw` and `100vi` equal the first sheet's printable widt
 
 Use `@supports (display: grid)` to keep grid rules in a shared stylesheet. Galley skips that group. Put the print fallback in `@supports not (display: grid)`. Use `@supports selector(p:has(> strong))` to test a selector. Galley checks whether it can parse the selector, even when no paragraph matches it.
 
+In `@supports s\65 lector(p) \61 nd (color: navy)`, the escaped names stand for `selector` and `and`. The query matches when both the selector and the color declaration are supported by Galley.
+
 Use CSS escapes in at-rule names. For example, set the top-left margin content to `Orders` with `@p\61 ge { @t\6f p-left { content: "Orders" } }`. Write the `@` sign directly before the name.
 
 To print a page number only when the renderer supports a centered footer, wrap `@page { @bottom-center { content: counter(page) } }` in `@supports at-rule(@bottom-center)`. The query checks one rule name. Galley supports all 16 page margin boxes.
@@ -940,7 +942,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of 610 visual comparisons, 356 use the original Web Platform Tests (WPT) test/reference pairs.
+Of 611 visual comparisons, 356 use the original Web Platform Tests (WPT) test/reference pairs.
 
 | WPT group | Tests |
 | --- | ---: |

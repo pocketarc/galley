@@ -35,6 +35,91 @@ final class SupportsTest extends PaginationTestCase
         self::assertSame(37, $count);
     }
 
+    public function testEscapedFeatureQueriesMatchUpstreamPdfs(): void
+    {
+        $this->assertEscapedQueries('css-conditional/at-supports-*.html', '/\b(?:selector|and|or|not|unknown)\b/i', 17);
+    }
+
+    private function assertEscapedQueries(string $pattern, string $names, int $expected): void
+    {
+        $paths = glob(__DIR__.'/../proof/wpt/css/'.$pattern);
+        self::assertIsArray($paths);
+        $count = 0;
+        foreach ($paths as $path) {
+            if (str_ends_with($path, '-ref.html') || str_ends_with($path, '-whitespace.html')) {
+                continue;
+            }
+            $html = file_get_contents($path);
+            self::assertIsString($html);
+            $escaped = preg_replace_callback('~<style\b[^>]*>.+?</style>~is', static function (array $style) use ($names): string {
+                $css = preg_replace_callback($names,
+                    static fn (array $name) => '\\'.dechex(ord($name[0][0])).' '.substr($name[0], 1), $style[0]);
+                self::assertIsString($css);
+
+                return $css;
+            }, $html);
+            self::assertIsString($escaped);
+            if ($escaped === $html) {
+                continue;
+            }
+            $paper = new Paper(480, str_contains($path, 'at-supports-selector-') ? 960 : 288, 48);
+            self::assertSame(Pdf::html($html, $paper, Font::TimesRoman)->output(),
+                Pdf::html($escaped, $paper, Font::TimesRoman)->output(), $path);
+            ++$count;
+        }
+        self::assertSame($expected, $count);
+    }
+
+    public function testEscapedConditionsSelectThePrintFallback(): void
+    {
+        $path = __DIR__.'/../proof/fixtures/escaped-supports-';
+        $html = file_get_contents($path.'print.html');
+        $reference = file_get_contents($path.'ref.html');
+        self::assertIsString($html);
+        self::assertIsString($reference);
+        self::assertSame(Pdf::html($reference)->output(), Pdf::html($html)->output());
+        [$line] = $this->pages($html, pageRules: '')[0];
+        self::assertSame('3 x Apples', $line->text);
+        self::assertSame('000080', $line->color);
+    }
+
+    #[TestWith(['s\65 lector(p) \61 nd (color: navy)'])]
+    #[TestWith(['(s\65 lector(:\69 s(p,div))) a\6e d (a\74 -rule(@p\61 ge))'])]
+    #[TestWith(['selec\74 or(p) an\64  (color:red)'])]
+    #[TestWith(['(color:red)\61 nd/**/(margin:0)'])]
+    #[TestWith(['\6e ot/**/(display:grid)'])]
+    #[TestWith(['\4e OT \75 nknown(a, {b: c;})'])]
+    #[TestWith(['(\6e ot (display:grid)) \61 nd ((display:grid) \6f r (margin:0))'])]
+    #[TestWith(['n\6f t é()'])]
+    #[TestWith(['not \39 ()'])]
+    #[TestWith(['not selector\20 (p)'])]
+    #[TestWith(['not s\65 lector(:\69 s(:bad,p))'])]
+    public function testEscapedFunctionsAndOperatorsKeepTheirMeaning(string $condition): void
+    {
+        $this->assertQuery($condition, true);
+    }
+
+    #[TestWith(['s\65 lector/**/(p)'])]
+    #[TestWith(['s\65 lector\28 p\29'])]
+    #[TestWith(['\6e ot(display:grid)'])]
+    #[TestWith(['(color:red) an\64 (margin:0)'])]
+    #[TestWith(['(display:grid) \6f r(color:green)'])]
+    #[TestWith(['(color:red) \61 nd (margin:0) \6f r (display:grid)'])]
+    #[TestWith(['(color:red) \61 nd\20 (margin:0)'])]
+    #[TestWith(['(color:red) \61 nd/**/x (margin:0)'])]
+    public function testEscapedDelimitersCannotJoinConditions(string $condition): void
+    {
+        $this->assertQuery($condition, false);
+    }
+
+    public function testDeepAndWideEscapedConditions(): void
+    {
+        $nested = str_repeat('(n\6f t ', 10000).'(color:navy)'.str_repeat(')', 10000);
+        $this->assertQuery($nested, true);
+        $this->assertQuery('n\6f t '.$nested, false);
+        $this->assertQuery(str_repeat('(display:grid) \6f r ', 10000).'(color:navy)', true);
+    }
+
     public function testUpstreamWhitespaceExamples(): void
     {
         $html = file_get_contents(self::WPT.'at-supports-whitespace.html');
@@ -127,7 +212,14 @@ final class SupportsTest extends PaginationTestCase
         ];
         foreach ($cases as [, $rule, $feature, $expected]) {
             $query = $rule.$feature;
-            $this->assertQuery($query, $expected === 'true' && !in_array($query, $unsupported, true));
+            $matches = $expected === 'true' && !in_array($query, $unsupported, true);
+            $this->assertQuery($query, $matches);
+            $escaped = strtr($query, [
+                'selector(' => 's\65 lector(', 'at-rule(' => 'a\74 -rule(', 'font-' => 'f\6f nt-',
+                'not ' => 'n\6f t ', ' and ' => ' \61 nd ', ' or ' => ' \6f r ',
+            ]);
+            self::assertNotSame($query, $escaped);
+            $this->assertQuery($escaped, $matches);
         }
     }
 
@@ -137,29 +229,7 @@ final class SupportsTest extends PaginationTestCase
     #[TestWith(['css-conditional/at-supports-selector-*[0-9s].html', 5])]
     public function testEscapedAtRulesMatchUpstreamPageAndFeatureQueries(string $pattern, int $expected): void
     {
-        $paths = glob(__DIR__.'/../proof/wpt/css/'.$pattern);
-        self::assertIsArray($paths);
-        $count = 0;
-        foreach ($paths as $path) {
-            $html = file_get_contents($path);
-            self::assertIsString($html);
-            $escaped = preg_replace_callback('~<style\b[^>]*>.+?</style>~is', static function (array $style): string {
-                $css = preg_replace_callback('/@([a-z])/i', static fn (array $name) => '@\\'.dechex(ord($name[1])).' ',
-                    $style[0]);
-                self::assertIsString($css);
-
-                return $css;
-            }, $html);
-            self::assertIsString($escaped);
-            if ($html === $escaped) {
-                continue;
-            }
-            $paper = new Paper(480, str_contains($path, 'at-supports-selector-') ? 960 : 288, 48);
-            self::assertSame(Pdf::html($html, $paper, Font::TimesRoman)->output(),
-                Pdf::html($escaped, $paper, Font::TimesRoman)->output(), $path);
-            ++$count;
-        }
-        self::assertSame($expected, $count);
+        $this->assertEscapedQueries($pattern, '/@\K[a-z]/i', $expected);
     }
 
     public function testEscapedAtRulesPrintTheOrderNumberAndBothFooterLabels(): void

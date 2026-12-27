@@ -1,0 +1,17 @@
+<!doctype html>
+<link rel="match" href="escaped-supports-ref.html">
+<style>
+  @page { size: 240px 128px; margin: 32px 16px }
+  p { color: red }
+  @supports s\65 lector(p.item) \61 nd (a\74 -rule(@top-left) \6f r (display: grid)) {
+    @page { @top-left { content: "Packing list" } }
+    p.item { color: navy }
+  }
+  @supports n\6f t u\6e known((a) and {b}) {
+    p.item::before { content: "3 x " }
+  }
+  @supports (display: grid) \6f r(color: green) {
+    p.item { color: red }
+  }
+</style>
+<p class="item">Apples</p>

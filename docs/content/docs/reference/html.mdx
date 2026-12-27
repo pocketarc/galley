@@ -2694,6 +2694,19 @@ Put one declaration inside the parentheses. A trailing semicolon makes the test 
 
 Join tests with `and` or `or`. To use both, group the alternatives in parentheses, as in `(color: navy) and ((display: block) or (display: grid))`. Use `not` before one test or a parenthesized group. Leave a space between each keyword and the opening parenthesis.
 
+The function names `selector()` and `at-rule()` and the operators `not`, `and` and `or` accept [CSS escapes](#css-rules).
+
+```html
+<style>
+  @supports s\65 lector(p.item) an\64  (color: navy) {
+    p.item { color: navy }
+  }
+</style>
+<p class="item">Apples</p>
+```
+
+The paragraph prints in navy. In `an\64  (color: navy)`, the first space ends the escape for `d`. The second separates `and` from the opening parenthesis. With just one space, the parser reads `and(` as the start of a function and the condition fails. For `selector()` and `at-rule()`, put the opening parenthesis immediately after the name.
+
 Feature queries can nest inside other feature queries and [media queries](#media-queries) in either order. Matching rules retain their place in the cascade and any [page size restrictions](#page-rules-in-media-queries) from the enclosing media queries.
 
 Galley skips a group if its condition is false or the query syntax is invalid. An unknown function evaluates to false. Keep strings closed and braces balanced even in a group you expect Galley to skip.
