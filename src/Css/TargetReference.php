@@ -22,6 +22,7 @@ final readonly class TargetReference
         private ?string $attribute,
         private string $url,
         public ?CounterReference $counter,
+        private ?TextSource $side,
     ) {}
 
     public static function read(string $value, int &$offset, array $strings, array $styles): ?self
@@ -36,10 +37,12 @@ final readonly class TargetReference
         $end = $offset + strlen($token[0]);
         $kind = strtolower($token['kind']);
         $counter = null;
+        $side = null;
         if ($kind === 'text') {
-            if (!preg_match('/(?:,\s*content\s*)?\)\s*/Ai', $value, $close, 0, $end)) {
+            if (!preg_match('/(?:,\s*(content|before|after)\s*)?\)\s*/Ai', $value, $close, 0, $end)) {
                 return null;
             }
+            $side = TextSource::tryFrom(strtolower($close[1] ?? ''));
             $end += strlen($close[0]);
         } else {
             if (($value[$end] ?? '') !== ',') {
@@ -54,14 +57,20 @@ final readonly class TargetReference
         $offset = $end;
 
         return new self($token['attribute'] === null ? null : strtolower($token['attribute']),
-            $index === null ? $token['url'] ?? '' : $strings[$index], $counter);
+            $index === null ? $token['url'] ?? '' : $strings[$index], $counter, $side);
     }
 
-    public function resolve(Element $source, Stylesheet $styles): string|CounterValue
+    public function resolve(Element $source, Stylesheet $styles, bool $defer = false): string|CounterValue|TargetLabel
     {
         $target = $this->element($source);
         if ($target === null) {
             return '';
+        }
+
+        if ($this->side !== null) {
+            $label = new TargetLabel($target, $this->side->value);
+
+            return $defer ? $label : $styles->targetLabel($label);
         }
 
         return $this->counter === null ? $styles->targetText($target) : $styles->targetCounter($target, $this->counter);
