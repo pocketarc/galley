@@ -165,7 +165,7 @@ final class MarginBoxOutlineTest extends TestCase
         self::assertSame(Pdf::html('X')->output(), Pdf::html($html)->output());
     }
 
-    #[TestWith(['outline-color:#0001'])]
+    #[TestWith(['outline-color:#0001 auto'])]
     #[TestWith(['outline:clamp(1px, 1vh, 5px) solid'])]
     #[TestWith(['outline-offset:min(0%, -3px)'])]
     #[TestWith(['outline-offset:max(-2px, 1vw)'])]

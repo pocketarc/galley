@@ -2961,6 +2961,10 @@ These properties apply to `@page`, individual [margin boxes](#margin-box-outline
 
 The `outline` shorthand takes a width, style or color, or any combination of the three in any order. It resets omitted values to their defaults and leaves `outline-offset` unchanged. `outline-style: none` or `outline-color: transparent` hides the outline. A zero width hides it for every style except `auto`. Galley rejects percentages for both width and offset. It accepts viewport units on blocks only.
 
+Use a color with an alpha channel to let a page, block or margin label show through an outline. For example, `outline: 6px solid rgb(0 0 0 / 40%)` draws a black line at 40% opacity. You can set the same color with `outline-color: #0006`. The [color formats and alpha rounding](#partially-transparent-lines) match those for text decorations.
+
+The two bands of a double outline have the same opacity. For [shaded outlines](#block-borders), Galley computes the light and dark colors first and then applies opacity to the whole outline. This keeps the corners from darkening where the sides overlap.
+
 With [`outline-style: auto`](https://www.w3.org/TR/css-ui-4/#outline-style), Galley draws a solid three-pixel line. It ignores `outline-width` and uses three pixels for `outline-offset: inset`. Changing the style to `solid` restores the specified width.
 
 The default `outline-color: auto` uses Galley’s [accent color](#system-colors) (`#b3d7ff`) when the style is `auto`. With any other style it uses the text color. An explicit `currentColor` always uses the text color.
@@ -4343,7 +4347,7 @@ Text, [text decorations](/reference/html/#text-decorations), backgrounds, border
 
 For full opacity, omit [alpha](https://www.w3.org/TR/css-color-4/#alpha-syntax) or supply a number of at least `1` or a percentage of at least `100%`. Text must be opaque, including text in margin boxes.
 
-Backgrounds, borders, text decorations and outlines also accept fully transparent colors. Use `transparent` or set alpha to zero, as in `rgb(0 0 0 / 0%)`. Negative alpha values count as zero. With space-separated channels, an explicit `none` after the slash also counts as zero. [Backgrounds](#partially-transparent-backgrounds) and [text decorations](#partially-transparent-lines) accept partial opacity. Galley rejects `none` in comma-separated functions.
+Backgrounds, borders, text decorations and outlines also accept fully transparent colors. Use `transparent` or set alpha to zero, as in `rgb(0 0 0 / 0%)`. Negative alpha values count as zero. With space-separated channels, an explicit `none` after the slash also counts as zero. [Backgrounds](#partially-transparent-backgrounds), [outlines](#page-outlines) and [text decorations](#partially-transparent-lines) accept partial opacity. Galley rejects `none` in comma-separated functions.
 
 Hexadecimal values take 3, 4, 6 or 8 digits after `#`. For an opaque color, use `F` in `#RGBA` or `FF` in `#RRGGBBAA`. For a transparent color, use `0` or `00` respectively. Galley expands `#RGB` and `#RGBA` by repeating each digit. For example, `RebeccaPurple`, `#639`, `#639F`, `#663399` and `#663399ff` all give the same purple.
 
@@ -4642,7 +4646,7 @@ The first line has a `#777777` background and the second has a darker `#636363` 
 
 Lightness at or below the minimum prints as black. At or above the maximum it prints as white. Galley converts other colors to [sRGB](#srgb-coordinates) and maps out-of-range colors into the printable gamut. It rejects values that overflow during conversion.
 
-An optional alpha follows a slash. Text requires full opacity. For a background, border, outline or text decoration, zero alpha or `/ none` gives a transparent color. [Backgrounds](#partially-transparent-backgrounds) and [text decorations](#partially-transparent-lines) accept partial opacity. Galley rejects calculations inside the functions.
+An optional alpha follows a slash. Text requires full opacity. For a background, border, outline or text decoration, zero alpha or `/ none` gives a transparent color. [Backgrounds](#partially-transparent-backgrounds), [outlines](#page-outlines) and [text decorations](#partially-transparent-lines) accept partial opacity. Galley rejects calculations inside the functions.
 
 ### LCH and OKLCH colors
 
@@ -4749,7 +4753,7 @@ Examples of unsupported input include `<img>`, `<table>`, `<p hidden="until-foun
 
 Galley skips rules inside a [feature query](#feature-queries) that fails. It checks all other selectors and declarations, including those in inactive media groups such as `@media screen`. An unsupported declaration is an error even if its selector matches nothing or another declaration overrides it. Galley also checks property support on every matching element, so `p { display: inline }` fails even inside `@media screen`.
 
-Galley rejects transparent text. Partially transparent [colors](/reference/html/#color) such as `#639E`, `#663399FE` and `rgb(0 0 0 / 50%)` work on [backgrounds](#partially-transparent-backgrounds) and [text decorations](#partially-transparent-lines). Galley also rejects `calc()` in color channels and color spaces outside the [supported set](#color). The same limits apply in `@page` and its margin boxes.
+Galley rejects transparent text. Partially transparent [colors](/reference/html/#color) such as `#639E`, `#663399FE` and `rgb(0 0 0 / 50%)` work on [backgrounds](#partially-transparent-backgrounds), [outlines](#page-outlines) and [text decorations](#partially-transparent-lines). Galley also rejects `calc()` in color channels and color spaces outside the [supported set](#color). The same limits apply in `@page` and its margin boxes.
 
 Galley rejects the page names `initial`, `inherit`, `unset`, `revert`, `revert-layer` and `default` regardless of case. Quoted names, names starting with a digit and lists such as `page: Report, Notes` are invalid. The `page` property is invalid inside an `@page` rule.
 
