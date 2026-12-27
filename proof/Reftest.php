@@ -26,6 +26,32 @@ final class Reftest
         return array_values(array_filter($groups, static fn (array $fonts) => count($fonts) > 1));
     }
 
+    public static function referencePath(string $path, string $href): ?string
+    {
+        $source = realpath($path);
+        if ($source === false || $href === '' || str_contains($href, "\0")) {
+            return null;
+        }
+
+        $directory = dirname($source);
+        if (str_starts_with($href, '/')) {
+            // WPT links use the test server root. Shared references are available only to CSS tests in the local WPT copy.
+            if (!str_starts_with($source, __DIR__.'/wpt/css/') || !str_starts_with($href, '/css/reference/')) {
+                return null;
+            }
+            $directory = __DIR__.'/wpt/css/reference';
+            $href = substr($href, strlen('/css/reference/'));
+        }
+
+        $reference = realpath($directory.'/'.$href);
+        if ($reference === false || !str_starts_with($reference, $directory.'/')
+            || !str_ends_with($reference, '.html') || $reference === $source || !is_file($reference)) {
+            return null;
+        }
+
+        return $reference;
+    }
+
     public static function run(
         string $path,
         Font $font = Font::Courier,
@@ -37,12 +63,8 @@ final class Reftest
         $links = $document->querySelectorAll('link[rel="match"], link[rel="mismatch"]');
         $link = $links->item(0);
         $href = $link?->getAttribute('href') ?? '';
-        $directory = realpath(dirname($path));
-        $reference = realpath($directory.'/'.$href);
-
-        if ($links->length !== 1 || $link === null || $directory === false || $reference === false
-            || !str_starts_with($reference, $directory.'/') || !str_ends_with($reference, '.html')
-            || $reference === realpath($path)) {
+        $reference = self::referencePath($path, $href);
+        if ($links->length !== 1 || $link === null || $reference === null) {
             throw new RuntimeException('Specify exactly one local HTML reference with rel="match" or rel="mismatch".');
         }
 

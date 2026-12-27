@@ -6,6 +6,7 @@ namespace PocketArc\Galley\Tests;
 
 use Dom\HTMLDocument;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Proof\Rasterizer;
@@ -14,6 +15,44 @@ use RuntimeException;
 
 final class ReftestTest extends TestCase
 {
+    public function testSharedReferencesAreLocalToTheCssSuite(): void
+    {
+        $root = __DIR__.'/../proof/';
+        $link = '/css/reference/ref-filled-green-100px-square-only.html';
+        $reference = realpath($root.'wpt'.$link);
+        self::assertIsString($reference);
+        foreach (['currentcolor', 'inheritance'] as $name) {
+            self::assertSame($reference, Reftest::referencePath($root.'wpt/css/css-color/light-dark-'.$name.'.html', $link));
+        }
+        self::assertNull(Reftest::referencePath($root.'fixtures/light-dark-print.html', $link));
+        self::assertNull(Reftest::referencePath($root.'wpt'.$link, $link));
+    }
+
+    public function testLocalReferencesStayInTheFixtureDirectory(): void
+    {
+        $directory = __DIR__.'/../proof/fixtures/';
+        $input = $directory.'light-dark-print.html';
+        self::assertSame(realpath($directory.'light-dark-ref.html'), Reftest::referencePath($input, 'light-dark-ref.html'));
+        self::assertSame(realpath($directory.'helvetica/widths-ref.html'), Reftest::referencePath($input, 'helvetica/widths-ref.html'));
+        self::assertNull(Reftest::referencePath($input, '../wpt/css/reference/ref-filled-green-100px-square-only.html'));
+        self::assertNull(Reftest::referencePath($input, '/light-dark-ref.html'));
+    }
+
+    #[TestWith(['/css/reference/../css-color/greensquare-ref.html'])]
+    #[TestWith(['/css/css-color/greensquare-ref.html'])]
+    #[TestWith(['../reference/ref-filled-green-100px-square-only.html'])]
+    #[TestWith(['/css/reference/missing.html'])]
+    #[TestWith(['//css/reference/ref-filled-green-100px-square-only.html'])]
+    #[TestWith(['https://example.org/css/reference/ref-filled-green-100px-square-only.html'])]
+    #[TestWith(['light-dark-currentcolor.html'])]
+    #[TestWith(["greensquare-ref.html\0"])]
+    #[TestWith([''])]
+    public function testInvalidReference(string $href): void
+    {
+        $path = __DIR__.'/../proof/wpt/css/css-color/light-dark-currentcolor.html';
+        self::assertNull(Reftest::referencePath($path, $href));
+    }
+
     public function testPageTwoCanMatchAnEntireOnePageReference(): void
     {
         $white = str_repeat("\xff", 60);
