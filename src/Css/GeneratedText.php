@@ -12,10 +12,13 @@ final readonly class GeneratedText
     private const string ATTRIBUTE = '~attr\(\s*\|?((?:--|-?[a-z_])[a-z0-9_-]*+)(?:\s+(raw-string))?\s*([,)])\s*~Ai';
 
     public bool $hasCounters;
+    public array $counterTargets;
 
     private function __construct(private array $parts)
     {
         $this->hasCounters = array_any($parts, static fn ($part) => $part instanceof CounterReference);
+        $this->counterTargets = array_filter($parts, static fn ($part) =>
+            $part instanceof TargetReference && $part->counter !== null);
     }
 
     public static function quotation(QuoteMark $mark): self
@@ -88,7 +91,7 @@ final readonly class GeneratedText
                     $fallbacks[] = count($parts);
                 }
                 $parts[] = [strtolower($token[1]), $token[2] === '' ? '' : false];
-            } elseif (($target = TargetText::read($value, $offset, $strings)) !== null) {
+            } elseif (($target = TargetReference::read($value, $offset, $strings, $styles)) !== null) {
                 $parts[] = $target;
                 continue;
             } elseif (($counter = CounterReference::read($value, $offset, $strings, $styles)) !== null) {
@@ -151,6 +154,7 @@ final readonly class GeneratedText
         foreach ($parts as $part) {
             $fragments = match (true) {
                 $part instanceof CounterReference => $counters->read($part, $depth)->fragments(),
+                $part instanceof CounterValue => $part->fragments(),
                 $part instanceof QuoteMark => [$part->insert($quotes, $quoteDepth)],
                 default => [$part],
             };
@@ -210,7 +214,7 @@ final readonly class GeneratedText
                     return null;
                 }
             }
-            if ($part instanceof TargetText) {
+            if ($part instanceof TargetReference) {
                 $part = $part->resolve($element, $styles);
             } elseif ($part === TextSource::Before || $part === TextSource::After) {
                 $part = $generated[$part->value] ?? '';

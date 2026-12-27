@@ -1,0 +1,20 @@
+<!doctype html>
+<link rel="match" href="target-counters-ref.html">
+<style>
+  @page { size: 320px 140px; margin: 20px; }
+  body { counter-reset: Part 1; }
+  section { break-before: page; }
+  section::before { content: ""; counter-reset: Part; }
+  h2, h3 { counter-increment: Part; }
+  h2::before, h3::before { content: counters(Part, ".") " "; }
+  a::before { content: target-counters(attr(href), Part, ".") " " target-text(attr(href)); }
+  p::after { content: " " target-counter(url(#terms), Part, upper-roman); }
+</style>
+<h2 id="terms">Terms</h2>
+<nav><a href="#fees"></a></nav>
+<section>
+  <h3>Rates</h3>
+  <h3 hidden>Notes</h3>
+  <h3 id="fees">Late fees</h3>
+  <p>See Section</p>
+</section>

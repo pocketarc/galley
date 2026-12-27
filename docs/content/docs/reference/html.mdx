@@ -17,7 +17,7 @@ sources:
   - src/Css/Stylesheet.php
   - src/Css/Tokenizer.php
   - src/Css/GeneratedText.php
-  - src/Css/TargetText.php
+  - src/Css/TargetReference.php
   - src/Css/QuoteMark.php
   - src/Css/TextSource.php
   - src/Css/FirstLetter.php
@@ -210,6 +210,7 @@ sources:
   - tests/GeneratedBlockTest.php
   - tests/GeneratedListItemTest.php
   - tests/GeneratedContentTest.php
+  - tests/TargetCounterTest.php
   - tests/TargetTextTest.php
   - tests/RunningHeaderTest.php
   - tests/FirstLetterContentTest.php
@@ -1153,6 +1154,32 @@ Galley checks IDs in document order, with exact letter case. It tries the litera
 The text includes visible descendants. Spaces, line breaks and block boundaries collapse to a single space. Galley trims both ends and omits hidden elements and document metadata. The optional second argument accepts only `content`.
 
 You can use `target-text()` in [generated text](#generated-text), [list markers](#list-markers), [bookmark labels](#pdf-bookmarks) and [named strings](#running-headers-and-footers). To print the result in a page margin, assign it with `string-set` and use `string()` in the margin box.
+
+#### Section and list numbers
+
+Use `target-counter()` for the innermost value of an [element counter](#element-counters) at the destination. Use `target-counters()` with a quoted separator to include every level, starting with the outermost one. Both functions accept the same fragment references as `target-text()` and work in the same properties.
+
+```html
+<style>
+  body { counter-reset: Part 2 }
+  section { counter-reset: Part }
+  h3 { counter-increment: Part }
+  a::before { content: target-counters(attr(href), Part, ".") " " target-text(attr(href)) }
+</style>
+<a href="#fees"></a>
+<section>
+  <h3>Rates</h3>
+  <h3 id="fees">Late fees</h3>
+</section>
+```
+
+The link reads `2.2 Late fees`. The first 2 comes from `body`. The second comes from the two headings inside `section`. With `target-counter(attr(href), Part, upper-roman)`, the number alone reads `II`.
+
+The last argument can specify a [counter style](#counter-styles). It defaults to `decimal`. To print the number of a list item, use `target-counter(attr(href), list-item)`. An ordered list's `start` and `reversed` attributes and an item's `value` affect the result.
+
+Galley reads the counter after the destination's own reset, increment and assignment. Changes in its marker, prefix or children come later. A visible destination with no counter of that name gives zero. A hidden or missing destination gives an empty string. A reference leaves the counters at the link unchanged.
+
+These functions reject `page` and `pages`. You can still use [page counters](#page-counters) in page margins, running titles and bookmarks.
 
 ### Inline quotations
 

@@ -85,6 +85,8 @@ To print a link destination after its text, use `a:link::after { content: " (" a
 
 To print a heading's text beside a link, use `a::after { content: " - " target-text(attr(href)) }`. With `<a href="#terms">See</a>` and `<h2 id="terms">Payment terms</h2>`, the rendered link text is `See - Payment terms`. Galley resolves IDs in the current document. Generated text and hidden descendants are excluded.
 
+Use `a::before { content: target-counters(attr(href), Part, ".") " " }` to print the section number before the link text. If the destination has an outer `Part` counter of 2 and an inner `Part` counter of 3, the prefix is `2.3 `. Use `target-counter(attr(href), Part)` to print only `3`. Both functions read element counters. Page counters cannot be read with either function.
+
 With `<abbr title="Estimated time of arrival">ETA</abbr>`, Galley prints only ETA with a dotted underline. To remove the underline, omit `title` or use `abbr { text-decoration: none }`.
 
 Galley prints `9 am` for `<time datetime="09:00">9 am</time>` and `$18` for `<data value="18">$18</data>`. You can use `datetime` and `value` in CSS selectors. To print `9 am` in navy, use `time[datetime="09:00"] { color: navy }`.
@@ -762,7 +764,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 301 visual comparisons include 115 unchanged pairs from Web Platform Tests (WPT).
+The 302 visual comparisons include 115 unchanged pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

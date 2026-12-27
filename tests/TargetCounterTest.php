@@ -1,0 +1,145 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PocketArc\Galley\Tests;
+
+use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\TestWith;
+use PocketArc\Galley\Pdf;
+
+final class TargetCounterTest extends PaginationTestCase
+{
+    public function testForwardAndBackwardReferencesMatchLiteralNumbers(): void
+    {
+        $input = file_get_contents(__DIR__.'/../proof/fixtures/target-counters-print.html');
+        $reference = file_get_contents(__DIR__.'/../proof/fixtures/target-counters-ref.html');
+        self::assertIsString($input);
+        self::assertIsString($reference);
+        $pdf = Pdf::html($input);
+        self::assertCount(2, $pdf->papers);
+        self::assertSame(Pdf::html($reference)->output(), $pdf->output());
+    }
+
+    #[TestWith(['target-counter(attr(href), Part)', '3'])]
+    #[TestWith(['TARGET-COUNTER( ATTR( |HREF URL ), Part, upper-roman )', 'III'])]
+    #[TestWith(['target-counter("#fees", part)', '0'])]
+    #[TestWith(['target-counter(url(#fees), Part, Code)', 'C'])]
+    #[TestWith(['target-counter(url("#fees"), Part, symbols(cyclic "X" "Y"))', 'X'])]
+    #[TestWith(['target-counters("#fees", Part, ".")', '2.3'])]
+    #[TestWith(['target-counters("#fees", Part, "", decimal-leading-zero)', '0203'])]
+    #[TestWith(['target-counters(attr(href), Part, " / ", upper-alpha)', 'B / C'])]
+    #[TestWith(['attr(title, target-counters(url(#fees), Part, ",", Code))', 'B,C'])]
+    #[TestWith(['target-counters("#fees", Part, ".") " " target-text(attr(href))', '2.3 Fees'])]
+    public function testNestedValuesUseTheTargetsCounterScope(string $value, string $expected): void
+    {
+        $css = '<style>body{counter-reset:Part 2}div{counter-reset:Part 1}p{counter-increment:Part;counter-set:Part 3}'
+            .'p::before{counter-increment:Part 10;content:counter(Part)}'
+            .'@counter-style Code {system:cyclic;symbols:"A" "B" "C"}</style>';
+        $input = '<style>a::after{content:'.$value.'}</style>';
+        $link = '<a href="#fees">';
+        $body = '<div><p id=fees>Fees</p></div>';
+        self::assertSame(Pdf::html($css.$link.$expected.'</a>'.$body)->output(),
+            Pdf::html($css.$input.$link.'</a>'.$body)->output());
+    }
+
+    public function testReferencesIncludeReversedAndExplicitListNumbers(): void
+    {
+        $html = '<ol reversed><li id=a>First</li><li hidden>Notes</li><li id=b>Second</li><li id=c>Third</li></ol>'
+            .'<ol start=4><li id=d>First</li><li id=e value=8>Second</li><li id=f>Third</li></ol>';
+        $css = '<style>nav::before{content:target-counter("#a",list-item) target-counter("#b",list-item)'
+            .' target-counter("#c",list-item) "/" target-counter("#d",list-item) target-counter("#e",list-item)'
+            .' target-counter("#f",list-item)}</style>';
+        self::assertSame(Pdf::html('<nav>321/489</nav>'.$html.'<nav>321/489</nav>')->output(),
+            Pdf::html($css.'<nav></nav>'.$html.'<nav></nav>')->output());
+    }
+
+    #[TestWith(['#missing', ''])]
+    #[TestWith(['#hidden', ''])]
+    #[TestWith(['#child', ''])]
+    #[TestWith(['#duplicate', '4'])]
+    #[TestWith(['#visible', '0'])]
+    #[TestWith(['#%76isible', '0'])]
+    #[TestWith(['https://example.invalid/#visible', ''])]
+    public function testMissingTargetsAndMissingCountersHaveDifferentResults(string $href, string $expected): void
+    {
+        $html = '<div hidden id=hidden><p id=child>Notes</p></div><p id=visible>Index</p>'
+            .'<p id=duplicate style="counter-set:n 4">First</p><p id=duplicate style="counter-set:n 5">Second</p>';
+        $style = '<style>nav::after{content:"[" target-counter(attr(data-ref),n) "]"}</style>';
+        self::assertSame(Pdf::html('<nav>['.$expected.']</nav>'.$html)->output(),
+            Pdf::html($style.'<nav data-ref="'.$href.'"></nav>'.$html)->output());
+    }
+
+    public function testNumbersReachMarkersRunningTitlesAndBookmarks(): void
+    {
+        $page = '@page{margin:40px;@top-center{content:string(Title)}}';
+        $styles = 'h1{bookmark-label:attr(title,target-counter("#fees",Part,upper-roman));'
+            .'string-set:Title target-counter("#fees",Part) " " target-text("#fees")}'
+            .'li::marker{content:target-counter(attr(data-ref),Part,lower-alpha) ". "}';
+        $fixed = 'h1{bookmark-label:"IV";string-set:Title "4 Fees"}li::marker{content:"d. "}';
+        $body = '<h1>Index</h1><ul style="list-style-position:inside"><li data-ref="#fees">Rates</li></ul>'
+            .'<p id=fees style="counter-reset:Part 4">Fees</p>';
+        self::assertSame(Pdf::html('<style>'.$page.$fixed.'</style>'.$body)->output(),
+            Pdf::html('<style>'.$page.$styles.'</style>'.$body)->output());
+    }
+
+    public function testCounterReadsPreserveScopeDuringTheFirstPass(): void
+    {
+        $style = '<style>section::before {content:counter(n)} span{counter-increment:n}'
+            .'p::after {content:counter(n)}</style>';
+        $body = '<section><div><span>First</span></div><p id=next>Next</p></section>';
+        $css = '<style>nav::before{content:target-counter("#next",n)}</style>';
+        self::assertSame(Pdf::html($style.'<nav>1</nav>'.$body)->output(),
+            Pdf::html($style.$css.'<nav></nav>'.$body)->output());
+    }
+
+    public function testGeneratedItemsAndSuppressedPrefixesAffectTheCount(): void
+    {
+        $style = '<style>ol::before{display:list-item;content:"First"} li::before{content:attr(title raw-string);'
+            .'counter-increment:n} body{counter-reset:n} li::after{content:counter(n)}</style>';
+        $body = '<ol reversed><li>Second</li><li title="" id=x>Third</li></ol><p id=last>Notes</p>';
+        $css = '<style>nav::before{content:target-counter("#x",list-item) "/" target-counter("#x",n)'
+            .' "/" target-counter("#last",n)}</style>';
+        self::assertSame(Pdf::html($style.'<nav>1/0/1</nav>'.$body)->output(),
+            Pdf::html($style.$css.'<nav></nav>'.$body)->output());
+    }
+
+    #[TestWith(['target-counter()'])]
+    #[TestWith(['target-counter("#a")'])]
+    #[TestWith(['target-counter("#a",)'])]
+    #[TestWith(['target-counter("#a", n, ".")'])]
+    #[TestWith(['target-counter("#a", n, unknown)'])]
+    #[TestWith(['target-counter("#a", none)'])]
+    #[TestWith(['target-counter(attr(href), page)'])]
+    #[TestWith(['target-counters(url(#a), pages, ".")'])]
+    #[TestWith(['target-counters(url(#a), n)'])]
+    #[TestWith(['target-counters("#a", n, upper-roman)'])]
+    #[TestWith(['target-counters("#a", n, ".", decimal, decimal)'])]
+    #[TestWith(['target-counters("#a", n, "."'])]
+    public function testInvalidCounterTargetsFailInInactiveRules(string $value): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>@media screen {a::after{content:'.$value.'}}</style>');
+    }
+
+    public function testTargetNumbersDoNotChangeLocalCounters(): void
+    {
+        $css = '<style>body{counter-reset:n 6}p::after{counter-increment:n;content:counter(n)}'
+            .'section{counter-reset:n 2}section::before{counter-increment:n;content:counter(n)}</style>';
+        $rules = '<style>p::before{content:counter(n) "/" target-counter("#terms",n) "/" counter(n)}</style>';
+        $body = '<section id=terms>Terms</section>';
+        self::assertSame(Pdf::html($css.'<p>6/2/6</p>'.$body)->output(), Pdf::html($css.$rules.'<p></p>'.$body)->output());
+    }
+
+    public function testTargetCountersShareTheGeneratedTextLimit(): void
+    {
+        $separator = str_repeat('.', 65534);
+        $css = '<style>body{counter-reset:n 1}p{counter-reset:n 2}'
+            .'nav::after{content:attr(title, target-counters("#terms", n, "'.$separator.'"))}</style>';
+        $body = '<p id=terms>Terms</p>';
+        self::assertSame(Pdf::html('<nav>Index</nav>'.$body)->output(), Pdf::html($css.'<nav title=Index></nav>'.$body)->output());
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Generated text cannot exceed 65,535 bytes');
+        Pdf::html($css.'<nav></nav>'.$body);
+    }
+}
