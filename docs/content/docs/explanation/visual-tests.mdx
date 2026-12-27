@@ -76,6 +76,8 @@ sources:
   - proof/fixtures/double-decoration-ref.html
   - proof/fixtures/double-outline-print.html
   - proof/fixtures/double-outline-ref.html
+  - proof/fixtures/discard-spaces-print.html
+  - proof/fixtures/discard-spaces-ref.html
   - proof/fixtures/display-print.html
   - proof/fixtures/display-ref.html
   - proof/fixtures/document-selectors-print.html
@@ -1027,6 +1029,7 @@ sources:
   - tests/FirstLetterContentTest.php
   - tests/CssStringSpaceTest.php
   - tests/CssWordBreakTest.php
+  - tests/DiscardSpacesTest.php
   - tests/DisplayTest.php
   - tests/DocumentSelectorTest.php
   - tests/FilteredSiblingTest.php
@@ -1839,6 +1842,14 @@ The next paragraph has room for six characters. The space, tab and line feed aft
 
 The reference uses literal spaces with `pre-wrap` and `pre`. `PreserveSpacesTest.php` compares the PDF bytes as well as checking line positions and the spaces in bookmarks.
 
+## Why the heading and the running title have different spacing
+
+In `discard-spaces-print.html`, [`white-space-collapse: discard`](/reference/html/#white-space) joins `AB` and `12` in a heading. The running title takes its text from [`content()`](/reference/html/#running-headers-and-footers), so it keeps a space between them. The reference sets the two labels separately.
+
+In the next paragraph, a tab and a space disappear before the highlighted `D`. A span restores normal spacing around `E F`. The last block has room for three characters and uses `<wbr>` to put `12` on a new line.
+
+`DiscardSpacesTest.php` also compares the two sentences in the [Web Platform Test for `discard`](https://github.com/web-platform-tests/wpt/blob/master/css/css-text/white-space/white-space-collapse-discard-001.xht). It checks that removing the spaces produces the same PDF as joining the words in the source.
+
 ## How the tests measure tab stops
 
 In `tab-size-print.html`, each row contains two letters, each preceded by a tab. At a font size of 20 pixels, four Courier spaces take 48 pixels. The first row inherits [`tab-size: 4`](/reference/html/#tab-stops) from `html`. The third uses `48px` on a span. Both rows should line up.
@@ -2461,7 +2472,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 314 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 315 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

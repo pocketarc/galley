@@ -1,0 +1,13 @@
+<!doctype html>
+<link rel="match" href="discard-spaces-ref.html">
+<style>
+  @page { size: 168px 140px; margin: 32px 12px 8px; @top-left { content: string(Title); } }
+  html { font-size: 20px; }
+  h2 { white-space-collapse: discard; string-set: Title content(); }
+  p { white-space: discard; }
+  span { white-space: normal; }
+  div { white-space: discard; width: 3ch; overflow-wrap: normal; }
+</style>
+<h2>AB 12</h2>
+<p>C &#9;<mark>D</mark><span> E F </span>G</p>
+<div>AB <wbr> 12</div>

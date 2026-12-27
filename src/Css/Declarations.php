@@ -12,7 +12,7 @@ use PocketArc\Galley\WinAnsi;
 final class Declarations
 {
     private const array WHITE_SPACE_COLLAPSE = [
-        'collapse', 'preserve-breaks', 'preserve', 'preserve-spaces', 'break-spaces',
+        'collapse', 'discard', 'preserve-breaks', 'preserve', 'preserve-spaces', 'break-spaces',
     ];
 
     public const array BORDER_WIDTHS = [
