@@ -529,6 +529,8 @@ Use `lab(50% 0 0)` or `oklab(50% 0 0)` for neutral gray. In Galley output, the `
 
 Use `lch()` or `oklch()` to set lightness, chroma and hue. For example, `oklch(55% 0.2 270)` is equivalent to `oklab(55% 0 -0.2)`. The `100%` chroma value is `150` for `lch()` and `0.4` for `oklch()`.
 
+In `color(srgb calc(1 / 3) 0 calc(100% / 5))`, the red channel is one third of full intensity and the blue channel is 20%. The result is `#550033`. You can use calculations in the other predefined color spaces and in `lab()`, `lch()`, `oklab()` and `oklch()`.
+
 Use `color(srgb-linear ...)` for linear-light values. Galley converts these values to sRGB for the PDF. `color(srgb-linear .5 .5 .5)` prints as `#bcbcbc`. `color(srgb .5 .5 .5)` prints as `#808080`. The maximum is 1,024 significant digits for each HWB, linear sRGB or linear Display P3 channel.
 
 Use `color(display-p3 ...)` or `color(display-p3-linear ...)` for Display P3 colors. For example, Galley converts `color(display-p3 0.21604 0.49418 0.13151)` and `color(display-p3-linear 0.0383 0.2087 0.0156)` to the same sRGB value, `#008000`.
@@ -896,7 +898,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-292 of 525 visual comparisons are unchanged reference pairs from Web Platform Tests (WPT).
+Of the 526 visual comparisons, 292 are unchanged test and reference pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

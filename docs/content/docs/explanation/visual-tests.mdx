@@ -58,6 +58,8 @@ sources:
   - proof/fixtures/character-width-ref.html
   - proof/fixtures/neutral-color-mixes-print.html
   - proof/fixtures/neutral-color-mixes-ref.html
+  - proof/fixtures/calculated-coordinates-print.html
+  - proof/fixtures/calculated-coordinates-ref.html
   - proof/fixtures/calculated-hue-alpha-print.html
   - proof/fixtures/calculated-hue-alpha-ref.html
   - proof/fixtures/calculated-rgb-print.html
@@ -1400,6 +1402,7 @@ sources:
   - tests/ColorTest.php
   - tests/ContrastColorTest.php
   - tests/CalculatedColorMixTest.php
+  - tests/CalculatedCoordinateTest.php
   - tests/CalculatedHueAlphaTest.php
   - tests/CalculatedRgbTest.php
   - tests/ColorMixTest.php
@@ -2334,13 +2337,13 @@ For each color space, WPT cases 001 through 003 check green, black and white. Ca
 
 Two more comparisons set Lab lightness above its maximum, once as a number and once as a percentage. Each checks that the two halves match. Since the references also use Lab, `LabColorTest.php` checks separately that both values print as white.
 
-The PHP test reads 35 valid examples for each function from `color-valid-lab.html`. In each set, 12 give opaque colors and four give transparent paint. The rest require calculations or partial opacity. The same test checks six invalid examples for each function.
+The PHP test reads 35 valid examples for each function from `color-valid-lab.html`. In each set, 19 give opaque colors, seven give partially transparent colors and five give transparent paint. Two examples use infinite values for the color axes and two need the element’s font size. Galley rejects those four. The same test checks six invalid examples for each function.
 
 ## How the hue tests catch a reversed axis
 
 The 18 [LCH and OKLCH](/reference/html/#lch-and-oklch-colors) comparisons use nine cases for each function. Cases 001 through 003 check green, black and white. In cases 004 through 007 the two halves of a square should match. One half uses RGB percentages and the other uses a hue at a quarter-turn interval. If the conversion reverses an axis, the two halves differ. Cases 009 and 010 check that maximum and minimum lightness still give white and black when chroma is high.
 
-`LchColorTest.php` checks that the same hue in degrees, grads, radians and turns gives the same printed color. `LabColorTest.php` also checks 44 valid examples and three invalid examples per function from the WPT parsing files. Of the 44, 20 give opaque colors and four give transparent paint. Five of the opaque colors use a calculated hue. The rest require calculations or partial opacity.
+`LchColorTest.php` checks that the same hue in degrees, grads, radians and turns gives the same printed color. `LabColorTest.php` also checks 44 valid examples and three invalid examples per function from the WPT parsing files. Of the 44, 27 give opaque colors, eight give partially transparent colors and five give transparent paint. Galley rejects two examples with infinite chroma and two that depend on font size.
 
 ## Why the green square uses several color spaces
 
@@ -2410,7 +2413,7 @@ In `contrast-color-print.html`, the first two labels use [`contrast-color()`](/r
 
 `ContrastColorTest.php` also compares the ten backgrounds from [WPT case 001](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color/contrast-color-001.html) with the explicit text colors in its reference. The test reads both files starting at the style element and substitutes each background for the CSS variable in the input. This comparison runs in PHPUnit and stays outside Proof's count of unchanged pairs.
 
-The WPT parsing and computed value files each supply 17 valid examples. Galley supports eleven examples in each file, including `contrast-color(lab(0.2 0.5 0.2))`. The rest require transparency or color syntax outside Galley's supported set. All nine invalid examples fail. A separate test checks the contrast ratio of every 8-bit gray against the text color Galley chooses.
+The WPT parsing and computed value files each supply 17 valid examples. Galley supports 11 parsing examples and 12 computed values. The extra case uses `calc()` for all three sRGB channels. Its background maps to white, so Galley chooses black text. The rest require transparency or color syntax outside Galley's supported set. All nine invalid examples fail. A separate test checks the contrast ratio of every 8-bit gray against the text color Galley chooses.
 
 ## How the system color tests check the palette
 
@@ -3112,7 +3115,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 525 comparisons. In 292 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 526 comparisons. In 292 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -3346,9 +3349,11 @@ In `calculated-rgb-print.html`, half of 255 rounds up to 128 in the first band. 
 
 The first band of `calculated-hue-alpha-print.html` shows lime green at 40% opacity over white. The second subtracts a full turn from 320 degrees in HWB. It must still give `#994d80`. The third takes the smaller of two percentages for opacity, giving black at 60% opacity over white. In the last band, a hue of 2/17 of a degree gives a green channel of exactly half a byte step. Rounding up gives `#ff0100`.
 
-`FunctionalColorParsingTest.php` checks 23 invalid HSL values and 143 invalid `color()` examples. It also checks that each of the ten color space names is invalid as a function on its own. It also checks which valid CSS values Galley accepts for text. It accepts 26 of the 60 HSL examples. It runs each of the 34 `color()` examples with all ten predefined color space names. In each space, 14 give opaque colors that Galley can use for text. The others use features such as partial transparency or `calc()`. These PHP tests read the WPT files as text and run separately from Proof without executing JavaScript.
+`FunctionalColorParsingTest.php` checks 23 invalid HSL values and 143 invalid `color()` examples. It also checks that each of the ten color space names is invalid as a function on its own. It also checks which valid CSS values Galley accepts for text. It accepts 26 of the 60 HSL examples. It runs each of the 34 `color()` examples with all ten predefined color space names. In each space, 17 give opaque colors that Galley can use for text. `CalculatedCoordinateTest.php` also checks six partially transparent colors and seven transparent colors in each space. Galley rejects two examples with infinite coordinates and two that depend on font size. These PHP tests read the WPT files as text and run separately from Proof without executing JavaScript.
 
-The same test checks all six invalid HWB examples and 39 valid ones. Galley accepts 19 of the valid examples for text. One of them, `hwb(320deg 30% 40%)`, has a blue channel of exactly 50%. The expected blue byte is 128. Rounding the hue contribution too early can give 127.
+The first band of `calculated-coordinates-print.html` uses [calculated sRGB channels](/reference/html/#calculated-color-coordinates) to give `#550033`. The next two bands set lightness to 50% in Lab and 0.5 in OKLCH. The grays differ because the two spaces define lightness differently. The last band sets a linear red channel to 5/32946. After conversion to sRGB, the red byte is exactly halfway between zero and one. The reference uses `#010000`.
+
+`FunctionalColorParsingTest.php` checks all six invalid HWB examples and 39 valid ones. Galley accepts 19 of the valid examples for text. One of them, `hwb(320deg 30% 40%)`, has a blue channel of exactly 50%. The expected blue byte is 128. Rounding the hue contribution too early can give 127.
 
 `TransparentPaintTest.php` checks 80 more [color examples](/reference/html/#color) from those files. Six use RGB, seven use HSL, seven use HWB and six use each of the ten `color()` names. Each sets a fully transparent background and must produce the same PDF as a paragraph with no background. The same color would hide the letters if used for text, so Galley rejects it there.
 

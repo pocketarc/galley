@@ -72,6 +72,7 @@ final class ContrastColorTest extends TestCase
         $pattern = '/test_computed_value\("background-color", "([^"]+)", \["([^"]+)", "([^"]+)"\]\)/';
         self::assertSame(17, preg_match_all($pattern, $input, $cases, PREG_SET_ORDER));
         $expected = self::SUPPORTED;
+        $expected['contrast-color(color(srgb calc(1 + 1 / 1) calc(1 + 1 / 1) calc(1 + 1 / 1)))'] = '000000';
         foreach ($cases as [, $value, $first, $second]) {
             $color = Color::parsePaint($value);
             if (!isset($expected[$value])) {

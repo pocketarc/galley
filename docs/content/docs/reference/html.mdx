@@ -138,6 +138,7 @@ sources:
   - tests/ColorTest.php
   - tests/ContrastColorTest.php
   - tests/CalculatedColorMixTest.php
+  - tests/CalculatedCoordinateTest.php
   - tests/CalculatedHueAlphaTest.php
   - tests/CalculatedRgbTest.php
   - tests/ColorMixTest.php
@@ -4678,6 +4679,16 @@ Hue, whiteness and blackness each accept up to 1,024 significant digits. Galley 
 
 Galley applies the exponent to the decimal point before checking the floating-point range. For example, `hwb(.003e4 0 0)` gives the same orange as `hwb(30 0 0)`. Galley rejects a hue, whiteness or blackness value that overflows to positive or negative infinity. A negative exponent in any of these three channels must have a magnitude of at most `intdiv(PHP_INT_MAX, 2)` so Galley can track the decimal positions of the digits.
 
+### Calculated color coordinates
+
+You can use [calculations](#calculations-for-text) for all three coordinates in `color()`, `lab()`, `lch()`, `oklab()` and `oklch()`. The result follows the same scale as a literal value. In `color(srgb calc(1 / 3) 0 calc(100% / 5))`, the red channel is one third of 255 and the blue channel is one fifth. The printed color is `#550033`.
+
+A calculated 50% lightness means 50 in Lab and LCH, or 0.5 in Oklab and OKLCH. For chroma, `calc(50%)` gives 75 in LCH and 0.2 in OKLCH. Use a number or angle for the [hue](#calculated-hue-and-opacity).
+
+Galley preserves coordinates outside the reference range in `color()` until it converts the final color for print. For example, mixing equal shares of `color(srgb calc(150%) calc(-1 / 2) 0)` and `color(srgb calc(-50%) 1 0)` in sRGB gives `#804000`. Limiting each input first would double the green channel.
+
+Galley treats `calc(NaN)` and `calc(0 / 0)` as zero. Lightness in the Lab family has upper and lower limits, so positive infinity gives white and negative infinity gives black. Galley rejects infinite values for the other Lab axes, chroma and the three coordinates of `color()`.
+
 ### Lab and Oklab colors
 
 [`lab()`](https://www.w3.org/TR/css-color-4/#specifying-lab-lch) and [`oklab()`](https://www.w3.org/TR/css-color-4/#specifying-oklab-oklch) take three space-separated channels. The first sets lightness. The second moves from green toward red and the third from blue toward yellow. Both color axes accept negative values. Use `none` for a missing channel, which counts as zero when Galley prints the color.
@@ -4803,7 +4814,7 @@ Examples of unsupported input include `<img>`, `<table>`, `<p hidden="until-foun
 
 Galley skips rules inside a [feature query](#feature-queries) that fails. It checks all other selectors and declarations, including those in inactive media groups such as `@media screen`. An unsupported declaration is an error even if its selector matches nothing or another declaration overrides it. Galley also checks property support on every matching element, so `p { display: inline }` fails even inside `@media screen`.
 
-Galley rejects transparent text. Partially transparent [colors](/reference/html/#color) such as `#639E`, `#663399FE` and `rgb(0 0 0 / 50%)` work on [backgrounds](#partially-transparent-backgrounds), [borders](#block-borders), [outlines](#page-outlines) and [text decorations](#partially-transparent-lines). Galley accepts calculations in [RGB channels](#rgb-functions), [hue and opacity](#calculated-hue-and-opacity) and [color mix percentages](#mixing-colors). It rejects calculations in other color channels and color spaces outside the [supported set](#color). The same limits apply in `@page` and its margin boxes.
+Galley rejects transparent text. Partially transparent [colors](/reference/html/#color) such as `#639E`, `#663399FE` and `rgb(0 0 0 / 50%)` work on [backgrounds](#partially-transparent-backgrounds), [borders](#block-borders), [outlines](#page-outlines) and [text decorations](#partially-transparent-lines). Galley accepts calculations in [RGB channels](#rgb-functions), [hue and opacity](#calculated-hue-and-opacity), [color coordinates](#calculated-color-coordinates) and [color mix percentages](#mixing-colors). It rejects calculations in other color channels and color spaces outside the [supported set](#color). The same limits apply in `@page` and its margin boxes.
 
 Galley rejects the page names `initial`, `inherit`, `unset`, `revert`, `revert-layer` and `default` regardless of case. Quoted names, names starting with a digit and lists such as `page: Report, Notes` are invalid. The `page` property is invalid inside an `@page` rule.
 

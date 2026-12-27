@@ -92,22 +92,30 @@ final class ColorDecimal
         return $sign * $sum;
     }
 
-    public static function linearRoundsUp(string $channel, int $lower): bool
+    public static function linearRoundsUp(string|ColorCalculation $channel, int $lower): bool
     {
-        $linear = self::parse($channel, places: null);
-        if (str_ends_with($channel, '%')) {
-            $linear = $linear->times(self::parse('0.01'));
+        // Keep the fraction intact when comparing a linear channel with a midpoint. Multiply both sides by the
+        // denominator before raising both sides to a power.
+        if ($channel instanceof ColorCalculation) {
+            $linear = new self([$channel->value->sign * $channel->value->numerator]);
+            $unit = new self([$channel->value->denominator]);
+        } else {
+            $linear = self::parse($channel, places: null);
+            $unit = new self([1]);
+        }
+        if (ColorCalculation::isPercentage($channel)) {
+            $unit = $unit->times(100);
         }
         // The thresholds invert the sRGB transfer function at byte midpoints.
         // Raising both sides to the fifth power removes the 12/5 exponent.
         $midpoint = 2 * $lower + 1;
         if ($midpoint / 510 <= 0.04045) {
-            return !$linear->times(510 * 1292)->lessThan($midpoint * 100);
+            return !$linear->times(510 * 1292)->lessThan($unit->times($midpoint * 100));
         }
         $left = $linear->power(5)->times((new self([510 * 1055]))->power(12));
-        $right = (new self([$midpoint * 1000 + 510 * 55]))->power(12);
+        $right = (new self([$midpoint * 1000 + 510 * 55]))->power(12)->times($unit->power(5));
 
-        return !$left->minus($right)->lessThan(0);
+        return !$left->lessThan($right);
     }
 
     private function power(int $exponent): self
