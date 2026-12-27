@@ -297,7 +297,7 @@ The selector `.heading + p` matches a paragraph that immediately follows `.headi
 
 Use `p.note:empty { display: none }` to hide blank notes and their padding. A paragraph still matches `:empty` if it contains only spaces, tabs, line feeds or comments. If it contains a child element, even a hidden `span`, it no longer matches. Use either `:root` or `:scope` to select the document's `html` element. To tighten the line spacing only when `html` has the `compact` class, use `html:root.compact { line-height: 18px }`.
 
-Use `p:is(.paid, .shipped):not(.draft) { color: green }` to print paid or shipped orders in green unless they're drafts. Replace `:is(.paid, .shipped)` with `:where(.paid, .shipped)` to match the same orders without counting either class toward specificity. Galley rejects the entire selector if any entry in the list is unsupported.
+Use `p:is(.paid, .shipped):not(.draft) { color: green }` to print paid or shipped orders in green unless they're drafts. Replace `:is(.paid, .shipped)` with `:where(.paid, .shipped)` to match the same orders without counting either class toward specificity. Empty and unsupported entries in `:is()` and `:where()` are skipped. For example, `p:is(.paid, :unknown)` matches paid paragraphs. If every entry is invalid, no element matches the selector. Arguments for `:not()`, `:has()` and `@supports selector()` must all be valid.
 
 Use `section:has(> p.refund) { break-before: page }` to start a section on a new sheet if one of its direct children is a refund paragraph. Use `h2:has(+ p.refund) { color: navy }` to color a heading navy if the next sibling element is a refund paragraph. Galley matches `:has()` against the HTML tree, including hidden elements.
 

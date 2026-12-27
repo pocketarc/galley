@@ -41,7 +41,8 @@ final readonly class Selector
 
     public static function listFromTokens(string $source, array $strings): iterable
     {
-        foreach (Tokenizer::splitList($source, ',') as $selector) {
+        $parser = new SelectorParser($source, $strings);
+        foreach ($parser->entries() as $selector) {
             yield self::fromTokens($selector, $strings);
         }
     }

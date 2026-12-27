@@ -11,6 +11,7 @@ use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Css\Selector;
 use PocketArc\Galley\Css\Stylesheet;
 use PocketArc\Galley\Paper;
+use PocketArc\Galley\Pdf;
 
 final class LogicalSelectorWptTest extends TestCase
 {
@@ -44,6 +45,70 @@ final class LogicalSelectorWptTest extends TestCase
             $elements = iterator_to_array(Selector::parse($source)->elements($document));
             self::assertSame($expected[$index], array_column($elements, 'id'), $original);
         }
+    }
+
+    public function testUpstreamMatchesInsideMain(): void
+    {
+        $html = self::fixture('is-where-basic');
+        $document = HTMLDocument::createFromString($html);
+        preg_match_all("/test_selector\\('([^']+)', \\[([^\\]]*)\\]\\);/", $html, $cases, PREG_SET_ORDER);
+        self::assertCount(15, $cases);
+        foreach ($cases as [, $source, $ids]) {
+            $expected = $ids === '' ? [] : explode(', ', $ids);
+            $elements = iterator_to_array(Selector::parse($source)->elements($document));
+            $actual = [];
+            foreach ($elements as $element) {
+                if ($element->closest('main') !== null && $element->id !== 'main') {
+                    $actual[] = $element->id;
+                }
+            }
+            sort($actual);
+            self::assertSame($expected, $actual, $source);
+        }
+    }
+
+    public function testUpstreamInvalidAlternatives(): void
+    {
+        $html = self::fixture('is-where-error-recovery');
+        $document = HTMLDocument::createFromString($html);
+        preg_match_all('/`:\$\{pseudo\}(\([^`]*\))`/', $html, $cases);
+        self::assertCount(4, $cases[1]);
+        foreach ([':is', ':where'] as $name) {
+            foreach ($cases[1] as $index => $args) {
+                $selector = Selector::parse($name.$args);
+                $elements = iterator_to_array($selector->elements($document));
+                self::assertSame($index === 0 ? [] : ['test-div'], array_column($elements, 'id'), $args);
+            }
+        }
+    }
+
+    public function testUpstreamForgivingSyntax(): void
+    {
+        $html = self::fixture('parsing/parse-is-where');
+        preg_match_all('/assert_valid\((true|false), "([^"]+)"/', $html, $cases, PREG_SET_ORDER);
+        $count = 0;
+        foreach ($cases as [, $strict, $pattern]) {
+            if (str_starts_with($pattern, ':host') || str_starts_with($pattern, '::part')) {
+                continue;
+            }
+            foreach ([':is', ':where'] as $name) {
+                $source = strtr($pattern, ['{}' => $name, 'bar' => 'p']);
+                Selector::parse($source);
+                $style = '<style>@supports selector('.$source.') { @page {margin: 0} }</style>';
+                self::assertSame($strict === 'true' ? 0 : 48, Pdf::html($style.'X')->paper->marginPx, $source);
+                ++$count;
+            }
+        }
+        self::assertSame(30, $count);
+        self::assertSame(1, preg_match('/test_invalid_selector\(`([^`]+)`\)/', $html, $invalid));
+        $this->expectException(InvalidArgumentException::class);
+        Selector::parse($invalid[1]);
+    }
+
+    public function testUpstreamNamespaceErrorLeavesThePageReadable(): void
+    {
+        $html = self::fixture('is-where-error-crash');
+        self::assertStringContainsString(bin2hex('Test passes if page does not crash.'), Pdf::html($html)->output());
     }
 
     #[TestWith(['is'])]

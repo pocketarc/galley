@@ -132,7 +132,9 @@ final class Supports
                 return Stylesheet::supportsAtRule($input);
             }
             if ($function === 'selector') {
-                Selector::fromTokens($input, $strings);
+                // Check every argument for `@supports selector()`. Its query syntax is strict, unlike
+                // forgiving `:is()` and `:where()` lists.
+                (new SelectorParser($input, $strings, strict: true))->parse();
 
                 return true;
             }

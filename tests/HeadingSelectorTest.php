@@ -105,6 +105,7 @@ final class HeadingSelectorTest extends TestCase
     #[TestWith([':is(:heading(1, 3), .note):not([hidden])', ['a', 'c'], [0, 0, 2, 0]])]
     #[TestWith([':where(:heading(1,2)) ~ :heading:last-child', ['c'], [0, 0, 2, 0]])]
     #[TestWith([':heading(7, 0, -1, 9999999999999999999999)', [], [0, 0, 1, 0]])]
+    #[TestWith([':is(p, :heading(2n))', ['d'], [0, 0, 0, 1]])]
     public function testMatchingAndSpecificity(string $input, array $expected, array $specificity): void
     {
         $document = HTMLDocument::createFromString('<!doctype html><h1 id=a></h1><h2 id=b class=note hidden></h2>'
@@ -151,7 +152,6 @@ final class HeadingSelectorTest extends TestCase
     #[TestWith([':heading("1")'])]
     #[TestWith([':heading (1)'])]
     #[TestWith([':heading-level(1)'])]
-    #[TestWith([':is(p, :heading(2n))'])]
     public function testInvalidSelectorsFailEvenOutsidePrintMedia(string $selector): void
     {
         $this->expectException(InvalidArgumentException::class);

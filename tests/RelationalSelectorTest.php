@@ -43,6 +43,8 @@ final class RelationalSelectorTest extends TestCase
     #[TestWith([':has(> body):has(main) > body > main:has(> section:empty)', ['main']])]
     #[TestWith(['section:has(section)', []])]
     #[TestWith(['section:has(> h2/**/+/**/div .refund) + section', ['b']])]
+    #[TestWith(['section:has(:where(:has(.x), p))', ['a', 'b']])]
+    #[TestWith(['section:has(:is(p:has(.x)))', []])]
     public function testRelativePathsAndIndependentConditions(string $source, array $expected): void
     {
         $document = HTMLDocument::createFromString('<!doctype html><html id=root><body><main id=main>'
@@ -100,9 +102,7 @@ final class RelationalSelectorTest extends TestCase
     #[TestWith([':has(p, :hovered)'])]
     #[TestWith([':has(:has(.x))'])]
     #[TestWith([':has(:not(:has(*)))'])]
-    #[TestWith([':has(:where(:has(.x), p))'])]
     #[TestWith([':has(:nth-child(2 of :has(.x)))'])]
-    #[TestWith([':has(:is(p:has(.x)))'])]
     #[TestWith([':has(p::before)'])]
     #[TestWith([':has(/**/)'])]
     #[TestWith([':has(div/**/p)'])]

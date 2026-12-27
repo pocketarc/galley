@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
+use InvalidArgumentException;
+use OverflowException;
 use PocketArc\Galley\Html\Markup;
 use PocketArc\Galley\Html\TextRole;
 
@@ -27,12 +29,50 @@ final class SelectorParser
         private readonly string $source,
         private readonly array $strings,
         private readonly bool $insideHas = false,
+        private readonly bool $strict = false,
     ) {}
+
+    public function entries(bool $nested = false): iterable
+    {
+        $start = $this->offset;
+        $closing = [];
+        while ($this->offset < strlen($this->source)) {
+            $this->offset += strcspn($this->source, '()[],\\', $this->offset);
+            if (!isset($this->source[$this->offset])) {
+                break;
+            }
+            $token = $this->source[$this->offset++];
+            if ($token === '\\') {
+                if (!isset($this->source[$this->offset])) {
+                    throw Selector::unsupported($this->source, $this->strings);
+                }
+                ++$this->offset;
+            } elseif ($token === '(' || $token === '[') {
+                $closing[] = $token === '(' ? ')' : ']';
+            } elseif ($closing === [] && ($token === ',' || ($nested && $token === ')'))) {
+                yield trim(substr($this->source, $start, $this->offset - $start - 1));
+                if ($token === ')') {
+                    return;
+                }
+                $start = $this->offset;
+            } elseif ($token !== ',' && array_pop($closing) !== $token) {
+                throw Selector::unsupported($this->source, $this->strings);
+            }
+        }
+        if ($nested || $closing !== []) {
+            throw Selector::unsupported($this->source, $this->strings);
+        }
+        yield trim(substr($this->source, $start));
+    }
 
     public function parse(): Selector
     {
         $specificity = [0, 0, 0, 0];
-        $subject = $this->chain($specificity, 0);
+        try {
+            $subject = $this->chain($specificity, 0);
+        } catch (OverflowException) {
+            throw Selector::unsupported($this->source, $this->strings);
+        }
         if ($this->offset !== strlen($this->source)) {
             throw Selector::unsupported($this->source, $this->strings);
         }
@@ -71,7 +111,7 @@ final class SelectorParser
             throw Selector::unsupported($this->source, $this->strings);
         }
         do {
-            $parser = new self($this->source, $this->strings, insideHas: true);
+            $parser = new self($this->source, $this->strings, insideHas: true, strict: $this->strict);
             $parser->offset = $this->offset;
             $rank = [0, 0, 0, 0];
             $subject = $parser->compound(0, $rank, $depth);
@@ -154,7 +194,7 @@ final class SelectorParser
             if (preg_match('/:(is|where|not|has)\(/Ai', $selector, $token, 0, $this->offset)) {
                 $this->offset += strlen($token[0]);
                 $name = strtolower($token[1]);
-                [$options, $maximum] = $this->arguments($depth + 1, $name === 'has');
+                [$options, $maximum] = $this->arguments($depth + 1, $name);
                 if ($name === 'has') {
                     $this->relations[++$this->nextPrefix] = $options;
                     $required[] = $this->nextPrefix;
@@ -263,7 +303,7 @@ final class SelectorParser
         }
 
         // Each filter needs its own prefix table for combinators because Galley scans the whole document once per filter.
-        $parser = new self($this->source, $this->strings, $this->insideHas);
+        $parser = new self($this->source, $this->strings, $this->insideHas, $this->strict);
         $parser->offset = $this->offset;
         [$options, $maximum] = $parser->arguments($depth);
         $this->offset = $parser->offset;
@@ -272,9 +312,9 @@ final class SelectorParser
         $subject = count($options) === 1 ? $options[0] : new CompoundSelector([0], '', '', conditions: [[false, $options]]);
         $reverse = $axis === 'last-child';
         $this->needsTotals = $this->needsTotals || $reverse;
-        $this->filters[] = [$parser->selector($subject, $maximum), $reverse];
+        $this->filters[++$this->nextPrefix] = [$parser->selector($subject, $maximum), $reverse];
 
-        return array_key_last($this->filters);
+        return $this->nextPrefix;
     }
 
     private static function addSpecificity(array &$specificity, array $rank): void
@@ -284,9 +324,59 @@ final class SelectorParser
         }
     }
 
-    private function arguments(int $depth, bool $relative = false): array
+    private function forgivingArguments(int $depth): array
     {
-        if ($depth > self::MAX_NESTING || ($relative && $this->insideHas)) {
+        $options = [];
+        $maximum = [0, 0, 0, 0];
+        foreach ($this->entries(nested: true) as $entry) {
+            if ($entry === '') {
+                continue;
+            }
+            // Parse each alternative independently so a failed alternative cannot leak partial matches or
+            // specificity into the result.
+            $parser = new self($entry, $this->strings, $this->insideHas);
+            $parser->nextPrefix = $this->nextPrefix;
+            $rank = [0, 0, 0, 0];
+            try {
+                $subject = $parser->chain($rank, $depth);
+            } catch (InvalidArgumentException) {
+                continue;
+            }
+            if ($parser->offset !== strlen($entry)) {
+                continue;
+            }
+            $options[] = $subject;
+            $maximum = max($maximum, $rank);
+            $this->nextPrefix = $parser->nextPrefix;
+            $this->needsTotals = $this->needsTotals || $parser->needsTotals;
+            $this->filters += $parser->filters;
+            $this->relations += $parser->relations;
+            $this->languages += $parser->languages;
+            foreach ($parser->directions as $direction => $ids) {
+                $this->directions[$direction] ??= [];
+                $this->directions[$direction] += $ids;
+            }
+            foreach ($parser->prefixes as $prefix => $steps) {
+                $this->prefixes[$prefix] ??= [];
+                $this->prefixes[$prefix] += $steps;
+            }
+        }
+
+        return [$options, $maximum];
+    }
+
+    private function arguments(int $depth, string $name = 'of'): array
+    {
+        // Apply the nesting limit before skipping an alternative. Skipped input must not bypass the guard that
+        // prevents stack exhaustion.
+        if ($depth > self::MAX_NESTING) {
+            throw new OverflowException();
+        }
+        if (!$this->strict && ($name === 'is' || $name === 'where')) {
+            return $this->forgivingArguments($depth);
+        }
+        $relative = $name === 'has';
+        if ($relative && $this->insideHas) {
             throw Selector::unsupported($this->source, $this->strings);
         }
         // Skipping an unsupported entry in `:not()` can include elements meant to be excluded.

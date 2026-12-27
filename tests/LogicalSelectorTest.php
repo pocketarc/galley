@@ -29,6 +29,29 @@ final class LogicalSelectorTest extends TestCase
     #[TestWith([':where(:root) > body > :is(div:first-child, p:last-child)', ['outer', 'e']])]
     #[TestWith(['p:IS( /**/ #a, [hidden] /**/):nOt(.item) ~ p', ['d']])]
     #[TestWith(['p/**/:is(.item, [hidden])/**/:where(:only-child, :first-child)', ['a', 'c']])]
+    #[TestWith([':is()', []])]
+    #[TestWith([':where(/**/)', []])]
+    #[TestWith([':is(,p)', ['a', 'b', 'c', 'd', 'e']])]
+    #[TestWith([':is(p,,div)', ['outer', 'a', 'b', 'inner', 'c', 'd', 'e']])]
+    #[TestWith([':where(.x,)', []])]
+    #[TestWith(['p:is(.a:not(.b, ))', []])]
+    #[TestWith(['p:where(.a, div/**/p)', []])]
+    #[TestWith([':is(p, :hovered)', ['a', 'b', 'c', 'd', 'e']])]
+    #[TestWith([':where(p, ::before)', ['a', 'b', 'c', 'd', 'e']])]
+    #[TestWith([':where(p, unknown)', ['a', 'b', 'c', 'd', 'e']])]
+    #[TestWith(['p:is(:not(:has(.x:has(.y))))', []])]
+    #[TestWith(['p:where([title="(,)"], :not(.x), :unknown)', ['a', 'b', 'c', 'd', 'e']])]
+    #[TestWith(['p:not(:is(, :unknown))', ['a', 'b', 'c', 'd', 'e']])]
+    #[TestWith(['p:is([data-x=oops, #d], #a)', ['a']])]
+    #[TestWith(['p:where(:unknown(#a, #d), #c)', ['c']])]
+    #[TestWith(['p:is(.bad\,#a, #b)', ['b']])]
+    #[TestWith(['p:is(.bad\), #e)', ['e']])]
+    #[TestWith([':is(.item:has(+ :unknown), #b + div > p)', ['c']])]
+    #[TestWith([':is(#a + p:unknown, #b + div)', ['inner']])]
+    #[TestWith(['p:nth-child(1 of :is(:unsupported, p))', ['a', 'c', 'e']])]
+    #[TestWith([':is(p:last-child:bad, #a, p:last-child)', ['a', 'c', 'd', 'e']])]
+    #[TestWith([':is(:dir(rtl), :dir(ltr)#b, :dir(ltr)#e)', ['b', 'e']])]
+    #[TestWith([':is(p:nth-child(2 of p), p:nth-last-child(1 of p))', ['b', 'c', 'd', 'e']])]
     #[TestWith(['p:not(*)', []])]
     public function testBranchesMatchOnceInDocumentOrder(string $source, array $expected): void
     {
@@ -41,6 +64,10 @@ final class LogicalSelectorTest extends TestCase
 
     #[TestWith([':where(#a.b, :not(#b) > p)', [0, 0, 0, 0]])]
     #[TestWith(['p:is(*, :where(#a))', [0, 0, 0, 1]])]
+    #[TestWith(['p:is(.paid, #x#y:unknown)', [0, 0, 1, 1]])]
+    #[TestWith([':is(#a .x:bad, .ok, :where(#a))', [0, 0, 1, 0]])]
+    #[TestWith(['p:where(#x, :invalid)', [0, 0, 0, 1]])]
+    #[TestWith([':is(,,::before, :unknown)', [0, 0, 0, 0]])]
     #[TestWith([':is(#a, .x.y > p)', [0, 1, 0, 0]])]
     #[TestWith(['p:not(.x, .y):is(article p, main > div > p)', [0, 0, 1, 4]])]
     #[TestWith([':is(:not(span, #a.b), #b p):where(#x).item', [0, 1, 2, 0]])]
@@ -79,25 +106,21 @@ final class LogicalSelectorTest extends TestCase
         Pdf::html('<style media="screen">:is(p, div > span) {width:20px}</style><div><span>A</span></div>');
     }
 
-    #[TestWith([':is()'])]
-    #[TestWith([':where(/**/)'])]
-    #[TestWith([':is(,p)'])]
-    #[TestWith([':is(p,,div)'])]
-    #[TestWith([':where(.x,)'])]
-    #[TestWith(['p:is(.a:not(.b, ))'])]
+    #[TestWith([':is([title, #a)'])]
+    #[TestWith([':where(p], div)'])]
+    #[TestWith([':is(.foo, :unknown(]), p)'])]
+    #[TestWith([':is(.a, :is(.b)'])]
+    #[TestWith([':not(:unknown, p)'])]
+    #[TestWith([':not(p,)'])]
+    #[TestWith([':is(p), :unknown'])]
+    #[TestWith([':is(.bad, #x) +'])]
     #[TestWith([':not(> p)'])]
     #[TestWith([':not(p + )'])]
-    #[TestWith(['p:where(.a, div/**/p)'])]
-    #[TestWith([':is(p, :hovered)'])]
-    #[TestWith([':where(p, ::before)'])]
-    #[TestWith([':where(p, unknown)'])]
-    #[TestWith(['p:is(:not(:has(.x:has(.y))))'])]
     #[TestWith(['p:is (.x)'])]
     #[TestWith(['p:is/**/(.x)'])]
     #[TestWith(['p:is(.x)div'])]
     #[TestWith(['p:is(.x))'])]
     #[TestWith(['p:where(:is(.x)'])]
-    #[TestWith(['p:where([title="(,)"], :not(.x), :unknown)'])]
     public function testUnsupportedEntriesFailEvenInInactiveRules(string $source): void
     {
         $this->expectException(InvalidArgumentException::class);
@@ -105,10 +128,35 @@ final class LogicalSelectorTest extends TestCase
         Pdf::html('<style media="screen">article, '.$source.' {color:navy}</style>');
     }
 
+    public function testInvalidAlternativesCannotChangeTheCascade(): void
+    {
+        $style = '<style>p:is(.paid, #x#y:bad) {color: red} p.paid {color: green}'
+            .'p:where(:bad, #order) {color: navy} p:is(:bad, ::after) {display: none}</style>';
+        $html = '<p id="order" class="paid">Order 17</p>';
+        self::assertSame(Pdf::html('<p style="color:green">Order 17</p>')->output(), Pdf::html($style.$html)->output());
+    }
+
+    public function testInvalidBranchesDoNotAffectOtherMatches(): void
+    {
+        $document = HTMLDocument::createFromString('<!doctype html><main lang=en><p id=a>A</p><p id=b>B</p>'
+            .'<p id=c lang=fr>C</p><p id=d>D</p></main>');
+        $selectors = [
+            'p:is(:nth-child(1 of p):bad, :nth-child(2 of p), :nth-last-child(1 of p))' => ['b', 'd'],
+            'p:is(#a + p:bad, #c + p, :where(#a ~ #c, :invalid))' => ['c', 'd'],
+            'p:is(:lang(en):bad, :lang(fr), :lang(en)#b)' => ['b', 'c'],
+            'p:is(:has(+ #b):bad, :has(+ #c), :has(+ #d))' => ['b', 'c'],
+            'p:is(:dir(ltr):bad, :where(:dir(ltr)#a, :dir(ltr)#b), :dir(ltr)#d)' => ['a', 'b', 'd'],
+        ];
+        foreach ($selectors as $source => $expected) {
+            $elements = iterator_to_array(Selector::parse($source)->elements($document));
+            self::assertSame($expected, array_column($elements, 'id'), $source);
+        }
+    }
+
     public function testNestingLimitAndWideLists(): void
     {
         $document = HTMLDocument::createFromString('<!doctype html><p id=match>Match</p>');
-        $options = str_repeat('.missing,', 1000).'p';
+        $options = str_repeat('.missing,:bad,', 1000).'p';
         $source = str_repeat(':is(', 64).$options.str_repeat(')', 64);
         $selector = Selector::parse($source);
         self::assertSame(['match'], array_column(iterator_to_array($selector->elements($document)), 'id'));

@@ -3,11 +3,12 @@
 <style>
   @page { size: 200px 120px; margin: 20px 10px; }
   p { color: navy; }
-  :where(#orders > p) { color: red; }
-  p:is(.paid, .shipped):not(.draft) { color: green; }
+  :where(:unknown, #orders > p) { color: red; }
+  p:is(.paid, #unused:unknown, .shipped):not(.draft) { color: green; }
   p:is(.paid, #refund) { padding-left: 12px; }
   p.paid { padding-left: 4px; }
-  p:is(.draft + .shipped, #refund) { break-before: page; }
+  p:is(.paid, #x#y:unknown) { padding-left: 32px; }
+  p:is(.draft + .shipped, ::before, #refund) { break-before: page; }
 </style>
 <main id="orders">
   <p class="paid">Books paid</p>
