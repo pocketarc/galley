@@ -6,6 +6,7 @@ namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\Rectangle;
@@ -15,6 +16,25 @@ use PocketArc\Galley\Pdf;
 
 final class NamedPageTest extends TestCase
 {
+    #[TestWith(['\30', '\000030'])]
+    #[TestWith(['\31 23', '\00003123'])]
+    #[TestWith(['report\:paid', 'report\3a paid'])]
+    #[TestWith(['\7ae0', '章'])]
+    #[TestWith(['a\,b', 'a\2c b'])]
+    #[TestWith(['a\ b', 'a\20 b'])]
+    #[TestWith(['a\;b', 'a\3b b'])]
+    #[TestWith(['a\{b\}', 'a\7b b\7d'])]
+    public function testEscapedPageNamesSelectTheSameSheets(string $selector, string $value): void
+    {
+        $format = '<style>@page {size:180px 100px; margin:0} @page %1$s {size:120px 100px}'
+            .'@page %1$s:left {size:140px 100px} @supports (page:%2$s) {section {page:%2$s}}'
+            .'</style><p>A</p><section><p style="page:\41 uto">B</p><p style="page:%1$s">C</p></section><p>D</p>';
+        $pdf = Pdf::html(sprintf($format, $selector, $value));
+        $base = new Paper(180, 100, 0);
+        self::assertEquals([$base, new Paper(140, 100, 0), $base], $pdf->papers);
+        self::assertSame(Pdf::html(sprintf($format, 'Report', 'Report'))->output(), $pdf->output());
+    }
+
     public function testLandscapeSectionReturnsToTheSurroundingPaper(): void
     {
         $html = '<style>@page { size:portrait; margin:8px } @page appendix { size:landscape; margin:4px 12px }'

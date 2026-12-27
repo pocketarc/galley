@@ -10,7 +10,7 @@ use PocketArc\Galley\WinAnsi;
 
 final readonly class MarginContent
 {
-    private const string NAMED_STRING = '~(*UTF)string\(\s*('.Tokenizer::IDENTIFIER.')\s*'
+    private const string NAMED_STRING = '~(*UTF)string\(\s*('.Tokenizer::ESCAPABLE_IDENTIFIER.')\s*'
         .'(?:,\s*(first-except|first|last|start)\s*)?\)\s*~Air';
 
     private function __construct(private array $parts) {}
@@ -34,9 +34,12 @@ final readonly class MarginContent
                 $parts[] = $literal;
                 $literal = '';
             }
-            if (preg_match(self::NAMED_STRING, $value, $token, 0, $offset)
-                && Declarations::isCustomIdentifier($token[1]) && strtolower($token[1]) !== 'none') {
-                $parts[] = ['string' => $token[1], 'position' => strtolower($token[2] ?? 'first')];
+            if (preg_match(self::NAMED_STRING, $value, $token, 0, $offset)) {
+                $name = Tokenizer::identifierValue($token[1], $strings);
+                if (Declarations::isReservedName($name)) {
+                    throw new InvalidArgumentException('Galley does not support this content in a page margin box.');
+                }
+                $parts[] = ['string' => $name, 'position' => strtolower($token[2] ?? 'first')];
                 $offset += strlen($token[0]);
             } else {
                 $parts[] = CounterReference::read($value, $offset, $strings, $styles)

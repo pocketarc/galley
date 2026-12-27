@@ -13,6 +13,21 @@ use PocketArc\Galley\Paper;
 
 final class NamedPageCssTest extends TestCase
 {
+    public function testEscapedPageNamesKeepTheirCaseAndPunctuation(): void
+    {
+        $styles = $this->styles('@page \52 eport\:left:first, \30, a\,b { margin: 5px }'
+            .'@page Report:left { margin: 10px } @page \72 eport\:left { margin: 15px }'
+            .'@page \41 uto { margin: 20px } @page \7ae0:left { margin: 25px }');
+        self::assertEquals(new Paper(200, 300, 5), $styles->paperFor('Report:left', 0));
+        self::assertEquals(new Paper(200, 300, 0), $styles->paperFor('Report:left', 1));
+        self::assertEquals(new Paper(200, 300, 10), $styles->paperFor('Report', 1));
+        self::assertEquals(new Paper(200, 300, 15), $styles->paperFor('report:left', 1));
+        self::assertEquals(new Paper(200, 300, 5), $styles->paperFor('0', 1));
+        self::assertEquals(new Paper(200, 300, 5), $styles->paperFor('a,b', 1));
+        self::assertEquals(new Paper(200, 300, 0), $styles->paperFor('Auto', 1));
+        self::assertEquals(new Paper(200, 300, 25), $styles->paperFor('章', 1));
+    }
+
     public function testPageNamesFollowTheElementCascadeAndPreserveCase(): void
     {
         $document = HTMLDocument::createFromString('<!doctype html><style>'
@@ -279,7 +294,7 @@ final class NamedPageCssTest extends TestCase
     public static function invalidRules(): iterable
     {
         foreach (['1Page', '-1', '-', 'A.B', 'A B', 'A/**/B', "é\u{a0}B", "A\u{202e}", '"Report"', 'inherit', 'INITIAL',
-            'unset', 'revert', 'Revert-layer', 'Default'] as $name) {
+            'unset', 'revert', 'Revert-layer', 'Default', '\49 nherit', '\64 efault', 'in\69 tial', 'a\ b c'] as $name) {
             yield ['@page '.$name.' { margin: 0 }'];
             yield ['p { page: '.$name.' }'];
         }

@@ -2614,7 +2614,9 @@ Directly inside `@page`, Galley accepts all the `display` values in the table ab
 
 The `page` property applies to `html`, `body` and [content blocks](/reference/html/#content-blocks). It takes one name or the keyword `auto` (the default). With `auto`, the element uses the nearest ancestor's explicit page name. If no ancestor supplies a name, the page is unnamed.
 
-Page names are case-sensitive, unescaped [CSS identifiers](#css-rules). Examples include `Report_2-A`, `-notes`, `--part`, `none` and `章`. The rule `@page Été { margin: 24px }` applies to `page: Été`. A block with `page: été` starts a different named page. The keyword `auto` ignores ASCII case.
+Page names are case-sensitive [CSS identifiers](#css-rules). Examples include `Report_2-A`, `-notes`, `--part`, `none` and `章`. The rule `@page Été { margin: 24px }` applies to `page: Été`. A block with `page: été` starts a different named page. The keyword `auto` ignores ASCII case.
+
+In `@page report\:paid:left`, the escaped colon belongs to the name `report:paid`. The rule matches left pages with `page: report\:paid`. Escape a comma to keep it inside a name in a selector list.
 
 Galley starts a new sheet when successive rows use different names, including a change to or from an unnamed page. This forces a break even if the names have no matching `@page` rules or the sheets have identical dimensions. Adjacent blocks with the same name can share a sheet.
 
@@ -3054,7 +3056,7 @@ If both headings fit on the first sheet, the header reads `Rates` and the footer
 
 On a sheet with no assignment, all four forms use the most recent value from earlier sheets. Before the first assignment the value is empty. A block sets a string on the sheet where its first row appears. You can also [set a title without printing a heading](#titles-that-appear-only-in-the-margin). [Document metadata](#document-metadata-in-page-margins) can set a string before the first line.
 
-Named strings use case-sensitive, unescaped [CSS identifiers](#css-rules). For example, `h2 { string-set: 章 content() }` saves the heading text for `string(章)`. The name can contain characters outside the [printable range](#text). The saved text still has to fit the font. The keyword `none` and CSS-wide keywords are reserved, as is `default`. A name can match a [page counter](#page-counters) without changing it. To set multiple strings on one element, separate the assignments with commas.
+Named strings use case-sensitive [CSS identifiers](#css-rules). For example, `h2 { string-set: 章 content() }` saves the heading text for `string(章)`. Use `string-set: part\,title content()` and `string(part\,title)` for a name that contains a comma. The name can contain characters outside the [printable range](#text). The saved text still has to fit the font. The keyword `none` and CSS-wide keywords are reserved, as is `default`. A name can match a [page counter](#page-counters) without changing it. To set multiple strings on one element, separate the assignments with commas.
 
 ```css
 h2 { string-set: Section content(), Code "Part " attr(data-code) }

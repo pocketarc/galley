@@ -521,6 +521,8 @@ Use `break-before: page` to start a section on a new page. If your template alre
 
 To print an appendix in landscape, add `@page appendix { size: landscape }` and `.appendix { page: appendix }` to your stylesheet. Wrap the appendix in `<div class="appendix">`. Galley starts a new sheet when the page name changes. The first paragraph after the appendix uses the surrounding page style again. Page names are case-sensitive.
 
+Use `page: report\:paid` with `@page report\:paid` to name a page `report:paid`. The escaped colon is part of the name.
+
 To center a page number such as "Page 2 of 5" in the bottom margin, use `@page { @bottom-center { content: "Page " counter(page) " of " counter(pages) } }`. To hide the number on the cover, add `@page :first { @bottom-center { content: none } }`. The cover still counts as page 1. Each header or footer must fit on one line within its margin.
 
 Each page has 16 margin boxes for single-line labels. Use `@page { @right-middle { content: counter(page) } }` to center the page number in the right margin. Use `@bottom-right-corner` to put it where the bottom and right margins meet. Text in the side margins stays horizontal. Galley lays out body text independently of margin labels.

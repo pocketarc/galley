@@ -676,6 +676,28 @@ final class RunningHeaderTest extends TestCase
         self::assertSame([['b - a/b - b']], $this->margins(Pdf::html($html)));
     }
 
+    #[TestWith(['\30', '\000030'])]
+    #[TestWith(['\7ae0', '章'])]
+    #[TestWith(['\54 itle', 'Title'])]
+    #[TestWith(['a\,b', 'a\2c b'])]
+    #[TestWith(['a\ b', 'a\20 b'])]
+    #[TestWith(['a\)b', 'a\29 b'])]
+    #[TestWith(['a\;b', 'a\3b b'])]
+    public function testEscapedRunningTitlesCarryAcrossPages(string $set, string $read): void
+    {
+        $html = '<style>@page {@top-center {content:string('.$read.') "/" string('.$read.', last) "/" string(title)}}'
+            .'h2 {string-set:'.$set.'  content(), title "X"} p {break-before:page}</style>'
+            .'<h2>North</h2><h2>South</h2><p>Coast</p>';
+        self::assertSame([['North/South/X'], ['South/South/X']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testEscapedNoneClearsRunningTitleAssignments(): void
+    {
+        $html = '<style>@page {@top-center {content:string(Title)}} h2 {string-set:Title content()}</style>'
+            .'<h2 style="string-set:\4e one">Orders</h2>';
+        self::assertSame([[]], $this->margins(Pdf::html($html)));
+    }
+
     public function testRunningStringsKeepDistinctNames(): void
     {
         $html = '<style>@page { @top-center { content: string(Été) "/" STRING(été, LAST) "/" string(章, start) } }'
@@ -858,6 +880,11 @@ final class RunningHeaderTest extends TestCase
     #[TestWith(['p { string-set: 1heading content() }'])]
     #[TestWith(['p { string-set: default "test" }'])]
     #[TestWith(['p { string-set: none "test" }'])]
+    #[TestWith(['p { string-set: \4e one "test" }'])]
+    #[TestWith(['p { string-set: \49 nitial content() }'])]
+    #[TestWith(['p { string-set: \64 efault content() }'])]
+    #[TestWith(['@page { @top-left {content: string(\6e one)} }'])]
+    #[TestWith(['@page { @top-left {content: string(\49 nherit)} }'])]
     #[TestWith(['p { string-set: x content(), }'])]
     #[TestWith(['p { string-set: x attr(title),,y "z" }'])]
     #[TestWith(['p { string-set: x content(marker) }'])]

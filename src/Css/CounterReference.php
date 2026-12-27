@@ -36,7 +36,7 @@ final readonly class CounterReference
         }
         $separator = $token[2] ?? '';
         $name = Tokenizer::identifierValue($token[1], $strings);
-        if (Declarations::isReservedCounterName($name) || $plural !== ($separator !== '')
+        if (Declarations::isReservedName($name) || $plural !== ($separator !== '')
             || ($plural && !isset($strings[$separator]))) {
             return null;
         }
