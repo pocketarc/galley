@@ -195,6 +195,8 @@ sources:
   - proof/fixtures/preformatted-ref.html
   - proof/fixtures/tab-size-print.html
   - proof/fixtures/tab-size-ref.html
+  - proof/fixtures/calculated-tabs-print.html
+  - proof/fixtures/calculated-tabs-ref.html
   - proof/fixtures/relational-selectors-print.html
   - proof/fixtures/relational-selectors-ref.html
   - proof/fixtures/root-line-height-print.html
@@ -1484,7 +1486,11 @@ In `tab-size-print.html`, each row contains two letters, each preceded by a tab.
 
 The second row uses six spaces per stop, the fourth uses two and a half and the last uses zero. The reference sets each row's left margin and the gap between the letters separately. The last row should look exactly like `IJ` with no tabs.
 
-PHPUnit also reads nine parsing examples and three [tab layout tests from WPT](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/tab-size). The number and length tests use the original tab and CSS declaration. PHPUnit measures the highlight over that tab in Courier. In the inline example, ten ordinary spaces replace ten nonbreaking spaces. The test checks that the three highlighted letters start at the same position.
+The first two rows of `calculated-tabs-print.html` inherit `calc(5 / 2)`. In 20-pixel Courier, two and a half spaces put the stops at 30 and 60 pixels. At 10 pixels, the stops move to 15 and 30 pixels.
+
+The last two rows inherit `calc(2ch + 6px)` from a section in 20-pixel Courier. The section's two digits measure 24 pixels. Both rows therefore keep their stops at 30 and 60 pixels. The reference places the letters with margins and word spacing.
+
+PHPUnit also reads nine parsing examples and three [tab layout tests from WPT](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/tab-size). Galley accepts all five valid values and rejects all four invalid values. In 20-pixel Times, `calc(2em + 3ex)` puts the first tab stop at 67 pixels. The number and length tests use the original tab and CSS declaration. PHPUnit measures the highlight over that tab in Courier. In the inline example, ten ordinary spaces replace ten nonbreaking spaces. The test checks that the three highlighted letters start at the same position.
 
 ## Why the invoice reference uses pixels
 
@@ -1972,7 +1978,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 266 comparisons. In 114 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 267 comparisons. In 114 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

@@ -186,6 +186,8 @@ Use `<pre>` to print code in Courier with the spaces and line breaks you typed. 
 
 To set tab stops four spaces apart, use `pre { tab-size: 4 }`. To set them 48 pixels apart regardless of the font, use `tab-size: 48px`. The default is eight spaces.
 
+Use `tab-size: calc(5 / 2)` to place tab stops two and a half spaces apart. With a 20-pixel Courier font, the interval is 30 pixels. A child block with a 10-pixel Courier font has a 15-pixel interval. Set `tab-size: calc(2ch + 6px)` on the parent to keep the interval at 30 pixels in both blocks.
+
 Use `white-space: pre-line` to print a mailing address with the line breaks from your HTML. Galley collapses each run of spaces and tabs to a single space and wraps long lines to fit. To treat line breaks inside a nested `<span>` as spaces, set `white-space: normal` on that span.
 
 To keep a gate number on one line, use `<span style="white-space: nowrap">Gate 12</span>`. Galley can put the entire phrase on the next line. If the phrase is too wide for an empty line, Galley throws `InvalidArgumentException`. Galley still starts a new line at `<br>`.
@@ -685,7 +687,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-114 of 266 visual comparisons use unmodified Web Platform Tests (WPT) test and reference files.
+Unmodified Web Platform Tests (WPT) test and reference files are used in 114 of 267 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |
@@ -743,7 +745,7 @@ PHPUnit checks how Galley parses `line-break` in ten [WPT parsing examples](http
 
 The PHPUnit suite covers 27 cases from Web Platform Tests (WPT) for `white-space` and `white-space-collapse`. Galley supports 13 of the 15 valid cases, including all six `white-space` values. It rejects `revert`, `revert-layer` and all 12 invalid cases. PHPUnit also checks how Galley lays out the [two spans in the WPT pre-line test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/white-space/pre-line-051.html). After the newline at the end of the first span, Galley starts the second span on a new line and discards its leading space.
 
-PHPUnit checks nine WPT parsing examples for `tab-size`. Galley accepts four of the five valid values. It rejects the fifth, `calc()`, and all four invalid values. Three more examples cover tab stops set with a number, a length and a CSS rule on a span.
+PHPUnit checks all nine WPT parsing examples for `tab-size`. All nine tests pass. Galley accepts the five valid declarations and rejects the four invalid declarations. Three more examples cover tab stops set with a number, a length and a CSS rule on a span.
 
 PHPUnit checks all 38 WPT parsing examples for `text-transform`. Galley supports four of the 19 valid values and rejects all 19 invalid values. PHPUnit also checks the [six WPT capitalization examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-transform/text-transform-capitalize-036.html), including one where a span starts in the middle of a word.
 

@@ -996,6 +996,9 @@ final class Stylesheet
                 // Children inherit computed lengths but resolve percentage offsets
                 // against their own font size.
                 $value = $value[1] * $font->pixels($value[0], $this->rootFont, viewport: $paper);
+            } elseif ($name === 'tab-size' && $value instanceof LengthSum) {
+                // A negative calculation is clamped to zero by CSS. A negative literal is invalid.
+                $value = max(0, $value->pixels($font, $this->rootFont, null, $paper));
             } elseif ($name === 'tab-size' && $value instanceof Length && $value->isNumber()) {
                 $properties[$name] = $value;
                 continue;

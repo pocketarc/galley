@@ -48,6 +48,28 @@ final readonly class LengthScale
         return new self($numerator * $top, $denominator * $bottom, $negative ? -$this->sign : $this->sign);
     }
 
+    public function plus(self $other, int $sign): ?self
+    {
+        $common = self::gcd($this->denominator, $other->denominator);
+        $left = intdiv($other->denominator, $common);
+        $right = intdiv($this->denominator, $common);
+        if ($this->denominator > intdiv(PHP_INT_MAX, $left)
+            || $this->numerator > intdiv(PHP_INT_MAX, $left)
+            || $other->numerator > intdiv(PHP_INT_MAX, $right)) {
+            return null;
+        }
+        $a = $this->numerator * $left;
+        $b = $other->numerator * $right;
+        if ($this->sign === $other->sign * $sign && $a > PHP_INT_MAX - $b) {
+            return null;
+        }
+        $numerator = $a * $this->sign + $b * $other->sign * $sign;
+        $denominator = $this->denominator * $left;
+        $factor = self::gcd(abs($numerator), $denominator);
+
+        return new self(intdiv(abs($numerator), $factor), intdiv($denominator, $factor), $numerator < 0 ? -1 : 1);
+    }
+
     private static function gcd(int $a, int $b): int
     {
         while ($b !== 0) {

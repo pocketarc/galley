@@ -1,0 +1,12 @@
+<!doctype html>
+<link rel="match" href="calculated-tabs-ref.html">
+<style>
+  @page { size: 192px 100px; margin: 0 12px }
+  html { font: 20px/25px Courier; tab-size: calc(5 / 2) }
+  .fixed { tab-size: calc(2ch + 6px) }
+  .small { font-size: 10px }
+</style>
+<pre>&#9;A&#9;B</pre>
+<pre class="small">&#9;C&#9;D</pre>
+<section class="fixed"><pre>&#9;E&#9;F</pre>
+<pre class="small">&#9;G&#9;H</pre></section>

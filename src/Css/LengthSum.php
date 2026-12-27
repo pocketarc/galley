@@ -24,6 +24,67 @@ final readonly class LengthSum
             return $length === null ? null : new self([[1, $length]], $length->isPercentage() && !$length->isZero());
         }
 
+        $groups = self::groups($value);
+        if ($groups === null) {
+            return null;
+        }
+        $terms = [];
+        $hasPercentage = false;
+        foreach ($groups as [$sign, $parts]) {
+            if (count($parts) === 1) {
+                $value = trim($parts[0]);
+                // In `calc()`, a unitless zero is a number and cannot be added to a length.
+                if (in_array($value, ['0', '+0', '-0'], true)) {
+                    return null;
+                }
+                $term = Length::parse($value, percentage: true, viewport: $viewport, signed: true);
+            } else {
+                $product = self::product($parts);
+                if ($product === null || $product[1] === null) {
+                    return null;
+                }
+                $term = Length::product($product[0], $product[1], $viewport);
+            }
+            if ($term === null) {
+                return null;
+            }
+            $terms[] = [$sign, $term];
+            $hasPercentage = $hasPercentage || ($term->isPercentage() && !$term->isZero());
+        }
+
+        return new self($terms, $hasPercentage);
+    }
+
+    public static function tabSize(string $value): self|Length|null
+    {
+        if (!str_starts_with($value, 'calc(') || !str_ends_with($value, ')') || str_contains($value, '%')) {
+            return null;
+        }
+        if (preg_match('/[a-z]/', substr($value, 5, -1))) {
+            return self::parse($value, viewport: true);
+        }
+        $groups = self::groups($value);
+        if ($groups === null) {
+            return null;
+        }
+        // Keep fractions exact until the width of a space is computed from the block font and spacing.
+        $spaces = new LengthScale(0);
+        foreach ($groups as [$sign, $parts]) {
+            $product = self::product($parts);
+            if ($product === null) {
+                return null;
+            }
+            $spaces = $spaces->plus($product[0], $sign);
+            if ($spaces === null) {
+                return null;
+            }
+        }
+
+        return Length::spaces($spaces);
+    }
+
+    private static function groups(string $value): ?array
+    {
         $expression = trim(substr($value, 5, -1));
         // CSS requires whitespace on both sides of binary `+` and `-` operators. Comments do not satisfy that requirement.
         if (preg_match('/\S\x0b++[+-](?=\s)|(?<=\s)[+-]\x0b++\S/', $expression)) {
@@ -33,8 +94,7 @@ final readonly class LengthSum
         if ($parts === false || count($parts) > 2 * self::MAX_TERMS - 1) {
             return null;
         }
-        $terms = [];
-        $hasPercentage = false;
+        $groups = [];
         $sign = 1;
         $start = 0;
         for ($i = 1; $i <= count($parts); $i += 2) {
@@ -42,29 +102,15 @@ final readonly class LengthSum
             if ($operator === '*' || $operator === '/') {
                 continue;
             }
-            $value = trim($parts[$start]);
-            if ($i === $start + 1) {
-                // In `calc()`, a unitless zero is a number and cannot be added to a length.
-                if (in_array($value, ['0', '+0', '-0'], true)) {
-                    return null;
-                }
-                $term = Length::parse($value, percentage: true, viewport: $viewport, signed: true);
-            } else {
-                $term = self::product(array_slice($parts, $start, $i - $start), $viewport);
-            }
-            if ($term === null) {
-                return null;
-            }
-            $terms[] = [$sign, $term];
-            $hasPercentage = $hasPercentage || ($term->isPercentage() && !$term->isZero());
+            $groups[] = [$sign, array_slice($parts, $start, $i - $start)];
             $sign = $operator === '-' ? -1 : 1;
             $start = $i + 1;
         }
 
-        return new self($terms, $hasPercentage);
+        return $groups;
     }
 
-    private static function product(array $parts, bool $viewport): ?Length
+    private static function product(array $parts): ?array
     {
         $unit = null;
         $scale = new LengthScale();
@@ -85,7 +131,7 @@ final readonly class LengthSum
             }
         }
 
-        return $unit === null ? null : Length::product($scale, $unit, $viewport);
+        return [$scale, $unit];
     }
 
     public function pixels(ComputedFont $font, ComputedFont $root, ?int $percentOf, ?Paper $viewport): int

@@ -454,6 +454,7 @@ Galley accepts only `wrap` and `nowrap` for `text-wrap` and `text-wrap-mode` apa
 | Nonnegative number | That many spaces in the block font, including letter and word spacing |
 | Nonnegative [length](/reference/html/#lengths) | The length in whole CSS pixels |
 | `0` or `0px` | No advance |
+| `calc()` | A number of spaces or a length, depending on the expression |
 
 ```html
 <pre style="font-size: 20px; tab-size: 4">A&#9;B
@@ -464,7 +465,11 @@ Each Courier space takes 12 pixels. The `B` starts 48 pixels from the block's le
 
 Children inherit a number unchanged. A child block uses its own font to measure that many spaces. With a length such as `2em`, children inherit the pixel value computed where you set it.
 
-A numeric interval must resolve to a multiple of 0.001 pixels between 0 and 19200 pixels. Galley rejects percentages, negative values and `calc()`. The property applies to text in the document and is unavailable in `@page` and its margin boxes.
+A numeric interval must resolve to a multiple of 0.001 pixels between 0 and 19,200 pixels. Galley keeps fractions until it measures the space. For example, `calc(5 / 2)` gives 10.425 pixels for a space that measures 4.17 pixels in 15-pixel Helvetica.
+
+A [calculation](#calculations-for-text) can contain just numbers or produce a length. With `tab-size: calc(2ch + 6px)` in 20-pixel Courier, stops stay 30 pixels apart even when a child changes fonts. Galley rejects percentages and sums that mix lengths and numbers, including `calc(1em + 0)`.
+
+A negative result such as `calc(2 - 3)` sets the interval to zero. A negative literal such as `-1` is invalid. The property applies to text in the document and is unavailable in `@page` and its margin boxes.
 
 ### Letter case
 
@@ -3344,7 +3349,7 @@ In 20-pixel Courier, `word-spacing: -12px` with normal letter spacing closes the
 
 ## Calculations for text
 
-For `text-indent`, `letter-spacing` and `word-spacing`, [`calc()`](https://www.w3.org/TR/css-values-4/#calc-func) accepts up to 32 numbers, lengths and percentages in total. Galley evaluates multiplication and division from left to right before addition and subtraction.
+For `text-indent`, `letter-spacing` and `word-spacing`, [`calc()`](https://www.w3.org/TR/css-values-4/#calc-func) accepts up to 32 numbers, lengths and percentages in total. Galley evaluates multiplication and division from left to right before addition and subtraction. [Tab stops](#tab-stops) use the same operators and limit. They also accept calculations made entirely of numbers and exclude percentages.
 
 | Operator | Rule | Example in 20-pixel Courier |
 | --- | --- | --- |
@@ -3352,7 +3357,7 @@ For `text-indent`, `letter-spacing` and `word-spacing`, [`calc()`](https://www.w
 | `*` | Multiply a length or percentage by a number in either order. | `calc(.5*2ch)` gives 12 pixels. |
 | `/` | Divide by a nonzero number. | `calc(1ch / 3)` gives 4 pixels. |
 
-Each product or quotient needs exactly one length or percentage. Its value and the final sum must each resolve to whole pixels from −19,200 through 19,200. For example, `calc(.5px * 2)` gives one pixel. Galley rejects `calc(1px / 2 + 1px / 2)` because each part gives half a pixel.
+In a length or percentage calculation, each product or quotient needs exactly one length or percentage. Its value and the final sum must each resolve to whole pixels from −19,200 through 19,200. For example, `calc(.5px * 2)` gives one pixel. Galley rejects `calc(1px / 2 + 1px / 2)` because each part gives half a pixel.
 
 Galley stores factors as integer fractions. On 64-bit PHP, factors can have up to 18 decimal places after trailing zeros are removed. The digits of each factor and the numerator and denominator after each step must fit in a PHP integer. Nested functions and parentheses inside the calculation are unsupported.
 
