@@ -17,7 +17,7 @@ final readonly class MarginContent
 
     public static function parse(string $value, array $strings, array $styles = []): ?self
     {
-        if (in_array(strtolower($value), ['none', 'normal'], true)) {
+        if (in_array(strtolower($value), ['none', 'normal', 'initial', 'unset'], true)) {
             return null;
         }
 

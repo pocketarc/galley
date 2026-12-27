@@ -162,6 +162,7 @@ sources:
   - tests/FontMetricTest.php
   - tests/FontShorthandTest.php
   - tests/BoxVariablesTest.php
+  - tests/ContentVariablesTest.php
   - tests/CustomPropertiesTest.php
   - tests/FontVariablesTest.php
   - tests/FontRelativeColorTest.php
@@ -1484,6 +1485,27 @@ The text includes visible descendants. Spaces, line breaks and block boundaries 
 
 You can use `target-text()` in [generated text](#generated-text), [list markers](#list-markers), [bookmark labels](#pdf-bookmarks) and [named strings](#running-headers-and-footers). To print the result in a page margin, assign it with `string-set` and use `string()` in the margin box.
 
+#### Variables in generated text
+
+A [custom property](#custom-properties) can hold quoted text, a function or a sequence of both. Galley evaluates each function where the `content` declaration applies.
+
+```html
+<style>
+  :root { --title: "Orders"; --number: attr(data-id); --footer: "Page " counter(page) }
+  h2::before { content: var(--title) " " var(--number) " / " }
+  @page {
+    @top-left { content: var(--title) }
+    @bottom-right { content: var(--footer) }
+  }
+</style>
+<h2 data-id="17">Apples</h2>
+<h2 data-id="21">Pears</h2>
+```
+
+The headings read `Orders 17 / Apples` and `Orders 21 / Pears`. The header reads `Orders` and the first footer reads `Page 1`. Each heading supplies its own attribute. The footer reads the page counter on each sheet.
+
+The usual limits on `content` still apply. For example, `counter(page)` works in a margin box but raises an error in `::before`. A missing variable without a fallback gives `content` its initial value, `normal`. This removes a generated prefix, suffix or margin box and restores the default [list marker](#list-markers).
+
 #### Generated prefixes and suffixes
 
 The optional second argument to `target-text()` selects the part to copy. The default, `content`, gives the original text described above. Use `before` for the destination's own `::before` text or `after` for its `::after` text.
@@ -2479,6 +2501,8 @@ The first paragraph prints in white on navy. The second prints in black on lime.
 
 Use `var()` in [`font`](#font-shorthand), `color`, `background`, `border`, `outline`, `text-decoration` and their supported longhands and side shorthands. On blocks, it also works in `box-sizing`, `width`, `height`, their minimum and maximum sizes, `margin`, `padding` and their [logical equivalents](#logical-sizes-margins-and-padding). The usual [cascade](#css-rules) selects each longhand separately. For example, `border: var(--rule)` followed by `border-left-color: white` keeps the width and style on the left and changes only its color.
 
+Use `var()` in [generated text](#variables-in-generated-text) on `::before`, `::after`, `::marker` and in [margin boxes](#margin-boxes). You can supply the whole `content` value or one part of it.
+
 You can also use `var()` with the following text properties wherever Galley supports them.
 
 | Effect | Properties |
@@ -2819,7 +2843,7 @@ A page inherits [custom properties](#custom-properties) from the root element. E
 
 The first sheet is 220 pixels wide with a navy header. The second is 200 pixels wide with a green header. The page numbers stay maroon and both paragraphs stay navy.
 
-Use `var()` in page and margin box fonts, colors, backgrounds, borders, outlines, dimensions, `box-sizing`, margins and padding. Page rules and margin boxes also accept variables for indentation, word and letter spacing, alignment, case and underline offsets. Use variables in `size` and `page-orientation` on the page and in `text-decoration` in a margin box. Write the margin box's `content` directly.
+Use `var()` in page and margin box fonts, colors, backgrounds, borders, outlines, dimensions, `box-sizing`, margins and padding. Page rules and margin boxes also accept variables for indentation, word and letter spacing, alignment, case and underline offsets. Use variables in `size` and `page-orientation` on the page and in `text-decoration` in a margin box. A margin box can also take its [content from a variable](#variables-in-generated-text).
 
 A missing variable without a fallback has the same effect as `unset`. For example, `size: var(--paper)` uses the supplied paper size when `--paper` is missing. In that case `margin: var(--paper)` sets all four margins to zero.
 

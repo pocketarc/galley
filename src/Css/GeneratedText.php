@@ -76,6 +76,13 @@ final readonly class GeneratedText
         return $offset === strlen($value) ? $text : null;
     }
 
+    public function validateLeader(string $side): void
+    {
+        if ($side !== 'after' && $this->leader !== null) {
+            throw new InvalidArgumentException('The content value for an inline ::after must start with leader() and be followed by a label.');
+        }
+    }
+
     public static function assignments(string $value, array $strings, array $styles): ?array
     {
         $offset = 0;

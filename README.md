@@ -227,6 +227,8 @@ With `<h2 data-order.id="A17">Orders</h2>`, `h2::before { content: attr(data-ord
 
 Use `h2::before { content: attr(data-number) ". " }` to print `<h2 data-number="3">Returns</h2>` as `3. Returns`. To reuse the number and title in a page header, store them with `h2 { string-set: section content(before) " " content() }`. Print them with `@page { @top-center { content: string(section) } }`. Use `content(after)` to get the text from `::after`. The default PDF bookmark label is `Returns`.
 
+Set `:root { --label: "Orders" }` and use `h2::before { content: var(--label) " " }` to print `Orders 17` for `<h2>17</h2>`. With `@page { @top-left { content: var(--label) } }`, the same label appears in the page header.
+
 To number `h2` headings, reset the counter with `body { counter-reset: chapter }`. Increment it with `h2 { counter-increment: chapter }`. Print the number before each heading with `h2::before { content: counter(chapter) ". " }`. Galley skips hidden headings and continues numbering across page breaks. For nested numbers such as `2.1`, use `counters(chapter, ".")`.
 
 Use `counter-set: part\ 8 9` to set the `part 8` counter to 9. Read it with `counter(part\ 8)`.
@@ -912,13 +914,13 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of 573 visual comparisons, 332 use unchanged test and reference pairs from Web Platform Tests (WPT).
+Of 593 visual comparisons, 351 use unchanged test and reference pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
 | [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) | 45 |
 | CSS Color | 181 |
-| CSS Custom Properties | 40 |
+| CSS Custom Properties | 59 |
 | CSS Conditional Rules | 37 |
 | CSS Values and Units | 1 |
 | CSS Text | 1 |
@@ -948,7 +950,7 @@ Proof uses its default print settings for the CSS Page tests.
 
 In the CSS Media Queries test, the upstream input would hide its message if `(scripting)` matched. Galley does not match `(scripting)`. The unchanged reference uses `<noscript>`. Both pages show `Script is disabled`.
 
-The 40 CSS Custom Properties tests use the same reference paragraph rendered in green. They check escaped names, case sensitivity, inheritance, cycles and fallbacks.
+The 59 CSS Custom Properties tests cover declarations and references. In 57 cases, the reference is a green paragraph. One test combines two strings into a generated prefix. Another reverses the order of two border shorthands to check which style takes precedence.
 
 The CSS Conditional Rules tests check declaration and selector queries, nested groups, and how parsing resumes after an invalid query. Each test must print green boxes without any red. PHPUnit also runs 52 queries from three WPT files. Six results differ from browser expectations because Galley lacks `@import`, `@swash`, `@starting-style`, flex layout and OpenType support.
 
