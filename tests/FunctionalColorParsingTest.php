@@ -55,7 +55,9 @@ final class FunctionalColorParsingTest extends TestCase
         }
     }
 
-    public function testUpstreamColorFunctionValuesInSrgb(): void
+    #[TestWith(['srgb', '1a1a1a', '333340'])]
+    #[TestWith(['srgb-linear', '595959', '7c7c89'])]
+    public function testUpstreamColorFunctionValues(string $space, string $gray, string $mixed): void
     {
         $html = file_get_contents(self::WPT.'color-valid-color-function.html');
         self::assertIsString($html);
@@ -64,12 +66,12 @@ final class FunctionalColorParsingTest extends TestCase
         self::assertCount(34, $cases[1]);
         $accepted = 0;
         foreach ($cases[1] as $arguments) {
-            $input = 'color(srgb '.$arguments.')';
+            $input = 'color('.$space.' '.$arguments.')';
             $hex = match ($arguments) {
                 '0% 0% 0%', '0 0 0 / 1', '0 0 0 / 110%', '0 0 0 / 300%', 'none none none',
                 '50% -160 160', '50% -200 200', '-200 -200 -200' => '000000',
-                '10% 10% 10%' => '1a1a1a',
-                '.2 .2 25%' => '333340',
+                '10% 10% 10%' => $gray,
+                '.2 .2 25%' => $mixed,
                 '200 200 200', '200 200 200 / 200', '200% 200% 200%', '200% 200% 200% / 200%' => 'ffffff',
                 default => null,
             };
@@ -90,8 +92,13 @@ final class FunctionalColorParsingTest extends TestCase
         preg_match_all('/test_invalid_value\("color", "([^"]+)"/', $html, $literals);
         self::assertCount(13, $templates[1]);
         self::assertCount(13, $literals[1]);
-        foreach (array_merge($templates[1], $literals[1]) as $case) {
-            $input = str_replace('${colorSpace}', 'srgb', $case);
+        foreach ($templates[1] as $case) {
+            foreach (['srgb', 'srgb-linear'] as $space) {
+                $input = str_replace('${colorSpace}', $space, $case);
+                self::assertNull(Color::parsePaint($input), $input);
+            }
+        }
+        foreach ($literals[1] as $input) {
             self::assertNull(Color::parse($input), $input);
         }
     }

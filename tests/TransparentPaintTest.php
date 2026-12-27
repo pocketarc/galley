@@ -16,8 +16,9 @@ final class TransparentPaintTest extends PaginationTestCase
     #[TestWith(['rgb', 6])]
     #[TestWith(['hsl', 7])]
     #[TestWith(['hwb', 7])]
-    #[TestWith(['color-function', 6])]
-    public function testTransparentValuesFromWpt(string $model, int $count): void
+    #[TestWith(['color-function', 6, 'srgb'])]
+    #[TestWith(['color-function', 6, 'srgb-linear'])]
+    public function testTransparentValuesFromWpt(string $model, int $count, string $space = ''): void
     {
         $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-color/parsing/color-valid-'.$model.'.html');
         self::assertIsString($html);
@@ -30,7 +31,7 @@ final class TransparentPaintTest extends PaginationTestCase
         self::assertCount($count, $cases[1]);
         $expected = Pdf::html('<p>A</p>')->output();
         foreach ($cases[1] as $case) {
-            $value = str_replace('${colorSpace}', 'srgb', $case);
+            $value = str_replace('${colorSpace}', $space, $case);
             self::assertSame(Color::TRANSPARENT, Color::parsePaint($value), $value);
             self::assertNull(Color::parse($value), $value);
             self::assertSame($expected, Pdf::html('<p style="background:'.$value.'">A</p>')->output(), $value);

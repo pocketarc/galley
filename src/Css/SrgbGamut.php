@@ -42,6 +42,18 @@ final class SrgbGamut
             return null;
         }
 
+        return self::mapOutsideGamut($linear, $lab, $clip);
+    }
+
+    public static function mapLinear(array $linear, callable $toBytes): ?string
+    {
+        $clip = static fn () => $toBytes(array_map(self::encoded(...), self::clip($linear)));
+
+        return self::contains($linear) ? $clip() : self::mapOutsideGamut($linear, self::toOklab($linear), $clip);
+    }
+
+    private static function mapOutsideGamut(array $linear, array $lab, callable $clip): ?string
+    {
         [$lightness, $a, $b] = $lab;
         if ($lightness >= 1) {
             return 'ffffff';
