@@ -28,28 +28,36 @@ final readonly class ElementStrings
             $needsText = $needsText || in_array(TextSource::Text, $parts, true);
             $needsInitial = $needsInitial || in_array(TextSource::FirstLetter, $parts, true);
         }
+        if (!$needsInitial) {
+            $this->text = $needsText ? self::plainText($element, $styles) : '';
+            $this->initial = null;
+
+            return;
+        }
+
         $text = '';
         $languages = [];
         $base = '';
-        if ($needsInitial) {
-            for ($parent = $element; $parent !== null; $parent = $parent->parentElement) {
-                if ($parent->hasAttribute('lang')) {
-                    $base = $parent->getAttribute('lang') ?? '';
-                    break;
-                }
+        for ($parent = $element; $parent !== null; $parent = $parent->parentElement) {
+            if ($parent->hasAttribute('lang')) {
+                $base = $parent->getAttribute('lang') ?? '';
+                break;
             }
         }
-        if ($needsText || $needsInitial) {
-            self::append($element, $styles, $text, $languages, null, $needsInitial, $collapse);
-        }
+        self::append($element, $styles, $text, $languages, null, true, $collapse);
         $this->text = $needsText ? trim(preg_replace('/[ \r\n]+/', ' ', $text)) : '';
-        if ($needsInitial) {
-            $start = strspn($text, " \r");
-            $end = $start + strcspn($text, "\r\n", $start);
-            $this->initial = FirstLetter::from(str_replace("\r", ' ', substr($text, 0, $end)), $base, $languages);
-        } else {
-            $this->initial = null;
-        }
+        $start = strspn($text, " \r");
+        $end = $start + strcspn($text, "\r\n", $start);
+        $this->initial = FirstLetter::from(str_replace("\r", ' ', substr($text, 0, $end)), $base, $languages);
+    }
+
+    public static function plainText(Element $element, Stylesheet $styles): string
+    {
+        $text = '';
+        $languages = [];
+        self::append($element, $styles, $text, $languages, null, false, 'collapse');
+
+        return trim(preg_replace('/[ \r\n]+/', ' ', $text));
     }
 
     public static function originalText(Element $element, Stylesheet $styles, string $collapse): string
@@ -96,7 +104,7 @@ final readonly class ElementStrings
             } elseif ($node instanceof Element && !$styles->hidesSubtree($node)) {
                 if ($node->localName === 'br') {
                     $text .= "\n";
-                } elseif (Markup::isInlineText($node->localName) || Markup::isContentBlock($node->localName)) {
+                } elseif ($node->localName === 'body' || Markup::isInlineText($node->localName) || Markup::isContentBlock($node->localName)) {
                     $block = $styles->isBlock($node);
                     if ($block) {
                         $text .= "\r";

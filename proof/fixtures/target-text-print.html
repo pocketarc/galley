@@ -1,0 +1,13 @@
+<!doctype html>
+<link rel="match" href="target-text-ref.html">
+<style>
+  @page { size: 320px 120px; margin: 20px; }
+  h2 { break-before: page; text-transform: uppercase; }
+  h2::before { content: "1. "; }
+  a:link::after { content: " - " target-text(attr(href)); }
+  p::before { content: target-text(url(#index)) " / "; }
+</style>
+<nav id="index">Index</nav>
+<a href="#terms">See</a>
+<h2 id="terms">Payment <em>terms</em><span hidden>Notes</span></h2>
+<p>Fees</p>

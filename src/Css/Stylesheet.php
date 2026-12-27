@@ -56,6 +56,7 @@ final class Stylesheet
     private readonly TextTransform $rootTransform;
     private readonly LengthCalculation|string $rootUnderlineOffset;
     private array $pendingRules = [];
+    private array $targetTexts = [];
     private array $counterStyles = [];
     private array $inactiveStyles = [];
     private array $pageRules = [];
@@ -229,9 +230,24 @@ final class Stylesheet
     private function unprintedStrings(Element $element): ?ElementStrings
     {
         $sources = $this->styles[$element]['string-set'][1] ?? [];
-        $assignments = GeneratedText::resolveAssignments($sources, $element);
+        $assignments = GeneratedText::resolveAssignments($sources, $element, $this);
 
         return $assignments === [] ? null : new ElementStrings($assignments, $element, $this);
+    }
+
+    public function targetText(Element $target): string
+    {
+        if (isset($this->targetTexts[$target->id])) {
+            return $this->targetTexts[$target->id];
+        }
+        for ($ancestor = $target; $ancestor !== null; $ancestor = $ancestor->parentElement) {
+            if ($this->hidesSubtree($ancestor) || Markup::isMetadata($ancestor->localName)) {
+                return $this->targetTexts[$target->id] = '';
+            }
+        }
+
+        // Read only the original text, including self-references and references to later elements.
+        return $this->targetTexts[$target->id] = ElementStrings::plainText($target, $this);
     }
 
     public function isBlock(Element $element): bool
@@ -781,7 +797,7 @@ final class Stylesheet
         if ($content === null) {
             return null;
         }
-        $parts = $content instanceof GeneratedText ? $content->pseudoParts($element) : null;
+        $parts = $content instanceof GeneratedText ? $content->pseudoParts($element, $this) : null;
         $text = $parts === null ? null
             : GeneratedText::expand($parts, $counters, $depth, $rules['quotes'][1] ?? $quotes, $this->quoteDepth);
         if ($text === null) {
@@ -812,7 +828,7 @@ final class Stylesheet
         }
         // If a typed attr() refers to a missing attribute and has no fallback,
         // Galley omits the box and skips its counter changes.
-        $parts = $content->pseudoParts($element);
+        $parts = $content->pseudoParts($element, $this);
         if ($parts === null) {
             return null;
         }
@@ -1120,10 +1136,10 @@ final class Stylesheet
                 $value = $font->lineHeightPx;
             } elseif ($name === 'string-set') {
                 $generated ??= $this->generatedLabels($element);
-                $value = GeneratedText::resolveAssignments($value, $element, $generated);
+                $value = GeneratedText::resolveAssignments($value, $element, $this, $generated);
             } elseif ($value instanceof GeneratedText) {
                 $generated ??= $this->generatedLabels($element);
-                $value = $value->resolve($element, $generated) ?? [TextSource::Text];
+                $value = $value->resolve($element, $this, $generated) ?? [TextSource::Text];
             } elseif ($name === 'overflow-clip-margin') {
                 [$edge, $length] = $value;
                 $value = [$edge, $length?->pixels($font, $this->rootFont, null, $paper) ?? 0];

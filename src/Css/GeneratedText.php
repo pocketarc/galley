@@ -88,6 +88,9 @@ final readonly class GeneratedText
                     $fallbacks[] = count($parts);
                 }
                 $parts[] = [strtolower($token[1]), $token[2] === '' ? '' : false];
+            } elseif (($target = TargetText::read($value, $offset, $strings)) !== null) {
+                $parts[] = $target;
+                continue;
             } elseif (($counter = CounterReference::read($value, $offset, $strings, $styles)) !== null) {
                 if ($pseudo && ($counter->name === 'page' || $counter->name === 'pages')) {
                     throw new InvalidArgumentException('Use the page and pages counters only in page margins, running titles or bookmarks.');
@@ -134,11 +137,11 @@ final readonly class GeneratedText
         }
     }
 
-    public function pseudoParts(Element $element): ?array
+    public function pseudoParts(Element $element, Stylesheet $styles): ?array
     {
         $attributes = [];
 
-        return $this->bind($element, $attributes, false, [], raw: true);
+        return $this->bind($element, $styles, $attributes, false, [], raw: true);
     }
 
     public static function expand(
@@ -160,12 +163,12 @@ final readonly class GeneratedText
         return $text;
     }
 
-    public static function resolveAssignments(array $assignments, Element $element, array $generated = []): array
+    public static function resolveAssignments(array $assignments, Element $element, Stylesheet $styles, array $generated = []): array
     {
         $result = [];
         $attributes = [];
         foreach ($assignments as [$name, $source]) {
-            $parts = $source->bind($element, $attributes, true, $generated);
+            $parts = $source->bind($element, $styles, $attributes, true, $generated);
             if ($parts === null) {
                 return [];
             }
@@ -175,15 +178,15 @@ final readonly class GeneratedText
         return $result;
     }
 
-    public function resolve(Element $element, array $generated = []): ?array
+    public function resolve(Element $element, Stylesheet $styles, array $generated = []): ?array
     {
         $attributes = [];
 
-        return $this->bind($element, $attributes, false, $generated);
+        return $this->bind($element, $styles, $attributes, false, $generated);
     }
 
     private function bind(
-        Element $element, array &$attributes, bool $collapse, array $generated, bool $raw = false,
+        Element $element, Stylesheet $styles, array &$attributes, bool $collapse, array $generated, bool $raw = false,
     ): ?array {
         $parts = [];
         for ($index = 0; $index < count($this->parts); ++$index) {
@@ -207,7 +210,9 @@ final readonly class GeneratedText
                     return null;
                 }
             }
-            if ($part === TextSource::Before || $part === TextSource::After) {
+            if ($part instanceof TargetText) {
+                $part = $part->resolve($element, $styles);
+            } elseif ($part === TextSource::Before || $part === TextSource::After) {
                 $part = $generated[$part->value] ?? '';
             }
             $parts[] = $part;

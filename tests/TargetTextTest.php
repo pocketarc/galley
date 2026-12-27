@@ -1,0 +1,136 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PocketArc\Galley\Tests;
+
+use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\TestWith;
+use PocketArc\Galley\Paper;
+use PocketArc\Galley\Pdf;
+
+final class TargetTextTest extends PaginationTestCase
+{
+    public function testForwardAndBackwardReferencesMatchLiteralText(): void
+    {
+        $input = file_get_contents(__DIR__.'/../proof/fixtures/target-text-print.html');
+        $reference = file_get_contents(__DIR__.'/../proof/fixtures/target-text-ref.html');
+        self::assertIsString($input);
+        self::assertIsString($reference);
+        $pdf = Pdf::html($input);
+        self::assertCount(2, $pdf->papers);
+        self::assertSame(Pdf::html($reference)->output(), $pdf->output());
+        self::assertStringContainsString('/Title <'.bin2hex('Payment terms').'>', $pdf->output());
+    }
+
+    #[TestWith(['target-text("#Terms")'])]
+    #[TestWith(['target-text(url(#Terms))'])]
+    #[TestWith(['target-text(url( "#Terms" ), content)'])]
+    #[TestWith(['TaRgEt-TeXt( UrL( #Terms ) , CoNtEnT )'])]
+    #[TestWith(['target-text( "\23 Terms" )'])]
+    #[TestWith(['target-text(attr(data-id))'])]
+    #[TestWith(['target-text(ATTR( |DATA-id URL ))'])]
+    #[TestWith(['attr(title, attr(data-other, target-text(attr(data-id))))'])]
+    public function testTargetTextUsesTheOriginalVisibleText(string $value): void
+    {
+        $css = '<style>section {text-transform:uppercase} b::before {content:"1. "} i::after {content:"!"}'
+            .'[hidden].show {display:inline}</style>';
+        $body = '<section id="Terms"><p>  Payment <b>ter&shy;ms</b> <span hidden>Notes</span></p>'
+            .'<p><i>Late</i><br><span hidden class=show>fees</span></p></section>';
+        $input = '<style>p[data-id]::after {content:" [" '.$value.' "]"}</style>'
+            .'<p data-id=" #Terms ">See</p>';
+        $reference = '<p>See [Payment terms Late fees]</p>';
+        self::assertSame(Pdf::html($css.$reference.$body)->output(), Pdf::html($css.$input.$body)->output());
+    }
+
+    #[TestWith(['#absent'])]
+    #[TestWith(['#'])]
+    #[TestWith([''])]
+    #[TestWith(['#Terms'])]
+    #[TestWith(['#terms%00notes'])]
+    #[TestWith(['#hidden'])]
+    #[TestWith(['#notes'])]
+    #[TestWith(['#css'])]
+    #[TestWith(['#title'])]
+    #[TestWith(['other.html#terms'])]
+    #[TestWith(['https://example.invalid/#terms'])]
+    public function testMissingAndExternalReferencesProduceNoText(string $href): void
+    {
+        $body = '<title id=title>Notes</title><style id=css>p {color:green}</style>'
+            .'<section hidden id=hidden><p id=notes>Notes</p></section><p id=terms>Terms</p>';
+        $input = '<style>a::after {content:"[" target-text(attr(href url)) target-text(attr(data-id)) "]"}</style>';
+        $link = '<a href="'.$href.'">See';
+        self::assertSame(Pdf::html($body.$link.'[]</a>')->output(), Pdf::html($input.$body.$link.'</a>')->output());
+    }
+
+    public function testReferencesDoNotExpandEachOther(): void
+    {
+        $css = '<style>p::after {content:" / " target-text(attr(data-ref)) " / " target-text(attr(data-ref))}</style>';
+        $body = '<p id=a data-ref="#b">First</p><p id=b data-ref="#a">Second</p><p id=c data-ref="#c">Notes</p>';
+        $this->assertPdfPages('', $css.$body, ['First / Second / SecondSecond / First / FirstNotes / Notes / Notes']);
+    }
+
+    public function testTargetTextWorksInMarkersRunningTitlesAndBookmarks(): void
+    {
+        $css = '<style>@page{margin:40px;@top-center{content:string(Title)}}'
+            .'h1{bookmark-label:attr(title,target-text("#fees"));string-set:Title target-text(url(#fees))}'
+            .'li::marker{content:target-text(attr(data-ref)) ". "}</style>';
+        $reference = '<style>@page{margin:40px;@top-center{content:"Fees"}}'
+            .'h1{bookmark-label:"Fees"} li::marker{content:"Fees. "}</style>';
+        $html = '<h1>Index</h1><ul style="list-style-position:inside"><li data-ref="#fees">Rates</li></ul>'
+            .'<p id=fees>Fees</p>';
+        self::assertSame(Pdf::html($reference.$html)->output(), Pdf::html($css.$html)->output());
+    }
+
+    #[TestWith(['target-text()'])]
+    #[TestWith(['target-text(#terms)'])]
+    #[TestWith(['target-text(url(#a b))'])]
+    #[TestWith(['target-text(attr())'])]
+    #[TestWith(['target-text(attr(href length))'])]
+    #[TestWith(['target-text(attr(href), before)'])]
+    #[TestWith(['target-text("#a", after)'])]
+    #[TestWith(['target-text("#a", first-letter)'])]
+    #[TestWith(['target-text("#a",)'])]
+    #[TestWith(['target-text("#a", content, content)'])]
+    #[TestWith(['target-text(attr(href)'])]
+    public function testInvalidReferencesFailEvenInInactiveRules(string $value): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>@media screen {a::after {content:'.$value.'}}</style>');
+    }
+
+    public function testOnlySelectedReferencesCountTowardTheGeneratedTextLimit(): void
+    {
+        $css = '<style>p::before {content:attr(title, target-text("#a") target-text("#a"))}</style>';
+        $body = '<div id=a>'.str_repeat('XX ', 10923).'</div>';
+        self::assertSame(Pdf::html('<p>Notes</p>'.$body)->output(), Pdf::html($css.'<p title=Notes></p>'.$body)->output());
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Generated text cannot exceed 65,535 bytes');
+        Pdf::html($css.'<p></p>'.$body);
+    }
+
+    #[TestWith(['#a', 'First'])]
+    #[TestWith(['#%61', 'Second'])]
+    #[TestWith(['#%6Eotes', 'Notes'])]
+    #[TestWith(['#a+b', 'Fees'])]
+    #[TestWith(['#A%26B', 'Rates'])]
+    #[TestWith(['#A%20B', 'Guide'])]
+    #[TestWith(['#0', 'Index'])]
+    public function testFragmentsMatchIdsInDocumentOrder(string $href, string $expected): void
+    {
+        $body = '<p id=a>First</p><p id=a>Notes</p><p id="%61">Second</p><p id=notes>Notes</p>'
+            .'<p id="a+b">Fees</p><p id="A&amp;B">Rates</p><p id="A B">Guide</p><p id="0">Index</p>';
+        $style = '<style>div::before {content:target-text("'.$href.'")}</style>';
+        self::assertSame(Pdf::html('<div>'.$expected.'</div>'.$body)->output(), Pdf::html($style.'<div></div>'.$body)->output());
+    }
+
+    public function testTargetTextWrapsAcrossSheets(): void
+    {
+        $paper = new Paper(80, 24, 0);
+        $body = '<p id="fees">Late fees</p>';
+        $html = '<style>a::after {content:target-text(attr(href))}</style><a href="#fees"></a>';
+        $pdf = Pdf::html($html.$body, $paper);
+        self::assertCount(4, $pdf->papers);
+        self::assertSame(Pdf::html('<a href="#fees">Late fees</a>'.$body, $paper)->output(), $pdf->output());
+    }
+}
