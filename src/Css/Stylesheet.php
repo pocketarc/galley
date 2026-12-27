@@ -76,6 +76,7 @@ final class Stylesheet
     private SplObjectStorage $generated;
     private ?SplObjectStorage $discardingSubtrees = null;
     private bool $mayHideElements;
+    private bool $hasInheritedBackground = false;
     private bool $hasElementCounters = false;
     private bool $hasListItems = false;
     private array $blockProperties = [];
@@ -123,6 +124,17 @@ final class Stylesheet
             $this->styles[$element] = $properties;
             $this->hasAutomaticStart = $this->hasAutomaticStart
                 || array_any($properties['counter-reset'][1] ?? [], static fn (array $reset) => $reset[1] === null);
+        }
+        // Resolve `currentColor` after copying it because the child may have a different text color.
+        if ($this->hasInheritedBackground) {
+            foreach ($document->querySelectorAll('*') as $element) {
+                $style = $this->styles[$element] ?? [];
+                if (self::inheritsBackground($style)) {
+                    $parent = $element->parentElement;
+                    self::inheritBackground($style, $parent === null ? [] : $this->elementStyle($parent));
+                    $this->styles[$element] = $style;
+                }
+            }
         }
         $this->generate($pseudo);
         $this->counterStyles = [];
@@ -503,6 +515,7 @@ final class Stylesheet
             }
         }
 
+        self::inheritBackground($style, []);
         $named = false;
         $firstOnly = false;
         $bySide = false;
@@ -548,6 +561,7 @@ final class Stylesheet
             }
             $boxFont = $font->child($rules, $this->rootFont, $prefix);
             $color = Color::resolve($rules[$prefix.'color'][1] ?? null, $pageColor);
+            self::inheritBackground($rules, $rules, $prefix);
             $background = $rules[$prefix.'background-color'][1] ?? null;
             $boxAlignment = $this->pageAlignment($alignment, $rules, $boxFont, $prefix, $horizontal);
             $indent = $boxAlignment->indent;
@@ -1031,6 +1045,10 @@ final class Stylesheet
         if (!$item && !in_array($rules['display'][1] ?? null, self::BLOCK_DISPLAYS, true)) {
             unset($rules['display']);
         }
+        if (self::inheritsBackground($rules)) {
+            self::inheritBackground($rules, $this->elementStyle($element));
+        }
+
         return is_array($text) ? [$text, $rules] : $this->makeSide($text, $rules);
     }
 
@@ -1151,6 +1169,21 @@ final class Stylesheet
     public function allowsBreak(Element $element, bool $inheritedNoWrap): bool
     {
         return !($this->styles[$element]['text-wrap-mode'][1] ?? $inheritedNoWrap);
+    }
+
+    private static function inheritsBackground(array $style): bool
+    {
+        return ($style['background-color'][1] ?? null) === 'inherit'
+            || ($style['background-clip'][1] ?? null) === 'inherit';
+    }
+
+    private static function inheritBackground(array &$style, array $parent, string $prefix = ''): void
+    {
+        foreach (Declarations::BACKGROUND_DEFAULTS as $name => $initial) {
+            if (($style[$prefix.$name][1] ?? null) === 'inherit') {
+                $style[$prefix.$name][1] = $parent[$name][1] ?? $initial;
+            }
+        }
     }
 
     private function elementStyle(Element $element): array
@@ -1769,6 +1802,7 @@ final class Stylesheet
         $properties = $this->styles[$element] ?? [];
         $this->cascade($properties, $declarations, $specificity);
         $this->styles[$element] = $properties;
+        $this->hasInheritedBackground = $this->hasInheritedBackground || self::inheritsBackground($properties);
         $this->hasElementCounters = $this->hasElementCounters || isset($properties['counter-reset'])
             || isset($properties['counter-increment']) || isset($properties['counter-set']);
         $this->needsPageNumbers = $this->needsPageNumbers || ($properties['bookmark-label'][1]->hasCounters ?? false);

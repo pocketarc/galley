@@ -130,6 +130,8 @@ sources:
   - proof/fixtures/currency-ref.html
   - proof/fixtures/helvetica/widths-print.html
   - proof/fixtures/helvetica/widths-ref.html
+  - proof/fixtures/inherited-backgrounds-print.html
+  - proof/fixtures/inherited-backgrounds-ref.html
   - proof/fixtures/inline-backgrounds-print.html
   - proof/fixtures/inline-backgrounds-ref.html
   - proof/fixtures/inline-baselines-print.html
@@ -425,6 +427,9 @@ sources:
   - proof/wpt/css/css-box/parsing/padding-computed.html
   - proof/wpt/css/css-box/parsing/padding-invalid.html
   - proof/wpt/css/css-box/parsing/padding-valid.html
+  - proof/wpt/css/css-color/currentcolor-001.html
+  - proof/wpt/css/css-color/currentcolor-002.html
+  - proof/wpt/css/css-color/contrast-color-currentcolor-inherited.html
   - proof/wpt/css/css-color/contrast-color/contrast-color-001.html
   - proof/wpt/css/css-color/contrast-color/contrast-color-001-ref.html
   - proof/wpt/css/css-color/parsing/color-invalid-contrast-color-function.html
@@ -1181,6 +1186,7 @@ sources:
   - tests/HslColorTest.php
   - tests/InkClippingTest.php
   - tests/OverflowClipMarginTest.php
+  - tests/InheritedBackgroundTest.php
   - tests/InlineBackgroundTest.php
   - tests/InlineBaselineTest.php
   - tests/InlineColorTest.php
@@ -2032,6 +2038,14 @@ Two `@supports` rules supply the colors. The first checks both standard spelling
 
 `PrintColorAdjustmentTest.php` also checks the four declarations from the WPT parsing test for `print-color-adjust` and `color-adjust`.
 
+## Why an inherited background changes color
+
+The page and section in `inherited-backgrounds-print.html` use [`contrast-color(currentColor)`](/reference/html/#contrasting-colors) with black text. Both backgrounds are white. The header and paragraph [inherit the background](/reference/html/#inherited-backgrounds) and set their text to white. Each gets a black band. The inherited clip leaves four pixels clear around the header and eight around the paragraph. The generated word `Paid` switches back to black text on white. The reference specifies each background directly.
+
+In [WPT case 001](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color/currentcolor-001.html), the inner square sets its background to `currentColor`. In [case 002](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color/currentcolor-002.html), it inherits the keyword through a middle box. Both squares must be green. Copying the outer box's red paint would leave the green word `FAIL` visible in the second test.
+
+`InheritedBackgroundTest.php` also reads the style and markup from the [WPT contrast inheritance test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color/contrast-color-currentcolor-inherited.html). It gives the empty inner box a height and adds padding to the outer box so it can check the black and white rectangles in layout. This check runs in PHPUnit.
+
 ## Why the labels switch between black and white
 
 In `contrast-color-print.html`, the first two labels use [`contrast-color()`](/reference/html/#contrasting-colors) on navy and yellow. The reference prints the labels in white and black. The third label sets its background to `contrast-color(currentColor)` before it sets the text to maroon. The background should be white no matter which declaration comes first.
@@ -2664,7 +2678,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 389 comparisons. In 179 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 70 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 392 comparisons. In 181 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 72 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -2856,7 +2870,7 @@ The four hex tests and 16 RGB tests each stack two paragraphs 192 pixels wide an
 
 Proof's default sheet leaves exactly 192 pixels of printable height. The instructions above the square take another 20 pixels. On that sheet, the first half fits below the instructions and the second moves to page two. The reference square moves to page two intact. The images would differ even if Galley got the colors right.
 
-Only the 70 CSS Color pairs start with a 5-by-4-inch sheet (480 by 384 pixels). Proof keeps the 48-pixel margins and Times-Roman font it uses for CSS Page. The taller sheet leaves 288 pixels of printable height, enough for the instructions and the whole square.
+Only the 72 CSS Color pairs start with a 5-by-4-inch sheet (480 by 384 pixels). Proof keeps the 48-pixel margins and Times-Roman font it uses for CSS Page. The taller sheet leaves 288 pixels of printable height, enough for the instructions and the whole square.
 
 In `hex-001`, both halves and the reference use `#008000`. The test can still fail if the earlier red background wins or a gap separates the halves. In `hex-002`, the lower half adds a fully opaque alpha channel (`#008000FF`). In `hex-003` and `hex-004`, the short forms `#070` and `#070F` must match the darker green `#007700`.
 
