@@ -1827,7 +1827,7 @@ A `:has()` inside another `:has()` is invalid. Galley rejects `section:has(:has(
 
 Attribute names ignore ASCII case. Values are case-sensitive by default except for `charset`, `dir`, `hreflang`, `lang`, `media`, `rel`, `target` and `type` among the [supported attributes](/reference/html/#elements-and-attributes). Use `i` to ignore ASCII case or `s` to require an exact case match. For example, `[lang="en-GB" s]` excludes `en-gb`.
 
-In a selector, attribute names and unquoted values follow the [CSS identifier rules](#css-rules). The selector `[data-city=東京]` matches `<p data-city="東京">Gate</p>`. Only `Gate` needs to fit the PDF font. The `i` flag affects ASCII letters only, so `[data-item=café i]` matches `Café` and skips `CAFÉ`.
+In a selector, attribute names and unquoted values follow the [CSS identifier rules](#css-rules). The selectors `[data-city=東京]`, `[data-city="東京"]` and `[data-city="\6771\4eac"]` all match `<p data-city="東京">Gate</p>`. Only `Gate` needs to fit the PDF font. The `i` flag affects ASCII letters only, so `[data-item=café i]` matches `Café` and skips `CAFÉ`.
 
 Quote values such as `"18"` or `"office copy"`. Quoted values follow the [CSS string rules](/reference/html/#css-strings). Galley expands character references in HTML, so `[title="A & B"]` matches `title="A &amp; B"`.
 
@@ -2108,7 +2108,7 @@ Galley reads the list from left to right. It skips unavailable families and uses
 | `Times`, `Times Roman`, `Times-Roman` | `serif` | Times-Roman |
 | `Helvetica` | `sans-serif` | Helvetica |
 
-Names ignore ASCII case. A name can be a quoted string or a sequence of unescaped ASCII identifiers. Galley joins identifiers with one space. To include a comma or preserve repeated spaces, quote the name. Leave generic families unquoted. For example, `"serif", Helvetica` selects Helvetica because no built-in family has the literal name `serif`.
+Names ignore ASCII case. A name can be a quoted [CSS string](#css-strings) or a sequence of unescaped [CSS identifiers](#css-rules). Both `明朝, serif` and `"明朝", serif` select Times-Roman because Galley has no font named `明朝`. Galley joins identifiers with one space. To include a comma or preserve repeated spaces, quote the name. Leave generic families unquoted. For example, `"serif", Helvetica` selects Helvetica because no built-in family has the literal name `serif`.
 
 Every entry must be valid, even after a match. Galley rejects empty entries and lists with no available family. An unquoted CSS-wide keyword cannot appear in a family list. For example, `font-family: inherit` works alone, but `font-family: inherit, serif` fails. Galley rejects `font-family` on `br` and `wbr`.
 
@@ -3424,9 +3424,11 @@ A negative value puts the box behind the body background, page border, document 
 
 ### CSS strings
 
-Use single or double quotes for margin box `content`, [bookmark labels](/reference/html/#bookmark-properties) and [quoted attribute values](/reference/html/#attribute-selectors). Galley accepts printable ASCII, [Latin letters](#latin-letters), [print symbols](#print-symbols), [typographic punctuation](#typographic-punctuation), [currency signs](#currency-signs), tabs, nonbreaking spaces (`\A0`), soft hyphens (`\AD`) and zero-width spaces (`\200B`). You can also escape a line feed, carriage return or form feed as `\A`, `\D` or `\C`.
+Use single or double quotes for CSS strings. [Attribute selectors](#attribute-selectors) and [font family lists](#root-font-family) accept Unicode strings, including characters outside the built-in fonts. For example, `[title="📦"]` can select a paragraph even though `content: "📦"` would fail.
 
-A hexadecimal escape consumes up to six digits and one optional whitespace character. For example, `"A\A0 B"` and `"A\0000A0B"` both put a nonbreaking space between `A` and `B`. Without the space after `\A0`, the `B` would count as another hex digit.
+For generated text, margin box `content` and [bookmark labels](#bookmark-properties), Galley accepts printable ASCII, [Latin letters](#latin-letters), [print symbols](#print-symbols), [typographic punctuation](#typographic-punctuation), [currency signs](#currency-signs), tabs, nonbreaking spaces (`\A0`), soft hyphens (`\AD`) and zero-width spaces (`\200B`). You can also escape a line feed, carriage return or form feed as `\A`, `\D` or `\C`.
+
+A [hexadecimal escape](https://www.w3.org/TR/css-syntax-3/#consume-escaped-code-point) consumes up to six digits and one optional whitespace character. Zero, surrogate code points and values above `U+10FFFF` become the replacement character `U+FFFD`. For example, `"A\A0 B"` and `"A\0000A0B"` both put a nonbreaking space between `A` and `B`. Without the space after `\A0`, the `B` would count as another hex digit.
 
 Inside a `<style>` element, `"&nbsp;"` prints six literal characters. In a `style` attribute, HTML expands the character reference before Galley reads the CSS.
 

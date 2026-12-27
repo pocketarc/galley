@@ -127,7 +127,6 @@ final class Supports
     private static function feature(string $function, string $input, array $strings): bool
     {
         try {
-            Tokenizer::checkStrings($input);
             if ($function === 'at-rule') {
                 return Stylesheet::supportsAtRule($input);
             }

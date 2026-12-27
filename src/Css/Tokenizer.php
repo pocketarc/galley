@@ -21,7 +21,6 @@ final class Tokenizer
     // patterns.
     public const string IDENTIFIER_TOKEN = '/(*UTF)('.self::IDENTIFIER.')\s*+/A';
 
-    private const string UNSUPPORTED_STRING = "\x1f!\x1f";
     private const string STRING_ERROR = 'The CSS string contains a character outside Galley\'s supported text range.';
 
     public static function components(string $value, int $limit, bool $paint = false): ?array
@@ -97,34 +96,32 @@ final class Tokenizer
         return $offset;
     }
 
-    public static function checkStrings(string $source): void
+    public static function checkStrings(string $source, array $strings): void
     {
-        if (str_contains($source, self::UNSUPPORTED_STRING)) {
-            throw new InvalidArgumentException(self::STRING_ERROR);
+        if (!str_contains($source, "\x1f")) {
+            return;
+        }
+        preg_match_all('/\x1f(\d++)\x1f/', $source, $matches);
+        foreach ($matches[1] as $index) {
+            if (!isset($strings[$index]) || preg_match(WinAnsi::UNSUPPORTED_TEXT, $strings[$index]) !== 0) {
+                throw new InvalidArgumentException(self::STRING_ERROR);
+            }
         }
     }
 
-    public static function prepare(string $css, ?array &$strings = null, bool $deferUnsupported = false): string
+    public static function prepare(string $css, ?array &$strings = null): string
     {
         // Rule, selector and declaration delimiters are literal inside CSS strings.
         $pattern = <<<'REGEX'
             ~(?:/\*.*?\*/)+|"(?:[^"\\]++|\\.)*+"|'(?:[^'\\]++|\\.)*+'|["'\x0b\x1f]~s
             REGEX;
-        $clean = preg_replace_callback($pattern, static function (array $match) use ($css, &$strings, $deferUnsupported): string {
+        $clean = preg_replace_callback($pattern, static function (array $match) use ($css, &$strings): string {
             [$comment, $start] = $match[0];
             if ($comment[0] !== '/') {
                 if ($strings === null || strlen($comment) === 1) {
                     throw new InvalidArgumentException('The CSS string is invalid.');
                 }
-                $value = self::stringValue(substr($comment, 1, -1));
-                if ($value === null) {
-                    // A feature query can guard CSS strings outside a font's character range.
-                    if ($deferUnsupported) {
-                        return self::UNSUPPORTED_STRING;
-                    }
-                    throw new InvalidArgumentException(self::STRING_ERROR);
-                }
-                $strings[] = $value;
+                $strings[] = self::stringValue(substr($comment, 1, -1));
 
                 return "\x1f".array_key_last($strings)."\x1f";
             }
@@ -160,9 +157,9 @@ final class Tokenizer
         return trim(str_replace("\f", " ", $clean));
     }
 
-    private static function stringValue(string $raw): ?string
+    private static function stringValue(string $raw): string
     {
-        $value = preg_replace_callback('~\\\\(?:([0-9a-f]{1,6})(?:\r\n|[ \t\r\n\f])?|\r\n|[\r\n\f]|(.))|[\r\n\f]~is',
+        $value = preg_replace_callback('~\\\\(?:([0-9a-f]{1,6})(?:\r\n|[ \t\r\n\f])?|\r\n|[\r\n\f]|(.))|[\r\n\f]~isu',
             static function (array $escape): string {
                 if ($escape[0][0] !== '\\') {
                     throw new InvalidArgumentException('The CSS string is invalid.');
@@ -174,15 +171,21 @@ final class Tokenizer
                     return '';
                 }
                 $code = hexdec($escape[1]);
-                if ($code <= 127) {
-                    return chr($code);
-                }
-                if ($code < 0xa0 || $code > 0x2122) {
+                if ($code === 0 || $code > 0x10ffff || ($code >= 0xd800 && $code <= 0xdfff)) {
                     return "\u{fffd}";
                 }
+                if ($code < 0x80) {
+                    return chr($code);
+                }
+                // CSS escapes identify Unicode code points directly. HTML decoding can reject control
+                // characters or map character references to different characters.
+                if ($code < 0xa0) {
+                    return "\xc2".chr($code);
+                }
 
-                return html_entity_decode('&#'.$code.';', ENT_HTML5, 'UTF-8');
+                return html_entity_decode('&#'.$code.';', ENT_HTML401, 'UTF-8');
             }, $raw);
-        return $value !== null && preg_match(WinAnsi::UNSUPPORTED_TEXT, $value) === 0 ? $value : null;
+
+        return $value ?? throw new InvalidArgumentException('The CSS string is invalid.');
     }
 }

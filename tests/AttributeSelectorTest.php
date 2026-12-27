@@ -109,6 +109,12 @@ final class AttributeSelectorTest extends TestCase
     }
 
     #[TestWith(['[data-city=東京]'])]
+    #[TestWith(['[data-city="東京"]'])]
+    #[TestWith(["[data-city='東京']"])]
+    #[TestWith(['[data-city="\6771\4eac"]'])]
+    #[TestWith(['[data-city="\006771\004EAC"]'])]
+    #[TestWith(['[data-city$="京"]'])]
+    #[TestWith(['[data-city^="東"]'])]
     #[TestWith(['[data-city=/**/東京/**/s]'])]
     #[TestWith(['[data-item=café i]'])]
     #[TestWith(['[data-地域], [data-city=東京]'])]
@@ -118,6 +124,34 @@ final class AttributeSelectorTest extends TestCase
         $html = '<style>@supports selector(:is('.$selector.')) {'.$selector.' {color:navy}}</style>'
             .'<p data-city=東京 data-item=Café>X</p><p data-city=京都 data-item=CAFÉ>Y</p>';
         self::assertSame(Pdf::html('<p style="color:navy">X</p><p>Y</p>')->output(), Pdf::html($html)->output());
+    }
+
+    #[TestWith(['\0', "\u{fffd}"])]
+    #[TestWith(['\d800', "\u{fffd}"])]
+    #[TestWith(['\dfff', "\u{fffd}"])]
+    #[TestWith(['\110000', "\u{fffd}"])]
+    #[TestWith(['\ffffff', "\u{fffd}"])]
+    #[TestWith(['\80', "\u{80}"])]
+    #[TestWith(['\9f', "\u{9f}"])]
+    #[TestWith(['\ffff', "\u{ffff}"])]
+    #[TestWith(['\10ffff', "\u{10ffff}"])]
+    #[TestWith(['\1f4e6 A', '📦A'])]
+    #[TestWith(['\01F4E6B', '📦B'])]
+    #[TestWith(['\📦', '📦'])]
+    #[TestWith(['\6771  X', '東 X'])]
+    #[TestWith(["東\\\r\n京", '東京'])]
+    #[TestWith(["\\6771\r\n京", '東京'])]
+    public function testQuotedAttributesMatchUnicodeEscapes(string $escape, string $value): void
+    {
+        $document = HTMLDocument::createFromString('<!doctype html><p id=a></p><p id=b title="unrelated"></p>');
+        $document->getElementById('a')->setAttribute('title', $value);
+        self::assertSame(['a'], self::ids($document, 'p[title="'.$escape.'"]'));
+    }
+
+    public function testInvalidUtf8InSelectorsFails(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Selector::parse("[title=\"\xff\"]");
     }
 
     public function testHtmlStillRequiresAsciiAttributeNames(): void

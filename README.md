@@ -30,6 +30,8 @@ List the families in order of preference. Include at least one supported family.
 | `serif` | Times-Roman |
 | `sans-serif` | Helvetica |
 
+For `font-family: "明朝", serif`, Galley skips the unavailable `明朝` family and uses Times-Roman.
+
 Each block inherits its parent's font unless you set `font-family` on the block. By default, Galley uses the root element's font for page numbers. For layout, the root element's `font-family` takes precedence over the font you pass to `Pdf::html()`. Galley still uses the font you pass to `Pdf::html()` to evaluate media queries and calculate the root element's `font-size`.
 
 Use `h1 { font-weight: bold }` to print level 1 headings in bold. Courier, Times-Roman and Helvetica each have regular and bold faces. Galley calculates line breaks using the glyph widths of the selected face. Nested blocks inherit the font weight unless you set a different weight. Use `font-weight: normal` to return to the regular face.
@@ -305,7 +307,7 @@ Use `section:has(> p.refund) { break-before: page }` to start a section on a new
 
 Use `p[data-status="paid"] { color: green }` to print paid orders in green. To match `Paid` and `PAID` too, add `i` after the value, as in `p[data-status="paid" i]`.
 
-Use `[data-city=東京]` to select an element with `data-city="東京"`. The attribute value is metadata. The PDF font needs glyphs only for text that you print. The `i` flag ignores ASCII case. `[data-item=café i]` matches `Café` and skips `CAFÉ`.
+Both `[data-city=東京]` and `[data-city="東京"]` match an element whose `data-city` value is `東京`. Galley checks that the selected font covers printed text. The `i` flag makes ASCII letters case-insensitive. `[data-item=café i]` matches `Café` and skips `CAFÉ` because `É` is not ASCII.
 
 Use `p:lang(fr) { color: navy }` to style French paragraphs. This includes paragraphs that inherit their language from a section with `lang="fr-CA"`. With `p[lang|=fr]`, Galley checks only the paragraph's own `lang` attribute. Use `:lang(fr, nl)` to match French or Dutch and `:lang("")` to match text whose language is unknown.
 
