@@ -239,7 +239,11 @@ final class Stylesheet
         $color = $color === 'auto' ? ($style === 'auto' ? Color::ACCENT : $current) : Color::resolve($color, $current);
         $offset = $rules[$prefix.'outline-offset'][1] ?? null;
         // The inset follows the final outline width, including changes from a later shorthand or a more specific declaration.
-        $distance = $offset === 'inset' ? -$width : ($offset?->pixels($font, $this->rootFont, null, $viewport) ?? 0);
+        $distance = match ($offset) {
+            'inset' => -$width,
+            null => 0,
+            default => $this->linePixels($font, $offset, $viewport),
+        };
 
         return $color === Color::TRANSPARENT ? null : [$color, $width, $distance, $style];
     }
@@ -687,7 +691,20 @@ final class Stylesheet
 
     private function lineWidth(ComputedFont $font, Length|LengthCalculation|null $width, ?Paper $viewport = null): int
     {
-        return max(0, $this->pixels($font, $width, viewport: $viewport) ?? Declarations::MEDIUM_LINE_WIDTH_PX);
+        return $width === null ? Declarations::MEDIUM_LINE_WIDTH_PX : max(0, $this->linePixels($font, $width, $viewport));
+    }
+
+    private function linePixels(ComputedFont $font, Length|LengthCalculation $length, ?Paper $viewport): int
+    {
+        if ($length instanceof Length) {
+            return $font->pixels($length, $this->rootFont, viewport: $viewport);
+        }
+
+        $value = $length->fractions($font->sizePx, $font->face, $font->lineHeightPx, $this->rootFont, $viewport)
+            ->evaluate(null, 1);
+
+        // Evaluate the full expression before snapping because fractional terms can combine or cancel.
+        return $value->numerator === 0 ? 0 : $value->sign * max(1, intdiv($value->numerator, $value->denominator));
     }
 
     private static function reservesBorderWidth(?string $style): bool
@@ -1413,7 +1430,9 @@ final class Stylesheet
         $percentage = $element !== null && $length->hasPercentage;
         $viewport = $percentage || $length->usesViewport() ? $this->paperFor($pageName, 0) : null;
         $basis = $percentage ? $this->containingWidth($element, $viewport) : null;
-        if ($length->pixels($font, $this->rootFont, $basis, $viewport) > 0) {
+        $pixels = $element === null ? $this->lineWidth($font, $length, $viewport)
+            : $length->pixels($font, $this->rootFont, $basis, $viewport);
+        if ($pixels > 0) {
             return true;
         }
         $this->needsViewportCheck = $this->needsViewportCheck || $viewport !== null;

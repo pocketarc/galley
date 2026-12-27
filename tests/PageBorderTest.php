@@ -335,7 +335,7 @@ final class PageBorderTest extends TestCase
     #[TestWith(['size:100px; margin:10px; padding:10px; border:30px solid'])]
     #[TestWith(['size:100px; margin:10px; padding:10px; border:21px solid'])]
     #[TestWith(['width:19180px; margin:10px; border:solid thin'])]
-    #[TestWith(['border:solid; border-top-width:.1em'])]
+    #[TestWith(['border:solid; border-top-width:1200.1em'])]
     public function testBordersMustLeaveEnoughSpaceForTextAndFitOnTheSheet(string $css): void
     {
         $this->expectException(InvalidArgumentException::class);

@@ -328,12 +328,11 @@ final class BorderWidthTest extends TestCase
         Flow::read($html, new Paper(120, 80, 0));
     }
 
-    public function testOnlyAnActiveBorderNeedsAWholePixelWidth(): void
+    public function testOnlyAnActiveBorderUsesTheCalculatedWidth(): void
     {
         $rule = 'border:solid calc(.1em + 1px)';
         self::assertEquals(self::pages('<p>A</p>'), self::pages('<p style="'.$rule.';border-style:none">A</p>'));
-        $this->expectException(InvalidArgumentException::class);
-        self::pages('<p style="'.$rule.'">A</p>');
+        self::assertEquals(self::pages('<p style="border:solid 2px">A</p>'), self::pages('<p style="'.$rule.'">A</p>'));
     }
 
     public function testTheFirstSheetSetsTheViewportForBothFragments(): void
@@ -367,7 +366,7 @@ final class BorderWidthTest extends TestCase
     #[TestWith(['p {border-width:1px -2px}'])]
     #[TestWith(['p {border-width:0%}'])]
     #[TestWith(['p {border-left-width: thin thick}'])]
-    #[TestWith(['p {border-bottom-width: 0.5px}'])]
+    #[TestWith(['p {border-bottom-width: -0.5px}'])]
     #[TestWith(['p {border-top-width: auto}'])]
     #[TestWith(['p {border: thin thick solid}'])]
     #[TestWith(['p {border: 2px 1px}'])]

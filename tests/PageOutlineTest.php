@@ -123,16 +123,8 @@ final class PageOutlineTest extends TestCase
         self::assertCount($count, $cases[1]);
         foreach ($cases[1] as $value) {
             $source = '<style>@page {font-size:40px;outline:solid;'.$name.':'.$value.'}</style>A';
-            if ($value === '2.5px') {
-                try {
-                    Pdf::html($source);
-                    self::fail($value);
-                } catch (InvalidArgumentException $error) {
-                    self::assertStringContainsString('whole number of pixels', $error->getMessage());
-                }
-                continue;
-            }
             $expected = match ($value) {
+                '2.5px' => 2,
                 'thin' => 1,
                 'medium' => 3,
                 'thick' => 5,
@@ -365,7 +357,7 @@ final class PageOutlineTest extends TestCase
     #[TestWith(['@page {outline-width:-1px}'])]
     #[TestWith(['@page {outline-width:1vh}'])]
     #[TestWith(['@page {outline-width:1px 2px}'])]
-    #[TestWith(['@page {outline-offset:-.5px}'])]
+    #[TestWith(['@page {outline-offset:-19200.5px}'])]
     #[TestWith(['@page {outline-offset:--2px}'])]
     #[TestWith(['@page {outline-offset:1vw}'])]
     #[TestWith(['@page {outline-offset:- 2px}'])]

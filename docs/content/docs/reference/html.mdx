@@ -1959,7 +1959,7 @@ The list can contain [combinators](/reference/html/#combinators) and other filte
 
 ## Lengths
 
-A length consists of a number followed immediately by a unit. Only zero can omit the unit. For example, `0`, `.0` and `0e2` all give zero pixels. Layout requires whole CSS pixels for the final length. [Calculations](#calculations-for-text) can use fractions of a pixel along the way. [Media queries](#paper-features) can compare sheet dimensions with fractions of a pixel. The usual range is 0 through 19,200 (`200in`). [Margins on page margin boxes](/reference/html/#spacing-between-margin-boxes), [`outline-offset`](/reference/html/#page-outlines), [`vertical-align`](/reference/html/#inline-vertical-alignment), [`text-indent`](/reference/html/#text-indentation) and [media query](/reference/html/#media-queries) lengths accept a leading `+` or `-` and can go as low as `-19200px`. [Letter and word spacing](/reference/html/#letter-and-word-spacing) also accept signs. The lower limits depend on the font.
+A length consists of a number followed immediately by a unit. Only zero can omit the unit. For example, `0`, `.0` and `0e2` all give zero pixels. Most layout lengths must resolve to whole CSS pixels. Galley [snaps border widths, outline widths and outline offsets](#block-borders) to its pixel grid. [Calculations](#calculations-for-text) can use fractions of a pixel along the way. [Media queries](#paper-features) can compare sheet dimensions with fractions of a pixel. The usual range is 0 through 19,200 (`200in`). [Margins on page margin boxes](/reference/html/#spacing-between-margin-boxes), [`outline-offset`](/reference/html/#page-outlines), [`vertical-align`](/reference/html/#inline-vertical-alignment), [`text-indent`](/reference/html/#text-indentation) and [media query](/reference/html/#media-queries) lengths accept a leading `+` or `-` and can go as low as `-19200px`. [Letter and word spacing](/reference/html/#letter-and-word-spacing) also accept signs. The lower limits depend on the font.
 
 A [CSS number](https://www.w3.org/TR/css-values-4/#numbers) can include a decimal point and a base-ten exponent. Write `e` or `E` followed by an optional sign and at least one digit. For example, `9.6e1px` gives 96 pixels, `15e-1em` gives `1.5em` and `5E+1%` gives `50%`. The `e` in `1em` or `1ex` starts the unit. Keep the number, exponent and unit together without spaces or comments.
 
@@ -2910,7 +2910,7 @@ The default `outline-color: auto` uses Galley’s [accent color](#system-colors)
 | `outline: auto navy` | Three-pixel navy line |
 | `outline: auto 2px solid` | Two-pixel line in the text color |
 
-For a 20-pixel font, `outline: calc(.1em + 1px) solid maroon` sets a three-pixel line. A negative result for `outline-width` becomes zero. A negative length written directly, such as `outline-width: -1px`, is invalid. For `outline-offset`, a negative result moves the outline inward.
+For a 20-pixel font, `outline: calc(.1em + 1px) solid maroon` sets a three-pixel line. A negative result for `outline-width` becomes zero. A negative length written directly, such as `outline-width: -1px`, is invalid. For `outline-offset`, a negative result moves the outline inward. Galley [snaps the offset](https://github.com/w3c/csswg-drafts/issues/12906) using the same rule as the width and keeps the sign. For example, `-0.5px` becomes `-1px` and `-2.9px` becomes `-2px`.
 
 ```css
 @page { margin: 24px; outline: 2px solid navy; outline-offset: 6px }
@@ -3873,7 +3873,9 @@ Every section has a navy line at the top and bottom. A section with the `note` c
 
 Use `initial` or `unset` as the entire value of any supported border property. Both keywords restore the CSS defaults for the components that property sets. The width defaults to `medium` (3 pixels), the style to `none` and the color to `currentColor`. For example, `border-left-color: unset` leaves the width and style alone. `border-inline: initial` resets all three components on the left and right in horizontal left-to-right text.
 
-`double` draws two parallel lines. Galley divides the specified width equally between the two lines and the gap. A 6-pixel double border has two 2-pixel lines with 2 pixels between them. The full width must resolve to a whole number of pixels. Each line can be narrower than a pixel.
+Galley [snaps line widths](https://drafts.csswg.org/css-values-4/#snap-a-length-as-a-line-width) to a grid of 96 CSS pixels per inch on blocks, pages and margin boxes. Zero stays zero. A positive width below one pixel becomes one pixel. For larger widths, Galley drops the fractional part. For example, `border: 2.9px solid` reserves two pixels on each side. Galley evaluates the entire expression first, so `calc(.5px + .5px)` gives one pixel and `calc(.5px - .5px)` gives zero. The same rule applies to [outline widths and offsets](#page-outlines).
+
+`double` draws two parallel lines. Galley divides the snapped width equally between the two lines and the gap. A 6-pixel double border has two 2-pixel lines with 2 pixels between them. Each line can be narrower than a pixel.
 
 `dashed` draws square-ended dashes with gaps of the same length. For example, `border-left: 4px dashed navy` on an 84-pixel side gives four 12-pixel dashes with three 12-pixel gaps. `dotted` draws round dots as wide as the border. A side shorter than one dot gets a single dot that fits.
 
@@ -3927,7 +3929,7 @@ The shorthands `border-inline` and `border-block` take one combination of width,
 
 Use [`round()`](https://www.w3.org/TR/css-values-4/#round-func) to choose a multiple of a step. The value and step can both be numbers or both be lengths. You can mix percentages and lengths where the property accepts percentages. A step of zero is invalid.
 
-The arguments of `round()`, `mod()` and `rem()` can include fractions of a pixel. Galley keeps those fractions through nested calculations. For layout, the result of the full calculation must be a whole number of pixels. For example, in a 75-pixel column, `round(10%, 1px)` rounds 7.5 pixels to 8. In the same column, `mod(10%, 1px)` gives half a pixel, so Galley rejects it. You can use `round(mod(10%, 1px), 1px)` to round that remainder to 1 pixel or `calc(mod(10%, 1px) * 2)` to double it.
+The arguments of `round()`, `mod()` and `rem()` can include fractions of a pixel. Galley keeps those fractions through nested calculations. For properties such as `width` and `padding`, the result must be a whole number of pixels. For example, in a 75-pixel column, `round(10%, 1px)` rounds 7.5 pixels to 8. In the same column, `mod(10%, 1px)` gives half a pixel, so Galley rejects it. You can use `round(mod(10%, 1px), 1px)` to round that remainder to 1 pixel or `calc(mod(10%, 1px) * 2)` to double it.
 
 | Strategy | Rule | Result |
 | --- | --- | --- |
@@ -4199,7 +4201,7 @@ Galley compares numbers as exact fractions before applying the winning value to 
 | `*` | Multiply a length or percentage by a number in either order. | `calc(.5*2ch)` gives 12 pixels. |
 | `/` | Divide by a nonzero number, or divide two compatible dimensions to get a number. | `calc(1ch / 3)` gives 4 pixels. |
 
-A property that takes a length or percentage still needs a length or percentage as its final value. Galley keeps fractional pixels through addition, subtraction, multiplication, division and comparisons. The final layout length must resolve to whole pixels. Each length must stay between −19,200 and 19,200 pixels. Both `calc(.5px * 2)` and `calc(1px / 2 + 1px / 2)` give one pixel. A final value of `calc(1px / 2)` leaves half a pixel and Galley rejects it.
+A property that takes a length or percentage still needs a length or percentage as its final value. Galley keeps fractional pixels through addition, subtraction, multiplication, division and comparisons. Most final layout lengths must resolve to whole pixels. Galley [snaps border widths, outline widths and outline offsets](#block-borders) after the calculation. Each length must stay between −19,200 and 19,200 pixels. Both `calc(.5px * 2)` and `calc(1px / 2 + 1px / 2)` give one pixel. Galley rejects `width: calc(1px / 2)` because the result is half a pixel. For `border-width: calc(1px / 2)`, the result snaps to one pixel.
 
 Galley stores factors as integer fractions. On 64-bit PHP, factors can have up to 18 decimal places after Galley applies the exponent and removes trailing fractional zeros. For example, `calc(1e-18 * 1e18px)` gives one pixel. A factor of `1e-19` exceeds this precision limit. The digits of each factor and the numerator and denominator after each step must fit in a PHP integer. You can use [comparison functions](#size-comparisons) as operands and group terms with parentheses inside a function.
 
