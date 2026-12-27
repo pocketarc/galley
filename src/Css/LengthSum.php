@@ -44,37 +44,89 @@ final readonly class LengthSum extends LengthCalculation
 
     public function constantSign(): ?LengthScale
     {
-        // For a linear sum of em and absolute lengths, the sign is constant when both ends of the supported
-        // font size range have matching signs. The sign can change between the endpoints if a comparison or
-        // rounding step occurs.
-        $small = $this->atFontSize(1);
-        $large = $this->atFontSize(Length::MAX_PIXELS);
-        if ($small === null || $large === null) {
+        $signs = $this->fontSigns();
+        if ($signs === null || count($signs) !== 1) {
             return null;
         }
-        $zero = new LengthScale(0);
-        $sign = $small->compare($zero);
 
-        return $sign === $large->compare($zero) ? new LengthScale(abs($sign), 1, $sign < 0 ? -1 : 1) : null;
+        return new LengthScale(abs($signs[1]), 1, $signs[1] < 0 ? -1 : 1);
     }
 
-    private function atFontSize(int $size): ?LengthScale
+    public function fontSigns(): ?array
     {
-        $sum = new LengthScale(0);
-        foreach ($this->terms as [$sign, $term]) {
-            $value = match (true) {
-                $term instanceof self => $term->atFontSize($size),
-                $term instanceof Length && in_array($term->calculationUnit(), ['px', 'em'], true)
-                    => $term->fraction($size, Font::Courier, 1, null, null),
-                default => null,
-            };
-            if ($value === null || ($sum = $sum->plus($value, $sign)) === null) {
+        $terms = $this->linearTerms();
+        if ($terms === null) {
+            return null;
+        }
+        [$relative, $absolute] = $terms;
+        $threshold = $absolute->multiply(1, 1, true);
+        if ($threshold === null) {
+            return null;
+        }
+        $first = $relative->compare($threshold);
+        $last = $relative->multiply(Length::MAX_PIXELS, 1)?->compare($threshold);
+        if ($last === null) {
+            return null;
+        }
+        if ($first === $last) {
+            return [1 => $first];
+        }
+
+        // A linear sum can cross zero at most once. An exact zero at a whole-pixel font size is a distinct
+        // result.
+        $low = 1;
+        $high = Length::MAX_PIXELS;
+        $next = $last;
+        while ($high - $low > 1) {
+            $middle = intdiv($low + $high, 2);
+            $sign = $relative->multiply($middle, 1)?->compare($threshold);
+            if ($sign === null) {
                 return null;
+            }
+            if ($sign === $first) {
+                $low = $middle;
+            } else {
+                $high = $middle;
+                $next = $sign;
             }
         }
 
-        return $this->scale === null ? $sum
-            : $sum->multiply($this->scale->numerator, $this->scale->denominator, $this->scale->sign < 0);
+        return $next === $last ? [1 => $first, $high => $last] : [1 => $first, $high => 0, $high + 1 => $last];
+    }
+
+    private function linearTerms(): ?array
+    {
+        $zero = new LengthScale(0);
+        $sum = [$zero, $zero];
+        foreach ($this->terms as [$sign, $term]) {
+            if ($term instanceof self) {
+                $parts = $term->linearTerms();
+                if ($parts === null) {
+                    return null;
+                }
+            } elseif ($term instanceof Length && in_array($term->calculationUnit(), ['px', 'em'], true)) {
+                $value = $term->fraction(1, Font::Courier, 1, null, null);
+                $parts = $term->calculationUnit() === 'em' ? [$value, $zero] : [$zero, $value];
+            } else {
+                return null;
+            }
+            foreach ($parts as $index => $part) {
+                $sum[$index] = $sum[$index]->plus($part, $sign);
+                if ($sum[$index] === null) {
+                    return null;
+                }
+            }
+        }
+        if ($this->scale !== null) {
+            foreach ($sum as $index => $value) {
+                $sum[$index] = $value->multiply($this->scale->numerator, $this->scale->denominator, $this->scale->sign < 0);
+                if ($sum[$index] === null) {
+                    return null;
+                }
+            }
+        }
+
+        return $sum;
     }
 
     public function containsPercentage(): bool

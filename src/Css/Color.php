@@ -153,9 +153,15 @@ final class Color
         return $color === self::TRANSPARENT ? null : $color;
     }
 
-    public static function paintToken(string $value): ?string
+    public static function paintToken(string $value, bool $partial = true): string|FontRelativeColor|null
     {
-        return self::parsePaint(self::normalizeComments($value), partial: true);
+        $value = self::normalizeComments(strtolower($value));
+        $color = $partial ? self::parsePaint($value, partial: true) : self::parse($value);
+        if ($color === null && str_contains($value, 'sign(') && str_contains($value, 'em')) {
+            return FontRelativeColor::parse($value, $partial);
+        }
+
+        return $color;
     }
 
     public static function normalizeComments(string $value): string

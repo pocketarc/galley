@@ -23,13 +23,13 @@ final class CalculatedRgbTest extends TestCase
         $checked = 0;
         foreach ($rows[1] as $row) {
             [$value, $expected] = json_decode('['.$row.']', true, flags: JSON_THROW_ON_ERROR);
-            if (str_contains($value, 'var(') || str_contains($value, 'sign(1em - 10px)')) {
+            if (str_contains($value, 'var(')) {
                 continue;
             }
             self::assertSame($pdf($expected), $pdf($value), $value);
             ++$checked;
         }
-        self::assertSame(76, $checked);
+        self::assertSame(94, $checked);
     }
 
     #[TestWith(['rgb(calc(255 / 2) 0 0)', '800000'])]
