@@ -25,7 +25,7 @@ final class CalculationParser
 
     private function group(int $depth): LengthCalculation|LengthScale|null
     {
-        if ($depth > self::MAX_DEPTH || !preg_match('/\G(min|max|clamp|calc|abs|sign)?\(/', $this->value, $match, 0, $this->offset)) {
+        if ($depth > self::MAX_DEPTH || !preg_match('/\G(min|max|clamp|calc|abs|sign|round|mod|rem)?\(/', $this->value, $match, 0, $this->offset)) {
             return null;
         }
         if ($depth === 1 && !isset($match[1])) {
@@ -49,6 +49,15 @@ final class CalculationParser
                     ? new LengthScale($argument->numerator === 0 ? 0 : 1, 1, $argument->sign) : null,
                 default => $argument,
             };
+        }
+
+        if ($operator === 'round') {
+            $this->skipSpaces();
+            $strategy = 'nearest';
+            if (preg_match('/\G(nearest|up|down|to-zero)\s*,/', $this->value, $match, 0, $this->offset)) {
+                $strategy = $match[1];
+                $this->offset += strlen($match[0]);
+            }
         }
 
         $arguments = [];
@@ -80,6 +89,21 @@ final class CalculationParser
                 $operator = $arguments[0] === 'none' ? 'min' : 'max';
                 $arguments = array_values(array_filter($arguments, static fn ($arg) => $arg !== 'none'));
             }
+        }
+
+        if (in_array($operator, ['round', 'mod', 'rem'], true)) {
+            if ($operator === 'round' && count($arguments) === 1 && $arguments[0] instanceof LengthScale) {
+                $arguments[] = new LengthScale();
+            }
+            if (count($arguments) !== 2) {
+                return null;
+            }
+            [$value, $step] = $arguments;
+            if ($value instanceof LengthScale) {
+                return $step instanceof LengthScale ? $value->stepped($strategy ?? $operator, $step) : null;
+            }
+
+            return $step instanceof LengthCalculation ? new LengthComparison($strategy ?? $operator, $arguments) : null;
         }
 
         if (count($arguments) === 1) {

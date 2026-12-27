@@ -23,6 +23,6 @@ final readonly class ComputedComparison implements ComputedLength
         return $this->comparison->choose(array_map(
             static fn (ComputedLength $arg) => $arg->pixels($basis, $denominator),
             $this->arguments,
-        ));
+        ), $basis === null);
     }
 }

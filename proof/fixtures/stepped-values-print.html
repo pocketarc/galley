@@ -1,0 +1,16 @@
+<!doctype html>
+<link rel="match" href="stepped-values-ref.html">
+<style>
+  html { font:20px/round(1.45, .25) Courier }
+  @page { size: 210px 100px; margin: 20px }
+  @page :first { size: 170px 100px }
+  p {
+    width: round(down, 100%, 1ch);
+    background: yellow;
+    text-indent: mod(-18px, 5px);
+    word-spacing: rem(-18px, 5px);
+  }
+  p + p { break-before: page }
+</style>
+<p>Box 123456 ABC</p>
+<p>Box 123456 ABC</p>

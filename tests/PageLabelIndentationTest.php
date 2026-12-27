@@ -129,6 +129,20 @@ final class PageLabelIndentationTest extends TestCase
         self::assertEquals($line->baselinePx + 4, $mark->topPx);
     }
 
+    #[TestWith(['BB', 70, 3])]
+    #[TestWith(['BBB', 65, 4])]
+    public function testTheLabelWidthDeterminesTheStep(string $text, int $left, int $divisor): void
+    {
+        [$a, $b] = $this->lines('@top-left {content:"A"; text-indent:round(14px, 30%)}'
+            .'@top-right {content:"'.$text.'"; text-align:left}');
+        self::assertEquals($left, $a->leftPx);
+        self::assertEqualsWithDelta(50 + 200 / $divisor, $b->leftPx, 1e-10);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The step in a CSS calculation must be nonzero.');
+        $this->label('', 'text-indent:round(10px, 25% - 25px)');
+    }
+
     public function testAbsoluteValuesUseTheFinalLabelWidth(): void
     {
         [$a, $b] = $this->lines('@top-left {content:"A"; text-indent:abs(30% - 6px)}'

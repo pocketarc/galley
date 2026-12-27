@@ -218,6 +218,7 @@ sources:
   - tests/RootSizingTest.php
   - tests/SizeComparisonTest.php
   - tests/AbsoluteValueTest.php
+  - tests/SteppedValueTest.php
   - tests/DescriptionListTest.php
   - tests/OrderedListTest.php
   - tests/BulletedListTest.php
@@ -3228,6 +3229,23 @@ p {
 Logical and physical properties for the same edge share a [cascade](/reference/html/#css-rules). The last declaration changes the left border to 6 pixels. The right border stays at 1 pixel.
 
 The shorthands `border-inline` and `border-block` take one combination of width, style and color and apply it to both ends of the axis. For example, `border-block: 2px solid navy` draws a navy line above and below the block. A later `border-block-start: none` removes the top line. The other single-edge shorthands are `border-block-end`, `border-inline-start` and `border-inline-end`.
+
+### Rounding and remainders
+
+Use [`round()`](https://www.w3.org/TR/css-values-4/#round-func) to choose a multiple of a step. The value and step can both be numbers or both be lengths. You can mix percentages and lengths where the property accepts percentages. Each length must resolve to whole pixels. A step of zero is invalid.
+
+| Strategy | Rule | Result |
+| --- | --- | --- |
+| `nearest` (default) | Choose the closer multiple. If both are equally close, choose the greater one. | `round(-15px, 10px)` gives −10 pixels. |
+| `up` | Choose the least multiple at or above the value. | `round(up, 17px, 10px)` gives 20 pixels. |
+| `down` | Choose the greatest multiple at or below the value. | `round(down, 17px, 10px)` gives 10 pixels. |
+| `to-zero` | Choose the multiple between the value and zero that is closest to the value. | `round(to-zero, -17px, 10px)` gives −10 pixels. |
+
+For `width: round(down, 100%, 1ch)`, Galley uses the containing block's width and the width of a zero in the element's font. In 20-pixel Courier, the step is 12 pixels. A 130-pixel column fits ten characters and gives the block a width of 120 pixels.
+
+Only a unitless number can omit the step. For example, `line-height: round(1.5)` gives a multiplier of 2. With an explicit step, `line-height: round(1.45, .25)` gives 1.5.
+
+`mod()` and `rem()` both take a value and a step. An exact multiple gives zero. Otherwise, `mod()` gives the remainder with the sign of the step and `rem()` gives the remainder with the sign of the value. For example, `mod(-18px, 5px)` gives 2 pixels and `rem(-18px, 5px)` gives −3 pixels.
 
 ### Size comparisons
 
