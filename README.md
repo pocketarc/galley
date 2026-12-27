@@ -97,6 +97,8 @@ To align a subscript or superscript with its parent's baseline, set `vertical-al
 
 With `line-height: 32px`, `vertical-align: calc(25% - 2px)` shifts text up by 6 pixels. A child with `vertical-align: inherit` shifts up another 6 pixels even when its line height differs.
 
+Use `vertical-align: text-top` to align the top edges of text at different font sizes. In a 32-pixel paragraph, 16-pixel text is raised by 12 pixels. Add `baseline-shift: 2px` to raise it by another 2 pixels. You can also write `vertical-align: text-top 2px`.
+
 To print a link destination after its text, use `a:link::after { content: " (" attr(href) ")" }`. For `<a href="/guide">Guide</a>`, the printed text is `Guide (/guide)`. Every hyperlink matches `:link`, and none matches `:visited`. Galley does not fetch link destinations or add clickable links to the PDF.
 
 Galley parses `:hover`, `:active`, `:focus`, `:focus-visible`, `:focus-within` and `:target` selectors. Print output does not match any of these selectors. In print, `a:not(:hover)` matches every anchor. In print, a heading with `id="fees"` does not match `:target` merely because an internal link points to `#fees`.
@@ -870,7 +872,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of the 507 visual comparisons, 287 are unchanged test-reference pairs from Web Platform Tests (WPT).
+Of the 508 visual comparisons, 287 are unchanged test-reference pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

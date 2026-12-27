@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Layout;
 
+use InvalidArgumentException;
 use PocketArc\Galley\Css\ComputedFont;
 use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Font;
@@ -19,7 +20,8 @@ final readonly class InlineBox
         int $lineHeightPx,
         ?self $parent = null,
         public int $rise = 0,
-        private string|int $alignment = 'baseline',
+        private string $alignment = 'baseline',
+        private string|int $shift = 0,
     ) {
         $normalHeight = Length::normalLineHeight($sizePx);
         $normalBaseline = intdiv(7 * $sizePx + 4, 8);
@@ -32,18 +34,43 @@ final readonly class InlineBox
         $this->below = max($below, $parent->below ?? $below);
     }
 
-    public static function forChild(ComputedFont $font, int $parentSize, ?self $parent, string|int $alignment): self
-    {
+    public static function forChild(
+        ComputedFont $font, ComputedFont $parentFont, ?self $parent, string $alignment, string|int $shift,
+    ): self {
         if ($alignment === 'inherit') {
             $alignment = $parent->alignment ?? 'baseline';
         }
-        $shift = match ($alignment) {
-            'baseline' => 0,
-            'super' => intdiv($parentSize + 1, 3),
-            'sub' => -intdiv($parentSize + 2, 5),
-            default => $alignment,
+        if ($shift === 'inherit') {
+            $shift = $parent->shift ?? 0;
+        }
+        $offset = is_int($shift) ? $shift : match ($shift) {
+            'super' => intdiv($parentFont->sizePx + 1, 3),
+            'sub' => -intdiv($parentFont->sizePx + 2, 5),
+            default => throw new InvalidArgumentException($shift),
         };
+        $rise = ($parent->rise ?? 0) + $offset;
+        if ($alignment !== 'baseline' && $alignment !== 'alphabetic') {
+            $difference = self::metric($parentFont, $alignment) - self::metric($font, $alignment);
+            $rise += intdiv($difference + ($difference < 0 ? -1000 : 1000), 2000);
+        }
 
-        return new self($font->face, $font->sizePx, $font->lineHeightPx, $parent, ($parent->rise ?? 0) + $shift, $alignment);
+        return new self($font->face, $font->sizePx, $font->lineHeightPx, $parent, $rise, $alignment, $shift);
+    }
+
+    private static function metric(ComputedFont $font, string $alignment): int
+    {
+        // When halving the x-height or calculating the center of the minus sign, retain the half unit until
+        // comparing the two baselines.
+        return $font->sizePx * match ($alignment) {
+            'middle' => $font->face->xHeight(),
+            'mathematical' => $font->face->twiceMathAxis(),
+            'hanging' => 1200,
+            // The built-in fonts have no ideographic baseline table. For inline backgrounds, use a
+            // three-quarter ascent and a one-quarter descent.
+            'text-top' => 1500,
+            'central' => 500,
+            'text-bottom', 'ideographic' => -500,
+            default => throw new InvalidArgumentException($alignment),
+        };
     }
 }

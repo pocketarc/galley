@@ -1241,7 +1241,7 @@ final class Stylesheet
             'small' => ['font-size' => [[], FontSizeKeyword::Smaller]],
             'sub', 'sup' => [
                 'font-size' => [[], FontSizeKeyword::Smaller],
-                'vertical-align' => [[], $element->localName === 'sub' ? 'sub' : 'super'],
+                'baseline-shift' => [[], $element->localName === 'sub' ? 'sub' : 'super'],
             ],
             default => [],
         };
@@ -1497,7 +1497,7 @@ final class Stylesheet
                     $pixels = $value->pixels($font, $this->rootFont, null, $paper);
                     $value = str_starts_with($name, 'margin-') ? Length::nonnegativeMargin($pixels) : max(0, $pixels);
                 }
-            } elseif ($name === 'vertical-align' && $value instanceof LengthCalculation) {
+            } elseif ($name === 'baseline-shift' && $value instanceof LengthCalculation) {
                 $value = $value->pixels($font, $this->rootFont, $font->lineHeightPx, $paper);
             } elseif (($name === 'text-underline-offset' || $name === 'text-decoration-thickness') && $value instanceof LengthCalculation) {
                 $value = $value->compute($font, $this->rootFont, $paper);
@@ -1832,7 +1832,7 @@ final class Stylesheet
                 'overflow-wrap', 'word-break', 'hyphens', 'hyphenate-character', 'text-transform', 'tab-size', 'color' => $display !== null,
                 'text-decoration-line', 'text-decoration-color', 'text-decoration-style',
                 'text-decoration-thickness', 'text-underline-offset' => $display !== null,
-                'vertical-align' => $inline,
+                'baseline-source', 'alignment-baseline', 'baseline-shift' => $inline,
                 'background-color', 'background-clip' => $content,
                 'overflow-x', 'overflow-y', 'overflow-clip-margin' => $tag === 'html' || $tag === 'body' ? false : $block,
                 'bookmark-level', 'bookmark-label', 'bookmark-state' => TextRole::tryFrom($tag) !== null,
