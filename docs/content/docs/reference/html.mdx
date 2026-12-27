@@ -116,6 +116,7 @@ sources:
   - tests/DocumentSelectorTest.php
   - tests/FilteredSiblingTest.php
   - tests/FirstPageTest.php
+  - tests/FlowRootTest.php
   - tests/FontDefaultsTest.php
   - tests/FontFamilyTest.php
   - tests/FontMetricTest.php
@@ -691,7 +692,7 @@ The headings print as `1. Pack` and `2. Send`. The paragraph takes no number. Ea
 
 Set `list-style` or its longhands on the item or an ancestor, including `html`. Without a style on the item or its ancestors, the marker is a solid disc outside the block. HTML lists supply their own [numbering](#ordered-lists) or [bullet shape](#bulleted-lists).
 
-A list item accepts [block properties](#block-layout) such as `width` and `height`. Galley rejects `inline list-item` and `flow-root list-item`.
+A list item accepts [block properties](#block-layout) such as `width` and `height`. Use `flow-root list-item` to keep the marker when setting [`flow-root`](#display). Galley rejects `inline list-item`.
 
 ### List marker position
 
@@ -975,7 +976,7 @@ Both the heading and the page header read `3. Returns`. The default PDF bookmark
 | `content` | One or more [quoted strings](#css-strings), [`attr()` expressions](#bookmark-labels-from-attributes), [quotation marks](#inline-quotations) or [element counters](#element-counters) in any order. `none` and `normal` each suppress the text. |
 | [`quotes`](#inline-quotations) | `auto`, `none`, `match-parent`, one or more pairs of quoted strings, `inherit`, `initial` or `unset` |
 | [Counters](#element-counters) | `counter-reset`, `counter-increment` and `counter-set` |
-| `display` | `inline` (default), `inline flow`, `flow inline`, `block`, `flow`, `block flow`, `flow block` or `none` |
+| `display` | `inline` (default), `inline flow`, `flow inline`, `block`, `flow`, `block flow`, `flow block`, `flow-root`, `block flow-root`, `flow-root block` or `none` |
 | [Block layout](#block-layout) | With block display, the same dimensions, spacing, borders, alignment and page breaks as a block `span`. |
 | Text styles | The same [fonts](#inline-fonts), [colors](#color), [backgrounds](#inline-backgrounds), [decorations](#text-decorations), [vertical alignment](#inline-vertical-alignment), [letter case](#letter-case), [white space](#white-space) and wrapping rules as a `span`. |
 
@@ -1844,10 +1845,10 @@ Galley rejects `hidden="until-found"` in any combination of uppercase and lowerc
 
 | Elements | Default without `hidden` | Other accepted values |
 | --- | --- | --- |
-| `html` | `block` | `none`, `flow`, `block flow`, `flow block` |
+| `html` | `block` | `none`, `flow`, `block flow`, `flow block`, `flow-root`, `block flow-root`, `flow-root block` |
 | `body` and [content blocks](#content-blocks) except `li` | `block` | The values for `html` and [`list-item`](#css-list-items) |
-| `li` | `list-item` | `none`, `block`, `flow`, `block flow`, `flow block` |
-| [Inline text elements](#inline-fonts) | `inline` | `none`, `inline flow`, `flow inline`, `block`, `flow`, `block flow`, `flow block`, [`list-item`](#css-list-items) |
+| `li` | `list-item` | The values for `html`, including `block` |
+| [Inline text elements](#inline-fonts) | `inline` | `none`, `inline flow`, `flow inline`, the values for `html` and [`list-item`](#css-list-items) |
 | `br`, `wbr` | `inline` | `none`, `inline flow`, `flow inline` |
 | `head`, `title`, `style`, `meta`, `link` | `none` | None |
 
@@ -1862,9 +1863,11 @@ Use [`display: block`](https://www.w3.org/TR/CSS22/visuren.html#block-boxes) to 
 
 The subtitle `December` starts 12 pixels to the right of `Orders` on the next line. The PDF has one `H2` tag and one bookmark, `Orders December`. A [list item](#css-list-items) inside a paragraph or heading also stays in the same PDF tag. The default bookmark omits the marker.
 
-An inline text element accepts [block properties](#block-layout) such as `width`, `padding`, `border` and `break-before` when its winning display value is `block` or `list-item`. The order of the properties in the rule doesn't matter. With `display: inline` or `display: none`, Galley rejects block properties on that element. It also rejects `inline-block`.
+An inline text element accepts [block properties](#block-layout) such as `width`, `padding`, `border` and `break-before` when its winning display value makes it a block, including a block list item. The order of the properties in the rule doesn't matter. With `display: inline` or `display: none`, Galley rejects block properties on that element. It also rejects `inline-block`.
 
-Wherever `list-item` is accepted, it can appear with `block`, `flow` or both in any order. On `li`, a block value without `list-item` removes the marker and the automatic counter step. Adding `flow` to a display value leaves its behavior unchanged. Any winning `display` declaration overrides the HTML default. Even `p { display: block }` makes a paragraph with `hidden` visible if all its ancestors are visible.
+[`flow-root`](https://www.w3.org/TR/css-display-3/#valdef-display-flow-root) starts a new block formatting context. Galley rejects floats and nonzero vertical margins on elements, so `flow-root` and `block` give the same layout with the supported properties. The contents can still span pages.
+
+Wherever `list-item` is accepted, it can appear with `block` and either `flow` or `flow-root` in any order. Both additions are optional. For example, `display: flow-root list-item` keeps the marker and the automatic counter step. On `li`, a block value without `list-item` removes the marker and the automatic counter step. Adding `flow` to a display value leaves its behavior unchanged. Any winning `display` declaration overrides the HTML default. Even `p { display: block }` makes a paragraph with `hidden` visible if all its ancestors are visible.
 
 Stylesheet rules that match `head`, `title`, `style`, `meta` or `link` can set `display: none`, `color`, `text-transform`, `white-space`, `white-space-collapse`, `tab-size`, `text-wrap`, `text-wrap-mode`, `overflow-wrap`, `word-wrap`, `word-break`, `direction`, `writing-mode` and [text decorations](/reference/html/#text-decorations). These elements take up no space on the page and cannot have a `style` attribute. Galley still reads the stylesheets and document metadata. Rules for `head > title` and `head > meta` can also set [`string-set`](#document-metadata-in-page-margins).
 

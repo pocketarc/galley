@@ -585,6 +585,8 @@ Use `@media print { .screen-only { display: none } }` to hide a block, span or l
 
 Use `<p hidden>Draft</p>` to hide a paragraph by default. Galley also hides elements with unrecognized `hidden` values, including `hidden="false"`. To print a hidden receipt, use `<p class="receipt" hidden>Total 42</p>` and add `@media print { .receipt { display: block } }` to your stylesheet. Galley rejects `hidden="until-found"`.
 
+The values `display: flow-root` and `display: flow-root list-item` are supported. The marker and automatic numbering remain available with `display: flow-root list-item`. With Galley's supported CSS properties, `flow-root` has the same layout as `block`, and `flow-root list-item` has the same layout as `list-item`. Galley rejects floats and nonzero vertical margins on elements.
+
 Use `display: block` to put part of a heading on a separate line. For example, `h2 span { display: block }` places the span below the preceding text in the PDF. The heading remains one PDF tag and one bookmark. Use `display: inline` to restore the span's inline layout.
 
 Use `display: block` for blocks, `inline` for inline text and line breaks, and `list-item` for list items. If you set `display: block` on an `<li>`, Galley omits the marker and does not automatically increment the list counter. An element stays hidden if any ancestor is hidden.
@@ -656,7 +658,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Unmodified test and reference files from Web Platform Tests (WPT) are used in 108 of 250 visual comparisons.
+Of 251 visual comparisons, 108 use unmodified test and reference files from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
@@ -741,7 +743,7 @@ Proof compares five original [page counter inputs](https://github.com/web-platfo
 
 Proof also compares the original [facing pages test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-left-right-001-print.html) with a local reference. The upstream reference uses clipping and vertical margins that Galley doesn't support. The local reference uses fixed-height blocks to position the yellow squares in opposite corners.
 
-In the [page background test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-006-print.html), the `body` background is yellow on both sheets. The margins are white on the first sheet and blue on the second. The upstream reference uses vertical margins with `display: flow-root`. Galley doesn't support that combination. In the local reference, each yellow block has 50 pixels of padding around it.
+In the [page background test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-006-print.html), the `body` background is yellow on both sheets. The margins are white on the first sheet and blue on the second. The upstream reference sets 50-pixel vertical margins on blocks. Galley rejects nonzero vertical margins on elements. In the local reference, each yellow block has 50 pixels of padding around it.
 
 In the [background clipping test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-background-004-print.html), each of three named pages has a different `background-clip` value. The yellow background should extend to the edge of each sheet. The three black borders are positioned with vertical margins in the upstream reference and with padding in the local reference.
 

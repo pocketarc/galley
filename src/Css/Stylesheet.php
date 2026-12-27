@@ -40,6 +40,9 @@ final class Stylesheet
         'left-top' => [TextAlign::Center, 'top'],
     ];
 
+    private const array BLOCK_DISPLAYS = ['block', 'flow-root'];
+    private const array LIST_DISPLAYS = ['list-item', 'flow-root list-item'];
+
     public readonly Font $font;
     public readonly int $fontSizePx;
     public readonly int $lineHeightPx;
@@ -226,14 +229,14 @@ final class Stylesheet
     {
         $display = $this->styles[$element]['display'][1] ?? Markup::defaultDisplay($element->localName);
 
-        return $display === 'block' || $display === 'list-item';
+        return in_array($display, [...self::BLOCK_DISPLAYS, ...self::LIST_DISPLAYS], true);
     }
 
     private function isListItem(Element $element): bool
     {
         $display = $this->styles[$element]['display'][1] ?? null;
 
-        return $display === null ? $element->localName === 'li' : $display === 'list-item';
+        return $display === null ? $element->localName === 'li' : in_array($display, self::LIST_DISPLAYS, true);
     }
 
     public function hidesSubtree(Element $element): bool
@@ -784,7 +787,7 @@ final class Stylesheet
             return null;
         }
         unset($rules['content'], $rules['quotes'], $rules['counter-reset'], $rules['counter-increment'], $rules['counter-set']);
-        if (($rules['display'][1] ?? null) !== 'block') {
+        if (!in_array($rules['display'][1] ?? null, self::BLOCK_DISPLAYS, true)) {
             unset($rules['display']);
         }
         if ($rules === []) {
@@ -1137,7 +1140,7 @@ final class Stylesheet
         }
         $this->pendingRules = $this->inactiveStyles = [];
         foreach ($blockProperties as [$element, $side, $property]) {
-            if (($pseudo[$element][$side]['display'][1] ?? null) !== 'block') {
+            if (!in_array($pseudo[$element][$side]['display'][1] ?? null, self::BLOCK_DISPLAYS, true)) {
                 throw new InvalidArgumentException("Galley does not support {$property} on ::before or ::after.");
             }
         }
@@ -1227,7 +1230,8 @@ final class Stylesheet
                 'quotes', 'counter-reset', 'counter-increment', 'counter-set' => $display === 'block' || $display === 'inline',
                 'list-style-type', 'list-style-position', 'list-style-image' => $element !== null && ($display === 'block' || $inline),
                 'display' => $display !== null && ($value === 'none' || $value === $display
-                    || ($content && ($value === 'block' || ($element !== null && $value === 'list-item')))),
+                    || (($content || $tag === 'html') && in_array($value, self::BLOCK_DISPLAYS, true))
+                    || ($element !== null && $content && in_array($value, self::LIST_DISPLAYS, true))),
                 'writing-mode', 'direction', 'white-space-collapse', 'text-wrap-mode',
                 'overflow-wrap', 'word-break', 'text-transform', 'tab-size', 'color' => $display !== null,
                 'text-decoration-line', 'text-decoration-color', 'text-decoration-style',
@@ -1280,7 +1284,7 @@ final class Stylesheet
         $this->needsPageNumbers = $this->needsPageNumbers || ($properties['bookmark-label'][1]->hasCounters ?? false);
         $display = $properties['display'][1] ?? null;
         $this->mayHideElements = $this->mayHideElements || $display === 'none';
-        $this->hasListItems = $this->hasListItems || $display === 'list-item';
+        $this->hasListItems = $this->hasListItems || in_array($display, self::LIST_DISPLAYS, true);
     }
 
     private function cascade(array &$properties, array $declarations, array $specificity): void
