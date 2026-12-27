@@ -186,6 +186,8 @@ sources:
   - proof/fixtures/inline-backgrounds-ref.html
   - proof/fixtures/inline-baselines-print.html
   - proof/fixtures/inline-baselines-ref.html
+  - proof/fixtures/baseline-variables-print.html
+  - proof/fixtures/baseline-variables-ref.html
   - proof/fixtures/calculated-baselines-print.html
   - proof/fixtures/calculated-baselines-ref.html
   - proof/fixtures/named-baselines-print.html
@@ -2683,7 +2685,7 @@ In `calculated-baselines-print.html`, each line starts at 32 pixels high. The [v
 
 Together the shifts make the first line 46 pixels high. That leaves 31 pixels on the 77-pixel sheet, so `Next` moves to the second sheet. The reference uses fixed shifts and a forced page break. PHPUnit adds one pixel to the sheet and checks that both lines fit.
 
-`InlineBaselineTest.php` also reads 62 [WPT examples for vertical alignment](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-inline/parsing). It checks the positions of letters in a span with 40-pixel type on a 50-pixel line. Galley accepts all 30 valid declarations and all 23 computed examples. It rejects all nine invalid declarations.
+`InlineBaselineTest.php` also reads 62 [WPT examples for vertical alignment](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-inline/parsing). It checks the positions of letters in a span with 40-pixel type on a 50-pixel line, first with a literal value and then with a variable. Galley accepts all 30 valid declarations and all 23 computed examples. It rejects all nine invalid declarations.
 
 ## Why the yellow highlights move with the letters
 
@@ -2691,7 +2693,13 @@ In `named-baselines-print.html`, two pairs of letters use the same 16-pixel Cour
 
 The second line combines alignment with a shift. The midpoints of the two x-heights differ by 3.408 pixels. That rounds to 3 pixels, and a 2-pixel shift brings the total to 5. The minus signs differ in height above the baseline by 4.12 pixels. Aligning their centers raises the letters 4 pixels before a downward shift of 2 pixels.
 
-`NamedBaselineTest.php` reads 46 more examples from the same WPT directory. It checks all 24 examples for `alignment-baseline` and 22 for `baseline-shift`. Another test adds one pixel to a 60-pixel sheet so the line following a raised span fits on the same page.
+`NamedBaselineTest.php` reads 46 more examples from the same WPT directory. It checks all 24 examples for `alignment-baseline` and 22 for `baseline-shift` both directly and through variables. Another test adds one pixel to a 60-pixel sheet so the line following a raised span fits on the same page.
+
+## How one digit moves above and below the baseline
+
+In `baseline-variables-print.html`, each page shows a 24-pixel `x` followed by a 12-pixel `2`. On the first page, `--anchor: text-top` raises the digit 9 pixels to align the tops. The [shift](/reference/html/#inline-vertical-alignment) of `25%` adds a quarter of the digit's 16-pixel line height. The reference raises the digit 13 pixels.
+
+The next paragraph sets `--anchor: baseline` and `--shift: -25%`. The digit now sits 4 pixels below the baseline. The second sheet also changes the header variables. The label moves from the top to the bottom of its box. The gold box on the right covers the navy outline where they overlap because the [stacking level](/reference/html/#margin-box-paint-order) of the left box drops from 1 to −1.
 
 ## Why the same span moves by two different amounts
 
@@ -3251,7 +3259,7 @@ In `margin-box-z-index-print.html`, a green header fills the left half of the ro
 
 On the second sheet, `z-index: -1` lets the yellow and gray backgrounds cover the outline. The footer sits behind the document on both sheets. Its peach background and page number still have to show up over the pink page background.
 
-`MarginBoxStackingTest.php` checks the order of the rectangles in both PDF streams. It also runs all eight [WPT parsing examples for `z-index`](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-position/parsing) in a margin box.
+`MarginBoxStackingTest.php` checks the order of the rectangles in both PDF streams. It also runs all eight [WPT parsing examples for `z-index`](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-position/parsing) in a margin box, once with literal values and once with variables.
 
 ## How the reference distinguishes a corner from a side margin
 
@@ -3269,7 +3277,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 600 comparisons. In 354 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 62 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 601 comparisons. In 354 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 62 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

@@ -21,21 +21,29 @@ final class NamedBaselineTest extends PaginationTestCase
         self::assertSame(Pdf::html($reference)->output(), Pdf::html($html)->output());
     }
 
-    #[TestWith(['alignment-baseline', 'valid', 9, 9])]
-    #[TestWith(['alignment-baseline', 'invalid', 6, 0])]
-    #[TestWith(['alignment-baseline', 'computed', 9, 9])]
-    #[TestWith(['baseline-shift', 'valid', 9, 9])]
-    #[TestWith(['baseline-shift', 'invalid', 5, 0])]
-    #[TestWith(['baseline-shift', 'computed', 8, 8])]
-    public function testUpstreamBaselineLonghands(string $name, string $kind, int $count, int $supported): void
-    {
+    #[TestWith(['alignment-baseline', 'valid', 9, 9, false])]
+    #[TestWith(['alignment-baseline', 'valid', 9, 9, true])]
+    #[TestWith(['alignment-baseline', 'invalid', 6, 0, false])]
+    #[TestWith(['alignment-baseline', 'invalid', 6, 0, true])]
+    #[TestWith(['alignment-baseline', 'computed', 9, 9, false])]
+    #[TestWith(['alignment-baseline', 'computed', 9, 9, true])]
+    #[TestWith(['baseline-shift', 'valid', 9, 9, false])]
+    #[TestWith(['baseline-shift', 'valid', 9, 9, true])]
+    #[TestWith(['baseline-shift', 'invalid', 5, 0, false])]
+    #[TestWith(['baseline-shift', 'invalid', 5, 0, true])]
+    #[TestWith(['baseline-shift', 'computed', 8, 8, false])]
+    #[TestWith(['baseline-shift', 'computed', 8, 8, true])]
+    public function testUpstreamBaselineLonghands(
+        string $name, string $kind, int $count, int $supported, bool $variable,
+    ): void {
         $base = __DIR__.'/../proof/wpt/css/css-inline/parsing/';
         $html = file_get_contents($base.$name.'-'.$kind.'.html');
         self::assertIsString($html);
         self::assertSame($count, preg_match_all('/test_'.$kind.'_value\("'.$name.'", "([^"]+)"/', $html, $cases));
         $accepted = 0;
         foreach ($cases[1] as $value) {
-            $css = 'body {font:20px Times} span {font:40px/50px Times;'.$name.':'.$value.'}';
+            $rule = $variable ? '--part:'.$value.';'.$name.':var(--part)' : $name.':'.$value;
+            $css = 'body {font:20px Times} span {font:40px/50px Times;'.$rule.'}';
             $expected = $kind === 'invalid' ? null : match ($value) {
                 'baseline', 'alphabetic', '0' => 0,
                 'text-top' => -15,
@@ -62,6 +70,42 @@ final class NamedBaselineTest extends PaginationTestCase
             }
         }
         self::assertSame($supported, $accepted);
+    }
+
+    #[TestWith(['baseline-shift:2px!important;vertical-align:var(--position)', 14])]
+    #[TestWith(['vertical-align:var(--position);alignment-baseline:var(--anchor)', 2])]
+    #[TestWith(['baseline-shift:var(--rise)!important;vertical-align:var(--position)', 16])]
+    #[TestWith(['vertical-align:var(--position);baseline-shift:var(--missing)', 12])]
+    #[TestWith(['vertical-align:var(--position);vertical-align:var(--missing)', 0])]
+    #[TestWith(['vertical-align:var(--position);baseline-source:var(--source,last)', 18])]
+    #[TestWith(['vertical-align:var(--position);baseline-shift:calc(var(--rise) + 2px)', 18])]
+    public function testBaselineVariablesRespectTheWinningLonghands(string $rule, int $expected): void
+    {
+        $css = 'body {font:32px Courier;--position:text-top 6px;--anchor:text-bottom;--rise:4px}'
+            .'span {font:16px Courier;'.$rule.'}';
+        [[$line]] = $this->pages('A<span>B</span>C', $css, '@page {margin:0}');
+        self::assertSame($expected === 0 ? [] : [1 => $expected, 2 => 0], $line->riseChanges);
+    }
+
+    public function testGeneratedTextUsesItsOwnLineHeightForVariableShifts(): void
+    {
+        $css = 'p {--shift:25%} p::before {content:"A";font:12px/16px Courier;baseline-shift:var(--shift)}';
+        [[$line]] = $this->pages('<p>B</p>', $css, '@page {margin:0}');
+        self::assertSame('AB', $line->text);
+        self::assertSame([4, 0], $line->riseChanges);
+    }
+
+    #[TestWith(['span {--anchor:middle central;vertical-align:var(--anchor)}'])]
+    #[TestWith(['span {baseline-source:var(--source,first last)}'])]
+    #[TestWith(['p {baseline-shift:var(--rise,2px)}'])]
+    #[TestWith(['p {z-index:var(--level,1)}'])]
+    #[TestWith(['@page {vertical-align:var(--edge,top)}'])]
+    #[TestWith(['@page {@top-center {content:"A";vertical-align:var(--edge,25%)}}'])]
+    #[TestWith(['@page {@top-center {content:"A";baseline-shift:var(--rise,2px)}}'])]
+    public function testInvalidAlignmentVariablesFailAfterSubstitution(string $rules): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>'.$rules.'</style><p><span>A</span></p>');
     }
 
     #[TestWith(['vertical-align:text-top 2px;baseline-shift:4px', 16])]

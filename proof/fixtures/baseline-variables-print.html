@@ -1,0 +1,25 @@
+<!doctype html>
+<link rel="match" href="baseline-variables-ref.html">
+<style>
+  :root { --shift: 25%; --anchor: text-top; --edge: top; --level: 1 }
+  @page {
+    size: 180px 100px;
+    margin: 40px 0 0;
+    font: 16px/20px Courier;
+    @top-left {
+      content: "Key";
+      width: 90px;
+      background: lightblue;
+      outline: 2px solid navy;
+      vertical-align: var(--edge);
+      z-index: var(--level);
+    }
+    @top-right { content: ""; background: gold }
+  }
+  @page :left { --edge: bottom; --level: -1 }
+  p { font: 24px/30px Courier }
+  span { font: 12px/16px Courier; vertical-align: first var(--anchor) var(--shift) }
+  p + p { break-before: page; --anchor: baseline; --shift: -25% }
+</style>
+<p>x<span>2</span></p>
+<p>x<span>2</span></p>

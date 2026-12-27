@@ -2350,6 +2350,19 @@ The [`vertical-align` shorthand](https://drafts.csswg.org/css-inline-3/#propdef-
 
 The text box extends three quarters of the font size above the alphabetic baseline and one quarter below it. Galley uses those edges to [supply the missing ideographic metrics](https://www.w3.org/TR/css-inline-3/#baseline-synthesis-fonts) in the built-in fonts. It uses the [Adobe font metrics](https://github.com/tecnickcom/tc-font-core14-afms) for the x-height and the bounds of the minus sign. Galley rounds the difference between the two baseline positions to the nearest pixel, with ties away from zero.
 
+A [variable](#custom-properties) can supply the whole shorthand, one component or a longhand. The cascade selects each longhand independently. With `baseline-shift: 2px !important` and `vertical-align: var(--position)`, a value of `text-top 6px` for `--position` aligns the tops and raises the text another 2 pixels.
+
+```html
+<style>
+  p { --rise: 25% }
+  span { line-height: 16px; vertical-align: var(--rise) }
+  span + span { line-height: 32px }
+</style>
+<p>A<span>B</span><span>C</span></p>
+```
+
+The two spans inherit the same percentage. Each uses its own line height, so `B` rises 4 pixels and `C` rises 8. A missing variable without a fallback resets the affected longhands to their initial values.
+
 For example, `vertical-align: text-top 2px` raises 16-pixel text in a 32-pixel paragraph by 14 pixels. Aligning the tops accounts for 12 pixels. The shift adds another two. Changing only `baseline-shift` to `0` keeps the tops aligned.
 
 ```html
@@ -2560,6 +2573,7 @@ You can also use `var()` with the following text properties wherever Galley supp
 | --- | --- |
 | [Indentation](#text-indentation) and [spacing](#letter-and-word-spacing) | `text-indent`, `word-spacing`, `letter-spacing` |
 | [Alignment](#text-alignment) | `text-align`, `text-align-all`, `text-align-last`, `text-justify` |
+| [Inline vertical alignment](#inline-vertical-alignment) | `vertical-align`, `baseline-source`, `alignment-baseline`, `baseline-shift` |
 | [White space](#white-space) and [tabs](#tab-stops) | `white-space`, `white-space-collapse`, `text-wrap`, `text-wrap-mode`, `tab-size` |
 | [Wrapping](#wrapping-between-characters) and hyphenation | `overflow-wrap`, `word-wrap`, `word-break`, `line-break`, `hyphens`, `hyphenate-character` |
 | Case and [underlining](#text-decorations) | `text-transform`, `text-underline-offset` |
@@ -3248,6 +3262,10 @@ The first word in the name identifies the margin. For example, `@top-left` sits 
 | `@left-bottom`, `@right-bottom` | `center` | `bottom` |
 | `@top-left-corner`, `@bottom-left-corner` | `right` | `middle` |
 | `@top-right-corner`, `@bottom-right-corner` | `left` | `middle` |
+
+Use [variables](#custom-properties) in `vertical-align` and [`z-index`](#margin-box-paint-order) to change label positions and paint order between sheets. For example, `@top-left { content: "Key"; vertical-align: var(--edge, top); z-index: var(--level, 1) }` puts the label at the top and above adjacent boxes at level zero when both variables are missing.
+
+Without a fallback, a missing variable resets `vertical-align` to the default for that box and `z-index` to zero. The same defaults apply to `initial` and `unset`. A margin box accepts `top`, `middle` or `bottom` for vertical alignment. It rejects inline shifts such as `25%`.
 
 Each box accepts the properties in this table and their [logical equivalents](/reference/html/#logical-sizes-margins-and-padding). You can use `initial`, `inherit` and `unset` with the [font properties](/reference/html/#font-resets-and-inheritance) and with [text color, case, spacing, indentation and alignment](/reference/html/#text-resets-and-inheritance).
 

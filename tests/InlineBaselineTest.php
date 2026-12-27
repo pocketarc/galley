@@ -14,10 +14,13 @@ use PocketArc\Galley\Pdf;
 
 final class InlineBaselineTest extends PaginationTestCase
 {
-    #[TestWith(['valid', 30, 30])]
-    #[TestWith(['computed', 23, 23])]
-    #[TestWith(['invalid', 9, 0])]
-    public function testUpstreamVerticalAlignValues(string $kind, int $count, int $supported): void
+    #[TestWith(['valid', 30, 30, false])]
+    #[TestWith(['valid', 30, 30, true])]
+    #[TestWith(['computed', 23, 23, false])]
+    #[TestWith(['computed', 23, 23, true])]
+    #[TestWith(['invalid', 9, 0, false])]
+    #[TestWith(['invalid', 9, 0, true])]
+    public function testUpstreamVerticalAlignValues(string $kind, int $count, int $supported, bool $variable): void
     {
         $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-inline/parsing/vertical-align-'.$kind.'.html');
         self::assertIsString($html);
@@ -25,7 +28,8 @@ final class InlineBaselineTest extends PaginationTestCase
         self::assertCount($count, $cases[1]);
         $accepted = 0;
         foreach ($cases[1] as $value) {
-            $css = 'body {font:30px Courier} span {font:40px/50px Courier; vertical-align:'.$value.'}';
+            $rule = $variable ? '--position:'.$value.';vertical-align:var(--position)' : 'vertical-align:'.$value;
+            $css = 'body {font:30px Courier} span {font:40px/50px Courier;'.$rule.'}';
             $expected = $kind === 'invalid' ? null : match ($value) {
                 'baseline', '0', '0px', 'baseline 0', '0px baseline', 'first', 'last',
                 'first baseline', 'alphabetic', 'calc(20% - 10px)' => 0,
@@ -58,6 +62,26 @@ final class InlineBaselineTest extends PaginationTestCase
             ++$accepted;
         }
         self::assertSame($supported, $accepted);
+    }
+
+    public function testVariablesMoveInlineTextAndPageLabelsOnFacingPages(): void
+    {
+        $base = __DIR__.'/../proof/fixtures/baseline-variables-';
+        $html = file_get_contents($base.'print.html');
+        $reference = file_get_contents($base.'ref.html');
+        self::assertIsString($html);
+        self::assertIsString($reference);
+        $flow = Flow::read($html, new Paper());
+        $pages = iterator_to_array(TextLayout::pages($flow));
+        self::assertSame([[['x2', 0, 65]], [['x2', 0, 61]]], $this->lines($pages));
+        self::assertSame([1 => 13], $pages[0][0]->riseChanges);
+        self::assertSame([1 => -4], $pages[1][0]->riseChanges);
+        foreach ([['top', 1], ['bottom', -1]] as $index => [$edge, $level]) {
+            $box = $flow->marginsFor('', $index)['boxes']['top-left'];
+            self::assertSame($edge, $box['vertical-align']);
+            self::assertSame($level, $box['z-index']);
+        }
+        self::assertSame(Pdf::html($reference)->output(), Pdf::html($html)->output());
     }
 
     public function testCalculatedShiftsMoveTheNextLineToANewSheet(): void
