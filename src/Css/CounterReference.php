@@ -7,7 +7,7 @@ namespace PocketArc\Galley\Css;
 final readonly class CounterReference
 {
     private const string ARGUMENTS = '~(*UTF)\s*('.Tokenizer::ESCAPABLE_IDENTIFIER.')\s*'
-        .'(?:,\s*\x1f(\d+)\x1f\s*)?(?:,\s*(symbols\([^()]*+\)|'.Tokenizer::IDENTIFIER.')\s*)?\)\s*~Air';
+        .'(?:,\s*\x1f(\d+)\x1f\s*)?(?:,\s*(symbols\([^()]*+\)|'.Tokenizer::ESCAPABLE_IDENTIFIER.')\s*)?\)\s*~Air';
 
     private function __construct(
         public string $name,

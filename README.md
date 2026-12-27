@@ -695,7 +695,7 @@ Use `counter(page, symbols(cyclic "Front" "Back"))` to alternate page labels bet
 
 The separator in `counters()` appears only between nested counter values. Each page counter has one value per sheet. For example, `counters(page, ".", lower-roman)` produces the same page number as `counter(page, lower-roman)`.
 
-Define `@counter-style Side { system: cyclic; symbols: Front Back }` once. Use `counter(page, Side)` in both the header and the footer. The labels alternate between `Front` and `Back` on successive pages. On each page, the header and footer have the same label. The name `Side` is case-sensitive. If you define `Side` again, the last matching definition replaces the entire earlier rule.
+Define `@counter-style Side { system: cyclic; symbols: Front Back }` once. Use `counter(page, Side)` in both the header and the footer. The labels alternate between `Front` and `Back` on successive pages. On each page, the header and footer have the same label. The name `Side` is case-sensitive. Write `counter(page, \53 ide)` to select `Side`. The space ends the hexadecimal escape for `S`. If you define `Side` again, the last matching definition replaces the entire earlier rule.
 
 Define `@counter-style Folio { system: extends decimal; pad: 3 "0"; }`. Use `counter(page, Folio)` to print page numbers as `001`, `002` and `003`. To print `-2` as `(2)`, add `negative: "(" ")";` to `Folio`. Both parentheses count toward the minimum length of three characters.
 

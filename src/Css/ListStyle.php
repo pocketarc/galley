@@ -6,7 +6,7 @@ namespace PocketArc\Galley\Css;
 
 final class ListStyle
 {
-    private const string COMPONENT = '/(*UTF)(symbols\([^()]*+\)|\x1f\d+\x1f|'.Tokenizer::IDENTIFIER.')\s*/Air';
+    private const string COMPONENT = '/(*UTF)(symbols\([^()]*+\)|\x1f\d+\x1f|'.Tokenizer::ESCAPABLE_IDENTIFIER.')\s*/Air';
 
     private const array INITIAL = [
         'list-style-type' => ListSymbol::Disc,
@@ -19,7 +19,7 @@ final class ListStyle
         if ($name !== 'list-style' && !isset(self::INITIAL[$name])) {
             return [];
         }
-        $keyword = strtolower($value);
+        $keyword = strtolower(Tokenizer::identifierValue($value, $strings));
         if (in_array($keyword, ['initial', 'inherit', 'unset'], true)) {
             $values = $keyword === 'initial' ? self::INITIAL : array_fill_keys(array_keys(self::INITIAL), null);
 
@@ -32,7 +32,7 @@ final class ListStyle
             return $keyword === 'none' ? [$name => 'none'] : [];
         }
         if ($name === 'list-style-type') {
-            $type = self::type($value, $strings, $styles);
+            $type = self::type($value, $keyword, $strings, $styles);
 
             return $type === null ? [] : [$name => $type];
         }
@@ -44,13 +44,13 @@ final class ListStyle
                 return [];
             }
             $offset += strlen($token[0]);
-            $word = strtolower($token[1]);
+            $word = strtolower(Tokenizer::identifierValue($token[1], $strings));
             if ($word === 'none') {
                 ++$none;
             } elseif (!isset($properties['list-style-position']) && ($word === 'inside' || $word === 'outside')) {
                 $properties['list-style-position'] = $word;
             } else {
-                $type = self::type($token[1], $strings, $styles);
+                $type = self::type($token[1], $word, $strings, $styles);
                 if ($type === null || isset($properties['list-style-type'])) {
                     return [];
                 }
@@ -69,12 +69,12 @@ final class ListStyle
     }
 
     private static function type(
-        string $value, array $strings, array $styles,
+        string $value, string $keyword, array $strings, array $styles,
     ): CounterStyle|CounterSymbols|ListSymbol|string|null {
         if (preg_match('/\A\x1f(\d+)\x1f\z/', $value, $token)) {
             return $strings[$token[1]] ?? null;
         }
 
-        return ListSymbol::tryFrom(strtolower($value)) ?? CounterStyle::resolve($value, $styles, $strings);
+        return ListSymbol::tryFrom($keyword) ?? CounterStyle::resolve($value, $styles, $strings);
     }
 }

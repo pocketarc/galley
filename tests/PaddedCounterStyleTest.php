@@ -22,7 +22,7 @@ final class PaddedCounterStyleTest extends TestCase
         $strings = [];
         $rule = Tokenizer::prepare($css, $strings);
 
-        $style = Declarations::counterStyle('Label', $rule, $strings);
+        $style = Declarations::counterStyle($rule, $strings);
 
         return CounterExtension::resolve(['Label' => $style])['Label'];
     }

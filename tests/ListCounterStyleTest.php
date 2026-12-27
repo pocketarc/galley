@@ -70,6 +70,28 @@ final class ListCounterStyleTest extends PaginationTestCase
         self::assertSame(array_fill(0, 6, 106), array_column($lines, 'leftPx'));
     }
 
+    public function testEscapedStyleNamesWorkInListsAndCrossReferences(): void
+    {
+        $css = '@counter-style \53 tep {system:extends \55 pper-alpha;range:1 1;fallback:\31;prefix:\(;suffix:\)}'
+            .'@counter-style \31 {system:extends decimal;pad:2 \30}'
+            .'ol {list-style:\53 tep outside} p::after {content:target-counter("#b",list-item,S\74 ep)}';
+        $this->assertPdfPages($css, '<ol><li>X<li id=b style="list-style-type:St\65 p">Y</ol><p>Z</p>', ['(A)X(02)YZ02']);
+    }
+
+    #[TestWith(['list-style:\69 nside \75 pper-roman', 'list-style:inside upper-roman'])]
+    #[TestWith(['list-style-type:\64 isc', 'list-style-type:disc'])]
+    #[TestWith(['list-style:\6e one', 'list-style:none'])]
+    #[TestWith(['list-style-type:\69 nitial', 'list-style-type:initial'])]
+    #[TestWith(['list-style-image:\6e one', 'list-style-image:none'])]
+    #[TestWith(['list-style-position:\69 nside', 'list-style-position:inside'])]
+    public function testEscapedListKeywordsMatchTheirPlainSpellings(string $escaped, string $plain): void
+    {
+        $html = '<ol><li>X<li>Y</ol>';
+        self::assertSame($this->lines($this->pages($html, 'ol {'.$plain.'}', '')),
+            $this->lines($this->pages($html, 'ol {'.$escaped.'}', '')));
+        self::assertSame($this->markers($html, 'ol {'.$plain.'}'), $this->markers($html, 'ol {'.$escaped.'}'));
+    }
+
     public function testFallbackOnlySuppliesTheNumber(): void
     {
         $css = '@counter-style Step {system:fixed;symbols:A;prefix:"[";suffix:"] ";fallback:Other}'
@@ -143,6 +165,9 @@ final class ListCounterStyleTest extends PaginationTestCase
         Pdf::html('<style>'.$css.'</style><ol><li>X</ol>');
     }
 
+    #[TestWith(['@counter-style \31 {symbols:X} ol {list-style-type:1}'])]
+    #[TestWith(['@counter-style A\ B {symbols:X} ol {list-style-type:A B}'])]
+    #[TestWith(['ol {list-style-type:symbols\(X\)}'])]
     #[TestWith(['ol {list-style-type:"A" "B"}'])]
     #[TestWith(['ol {list-style-type:symbols(numeric "1")}'])]
     #[TestWith(['ol {list-style-type:symbols(cyclic A B)}'])]

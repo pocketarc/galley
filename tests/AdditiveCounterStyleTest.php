@@ -22,7 +22,7 @@ final class AdditiveCounterStyleTest extends TestCase
         $strings = [];
         $rule = Tokenizer::prepare($css, $strings);
 
-        $style = Declarations::counterStyle('Folio', $rule, $strings);
+        $style = Declarations::counterStyle($rule, $strings);
 
         return CounterExtension::resolve(['Folio' => $style])['Folio'];
     }

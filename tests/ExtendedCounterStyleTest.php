@@ -152,6 +152,16 @@ final class ExtendedCounterStyleTest extends TestCase
         self::assertSame('3', $this->label($css, 'C', 3));
     }
 
+    public function testNumericStyleNamesPreserveInheritanceOutsideACycle(): void
+    {
+        $css = '@counter-style Child {system:extends \31;negative:N}'
+            .'@counter-style \31 {system:extends \32;pad:4 "0"}'
+            .'@counter-style \32 {system:extends \31;negative:X}';
+        self::assertSame('N001', $this->label($css, 'Child', -1));
+        self::assertSame('-001', $this->label($css, '\31', -1));
+        self::assertSame('X1', $this->label($css, '\32', -1));
+    }
+
     public function testEachMemberOfACycleExtendsDecimalIndependently(): void
     {
         $css = '@counter-style Child {system:extends A;negative:N}'
@@ -178,9 +188,9 @@ final class ExtendedCounterStyleTest extends TestCase
         $rules = [];
         for ($i = 0; $i < 2000; ++$i) {
             $name = 'Step'.$i;
-            $rules[$name] = Declarations::counterStyle($name, 'system:extends Step'.($i + 1), []);
+            $rules[$name] = Declarations::counterStyle('system:extends Step'.($i + 1), []);
         }
-        $rules['Step2000'] = Declarations::counterStyle('Step2000', 'system:fixed 2;symbols:Final', []);
+        $rules['Step2000'] = Declarations::counterStyle('system:fixed 2;symbols:Final', []);
         $styles = CounterExtension::resolve($rules);
         self::assertCount(2001, $styles);
         foreach (['Step0', 'Step999', 'Step1999', 'Step2000'] as $key) {

@@ -1525,7 +1525,7 @@ The footer uses the alphabet `A`, `B` to print the running number and binary dig
 
 ## Why the first sheet says Front instead of Draft
 
-In `named-counter-styles-print.html`, both the left header and the footer use the [named style](/reference/html/#named-counter-styles) `Side`. Its first definition supplies the word `Draft`. A later print stylesheet replaces that definition with a cycle of `Front` and `Back`. Reading only the definitions above the page rule would miss both.
+In `named-counter-styles-print.html`, both the left header and the footer use the [named style](/reference/html/#named-counter-styles) `Side`. Its first definition supplies the word `Draft`. A later print stylesheet replaces that definition with a cycle of `Front` and `Back`. The header uses `\53 ide` and the later definition uses `S\69 de`. Both spell `Side`. Reading only the definitions above the page rule would miss both.
 
 The right header uses a fixed list starting at 2. It prints the decimal value `1` on the first sheet, then `Review` and `Ship`. The reference spells out all nine labels. `NamedCounterStyleTest.php` also checks the three viewer labels so the repeated `Front` on the third sheet cannot hide a missing change on the second.
 
