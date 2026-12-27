@@ -138,6 +138,9 @@ final class DirectionSelectorTest extends PaginationTestCase
     #[TestWith(['p:dir(/**/LTR/**/)', ['a', 'b', 'c']])]
     #[TestWith(['p:dir(auto)', []])]
     #[TestWith(['p:dir(--other)', []])]
+    #[TestWith(['p:dir(左)', []])]
+    #[TestWith(['p:dir(ltrβ)', []])]
+    #[TestWith(['p:not(:DIR(/**/-é/**/))', ['a', 'b', 'c']])]
     #[TestWith(['p:dir(ltr):dir(rtl)', []])]
     #[TestWith(['p[dir=ltr]', ['b']])]
     #[TestWith(['p[dir=ltr s]', []])]
@@ -160,6 +163,8 @@ final class DirectionSelectorTest extends PaginationTestCase
     #[TestWith([':dir(l/**/tr)'])]
     #[TestWith([':dir(12)'])]
     #[TestWith([':dir(*)'])]
+    #[TestWith([":dir(\u{a0}ltr)"])]
+    #[TestWith([":dir(ltr\u{2003})"])]
     #[TestWith([':dir("ltr")'])]
     #[TestWith([':not(:dir())'])]
     public function testInvalidDirectionSelectorsFail(string $selector): void

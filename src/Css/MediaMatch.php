@@ -15,6 +15,9 @@ enum MediaMatch
     case BySize;
     case AnySize;
 
+    private const string TYPE = '/\A(?:(not|only)[\x09-\x0d ]++)?('.Tokenizer::IDENTIFIER.')'
+        .'(?:[\x09-\x0d ]++and[\x09-\x0d ]++|\z)/u';
+
     public static function evaluate(string $list, Paper $paper, Font $font = Font::Courier): self
     {
         if ($list === '') {
@@ -47,7 +50,7 @@ enum MediaMatch
         $offset = 0;
         $matches = true;
         $negate = false;
-        if (preg_match('/\A(?:(not|only)\s+)?((?:-?[a-z_]|--)[a-z0-9_-]*+)(?:\s+and\s+|\z)/', $query, $type)) {
+        if (preg_match(self::TYPE, $query, $type)) {
             if (in_array($type[2], ['only', 'not', 'and', 'or', 'layer'], true)) {
                 throw new InvalidArgumentException("Unsupported CSS media query: {$query}.");
             }

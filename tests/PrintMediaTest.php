@@ -97,7 +97,7 @@ final class PrintMediaTest extends TestCase
         yield ['not screen', true];
         yield ['only screen', false];
         foreach (['tty', 'tv', 'projection', 'handheld', 'braille', 'embossed', 'aural', 'speech',
-            'badmedium', 'print-2', 'screen1', '-vendor', '--custom', '_test'] as $type) {
+            'badmedium', 'print-2', 'screen1', '-vendor', '--custom', '_test', '紙', 'printé', '-šíře'] as $type) {
             yield [$type, false];
             yield ['ONLY '.strtoupper($type), false];
             yield ['not '.$type, true];
@@ -206,6 +206,7 @@ final class PrintMediaTest extends TestCase
         yield ['<style>@media screen { @page { size: 1vw } }</style>'];
         yield ['<style>@media print, (unknown) { }</style>'];
         foreach (['and', 'or', 'not', 'only', 'layer', 'NOT only', 'only Layer', 'not and and (width)',
+            "not\u{a0}print", "print\u{2003}and (width)", "r\u{202e}tl",
             '9pin', '-2d', '-', 'pri/**/nt', 'tv screen', 'tv and', 'speech or (width)', 'tty and (width: 1%)',
             'projection and (unknown)', 'unknown and (color: blue)', 'not print and (width) or (height)'] as $query) {
             yield ['<style>@media print, '.$query.' { }</style>'];

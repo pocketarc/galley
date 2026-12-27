@@ -81,6 +81,7 @@ final class FilteredSiblingTest extends TestCase
     #[TestWith([':nth-child(2/**/oF/**/p)', ['b', 'f']])]
     #[TestWith([':Nth-CHILD(+n - 1 Of.item)', ['a', 'b', 'c', 'd', 'e', 'f']])]
     #[TestWith([':nth-child(1 of[title])', ['b']])]
+    #[TestWith([':nth-child(1 of/**/東京, [title])', ['b']])]
     #[TestWith([':nth-child(2 of:not([hidden]))', ['body', 'a', 'south', 'x']])]
     #[TestWith([':nth-child(-n+2 of section > p.item) + :nth-last-child(n of p, div)', ['b', 'c', 'x']])]
     public function testSiblingPositions(string $input, array $ids): void
@@ -149,6 +150,8 @@ final class FilteredSiblingTest extends TestCase
 
     #[TestWith([':nth-child(1of .item)'])]
     #[TestWith([':nth-child(n ofp)'])]
+    #[TestWith([':nth-child(n ofé)'])]
+    #[TestWith([':nth-last-child(1 of東京)'])]
     #[TestWith([':nth-child(n of p,)'])]
     #[TestWith([':nth-child(n of ,p)'])]
     #[TestWith([':nth-child(n of p,,div)'])]

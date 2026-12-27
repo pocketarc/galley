@@ -20,17 +20,11 @@ final readonly class AttributeSelector
         'selected', 'shape', 'target', 'text', 'type', 'valign', 'valuetype', 'vlink',
     ];
 
-    private const string PATTERN = <<<'REGEX'
-        /\[ \s*+
-            (?:(?:\* \x0b*+)? \| \x0b*+)?
-            (?<name> (?:-?[a-z_]|--) [a-z0-9_-]*+) \s*+
-            (?:
-                (?<operator> [~|^$*] \x0b*+ = | =) \s*+
-                (?: \x1f (?<string>\d++) \x1f | (?<identifier> (?:-?[a-z_]|--) [a-z0-9_-]*+) )
-                \s*+ (?<flag>[is])? \s*+
-            )?
-        \]/Aix
-        REGEX;
+    private const string PATTERN = '/\[[\x09-\x0d ]*+(?:(?:\*\x0b*+)?\|\x0b*+)?'
+        .'(?<name>'.Tokenizer::IDENTIFIER.')[\x09-\x0d ]*+'
+        .'(?:(?<operator>[~|^$*]\x0b*+=|=)[\x09-\x0d ]*+'
+        .'(?:\x1f(?<string>[0-9]++)\x1f|(?<identifier>'.Tokenizer::IDENTIFIER.'))'
+        .'[\x09-\x0d ]*+(?<flag>[iIsS])?[\x09-\x0d ]*+)?\]/Au';
 
     private function __construct(
         private string $name,

@@ -12,16 +12,11 @@ final class SelectorParser
 {
     // Deeply nested functions can exhaust small PHP stacks during parsing or matching.
     private const int MAX_NESTING = 64;
-    private const string NTH = '/:nth-((?:last-)?(?:child|of-type))\(([^()]*?)(\)|\sof(?![a-z0-9_-]))/Ai';
+    private const string NTH = '/:nth-((?:last-)?(?:child|of-type))\(([^()]*?)(\)|\sof(?![a-z0-9_\x80-\xff-]))/Ai';
 
-    // CSS Syntax excludes nonbreaking spaces and bidirectional override characters from identifier code
-    // points.
-    private const string NAME_START = 'a-zA-Z_\x{b7}\x{c0}-\x{d6}\x{d8}-\x{f6}\x{f8}-\x{37d}\x{37f}-\x{1fff}'
-        .'\x{200c}\x{200d}\x{203f}\x{2040}\x{2070}-\x{218f}\x{2c00}-\x{2fef}\x{3001}-\x{d7ff}'
-        .'\x{f900}-\x{fdcf}\x{fdf0}-\x{fffd}\x{10000}-\x{10ffff}';
-    private const string IDENTIFIER = '(?:-?['.self::NAME_START.']|--)['.self::NAME_START.'0-9-]*+';
-    private const string TYPE = '/(?:(?:\*\x0b*+)?\|\x0b*+)?('.self::IDENTIFIER.'|\*)/Au';
-    private const string CLASS_OR_ID = '/[.#]'.self::IDENTIFIER.'/Au';
+    private const string TYPE = '/(?:(?:\*\x0b*+)?\|\x0b*+)?('.Tokenizer::IDENTIFIER.'|\*)/Au';
+    private const string CLASS_OR_ID = '/[.#]'.Tokenizer::IDENTIFIER.'/Au';
+    private const string DIRECTION = '/:[dD][iI][rR]\([\x09-\x0d ]*+('.Tokenizer::IDENTIFIER.')[\x09-\x0d ]*+\)/Au';
 
     private int $offset = 0;
     private int $nextPrefix = 0;
@@ -227,7 +222,7 @@ final class SelectorParser
             } elseif (preg_match('/:empty/Ai', $selector, $token, 0, $this->offset)) {
                 $empty = true;
                 ++$specificity[2];
-            } elseif (preg_match('/:dir\(\s*((?:-?[a-z_]|--)[a-z0-9_-]*+)\s*\)/Ai', $selector, $token, 0, $this->offset)) {
+            } elseif (preg_match(self::DIRECTION, $selector, $token, 0, $this->offset)) {
                 $this->directions[strtolower($token[1])][++$this->nextPrefix] = true;
                 $required[] = $this->nextPrefix;
                 ++$specificity[2];
