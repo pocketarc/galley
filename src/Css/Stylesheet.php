@@ -96,27 +96,30 @@ final class Stylesheet
     ) {
         $this->mayHideElements = $document->querySelector('[hidden]') !== null;
         $this->styles = new SplObjectStorage();
+        // A variable can carry a quoted family name or an escape across style elements. Keep each token number
+        // associated with the same string throughout the document.
+        $strings = [];
         foreach ($document->querySelectorAll('style') as $style) {
             $type = $style->getAttribute('type') ?? '';
             if ($type !== '' && strcasecmp($type, 'text/css') !== 0) {
                 throw new InvalidArgumentException('Remove the type attribute from <style>, leave it empty or set it to "text/css".');
             }
-            $strings = [];
             $media = Tokenizer::prepare($style->getAttribute('media') ?? '', $strings);
-            $this->read($style->textContent, MediaMatch::evaluate($media, $defaults, $font, $strings), $font);
+            $match = MediaMatch::evaluate($media, $defaults, $font, $strings);
+            $source = Tokenizer::prepare($style->textContent, $strings);
+            $this->read($source, $match, $font, $strings);
         }
-        $pseudo = $this->applyRules();
+        $pseudo = $this->applyRules($strings);
         $this->mayHavePageBorder = $defaults->hasBorder() || array_any($this->pageRules, static fn (array $rules) =>
             array_any($rules, static fn (array $style) => array_any(Declarations::BORDER_STYLES,
                 static fn (string $name) => self::reservesBorderWidth($style[$name][1] ?? null))));
         foreach ($document->querySelectorAll('[style]') as $element) {
-            $strings = [];
             $css = Tokenizer::prepare($element->getAttribute('style') ?? '', $strings);
             $declarations = Declarations::parse($css, strings: $strings, styles: $this->counterStyles);
             $this->apply($element, $declarations, [1, 0, 0, 0]);
         }
         if ($this->hasVariables) {
-            $this->computeVariables($pseudo);
+            $this->computeVariables($pseudo, $strings);
         }
 
         foreach ($this->blockProperties as [$element, $property]) {
@@ -1210,7 +1213,7 @@ final class Stylesheet
         return !($this->styles[$element]['text-wrap-mode'][1] ?? $inheritedNoWrap);
     }
 
-    private function computeVariables(SplObjectStorage $pseudo): void
+    private function computeVariables(SplObjectStorage $pseudo, array $strings): void
     {
         // Substitution results are inherited by child elements. If a child dependency changes, the inherited
         // value remains the parent's value.
@@ -1223,7 +1226,7 @@ final class Stylesheet
             }
             if (isset($this->styles[$element])) {
                 $style = $this->styles[$element];
-                $values = $this->computeSubstitutions($style, $values);
+                $values = $this->computeSubstitutions($style, $values, $strings);
                 $this->styles[$element] = $style;
                 $this->hasInheritedBackground = $this->hasInheritedBackground || self::inheritsBackground($style);
             }
@@ -1237,19 +1240,19 @@ final class Stylesheet
             foreach (['before', 'after', 'marker'] as $side) {
                 $origin = $values;
                 if (isset($sides[$side])) {
-                    $origin = $this->computeSubstitutions($sides[$side], $values);
+                    $origin = $this->computeSubstitutions($sides[$side], $values, $strings);
                 }
                 if (isset($sides[$side.'::marker'])) {
-                    $this->computeSubstitutions($sides[$side.'::marker'], $origin);
+                    $this->computeSubstitutions($sides[$side.'::marker'], $origin, $strings);
                 }
             }
             $pseudo[$element] = $sides;
         }
     }
 
-    private function computeSubstitutions(array &$style, array $inherited): array
+    private function computeSubstitutions(array &$style, array $inherited, array $strings): array
     {
-        $values = CustomProperties::compute($style, $inherited);
+        $values = CustomProperties::compute($style, $inherited, $strings);
         $this->hasFontRelativeColors = $this->hasFontRelativeColors
             || array_any($style, static fn (array $entry) => $entry[1] instanceof FontRelativeColor);
 
@@ -1681,12 +1684,10 @@ final class Stylesheet
         }
     }
 
-    private function read(string $css, MediaMatch $media, Font $initialFont): void
+    private function read(string $source, MediaMatch $media, Font $initialFont, array $strings): void
     {
-        $strings = [];
         // Replacing a comment with a space can introduce a descendant combinator.
-        $queries = stripos($css, '@supports') !== false;
-        $source = Tokenizer::prepare($css, $strings);
+        $queries = stripos($source, '@supports') !== false;
         $css = str_replace("\v", ' ', $source);
         $offset = 0;
         $parents = [];
@@ -1724,7 +1725,7 @@ final class Stylesheet
 
             if (preg_match('/\A@page(?=\s|:|\z)/i', $prelude)) {
                 $blocks = self::pageBlocks($source, $offset);
-                $this->pendingRules[] = [trim(substr($prelude, 5)), $blocks, $strings, $media];
+                $this->pendingRules[] = [trim(substr($prelude, 5)), $blocks, $media];
                 continue;
             }
             if (!preg_match('/([^{}]*)\}\s*/A', $css, $block, 0, $offset)) {
@@ -1745,14 +1746,14 @@ final class Stylesheet
             }
 
             $selectors = substr($source, $start, strlen($rule[1]));
-            $this->pendingRules[] = [$selectors, $body, $strings, $media];
+            $this->pendingRules[] = [$selectors, $body, $media];
         }
         if ($parents !== []) {
             throw new InvalidArgumentException('Invalid CSS rule.');
         }
     }
 
-    private function applyRules(): SplObjectStorage
+    private function applyRules(array $strings): SplObjectStorage
     {
         $pseudo = new SplObjectStorage();
         $blockProperties = [];
@@ -1760,7 +1761,7 @@ final class Stylesheet
         $this->counterStyles = CounterExtension::resolve($this->counterStyles);
         $allStyles = $this->inactiveStyles === [] ? $this->counterStyles
             : CounterExtension::resolve($this->counterStyles + $this->inactiveStyles);
-        foreach ($this->pendingRules as [$list, $blocks, $strings, $media]) {
+        foreach ($this->pendingRules as [$list, $blocks, $media]) {
             $styles = $media === MediaMatch::None ? $allStyles : $this->counterStyles;
             if (is_string($blocks)) {
                 $declarations = $generated = $blockProperty = null;

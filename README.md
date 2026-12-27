@@ -164,6 +164,8 @@ Use the `font` shorthand to set several font properties in one declaration. If y
 
 For example, with `h1 { font: italic bold 24px/1.5 serif }`, Galley prints headings in 24-pixel Times Bold Italic with a 36-pixel line height.
 
+Use `:root { --heading: bold 24px/1.5 "Times Roman" }` and `h2 { font: var(--heading); font-size: 20px }`. This produces bold text with a 1.5 line-height multiplier. At 20 pixels, consecutive lines are 30 pixels apart.
+
 You can also use `font` in `@page` and its margin boxes.
 
 Use `font: inherit` to restore the parent element's font settings after an earlier rule changed them.
@@ -906,7 +908,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of 530 visual comparisons, 292 use unchanged test and reference file pairs from Web Platform Tests (WPT).
+Of 531 visual comparisons, 292 use unchanged test and reference pairs from the Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
