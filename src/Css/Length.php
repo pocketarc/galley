@@ -80,9 +80,9 @@ final class Length
         return new self($scale->numerator, '', $unit, $scale->sign, $scale);
     }
 
-    public function isAbsolute(): bool
+    public function calculationUnit(): string
     {
-        return isset(self::PIXELS_PER_UNIT[$this->unit]);
+        return isset(self::PIXELS_PER_UNIT[$this->unit]) ? 'px' : $this->unit;
     }
 
     private static function unit(string $unit, bool $percentage, bool $viewport, bool $unitless): ?string

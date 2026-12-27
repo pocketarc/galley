@@ -39,7 +39,104 @@ final class AbsoluteValueTest extends TestCase
         self::assertSame(Pdf::html($reference)->output(), Pdf::html($html)->output());
     }
 
-    public function testUpstreamAbsoluteValuesAndNumericSigns(): void
+    public function testLengthSignsPlaceThreeLinesAtFixedIndents(): void
+    {
+        $path = __DIR__.'/../proof/fixtures/length-signs-';
+        $html = file_get_contents($path.'print.html');
+        $reference = file_get_contents($path.'ref.html');
+        self::assertIsString($html);
+        self::assertIsString($reference);
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertCount(1, $pages);
+        self::assertEquals([32, 44, 56], array_column($pages[0], 'leftPx'));
+        self::assertSame([41, 71, 101], array_column($pages[0], 'baselinePx'));
+        self::assertSame(Pdf::html($reference)->output(), Pdf::html($html)->output());
+    }
+
+    #[TestWith(['1in - 72pt', 0])]
+    #[TestWith(['1cm - 40q', 0])]
+    #[TestWith(['1mm - 3.78px', -1])]
+    #[TestWith(['1pt - 1px', 1])]
+    #[TestWith(['1.000000000000000001px - 1px', 1])]
+    #[TestWith(['.999999999999999999ch - 1ch', -1])]
+    #[TestWith(['-0vw', 0])]
+    #[TestWith(['1ex / 3 + 2ex / 3 - 1ex', 0])]
+    #[TestWith(['max(-.5rcap, -1rcap)', -1])]
+    #[TestWith(['clamp(-2lh, 1lh, 3lh)', 1])]
+    #[TestWith(['round(1.5rem, 1rem) - 2rem', 0])]
+    #[TestWith(['mod(-1em, 3em)', 1])]
+    #[TestWith(['rem(-1rlh, 3rlh)', -1])]
+    #[TestWith(['1svw - 1dvi', 0])]
+    #[TestWith(['1vb - 2lvh', -1])]
+    #[TestWith(['abs(-.1vmin)', 1])]
+    public function testLengthSignsUseExactFractions(string $argument, int $expected): void
+    {
+        $sign = CalculationParser::parse('sign('.$argument.')', true);
+        self::assertInstanceOf(LengthScale::class, $sign);
+        self::assertSame(1, $sign->denominator);
+        self::assertSame($expected, $sign->numerator * $sign->sign);
+    }
+
+    #[TestWith(['1em - 17px'])]
+    #[TestWith(['1px - 1rem'])]
+    #[TestWith(['1em - 1rem'])]
+    #[TestWith(['1ex + 1ch'])]
+    #[TestWith(['1vw - 1vh'])]
+    #[TestWith(['(1vw) - 1vh'])]
+    #[TestWith(['calc(1em) - 17px'])]
+    #[TestWith(['abs(-1px) - 1rem'])]
+    #[TestWith(['max(calc(1ch), abs(-1em))'])]
+    #[TestWith(['max(1px, 2em)'])]
+    #[TestWith(['round(2em, 1px)'])]
+    #[TestWith(['1em + 0%'])]
+    #[TestWith(['0%'])]
+    #[TestWith(['1dpi'])]
+    #[TestWith(['1px + 1'])]
+    #[TestWith(['1ch * 2ch'])]
+    #[TestWith(['1em / sign(1in - 96px)'])]
+    public function testLengthSignsRejectUnknownOrMixedBases(string $argument): void
+    {
+        self::assertNull(CalculationParser::parse('sign('.$argument.')', true));
+    }
+
+    public function testNestedSignsKeepTheirUnitsSeparate(): void
+    {
+        $value = CalculationParser::parse('sign(1em + 2em * sign(1pt - 2px) + .5em)', false);
+        self::assertEquals(new LengthScale(1, 1, -1), $value);
+        self::assertNull(CalculationParser::parse('sign(1em + 2em * sign(1px) - 1px)', false));
+        self::assertNull(CalculationParser::parse('sign(1vw)', false));
+        $length = LengthComparison::parse('calc(1em + sign(1vw) * 1px)', true);
+        self::assertInstanceOf(LengthCalculation::class, $length);
+        self::assertFalse($length->usesViewport());
+        self::assertTrue($length->usesPageFont());
+        self::assertSame(21, $length->fontPixels(20, Font::Courier, 25, null));
+    }
+
+    public function testRelativeSignsDoNotDeferAbsoluteLengthValidation(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(Length::PIXEL_ERROR);
+        Pdf::html('<style>@media screen {p {width:calc(.5px * sign(1em))}}</style><p>X</p>');
+    }
+
+    public function testLengthSignsRespectTheCalculationLimits(): void
+    {
+        $terms = implode(' + ', array_fill(0, 31, '1ch'));
+        self::assertEquals(new LengthScale(), CalculationParser::parse('sign('.$terms.' + 1ch)', false));
+        self::assertNull(CalculationParser::parse('sign('.$terms.' + 1ch * sign(1px))', false));
+        self::assertNull(CalculationParser::parse('calc(1em / sign(2mm - 8q))', false));
+    }
+
+    public function testLineHeightInheritsTheSignAsAMultiplier(): void
+    {
+        $html = '<style>html {font-size:20px; line-height:sign(1em)} p {font-size:12px}</style><p>A<br>B</p>';
+        $flow = Flow::read($html, new Paper());
+        self::assertSame(20, $flow->lineHeightPx);
+        $pages = iterator_to_array(TextLayout::pages($flow));
+        self::assertSame(12, $pages[0][1]->baselinePx - $pages[0][0]->baselinePx);
+    }
+
+    public function testUpstreamAbsoluteValuesAndSigns(): void
     {
         $html = file_get_contents(self::WPT.'computed.html');
         self::assertIsString($html);
@@ -73,7 +170,7 @@ final class AbsoluteValueTest extends TestCase
                 ++$fractional;
             }
         }
-        self::assertSame([20, 26, 10, 87], [$numbers, $lengths, $fractional, $unsupported]);
+        self::assertSame([50, 26, 10, 57], [$numbers, $lengths, $fractional, $unsupported]);
     }
 
     public function testInvalidAbsoluteValuesAndSigns(): void
@@ -112,7 +209,7 @@ final class AbsoluteValueTest extends TestCase
         self::assertNull(LengthComparison::parse('abs(-1vw)', false));
         self::assertNull(LengthComparison::parse('calc(2px * abs(-2px))', true));
         self::assertNull(CalculationParser::parse('calc(1px / sign(2 - 2))', true));
-        self::assertNull(CalculationParser::parse('sign(1em)', true));
+        self::assertNull(LengthComparison::parse('sign(1em)', true));
         self::assertNull(CalculationParser::parse('sign(1%)', true));
         self::assertInstanceOf(LengthCalculation::class, LengthComparison::parse('abs(min(-10%, 1em))', false));
     }

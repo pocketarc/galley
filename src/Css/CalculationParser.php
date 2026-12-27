@@ -15,6 +15,7 @@ final class CalculationParser
     private int $remaining = 32;
     private bool $space = false;
     private bool $absolute = true;
+    private ?string $signUnit = null;
 
     private function __construct(
         private readonly string $value,
@@ -75,16 +76,13 @@ final class CalculationParser
         return $length->fractions($size, $font, Length::normalLineHeight($size), null, null)->evaluate(null, 1);
     }
 
-    private function sign(LengthCalculation|LengthScale|Resolution $argument): ?LengthScale
+    private function sign(LengthCalculation|LengthScale|Resolution $argument): LengthScale
     {
-        if ($argument instanceof LengthCalculation) {
-            // Media query evaluation uses the initial font. Galley evaluates the sign of a length before applying the stylesheet.
-            if ($this->mediaFont === null) {
-                return null;
-            }
-            $argument = self::pixels($argument, $this->mediaFont);
-        }
-        $value = $argument instanceof Resolution ? $argument->dpi : $argument;
+        $value = match (true) {
+            $argument instanceof LengthCalculation => self::pixels($argument, $this->mediaFont ?? Font::Courier),
+            $argument instanceof Resolution => $argument->dpi,
+            default => $argument,
+        };
 
         return new LengthScale($value->numerator === 0 ? 0 : 1, 1, $value->sign);
     }
@@ -101,7 +99,15 @@ final class CalculationParser
         $operator = $match[1] ?? 'calc';
         if (in_array($operator, ['calc', 'abs', 'sign'], true)) {
             $this->skipSpaces();
-            $argument = $this->sum($depth);
+            if ($operator === 'sign' && $this->mediaFont === null) {
+                // Each nested `sign()` resolves its own unit before its result multiplies a length in another unit.
+                $outerUnit = $this->signUnit;
+                $this->signUnit = '';
+                $argument = $this->sum($depth);
+                $this->signUnit = $outerUnit;
+            } else {
+                $argument = $this->sum($depth);
+            }
             if ($argument === null || ($this->value[$this->offset] ?? '') !== ')') {
                 return null;
             }
@@ -293,13 +299,24 @@ final class CalculationParser
 
         if ($unit !== null) {
             $term = Length::product($scale, $unit, $this->viewport);
-            if ($term !== null) {
-                $this->absolute = $this->absolute && $term->isAbsolute();
-
-                return LengthSum::single($term);
+            if ($term === null) {
+                return $this->mediaFont === null ? null : Resolution::from($scale, $unit);
+            }
+            $basis = $term->calculationUnit();
+            if ($this->signUnit === null) {
+                $this->absolute = $this->absolute && $basis === 'px';
+            } else {
+                if ($basis === '%' || ($this->signUnit !== '' && $this->signUnit !== $basis)) {
+                    return null;
+                }
+                $this->signUnit = $basis;
+                // For shared relative units, the unit scale is positive and cancels from the sign calculation.
+                if ($basis !== 'px') {
+                    $term = Length::product($scale, 'px', false);
+                }
             }
 
-            return $this->mediaFont === null ? null : Resolution::from($scale, $unit);
+            return $term === null ? null : LengthSum::single($term);
         }
 
         // Keep the scale separate until the percentage basis is available.

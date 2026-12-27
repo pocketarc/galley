@@ -3476,7 +3476,17 @@ For `font-size`, `line-height`, `vertical-align`, `text-indent`, `letter-spacing
 
 `abs()` takes one calculation and returns its magnitude in the same units. In `text-indent: abs(10% - 20px)`, Galley resolves the percentage against the content width before taking the absolute value. Columns of 100, 200 and 400 pixels give indents of 10, 0 and 20 pixels respectively.
 
-In text properties, `sign()` accepts one unitless calculation. It returns −1 for a negative number, 0 for zero and 1 for a positive number. For example, `word-spacing: calc(2px * sign(1 - 3 / 2))` reduces the gap between words by 2 pixels. Text properties reject lengths and percentages inside `sign()`. [Media queries](#print-capabilities) also accept lengths and resolutions.
+[`sign()`](https://www.w3.org/TR/css-values-4/#sign-funcs) returns a number. A negative argument gives −1, zero gives 0 and a positive argument gives 1. For example, `word-spacing: calc(2px * sign(1ch - 2ch))` reduces the gap between words by 2 pixels.
+
+| Argument | Example | Result |
+| --- | --- | --- |
+| A unitless calculation | `sign(1 - 3 / 2)` | −1 |
+| Absolute lengths in any supported units | `sign(1in - 96px)` | 0 |
+| Lengths in one relative unit | `sign(1em - .5em)` | 1 |
+
+Galley keeps fractional differences when evaluating the sign. For example, `sign(1pt - 1px)` gives 1 because a point is one and a third pixels. Each nested `sign()` takes its own argument, so `sign(1em * sign(-1px))` gives −1.
+
+Layout calculations reject percentages inside `sign()` and combinations that depend on a font or page size, such as `sign(1em - 17px)` and `sign(1vw - 1vh)`. Viewport units are available only where the property accepts them. [Media queries](#print-capabilities) can compare font units with pixels using the initial font. They also accept resolutions.
 
 For example, `line-height: clamp(1, 3 / 2, 2)` selects a multiplier of 1.5. A block in 20-pixel type has 30-pixel lines. A child in 10-pixel type inherits the multiplier and has 15-pixel lines. With `tab-size: min(4, 5 / 2)`, each block uses two and a half spaces in its own font.
 

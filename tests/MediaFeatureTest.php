@@ -215,7 +215,7 @@ final class MediaFeatureTest extends TestCase
 
     #[TestWith(['width: calc(1dpi)'])]
     #[TestWith(['width: calc(1px * sign(1x))'])]
-    #[TestWith(['line-height: sign(1em)'])]
+    #[TestWith(['line-height: sign(17px - 1em)'])]
     public function testMediaCalculationsStayOutOfLayout(string $declaration): void
     {
         $this->expectException(InvalidArgumentException::class);
