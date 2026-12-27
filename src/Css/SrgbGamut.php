@@ -137,9 +137,15 @@ final class SrgbGamut
         if ($space === 'srgb') {
             return $rgb;
         }
+        if ($space === 'display-p3' && $rgb[0] === $rgb[1] && $rgb[1] === $rgb[2]) {
+            return array_fill(0, 3, $rgb[0] / 255);
+        }
         $linear = array_map(static fn (float $byte) => self::linear($byte / 255), $rgb);
         if ($space === 'srgb-linear') {
             return $linear;
+        }
+        if (in_array($space, Color::PREDEFINED, true)) {
+            return self::toRgbSpace($space, $linear);
         }
         $ok = str_starts_with($space, 'ok');
         $lab = $ok ? self::toOklab($linear) : self::toLab($linear);
@@ -155,10 +161,14 @@ final class SrgbGamut
         return [$lightness, $chroma, fmod(rad2deg(atan2($b, $a)) + 360, 360)];
     }
 
-    public static function mixChannels(string $space, array $coordinates): array
+    public static function mixChannels(string $space, array $coordinates): ?array
     {
+        if ($space === 'display-p3' && $coordinates[0] === $coordinates[1] && $coordinates[1] === $coordinates[2]) {
+            $coordinates = array_fill(0, 3, 255 * $coordinates[0]);
+            $space = 'srgb';
+        }
         if ($space === 'srgb') {
-            return $coordinates;
+            return array_all($coordinates, static fn (float $value) => is_finite($value)) ? $coordinates : null;
         }
         if (str_ends_with($space, 'lch')) {
             $coordinates = self::polarToLab($coordinates[0], $coordinates[1], $coordinates[2] ?? 0);
@@ -167,11 +177,12 @@ final class SrgbGamut
             'srgb-linear' => $coordinates,
             'oklab', 'oklch' => self::fromOklab($coordinates),
             'lab', 'lch' => self::fromLab($coordinates),
-            default => throw new LogicException($space),
+            default => self::toLinearSrgb($space, $coordinates),
         };
 
         // Preserve out-of-gamut channels in nested mixes until final paint.
-        return array_map(static fn (float $channel) => 255 * self::encoded($channel), $linear);
+        return array_all($linear, static fn (float $value) => is_finite($value))
+            ? array_map(static fn (float $channel) => 255 * self::encoded($channel), $linear) : null;
     }
 
     public static function mixPaint(array $rgb): string
@@ -181,19 +192,71 @@ final class SrgbGamut
         return self::map($encoded, static fn () => self::bytes(self::clip($encoded))) ?? throw new LogicException();
     }
 
-    private static function toLab(array $linear): array
+    private static function toRgbSpace(string $space, array $linear): array
+    {
+        [$x, $y, $z] = self::toXyz($linear);
+        if ($space === 'prophoto-rgb') {
+            [$x, $y, $z] = self::toD50([$x, $y, $z]);
+        }
+        $channels = match ($space) {
+            'display-p3' => [
+                446124 / 178915 * $x - 333277 / 357830 * $y - 72051 / 178915 * $z,
+                -14852 / 17905 * $x + 63121 / 35810 * $y + 423 / 17905 * $z,
+                11844 / 330415 * $x - 50337 / 660830 * $y + 316169 / 330415 * $z,
+            ],
+            'a98-rgb' => [
+                1829569 / 896150 * $x - 506331 / 896150 * $y - 308931 / 896150 * $z,
+                $linear[1],
+                16779 / 1248040 * $x - 147721 / 1248040 * $y + 1266979 / 1248040 * $z,
+            ],
+            'prophoto-rgb' => [
+                1.3457868816471583 * $x - 0.25557208737979464 * $y - 0.05110186497554526 * $z,
+                -0.5446307051249019 * $x + 1.5082477428451468 * $y + 0.02052744743642139 * $z,
+                1.2119675456389452 * $z,
+            ],
+            'rec2020' => [
+                30757411 / 17917100 * $x - 6372589 / 17917100 * $y - 4539589 / 17917100 * $z,
+                -19765991 / 29648200 * $x + 47925759 / 29648200 * $y + 467509 / 29648200 * $z,
+                792561 / 44930125 * $x - 1921689 / 44930125 * $y + 42328811 / 44930125 * $z,
+            ],
+            default => throw new LogicException($space),
+        };
+
+        return array_map(static fn (float $v) => match ($space) {
+            'display-p3' => self::encoded($v),
+            'a98-rgb' => self::signedPower($v, 256 / 563),
+            'prophoto-rgb' => abs($v) < 1 / 512 ? 16 * $v : self::signedPower($v, 1 / 1.8),
+            'rec2020' => self::signedPower($v, 1 / 2.4),
+        }, $channels);
+    }
+
+    private static function toXyz(array $linear): array
     {
         [$r, $g, $b] = $linear;
-        $x = 506752 / 1228815 * $r + 87881 / 245763 * $g + 12673 / 70218 * $b;
-        $y = 87098 / 409605 * $r + 175762 / 245763 * $g + 12673 / 175545 * $b;
-        $z = 7918 / 409605 * $r + 87881 / 737289 * $g + 1001167 / 1053270 * $b;
 
-        // Adapt sRGB's D65 white point to D50 before converting XYZ to Lab.
-        $d50 = [
-            (1.0479297925449969 * $x + 0.022946870601609652 * $y - 0.05019226628920524 * $z) * (0.3585 / 0.3457),
-            0.02962780877005599 * $x + 0.9904344267538799 * $y - 0.017073799063418826 * $z,
-            (-0.009243040646204504 * $x + 0.015055191490298152 * $y + 0.7518742814281371 * $z) * (0.3585 / 0.2958),
+        return [
+            506752 / 1228815 * $r + 87881 / 245763 * $g + 12673 / 70218 * $b,
+            87098 / 409605 * $r + 175762 / 245763 * $g + 12673 / 175545 * $b,
+            7918 / 409605 * $r + 87881 / 737289 * $g + 1001167 / 1053270 * $b,
         ];
+    }
+
+    private static function toD50(array $xyz): array
+    {
+        [$x, $y, $z] = $xyz;
+
+        return [
+            1.0479297925449969 * $x + 0.022946870601609652 * $y - 0.05019226628920524 * $z,
+            0.02962780877005599 * $x + 0.9904344267538799 * $y - 0.017073799063418826 * $z,
+            -0.009243040646204504 * $x + 0.015055191490298152 * $y + 0.7518742814281371 * $z,
+        ];
+    }
+
+    private static function toLab(array $linear): array
+    {
+        // Adapt sRGB's D65 white point to D50 before converting XYZ to Lab.
+        [$x, $y, $z] = self::toD50(self::toXyz($linear));
+        $d50 = [$x * (0.3585 / 0.3457), $y, $z * (0.3585 / 0.2958)];
         [$fx, $fy, $fz] = array_map(static fn (float $v) =>
             $v > 216 / 24389 ? self::cubeRoot($v) : (24389 / 27 * $v + 16) / 116, $d50);
 

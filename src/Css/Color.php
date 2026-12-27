@@ -8,7 +8,8 @@ use LogicException;
 
 final class Color
 {
-    private const array PREDEFINED = [
+    private const string COLOR_FUNCTION = '/\Acolor\([ \t\r\n\f]*([a-z0-9-]++)[ \t\r\n\f]++([^()]*+)\)\z/';
+    public const array PREDEFINED = [
         'srgb', 'srgb-linear', 'display-p3', 'display-p3-linear', 'a98-rgb', 'prophoto-rgb', 'rec2020',
         'xyz', 'xyz-d50', 'xyz-d65',
     ];
@@ -257,11 +258,14 @@ final class Color
         if (!str_contains($token, '(')) {
             return self::simplePaint($token);
         }
-        if (!preg_match('/\A(rgba?\(|color\([ \t\r\n\f]*srgb[ \t\r\n\f]++)([^()]*+)\)\z/', $token, $match)) {
+        if (preg_match(self::COLOR_FUNCTION, $token, $match)
+            && in_array($match[1], self::PREDEFINED, true)) {
+            $model = $match[1];
+        } elseif (preg_match('/\A(rgba?)\(([^()]*+)\)\z/', $token, $match)) {
+            $model = 'rgb';
+        } else {
             return null;
         }
-        $normalized = str_starts_with($match[1], 'color');
-        $model = $normalized ? 'srgb' : 'rgb';
         $parts = self::arguments($model, $match[2]);
         if ($parts === null) {
             return null;
@@ -278,13 +282,17 @@ final class Color
             if ($percent) {
                 $component /= 100;
             }
-            if ($normalized && ($component < 0 || $component > 1)) {
-                return null;
+            if ($model === 'rgb') {
+                $component = max(0, min(255, $percent ? $component * 255 : $component));
+            } elseif ($model === 'srgb') {
+                $component *= 255;
             }
-            $rgb[] = max(0, min(255, $percent || $normalized ? $component * 255 : $component));
+            $rgb[] = $component;
         }
 
-        return $opacity === 0 ? self::TRANSPARENT : $rgb;
+        $input = SrgbGamut::mixChannels($model === 'rgb' ? 'srgb' : $model, $rgb);
+
+        return $input !== null && $opacity === 0 ? self::TRANSPARENT : $input;
     }
 
     private static function simplePaint(string $value): ?string
@@ -301,7 +309,7 @@ final class Color
 
             return self::functional($model, $function[2]);
         }
-        if (preg_match('/\Acolor\([ \t\r\n\f]*([a-z0-9-]++)[ \t\r\n\f]++([^()]*+)\)\z/', $value, $function)
+        if (preg_match(self::COLOR_FUNCTION, $value, $function)
             && in_array($function[1], self::PREDEFINED, true)) {
             return self::functional($function[1], $function[2]);
         }

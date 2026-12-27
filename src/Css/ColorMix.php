@@ -24,7 +24,7 @@ final class ColorMix
             return new self('oklab', null);
         }
         $offset += strlen($start[0]);
-        $pattern = '/(srgb-linear|srgb|oklab|lab|oklch|lch)'
+        $pattern = '/([a-z0-9-]++)'
             .'(?:[ \t\r\n\f]++(shorter|longer|increasing|decreasing)[ \t\r\n\f]++hue)?[ \t\r\n\f]*+,[ \t\r\n\f]*+/A';
         if (!preg_match($pattern, $value, $match, 0, $offset)) {
             return null;
@@ -35,7 +35,17 @@ final class ColorMix
             return null;
         }
 
-        return new self($match[1], $match[2] ?? ($polar ? 'shorter' : null));
+        if (!in_array($match[1], [...Color::PREDEFINED, 'lab', 'oklab', 'lch', 'oklch'], true)) {
+            return null;
+        }
+        // Weighted averaging commutes with the linear transformations among XYZ, linear Display P3, and linear
+        // sRGB only when all channels are present.
+        $space = match ($match[1]) {
+            'xyz', 'xyz-d50', 'xyz-d65', 'display-p3-linear' => 'srgb-linear',
+            default => $match[1],
+        };
+
+        return new self($space, $match[2] ?? ($polar ? 'shorter' : null));
     }
 
     public function readPercentage(string $value, int &$offset): bool
