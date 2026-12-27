@@ -22,6 +22,7 @@ final readonly class ElementStrings
         Stylesheet $styles,
         public bool $inline = false,
         string $collapse = 'collapse',
+        public ?string $targetId = null,
     ) {
         $needsText = $needsInitial = false;
         foreach ($assignments as [, $parts]) {

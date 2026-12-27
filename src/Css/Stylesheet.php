@@ -59,6 +59,7 @@ final class Stylesheet
     private array $pendingRules = [];
     private array $targetTexts = [];
     private ?SplObjectStorage $counterTargets = null;
+    private ?SplObjectStorage $pageTargets = null;
     private bool $recordingTargets = false;
     private array $counterStyles = [];
     private array $inactiveStyles = [];
@@ -81,6 +82,7 @@ final class Stylesheet
         private readonly HTMLDocument $document,
         private readonly Paper $defaults,
         Font $font = Font::Courier,
+        private readonly ?array $targetPages = null,
     ) {
         $this->mayHideElements = $document->querySelector('[hidden]') !== null;
         $this->styles = new SplObjectStorage();
@@ -238,8 +240,29 @@ final class Stylesheet
         return $assignments === [] ? null : new ElementStrings($assignments, $element, $this);
     }
 
+    public function hasPageTargets(): bool
+    {
+        return $this->pageTargets !== null;
+    }
+
+    public function targetId(Element $element): ?string
+    {
+        return $this->pageTargets[$element] ?? null;
+    }
+
+    public function finishPageTargets(): void
+    {
+        $this->pageTargets = null;
+    }
+
     public function targetCounter(Element $target, CounterReference $counter): CounterValue|string
     {
+        if ($counter->name === 'page') {
+            $number = $this->targetPages === null ? ($this->targetId($target) === null ? null : 1)
+                : ($this->targetPages[$target->id] ?? null);
+
+            return $number === null ? '' : new CounterValue($counter, [$number]);
+        }
         $levels = $this->counterTargets[$target][$counter->name] ?? null;
 
         return $levels === null ? '' : new CounterValue($counter, $levels);
@@ -250,10 +273,8 @@ final class Stylesheet
         if (isset($this->targetTexts[$target->id])) {
             return $this->targetTexts[$target->id];
         }
-        for ($ancestor = $target; $ancestor !== null; $ancestor = $ancestor->parentElement) {
-            if ($this->hidesSubtree($ancestor) || Markup::isMetadata($ancestor->localName)) {
-                return $this->targetTexts[$target->id] = '';
-            }
+        if (!$this->visibleTarget($target)) {
+            return $this->targetTexts[$target->id] = '';
         }
 
         // Read only the original text, including self-references and references to later elements.
@@ -702,11 +723,27 @@ final class Stylesheet
         return [max($required, $size), $start ?? $free, $end ?? $free];
     }
 
+    private function visibleTarget(Element $target): bool
+    {
+        for ($ancestor = $target; $ancestor !== null; $ancestor = $ancestor->parentElement) {
+            if ($this->hidesSubtree($ancestor) || Markup::isMetadata($ancestor->localName)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private function registerTargets(Element $source, GeneratedText $text): void
     {
         foreach ($text->counterTargets as $reference) {
             $target = $reference->element($source);
-            if ($target === null || Markup::isMetadata($target->localName)) {
+            if ($target === null || !$this->visibleTarget($target)) {
+                continue;
+            }
+            if ($reference->counter->name === 'page') {
+                $this->pageTargets ??= new SplObjectStorage();
+                $this->pageTargets[$target] = $target->id;
                 continue;
             }
             $this->counterTargets ??= new SplObjectStorage();

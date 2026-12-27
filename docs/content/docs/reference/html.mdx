@@ -88,6 +88,7 @@ sources:
   - src/Layout/Bullet.php
   - src/Layout/Clip.php
   - src/Layout/BlockStrings.php
+  - src/Layout/PageCounters.php
   - src/Layout/BlockWidth.php
   - src/Layout/BorderSide.php
   - src/Layout/PatternedLine.php
@@ -211,6 +212,7 @@ sources:
   - tests/GeneratedListItemTest.php
   - tests/GeneratedContentTest.php
   - tests/TargetCounterTest.php
+  - tests/TargetPageTest.php
   - tests/TargetTextTest.php
   - tests/RunningHeaderTest.php
   - tests/FirstLetterContentTest.php
@@ -1179,7 +1181,28 @@ The last argument can specify a [counter style](#counter-styles). It defaults to
 
 Galley reads the counter after the destination's own reset, increment and assignment. Changes in its marker, prefix or children come later. A visible destination with no counter of that name gives zero. A hidden or missing destination gives an empty string. A reference leaves the counters at the link unchanged.
 
-These functions reject `page` and `pages`. You can still use [page counters](#page-counters) in page margins, running titles and bookmarks.
+#### Page numbers in cross-references
+
+Use `target-counter(attr(href), page)` to print the page number where the destination starts. The optional third argument sets the [counter style](#counter-styles) for the reference. It defaults to `decimal`.
+
+```html
+<style>
+  @page :first { counter-reset: page 8 }
+  nav a::after { content: " ... " target-counter(attr(href), page) }
+  h2 { break-before: page }
+</style>
+<nav><a href="#terms">Terms</a><br><a href="#fees">Fees</a></nav>
+<h2 id="terms">Terms</h2>
+<h2 id="fees">Fees</h2>
+```
+
+The first sheet has page number 9. The two entries read `Terms ... 10` and `Fees ... 11`. With `target-counter(attr(href), page, lower-roman)`, the numbers read `x` and `xi`. The reference uses the [page counter](#page-counters) after the destination page's resets, increments and assignments.
+
+A block takes the number of the page where its first row starts. An inline element takes the number of the page where its text starts, even if the preceding space stays on another page. An empty block that reserves no space takes the next row's page number, or the last page number when no row follows. Missing and hidden destinations contribute no text.
+
+A longer number can wrap and move the destination. Galley recalculates the page numbers until they match the layout. If the numbers alternate or still differ after 16 passes, Galley throws an `InvalidArgumentException`. Leave more room for the number or put a forced page break before the destination.
+
+Only `target-counter()` accepts `page`. Neither cross-reference function accepts `pages`. Use `counter(pages)` for the total number of sheets in a margin box, a running title or a bookmark.
 
 ### Inline quotations
 

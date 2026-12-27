@@ -16,8 +16,11 @@ final class BlockStrings
     private ?int $paragraph = null;
     private bool $space = false;
 
-    public function __construct(public readonly int $id, public readonly array $assignments)
-    {
+    public function __construct(
+        public readonly int $id,
+        public readonly array $assignments,
+        public readonly ?string $targetId = null,
+    ) {
         $this->needsText = array_any($assignments, static fn (array $set) => in_array(TextSource::Text, $set[1], true));
         $this->needsInitial = array_any($assignments, static fn (array $set) => in_array(TextSource::FirstLetter, $set[1], true));
     }
