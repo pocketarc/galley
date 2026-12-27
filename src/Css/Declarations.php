@@ -83,7 +83,7 @@ final class Declarations
                 'outline', 'outline-width', 'outline-offset', 'size',
                 'width', 'min-width', 'max-width', 'inline-size', 'min-inline-size', 'max-inline-size',
                 'height', 'min-height', 'max-height', 'block-size', 'min-block-size', 'max-block-size',
-            ], true)) {
+            ], true) && stripos($value, 'color-mix(') === false) {
                 $value = str_replace("\v", ' ', $value);
             }
             yield str_replace("\v", ' ', $declaration) => [$name, $value, isset($parts[3])];
@@ -1249,7 +1249,7 @@ final class Declarations
                 $parsed = match ($property) {
                     'width' => self::lineWidth($token, $viewport),
                     'style' => in_array($token, self::LINE_STYLES, true) ? $token : null,
-                    'color' => Color::parsePaint(str_replace("\v", ' ', $token), partial: true),
+                    'color' => Color::paintToken($token),
                 };
                 if ($parsed === null) {
                     return [];
@@ -1294,7 +1294,7 @@ final class Declarations
             } elseif ($width === null && ($length = self::lineWidth($part, $viewport)) !== null) {
                 $width = $length;
             } elseif ($color === null) {
-                $color = Color::parsePaint(str_replace("\v", ' ', $part), partial: true);
+                $color = Color::paintToken($part);
                 if ($color === null) {
                     return [];
                 }

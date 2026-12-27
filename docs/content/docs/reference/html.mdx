@@ -136,6 +136,7 @@ sources:
   - tests/CharacterWidthTest.php
   - tests/ColorTest.php
   - tests/ContrastColorTest.php
+  - tests/CalculatedColorMixTest.php
   - tests/ColorMixTest.php
   - tests/CombinatorTest.php
   - tests/CssTest.php
@@ -4498,6 +4499,12 @@ A [missing component](https://www.w3.org/TR/css-color-4/#interpolation-missing) 
 When the input and mixing spaces differ, Galley carries over corresponding channels. For example, a missing X in XYZ leaves red missing in sRGB. In a conversion from Lab to LCH, missing `a` and `b` together leave chroma and hue missing. A missing alpha (`/ none`) takes the other color’s alpha. An explicit `/ 0` sets zero opacity.
 
 A percentage from 0% to 100% can precede or follow each color. Colors without a percentage share the remainder equally. For example, `color-mix(in srgb, red 50%, lime, blue)` uses 50% red, 25% lime and 25% blue. If the total exceeds 100%, Galley divides each percentage by the total. Two shares of 80% give equal amounts.
+
+A share can be a [calculation](#calculations-for-text) that produces a percentage. In `color-mix(in srgb, red calc(100% / 4), blue)`, red gets 25% and blue gets the remaining 75%. You can put the calculation before the color, as in `color-mix(in srgb, min(25%, 40%) red, blue)`. Both print as `#4000bf`. A unitless result such as `calc(25)` is invalid.
+
+Galley limits each calculated share to the range from 0% to 100% after evaluating the expression and before adding the shares. For example, `color-mix(in srgb, red calc(120%), blue 100%)` gives both colors the same weight. A literal `120%` is invalid.
+
+The calculation must be independent of layout. In `sign(100em - 1px)`, even the smallest supported font size of 1 pixel gives a positive difference. Galley accepts the result of 1. It rejects `sign(1em - 16px)` because its sign depends on the font size. This check applies to linear sums of `em` and absolute lengths.
 
 When all shares are explicit and their sum is below 100%, Galley scales the opacity of the mix by that sum. For example, `color-mix(in srgb, red 20%, blue 30%)` mixes two parts red with three parts blue and prints the result at 50% opacity (`#66009980`). A mix with all shares set to zero is transparent.
 
