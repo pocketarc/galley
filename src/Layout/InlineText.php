@@ -141,8 +141,8 @@ final class InlineText
                 throw new InvalidArgumentException('Only one leader is allowed per line.');
             }
         }
-        $raw = is_string($part) ? $part : $part->text;
         $display = is_string($part) ? $part : $part->display($this->original ?? $this->text, $this->language);
+        $raw = is_string($part) ? $part : $part->sourceFor($display);
         $spaces = $part->spaces ?? SpaceMode::Collapse;
         $trim = $spaces === SpaceMode::Collapse && ($this->text === '' || $this->endsInCollapsedSpace());
         $piece = self::normalize($display, $spaces, $trim);
@@ -205,7 +205,15 @@ final class InlineText
         }
         if ($display !== $raw) {
             $this->original ??= $this->text;
-            $this->original .= self::normalize($raw, $spaces, $trim);
+            $source = self::normalize($raw, $spaces, $trim);
+            // Keep both letters of one sharp s on the same line, including with `line-break: anywhere`.
+            $at = 0;
+            while (($at = strpos($source, TextRun::CONTINUATION, $at)) !== false) {
+                $this->setWrapMode($offset + $at, WrapMode::NoWrap);
+                ++$at;
+                $this->setWrapMode($offset + $at, $mode);
+            }
+            $this->original .= $source;
         } elseif ($this->original !== null) {
             $this->original .= $piece;
         }

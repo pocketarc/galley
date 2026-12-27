@@ -101,7 +101,7 @@ final class MarginLayout
             if ($text !== '') {
                 $lines[$name] = new TextLine($text, 0, $breaker->baseline, $size,
                     color: $run->color, wordSpacingPx: str_contains($text, ' ') ? $word : 0,
-                    letterSpacingPx: strlen($text) > 1 ? $letter : 0, original: $text === $original ? null : $original,
+                    letterSpacingPx: strlen($text) > 1 ? $letter : 0, original: $text === $original ? null : $run->sourceFor($text),
                     font: $font, baselineOffsetPx: $breaker->baseline,
                     decorationChanges: $box['decorations'] === [] ? [] : [0 => $box['decorations']]);
             }

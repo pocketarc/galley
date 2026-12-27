@@ -6,7 +6,7 @@ namespace PocketArc\Galley;
 
 final class WinAnsi
 {
-    private const string EXTRA = '¡-¬®-´¶-Þà-ÿŠŒŽŸšœž€‚„…†‡ˆ‰‹‘’“”•–—˜™›';
+    private const string EXTRA = '¡-¬®-ÿŠŒŽŸšœžƒ€‚„…†‡ˆ‰‹‘’“”•–—˜™›';
     public const string UNSUPPORTED_TEXT = '/[^\t\n\f\r\x20-\x7e'.self::EXTRA.'\x{00a0}\x{00ad}\x{200b}]/u';
     public const string NONPRINTING = '/[^\x20-\x7e'.self::EXTRA.']/u';
 
@@ -18,8 +18,10 @@ final class WinAnsi
         ."\xe0\xe1\xe2\xe3\xe4\xe5\xe6\xe7\xe8\xe9\xea\xeb\xec\xed\xee\xef"
         ."\xf0\xf1\xf2\xf3\xf4\xf5\xf6\xf8\xf9\xfa\xfb\xfc\xfd\xfe\x9a\x9c\x9e\xff";
 
+    public const string OTHER_LOWER = "\x83\xb5\xdf";
+
     private const array GLYPHS = [
-        '€' => "\x80", '‚' => "\x82", '„' => "\x84", '…' => "\x85", '†' => "\x86",
+        '€' => "\x80", '‚' => "\x82", 'ƒ' => "\x83", '„' => "\x84", '…' => "\x85", '†' => "\x86",
         '‡' => "\x87", 'ˆ' => "\x88", '‰' => "\x89", 'Š' => "\x8a", '‹' => "\x8b",
         'Œ' => "\x8c", 'Ž' => "\x8e", '‘' => "\x91", '’' => "\x92", '“' => "\x93",
         '”' => "\x94", '•' => "\x95", '–' => "\x96", '—' => "\x97", '˜' => "\x98",
@@ -27,7 +29,7 @@ final class WinAnsi
         'Ÿ' => "\x9f", '¡' => "\xa1", '¢' => "\xa2", '£' => "\xa3", '¤' => "\xa4",
         '¥' => "\xa5", '¦' => "\xa6", '§' => "\xa7", '¨' => "\xa8", '©' => "\xa9",
         'ª' => "\xaa", '«' => "\xab", '¬' => "\xac", '®' => "\xae", '¯' => "\xaf",
-        '°' => "\xb0", '±' => "\xb1", '²' => "\xb2", '³' => "\xb3", '´' => "\xb4",
+        '°' => "\xb0", '±' => "\xb1", '²' => "\xb2", '³' => "\xb3", '´' => "\xb4", 'µ' => "\xb5",
         '¶' => "\xb6", '·' => "\xb7", '¸' => "\xb8", '¹' => "\xb9", 'º' => "\xba",
         '»' => "\xbb", '¼' => "\xbc", '½' => "\xbd", '¾' => "\xbe", '¿' => "\xbf",
         'À' => "\xc0", 'Á' => "\xc1", 'Â' => "\xc2", 'Ã' => "\xc3", 'Ä' => "\xc4",
@@ -36,7 +38,7 @@ final class WinAnsi
         'Ï' => "\xcf", 'Ð' => "\xd0", 'Ñ' => "\xd1", 'Ò' => "\xd2", 'Ó' => "\xd3",
         'Ô' => "\xd4", 'Õ' => "\xd5", 'Ö' => "\xd6", '×' => "\xd7", 'Ø' => "\xd8",
         'Ù' => "\xd9", 'Ú' => "\xda", 'Û' => "\xdb", 'Ü' => "\xdc", 'Ý' => "\xdd",
-        'Þ' => "\xde", 'à' => "\xe0", 'á' => "\xe1", 'â' => "\xe2", 'ã' => "\xe3",
+        'Þ' => "\xde", 'ß' => "\xdf", 'à' => "\xe0", 'á' => "\xe1", 'â' => "\xe2", 'ã' => "\xe3",
         'ä' => "\xe4", 'å' => "\xe5", 'æ' => "\xe6", 'ç' => "\xe7", 'è' => "\xe8",
         'é' => "\xe9", 'ê' => "\xea", 'ë' => "\xeb", 'ì' => "\xec", 'í' => "\xed",
         'î' => "\xee", 'ï' => "\xef", 'ð' => "\xf0", 'ñ' => "\xf1", 'ò' => "\xf2",
@@ -48,7 +50,7 @@ final class WinAnsi
     // PDF bookmarks and page labels use PDFDocEncoding. The same characters have different codes in WinAnsi page text.
     private const array DOCUMENT = [
         'ˆ' => "\x1a", '˜' => "\x1f", '†' => "\x81", '‡' => "\x82", '‰' => "\x8b", '™' => "\x92",
-        '€' => "\xa0", '•' => "\x80", '…' => "\x83", '—' => "\x84", '–' => "\x85",
+        '€' => "\xa0", '•' => "\x80", 'ƒ' => "\x86", '…' => "\x83", '—' => "\x84", '–' => "\x85",
         '‹' => "\x88", '›' => "\x89", '„' => "\x8c", '“' => "\x8d", '”' => "\x8e",
         '‘' => "\x8f", '’' => "\x90", '‚' => "\x91",
         'Œ' => "\x96", 'Š' => "\x97", 'Ÿ' => "\x98", 'Ž' => "\x99",
@@ -90,7 +92,7 @@ final class WinAnsi
 
         $unicode = [
             0x1a => 0x02c6, 0x1f => 0x02dc, 0x81 => 0x2020, 0x82 => 0x2021, 0x8b => 0x2030, 0x92 => 0x2122,
-            0x80 => 0x2022, 0x83 => 0x2026, 0x84 => 0x2014, 0x85 => 0x2013,
+            0x80 => 0x2022, 0x83 => 0x2026, 0x84 => 0x2014, 0x85 => 0x2013, 0x86 => 0x0192,
             0x88 => 0x2039, 0x89 => 0x203a, 0x8c => 0x201e, 0x8d => 0x201c, 0x8e => 0x201d,
             0x8f => 0x2018, 0x90 => 0x2019, 0x91 => 0x201a, 0x96 => 0x0152, 0x97 => 0x0160,
             0x98 => 0x0178, 0x99 => 0x017d, 0x9c => 0x0153, 0x9d => 0x0161, 0x9e => 0x017e, 0xa0 => 0x20ac,

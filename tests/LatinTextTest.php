@@ -94,7 +94,7 @@ final class LatinTextTest extends PaginationTestCase
 
     #[TestWith(['<p>cafē</p>'])]
     #[TestWith(['<p>cafe&#x301;</p>'])]
-    #[TestWith(['<p>ß</p>'])]
+    #[TestWith(['<p>ẞ</p>'])]
     #[TestWith(['<style>p::before{content:"\113"}</style><p>A</p>'])]
     public function testUnsupportedLettersStillFail(string $html): void
     {

@@ -153,6 +153,7 @@ sources:
   - tests/PunctuationTest.php
   - tests/LatinTextTest.php
   - tests/PrintSymbolTest.php
+  - tests/WinAnsiTextTest.php
   - tests/HiddenAttributeTest.php
   - tests/HslColorTest.php
   - tests/HwbColorTest.php
@@ -288,7 +289,7 @@ A document can have up to 8,191 pages. Each page can contain up to 8,191 paragra
 
 ### Latin letters
 
-All twelve built-in fonts support the following letters in addition to A–Z and a–z. You can use them in page text, lists, bookmarks, running titles and [CSS strings](#css-strings) without installing `mbstring`.
+All twelve built-in fonts support the following pairs in addition to A–Z and a–z. You can use them in page text, lists, bookmarks, running titles and [CSS strings](#css-strings) without installing `mbstring`.
 
 | Uppercase | Lowercase |
 | --- | --- |
@@ -297,6 +298,16 @@ All twelve built-in fonts support the following letters in addition to A–Z and
 | Ð Ñ Ò Ó Ô Õ Ö Ø | ð ñ ò ó ô õ ö ø |
 | Ù Ú Û Ü Ý Þ | ù ú û ü ý þ |
 | Š Œ Ž Ÿ | š œ ž ÿ |
+
+Three more characters have [special case rules](#letter-case).
+
+| Character | HTML | CSS escape | Example |
+| --- | --- | --- | --- |
+| ß | `&szlig;` | `\DF` | `Straße` |
+| µ | `&micro;` | `\B5` | `25 µm` |
+| ƒ | `&fnof;` | `\192` | `ƒ` |
+
+The micro sign `µ` (U+00B5) and the Greek letter `μ` (U+03BC) look alike. Only the micro sign is available in the built-in fonts.
 
 Use a precomposed letter for each accent. For example, `é`, `&eacute;` and `&#xE9;` all print the same letter in HTML. In CSS, use `é` or `\E9`.
 
@@ -311,7 +322,7 @@ Use a precomposed letter for each accent. For example, `é`, `&eacute;` and `&#x
 
 The heading prints as `CAFÉ`. Its bookmark and copied text read `café`. The paragraph reads `Crème brûlée`. The spaces after `\FB` and `\E9` end the escapes.
 
-Galley raises `InvalidArgumentException` for combining accents such as `e&#x301;` and letters outside the table such as `ē` and `ß`. [Document properties](#document-metadata) have separate character and extension requirements.
+Galley raises `InvalidArgumentException` for combining accents such as `e&#x301;` and letters outside these tables such as `ē` and `ẞ`. [Document properties](#document-metadata) have separate character and extension requirements.
 
 ### Print symbols
 
@@ -610,6 +621,15 @@ A negative result such as `calc(2 - 3)` sets the interval to zero. A negative li
 | `capitalize` | `Red ID` |
 
 The [Latin letters](#latin-letters) follow the same rules. For example, `uppercase` changes `œuvre` to `ŒUVRE` and `lowercase` changes `ÉTÉ` to `été`.
+
+With `uppercase`, the German sharp s (`ß`) prints as `SS`. At the start of a word, `capitalize` changes it to `Ss`. Both letters count toward the line width, and Galley keeps them together at a line break. The bookmark and copied text keep the original `ß`.
+
+```html
+<h2 style="text-transform: uppercase">Straße</h2>
+<p>25 &micro;m</p>
+```
+
+The heading prints as `STRASSE` and the paragraph reads `25 µm`. A transformation that requires the capital form of `µ` or `ƒ` raises `InvalidArgumentException`. Both capitals fall outside WinAnsi. Use `text-transform: none` on a span to preserve the unit in uppercase text.
 
 `capitalize` changes the initial letter of each word and preserves the case of the remaining letters. Letters, digits and underscores belong to the same word. A straight or curly apostrophe inside a word keeps it together. A middle dot between letters also keeps them in one word, so `l·l` becomes `L·l`. For example, `today’s fees` becomes `Today’s Fees`. A hyphen starts a new word. For example, `john's red-book_id` prints as `John's Red-Book_id`. A span boundary or a line break caused by wrapping leaves a word intact.
 

@@ -9,6 +9,7 @@ use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Css\ListSymbol;
 use PocketArc\Galley\Html\ElementStrings;
 use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Html\TextRun;
 use PocketArc\Galley\Layout\BlockStrings;
 use PocketArc\Galley\Layout\BorderSide;
 use PocketArc\Galley\Layout\Bullet;
@@ -840,7 +841,10 @@ final class PdfWriter
             if ($line->hyphenLength > 0 && $offset < strlen($line->text)) {
                 $end = min($end, $offset < $hyphenAt ? $hyphenAt : strlen($line->text));
             }
-            $changed = $original !== null && $offset < $end && $original[$offset] !== $text[$offset];
+            $expanded = ($original[$offset + 1] ?? null) === TextRun::CONTINUATION;
+            $continuation = ($original[$offset] ?? null) === TextRun::CONTINUATION;
+            $changed = !$expanded && !$continuation && $original !== null
+                && $offset < $end && $original[$offset] !== $text[$offset];
             if ($switch || $changed !== $mapped) {
                 if ($changed) {
                     $mappedFonts[$fontId] = true;
@@ -848,9 +852,16 @@ final class PdfWriter
                 $stream .= sprintf('/F%d %.2F Tf ', $changed ? $fontId + 1 : $fontId, $fontSizePx * self::POINTS_PER_PX);
                 $mapped = $changed;
             }
-            if ($original !== null) {
+            // Letter spacing can split the two letters across PDF text operations.
+            // Put both letters in one ActualText span to preserve the original sharp s in copied text.
+            if ($expanded) {
+                $stream .= "/Span << /ActualText <df> >> BDC\n";
+                $end = min($end, $offset + 2);
+            } elseif ($continuation) {
+                $end = $offset + 1;
+            } elseif ($original !== null) {
                 for ($i = $offset + 1; $i < $end; ++$i) {
-                    if (($original[$i] !== $text[$i]) !== $mapped) {
+                    if (($original[$i] !== $text[$i]) !== $mapped || ($original[$i + 1] ?? null) === TextRun::CONTINUATION) {
                         $end = $i;
                         break;
                     }
@@ -861,6 +872,9 @@ final class PdfWriter
             $show = '<'.bin2hex(substr($text, $offset, $end - $offset))."> Tj\n";
             $stream .= $offset >= $hyphenAt && $offset < strlen($line->text)
                 ? "/Span << /ActualText () >> BDC\n".$show."EMC\n" : $show;
+            if ($continuation || ($expanded && $end === $offset + 2)) {
+                $stream .= "EMC\n";
+            }
             if ($tab === $end - 1) {
                 $stream .= sprintf("[%.6F] TJ\n", -1000 * $tabs[$end - 1] / $fontSizePx);
                 next($tabs);

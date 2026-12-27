@@ -1092,8 +1092,7 @@ final class TextLayout
         // If the calculation can become negative on the next sheet, the current block width cannot bound how many characters fit there.
         $constraint = $this->sheetIndex === 0 && !$alignment->indent?->mayBeNegative ? $parent?->constraint : null;
         $inside = $firstInBlock ? $parent?->insideMarker : null;
-        // Line breaks in the displayed text map back to the original
-        // by byte offset because ASCII case changes preserve byte length.
+        // Each displayed glyph maps to a source byte, including the placeholder for the second letter of an expanded sharp s.
         $offset = 0;
         $spaceModes = $inline->spaceModesFrom($start, strlen($text));
         $leader = $inline->leader;
