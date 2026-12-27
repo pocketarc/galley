@@ -229,7 +229,7 @@ final class SupportsTest extends PaginationTestCase
     #[TestWith(['@supports (margin:0) { @media screen { p {display:grid} } }'])]
     #[TestWith(['@supports (color:red) { p::after {content:"☃"} }'])]
     #[TestWith(['@supports (color:red) { @page { @top-left {content:"\2603"} } }'])]
-    #[TestWith(['@supports (margin:0) { [title="☃"] {color:navy} }'])]
+    #[TestWith(['@supports (margin:0) { [title="☃"] {color:bad} }'])]
     #[TestWith(['@supports (color:red) { p {color:green}'])]
     #[TestWith(['@supports (display:grid) { p {display:grid}'])]
     public function testMatchingFeatureGroupsStillValidateEveryRule(string $css): void
@@ -245,6 +245,15 @@ final class SupportsTest extends PaginationTestCase
             .'@supports (display:flex){@counter-style Ticket{system:fixed;symbols:"B"}}'
             .'p{counter-increment:t} p::before{content:counter(t, Ticket)}';
         $this->assertPdfPages($css, '<p>C</p>', ['AC']);
+    }
+
+    public function testSelectorStringsAndGeneratedTextUseDifferentCharacterRanges(): void
+    {
+        $css = '@supports selector([title="☃"]) and (font-family:"明朝",serif) {'
+            .'p[title="\2603"]::before {content:"A"}}'
+            .'@supports (content:"☃") {p::after{content:"X"}}'
+            .'@supports not (content:"\2603") {p::after{content:"C"}}';
+        $this->assertPdfPages($css, '<p title="☃">B</p>', ['ABC']);
     }
 
     public function testGeneratedTextKeepsItsStrings(): void

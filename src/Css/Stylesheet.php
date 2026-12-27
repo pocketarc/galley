@@ -1514,7 +1514,7 @@ final class Stylesheet
         $strings = [];
         // Replacing a comment with a space can introduce a descendant combinator.
         $queries = stripos($css, '@supports') !== false;
-        $source = Tokenizer::prepare($css, $strings, deferUnsupported: $queries);
+        $source = Tokenizer::prepare($css, $strings);
         $css = str_replace("\v", ' ', $source);
         $offset = 0;
         $parents = [];
@@ -1542,7 +1542,6 @@ final class Stylesheet
                 continue;
             }
             $prelude = trim($rule[1]);
-            Tokenizer::checkStrings($prelude);
             if (preg_match('/\A@media(?=\s|\(|\z)/i', $prelude)) {
                 $parents[] = $media;
                 $condition = trim(substr($source, $start, strlen($rule[1])));
@@ -1553,7 +1552,6 @@ final class Stylesheet
 
             if (preg_match('/\A@page(?=\s|:|\z)/i', $prelude)) {
                 $blocks = self::pageBlocks($source, $offset);
-                Tokenizer::checkStrings(substr($source, $start, $offset - $start));
                 $this->pendingRules[] = [trim(substr($prelude, 5)), $blocks, $strings, $media];
                 continue;
             }
@@ -1563,7 +1561,6 @@ final class Stylesheet
             $offset += strlen($block[0]);
 
             $body = substr($source, $start + strlen($rule[0]), strlen($block[1]));
-            Tokenizer::checkStrings($body);
             if (preg_match('/\A@counter-style\s+(\S+)\z/i', $prelude, $parts)) {
                 $name = CounterStyle::key($parts[1]);
                 $style = Declarations::counterStyle($name, $body, $strings);

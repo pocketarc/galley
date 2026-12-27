@@ -92,6 +92,21 @@ final class CssStringSpaceTest extends PaginationTestCase
         self::assertSame($matches ? '000080' : '000000', $pages[0][0]->color);
     }
 
+    #[TestWith(['p::after {content:"東京"}'])]
+    #[TestWith(['p {string-set:章 "東京"}'])]
+    #[TestWith(['h2 {bookmark-label:"東京"}'])]
+    #[TestWith(['li {list-style-type:"東京"}'])]
+    #[TestWith(['li::marker {content:"東京"}'])]
+    #[TestWith(['q {quotes:"東" "京"}'])]
+    #[TestWith(['@counter-style 章 {symbols:"東京"}'])]
+    #[TestWith(['@page { @top-center {content:"\6771\4eac"} }'])]
+    public function testGeneratedTextRequiresPrintableCharacters(string $css): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("The CSS string contains a character outside Galley's supported text range.");
+        Pdf::html('<style media="screen">[title="東京"] {color:navy}'.$css.'</style><p>X</p>');
+    }
+
     #[TestWith(['\a0B'])]
     #[TestWith(['\200C'])]
     #[TestWith(['\0'])]

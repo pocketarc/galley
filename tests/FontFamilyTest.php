@@ -47,6 +47,27 @@ final class FontFamilyTest extends PaginationTestCase
         self::assertSame($kind === 'valid' ? $supported : [], $accepted);
     }
 
+    public function testFontFallbackWorksInEveryFontContext(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-fonts/test_font_family_parsing.html');
+        self::assertIsString($html);
+        preg_match_all('/namelist: "([^"]*[^\x00-\x7f][^"]*)"/', $html, $lists);
+        self::assertCount(9, $lists[1]);
+        $format = '<style>@page {font-family:%1$s;@top-center {content:"AB"; font:16px %1$s}}'
+            .'html {font-family:%1$s} p {font:bold 16px %1$s}</style>'
+            .'<div style="font-family:%1$s">A</div><p>B</p>';
+        $expected = Pdf::html(sprintf($format, 'serif'))->output();
+        foreach ($lists[1] as $list) {
+            $this->assertRejected($list);
+            self::assertSame($expected, Pdf::html(sprintf($format, $list.', serif'))->output(), $list);
+        }
+    }
+
+    #[TestWith(['明朝, serif', Font::TimesRoman])]
+    #[TestWith(['"明朝", serif', Font::TimesRoman])]
+    #[TestWith(['"\660e\671d", serif', Font::TimesRoman])]
+    #[TestWith(['"📦,serif", sans-serif', Font::Helvetica])]
+    #[TestWith(['Étude 日本, monospace', Font::Courier])]
     #[TestWith(['courier', Font::Courier])]
     #[TestWith(['"Helvetica", Times', Font::Helvetica])]
     #[TestWith(['"serif", "HELVETICA"', Font::Helvetica])]
@@ -123,6 +144,10 @@ final class FontFamilyTest extends PaginationTestCase
     }
 
     #[TestWith(['html {font-family:Unknown}'])]
+    #[TestWith(['html {font-family:"明朝"}'])]
+    #[TestWith(['html {font-family:serif, 明朝 2}'])]
+    #[TestWith(['html {font-family:serif, 明朝 sans-serif}'])]
+    #[TestWith(["html {font-family:serif, 明\u{a0}朝}"])]
     #[TestWith(['html {font-family:"serif"}'])]
     #[TestWith(['html {font-family:Helvetica,}'])]
     #[TestWith(['html {font-family:,Helvetica}'])]

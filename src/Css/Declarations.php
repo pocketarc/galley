@@ -46,7 +46,7 @@ final class Declarations
         'ledger' => ['11in', '17in'],
     ];
 
-    private static function split(string $css): iterable
+    private static function split(string $css, array $strings): iterable
     {
         foreach (explode(';', $css) as $declaration) {
             $declaration = trim($declaration);
@@ -59,6 +59,10 @@ final class Declarations
 
             $name = strtolower($parts[1]);
             $value = trim($parts[2]);
+            // Characters in selectors and font-family names do not need glyphs in the PDF fonts.
+            if ($name !== 'font' && $name !== 'font-family') {
+                Tokenizer::checkStrings($value, $strings);
+            }
             if (!preg_match('/\A(?:border|margin|padding)(?:-|\z)/', $name) && !in_array($name, [
                 'word-spacing', 'letter-spacing', 'text-indent', 'tab-size', 'overflow-clip-margin',
                 'font-size', 'font-weight', 'font-style', 'line-height', 'font', 'vertical-align',
@@ -83,7 +87,7 @@ final class Declarations
         bool $pseudo = false,
     ): array {
         $declarations = [];
-        foreach (self::split($css) as $declaration => [$name, $value, $important]) {
+        foreach (self::split($css, $strings) as $declaration => [$name, $value, $important]) {
             if (!in_array($name, ['page', 'content', 'string-set', 'bookmark-label', 'list-style', 'list-style-type'], true)
                 && !str_starts_with($name, 'counter-')) {
                 $value = strtolower($value);
@@ -436,7 +440,7 @@ final class Declarations
         $ranges = null;
         $fallback = null;
         $affixes = [];
-        foreach (self::split($css) as [$descriptor, $value, $important]) {
+        foreach (self::split($css, $strings) as [$descriptor, $value, $important]) {
             if ($important) {
                 throw new InvalidArgumentException($error);
             }
@@ -572,7 +576,7 @@ final class Declarations
     public static function marginBox(string $box, string $css, array $strings, array $styles = []): array
     {
         $declarations = [];
-        foreach (self::split($css) as [$name, $value, $important]) {
+        foreach (self::split($css, $strings) as [$name, $value, $important]) {
             $name = self::physicalDimension($name);
             $defaults = self::textDefaults($name, strtolower($value), page: true);
             if ($defaults !== null) {
@@ -826,10 +830,9 @@ final class Declarations
             } else {
                 $words = preg_split('/\s+/', $entry);
                 foreach ($words as $word) {
-                    if (!preg_match('/\A(?:--|-?[a-z_])[a-z0-9_-]*\z/', $word)
+                    if (!self::isCustomIdentifier($word)
                         || in_array($word, [
-                            'initial', 'inherit', 'unset', 'revert', 'revert-layer', 'revert-rule', 'default',
-                            'caption', 'icon', 'menu', 'message-box', 'small-caption', 'status-bar',
+                            'revert-rule', 'caption', 'icon', 'menu', 'message-box', 'small-caption', 'status-bar',
                         ], true)) {
                         return null;
                     }
