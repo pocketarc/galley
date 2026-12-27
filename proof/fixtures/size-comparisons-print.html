@@ -1,0 +1,25 @@
+<!doctype html>
+<link rel="match" href="size-comparisons-ref.html">
+<style>
+  @page {
+    size: 320px 104px;
+    font: 20px/24px Courier;
+    margin: 28px auto;
+    width: min(100% - 2em, 280px);
+    height: max(100% - 56px, 1lh);
+    @top-center {
+      content: "";
+      inline-size: max(50%, 5em);
+      block-size: min(50%, 10px);
+      background: navy;
+    }
+  }
+  @page :first { size: 180px 80px }
+  p {
+    font: 20px/24px Courier;
+    width: clamp(120px, 75%, 180px);
+    margin-inline: auto;
+    background: yellow;
+  }
+</style>
+<p>Order 1042 ready to ship</p>

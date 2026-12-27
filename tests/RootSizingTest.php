@@ -38,6 +38,8 @@ final class RootSizingTest extends PaginationTestCase
         self::assertContainsEquals(new Rectangle('ff0000', 10, 10, 100, 34), $items);
     }
 
+    #[TestWith(['height:min(30px, 50vh)', [80, 120]])]
+    #[TestWith(['height:max(0px, 10vh - 20px)', [120]])]
     #[TestWith(['height:calc(100vh - 20px)', [80, 120]])]
     #[TestWith(['min-height:calc(1lh - 1em)', [80, 120]])]
     #[TestWith(['height:calc(1em - 16px)', [120]])]
@@ -73,6 +75,8 @@ final class RootSizingTest extends PaginationTestCase
         self::assertEquals([new Paper(120, 100, 0)], Pdf::html($html)->papers);
     }
 
+    #[TestWith(['height:max(0%, 40px)'])]
+    #[TestWith(['height:clamp(40px, 100% - 100%, 60px)'])]
     #[TestWith(['height:calc(0% + 40px)'])]
     #[TestWith(['min-block-size:calc(50% + 20px)'])]
     #[TestWith(['height:calc(100% - 100% + 40px)'])]
@@ -95,6 +99,9 @@ final class RootSizingTest extends PaginationTestCase
         $this->assertPdfPages('', $html, ['ReceiptTotal 42']);
     }
 
+    #[TestWith(['height:min(120px, 4lh)', 'block-size:clamp(20px, 75%, 50px)', 50])]
+    #[TestWith(['height:max(80px, 1em)', 'min-block-size:max(1lh, 50% + 1em)', 56])]
+    #[TestWith(['height:80px', 'height:100%; max-height:min(50%, 3lh)', 40])]
     #[TestWith(['height:calc(5lh - 20px)', 'height:calc(50% + 8px)', 48])]
     #[TestWith(['height:80px', 'block-size:calc(0% + 1lh + 8px)', 28])]
     #[TestWith(['height:80px', 'height:calc(100% - 100% + 30px)', 30])]
@@ -118,6 +125,8 @@ final class RootSizingTest extends PaginationTestCase
         self::assertSame([$expected], array_column($fills, 'heightPx'));
     }
 
+    #[TestWith(['height:auto', 'height:max(0%, 48px)'])]
+    #[TestWith(['height:clamp(30px, 50%, 80px)', 'min-height:100%'])]
     #[TestWith(['height:auto', 'height:calc(50% + 8px)'])]
     #[TestWith(['height:auto', 'block-size:calc(0% + 50px)'])]
     #[TestWith(['height:calc(0% + 70px)', 'height:calc(50% + 8px)'])]

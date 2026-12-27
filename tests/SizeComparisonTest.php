@@ -1,0 +1,185 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PocketArc\Galley\Tests;
+
+use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Css\ComputedFont;
+use PocketArc\Galley\Css\Declarations;
+use PocketArc\Galley\Css\Length;
+use PocketArc\Galley\Css\LengthCalculation;
+use PocketArc\Galley\Css\Tokenizer;
+use PocketArc\Galley\Font;
+use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Layout\Rectangle;
+use PocketArc\Galley\Layout\TextLayout;
+use PocketArc\Galley\Paper;
+use PocketArc\Galley\Pdf;
+
+final class SizeComparisonTest extends TestCase
+{
+    #[TestWith(['minmax', 80, 50])]
+    #[TestWith(['clamp', 24, 18])]
+    public function testUpstreamLengthComparisons(string $kind, int $count, int $supported): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-values/'.$kind.'-length-computed.html');
+        self::assertIsString($html);
+        preg_match_all("/^test_length_equals\\('([^']+)', '([^']+)'(.*)/m", $html, $cases, PREG_SET_ORDER);
+        self::assertCount($count, $cases);
+        $root = ComputedFont::root([], Font::Courier);
+        $paper = new Paper(200, 100, 0);
+        $matched = 0;
+        foreach ($cases as [, $value, $expected, $detail]) {
+            $size = str_contains($detail, 'fontSize=10px') ? '10px' : '20px';
+            $font = $root->child(['font-size' => [[], Length::parse($size)]], $root);
+            $strings = [];
+            $css = Tokenizer::prepare('height:'.$value, $strings);
+            if (str_starts_with($value, 'calc(') || str_contains($value, '/ 1rem')) {
+                $this->assertInvalid($css);
+                continue;
+            }
+            if (preg_match('/1(cm|mm|Q|pt|ex)\b/', $value)) {
+                try {
+                    [[, $length]] = Declarations::parse($css);
+                    $length->pixels($font, $root, 100, $paper);
+                    self::fail($value);
+                } catch (InvalidArgumentException $error) {
+                    self::assertStringContainsString('whole number of pixels', $error->getMessage());
+                }
+                continue;
+            }
+            [[, $length]] = Declarations::parse($css);
+            self::assertInstanceOf(LengthCalculation::class, $length);
+            $reference = Length::parse($expected, viewport: true, signed: true);
+            self::assertInstanceOf(Length::class, $reference);
+            $pixels = $font->pixels($reference, $root, 100, $paper);
+            self::assertSame($pixels, $length->pixels($font, $root, 100, $paper), $value);
+            self::assertSame($pixels, $length->compute($font, $root, $paper)->pixels(100), $value);
+            ++$matched;
+        }
+        self::assertSame($supported, $matched);
+    }
+
+    #[TestWith(['minmax', 48])]
+    #[TestWith(['clamp', 23])]
+    public function testInvalidUpstreamComparisons(string $kind, int $count): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-values/'.$kind.'-length-invalid.html');
+        self::assertIsString($html);
+        preg_match_all("/^test_invalid_length\\('([^']+)'\\);/m", $html, $cases);
+        self::assertCount($count, $cases[1]);
+        foreach ($cases[1] as $value) {
+            if (str_contains($value, '0%') && $kind === 'minmax') {
+                [[, $length]] = Declarations::parse('height:'.$value);
+                self::assertTrue($length->containsPercentage(), $value);
+                continue;
+            }
+            $this->assertInvalid('height:'.$value);
+        }
+    }
+
+    private function assertInvalid(string $css): void
+    {
+        try {
+            Declarations::parse($css);
+            self::fail($css);
+        } catch (InvalidArgumentException $error) {
+            self::assertStringContainsString('Unsupported CSS declaration', $error->getMessage());
+        }
+    }
+
+    #[TestWith(['min(50% + 2em, 75% - 1em, 2in)', 130])]
+    #[TestWith(['MAX(25%, 10vw + 1em, 1lh * 3)', 72])]
+    #[TestWith(['clamp(70%, 50%, 30%)', 140])]
+    #[TestWith(['clamp(none, calc(100% - 3em), 50% + 1em)', 120])]
+    #[TestWith(['clamp(50%, max(1lh, 3em), none)', 100])]
+    #[TestWith(['min(max(50% + 2px, 110px), max(1in, 60%))', 110])]
+    #[TestWith(['clamp(none, min(50% / 2, .5 * 10em), none)', 50])]
+    public function testNestedComparisonsAndArithmetic(string $value, int $expected): void
+    {
+        $paper = new Paper(200, 100, 0);
+        $html = static fn (string $width) => '<p style="font:20px/24px Courier; background:red; inline-size:'.$width.'">A</p>';
+        self::assertSame(Pdf::html($html($expected.'px'), $paper)->output(), Pdf::html($html($value), $paper)->output());
+    }
+
+    public function testComparisonLimits(): void
+    {
+        $args = str_repeat('1px,', 31);
+        $open = str_repeat('min(', 32);
+        $close = str_repeat(')', 32);
+        foreach (['max('.$args.'2px)', $open.'1px'.$close] as $value) {
+            [[, $length]] = Declarations::parse('width:'.$value);
+            self::assertInstanceOf(LengthCalculation::class, $length);
+        }
+        $this->assertInvalid('width:max('.$args.'1px,2px)');
+        $this->assertInvalid('width:min('.$args.'1px * 2)');
+        $this->assertInvalid('width:max('.$open.'1px'.$close.')');
+    }
+
+    public function testPageFontChangesCanChangeTheWinningSize(): void
+    {
+        $html = '<style>@page {size:200px; margin:0; font-size:20px; width:min(90%, 10em); height:max(50%, 6em)}'
+            .'@page :first {font-size:14px} p+p {break-before:page}</style><p>A</p><p>B</p>';
+        self::assertEquals([new Paper(140, 100, 0), new Paper(180, 120, 0)], Pdf::html($html)->papers);
+    }
+
+    public function testOneParagraphUsesDifferentBoundsOnSuccessiveSheets(): void
+    {
+        $path = __DIR__.'/../proof/fixtures/size-comparisons-';
+        $html = file_get_contents($path.'print.html');
+        self::assertIsString($html);
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertCount(2, $pages);
+        self::assertSame(['Order 1042'], array_column($pages[0], 'text'));
+        self::assertSame(['ready to ship'], array_column($pages[1], 'text'));
+        self::assertContainsEquals(new Rectangle('ffff00', 30, 28, 120, 24), $pages[0]);
+        self::assertContainsEquals(new Rectangle('ffff00', 70, 28, 180, 24), $pages[1]);
+        $pdf = Pdf::html($html);
+        self::assertSame([140, 280], array_column($pdf->papers, 'printableWidthPx'));
+        $bytes = $pdf->output();
+        self::assertSame(1, substr_count($bytes, '/S /P '));
+        self::assertStringContainsString('30.00 39.00 75.00 7.50 re f', $bytes);
+        self::assertStringContainsString('67.50 57.00 105.00 7.50 re f', $bytes);
+    }
+
+    #[TestWith(['width:max(80px, 50%)'])]
+    #[TestWith(['width:min(10px, 50% + 20px)'])]
+    #[TestWith(['height:clamp(20px, 50%, 20px)'])]
+    public function testAllArgumentsMustResolveToWholePixels(string $css): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('whole number of pixels');
+        Pdf::html('<div style="height:99px"><p style="'.$css.'">A</p></div>', new Paper(99, 100, 0));
+    }
+
+    #[TestWith(['@page {width:min(1vw, 100px)}'])]
+    #[TestWith(['@page {@top-left {max-block-size:max(1vh, 10px)}}'])]
+    #[TestWith(['p {height:clamp(1px, 2px, 3px, 4px)}'])]
+    #[TestWith(['p {width:max(10px/**/+ 1px, 20px)}'])]
+    #[TestWith(['p {min-width:min(1em +/**/5%, 3px)}'])]
+    #[TestWith(['p {width:min(2px, max(20px, 2em)}'])]
+    #[TestWith(['p {width:min(1em) max(2em)}'])]
+    #[TestWith(['p {width:max(10px, (2em))}'])]
+    #[TestWith(['p {width:clamp(1px, max(2em, none), none)}'])]
+    #[TestWith(['p {width:min(1px, calc(2px, 3px))}'])]
+    #[TestWith(['p {width:min(2px, max(1em, 2px) + 3px)}'])]
+    public function testUnsupportedSizeComparisons(string $rule): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(str_contains($rule, '@top-left') ? 'page margin box' : 'Unsupported CSS declaration');
+        Pdf::html('<style>'.$rule.'</style><p>A</p>');
+    }
+
+    public function testPercentagesInComparisonsUseTheDestinationWidth(): void
+    {
+        $html = '<style>@page {size:100px 40px; margin:0} @page :first {size:51px 20px}'
+            .'p {inline-size:min(50% + 6px, 60px); background:red}</style>A<div><p></p><p>B</p></div>';
+        [$first, $second] = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertSame(['A'], array_column($first, 'text'));
+        self::assertSame(['B'], array_column($second, 'text'));
+        self::assertContainsEquals(new Rectangle('ff0000', 0, 0, 56, 20), $second);
+    }
+}
