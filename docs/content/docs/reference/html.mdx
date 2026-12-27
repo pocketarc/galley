@@ -1947,7 +1947,7 @@ For resolution, use `infinite` or a signed number immediately followed by `dpi`,
 
 Resolution calculations can mix units. One `x` or `dppx` equals `96dpi`, and `1dpcm` equals `2.54dpi`. For example, `(resolution > calc(2x - 96dpi))` tests for more than 96 dots per inch. A calculation must produce a finite resolution. Use `infinite` on its own to test for vector output.
 
-Inside a media query, `sign()` accepts a number, a length or a resolution and returns −1, 0 or 1. For example, `sign(50dpcm - 127dpi)` gives zero. The length `1rem` in `sign(17px - 1rem)` uses the initial 16-pixel size, so the result is 1. Percentages and viewport units remain invalid.
+Inside a media query, [`sign()`](#calculations-for-text) accepts numbers, lengths, angles, times, frequencies and resolutions. It returns −1, 0 or 1. For example, `sign(50dpcm - 127dpi)` gives zero. The length `1rem` in `sign(17px - 1rem)` uses the initial 16-pixel size, so the result is 1. Percentages and viewport units remain invalid.
 
 The remaining features accept a colon and one value. Galley rejects range comparisons and `min-` or `max-` prefixes for these features.
 
@@ -3512,7 +3512,7 @@ Counter names keep their case. In `counter-set: Part CALC(1 + 2) part 5`, `Part`
 
 ## Calculations for text
 
-For `font-size`, `line-height`, `vertical-align`, `text-indent`, `letter-spacing`, `word-spacing`, `text-decoration-thickness` and `text-underline-offset`, [`calc()`](https://www.w3.org/TR/css-values-4/#calc-func) accepts up to 32 numbers, lengths and percentages in total. Galley evaluates multiplication and division from left to right before addition and subtraction. The same rules apply to [tab stops](#tab-stops), which exclude percentages. Of these properties, `line-height` and `tab-size` accept calculations made entirely of numbers. [Font weights](#font-weight) also accept numeric calculations. `font-size` and `line-height` exclude viewport units.
+For `font-size`, `line-height`, `vertical-align`, `text-indent`, `letter-spacing`, `word-spacing`, `text-decoration-thickness` and `text-underline-offset`, [`calc()`](https://www.w3.org/TR/css-values-4/#calc-func) accepts up to 32 values in total, including those inside nested functions. Galley evaluates multiplication and division from left to right before addition and subtraction. The same rules apply to [tab stops](#tab-stops), which exclude percentages. Of these properties, `line-height` and `tab-size` accept calculations made entirely of numbers. [Font weights](#font-weight) also accept numeric calculations. `font-size` and `line-height` exclude viewport units.
 
 `abs()` takes one calculation and returns its magnitude in the same units. In `text-indent: abs(10% - 20px)`, Galley resolves the percentage against the content width before taking the absolute value. Columns of 100, 200 and 400 pixels give indents of 10, 0 and 20 pixels respectively.
 
@@ -3523,10 +3523,17 @@ For `font-size`, `line-height`, `vertical-align`, `text-indent`, `letter-spacing
 | A unitless calculation | `sign(1 - 3 / 2)` | −1 |
 | Absolute lengths in any supported units | `sign(1in - 96px)` | 0 |
 | Lengths in one relative unit | `sign(1em - .5em)` | 1 |
+| Angles in `deg`, `grad` or `turn` | `sign(.25turn - 100grad)` | 0 |
+| Angles in radians | `sign(-.5rad)` | −1 |
+| Times in `s` or `ms` | `sign(1s - 999ms)` | 1 |
+| Frequencies in `Hz` or `kHz` | `sign(1kHz - 1000Hz)` | 0 |
+| Resolutions in `dpi`, `dpcm`, `dppx` or `x` | `sign(1x - 100dpi)` | −1 |
+
+You can multiply a length by the result. For example, `width: calc(120px + 10px * sign(1s - 999ms))` gives a width of 130 pixels. Galley rejects sums of unrelated units such as `1s + 2Hz`. It also keeps radians separate from other angle units to avoid rounding near zero.
 
 Galley keeps fractional differences when evaluating the sign. For example, `sign(1pt - 1px)` gives 1 because a point is one and a third pixels. Each nested `sign()` takes its own argument, so `sign(1em * sign(-1px))` gives −1.
 
-Layout calculations reject percentages inside `sign()` and combinations that depend on a font or page size, such as `sign(1em - 17px)` and `sign(1vw - 1vh)`. Viewport units are available only where the property accepts them. [Media queries](#print-capabilities) can compare font units with pixels using the initial font. They also accept resolutions.
+Layout calculations reject percentages inside `sign()` and combinations that depend on a font or page size, such as `sign(1em - 17px)` and `sign(1vw - 1vh)`. Viewport units are available only where the property accepts them. [Media queries](#print-capabilities) can compare font units with pixels using the initial font.
 
 For example, `line-height: clamp(1, 3 / 2, 2)` selects a multiplier of 1.5. A block in 20-pixel type has 30-pixel lines. A child in 10-pixel type inherits the multiplier and has 15-pixel lines. With `tab-size: min(4, 5 / 2)`, each block uses two and a half spaces in its own font.
 
