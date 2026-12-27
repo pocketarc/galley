@@ -83,8 +83,8 @@ final class Declarations
                 'outline', 'outline-width', 'outline-offset', 'size',
                 'width', 'min-width', 'max-width', 'inline-size', 'min-inline-size', 'max-inline-size',
                 'height', 'min-height', 'max-height', 'block-size', 'min-block-size', 'max-block-size',
-            ], true) && stripos($value, 'color-mix(') === false) {
-                $value = str_replace("\v", ' ', $value);
+            ], true)) {
+                $value = Color::normalizeComments($value);
             }
             yield str_replace("\v", ' ', $declaration) => [$name, $value, isset($parts[3])];
         }

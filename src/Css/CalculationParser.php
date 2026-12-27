@@ -46,6 +46,18 @@ final class CalculationParser
 
     public static function percentage(string $value, int &$offset): ?LengthScale
     {
+        $end = $offset;
+        $result = self::colorComponent($value, $end);
+        if (!$result instanceof CalculatedDimension) {
+            return null;
+        }
+        $offset = $end;
+
+        return $result->value;
+    }
+
+    public static function colorComponent(string $value, int &$offset): LengthScale|CalculatedDimension|null
+    {
         $parser = new self($value, false, independentPercentages: true);
         $parser->offset = $offset;
         try {
@@ -53,13 +65,13 @@ final class CalculationParser
         } catch (InvalidArgumentException) {
             return null;
         }
-        if (!$result instanceof CalculatedDimension || $result->unit !== '%') {
+        if (!$result instanceof LengthScale && !($result instanceof CalculatedDimension && $result->unit === '%')) {
             return null;
         }
         $parser->skipSpaces();
         $offset = $parser->offset;
 
-        return $result->value;
+        return $result;
     }
 
     public static function angle(string $value): ?LengthScale

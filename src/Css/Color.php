@@ -155,13 +155,18 @@ final class Color
 
     public static function paintToken(string $value): ?string
     {
+        return self::parsePaint(self::normalizeComments($value), partial: true);
+    }
+
+    public static function normalizeComments(string $value): string
+    {
         // Tokens can be separated by CSS comments. Binary plus and minus in calculations must have spaces
         // around them.
-        if (!str_contains($value, 'color-mix(')) {
-            $value = str_replace("\v", ' ', $value);
+        if (!str_contains($value, "\v") || preg_match('/color-mix\(|rgba?\([^()]*\(/i', $value)) {
+            return $value;
         }
 
-        return self::parsePaint($value, partial: true);
+        return str_replace("\v", ' ', $value);
     }
 
     public static function parsePaint(string $value, bool $partial = false): ?string
@@ -220,11 +225,11 @@ final class Color
                     return null;
                 }
             }
-            $token = substr($value, $start, $offset - $start);
+            $token = self::normalizeComments(substr($value, $start, $offset - $start));
             $allowPartial = $partial && $contrastDepth === 0;
             $color = $current === null
                 ? self::simplePaint($token, $allowPartial)
-                : self::mixInput(str_replace("\v", ' ', $token), $current, $allowPartial);
+                : self::mixInput($token, $current, $allowPartial);
             if ($color === null) {
                 return null;
             }
@@ -290,14 +295,11 @@ final class Color
 
     private static function colorFunction(string $value): ?array
     {
-        if (preg_match('/\A(rgba?|hsla?|hwb|lab|oklab|lch|oklch)\(([^()]*+)\)\z/', $value, $function)) {
-            $model = match ($function[1]) {
-                'rgba' => 'rgb',
-                'hsla' => 'hsl',
-                default => $function[1],
-            };
-
-            return [$model, $function[2]];
+        if (preg_match('/\A(hsla?|hwb|lab|oklab|lch|oklch)\(([^()]*+)\)\z/', $value, $function)) {
+            return [$function[1] === 'hsla' ? 'hsl' : $function[1], $function[2]];
+        }
+        if (preg_match('/\Argba?\((.*)\)\z/s', $value, $function)) {
+            return ['rgb', $function[1]];
         }
         if (preg_match(self::COLOR_FUNCTION, $value, $function)
             && in_array($function[1], self::PREDEFINED, true)) {
@@ -403,7 +405,13 @@ final class Color
     {
         $trim = static fn (string $part): string => trim($part, " \t\r\n\f");
         $legacy = str_contains($arguments, ',');
-        if ($legacy) {
+        if ($model === 'rgb' && str_contains($arguments, '(')) {
+            $parts = RgbCalculation::split($arguments);
+            if ($parts === null) {
+                return null;
+            }
+            [$channels, $legacy, $alpha] = $parts;
+        } elseif ($legacy) {
             if ($model !== 'rgb' && $model !== 'hsl') {
                 return null;
             }
@@ -416,6 +424,21 @@ final class Color
         }
         if (count($channels) !== 3) {
             return null;
+        }
+        if ($model === 'rgb' && $legacy) {
+            if (in_array('none', $channels, true)) {
+                return null;
+            }
+            $percent = RgbCalculation::isPercentage($channels[0]);
+            if ($percent !== RgbCalculation::isPercentage($channels[1])
+                || $percent !== RgbCalculation::isPercentage($channels[2])) {
+                return null;
+            }
+        }
+        if ($alpha instanceof RgbCalculation) {
+            $opacity = $alpha->component($mixing, alpha: true, partial: $partial);
+
+            return $opacity === null ? null : [$channels, $legacy, $opacity];
         }
         if (!$legacy && $alpha === 'none') {
             return [$channels, false, null];
@@ -452,7 +475,7 @@ final class Color
     private static function channels(string $model, array $channels, bool $legacy): ?string
     {
         if ($model === 'rgb') {
-            return self::rgb($channels, $legacy);
+            return self::rgb($channels);
         }
 
         $values = self::coordinates($model, $channels, $legacy);
@@ -474,7 +497,7 @@ final class Color
             $model = $model === 'display-p3' ? 'srgb' : 'srgb-linear';
         }
         if ($model === 'srgb') {
-            return SrgbGamut::map($values, static fn () => self::rgb($channels, false, normalized: true));
+            return SrgbGamut::map($values, static fn () => self::rgb($channels, normalized: true));
         }
         if ($model === 'srgb-linear') {
             return SrgbGamut::mapLinear($values, static fn (array $rgb) => self::roundedBytes($rgb,
@@ -491,7 +514,7 @@ final class Color
             $lightness = $channels[2];
             $gray = $lightness === 'none' || str_ends_with($lightness, '%') ? $lightness : $lightness.'%';
 
-            return self::rgb([$gray, $gray, $gray], false);
+            return self::rgb([$gray, $gray, $gray]);
         }
 
         return self::hueColor(SrgbHue::hsl($values, $channels), $channels, ColorDecimal::hslRoundsUp(...));
@@ -519,14 +542,15 @@ final class Color
         return $hex;
     }
 
-    private static function rgb(array $channels, bool $legacy, bool $normalized = false): ?string
+    private static function rgb(array $channels, bool $normalized = false): ?string
     {
         $hex = '';
         foreach ($channels as $channel) {
-            if ($legacy && str_ends_with($channel, '%') !== str_ends_with($channels[0], '%')) {
-                return null;
-            }
-            $byte = !$legacy && $channel === 'none' ? 0 : self::component($channel, normalized: $normalized);
+            $byte = match (true) {
+                $channel instanceof RgbCalculation => $channel->component(mixing: false),
+                $channel === 'none' => 0,
+                default => self::component($channel, normalized: $normalized),
+            };
             if ($byte === null) {
                 return null;
             }
@@ -554,9 +578,12 @@ final class Color
                 continue;
             }
             if ($model === 'rgb') {
+                if ($channel instanceof RgbCalculation) {
+                    $values[] = $channel->component(mixing: true);
+                    continue;
+                }
                 $percent = str_ends_with($channel, '%');
-                if (($legacy && $percent !== str_ends_with($channels[0], '%'))
-                    || !preg_match('/\A([+-]?'.LengthScale::NUMBER.')%?\z/', $channel, $number)) {
+                if (!preg_match('/\A([+-]?'.LengthScale::NUMBER.')%?\z/', $channel, $number)) {
                     return null;
                 }
                 $value = ColorDecimal::number($number[1]);
