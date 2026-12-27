@@ -2101,6 +2101,8 @@ The four `:nth-` functions accept an integer, `odd`, `even` or a formula `An+B`.
 
 The step `A` and offset `B` must each be integers from `-2147483648` through `2147483647`. You can write `1n` as `n` and `-1n` as `-n`. You can omit a zero offset. Spaces around the offset sign are optional. Keep the coefficient next to `n`. Galley rejects `2 n`. Pseudo-class names, `n`, `odd`, `even` and `of` are case-insensitive.
 
+[CSS escapes](#css-rules) work in `odd`, `even`, the name in an [An+B formula](https://www.w3.org/TR/css-syntax-3/#the-anb-type) and the `of` keyword. In `2\6e +1`, `\6e` supplies the `n`. You can write `n-5` as `n-\35` because `n-5` forms one name. In `n + 5`, write the plus sign and the number literally.
+
 #### Filtered sibling positions
 
 Use `of` in [`:nth-child()` or `:nth-last-child()`](https://www.w3.org/TR/selectors-4/#the-nth-child-pseudo) to count only siblings that match a selector list. Each element counts once, even if it matches more than one entry. A sibling that matches none of the entries has no position in this count. Leave a space between `of` and a type name. In `:nth-child(1 ofé)`, `ofé` is a single identifier, so the selector is invalid.
@@ -2120,6 +2122,22 @@ Use `of` in [`:nth-child()` or `:nth-last-child()`](https://www.w3.org/TR/select
 Only `Books` and `Paper` count. `Paper` is second from the start and first from the end, so it gets both the pale background and the navy text. Moving the filter outside the parentheses changes the count. With `p.item:not([hidden]):nth-child(even)`, Galley counts the heading and the hidden draft too, so both `Books` and `Paper` get the background.
 
 The filter checks the HTML. A paragraph hidden only by `display: none` still matches `p.item:not([hidden])`. A paragraph with the `hidden` attribute stays out of that count even if a style makes it visible.
+
+In the following selector, `o\66` spells `of`. The first space after `\66` ends the escape. The second keeps the `p` separate from the keyword.
+
+```html
+<style>
+  p:nth-child(2\6e +1 o\66  p.item) { color: navy }
+</style>
+<section>
+  <p class="item">Apples</p>
+  <p>Note</p>
+  <p class="item">Pears</p>
+  <p class="item">Plums</p>
+</section>
+```
+
+`Apples` and `Plums` print in navy. The paragraph containing `Note` has no `item` class, so `Pears` is the second item.
 
 For specificity, add one pseudo-class to the most specific selector in the list. For example, `:nth-child(2 of .item, #refund)` counts as one ID and one class even if the document has no `refund` ID. Use `:nth-child(2 of :where(.item, #refund))` to count only the pseudo-class.
 

@@ -12,7 +12,8 @@ final class SelectorParser
 {
     // Deeply nested functions can exhaust small PHP stacks during parsing or matching.
     private const int MAX_NESTING = 64;
-    private const string NTH = '/:nth-((?:last-)?(?:child|of-type))\(([^()]*?)(\)|\sof(?![a-z0-9_\x1e\x80-\xff-]))/Ai';
+    private const string NTH = '/(*UTF):nth-((?:last-)?(?:child|of-type))\(\s*+((?:\+\x0b*+)?+[^()]*?)(?:\)|\s('
+        .Tokenizer::ESCAPABLE_IDENTIFIER.'))/Air';
 
     private const string TYPE = '/(?:(?:\*\x0b*+)?\|\x0b*+)?('.Tokenizer::ESCAPABLE_IDENTIFIER.'|\*)/Au';
     private const string CLASS_OR_ID = '/[.#]'.Tokenizer::ESCAPABLE_IDENTIFIER.'/Au';
@@ -259,9 +260,13 @@ final class SelectorParser
             } elseif (preg_match(self::NTH, $selector, $token, 0, $this->offset)) {
                 $this->offset += strlen($token[0]);
                 $axis = strtolower($token[1]);
-                $formula = AnPlusB::parse($token[2]) ?? throw Selector::unsupported($selector, $this->strings);
+                $formula = AnPlusB::parse($token[2], $this->strings)
+                    ?? throw Selector::unsupported($selector, $this->strings);
                 ++$specificity[2];
-                if ($token[3] !== ')') {
+                if (isset($token[3])) {
+                    if (strcasecmp(Tokenizer::identifierValue($token[3], $this->strings), 'of') !== 0) {
+                        throw Selector::unsupported($selector, $this->strings);
+                    }
                     $axis = $this->filteredAxis($axis, $specificity, $depth + 1);
                 }
                 $positions[$axis][] = $formula;

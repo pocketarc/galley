@@ -32,6 +32,32 @@ final class FilteredSiblingTest extends TestCase
         $paragraphs = iterator_to_array($document->querySelectorAll('p'));
         $expected = array_map(static fn (int $index) => $paragraphs[$index], $indices);
         self::assertSame($expected, iterator_to_array(Selector::parse($match[1])->elements($document)));
+        $escaped = str_replace(' of ', ' \6f \66  ', $match[1]);
+        self::assertNotSame($match[1], $escaped);
+        self::assertSame($expected, iterator_to_array(Selector::parse($escaped)->elements($document)));
+    }
+
+    public function testEscapedPositionsCountOnlyMatchingItems(): void
+    {
+        $base = __DIR__.'/../proof/fixtures/escaped-positions-';
+        $html = file_get_contents($base.'print.html');
+        $reference = file_get_contents($base.'ref.html');
+        self::assertIsString($html);
+        self::assertIsString($reference);
+        self::assertSame(Pdf::html($reference)->output(), Pdf::html($html)->output());
+        [$lines] = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertSame(['+ Apples', 'Note', 'Pears', '+ Plums / Last', 'Total'], array_column($lines, 'text'));
+        self::assertSame(['000080', '000000', '008000', '000080', '000000'], array_column($lines, 'color'));
+    }
+
+    public function testEscapedFiltersPreserveSpecificityInFeatureQueries(): void
+    {
+        $selector = 'p:nth-child(2\6e +1 \6f f #first,.item)';
+        self::assertSame([0, 1, 1, 1], Selector::parse($selector)->specificity);
+        $html = '<style>p{color:red}@supports selector('.$selector.'){'.$selector.'{color:navy}p.item{color:red}}</style>'
+            .'<section><p class=item>Apples</p><p class=item>Pears</p></section>';
+        [$lines] = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertSame(['000080', 'ff0000'], array_column($lines, 'color'));
     }
 
     public function testUpstreamRejects21InvalidFiltersAndAcceptsOneValidFilterThatMatchesNothing(): void

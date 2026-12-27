@@ -309,6 +309,8 @@ Use `p:nth-of-type(even) { background: #eef }` to shade every second paragraph u
 
 Galley counts only siblings that match the selector list after `of`. To shade every second item paragraph that lacks the `hidden` attribute, use `:nth-child(even of p.item:not([hidden])) { background: #eef }`. Use `:nth-last-child(1 of p.item)` to select the last item paragraph, even if a total follows it.
 
+Use `p:nth-child(2\6e +1 \6f f .item) { color: navy }` to color odd-numbered items navy. The escapes encode `n` and `o`. The resulting formula is `2n+1 of .item`.
+
 Use `.order p` to style every paragraph inside an element with the `order` class. Use `.order > p` to style only its direct child paragraphs.
 
 Use `* { color: navy }` to set the text color on every element, including the `<head>` the HTML parser adds if you omit it.
@@ -942,7 +944,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of 611 visual comparisons, 356 use the original Web Platform Tests (WPT) test/reference pairs.
+Of 612 visual comparisons, 356 use the original Web Platform Tests (WPT) test/reference pairs.
 
 | WPT group | Tests |
 | --- | ---: |
