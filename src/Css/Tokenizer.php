@@ -193,6 +193,19 @@ final class Tokenizer
         return trim(str_replace("\f", " ", $clean));
     }
 
+    public static function dimensionUnits(string $source, array $strings): string
+    {
+        $pattern = '~(*UTF)(?<![a-zA-Z0-9_.#@\x1e\x80-\x{10ffff}-])[+-]?'.LengthScale::NUMBER
+            .'\K'.self::ESCAPABLE_IDENTIFIER.'~';
+
+        return preg_replace_callback($pattern, static function (array $token) use ($strings): string {
+            $unit = self::identifierValue($token[0], $strings);
+
+            // Keep escaped `e` and digits out of the number because decoding them can turn the unit into an exponent.
+            return preg_match('/\A(?!e\z)[a-z]++\z/i', $unit) ? $unit : $token[0];
+        }, $source) ?? throw new InvalidArgumentException('Invalid CSS rule.');
+    }
+
     public static function keyword(string $token, array $strings): string
     {
         // Decode only complete identifiers. An escaped digit must not become a channel value, and an escaped

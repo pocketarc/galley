@@ -37,10 +37,21 @@ final class SupportsTest extends PaginationTestCase
 
     public function testEscapedFeatureQueriesMatchUpstreamPdfs(): void
     {
-        $this->assertEscapedQueries('css-conditional/at-supports-*.html', '/\b(?:selector|and|or|not|unknown)\b/i', 17);
+        $this->assertEscapedStylesheets('css-conditional/at-supports-*.html', '/\b(?:selector|and|or|not|unknown)\b/i', 17);
     }
 
-    private function assertEscapedQueries(string $pattern, string $names, int $expected): void
+    #[TestWith(['css-page/*-print.html', 28])]
+    #[TestWith(['css-page/margin-boxes/dimensions-00[12]-print.html', 2])]
+    #[TestWith(['css-conditional/at-supports-[0-9][0-9][0-9].html', 32])]
+    #[TestWith(['css-conditional/at-supports-selector-*[0-9s].html', 5])]
+    #[TestWith(['css-variables/variable-reference-[0-9][0-9].html', 1])]
+    #[TestWith(['css-values/*-print.html', 1])]
+    public function testEscapedUnitsMatchUpstreamStylesheets(string $pattern, int $expected): void
+    {
+        $this->assertEscapedStylesheets($pattern, '/(?<=\d)(px|pt|em|rem|in|mm|cm|vw|vh)\b/i', $expected);
+    }
+
+    private function assertEscapedStylesheets(string $pattern, string $names, int $expected): void
     {
         $paths = glob(__DIR__.'/../proof/wpt/css/'.$pattern);
         self::assertIsArray($paths);
@@ -229,7 +240,7 @@ final class SupportsTest extends PaginationTestCase
     #[TestWith(['css-conditional/at-supports-selector-*[0-9s].html', 5])]
     public function testEscapedAtRulesMatchUpstreamPageAndFeatureQueries(string $pattern, int $expected): void
     {
-        $this->assertEscapedQueries($pattern, '/@\K[a-z]/i', $expected);
+        $this->assertEscapedStylesheets($pattern, '/@\K[a-z]/i', $expected);
     }
 
     public function testEscapedAtRulesPrintTheOrderNumberAndBothFooterLabels(): void

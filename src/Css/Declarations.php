@@ -98,6 +98,7 @@ final class Declarations
                 }
             }
             if (str_contains($value, "\x1e")) {
+                $value = Tokenizer::dimensionUnits($value, $strings);
                 $paint = $custom || preg_match('/\A(?:color|background|border|outline|text-decoration)(?:-|\z)/', $name);
                 $pattern = $paint ? self::PAINT_KEYWORD.'|'.self::FUNCTION_NAME : self::FUNCTION_NAME;
                 $value = preg_replace_callback('~(*UTF)'.$pattern.'~',
