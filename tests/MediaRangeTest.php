@@ -25,7 +25,11 @@ final class MediaRangeTest extends TestCase
         self::assertSame(1, preg_match('/var value = features\[feature\];(.*?)iframe_style\.width = "0";/s', $html, $group));
         preg_match_all('/should_(not_)?apply\("(.*?)"\);/', $group[1], $cases, PREG_SET_ORDER);
         self::assertCount(44, $cases);
-        foreach (['width' => $paper->widthPx, 'height' => $paper->heightPx] as $feature => $value) {
+        $features = [
+            'width' => $paper->widthPx, 'height' => $paper->heightPx,
+            'device-width' => $paper->widthPx, 'device-height' => $paper->heightPx,
+        ];
+        foreach ($features as $feature => $value) {
             foreach ($cases as [, $not, $expression]) {
                 $query = strtr($expression, [
                     '" + feature + "' => $feature,
@@ -52,15 +56,77 @@ final class MediaRangeTest extends TestCase
         }
     }
 
+    public function testUpstreamDeviceAspectRatios(): void
+    {
+        $html = file_get_contents(self::WPT.'test_media_queries.html');
+        self::assertIsString($html);
+        preg_match_all('/should_(not_)?apply\("([^"]*\((?:min-|max-)?device-aspect-ratio[^"]*\))"\);/',
+            $html, $cases, PREG_SET_ORDER);
+        self::assertCount(16, $cases);
+        $paper = new Paper(480, 288, 48);
+        $ratios = [
+            '${real_dar}' => '480/288',
+            '${high_dar_1}' => '481/288',
+            '${high_dar_2}' => '480/287',
+            '${low_dar_1}' => '479/288',
+            '${low_dar_2}' => '480/289',
+        ];
+        foreach ($cases as [, $not, $query]) {
+            $this->assertMatchesPaper(strtr($query, $ratios), $paper, $not === '');
+        }
+    }
+
+    public function testDeviceRatioSyntax(): void
+    {
+        $html = file_get_contents(self::WPT.'test_media_queries.html');
+        self::assertIsString($html);
+        $start = strstr($html, 'features = [ "max-aspect-ratio", "device-aspect-ratio" ]');
+        self::assertIsString($start);
+        $block = strstr($start, 'var is_monochrome', true);
+        self::assertIsString($block);
+        preg_match_all('/expression_should_be_(known|unknown)\(feature \+ "([^"]+)"\);/', $block, $cases, PREG_SET_ORDER);
+        self::assertCount(18, $cases);
+        foreach ($cases as [, $expected, $value]) {
+            $query = '(device-aspect-ratio'.stripcslashes($value).')';
+            try {
+                MediaMatch::evaluate($query, new Paper());
+                self::assertSame('known', $expected, $query);
+            } catch (InvalidArgumentException) {
+                self::assertSame('unknown', $expected, $query);
+            }
+        }
+    }
+
+    #[TestWith(['(device-width: 5in)'])]
+    #[TestWith(['(min-device-height: 3in)'])]
+    #[TestWith(['(1 < device-aspect-ratio < 2)'])]
+    #[TestWith(['not (device-height > 3in)'])]
+    #[TestWith(['(color) or (device-width: 1px)'])]
+    public function testDeviceQueriesKeepTheOriginalPaperSize(string $query): void
+    {
+        $paper = new Paper(480, 288, 48);
+        $rule = '@page {size: 6in !important; margin: 12px}';
+        self::assertSame(MediaMatch::BySize, MediaMatch::evaluate($query, $paper));
+        $subject = '<style media="'.$query.'">@media print {'.$rule.'}</style>X';
+        self::assertEquals(new Paper(480, 288, 12), Pdf::html($subject, $paper)->paper);
+        $independent = '<style>@media '.$query.', print {'.$rule.'}</style>X';
+        self::assertEquals(new Paper(576, 576, 12), Pdf::html($independent, $paper)->paper);
+    }
+
+
     #[TestWith(['001', true])]
     #[TestWith(['002', false])]
     #[TestWith(['003', true])]
     #[TestWith(['004', true])]
     #[TestWith(['005', true])]
     #[TestWith(['006', true])]
-    public function testUpstreamStylesWithThePrintMediaType(string $case, bool $matches): void
+    #[TestWith(['002', true, 'device-'])]
+    #[TestWith(['003', true, 'device-'])]
+    #[TestWith(['004', false, 'device-'])]
+    #[TestWith(['006', false, 'device-'])]
+    public function testUpstreamStylesWithThePrintMediaType(string $case, bool $matches, string $prefix = ''): void
     {
-        $html = file_get_contents(self::WPT.'aspect-ratio-'.$case.'.html');
+        $html = file_get_contents(self::WPT.$prefix.'aspect-ratio-'.$case.'.html');
         self::assertIsString($html);
         self::assertSame(1, preg_match('~<style>(.*?)</style>~s', $html, $style));
         self::assertSame(1, preg_match('/@media screen and (\(.*?\))/', $style[1], $query));
@@ -74,6 +140,14 @@ final class MediaRangeTest extends TestCase
 
     #[TestWith(['(width) and (height) and (aspect-ratio) and (orientation)', true])]
     #[TestWith(['(480px=width)', true])]
+    #[TestWith(['(device-width) and (device-height) and (device-aspect-ratio)', true])]
+    #[TestWith(['(DEVICE-WIDTH: 5in) and (device-height = 3in)', true])]
+    #[TestWith(['(device-width: 384px) or (device-height: 192px)', false])]
+    #[TestWith(['(480px = device-width) and (calc(20em - 32px) <= device-height)', true])]
+    #[TestWith(['(479.9999px < device-width < 480.0001px)', true])]
+    #[TestWith(['(290px > device-height >= 288px)', true])]
+    #[TestWith(['(1.6666666666666666666666 < device-aspect-ratio < 1.6666666666666666666667)', true])]
+    #[TestWith(['(device-aspect-ratio: calc(10 / 2) / min(4, 3))', true])]
     #[TestWith(['(width > -1px) and (max-height:+3in)', true])]
     #[TestWith(['(min-height:-100px) and (min-width:-100px)', true])]
     #[TestWith(['(width:-480px)', false])]
@@ -410,6 +484,17 @@ final class MediaRangeTest extends TestCase
     }
 
     #[TestWith(['width 500px'])]
+    #[TestWith(['min-device-aspect-ratio'])]
+    #[TestWith(['max-device-aspect-ratio'])]
+    #[TestWith(['device-device-width: 480px'])]
+    #[TestWith(['device-orientation: landscape'])]
+    #[TestWith(['device-color: 8'])]
+    #[TestWith(['device-height: 20%'])]
+    #[TestWith(['device-width > 50vw'])]
+    #[TestWith(['device-aspect-ratio: 5px/3px'])]
+    #[TestWith(['device-min-width: 5in'])]
+    #[TestWith(['min-device-height > 0'])]
+    #[TestWith(['device-width > device-height'])]
     #[TestWith(['width < 480px < 500px'])]
     #[TestWith(['100px < width > 500px'])]
     #[TestWith(['100px >= width <= 500px'])]

@@ -21,11 +21,23 @@ final readonly class MediaFeature
         $this->bySize = in_array($name, ['width', 'height', 'aspect-ratio', 'orientation'], true);
     }
 
+    // Under CSS Paged Media, both sets of queries must use the original sheet size before any `@page` rules
+    // apply.
+    private static function featureName(string $name): string
+    {
+        return match ($name) {
+            'device-width' => 'width',
+            'device-height' => 'height',
+            'device-aspect-ratio' => 'aspect-ratio',
+            default => $name,
+        };
+    }
+
     public static function evaluate(string $term, Paper $paper, Font $font): self
     {
         $expression = trim(substr($term, 1, -1));
         if (preg_match('/\A(?:(min|max)-)?([a-z-]++)(?:\s*:\s*(.+))?\z/s', $expression, $parts)) {
-            $name = $parts[2];
+            $name = self::featureName($parts[2]);
             $value = $parts[3] ?? null;
             if ($parts[1] === '' && !in_array($name, self::RANGES, true)) {
                 return new self($name, self::discrete($name, $value, $paper, $font, $term));
@@ -49,14 +61,16 @@ final readonly class MediaFeature
         $parts = array_map('trim', preg_split('/([<>]=?|=)/', $expression, 4, PREG_SPLIT_DELIM_CAPTURE));
         if (count($parts) === 3) {
             [$left, $operator, $right] = $parts;
-            $reversed = !in_array($left, self::RANGES, true);
-            [$name, $value] = $reversed ? [$right, $left] : [$left, $right];
+            $feature = self::featureName($left);
+            $reversed = !in_array($feature, self::RANGES, true);
+            [$name, $value] = $reversed ? [self::featureName($right), $left] : [$feature, $right];
             $comparison = self::compare($name, $value, $paper, $font, $term);
 
             return new self($name, self::matches($reversed ? -$comparison : $comparison, $operator));
         }
         if (count($parts) === 5 && $parts[1] !== '=' && $parts[1][0] === $parts[3][0]) {
             [$left, $first, $name, $second, $right] = $parts;
+            $name = self::featureName($name);
             // A false first comparison can still hide a syntax error in the second.
             $before = -self::compare($name, $left, $paper, $font, $term);
             $after = self::compare($name, $right, $paper, $font, $term);
