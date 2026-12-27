@@ -180,11 +180,11 @@ final class Color
                 }
                 $offset += strlen($function[0]);
                 if ($function[1] === 'color-mix') {
-                    if (!preg_match('/in[ \t\r\n\f]++srgb[ \t\r\n\f]*+,[ \t\r\n\f]*+/A', $value, $space, 0, $offset)) {
+                    $mix = ColorMix::read($value, $offset);
+                    if ($mix === null) {
                         return null;
                     }
-                    $offset += strlen($space[0]);
-                    $pending[] = new ColorMix();
+                    $pending[] = $mix;
                 } else {
                     $pending[] = $function[1];
                 }
@@ -246,7 +246,7 @@ final class Color
     // by one channel value.
     private static function paintValue(array|string $color): string
     {
-        return is_array($color) ? sprintf('%02x%02x%02x', ...array_map(round(...), $color)) : $color;
+        return is_array($color) ? SrgbGamut::mixPaint($color) : $color;
     }
 
     private static function mixInput(string $token, string $current): array|string|null
@@ -376,7 +376,7 @@ final class Color
         if ($model === 'lch' || $model === 'oklch') {
             [$lightness, $chroma, $hue] = $values;
 
-            return SrgbGamut::lab(self::polarToLab($lightness, max(0, $chroma), $hue), $model === 'oklch');
+            return SrgbGamut::lab(SrgbGamut::polarToLab($lightness, max(0, $chroma), $hue), $model === 'oklch');
         }
         if ($model === 'lab' || $model === 'oklab') {
             return SrgbGamut::lab($values, $model === 'oklab');
@@ -409,18 +409,6 @@ final class Color
         }
 
         return self::hueColor(self::hsl($values, $channels), $channels, ColorDecimal::hslRoundsUp(...));
-    }
-
-    private static function polarToLab(float $lightness, float $chroma, float $hue): array
-    {
-        // Quarter-turn hues must use exact axis coordinates.
-        return match ($hue) {
-            0.0, 360.0 => [$lightness, $chroma, 0],
-            90.0 => [$lightness, 0, $chroma],
-            180.0 => [$lightness, -$chroma, 0],
-            270.0 => [$lightness, 0, -$chroma],
-            default => [$lightness, $chroma * cos(deg2rad($hue)), $chroma * sin(deg2rad($hue))],
-        };
     }
 
     private static function hueColor(array $rgb, array $channels, callable $roundsUp): ?string

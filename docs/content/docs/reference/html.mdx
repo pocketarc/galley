@@ -4243,7 +4243,7 @@ When a line has no gaps to expand or `text-justify` is `none`, Galley uses `text
 
 ## Color
 
-Text, [text decorations](/reference/html/#text-decorations), backgrounds, borders and [outlines](/reference/html/#page-outlines) accept all 148 opaque [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), [system colors](#system-colors), hexadecimal values, [RGB functions](/reference/html/#rgb-functions), [HSL functions](/reference/html/#hsl-functions), [`hwb()`](/reference/html/#hwb-colors), [`lab()` and `oklab()`](#lab-and-oklab-colors), [`lch()` and `oklch()`](#lch-and-oklch-colors), [`color(srgb …)` and `color(srgb-linear …)`](#srgb-coordinates), [Display P3 and linear Display P3](#display-p3-coordinates), [A98 RGB, ProPhoto RGB and Rec. 2020](#a98-rgb-prophoto-rgb-and-rec-2020), [XYZ](#xyz-coordinates), [`light-dark()`](#print-color-scheme), [`contrast-color()`](#contrasting-colors), [`color-mix()`](#mixing-colors-in-srgb) and the keyword `currentColor`. Color names, function names, hexadecimal digits and keywords are case-insensitive.
+Text, [text decorations](/reference/html/#text-decorations), backgrounds, borders and [outlines](/reference/html/#page-outlines) accept all 148 opaque [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), [system colors](#system-colors), hexadecimal values, [RGB functions](/reference/html/#rgb-functions), [HSL functions](/reference/html/#hsl-functions), [`hwb()`](/reference/html/#hwb-colors), [`lab()` and `oklab()`](#lab-and-oklab-colors), [`lch()` and `oklch()`](#lch-and-oklch-colors), [`color(srgb …)` and `color(srgb-linear …)`](#srgb-coordinates), [Display P3 and linear Display P3](#display-p3-coordinates), [A98 RGB, ProPhoto RGB and Rec. 2020](#a98-rgb-prophoto-rgb-and-rec-2020), [XYZ](#xyz-coordinates), [`light-dark()`](#print-color-scheme), [`contrast-color()`](#contrasting-colors), [`color-mix()`](#mixing-colors) and the keyword `currentColor`. Color names, function names, hexadecimal digits and keywords are case-insensitive.
 
 For full opacity, omit [alpha](https://www.w3.org/TR/css-color-4/#alpha-syntax) or supply a number of at least `1` or a percentage of at least `100%`. Text must be opaque, including text in margin boxes.
 
@@ -4343,9 +4343,23 @@ The [deprecated system colors](https://www.w3.org/TR/css-color-4/#deprecated-sys
 | `ActiveBorder`, `InactiveBorder`, `ThreeDDarkShadow`, `ThreeDHighlight`, `ThreeDLightShadow`, `ThreeDShadow`, `WindowFrame` | `ButtonBorder` |
 | `InactiveCaptionText` | `GrayText` |
 
-### Mixing colors in sRGB
+### Mixing colors
 
-[`color-mix(in srgb, …)`](https://www.w3.org/TR/css-color-5/#color-mix) takes one or more colors separated by commas. Use a named color, a system color, a hex value, `currentColor`, `rgb()`, `rgba()`, `color(srgb …)` or another sRGB mix. Supply all three channels and keep `color(srgb …)` coordinates between 0 and 1. Galley requires the `in srgb` clause.
+[`color-mix()`](https://www.w3.org/TR/css-color-5/#color-mix) takes one or more colors separated by commas. Use a named color, a system color, a hex value, `currentColor`, `rgb()`, `rgba()`, `color(srgb …)` or another mix. Supply all three channels and keep `color(srgb …)` coordinates between 0 and 1. The optional `in` clause selects the color space for the calculation.
+
+| Mix | Result |
+| --- | --- |
+| `color-mix(black, white)` | `#636363` |
+| `color-mix(in oklab, black, white)` | `#636363` |
+| `color-mix(in oklch, black, white)` | `#636363` |
+| `color-mix(in lab, black, white)` | `#777777` |
+| `color-mix(in lch, black, white)` | `#777777` |
+| `color-mix(in srgb, black, white)` | `#808080` |
+| `color-mix(in srgb-linear, black, white)` | `#bcbcbc` |
+
+Omitting the space selects Oklab. In `lch` or `oklch`, choose a [hue interpolation method](https://www.w3.org/TR/css-color-4/#hue-interpolation) after the space name. The default is `shorter hue`. The alternatives are `longer hue`, `increasing hue` and `decreasing hue`. For example, `color-mix(in oklch shorter hue, red, blue)` gives `#b700be`. The longer path gives `#008a0e`.
+
+The next example mixes the text color with white in sRGB.
 
 ```css
 p {
@@ -4358,7 +4372,7 @@ The background prints as `#bfbfdf`. In a background, `currentColor` uses the ele
 
 A percentage from 0% to 100% can precede or follow each color. Colors without a percentage share the remainder equally. For example, `color-mix(in srgb, red 50%, lime, blue)` uses 50% red, 25% lime and 25% blue. If the total exceeds 100%, Galley divides each percentage by the total. Two shares of 80% give equal amounts.
 
-Galley keeps fractional channel values through nested mixes. It rejects partial opacity, including mixes with a positive total below 100% when every share is specified and any contributing color is opaque. A mix with all shares set to zero is transparent. Percentages use the same [precision limits](#calculations-for-text) as factors in calculations.
+Galley keeps fractional channel values through nested mixes and maps the final color to sRGB. It rejects partial opacity, including mixes with a positive total below 100% when every share is specified and any contributing color is opaque. A mix with all shares set to zero is transparent. Percentages use the same [precision limits](#calculations-for-text) as factors in calculations.
 
 ### Contrasting colors
 

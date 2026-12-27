@@ -587,6 +587,10 @@ sources:
   - proof/wpt/css/css-color/currentcolor-002.html
   - proof/wpt/css/css-color/color-mix-currentcolor-001-ref.html
   - proof/wpt/css/css-color/color-mix-currentcolor-001.html
+  - proof/wpt/css/css-color/color-mix-currentcolor-002-ref.html
+  - proof/wpt/css/css-color/color-mix-currentcolor-002.html
+  - proof/wpt/css/css-color/color-mix-percents-01-ref.html
+  - proof/wpt/css/css-color/color-mix-percents-01.html
   - proof/wpt/css/css-color/color-mix-currentcolor-003-ref.html
   - proof/wpt/css/css-color/color-mix-currentcolor-003.html
   - proof/wpt/css/css-color/color-mix-currentcolor-nested-for-color-property-ref.html
@@ -2273,7 +2277,9 @@ The [first linear sRGB test](https://github.com/web-platform-tests/wpt/blob/d581
 
 The [nested mix test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color/color-mix-currentcolor-nested-for-color-property.html) mixes blue text with lime and then mixes the result with white. The first mix has green and blue channels of 127.5 on a scale from 0 to 255. Mixing each with 255 gives 191.25, which rounds to 191. Rounding the first mix to 128 would give 191.5 and print both channels one step too bright.
 
-Two more [sRGB mix](/reference/html/#mixing-colors-in-srgb) tests check inheritance. In `color-mix-currentcolor-001`, the inner box inherits the background formula and uses its own green text color. The square must be green. In `color-mix-currentcolor-003`, the inner box inherits the pale green text color that the outer box already mixed with white.
+Two more [sRGB mix](/reference/html/#mixing-colors) tests check inheritance. In `color-mix-currentcolor-001`, the inner box inherits the background formula and uses its own green text color. The square must be green. In `color-mix-currentcolor-003`, the inner box inherits the pale green text color that the outer box already mixed with white.
+
+The [LCH percentage test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color/color-mix-percents-01.html) puts six mixtures of purple and plum below a band of the expected color. Each uses equal shares, even the rule that sets both to 80%. The seven bands must form a single square of `#af5cae`. In `color-mix-currentcolor-002`, a child inherits a mix of `currentColor` and blue in LCH. The reference uses green and blue directly.
 
 ## Why an inherited background changes color
 
@@ -2289,7 +2295,7 @@ In `contrast-color-print.html`, the first two labels use [`contrast-color()`](/r
 
 `ContrastColorTest.php` also compares the ten backgrounds from [WPT case 001](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color/contrast-color-001.html) with the explicit text colors in its reference. The test reads both files starting at the style element and substitutes each background for the CSS variable in the input. This comparison runs in PHPUnit and stays outside Proof's count of unchanged pairs.
 
-The WPT parsing and computed value files each supply 17 valid examples. Galley supports nine parsing examples and ten computed values, including `contrast-color(lab(0.2 0.5 0.2))`. The rest require transparency or color syntax outside Galley's supported set. All nine invalid examples fail. A separate test checks the contrast ratio of every 8-bit gray against the text color Galley chooses.
+The WPT parsing and computed value files each supply 17 valid examples. Galley supports eleven examples in each file, including `contrast-color(lab(0.2 0.5 0.2))`. The rest require transparency or color syntax outside Galley's supported set. All nine invalid examples fail. A separate test checks the contrast ratio of every 8-bit gray against the text color Galley chooses.
 
 ## How the system color tests check the palette
 
@@ -2925,7 +2931,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 499 comparisons. In 285 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 176 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 501 comparisons. In 287 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 178 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -3123,7 +3129,7 @@ The four hex tests and 16 RGB tests each stack two paragraphs 192 pixels wide an
 
 Proof's default sheet leaves exactly 192 pixels of printable height. The instructions above the square take another 20 pixels. On that sheet, the first half fits below the instructions and the second moves to page two. The reference square moves to page two intact. The images would differ even if Galley got the colors right.
 
-Only the 176 CSS Color pairs start with a 5-by-4-inch sheet (480 by 384 pixels). Proof keeps the 48-pixel margins and Times-Roman font it uses for CSS Page. The taller sheet leaves 288 pixels of printable height, enough for the instructions and the whole square.
+Only the 178 CSS Color pairs start with a 5-by-4-inch sheet (480 by 384 pixels). Proof keeps the 48-pixel margins and Times-Roman font it uses for CSS Page. The taller sheet leaves 288 pixels of printable height, enough for the instructions and the whole square.
 
 In `hex-001`, both halves and the reference use `#008000`. The test can still fail if the earlier red background wins or a gap separates the halves. In `hex-002`, the lower half adds a fully opaque alpha channel (`#008000FF`). In `hex-003` and `hex-004`, the short forms `#070` and `#070F` must match the darker green `#007700`.
 
