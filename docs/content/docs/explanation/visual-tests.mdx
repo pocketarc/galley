@@ -60,6 +60,8 @@ sources:
   - proof/fixtures/neutral-color-mixes-ref.html
   - proof/fixtures/calculated-coordinates-print.html
   - proof/fixtures/calculated-coordinates-ref.html
+  - proof/fixtures/calculated-hsl-hwb-print.html
+  - proof/fixtures/calculated-hsl-hwb-ref.html
   - proof/fixtures/calculated-hue-alpha-print.html
   - proof/fixtures/calculated-hue-alpha-ref.html
   - proof/fixtures/calculated-rgb-print.html
@@ -1403,6 +1405,7 @@ sources:
   - tests/ContrastColorTest.php
   - tests/CalculatedColorMixTest.php
   - tests/CalculatedCoordinateTest.php
+  - tests/CalculatedHslHwbTest.php
   - tests/CalculatedHueAlphaTest.php
   - tests/CalculatedRgbTest.php
   - tests/ColorMixTest.php
@@ -3115,7 +3118,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 526 comparisons. In 292 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 527 comparisons. In 292 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -3348,6 +3351,10 @@ In `calculated-rgb-print.html`, half of 255 rounds up to 128 in the first band. 
 `CalculatedHueAlphaTest.php` reads seven HSL examples and seven HWB examples from Web Platform Tests. They check how Galley handles infinity, negative infinity and NaN in [hue and opacity calculations](/reference/html/#calculated-hue-and-opacity). An infinite hue gives zero degrees. Positive infinity in the alpha channel leaves the color opaque.
 
 The first band of `calculated-hue-alpha-print.html` shows lime green at 40% opacity over white. The second subtracts a full turn from 320 degrees in HWB. It must still give `#994d80`. The third takes the smaller of two percentages for opacity, giving black at 60% opacity over white. In the last band, a hue of 2/17 of a degree gives a green channel of exactly half a byte step. Rounding up gives `#ff0100`.
+
+In `calculated-hsl-hwb-print.html`, the first two bands use [HSL](/reference/html/#hsl-functions) with one third of full saturation. At 37.5% lightness, the red channel lands exactly halfway between 127 and 128. Galley rounds it up to 128. The second band subtracts 0.000000000000001 from the lightness, so red rounds down to 127. `CalculatedHslHwbTest.php` checks both byte values.
+
+The last two bands use [HWB](/reference/html/#hwb-colors). In the third, white fills one sixth of the mixture and black fills one third. Red fills the remaining half. The last band doubles the white and multiplies the black by five. Their total reaches 200%, so the hue disappears and the white fraction is one sixth. All three channels round from 42.5 to 43.
 
 `FunctionalColorParsingTest.php` checks 23 invalid HSL values and 143 invalid `color()` examples. It also checks that each of the ten color space names is invalid as a function on its own. It also checks which valid CSS values Galley accepts for text. It accepts 26 of the 60 HSL examples. It runs each of the 34 `color()` examples with all ten predefined color space names. In each space, 17 give opaque colors that Galley can use for text. `CalculatedCoordinateTest.php` also checks six partially transparent colors and seven transparent colors in each space. Galley rejects two examples with infinite coordinates and two that depend on font size. These PHP tests read the WPT files as text and run separately from Proof without executing JavaScript.
 

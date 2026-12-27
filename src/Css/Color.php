@@ -513,9 +513,13 @@ final class Color
             return self::hueColor(SrgbHue::hwb($values), $channels, ColorDecimal::hwbRoundsUp(...));
         }
         // CSS Color 4 §7.1 sets a minimum saturation of zero and allows values above 100%, which can affect every RGB channel.
-        if ($values[1] <= 0 && !preg_match('/^\+?[0.]*[1-9]/', $channels[1])) {
+        if ($values[1] <= 0 && ($channels[1] instanceof ColorCalculation || !preg_match('/^\+?[0.]*[1-9]/', $channels[1]))) {
             $lightness = $channels[2];
-            $gray = $lightness === 'none' || str_ends_with($lightness, '%') ? $lightness : $lightness.'%';
+            $gray = match (true) {
+                $lightness instanceof ColorCalculation => $lightness->asPercentage(),
+                $lightness === 'none', str_ends_with($lightness, '%') => $lightness,
+                default => $lightness.'%',
+            };
 
             return self::rgb([$gray, $gray, $gray]);
         }
@@ -612,6 +616,9 @@ final class Color
     private static function coordinate(string|ColorCalculation $value, string $model, int $index, bool $legacy): ?float
     {
         if ($value instanceof ColorCalculation) {
+            if ($legacy && !$value->percent) {
+                return null;
+            }
             $scale = $value->value;
             $number = $scale->sign * $scale->numerator / $scale->denominator;
 
