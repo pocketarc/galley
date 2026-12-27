@@ -39,18 +39,9 @@ final readonly class Selector
 
     public static function listFromTokens(string $source, array $strings): iterable
     {
-        $start = $depth = 0;
-        for ($i = 0; $i < strlen($source); ++$i) {
-            if ($source[$i] === '(') {
-                ++$depth;
-            } elseif ($source[$i] === ')') {
-                --$depth;
-            } elseif ($source[$i] === ',' && $depth === 0) {
-                yield self::fromTokens(trim(substr($source, $start, $i - $start)), $strings);
-                $start = $i + 1;
-            }
+        foreach (Tokenizer::commaList($source) as $selector) {
+            yield self::fromTokens($selector, $strings);
         }
-        yield self::fromTokens(trim(substr($source, $start)), $strings);
     }
 
     public static function unsupported(string $selector, array $strings): InvalidArgumentException

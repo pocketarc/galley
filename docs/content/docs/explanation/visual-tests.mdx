@@ -180,6 +180,8 @@ sources:
   - proof/fixtures/media-conditions-ref.html
   - proof/fixtures/media-features-print.html
   - proof/fixtures/media-features-ref.html
+  - proof/fixtures/media-calculations-print.html
+  - proof/fixtures/media-calculations-ref.html
   - proof/fixtures/media-ranges-print.html
   - proof/fixtures/media-ranges-ref.html
   - proof/fixtures/page-box-sizing-print.html
@@ -787,6 +789,13 @@ sources:
   - proof/wpt/css/mediaqueries/aspect-ratio-004.html
   - proof/wpt/css/mediaqueries/aspect-ratio-005.html
   - proof/wpt/css/mediaqueries/aspect-ratio-006.html
+  - proof/wpt/css/mediaqueries/mq-calc-001.html
+  - proof/wpt/css/mediaqueries/mq-calc-002.html
+  - proof/wpt/css/mediaqueries/mq-calc-003.html
+  - proof/wpt/css/mediaqueries/mq-calc-004.html
+  - proof/wpt/css/mediaqueries/mq-calc-005.html
+  - proof/wpt/css/mediaqueries/mq-calc-006.html
+  - proof/wpt/css/mediaqueries/mq-calc-007.html
   - proof/wpt/css/mediaqueries/test_media_queries.html
   - proof/wpt/html/editing/the-hidden-attribute/hidden-1-ref.html
   - proof/wpt/html/editing/the-hidden-attribute/hidden-1a.html
@@ -2232,7 +2241,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 289 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 290 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -2345,6 +2354,10 @@ An unconditional `@page` rule changes the sheet to 240 by 120 pixels. The size i
 The reference sets the final size, margins and color directly. The printable width is 192 pixels. At 20 pixels in Courier, “Paid” takes up 48 pixels, so a left margin of 144 pixels puts its last letter at the right edge.
 
 PHPUnit takes 88 width and height comparisons and 23 aspect ratio comparisons from [the WPT media query tests](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/mediaqueries/test_media_queries.html). It substitutes the dimensions used by the browser tests and checks each query in both `@media` and `<style media>`. Six more [aspect ratio tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/mediaqueries) use the original styles with `screen` changed to `print` on an 800-by-600-pixel sheet.
+
+In `media-calculations-print.html`, the same 480-pixel sheet falls between two [calculated limits](/reference/html/#paper-features). The lower limit, `calc(30em - .5px)`, uses the initial 16-pixel font and comes to 479.5 pixels. The upper limit, `min(31em, 480.5px)`, comes to 480.5 pixels. Rounding either limit to 480 pixels would exclude the sheet and leave the text black. A separate `media` attribute checks the original height and aligns “Paid” with the right margin.
+
+PHPUnit extracts the width queries from [WPT cases `mq-calc-001.html` through `mq-calc-007.html`](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/mediaqueries). It tests them in both `@media` and `<style media>` on a 480-pixel sheet. Only the `100in` minimum exceeds that width. These checks use the query text alone, so the browser scripts and large root fonts in the source files never enter the PDF. The first five local copies omit a trailing blank line.
 
 ## How grouping changes a print query
 

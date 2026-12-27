@@ -45,7 +45,7 @@ final readonly class ComputedFraction implements ComputedLength
         return LengthSum::checked(1, $this->evaluate($basis, $denominator));
     }
 
-    private function evaluate(?int $basis, int $denominator): LengthScale
+    public function evaluate(?int $basis, int $denominator): LengthScale
     {
         $values = [];
         $sum = new LengthScale(0);

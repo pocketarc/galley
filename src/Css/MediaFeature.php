@@ -116,14 +116,15 @@ final readonly class MediaFeature
             return AspectRatio::compare($paper, $value)
                 ?? throw new InvalidArgumentException("Unsupported CSS media query: {$term}.");
         }
-        $signed = str_starts_with($value, '-') || str_starts_with($value, '+');
-        if (($name !== 'width' && $name !== 'height')
-            || ($limit = Length::parse($signed ? substr($value, 1) : $value)?->resolve(font: $font)) === null) {
+        if (($name !== 'width' && $name !== 'height') || ($limit = CalculationParser::mediaLength($value)) === null) {
             throw new InvalidArgumentException("Unsupported CSS media query: {$term}.");
         }
+        // Compare sheet size with a fractional-pixel limit without placing content at that position.
+        $size = Length::INITIAL_FONT_SIZE;
+        $length = $limit->fractions($size, $font, Length::normalLineHeight($size), null, null);
         $actual = $name === 'width' ? $paper->widthPx : $paper->heightPx;
 
-        return $actual <=> (str_starts_with($value, '-') ? -$limit : $limit);
+        return (new LengthScale($actual))->compare($length->evaluate(null, 1));
     }
 
     private static function matches(int $comparison, string $operator): bool

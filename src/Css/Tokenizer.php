@@ -44,6 +44,22 @@ final class Tokenizer
         return $tokens;
     }
 
+    public static function commaList(string $source): iterable
+    {
+        $start = $depth = 0;
+        for ($i = 0; $i < strlen($source); ++$i) {
+            if ($source[$i] === '(') {
+                ++$depth;
+            } elseif ($source[$i] === ')') {
+                --$depth;
+            } elseif ($source[$i] === ',' && $depth === 0) {
+                yield trim(substr($source, $start, $i - $start));
+                $start = $i + 1;
+            }
+        }
+        yield trim(substr($source, $start));
+    }
+
     public static function functionEnd(string $value, int $opening): ?int
     {
         $offset = $opening + 1;

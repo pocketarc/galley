@@ -1464,7 +1464,7 @@ The list can contain [combinators](/reference/html/#combinators) and other filte
 
 ## Lengths
 
-Lengths take an integer or decimal followed immediately by a unit. Only zero can omit the unit. Lengths must resolve to whole CSS pixels. The usual range is 0 through 19,200 (`200in`). [Margins on page margin boxes](/reference/html/#spacing-between-margin-boxes), [`outline-offset`](/reference/html/#page-outlines), [`vertical-align`](/reference/html/#inline-vertical-alignment), [`text-indent`](/reference/html/#text-indentation) and [media query](/reference/html/#media-queries) lengths accept a leading `+` or `-` and can go as low as `-19200px`. [Letter and word spacing](/reference/html/#letter-and-word-spacing) also accept signs. The lower limits depend on the font.
+Lengths take an integer or decimal followed immediately by a unit. Only zero can omit the unit. Layout requires whole CSS pixels. [Media queries](#paper-features) can compare sheet dimensions with fractions of a pixel. The usual range is 0 through 19,200 (`200in`). [Margins on page margin boxes](/reference/html/#spacing-between-margin-boxes), [`outline-offset`](/reference/html/#page-outlines), [`vertical-align`](/reference/html/#inline-vertical-alignment), [`text-indent`](/reference/html/#text-indentation) and [media query](/reference/html/#media-queries) lengths accept a leading `+` or `-` and can go as low as `-19200px`. [Letter and word spacing](/reference/html/#letter-and-word-spacing) also accept signs. The lower limits depend on the font.
 
 Galley accepts all seven absolute units wherever a length is allowed. Unit names are case-insensitive. At 96 CSS pixels per inch, `1in`, `2.54cm`, `25.4mm`, `101.6Q`, `72pt` and `6pc` all equal `96px`.
 
@@ -1493,7 +1493,7 @@ The available relative units depend on where the length appears. Galley measures
 
 `1ch` is the width of the digit zero in the element's font. `1rch` uses the root element's font. At 16 pixels, a Courier paragraph inside a Times-Roman document measures 96 pixels at `10ch` and 80 pixels at `10rch`.
 
-In Courier, a zero takes up 60% of the font size. It takes up 50% in Times-Roman and 55.6% in Helvetica. The digit width stays the same across all four faces of each family. Galley checks for whole pixels after multiplying by the number of units. At 16 pixels in Courier, Galley rejects `1ch` (9.6 pixels) but accepts `1.25ch` (12 pixels) and `10ch` (96 pixels). In Helvetica, `10ch` resolves to 88.96 pixels at a font size of 16 pixels, which Galley rejects. At 25 pixels it resolves to exactly 139 pixels.
+In Courier, a zero takes up 60% of the font size. It takes up 50% in Times-Roman and 55.6% in Helvetica. The digit width stays the same across all four faces of each family. For layout, Galley checks for whole pixels after multiplying by the number of units. At 16 pixels in Courier, Galley rejects `1ch` (9.6 pixels) but accepts `1.25ch` (12 pixels) and `10ch` (96 pixels). In Helvetica, `10ch` resolves to 88.96 pixels at a font size of 16 pixels, which Galley rejects. At 25 pixels it resolves to exactly 139 pixels.
 
 Media queries and the root element's `font-size` use the initial font at the initial size of 16 pixels. With `:root { font-size: 20px }` in Courier, `(min-width: 10ch)` still tests for a sheet at least 96 pixels wide. A block with `width: 10ch` now measures 120 pixels across. With Helvetica as the initial font, `(width: 31.25ch)` matches a 278-pixel sheet regardless of the root font size.
 
@@ -1831,7 +1831,7 @@ In the root element's own `font-size` and `line-height`, `lh` and `rlh` use the 
 
 ## Media queries
 
-`<style media="print">` and `@media print` accept the same case-insensitive query syntax. An absent or empty list matches. In a comma-separated list, any one query can match. Empty entries such as a trailing comma are invalid.
+`<style media="print">` and `@media print` accept the same case-insensitive query syntax. An absent or empty list matches. In a comma-separated list, any one query can match. Commas inside a function separate its arguments. Empty entries such as a trailing comma are invalid.
 
 `@media` groups can nest. The `media` attribute and every enclosing group must match for a rule to apply. Matching rules keep their place in the cascade.
 
@@ -1872,6 +1872,10 @@ When you join a negated condition to another condition, put the negation in its 
 - `(width)`, `(height)`, `(aspect-ratio)` and `(orientation)` always match because both paper dimensions are positive.
 
 For width, height and aspect ratio, a colon tests for equality. Add `min-` or `max-` to include the limit and all values above or below it, respectively. For example, `(min-aspect-ratio: 5/3)` and `(aspect-ratio >= 5/3)` are equivalent.
+
+Width and height limits accept fractional lengths and [calculations](#calculations-for-text) that produce a length. Galley keeps fractions of a pixel throughout the comparison. For example, `(calc(30em - .5px) < width < min(31em, 480.5px))` matches a 480-pixel sheet. With the initial font size of 16 pixels, the limits are 479.5 and 480.5 pixels. A larger font on `html` leaves both limits unchanged.
+
+Each limit can contain up to 32 numeric terms and 32 levels of nested functions and parentheses. Galley rejects percentages, viewport units, division by zero and results outside −19,200 through 19,200 pixels. Write arithmetic inside a function, as in `(height >= calc(3in / 2))`.
 
 [Range syntax](https://www.w3.org/TR/mediaqueries-4/#mq-range-context) accepts `=`, `<`, `<=`, `>` and `>=` with the feature on either side. Keep both characters of an operator together. Between two limits, put the feature in the middle and point both inequalities the same way. This rule includes a 400-pixel sheet and excludes a 700-pixel sheet.
 
@@ -3235,7 +3239,7 @@ The shorthands `border-inline` and `border-block` take one combination of width,
 
 Use [`round()`](https://www.w3.org/TR/css-values-4/#round-func) to choose a multiple of a step. The value and step can both be numbers or both be lengths. You can mix percentages and lengths where the property accepts percentages. A step of zero is invalid.
 
-The arguments of `round()`, `mod()` and `rem()` can include fractions of a pixel. Galley keeps those fractions through nested calculations. The result of the outermost of these functions must be a whole number of pixels. For example, in a 75-pixel column, `round(10%, 1px)` rounds 7.5 pixels to 8. In the same column, `mod(10%, 1px)` gives half a pixel, so Galley rejects it. You can use `round(mod(10%, 1px), 1px)` to round that remainder to 1 pixel.
+The arguments of `round()`, `mod()` and `rem()` can include fractions of a pixel. Galley keeps those fractions through nested calculations. For layout, the result of the outermost of these functions must be a whole number of pixels. For example, in a 75-pixel column, `round(10%, 1px)` rounds 7.5 pixels to 8. In the same column, `mod(10%, 1px)` gives half a pixel, so Galley rejects it. You can use `round(mod(10%, 1px), 1px)` to round that remainder to 1 pixel.
 
 | Strategy | Rule | Result |
 | --- | --- | --- |
@@ -3264,7 +3268,7 @@ Use [`min()`, `max()` and `clamp()`](https://www.w3.org/TR/css-values-4/#comp-fu
 
 Each argument can be a length, a percentage, an [arithmetic expression](#calculations-for-text) or another complete function. For `line-height` and `tab-size`, you can also compare unitless numbers. All the arguments in a numeric comparison must be numbers, apart from `none` for an omitted bound. For example, `min(280px, max(120px, 75%))` works. Galley accepts up to 32 numeric terms in total and 32 levels of nesting. Each pair of grouping parentheses and each function counts as one level. Use parentheses inside a function to change the order of operations.
 
-Border and outline widths, outline offsets and clipping offsets accept lengths only. A negative result sets a width to zero and moves an offset inward. Outside [rounding and remainder functions](#rounding-and-remainders), every length or percentage argument must resolve to whole pixels, even when another argument determines the size. A percentage in any argument makes a block's height depend on its [parent's height](#height-limits). Page and margin box dimensions exclude viewport units.
+Border and outline widths, outline offsets and clipping offsets accept lengths only. A negative result sets a width to zero and moves an offset inward. Outside [rounding and remainder functions](#rounding-and-remainders) and [media queries](#paper-features), every length or percentage argument must resolve to whole pixels, even when another argument determines the size. A percentage in any argument makes a block's height depend on its [parent's height](#height-limits). Page and margin box dimensions exclude viewport units.
 
 ### Width limits
 
@@ -3473,13 +3477,13 @@ Galley compares numbers as exact fractions before applying the winning value to 
 | `*` | Multiply a length or percentage by a number in either order. | `calc(.5*2ch)` gives 12 pixels. |
 | `/` | Divide by a nonzero number. | `calc(1ch / 3)` gives 4 pixels. |
 
-In a length or percentage calculation, each product or quotient needs exactly one length or percentage. Outside [rounding and remainder functions](#rounding-and-remainders), each product or quotient and the final sum must resolve to whole pixels from −19,200 through 19,200. For example, `calc(.5px * 2)` gives one pixel. Galley rejects `calc(1px / 2 + 1px / 2)` because each part gives half a pixel.
+In a length or percentage calculation, each product or quotient needs exactly one length or percentage. Outside [rounding and remainder functions](#rounding-and-remainders) and [media queries](#paper-features), each product or quotient and the final sum must resolve to whole pixels from −19,200 through 19,200. For example, `calc(.5px * 2)` gives one pixel. Galley rejects `calc(1px / 2 + 1px / 2)` because each part gives half a pixel.
 
 Galley stores factors as integer fractions. On 64-bit PHP, factors can have up to 18 decimal places after trailing zeros are removed. The digits of each factor and the numerator and denominator after each step must fit in a PHP integer. You can use [comparison functions](#size-comparisons) as operands and group terms with parentheses inside a function.
 
 For example, `width: calc((min(100%, 240px) - 20px) / 2)` takes the smaller of the parent width and 240 pixels. It subtracts 20 pixels, then halves the result. In a 200-pixel column this gives 90 pixels. Without the inner parentheses, `calc(min(100%, 240px) - 20px / 2)` divides only the 20 pixels by two and gives 190 pixels.
 
-Only a number can divide another value. For example, `calc(1em / max(1, 2))` halves the font size. Galley rejects `calc(1em / 1px)` and division by a number that evaluates to zero. A grouped length must resolve to whole pixels before an outer operation uses it, except inside `round()`, `mod()` and `rem()`.
+Only a number can divide another value. For example, `calc(1em / max(1, 2))` halves the font size. Galley rejects `calc(1em / 1px)` and division by a number that evaluates to zero. A grouped length must resolve to whole pixels before an outer operation uses it, except in [media queries](#paper-features) and inside `round()`, `mod()` and `rem()`.
 
 | Example | How Galley resolves the comparison |
 | --- | --- |

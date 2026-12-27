@@ -85,7 +85,8 @@ final class Stylesheet
             if ($type !== '' && strcasecmp($type, 'text/css') !== 0) {
                 throw new InvalidArgumentException('Remove the type attribute from <style>, leave it empty or set it to "text/css".');
             }
-            $media = Tokenizer::prepare($style->getAttribute('media') ?? '');
+            $strings = [];
+            $media = Tokenizer::prepare($style->getAttribute('media') ?? '', $strings);
             $this->read($style->textContent, MediaMatch::evaluate($media, $defaults, $font), $font);
         }
         $pseudo = $this->applyRules();
@@ -1226,7 +1227,8 @@ final class Stylesheet
             $prelude = trim($rule[1]);
             if (preg_match('/\A@media(?=\s|\(|\z)/i', $prelude)) {
                 $parents[] = $media;
-                $query = MediaMatch::evaluate(trim(substr($prelude, 6)), $this->defaults, $initialFont);
+                $condition = trim(substr($source, $start, strlen($rule[1])));
+                $query = MediaMatch::evaluate(trim(substr($condition, 6)), $this->defaults, $initialFont);
                 $media = $query->within($media);
                 continue;
             }

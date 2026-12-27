@@ -1,0 +1,18 @@
+<!doctype html>
+<link rel="match" href="media-calculations-ref.html">
+<style>
+  html { font: 20px/25px Courier }
+  @page { size: 240px 120px; margin: 0 }
+  @media print and (calc(30em - .5px) < width < min(31em, 480.5px)) {
+    @page { size: 600px !important; margin: 12px 24px }
+    p { color: navy }
+  }
+  @media (height < calc(3in - .1px)) {
+    p { display: none }
+  }
+</style>
+<style media="screen, (height = clamp(18rem, 3in, 4in))">
+  p + p { text-align: end }
+</style>
+<p>Order 17</p>
+<p>Paid</p>

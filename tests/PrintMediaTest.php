@@ -171,7 +171,7 @@ final class PrintMediaTest extends TestCase
         yield ['<style>@media print and screen { }</style>'];
         yield ['<style>@media print, { }</style>'];
         yield ['<style>@media (min-orientation: portrait) { }</style>'];
-        yield ['<style media="(height: .01in)"></style>'];
+        yield ['<style media="(height: .01/**/in)"></style>'];
         yield ['<style>@media (width: 5/**/in) { }</style>'];
         yield ['<style>@page { size: 200.03125in }</style>'];
         yield ['<style>@page { size: 8.5000000000000001in }</style>'];
