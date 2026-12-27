@@ -1,0 +1,189 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PocketArc\Galley\Css;
+
+final class CalculationParser
+{
+    private const string SPACE = " \t\r\n\f\v";
+    private const int MAX_DEPTH = 32;
+
+    private int $offset = 0;
+    private int $remaining = 32;
+    private bool $space = false;
+
+    private function __construct(private readonly string $value, private readonly bool $viewport) {}
+
+    public static function parse(string $value, bool $viewport): LengthCalculation|LengthScale|null
+    {
+        $parser = new self($value, $viewport);
+        $result = $parser->group(1);
+
+        return $parser->offset === strlen($value) ? $result : null;
+    }
+
+    private function group(int $depth): LengthCalculation|LengthScale|null
+    {
+        if ($depth > self::MAX_DEPTH || !preg_match('/\G(min|max|clamp|calc)?\(/', $this->value, $match, 0, $this->offset)) {
+            return null;
+        }
+        if ($depth === 1 && !isset($match[1])) {
+            return null;
+        }
+        $this->offset += strlen($match[0]);
+        $operator = $match[1] ?? 'calc';
+        $arguments = [];
+        do {
+            $this->skipSpaces();
+            if ($operator === 'clamp' && count($arguments) !== 1 && substr($this->value, $this->offset, 4) === 'none') {
+                $this->offset += 4;
+                $this->skipSpaces();
+                $arguments[] = 'none';
+            } else {
+                $argument = $this->sum($depth);
+                if ($argument === null) {
+                    return null;
+                }
+                $arguments[] = $argument;
+            }
+            $separator = $this->value[$this->offset] ?? '';
+            ++$this->offset;
+        } while ($separator === ',' && $operator !== 'calc' && ($operator !== 'clamp' || count($arguments) < 3));
+
+        if ($separator !== ')') {
+            return null;
+        }
+        if ($operator === 'clamp') {
+            if (count($arguments) !== 3) {
+                return null;
+            }
+            if ($arguments[0] === 'none' || $arguments[2] === 'none') {
+                $operator = $arguments[0] === 'none' ? 'min' : 'max';
+                $arguments = array_values(array_filter($arguments, static fn ($arg) => $arg !== 'none'));
+            }
+        }
+
+        if (count($arguments) === 1) {
+            return $arguments[0];
+        }
+        if (array_any($arguments, static fn ($arg) => $arg instanceof LengthScale)) {
+            return array_all($arguments, static fn ($arg) => $arg instanceof LengthScale)
+                ? LengthScale::choose($operator, $arguments) : null;
+        }
+
+        return new LengthComparison($operator, $arguments);
+    }
+
+    private function sum(int $depth): LengthCalculation|LengthScale|null
+    {
+        $terms = [];
+        $number = null;
+        $sign = 1;
+        while (true) {
+            $product = $this->product($depth);
+            if ($product === null) {
+                return null;
+            }
+            if ($product instanceof LengthScale) {
+                if ($terms !== []) {
+                    return null;
+                }
+                $number = ($number ?? new LengthScale(0))->plus($product, $sign);
+                if ($number === null) {
+                    return null;
+                }
+            } elseif ($number === null) {
+                $terms[] = [$sign, $product];
+            } else {
+                return null;
+            }
+            $operator = $this->value[$this->offset] ?? '';
+            if ($operator !== '+' && $operator !== '-') {
+                break;
+            }
+            // CSS requires whitespace on both sides of binary `+` and `-` operators. Comments do not satisfy that requirement.
+            $sign = $operator === '-' ? -1 : 1;
+            ++$this->offset;
+            if (!$this->space || !$this->skipSpaces()) {
+                return null;
+            }
+        }
+
+        return $number ?? LengthSum::fromTerms($terms);
+    }
+
+    private function product(int $depth): LengthCalculation|LengthScale|null
+    {
+        $scale = new LengthScale();
+        $unit = $length = null;
+        $operator = '*';
+        $first = true;
+        while (true) {
+            $divide = $operator === '/';
+            if (preg_match('/\G([+-]?)(\d*+\.\d++|\d++)([a-z]++|%)?/', $this->value, $match, 0, $this->offset)) {
+                if (--$this->remaining < 0) {
+                    return null;
+                }
+                $this->offset += strlen($match[0]);
+                $this->skipSpaces();
+                if (isset($match[3])) {
+                    if ($unit !== null || $length !== null || $divide) {
+                        return null;
+                    }
+                    $unit = $match[3];
+                    if ($first && !in_array($this->value[$this->offset] ?? '', ['*', '/'], true)) {
+                        return LengthSum::literal($match[0], $this->viewport);
+                    }
+                }
+                $scale = $scale->by($match[2], $match[1] === '-', $divide);
+            } else {
+                $group = $this->group($depth + 1);
+                if ($group === null) {
+                    return null;
+                }
+                $this->skipSpaces();
+                if ($group instanceof LengthScale) {
+                    if ($divide && $group->numerator === 0) {
+                        return null;
+                    }
+                    $scale = $divide
+                        ? $scale->multiply($group->denominator, $group->numerator, $group->sign < 0)
+                        : $scale->multiply($group->numerator, $group->denominator, $group->sign < 0);
+                } elseif ($unit === null && $length === null && !$divide) {
+                    $length = $group;
+                } else {
+                    return null;
+                }
+            }
+            if ($scale === null) {
+                return null;
+            }
+            $first = false;
+            $operator = $this->value[$this->offset] ?? '';
+            if ($operator !== '*' && $operator !== '/') {
+                break;
+            }
+            ++$this->offset;
+            $this->skipSpaces();
+        }
+
+        if ($unit !== null) {
+            $term = Length::product($scale, $unit, $this->viewport);
+
+            return $term === null ? null : LengthSum::single($term);
+        }
+
+        // Keep the scale separate until the percentage basis is available.
+        return $length === null ? $scale : LengthSum::scaled($length, $scale);
+    }
+
+    private function skipSpaces(): bool
+    {
+        $start = $this->offset;
+        $this->offset += strspn($this->value, self::SPACE, $start);
+        $this->space = $this->offset > $start && strspn($this->value, "\v", $start) < $this->offset - $start;
+
+        return $this->space;
+    }
+}

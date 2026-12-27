@@ -166,6 +166,8 @@ final class BlockWidthTest extends TestCase
         self::assertCount(2, Pdf::html($html)->papers);
     }
 
+    #[TestWith(['width:calc(min(40%, 60px) / 4)', 'width:calc(min(40%, 60px) / 2)'])]
+    #[TestWith(['width:calc((10% + 5px) * 6)', 'width:calc((10% + 5px) * 4)'])]
     #[TestWith(['width:min(10%, 20px)', 'width:max(10%, 20px)'])]
     #[TestWith(['width:max(110%, 20px)', 'width:min(110%, 20px)'])]
     #[TestWith(['width:min(5px, max(10%, 20px))', 'width:min(20px, max(10%, 20px))'])]

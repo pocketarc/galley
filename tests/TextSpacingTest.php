@@ -446,8 +446,8 @@ final class TextSpacingTest extends TestCase
         self::assertEquals([4, 2], array_column($lines, 'letterSpacingPx'));
     }
 
-    #[TestWith(['minmax', 50])]
-    #[TestWith(['clamp', 18])]
+    #[TestWith(['minmax', 56])]
+    #[TestWith(['clamp', 22])]
     public function testUpstreamLetterSpacingComparisons(string $kind, int $count): void
     {
         $source = file_get_contents(__DIR__.'/../proof/wpt/css/css-values/'.$kind.'-length-computed.html');
@@ -455,7 +455,7 @@ final class TextSpacingTest extends TestCase
         preg_match_all("/^test_length_equals\\('([^']+)', '([^']+)'(.*)/m", $source, $cases, PREG_SET_ORDER);
         $matched = 0;
         foreach ($cases as [, $value, $expected, $detail]) {
-            if (str_starts_with($value, 'calc(') || str_contains($value, '/ 1rem') || preg_match('/1(cm|mm|Q|pt|ex)\b/', $value)) {
+            if (!str_ends_with($value, ')') || str_contains($value, '/ 1rem') || preg_match('/1(cm|mm|Q|pt|ex)\b/', $value)) {
                 continue;
             }
             $size = str_starts_with($expected, '-') ? '60px' : (str_contains($detail, 'fontSize=10px') ? '10px' : '20px');
@@ -494,6 +494,15 @@ final class TextSpacingTest extends TestCase
         self::assertEquals([10, 11], array_column($lines, 'wordSpacingPx'));
         self::assertEquals([6, 8], array_column($lines, 'letterSpacingPx'));
         self::assertEquals([42, 55], array_column($lines, 'leftPx'));
+    }
+
+    public function testGroupingPreservesTheDeclaringFontAndTheChildPercentageBasis(): void
+    {
+        $html = '<style>section {font:20px Courier; word-spacing:calc((1ch - 20%) / 2);'
+            .'letter-spacing:calc(calc(1px) - 1px)} p {font-size:10px}</style><section>A B<p>A B</p></section>';
+        $lines = $this->lines($html);
+        self::assertEquals([4, 5], array_column($lines, 'wordSpacingPx'));
+        self::assertEquals([0, 0], array_column($lines, 'letterSpacingPx'));
     }
 
     public function testAZeroSumCanChangeInsideASpan(): void
@@ -545,7 +554,7 @@ final class TextSpacingTest extends TestCase
     #[TestWith(['calc(1px + )'])]
     #[TestWith(['calc(1px + + 2px)'])]
     #[TestWith(['calc(1px + 3deg)'])]
-    #[TestWith(['calc(calc(1px) - 1px)'])]
+    #[TestWith(['calc(calc(1px) - 1)'])]
     #[TestWith(['calc(1px) calc(2px)'])]
     #[TestWith(['calc(1px + 1.5px)'])]
     #[TestWith(['calc(1px + var(--gap))'])]

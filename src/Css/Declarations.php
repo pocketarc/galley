@@ -260,7 +260,7 @@ final class Declarations
             return self::borderOrOutline($name, $value, $viewport);
         }
         $offset = match ($value) {
-            'initial', 'unset' => LengthSum::parse('0', $viewport, percentage: false),
+            'initial', 'unset' => LengthSum::literal('0', $viewport),
             'inset' => 'inset',
             default => LengthComparison::parse($value, $viewport, percentage: false),
         };

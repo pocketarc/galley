@@ -34,30 +34,23 @@ final class NumberComparisonTest extends TestCase
         self::assertSame(Pdf::html($reference)->output(), Pdf::html($html)->output());
     }
 
-    #[TestWith(['minmax-number', 14, 4])]
-    #[TestWith(['clamp-integer', 6, 6])]
-    public function testUpstreamNumericComparisons(string $file, int $total, int $supported): void
+    #[TestWith(['minmax-number', 14])]
+    #[TestWith(['clamp-integer', 6])]
+    public function testUpstreamNumericComparisons(string $file, int $total): void
     {
         $html = file_get_contents(self::WPT.$file.'-computed.html');
         self::assertIsString($html);
         preg_match_all("/^test_(?:math_used|computed_value)\\((?:'z-index', )?'([^']+)', '([^']+)'/m", $html, $cases, PREG_SET_ORDER);
         self::assertCount($total, $cases);
-        $matched = 0;
         foreach ($cases as [, $value, $expected]) {
             $size = LengthComparison::lengthOrNumber($value, viewport: false, percentage: true);
-            if (str_starts_with($value, 'calc(')) {
-                self::assertNull($size, $value);
-                continue;
-            }
             self::assertInstanceOf(Length::class, $size);
             self::assertTrue($size->isNumber());
             $reference = Length::parse($expected, unitless: true);
             self::assertInstanceOf(Length::class, $reference);
             self::assertSame($reference->resolve(20), $size->resolve(20), $value);
             self::assertSame($reference->tabInterval(12000), $size->tabInterval(12000), $value);
-            ++$matched;
         }
-        self::assertSame($supported, $matched);
     }
 
     #[TestWith(['minmax-number', 48])]
