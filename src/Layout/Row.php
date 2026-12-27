@@ -20,6 +20,7 @@ final class Row
     public bool $softWrapAfter = false;
     public bool $canMeasureSuffix = true;
     public int $markerAdvance = 0;
+    public int $leaderBytes = 0;
     public bool $preservesSpaces = false;
     public int $avoidInsideDepth = 0;
     public ?LineBreaker $breaker = null;
@@ -46,7 +47,8 @@ final class Row
         // Empty lines and sized empty blocks count as progress even when the byte offset stays the same.
         // An inside marker counts as one position even when the first word wraps.
         // The source text remains unchanged when a line-break hyphen is added. The word may wrap differently on the next sheet.
-        return $this->line === null ? 1 : max(1, strlen($this->line->text) - $this->line->hyphenLength
+        // Count the original pattern once when comparing page breaks across sheet widths.
+        return $this->line === null ? 1 : max(1, strlen($this->line->text) - $this->line->hyphenLength - $this->leaderBytes
             + ($this->line->spaceAfter ? 1 : 0) + ($this->markerAdvance > 0 ? 1 : 0));
     }
 

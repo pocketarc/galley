@@ -13,6 +13,7 @@ use InvalidArgumentException;
 use IteratorAggregate;
 use PocketArc\Galley\Css\ComputedFont;
 use PocketArc\Galley\Css\Length;
+use PocketArc\Galley\Css\MarginContent;
 use PocketArc\Galley\Css\PageBreak;
 use PocketArc\Galley\Css\Stylesheet;
 use PocketArc\Galley\Css\TextAlignment;
@@ -390,6 +391,14 @@ final readonly class Flow implements IteratorAggregate
                     if ($target !== null || (($style['string-set'] ?? []) !== [] && $this->styles->needsPageNumbers)) {
                         yield new ElementStrings($style['string-set'] ?? [], $node, $this->styles,
                             inline: true, collapse: $childCollapse, target: $target);
+                    }
+                    if (isset($style['leader'])) {
+                        $label = $childCollapse === 'collapse' ? $node->textContent : explode("\n", $node->textContent, 2)[0];
+                        if (MarginContent::normalize($label) !== '') {
+                            $pattern = str_replace(' ', "\u{00a0}", $style['leader']);
+                            yield new TextRun($pattern, $style['text-transform'] ?? $transform, $style['color'],
+                                $language, $box, $childDecoration->active ?? [], $childWrapping, leader: true);
+                        }
                     }
                     yield from $this->children($node, $name, $style['color'], $childAlignment,
                         $childCollapse, $style['text-transform'] ?? $transform,
