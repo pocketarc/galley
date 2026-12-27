@@ -13,6 +13,56 @@ use PocketArc\Galley\Pdf;
 
 final class AutomaticPageMarginTest extends TestCase
 {
+    #[TestWith(['css-box', 'margin', 8])]
+    #[TestWith(['css-logical', 'margin-block-inline', 12])]
+    public function testUpstreamComputedMarginsOnSquareSheets(string $module, string $name, int $count): void
+    {
+        $path = __DIR__.'/../proof/wpt/css/'.$module.'/parsing/'.$name.'-computed.html';
+        $html = file_get_contents($path);
+        self::assertIsString($html);
+        self::assertStringContainsString('width: 200px', $html);
+        self::assertStringContainsString('font-size: 40px', $html);
+        preg_match_all('/test_computed_value\(["\']([^"\']+)["\'], ["\']([^"\']+)["\'](?:, ["\']([^"\']+)["\'])?\);/',
+            $html, $cases, PREG_SET_ORDER);
+        self::assertCount($count, $cases);
+        foreach ($cases as $case) {
+            [, $property, $value] = $case;
+            $css = $property.':'.$value;
+            $paper = Pdf::html('<style>@page {size:200px; margin:0; font-size:40px; '.$css.'}</style>A')->paper;
+            $px = explode(' ', $case[3] ?? $value);
+            $expected = match ($property) {
+                'margin' => count($px) === 1 ? array_fill(0, 4, $px[0]) : $px,
+                'margin-block' => [$px[0], '0px', $px[1] ?? $px[0], '0px'],
+                'margin-inline' => ['0px', $px[1] ?? $px[0], '0px', $px[0]],
+                'margin-top', 'margin-block-start' => [$px[0], '0px', '0px', '0px'],
+                'margin-right', 'margin-inline-end' => ['0px', $px[0], '0px', '0px'],
+                'margin-bottom', 'margin-block-end' => ['0px', '0px', $px[0], '0px'],
+                'margin-left', 'margin-inline-start' => ['0px', '0px', '0px', $px[0]],
+                default => self::fail($css),
+            };
+            self::assertSame($expected, [
+                $paper->marginTopPx.'px', $paper->marginRightPx.'px', $paper->marginBottomPx.'px', $paper->marginLeftPx.'px',
+            ], $css);
+            self::assertSame(200, $paper->marginLeftPx + $paper->printableWidthPx + $paper->marginRightPx, $css);
+            self::assertSame(200, $paper->marginTopPx + $paper->printableHeightPx + $paper->marginBottomPx, $css);
+        }
+    }
+
+    public function testThePageFontChangesTheSpaceLeftForAutomaticMargins(): void
+    {
+        $html = '<style>@page {size:300px 180px; width:160px; margin:0 calc(.5em + 10px) 0 auto}'
+            .'@page :first {font-size:32px} @page :left {margin-inline-end:calc(10% - .5em)}</style>X';
+        $flow = Flow::read($html, new Paper());
+        foreach ([[114, 26], [118, 22], [122, 18]] as $index => $expected) {
+            $paper = $flow->paperFor('', $index);
+            self::assertSame($expected, [$paper->marginLeftPx, $paper->marginRightPx]);
+        }
+    }
+
+    #[TestWith(['margin:auto calc(10% + 8px) calc(25% - 10px) auto; width:200px; height:120px',
+        [40, 48, 40, 152], [200, 120]])]
+    #[TestWith(['margin-block:calc(5% + 10px); margin-inline:auto calc(1em / 2); max-inline-size:60%',
+        [20, 8, 20, 152], [240, 160]])]
     #[TestWith(['margin:auto', [0, 0, 0, 0], [400, 200]])]
     #[TestWith(['margin:auto; width:240px; height:120px', [40, 80, 40, 80], [240, 120]])]
     #[TestWith(['margin:10% auto; width:50%', [20, 100, 20, 100], [200, 160]])]

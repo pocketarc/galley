@@ -1,0 +1,26 @@
+<!doctype html>
+<link rel="match" href="calculated-margins-ref.html">
+<style>
+  @page {
+    size: 300px 140px;
+    font-size: 20px;
+    margin: calc(25% + .25em) calc(10% + 10px);
+    @top-center {
+      content: "Orders";
+      margin-inline: calc(10px - 20%);
+      background: navy;
+      color: white;
+    }
+  }
+  @page :first { size: 200px 140px }
+  p {
+    font: 20px/24px Courier;
+    width: 100px;
+    margin-inline: auto calc(10% + 4px);
+    margin-block: calc(.5em + 2px) calc(1em / 2);
+    background: yellow;
+  }
+  p + p { break-before: page }
+</style>
+<p>Paper</p>
+<p>Labels</p>

@@ -55,7 +55,7 @@ final class LogicalBoxTest extends PaginationTestCase
         }
     }
 
-    #[TestWith(['margin', 'valid', 14, 4])]
+    #[TestWith(['margin', 'valid', 14, 7])]
     #[TestWith(['margin', 'invalid', 7, 0])]
     #[TestWith(['padding', 'valid', 9, 7])]
     #[TestWith(['padding', 'invalid', 17, 0])]
@@ -68,6 +68,9 @@ final class LogicalBoxTest extends PaginationTestCase
             'margin-block-start:auto' => ['margin-top' => null],
             'margin-block:auto' => ['margin-top' => null, 'margin-bottom' => null],
             'margin-block:auto auto' => ['margin-top' => null, 'margin-bottom' => null],
+            'margin-inline-end:calc(2em + 3ex)' => ['margin-right' => 67],
+            'margin-inline:calc(2em + 3ex)' => ['margin-left' => 67, 'margin-right' => 67],
+            'margin-inline:auto calc(2em + 3ex)' => ['margin-left' => null, 'margin-right' => 67],
             'margin-inline:20%' => ['margin-left' => 40, 'margin-right' => 40],
             'padding-block-start:0' => ['padding-top' => 0],
             'padding-block-end:10px' => ['padding-bottom' => 10],

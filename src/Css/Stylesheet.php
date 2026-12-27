@@ -630,7 +630,12 @@ final class Stylesheet
 
     private function pageMargin(ComputedFont $font, array $page, string $edge, int $size, int $default): ?int
     {
-        return array_key_exists($edge, $page) ? $this->pixels($font, $page[$edge], $size) : $default;
+        if (!array_key_exists($edge, $page)) {
+            return $default;
+        }
+        $margin = $this->pixels($font, $page[$edge], $size);
+
+        return $margin === null ? null : Length::nonnegativeMargin($margin);
     }
 
     private function pageAxis(
@@ -1032,10 +1037,13 @@ final class Stylesheet
             } elseif ($name === 'overflow-clip-margin') {
                 [$edge, $length] = $value;
                 $value = [$edge, $length?->pixels($font, $this->rootFont, null, $paper) ?? 0];
-            } elseif ($value instanceof LengthSum && str_starts_with($name, 'padding-')) {
-                $value = $value->hasPercentage
-                    ? new ComputedLength($value, $font, $this->rootFont, $paper)
-                    : max(0, $value->pixels($font, $this->rootFont, null, $paper));
+            } elseif ($value instanceof LengthSum && (str_starts_with($name, 'padding-') || str_starts_with($name, 'margin-'))) {
+                if ($value->hasPercentage) {
+                    $value = new ComputedLength($value, $font, $this->rootFont, $paper);
+                } else {
+                    $pixels = $value->pixels($font, $this->rootFont, null, $paper);
+                    $value = str_starts_with($name, 'margin-') ? Length::nonnegativeMargin($pixels) : max(0, $pixels);
+                }
             } elseif ($name === 'vertical-align' && $value instanceof LengthSum) {
                 $value = $value->pixels($font, $this->rootFont, $font->lineHeightPx, $paper);
             } elseif (($name === 'text-underline-offset' || $name === 'text-decoration-thickness') && $value instanceof LengthSum) {
