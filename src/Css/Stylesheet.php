@@ -229,7 +229,7 @@ final class Stylesheet
 
     public function metadataStrings(): iterable
     {
-        foreach ($this->document->querySelectorAll('head > title, head > meta') as $element) {
+        foreach ($this->document->querySelectorAll('head > title, head meta') as $element) {
             $strings = $this->unprintedStrings($element);
             if ($strings !== null) {
                 yield $strings;
@@ -1728,7 +1728,8 @@ final class Stylesheet
                 'overflow-x', 'overflow-y', 'overflow-clip-margin' => $tag === 'html' || $tag === 'body' ? false : $block,
                 'bookmark-level', 'bookmark-label', 'bookmark-state' => TextRole::tryFrom($tag) !== null,
                 'string-set' => $element !== null && ($content
-                    || (($tag === 'title' || $tag === 'meta') && $element->parentElement?->localName === 'head')),
+                    || ($tag === 'title' && $element->parentElement?->localName === 'head')
+                    || ($tag === 'meta' && $element->matches('head meta'))),
                 'font-family', 'font-weight', 'font-style', 'font-size', 'line-height' => $display === 'block' || $inline,
                 'page', 'text-align-all', 'text-align-last', 'text-justify', 'text-indent',
                 'letter-spacing', 'word-spacing', 'line-break' => $block,

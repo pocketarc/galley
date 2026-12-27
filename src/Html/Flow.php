@@ -189,7 +189,7 @@ final readonly class Flow implements IteratorAggregate
     {
         $authors = $generators = $keywords = [];
         $description = null;
-        foreach ($this->document->querySelectorAll('head > meta[name][content]') as $element) {
+        foreach ($this->document->querySelectorAll('head meta[name][content]') as $element) {
             $name = strtolower($element->getAttribute('name') ?? '');
             if (!in_array($name, ['author', 'description', 'keywords', 'generator'], true)) {
                 continue;

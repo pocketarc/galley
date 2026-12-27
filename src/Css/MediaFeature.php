@@ -85,6 +85,7 @@ final readonly class MediaFeature
             'overflow-block' => ['paged', ['none', 'scroll', 'paged']],
             'overflow-inline' => ['none', ['none', 'scroll']],
             'update' => ['none', ['none', 'slow', 'fast']],
+            'scripting' => ['none', ['none', 'initial-only', 'enabled']],
             'pointer', 'any-pointer' => ['none', ['none', 'coarse', 'fine']],
             'hover', 'any-hover' => ['none', ['none', 'hover']],
             'color-gamut' => ['srgb', ['srgb', 'p3', 'rec2020']],

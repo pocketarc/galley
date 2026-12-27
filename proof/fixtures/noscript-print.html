@@ -1,0 +1,18 @@
+<!doctype html>
+<head>
+  <link rel="match" href="noscript-ref.html">
+  <noscript>
+    <style>
+      @page { size: 288px 144px; margin: 24px; }
+      body { font: 20px/24px Courier; }
+      @media (scripting: none) {
+        body noscript { color: green; }
+        body noscript::before { content: " / "; }
+      }
+      @media (scripting) { p { display: none; } }
+    </style>
+  </noscript>
+</head>
+<body>
+  <p>Order 17<noscript>Paid</noscript></p>
+</body>
