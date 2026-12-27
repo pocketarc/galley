@@ -13,6 +13,14 @@ use PocketArc\Galley\Pdf;
 
 final class ElementCounterTest extends TestCase
 {
+    public function testCounterNamesInGeneratedText(): void
+    {
+        $rules = 'body {counter-reset:reversed(章) Été 3 été 7}'
+            .'p {counter-increment:章 -1 Été} p::before {content:counter(章) "/" counter(Été) "/" counter(été)}';
+        $expected = Pdf::html('<p>2/4/7A</p><p>1/5/7B</p>');
+        self::assertSame($expected->output(), Pdf::html('<style>'.$rules.'</style><p>A</p><p>B</p>')->output());
+    }
+
     private static function streams(Pdf $pdf): array
     {
         preg_match_all('/^stream\n(.*?)endstream/ms', $pdf->output(), $matches);

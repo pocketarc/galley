@@ -16,6 +16,11 @@ final class Tokenizer
         .'\x{f900}-\x{fdcf}\x{fdf0}-\x{fffd}\x{10000}-\x{10ffff}';
     public const string IDENTIFIER = '(?:-?['.self::NAME_START.']|--)['.self::NAME_START.'0-9-]*+';
 
+    // With `(*UTF)`, UTF-8 identifiers are accepted while whitespace and digits remain ASCII. PHP's `r`
+    // modifier blocks case-insensitive matches across the ASCII boundary, so `ſ` cannot match `s` in keyword
+    // patterns.
+    public const string IDENTIFIER_TOKEN = '/(*UTF)('.self::IDENTIFIER.')\s*+/A';
+
     private const string UNSUPPORTED_STRING = "\x1f!\x1f";
     private const string STRING_ERROR = 'The CSS string contains a character outside Galley\'s supported text range.';
 

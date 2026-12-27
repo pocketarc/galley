@@ -676,6 +676,13 @@ final class RunningHeaderTest extends TestCase
         self::assertSame([['b - a/b - b']], $this->margins(Pdf::html($html)));
     }
 
+    public function testRunningStringsKeepDistinctNames(): void
+    {
+        $html = '<style>@page { @top-center { content: string(Été) "/" STRING(été, LAST) "/" string(章, start) } }'
+            .'h2 { string-set: Été content(), été "B", 章 "C" }</style><h2>A</h2>';
+        self::assertSame([['A/B/C']], $this->margins(Pdf::html($html)));
+    }
+
     public function testOnlyLiveCountersDetermineViewerLabels(): void
     {
         $fixture = file_get_contents(__DIR__.'/../proof/fixtures/running-counters-print.html');

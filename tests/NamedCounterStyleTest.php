@@ -57,6 +57,35 @@ final class NamedCounterStyleTest extends TestCase
         }
     }
 
+    #[TestWith(['symbols:é', 'symbols:"é"'])]
+    #[TestWith(['system:additive; additive-symbols:é 1', 'system:additive; additive-symbols:1 "é"'])]
+    #[TestWith(['system:extends decimal; pad:é 2', 'system:extends decimal; pad:2 "é"'])]
+    #[TestWith(['system:extends decimal; pad:2 é', 'system:extends decimal; pad:"é" 2'])]
+    public function testUnquotedSymbolsMatchQuotedText(string $unquoted, string $quoted): void
+    {
+        $css = '@page { @top-left {content:counter(page, 章)} } @counter-style 章 {';
+        $expected = $this->labels($css.$quoted.'}');
+        self::assertSame($expected, $this->labels($css.$unquoted.'}'));
+        self::assertStringContainsString("\xe9", $expected[0]);
+    }
+
+    #[TestWith(['@counter-style 章 { symbols:東京 }'])]
+    #[TestWith(['@counter-style 章 { system:extends decimal; prefix:字 }'])]
+    #[TestWith(['@counter-style É { symbols:A } @page { @top-left { content:counter(page, é) } }'])]
+    #[TestWith(['@page { @bottom-left { content:ſtring(章) } }'])]
+    #[TestWith(['@page { @bottom-left { content:string(章, firſt) } }'])]
+    #[TestWith(['p { counter-reset:reverſed(章) }'])]
+    #[TestWith(['p { counter-set:章 3節 }'])]
+    #[TestWith(['p { counter-increment:章 1é }'])]
+    #[TestWith(["p { counter-increment:章\u{a0}1 }"])]
+    #[TestWith(["p { string-set:a\u{202e} content() }"])]
+    #[TestWith(["p::before { content:counter(章\u{2003}) }"])]
+    public function testInvalidNamesAndUnsupportedSymbolsAreRejected(string $rule): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style media="screen">'.$rule.'</style><p>X</p>');
+    }
+
     public function testAllUpstreamPredefinedNamesAndAliases(): void
     {
         $file = file_get_contents(self::WPT.'predefined-counter-style-names-parsing.html');

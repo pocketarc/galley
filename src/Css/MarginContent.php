@@ -10,11 +10,8 @@ use PocketArc\Galley\WinAnsi;
 
 final readonly class MarginContent
 {
-    private const string NAMED_STRING = <<<'REGEX'
-        ~string\(\s*([a-z0-9_-]++)\s*
-          (?:,\s*(first-except|first|last|start)\s*)?
-        \)\s*~Aix
-        REGEX;
+    private const string NAMED_STRING = '~(*UTF)string\(\s*('.Tokenizer::IDENTIFIER.')\s*'
+        .'(?:,\s*(first-except|first|last|start)\s*)?\)\s*~Air';
 
     private function __construct(private array $parts) {}
 

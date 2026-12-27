@@ -46,6 +46,16 @@ final class NamedPageCssTest extends TestCase
         self::assertEquals(new Paper(200, 300, 0, 20, 21, 20, 20), $styles->paperFor('', 1));
     }
 
+    public function testPageNamesKeepTheirCaseAndSpelling(): void
+    {
+        $styles = $this->styles('@page État, -章2 { margin: 5px } @page état { margin: 10px }'
+            .'@page -章2:left { margin: 15px } @page --📄 { margin: 20px }');
+        foreach (['État' => 5, 'état' => 10, '-章2' => 15, '--📄' => 20, "E\u{301}tat" => 0] as $name => $margin) {
+            self::assertEquals(new Paper(200, 300, $margin), $styles->paperFor($name, 1));
+        }
+        self::assertEquals(new Paper(200, 300, 5), $styles->paperFor('-章2', 0));
+    }
+
     public function testNamesOutrankFirstAndFirstOutranksRepeatedSides(): void
     {
         $styles = $this->styles('@page Report:right:first { margin: 2px }'
@@ -268,7 +278,7 @@ final class NamedPageCssTest extends TestCase
 
     public static function invalidRules(): iterable
     {
-        foreach (['1Page', '-1', '-', 'A.B', 'A B', 'A/**/B', 'é', '"Report"', 'inherit', 'INITIAL',
+        foreach (['1Page', '-1', '-', 'A.B', 'A B', 'A/**/B', "é\u{a0}B", "A\u{202e}", '"Report"', 'inherit', 'INITIAL',
             'unset', 'revert', 'Revert-layer', 'Default'] as $name) {
             yield ['@page '.$name.' { margin: 0 }'];
             yield ['p { page: '.$name.' }'];

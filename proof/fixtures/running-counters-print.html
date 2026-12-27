@@ -5,17 +5,17 @@
     size: 360px 168px;
     margin: 40px 20px;
     font: 16px/20px Courier;
-    counter-increment: Ticket;
-    @top-center { content: string(Title); }
+    counter-increment: 番号;
+    @top-center { content: string(章); }
     @bottom-center { content: counter(page, lower-roman) " / " counter(pages); }
   }
   h2 {
-    string-set: Title content() " - " counters(Ticket, ".", Code) " / p. " counter(page);
+    string-set: 章 content() " - " counters(番号, ".", Numéro) " / p. " counter(page);
   }
-  @counter-style Code { system: extends decimal; pad: 3 "0"; }
-  .one { page: First; }
-  .two { page: Second; }
-  .three { page: Third; }
+  @counter-style Numéro { system: extends decimal; pad: 3 "0"; }
+  .one { page: Été; }
+  .two { page: été; }
+  .three { page: 戻り; }
 </style>
 <h2 class="one">Orders</h2>
 <p class="two">Quantities</p>

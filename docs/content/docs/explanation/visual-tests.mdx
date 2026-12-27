@@ -1564,7 +1564,7 @@ The test also takes the styles and headings from 17 [Web Platform Tests for name
 
 ## Why the second header still shows page 1
 
-In `running-counters-print.html`, each heading saves the current ticket number and [opening page number](/reference/html/#opening-page-numbers). The first two sheets belong to Orders, so both headers read `Orders - 001 / p. 1`. The ticket counter advances on every sheet, including the second. When Returns starts on the third sheet, its header reads `Returns - 003 / p. 3`.
+In `running-counters-print.html`, the [page names](/reference/html/#named-pages) `Été` and `été` differ only in case. That difference starts a new sheet. Each heading saves the current ticket number and [opening page number](/reference/html/#opening-page-numbers) in the named string `章`. The style `Numéro` pads the `番号` counter to three digits. The first two sheets belong to Orders, so both headers read `Orders - 001 / p. 1`. The ticket counter advances on every sheet, including the second. When Returns starts on the third sheet, its header reads `Returns - 003 / p. 3`.
 
 The reference spells out all six labels. The footers count from `i / 3` to `iii / 3`. The PDF viewer labels follow the Roman numerals in the footers. A saved page number in the header would give the wrong label on the second sheet.
 
