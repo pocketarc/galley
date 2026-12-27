@@ -606,6 +606,9 @@ final class Stylesheet
         if (is_array($size)) {
             $width = $this->pixels($font, $size[0]);
             $height = $this->pixels($font, $size[1]);
+            if ($width <= 0 || $height <= 0) {
+                throw new InvalidArgumentException('Each length in the page size descriptor must resolve to a positive pixel value.');
+            }
         } elseif (($size === 'portrait' && $width > $height) || ($size === 'landscape' && $height > $width)) {
             [$width, $height] = [$height, $width];
         }

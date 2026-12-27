@@ -6,6 +6,7 @@ namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Paper;
@@ -42,6 +43,105 @@ final class NamedPaperSizeTest extends TestCase
                 self::assertSame([7, 5, 7, 4, 5, 4][$index], substr_count($stream, ' Tj'));
             }
         }
+    }
+
+    public function testUpstreamPageSizeDescriptors(): void
+    {
+        $base = __DIR__.'/../proof/wpt/css/css-page/parsing/size-';
+        $valid = file_get_contents($base.'valid.html');
+        $invalid = file_get_contents($base.'invalid.html');
+        self::assertIsString($valid);
+        self::assertIsString($invalid);
+        preg_match_all('/^\s*size: ([^;]+);/m', $valid, $sizes);
+        preg_match_all('/^test_invalid_descriptor\("([^"]+)"\);/m', $invalid, $rejected);
+        self::assertCount(14, $sizes[1]);
+        self::assertCount(6, $rejected[1]);
+        $dimensions = [
+            '640px 480px' => [640, 480],
+            '8.5in 11in' => [816, 1056],
+            '3in 10in' => [288, 960],
+            'auto' => [200, 300],
+            'landscape' => [300, 200],
+            'letter portrait' => [816, 1056],
+            'legal landscape' => [1344, 816],
+        ];
+        $defaults = new Paper(200, 300, 0);
+        foreach ($sizes[1] as $size) {
+            if (isset($dimensions[$size])) {
+                $paper = Pdf::html('<style>@page {size:'.$size.'}</style>X', $defaults)->paper;
+                self::assertSame($dimensions[$size], [$paper->widthPx, $paper->heightPx], $size);
+                unset($dimensions[$size]);
+            } else {
+                $rejected[1][] = $size;
+            }
+        }
+        self::assertSame([], $dimensions);
+        self::assertCount(13, $rejected[1]);
+        foreach ($rejected[1] as $size) {
+            try {
+                Pdf::html('<style>@page {size:'.$size.'}</style>X', $defaults);
+                self::fail($size);
+            } catch (InvalidArgumentException $error) {
+                self::assertStringContainsString('size:'.$size, $error->getMessage());
+            }
+        }
+    }
+
+    public function testCalculatedSheetSizesAreBasedOnPageFontAndLineHeight(): void
+    {
+        $base = __DIR__.'/../proof/fixtures/calculated-page-size-';
+        $html = file_get_contents($base.'print.html');
+        $ref = file_get_contents($base.'ref.html');
+        self::assertIsString($html);
+        self::assertIsString($ref);
+        $pdf = Pdf::html($html);
+        self::assertSame(Pdf::html($ref)->output(), $pdf->output());
+        self::assertEquals([
+            new Paper(200, 120, 0, 12, 20, 12, 20),
+            new Paper(240, 140, 0, 14, 24, 14, 24),
+        ], $pdf->papers);
+        self::assertStringContainsString('/MediaBox [0 0 150.00 90.00]', $pdf->output());
+        self::assertStringContainsString('/MediaBox [0 0 180.00 105.00]', $pdf->output());
+    }
+
+    #[TestWith(['calc(2in + 1em) calc(3in - 8px)', 212, 280])]
+    #[TestWith(['CALC(4in / 2 + 8PX)', 200, 200])]
+    #[TestWith(['calc(8ch + 2rem) 120px', 128, 120])]
+    #[TestWith(['2in calc(5lh + 1rlh)', 192, 140])]
+    #[TestWith(['calc(8.5in - 1in)/**/calc(2 * 2in)', 720, 384])]
+    #[TestWith(['calc(1.5px * 4 + 1in) calc(3pc + 12pt)', 102, 64])]
+    public function testACalculatedSizeSetsBothAxesBeforeMargins(string $size, int $width, int $height): void
+    {
+        $html = '<style>@page {font:20px/24px Courier; size:'.$size.'; margin:0}</style>A';
+        self::assertEquals(new Paper($width, $height, 0), Pdf::html($html)->paper);
+    }
+
+    public function testPaperQueriesExcludeCalculatedSizes(): void
+    {
+        $html = '<style>@page {size:calc(2in + 8px) 120px; margin:0}'
+            .'@media (width:5in) { @page {size:calc(1em - 16px) !important; margin:10%} }</style>X';
+        self::assertEquals(new Paper(200, 120, 0, 12, 20, 12, 20),
+            Pdf::html($html, new Paper(480, 288, 0))->paper);
+    }
+
+    public function testOnlyTheWinningSheetSizeMustBePositive(): void
+    {
+        $html = '<style>@page {size:calc(1em - 16px); size:calc(1in + 4px); margin:0}'
+            .'@page :left {size:calc(2px - 1em)}</style>A';
+        self::assertEquals(new Paper(100, 100, 0), Pdf::html($html)->paper);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Each length in the page size descriptor must resolve to a positive pixel value.');
+        Pdf::html($html.'<p style="break-before:page">B</p>');
+    }
+
+    #[TestWith(['calc(1em - 16px)'])]
+    #[TestWith(['calc(1px - 2px) 2in'])]
+    #[TestWith(['2in calc(0px)'])]
+    public function testNonpositiveSheetSizesCannotBeRepairedByChangingTheContentWidth(string $size): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Each length in the page size descriptor must resolve to a positive pixel value.');
+        Pdf::html('<style>@page {size:'.$size.'; width:200px; height:100px; margin:0}</style>A');
     }
 
     public function testOrientationCanComeFirstAndKeepsMarginsOnTheirOriginalEdges(): void
@@ -82,7 +182,10 @@ final class NamedPaperSizeTest extends TestCase
 
     public static function invalidSizes(): iterable
     {
-        foreach (['letter letter', 'legal ledger', 'auto legal', 'ledger auto', 'letter 8in', '10px letter',
+        foreach (['calc(10% + 2in)', 'calc(1in + 0%)', 'calc(0vw + 20px)', '10px calc(1dvh + 20px)',
+            'calc(1in/**/+ 20px)', 'calc(1in -/**/20px)', 'calc(10px * 20px)', 'calc(1in + 0)', 'calc(2in / 0)',
+            'calc(1in) auto', 'letter calc(1px)', 'calc(2in) portrait', 'calc(1in) calc(2in) calc(3in)',
+            'letter letter', 'legal ledger', 'auto legal', 'ledger auto', 'letter 8in', '10px letter',
             'letter landscape portrait', 'landscape letter landscape', 'legal landscape 1in', 'landscapelegal',
             'landscape portrait', 'legal wide', 'A4', 'tabloid', '"ledger"'] as $value) {
             yield [$value];

@@ -55,7 +55,7 @@ final class Declarations
                 'word-spacing', 'letter-spacing', 'text-indent', 'tab-size', 'overflow-clip-margin',
                 'font-size', 'line-height', 'font', 'vertical-align',
                 'text-underline-offset', 'text-decoration-thickness', 'text-decoration',
-                'outline', 'outline-width', 'outline-offset',
+                'outline', 'outline-width', 'outline-offset', 'size',
                 'width', 'min-width', 'max-width', 'inline-size', 'min-inline-size', 'max-inline-size',
                 'height', 'min-height', 'max-height', 'block-size', 'min-block-size', 'max-block-size',
             ], true)) {
@@ -365,8 +365,8 @@ final class Declarations
         if (in_array($value, ['auto', 'portrait', 'landscape'], true)) {
             return ['size' => $value];
         }
-        $dimensions = preg_split('/\s+/', $value, 3);
-        if (count($dimensions) > 2) {
+        $dimensions = LengthSum::components($value, 2);
+        if (!$dimensions) {
             return [];
         }
         if (isset($dimensions[1]) && isset(self::PAPER_SIZES[$dimensions[1]])) {
@@ -380,13 +380,18 @@ final class Declarations
             $size = self::PAPER_SIZES[$dimensions[0]];
             $dimensions = $orientation === 'landscape' ? array_reverse($size) : $size;
         }
-        $width = Length::parse($dimensions[0]);
-        $height = isset($dimensions[1]) ? Length::parse($dimensions[1]) : $width;
-        if ($width === null || $width->isZero() || $height === null || $height->isZero()) {
-            return [];
+        $sizes = [];
+        foreach ($dimensions as $dimension) {
+            $length = str_starts_with($dimension, 'calc(')
+                ? LengthSum::parse($dimension, viewport: false, percentage: false)
+                : Length::parse($dimension);
+            if ($length === null || ($length instanceof Length && $length->isZero())) {
+                return [];
+            }
+            $sizes[] = $length;
         }
 
-        return ['size' => [$width, $height]];
+        return ['size' => [$sizes[0], $sizes[1] ?? $sizes[0]]];
     }
 
     public static function counterStyle(string $name, string $css, array $strings): CounterSymbols|CounterExtension

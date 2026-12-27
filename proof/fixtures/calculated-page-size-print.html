@@ -1,0 +1,15 @@
+<!doctype html>
+<link rel="match" href="calculated-page-size-ref.html">
+<style>
+  @page {
+    font: 20px/24px Courier;
+    size: calc(10em + 40px) calc(5lh + 20px);
+    margin: 10%;
+    @top-center { content: ""; background: navy }
+  }
+  @page :first { font: 16px/20px Courier }
+  p { width: 100vw; background: yellow }
+  p + p { break-before: page }
+</style>
+<p>Paper</p>
+<p>Labels</p>
