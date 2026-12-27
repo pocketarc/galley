@@ -279,6 +279,7 @@ sources:
   - tests/PrintColorAdjustmentTest.php
   - tests/PrintMediaTest.php
   - tests/RelationalSelectorTest.php
+  - tests/EscapedDeclarationTest.php
   - tests/EscapedColorTest.php
   - tests/RgbColorTest.php
   - tests/RootLineHeightTest.php
@@ -1391,6 +1392,19 @@ Use [`:link` or `:any-link`](#anchors) to select anchors with `href`. Use [`:loc
 You can select content based on document metadata. For example, `html:has(> head > meta[name="author"]) body { color: green }` makes the body text green when the head contains an author entry. The [PDF document properties](/reference/html/#document-metadata) keep the author's name.
 
 Galley chooses a value for each property separately. `!important` beats a normal declaration. At equal importance, inline styles beat selectors. Galley compares the number of IDs first, then the number of classes, attribute selectors and pseudo-classes, then the number of types and pseudo-elements. For example, `p:only-child` has the same specificity as `p.note`. [Logical pseudo-classes](/reference/html/#logical-pseudo-classes) have their own rules. Combinators and `*` add no specificity. The last declaration wins a tie, even if it appears in a later `<style>` element after the text it affects.
+
+You can use [CSS escapes](https://www.w3.org/TR/css-syntax-3/#escaping) in property names, [counter style descriptors](#named-counter-styles) and the word `important`. All three ignore ASCII case. [Custom property names](#custom-properties) keep their case.
+
+```html
+<style>
+  p { c\6f lor: green !\69 mportant }
+</style>
+<p style="color: red">Paid</p>
+```
+
+The paragraph prints in green. The escape `\6f` supplies the first `o` in `color`, and `\69` supplies the `i` in `important`. The space after each escape ends the hexadecimal number. A second space would split the name and make the declaration invalid.
+
+Write the colon after the name and the exclamation mark before `important` literally. Escaped punctuation belongs to an identifier.
 
 ### Element namespaces
 

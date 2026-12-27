@@ -1,0 +1,14 @@
+<!doctype html>
+<link rel="match" href="escaped-declarations-ref.html">
+<style>
+  @page {
+    s\69 ze: 220px 110px;
+    m\61 rgin: 32px;
+    @top-left { c\6f ntent: "North"; \63 olor: navy }
+  }
+  p { --Ink: green; --ink: red }
+  @supports (\63 olor: green) {
+    p { c\6f lor: var(--Ink) !\69 mportant; padding\2d left: 8px }
+  }
+</style>
+<p style="color: red">Paid</p>
