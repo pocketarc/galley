@@ -143,6 +143,14 @@ final class PageLabelIndentationTest extends TestCase
         $this->label('', 'text-indent:round(10px, 25% - 25px)');
     }
 
+    public function testPageLabelsRoundTheirExactWidths(): void
+    {
+        [$a, $b] = $this->lines('@top-left {content:"A"; text-indent:round(25%, 1px)}'
+            .'@top-right {content:"BB"; text-align:left}');
+        self::assertEquals(67, $a->leftPx);
+        self::assertEqualsWithDelta(50 + 200 / 3, $b->leftPx, 1e-10);
+    }
+
     public function testAbsoluteValuesUseTheFinalLabelWidth(): void
     {
         [$a, $b] = $this->lines('@top-left {content:"A"; text-indent:abs(30% - 6px)}'

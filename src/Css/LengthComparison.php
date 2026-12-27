@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
-use InvalidArgumentException;
 use LogicException;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Paper;
@@ -54,8 +53,27 @@ final readonly class LengthComparison implements LengthCalculation
         return array_any($this->arguments, static fn (LengthCalculation $arg) => $arg->usesViewport());
     }
 
+    public function fractions(int $size, Font $face, int $lineHeight, ?ComputedFont $root, ?Paper $viewport): ComputedFraction
+    {
+        $terms = array_map(
+            static fn (LengthCalculation $arg) => [1, $arg->fractions($size, $face, $lineHeight, $root, $viewport)],
+            $this->arguments,
+        );
+
+        return new ComputedFraction($this->operator, $terms, percentageStep: $this->arguments[1]->hasPercentage ?? false);
+    }
+
+    private function isStepped(): bool
+    {
+        return in_array($this->operator, ['nearest', 'up', 'down', 'to-zero', 'mod', 'rem'], true);
+    }
+
     public function compute(ComputedFont $font, ComputedFont $root, ?Paper $viewport): ComputedLength
     {
+        if ($this->isStepped()) {
+            return $this->fractions($font->sizePx, $font->face, $font->lineHeightPx, $root, $viewport);
+        }
+
         // Defer comparison evaluation until the destination box establishes whether percentages use its width or height.
         $arguments = array_map(
             static fn (LengthCalculation $arg) => $arg->compute($font, $root, $viewport),
@@ -65,11 +83,10 @@ final readonly class LengthComparison implements LengthCalculation
         return new ComputedComparison($this, $arguments);
     }
 
-    public function choose(array $pixels, bool $intrinsic = false): int
+    public function choose(array $pixels): int
     {
         return match ($this->operator) {
             'abs' => abs($pixels[0]),
-            'nearest', 'up', 'down', 'to-zero', 'mod', 'rem' => $this->stepped($pixels[0], $pixels[1], $intrinsic),
             'min' => min($pixels),
             'max' => max($pixels),
             'clamp' => max($pixels[0], min($pixels[1], $pixels[2])),
@@ -77,24 +94,12 @@ final readonly class LengthComparison implements LengthCalculation
         };
     }
 
-    private function stepped(int $value, int $step, bool $intrinsic): int
-    {
-        if ($step === 0) {
-            // Before the label's width is known, a percentage step can evaluate to zero. Recalculate the step when the final width is known.
-            if ($intrinsic && $this->arguments[1]->hasPercentage) {
-                return 0;
-            }
-            throw new InvalidArgumentException('The step in a CSS calculation must be nonzero.');
-        }
-        $input = new LengthScale(abs($value), 1, $value < 0 ? -1 : 1);
-        $interval = new LengthScale(abs($step), 1, $step < 0 ? -1 : 1);
-        $result = $input->stepped($this->operator, $interval) ?? throw new InvalidArgumentException(Length::PIXEL_ERROR);
-
-        return LengthSum::checked(1, $result);
-    }
-
     public function fontPixels(int $size, Font $face, int $lineHeight, ?ComputedFont $root): int
     {
+        if ($this->isStepped()) {
+            return $this->fractions($size, $face, $lineHeight, $root, null)->pixels($size);
+        }
+
         return $this->choose(array_map(
             static fn (LengthCalculation $arg) => $arg->fontPixels($size, $face, $lineHeight, $root),
             $this->arguments,
@@ -103,9 +108,13 @@ final readonly class LengthComparison implements LengthCalculation
 
     public function pixels(ComputedFont $font, ComputedFont $root, ?int $percentOf, ?Paper $viewport): int
     {
+        if ($this->isStepped()) {
+            return $this->compute($font, $root, $viewport)->pixels($percentOf);
+        }
+
         return $this->choose(array_map(
             static fn (LengthCalculation $arg) => $arg->pixels($font, $root, $percentOf, $viewport),
             $this->arguments,
-        ), $percentOf === null);
+        ));
     }
 }

@@ -233,6 +233,8 @@ sources:
   - proof/fixtures/absolute-values-ref.html
   - proof/fixtures/stepped-values-print.html
   - proof/fixtures/stepped-values-ref.html
+  - proof/fixtures/fractional-rounding-print.html
+  - proof/fixtures/fractional-rounding-ref.html
   - proof/fixtures/relational-selectors-print.html
   - proof/fixtures/relational-selectors-ref.html
   - proof/fixtures/root-line-height-print.html
@@ -829,6 +831,7 @@ sources:
   - src/Css/ComputedLength.php
   - src/Css/ComputedSum.php
   - src/Css/ComputedComparison.php
+  - src/Css/ComputedFraction.php
   - src/Css/Declarations.php
   - src/Css/FontSizeKeyword.php
   - src/Css/FontWeight.php
@@ -1846,13 +1849,19 @@ The minimum of `calc(50% + 48px)` widens the first line. The maximum of `calc(75
 
 The header takes half the distance between the corners plus 20 pixels. Its navy background grows from 100 to 140 pixels wide. Separately, `MarginBoxSizeLimitTest.php` uses a 200-pixel row and the 40-pixel font from the WPT computed value tests. It checks five minimum widths and six maximum widths, including a calculation that gives zero. It skips the twelve cases that depend on intrinsic sizing.
 
+### How half a pixel changes a line break
+
+In `fractional-rounding-print.html`, the paragraph uses [`width: round(50%, 1px)`](/reference/html/#rounding-and-remainders). On the first sheet, half the available width is 95.5 pixels. The two nearest whole pixels are equally close, so Galley takes the greater one. At 96 pixels, the paragraph fits all eight characters in 20-pixel Courier.
+
+On the second sheet, half the available width is 94.5 pixels. Rounding gives 95 pixels, one pixel short of the space the text needs. The last character wraps. The reference sets widths of 96 and 95 pixels, so it checks the rounding independently of the percentage calculation.
+
 ### Why the yellow block loses a line
 
 In `stepped-values-print.html`, the paragraph rounds its width down to a multiple of one Courier character. At a font size of 20 pixels, each character takes 12 pixels. The paragraph gets 120 of the first column's 130 pixels and 168 of the second column's 170 pixels. Its yellow background shows both widths.
 
 The paragraph also uses [`mod()` and `rem()`](/reference/html/#rounding-and-remainders) with the same arguments, −18 pixels and 5 pixels. The first function moves the first line 2 pixels to the right. The second removes 3 pixels from each space. The text `Box 123456 ABC` needs 164 pixels including the indent. On the first sheet, `ABC` wraps to a second line. On the next sheet, the text fits on one line. The reference sets both widths, the indent and the spacing in pixels.
 
-`SteppedValueTest.php` reads 314 literal examples from the [WPT rounding and remainder tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values). Galley matches 127 numeric results and 125 lengths. It rejects 22 examples with fractional pixels and 40 that use time, angles or infinity. The test also checks 92 invalid examples, both alone and inside `calc()`.
+`SteppedValueTest.php` reads 314 literal examples from the [WPT rounding and remainder tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values). Galley matches 127 numeric results and 128 lengths. It rejects 19 examples with fractional pixel results and 40 that use time, angles or infinity. The test also checks 92 invalid examples, both alone and inside `calc()`.
 
 ### Why the same paragraph uses both limits
 
@@ -2223,7 +2232,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 288 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 289 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

@@ -72,6 +72,11 @@ final readonly class LengthScale
         return new self(intdiv(abs($numerator), $factor), intdiv($denominator, $factor), $numerator < 0 ? -1 : 1);
     }
 
+    public function absolute(): self
+    {
+        return $this->sign < 0 ? new self($this->numerator, $this->denominator) : $this;
+    }
+
     public function stepped(string $operator, self $step): ?self
     {
         if ($step->numerator === 0) {
