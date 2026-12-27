@@ -195,7 +195,7 @@ final class Color
         if ($value === self::CURRENT || $value === self::TRANSPARENT) {
             return $value;
         }
-        if (preg_match('/\A(rgba?|hsla?|hwb|lab|oklab)\(([^()]*+)\)\z/', $value, $function)) {
+        if (preg_match('/\A(rgba?|hsla?|hwb|lab|oklab|lch|oklch)\(([^()]*+)\)\z/', $value, $function)) {
             $model = match ($function[1]) {
                 'rgba' => 'rgb',
                 'hsla' => 'hsl',
@@ -268,6 +268,11 @@ final class Color
             }
             $values[] = $value;
         }
+        if ($model === 'lch' || $model === 'oklch') {
+            [$lightness, $chroma, $hue] = $values;
+
+            return SrgbGamut::lab(self::polarToLab($lightness, max(0, $chroma), $hue), $model === 'oklch');
+        }
         if ($model === 'lab' || $model === 'oklab') {
             return SrgbGamut::lab($values, $model === 'oklab');
         }
@@ -290,6 +295,18 @@ final class Color
         }
 
         return self::hueColor(self::hsl($values, $channels), $channels, ColorDecimal::hslRoundsUp(...));
+    }
+
+    private static function polarToLab(float $lightness, float $chroma, float $hue): array
+    {
+        // Quarter-turn hues must use exact axis coordinates.
+        return match ($hue) {
+            0.0, 360.0 => [$lightness, $chroma, 0],
+            90.0 => [$lightness, 0, $chroma],
+            180.0 => [$lightness, -$chroma, 0],
+            270.0 => [$lightness, 0, -$chroma],
+            default => [$lightness, $chroma * cos(deg2rad($hue)), $chroma * sin(deg2rad($hue))],
+        };
     }
 
     private static function hueColor(array $rgb, array $channels, callable $roundsUp): ?string
@@ -356,24 +373,25 @@ final class Color
             return null;
         }
         $unit = $parts[2] ?? '';
-        if ($model === 'lab' || $model === 'oklab') {
-            if ($unit !== '%') {
-                return $unit === '' ? $number : null;
-            }
-            if ($model === 'oklab') {
-                return $number / ($index === 0 ? 100 : 250);
-            }
-
-            return $index === 0 ? $number : $number * 1.25;
+        $polar = $model === 'lch' || $model === 'oklch';
+        if (($polar && $index === 2) || (($model === 'hsl' || $model === 'hwb') && $index === 0)) {
+            return self::hue($value, $number, $unit);
         }
-        $normalized = $model === 'srgb' || $model === 'srgb-linear';
-        if ($normalized || $index !== 0) {
-            if ($unit !== '%' && ($legacy || $unit !== '')) {
-                return null;
-            }
-
-            return $normalized && $unit === '%' ? $number / 100 : $number;
+        if ($unit !== '%') {
+            return !$legacy && $unit === '' ? $number : null;
         }
+
+        return match ($model) {
+            'lab' => $index === 0 ? $number : $number * 1.25,
+            'lch' => $index === 0 ? $number : $number * 1.5,
+            'oklab', 'oklch' => $number / ($index === 0 ? 100 : 250),
+            'srgb', 'srgb-linear' => $number / 100,
+            default => $number,
+        };
+    }
+
+    private static function hue(string $value, float $number, string $unit): ?float
+    {
         if ($unit === '%') {
             return null;
         }

@@ -456,6 +456,32 @@ sources:
   - proof/wpt/css/css-color/oklab-006.html
   - proof/wpt/css/css-color/oklab-007-ref.html
   - proof/wpt/css/css-color/oklab-007.html
+  - proof/wpt/css/css-color/lch-001.html
+  - proof/wpt/css/css-color/lch-002.html
+  - proof/wpt/css/css-color/lch-003.html
+  - proof/wpt/css/css-color/lch-004-ref.html
+  - proof/wpt/css/css-color/lch-004.html
+  - proof/wpt/css/css-color/lch-005-ref.html
+  - proof/wpt/css/css-color/lch-005.html
+  - proof/wpt/css/css-color/lch-006-ref.html
+  - proof/wpt/css/css-color/lch-006.html
+  - proof/wpt/css/css-color/lch-007-ref.html
+  - proof/wpt/css/css-color/lch-007.html
+  - proof/wpt/css/css-color/lch-009.html
+  - proof/wpt/css/css-color/lch-010.html
+  - proof/wpt/css/css-color/oklch-001.html
+  - proof/wpt/css/css-color/oklch-002.html
+  - proof/wpt/css/css-color/oklch-003.html
+  - proof/wpt/css/css-color/oklch-004-ref.html
+  - proof/wpt/css/css-color/oklch-004.html
+  - proof/wpt/css/css-color/oklch-005-ref.html
+  - proof/wpt/css/css-color/oklch-005.html
+  - proof/wpt/css/css-color/oklch-006-ref.html
+  - proof/wpt/css/css-color/oklch-006.html
+  - proof/wpt/css/css-color/oklch-007-ref.html
+  - proof/wpt/css/css-color/oklch-007.html
+  - proof/wpt/css/css-color/oklch-009.html
+  - proof/wpt/css/css-color/oklch-010.html
   - proof/wpt/css/css-color/parsing/color-invalid-lab.html
   - proof/wpt/css/css-color/parsing/color-valid-lab.html
   - proof/wpt/css/css-color/srgb-linear-004-ref.html
@@ -1223,6 +1249,7 @@ sources:
   - tests/HiddenAttributeTest.php
   - tests/HslColorTest.php
   - tests/LabColorTest.php
+  - tests/LchColorTest.php
   - tests/LinearSrgbTest.php
   - tests/InkClippingTest.php
   - tests/OverflowClipMarginTest.php
@@ -2088,6 +2115,12 @@ Two more comparisons set Lab lightness above its maximum, once as a number and o
 
 The PHP test reads 35 valid examples for each function from `color-valid-lab.html`. In each set, 12 give opaque colors and four give transparent paint. The rest require calculations or partial opacity. The same test checks six invalid examples for each function.
 
+## How the hue tests catch a reversed axis
+
+The 18 [LCH and OKLCH](/reference/html/#lch-and-oklch-colors) comparisons use nine cases for each function. Cases 001 through 003 check green, black and white. In cases 004 through 007 the two halves of a square should match. One half uses RGB percentages and the other uses a hue at a quarter-turn interval. If the conversion reverses an axis, the two halves differ. Cases 009 and 010 check that maximum and minimum lightness still give white and black when chroma is high.
+
+`LchColorTest.php` checks that the same hue in degrees, grads, radians and turns gives the same printed color. `LabColorTest.php` also checks 44 valid examples and three invalid examples per function from the WPT parsing files. Of the 44, 15 give opaque colors and four give transparent paint. The rest require calculations or partial opacity.
+
 ## Why the two gray bands differ
 
 In `linear-srgb-print.html`, both backgrounds use three channels set to `0.5`. The first uses [sRGB](/reference/html/#srgb-coordinates), so each channel rounds to byte 128. The second uses linear sRGB. A channel at half the light intensity converts to byte 188. The reference sets the backgrounds to `#808080` and `#bcbcbc` and uses hex colors for the blue border and header.
@@ -2736,7 +2769,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 414 comparisons. In 201 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 92 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 432 comparisons. In 219 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 110 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -2928,7 +2961,7 @@ The four hex tests and 16 RGB tests each stack two paragraphs 192 pixels wide an
 
 Proof's default sheet leaves exactly 192 pixels of printable height. The instructions above the square take another 20 pixels. On that sheet, the first half fits below the instructions and the second moves to page two. The reference square moves to page two intact. The images would differ even if Galley got the colors right.
 
-Only the 92 CSS Color pairs start with a 5-by-4-inch sheet (480 by 384 pixels). Proof keeps the 48-pixel margins and Times-Roman font it uses for CSS Page. The taller sheet leaves 288 pixels of printable height, enough for the instructions and the whole square.
+Only the 110 CSS Color pairs start with a 5-by-4-inch sheet (480 by 384 pixels). Proof keeps the 48-pixel margins and Times-Roman font it uses for CSS Page. The taller sheet leaves 288 pixels of printable height, enough for the instructions and the whole square.
 
 In `hex-001`, both halves and the reference use `#008000`. The test can still fail if the earlier red background wins or a gap separates the halves. In `hex-002`, the lower half adds a fully opaque alpha channel (`#008000FF`). In `hex-003` and `hex-004`, the short forms `#070` and `#070F` must match the darker green `#007700`.
 

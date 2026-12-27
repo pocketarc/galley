@@ -32,14 +32,16 @@ final class LabColorTest extends TestCase
         self::assertSame($expected, Color::parse($input));
     }
 
-    #[TestWith(['lab'])]
-    #[TestWith(['oklab'])]
-    public function testUpstreamValues(string $model): void
+    #[TestWith(['lab', 35, 12])]
+    #[TestWith(['oklab', 35, 12])]
+    #[TestWith(['lch', 44, 15])]
+    #[TestWith(['oklch', 44, 15])]
+    public function testUpstreamValues(string $model, int $count, int $supported): void
     {
         $valid = file_get_contents(self::WPT.'color-valid-lab.html');
         self::assertIsString($valid);
         $pattern = '/^\s*\["('.$model.'\([^"]+\))", "([^"]+)"\]/m';
-        self::assertSame(35, preg_match_all($pattern, $valid, $cases, PREG_SET_ORDER));
+        self::assertSame($count, preg_match_all($pattern, $valid, $cases, PREG_SET_ORDER));
         $opaque = $transparent = 0;
         foreach ($cases as [, $input, $expected]) {
             if (str_contains($input, 'calc(') || str_contains($expected, ' / 0.5)')) {
@@ -55,22 +57,25 @@ final class LabColorTest extends TestCase
                 ++$opaque;
             }
         }
-        self::assertSame(12, $opaque);
+        self::assertSame($supported, $opaque);
         self::assertSame(4, $transparent);
     }
 
-    public function testInvalidUpstreamValues(): void
+    #[TestWith(['lab', 6])]
+    #[TestWith(['oklab', 6])]
+    #[TestWith(['lch', 3])]
+    #[TestWith(['oklch', 3])]
+    public function testInvalidUpstreamValues(string $model, int $count): void
     {
         $source = file_get_contents(self::WPT.'color-invalid-lab.html');
         self::assertIsString($source);
-        $templates = strstr($source, 'for (const colorSpace of [ "lch"', true);
-        self::assertIsString($templates);
-        self::assertSame(6, preg_match_all('/test_invalid_value\("color", `([^`]+)`/', $templates, $cases));
-        foreach (['lab', 'oklab'] as $model) {
-            foreach ($cases[1] as $template) {
-                $value = str_replace('${colorSpace}', $model, $template);
-                self::assertNull(Color::parsePaint($value), $value);
-            }
+        $blocks = explode('for (const colorSpace of [ "lch"', $source);
+        self::assertCount(2, $blocks);
+        $templates = $blocks[str_ends_with($model, 'lch') ? 1 : 0];
+        self::assertSame($count, preg_match_all('/test_invalid_value\("color", `([^`]+)`/', $templates, $cases));
+        foreach ($cases[1] as $template) {
+            $value = str_replace('${colorSpace}', $model, $template);
+            self::assertNull(Color::parsePaint($value), $value);
         }
     }
 

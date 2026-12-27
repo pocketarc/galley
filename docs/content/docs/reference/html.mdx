@@ -161,6 +161,7 @@ sources:
   - tests/HiddenAttributeTest.php
   - tests/HslColorTest.php
   - tests/LabColorTest.php
+  - tests/LchColorTest.php
   - tests/LinearSrgbTest.php
   - tests/HwbColorTest.php
   - tests/InkClippingTest.php
@@ -4193,7 +4194,7 @@ When a line has no gaps to expand or `text-justify` is `none`, Galley uses `text
 
 ## Color
 
-Text, [text decorations](/reference/html/#text-decorations), backgrounds, borders and [outlines](/reference/html/#page-outlines) accept all 148 opaque [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), [system colors](#system-colors), hexadecimal values, [RGB functions](/reference/html/#rgb-functions), [HSL functions](/reference/html/#hsl-functions), [`hwb()`](/reference/html/#hwb-colors), [`lab()` and `oklab()`](#lab-and-oklab-colors), [`color(srgb …)` and `color(srgb-linear …)`](#srgb-coordinates), [`light-dark()`](#print-color-scheme), [`contrast-color()`](#contrasting-colors) and the keyword `currentColor`. Color names, function names, hexadecimal digits and keywords are case-insensitive.
+Text, [text decorations](/reference/html/#text-decorations), backgrounds, borders and [outlines](/reference/html/#page-outlines) accept all 148 opaque [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), [system colors](#system-colors), hexadecimal values, [RGB functions](/reference/html/#rgb-functions), [HSL functions](/reference/html/#hsl-functions), [`hwb()`](/reference/html/#hwb-colors), [`lab()` and `oklab()`](#lab-and-oklab-colors), [`lch()` and `oklch()`](#lch-and-oklch-colors), [`color(srgb …)` and `color(srgb-linear …)`](#srgb-coordinates), [`light-dark()`](#print-color-scheme), [`contrast-color()`](#contrasting-colors) and the keyword `currentColor`. Color names, function names, hexadecimal digits and keywords are case-insensitive.
 
 For full opacity, omit [alpha](https://www.w3.org/TR/css-color-4/#alpha-syntax) or supply a number of at least `1` or a percentage of at least `100%`. Text must be opaque, including text in margin boxes.
 
@@ -4443,6 +4444,23 @@ The first line has a `#777777` background and the second has a darker `#636363` 
 Lightness at or below the minimum prints as black. At or above the maximum it prints as white. Galley converts other colors to [sRGB](#srgb-coordinates) and maps out-of-range colors into the printable gamut. It rejects values that overflow during conversion.
 
 An optional alpha follows a slash. Text requires full opacity. For a background, border, outline or text decoration, zero alpha or `/ none` gives a transparent color. Partial opacity and calculations inside the functions are unsupported.
+
+### LCH and OKLCH colors
+
+[`lch()`](https://www.w3.org/TR/css-color-4/#specifying-lab-lch) and [`oklch()`](https://www.w3.org/TR/css-color-4/#specifying-oklab-oklch) take lightness, chroma and hue, separated by spaces. They use the lightness and alpha rules for [Lab and Oklab](#lab-and-oklab-colors), respectively.
+
+| Channel | `lch()` | `oklch()` |
+| --- | --- | --- |
+| Lightness | `50` equals `50%` | `0.5` equals `50%` |
+| Chroma | `150` equals `100%` | `0.4` equals `100%` |
+
+Chroma sets the distance from neutral gray. Negative chroma counts as zero. Hue sets the angle around the gray axis. A number gives degrees. You can also use `deg`, `grad`, `rad` or `turn`. Angles wrap at one full turn, so `-90deg`, `270` and `0.75turn` give the same hue. Percentages are invalid for hue, even at zero chroma. A missing channel written as `none` counts as zero.
+
+```html
+<p style="background: oklch(55% 0.2 270); color: white">Paid</p>
+```
+
+At 270 degrees, all the chroma falls on the negative blue-yellow axis. The background is equivalent to `oklab(55% 0 -0.2)` and prints as `#4761e4`.
 
 ### sRGB coordinates
 
