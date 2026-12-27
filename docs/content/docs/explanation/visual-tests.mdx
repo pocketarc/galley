@@ -3053,7 +3053,7 @@ PHPUnit takes `(min-aspect-ratio: calc(59/79))` from [WPT case `mq-calc-008.html
 
 ## How grouping changes a print query
 
-In `media-conditions-print.html`, a rule hides both paragraphs if any of the eight [deprecated media types](/reference/html/#media-queries) match. Both paragraphs stay visible. The next rule uses `not print and ((width < 5in) or (orientation: portrait))`. Proof's sheet is exactly 5 inches wide and landscape. Both alternatives are false. The leading `not` reverses the result of the whole query, so the paragraphs turn navy and the page gets 24-pixel margins. If `not` applied only to `print`, the text would stay black.
+In `media-conditions-print.html`, a rule hides both paragraphs if any of the eight [deprecated media types](/reference/html/#media-queries) match. Both paragraphs stay visible. Galley reads `\70 rint` as `print` and `\77 idth` as `width`. The next rule tests `not print and ((width < 5in) or (orientation: portrait))`. Proof's sheet is exactly 5 inches wide and landscape. Both alternatives are false. The leading `not` reverses the result of the whole query, so the paragraphs turn navy and the page gets 24-pixel margins. If `not` applied only to `print`, the text would stay black.
 
 Another rule would hide the paragraphs on a shorter sheet or on a sheet at least 5 inches wide with an aspect ratio of 1 or less. Neither condition holds. The last rule moves “Paid” 48 pixels to the right. In the `media` attribute, the `print` alternative matches even though `handheld` fails. Both nested queries match, including `not speech`. The reference uses padding to put the text at the same position.
 

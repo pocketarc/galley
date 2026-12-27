@@ -15,13 +15,25 @@ enum MediaMatch
     case BySize;
     case AnySize;
 
-    private const string TYPE = '/\A(?:(not|only)[\x09-\x0d ]++)?('.Tokenizer::IDENTIFIER.')'
+    private const string TYPE = '/\A(?:(not|only)[\x09-\x0d ]++)?('.Tokenizer::ESCAPABLE_IDENTIFIER.')'
         .'(?:[\x09-\x0d ]++and[\x09-\x0d ]++|\z)/u';
 
-    public static function evaluate(string $list, Paper $paper, Font $font = Font::Courier): self
+    private const string KEYWORD = '/(*UTF)(?:\A|(?<=[\s(),:<>=]))'.Tokenizer::ESCAPABLE_IDENTIFIER.'(?=[\s),:<>=]|\z)/';
+
+    public static function evaluate(string $list, Paper $paper, Font $font = Font::Courier, array $strings = []): self
     {
         if ($list === '') {
             return self::AnySize;
+        }
+
+        // Decode escapes only when they form whole keywords. Escaped punctuation and digits must not become
+        // query operators, list separators or numeric values.
+        if (str_contains($list, "\x1e")) {
+            $list = preg_replace_callback(self::KEYWORD, static function (array $token) use ($strings): string {
+                $name = Tokenizer::identifierValue($token[0], $strings);
+
+                return preg_match('/\A[a-z][a-z0-9-]*+\z/i', $name) ? $name : $token[0];
+            }, $list) ?? throw new InvalidArgumentException("Unsupported CSS media query: {$list}.");
         }
 
         $result = self::None;
