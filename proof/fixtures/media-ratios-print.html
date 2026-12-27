@@ -5,13 +5,15 @@
   html { font: 20px/25px Courier }
   @media print and (calc(5 / 3) <= aspect-ratio < max(16, 15) / calc(3 * 3)) {
     @page { size: 300px !important; margin: 12px 24px }
+  }
+  @media (1.6666666666666666e0 < aspect-ratio < 16666666666666667e-16) {
     p { color: navy }
   }
   @media (aspect-ratio >= calc(16 / 9)) {
     p { display: none }
   }
 </style>
-<style media="screen, (aspect-ratio: calc(10 / 2) / min(4, 3))">
+<style media="screen, (aspect-ratio: calc(10 / 2) / min(4, 3)) and (aspect-ratio: 4.8E2 / 2.88e+2)">
   p + p { text-align: end }
 </style>
 <p>Order 17</p>

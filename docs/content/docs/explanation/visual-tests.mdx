@@ -2402,7 +2402,9 @@ In `media-calculations-print.html`, the same 480-pixel sheet falls between two [
 
 PHPUnit extracts the width queries from [WPT cases `mq-calc-001.html` through `mq-calc-007.html`](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/mediaqueries). It tests them in both `@media` and `<style media>` on a 480-pixel sheet. Only the `100in` minimum exceeds that width. These checks use the query text alone, so the browser scripts and large root fonts in the source files never enter the PDF. The first five local copies omit a trailing blank line.
 
-In `media-ratios-print.html`, the original sheet has an [aspect ratio](/reference/html/#paper-features) of `5/3`. That matches the lower limit `calc(5 / 3)` exactly and falls below `max(16, 15) / calc(3 * 3)`. The query sets the margins and turns the text navy. A second test divides `calc(10 / 2)` by `min(4, 3)` and aligns “Paid” with the right margin. On the smaller sheet the ratio would be `2/1`, high enough to hide the text.
+In `media-ratios-print.html`, the original sheet has an [aspect ratio](/reference/html/#paper-features) of `5/3`. That matches the lower limit `calc(5 / 3)` exactly and falls below `max(16, 15) / calc(3 * 3)`. The query sets the margins. A second query turns the text navy only if the ratio falls strictly between `1.6666666666666666e0` and `16666666666666667e-16`. Rounding the ratio to either limit would leave the text black.
+
+The `media` attribute checks the same ratio twice. It divides `calc(10 / 2)` by `min(4, 3)` and compares the sheet with `4.8E2 / 2.88e+2`. Both checks must pass to align “Paid” with the right margin. On the smaller sheet the ratio would be `2/1`, high enough to hide the text.
 
 PHPUnit takes `(min-aspect-ratio: calc(59/79))` from [WPT case `mq-calc-008.html`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/mediaqueries/mq-calc-008.html). It drops the `screen` restriction and tests three sheets with a width of 59 pixels. Heights of 78 and 79 pixels match. At 80 pixels the ratio falls below the minimum.
 

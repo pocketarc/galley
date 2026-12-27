@@ -19,8 +19,8 @@ final class AspectRatio
             }
             $parts[] = $component;
         }
-        [$top, $topPlaces, $topDivisor] = $parts[0];
-        [$bottom, $bottomPlaces, $bottomDivisor] = $parts[1] ?? ['1', 0, 1];
+        [$top, $topPlaces, $topDivisor, $topExponent] = $parts[0];
+        [$bottom, $bottomPlaces, $bottomDivisor, $bottomExponent] = $parts[1] ?? ['1', 0, 1, '0'];
         // In aspect-ratio media queries, a zero denominator means infinity, even in 0/0.
         if ($bottom === '') {
             return -1;
@@ -32,8 +32,9 @@ final class AspectRatio
         // The paper's aspect ratio and a nearby decimal limit can round to the same float.
         $left = self::product(self::product($bottom, $paper->widthPx), $topDivisor);
         $right = self::product(self::product($top, $paper->heightPx), $bottomDivisor);
+        $shift = (strlen($left) - $bottomPlaces) - (strlen($right) - $topPlaces);
 
-        return (strlen($left) - $bottomPlaces <=> strlen($right) - $topPlaces)
+        return self::compareExponents($bottomExponent, $topExponent, $shift)
             ?: strcmp(rtrim($left, '0'), rtrim($right, '0'));
     }
 
@@ -45,16 +46,44 @@ final class AspectRatio
                 return null;
             }
             // Calculated components have nonnegative ranges. Clamp each result after evaluating its full expression.
-            return $value->sign < 0 || $value->numerator === 0 ? ['', 0, 1]
-                : [strval($value->numerator), 0, $value->denominator];
+            return $value->sign < 0 || $value->numerator === 0 ? ['', 0, 1, '0']
+                : [strval($value->numerator), 0, $value->denominator, '0'];
         }
-        if (!preg_match('/\A[+-]?(?:\d++(?:\.\d++)?|\.\d++)\z/', $number)) {
+        if (!preg_match('/\A[+-]?'.LengthScale::NUMBER.'\z/', $number)) {
             return null;
         }
-        [$whole, $fraction] = array_pad(explode('.', ltrim($number, '+-'), 2), 2, '');
+        [$mantissa, $exponent] = array_pad(explode('e', strtolower(ltrim($number, '+-')), 2), 2, '0');
+        [$whole, $fraction] = array_pad(explode('.', $mantissa, 2), 2, '');
         $digits = ltrim($whole.$fraction, '0');
 
-        return $digits !== '' && $number[0] === '-' ? null : [$digits, strlen($fraction), 1];
+        return $digits !== '' && $number[0] === '-' ? null : [$digits, strlen($fraction), 1, $exponent];
+    }
+
+    private static function compareExponents(string $left, string $right, int $shift): int
+    {
+        if ($left === $right) {
+            return $shift <=> 0;
+        }
+
+        // Scientific-notation exponents may exceed PHP's integer range even when their difference fits.
+        $leftSign = $left[0] === '-' ? -1 : 1;
+        $rightSign = $right[0] === '-' ? -1 : 1;
+        $left = ltrim($left, '+-0');
+        $right = ltrim($right, '+-0');
+        $sign = 0;
+        for ($i = strlen($left) - 1, $j = strlen($right) - 1; $i >= 0 || $j >= 0; --$i, --$j) {
+            if ($i >= 0) {
+                $shift += $leftSign * (ord($left[$i]) - ord('0'));
+            }
+            if ($j >= 0) {
+                $shift -= $rightSign * (ord($right[$j]) - ord('0'));
+            }
+            // The sign comes from the most significant nonzero remainder.
+            $sign = ($shift % 10 <=> 0) ?: $sign;
+            $shift = intdiv($shift, 10);
+        }
+
+        return ($shift <=> 0) ?: $sign;
     }
 
     private static function product(string $digits, int $factor): string
