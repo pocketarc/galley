@@ -626,6 +626,8 @@ Use `ex` for the current font's x-height and `cap` for the height of its capital
 
 Set `:root { line-height: 1.5 }` to adjust line spacing for body text and page labels. At the default font size of 16 pixels, the line height is 24 pixels. At that font size, `150%`, `1.5em` and `24px` give you the same spacing. An explicit line height must resolve to a positive whole number of pixels. Use `normal` for the default line height. Galley multiplies the font size by 1.25 and rounds the result up to a whole pixel.
 
+With a 20-pixel parent font size, the computed values for `font: clamp(12px, 80%, 18px)/max(1em + 4px, 18px) Courier` are a 16-pixel child font size and a 20-pixel line height. In `@page`, the computed sheet width for `size: min(12em, 240px) 160px` has an upper bound of 240px. The width reaches 240px only when the page font is at least 20px.
+
 With a parent font size of 20 pixels, `font: calc(50% + 2px)/calc(100% + 4px) Courier` sets a 12-pixel font size and a 16-pixel line height. Children inherit the 16-pixel line height. To scale line height with each child's font size, use a unitless number such as `line-height: calc(3 / 2)`.
 
 Use `lh` and `rlh` to specify block sizes and page margins in lines of text. One `lh` is the element's line height. One `rlh` is the root element's line height. When both are 24 pixels, `min-height: 3lh` gives the block a minimum height of 72 pixels. With `@page { margin: 1rlh }`, each page has a 24-pixel margin on every side. In media queries, Galley uses the initial line height of 20 pixels for both units. Galley uses the same value for both units in the root element's `font-size` and `line-height` properties.
@@ -715,7 +717,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 282 visual comparisons include 115 unmodified test/reference pairs from Web Platform Tests (WPT).
+The 283 visual comparisons include 115 unmodified test/reference pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

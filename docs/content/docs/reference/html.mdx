@@ -1555,6 +1555,8 @@ Each property takes part in the cascade separately. For example, `font-weight: b
 
 The size can be a length, a percentage, a [calculation](#calculations-for-text) or a [font size keyword](/reference/html/#font-size-keywords). Galley rejects system fonts such as `menu`, small caps and condensed or expanded widths.
 
+The size and line height can use [comparison functions](#size-comparisons). With a 20-pixel parent font, `font: clamp(12px, 80%, 18px)/max(1em + 4px, 18px) Courier` selects 16-pixel Courier. The `1em` in the line height uses that 16-pixel size, so the lines are 20 pixels apart. `1lh` in either position uses the parent’s line height. Galley accepts lengths and percentages in these comparisons. For a unitless multiplier, use a number or a numeric `calc()` expression.
+
 In `font: calc(50% + 2px)/calc(3 / 2) Courier`, the slash between the calculations separates the size from the line height. The slash inside the second calculation means division. With a 20-pixel parent font, this sets 12-pixel Courier on 18-pixel lines.
 
 ## Font resets and inheritance
@@ -2041,7 +2043,7 @@ From the sheet edge inward, each side has a margin, a [page border](/reference/h
 | `min-width`, `min-height` | `auto` (default), a nonnegative length, a nonnegative percentage or a calculation | Sets a lower limit on the selected dimension. `auto` removes the limit. |
 | `max-width`, `max-height` | `none` (default), a nonnegative length, a nonnegative percentage or a calculation | Sets an upper limit on the selected dimension. `none` removes the limit. |
 
-Use `size` to set the starting sheet dimensions. A [calculation](https://www.w3.org/TR/css-page-3/#page-size-prop) may combine absolute lengths with units based on the page or root font. Galley rejects percentages and viewport units in `size`. Each dimension must resolve to a positive whole number of CSS pixels before Galley calculates the margins.
+Use `size` to set the starting sheet dimensions. For example, `size: min(12em, 240px) 160px` makes the sheet 192 pixels wide with a 16-pixel page font. The width stops growing at 240 pixels when the page font reaches 20 pixels. A [calculation](https://www.w3.org/TR/css-page-3/#page-size-prop) may combine absolute lengths with units based on the page or root font. Galley rejects percentages and viewport units in `size`. Each dimension must resolve to a positive whole number of CSS pixels before Galley calculates the margins.
 
 ```css
 @page {
@@ -3225,7 +3227,7 @@ The shorthands `border-inline` and `border-block` take one combination of width,
 
 ### Size comparisons
 
-Use [`min()`, `max()` and `clamp()`](https://www.w3.org/TR/css-values-4/#comp-func) on `width`, `height`, their minimum and maximum limits and the corresponding [logical properties](#logical-sizes-margins-and-padding). They also work for margins, padding, border widths, outline widths and outline offsets on blocks, pages and margin boxes. Blocks accept them for [clipping](#overflow-clip-margin) too.
+Use [`min()`, `max()` and `clamp()`](https://www.w3.org/TR/css-values-4/#comp-func) on `width`, `height`, their minimum and maximum limits and the corresponding [logical properties](#logical-sizes-margins-and-padding). They also work for margins, padding, border widths, outline widths and outline offsets on blocks, pages and margin boxes. Blocks accept them for [clipping](#overflow-clip-margin) too. You can also compare lengths in `font-size`, `line-height`, the [font shorthand](#font-shorthand) and the `@page` [size descriptor](#page-size-and-margins).
 
 | Declaration | Result |
 | --- | --- |

@@ -14,6 +14,65 @@ use PocketArc\Galley\Pdf;
 
 final class FontShorthandTest extends PaginationTestCase
 {
+    public function testPageFontsSetTheSheetDimensionsAndHeaderSize(): void
+    {
+        $path = __DIR__.'/../proof/fixtures/font-comparisons-';
+        $html = file_get_contents($path.'print.html');
+        $reference = file_get_contents($path.'ref.html');
+        self::assertIsString($html);
+        self::assertIsString($reference);
+        $flow = Flow::read($html, new Paper());
+        self::assertSame([20, 24], [$flow->fontSizePx, $flow->lineHeightPx]);
+        foreach ([[192, 120, 12, 16], [240, 140, 16, 20]] as $index => [$width, $height, $size, $leading]) {
+            $paper = $flow->paperFor('', $index);
+            self::assertSame([$width, $height], [$paper->widthPx, $paper->heightPx]);
+            $label = $flow->marginsFor('', $index)['boxes']['top-left'];
+            self::assertSame([$size, $leading], [$label['font-size'], $label['line-height']]);
+        }
+        $lines = [['Paper and ink', 16, 42], ['pads', 16, 62]];
+        self::assertSame([$lines, $lines], $this->lines(iterator_to_array(TextLayout::pages($flow))));
+        self::assertSame(Pdf::html($reference)->output(), Pdf::html($html)->output());
+    }
+
+    #[TestWith(['clamp(12px, 80%, 18px)/max(1em + 4px, 18px)', 16, 20])]
+    #[TestWith(['min(120%, max(12px, 2ch)) / max(1lh, 125%)', 24, 30])]
+    #[TestWith(['MAX(1rem, min(1em / 2, 16px))/calc(3 / 2)', 16, 24])]
+    #[TestWith(['min(1lh, 18px)/clamp(20px, calc(1em + 4px), 1lh)', 18, 22])]
+    public function testFontComparisonsUseTheParentSizeAndTheNewLineHeightBasis(string $value, int $size, int $height): void
+    {
+        $css = 'body {font:20px/28px Courier} p {font:italic bold '.$value.' "Times Roman"}';
+        [[$a, $b]] = $this->pages('<p>A<br>B</p>', $css, '@page {margin:0}');
+        self::assertSame(Font::TimesBoldItalic, $a->font);
+        self::assertSame($size, $a->fontSizePx);
+        self::assertSame($height, $b->baselinePx - $a->baselinePx);
+    }
+
+    public function testUpstreamLengthComparisonsAsFontSizes(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-values/clamp-length-computed.html');
+        self::assertIsString($html);
+        preg_match_all("/^test_length_equals\\('(clamp\\([^']+)', '([0-9]+px)'/m", $html, $cases, PREG_SET_ORDER);
+        $matched = 0;
+        foreach ($cases as [, $value, $expected]) {
+            if (str_contains($value, '/ 1rem')) {
+                continue;
+            }
+            $doc = static fn (string $size) => '<p style="font-size:'.$size.'">A</p>';
+            self::assertSame(Pdf::html($doc($expected))->output(), Pdf::html($doc($value))->output(), $value);
+            ++$matched;
+        }
+        self::assertSame(13, $matched);
+    }
+
+    public function testInheritedFontComparisonsUseTheDeclaringElementsMetrics(): void
+    {
+        $css = 'body {font:20px/30px Courier} div {font-size:min(80%, 18px);line-height:max(125%, 18px)}'
+            .'p {font-size:50%;line-height:inherit}';
+        [[$a, $b]] = $this->pages('<div><p>A<br>B</p></div>', $css, '@page {margin:0}');
+        self::assertSame(8, $a->fontSizePx);
+        self::assertSame(20, $b->baselinePx - $a->baselinePx);
+    }
+
     public function testCalculatedTypeMatchesExplicitSizesAndPageBreaks(): void
     {
         $html = file_get_contents(__DIR__.'/../proof/fixtures/calculated-fonts-print.html');
@@ -98,6 +157,13 @@ final class FontShorthandTest extends PaginationTestCase
         self::assertSame(Pdf::html($fixed)->output(), Pdf::html($html)->output());
     }
 
+    #[TestWith(['font-size:min(1, 16px)'])]
+    #[TestWith(['font-size:max(1vw, 10px)'])]
+    #[TestWith(['line-height:clamp(12px, 1.5, 20px)'])]
+    #[TestWith(['line-height:max(1vh, 1lh)'])]
+    #[TestWith(['font:clamp(10px, min(1em, 12px), 16px/20px Courier'])]
+    #[TestWith(['font:min(1em, 16px)/max(1lh, 20px Courier'])]
+    #[TestWith(['font:min(1em, 16px)/max(1lh, 20px)'])]
     #[TestWith(['font-size:calc(4 * 3)'])]
     #[TestWith(['font-size:calc(1vh + 2px)'])]
     #[TestWith(['line-height:calc(1.5 + 0px)'])]
@@ -112,6 +178,10 @@ final class FontShorthandTest extends PaginationTestCase
         Pdf::html('<style media="screen">p {'.$css.'}</style>X');
     }
 
+    #[TestWith(['font-size:min(0px, 16px)'])]
+    #[TestWith(['font-size:max(10%, 16px)'])]
+    #[TestWith(['line-height:clamp(-4px, -1em, 2px)'])]
+    #[TestWith(['line-height:min(16px, 110%)'])]
     #[TestWith(['font-size:calc(1em - 16px)'])]
     #[TestWith(['font-size:calc(10% + 1px)'])]
     #[TestWith(['font-size:calc(1px - 2px)'])]
