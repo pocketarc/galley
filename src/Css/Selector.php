@@ -36,17 +36,23 @@ final readonly class Selector
 
     public static function fromTokens(string $selector, array $strings, bool $strict = false): self
     {
-        $source = $selector;
-        if (str_contains($selector, "\x1e") && str_contains($selector, ':')) {
-            $source = preg_replace_callback('/(*UTF)(?<=:)'.Tokenizer::ESCAPABLE_IDENTIFIER.'/',
-                static fn (array $token) => Tokenizer::keyword($token[0], $strings), $selector)
-                ?? throw self::unsupported($selector, $strings);
-        }
+        $source = self::decodePseudoNames($selector, $strings);
         try {
             return (new SelectorParser($source, $strings, strict: $strict))->parse();
         } catch (InvalidArgumentException $error) {
             throw $source === $selector ? $error : self::unsupported($selector, $strings);
         }
+    }
+
+    public static function decodePseudoNames(string $selector, array $strings): string
+    {
+        if (!str_contains($selector, "\x1e") || !str_contains($selector, ':')) {
+            return $selector;
+        }
+
+        return preg_replace_callback('/(*UTF)(?<=:)'.Tokenizer::ESCAPABLE_IDENTIFIER.'/',
+            static fn (array $token) => Tokenizer::keyword($token[0], $strings), $selector)
+            ?? throw self::unsupported($selector, $strings);
     }
 
     public static function listFromTokens(string $source, array $strings): iterable

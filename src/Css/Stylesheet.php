@@ -1955,8 +1955,9 @@ final class Stylesheet
             str_starts_with($entry[0], 'counter-') || $entry[1] instanceof MarginContent);
         foreach (explode(',', $list) as $selector) {
             $selector = trim($selector);
+            $source = Selector::decodePseudoNames($selector, $strings);
             if (($selector === '' && $list !== '')
-                || !preg_match('/\A([^:]*+)(?::(?:first|left|right))*+\z/i', $selector, $parts)) {
+                || !preg_match('/\A([^:]*+)(?::(?:first|left|right))*+\z/i', $source, $parts)) {
                 throw Selector::unsupported($selector, $strings);
             }
 
@@ -1964,7 +1965,7 @@ final class Stylesheet
             if ($name === null) {
                 throw Selector::unsupported($selector, $strings);
             }
-            $pseudo = strtolower(substr($selector, strlen($parts[1])));
+            $pseudo = strtolower(substr($source, strlen($parts[1])));
             $first = substr_count($pseudo, ':first');
             $left = substr_count($pseudo, ':left');
             $right = substr_count($pseudo, ':right');

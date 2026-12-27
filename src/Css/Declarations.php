@@ -52,7 +52,7 @@ final class Declarations
     private const string PRIORITY = '/(*UTF)!\s*('.Tokenizer::ESCAPABLE_IDENTIFIER.')\s*(?:;|\z)/A';
     private const string FUNCTION_NAME = '(?<![a-zA-Z0-9_#@\x1e\x80-\x{10ffff}-])'
         .Tokenizer::ESCAPABLE_IDENTIFIER.'(?=\()';
-    private const string PAINT_KEYWORD = '(?:\A|(?<=[\s(),/%*+]))'.Tokenizer::ESCAPABLE_IDENTIFIER
+    private const string VALUE_KEYWORD = '(?:\A|(?<=[\s(),/%*+]))'.Tokenizer::ESCAPABLE_IDENTIFIER
         .'(?=[\s(),/#%*+]|\z)';
 
     private const string REVERSED_COUNTER = '/(*UTF)reversed\(\s*('.Tokenizer::ESCAPABLE_IDENTIFIER.')\s*\)\s*/Air';
@@ -99,9 +99,7 @@ final class Declarations
             }
             if (str_contains($value, "\x1e")) {
                 $value = Tokenizer::dimensionUnits($value, $strings);
-                $paint = $custom || preg_match('/\A(?:color|background|border|outline|text-decoration)(?:-|\z)/', $name);
-                $pattern = $paint ? self::PAINT_KEYWORD.'|'.self::FUNCTION_NAME : self::FUNCTION_NAME;
-                $value = preg_replace_callback('~(*UTF)'.$pattern.'~',
+                $value = preg_replace_callback('~(*UTF)'.self::VALUE_KEYWORD.'|'.self::FUNCTION_NAME.'~',
                     static fn (array $token) => Tokenizer::keyword($token[0], $strings), $value)
                     ?? throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}.");
             }
