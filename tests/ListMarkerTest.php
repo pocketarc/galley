@@ -140,7 +140,7 @@ final class ListMarkerTest extends PaginationTestCase
 
     #[TestWith(['li:marker {content:"X"}'])]
     #[TestWith(['li::marker::before {content:"X"}'])]
-    #[TestWith(['li::before::marker {content:"X"}'])]
+    #[TestWith(['li::before::marker::marker {content:"X"}'])]
     #[TestWith(['li:has(::marker) {color:red}'])]
     #[TestWith(['li::marker {margin-left:1px}'])]
     #[TestWith(['li::marker {content:counter(page)}'])]

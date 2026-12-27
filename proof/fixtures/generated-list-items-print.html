@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<link rel="match" href="generated-list-items-ref.html">
+<style>
+  @page { size: 204px 68px; margin: 10px; }
+  body { font: 20px/24px monospace; }
+  ol { padding-left: 0; list-style-position: inside; }
+  ol::before, ol::after { display: flow-root list-item; }
+  ol::before { content: "Pick"; }
+  ol::after { content: "Send"; }
+  ol::before::marker { color: navy; }
+  ol::after::marker { color: green; content: counter(list-item) ") "; }
+</style>
+<ol reversed><li>Pack<li>Seal</ol>

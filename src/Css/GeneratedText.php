@@ -130,21 +130,16 @@ final readonly class GeneratedText
         }
     }
 
-    public function expand(
-        Element $element, ElementCounters $counters, array $rules, int $depth, array $quotes, int &$quoteDepth,
-    ): ?string {
+    public function pseudoParts(Element $element): ?array
+    {
         $attributes = [];
-        $parts = $this->bind($element, $attributes, false, [], raw: true);
-        if ($parts === null) {
-            return null;
-        }
 
-        // If a typed attr() refers to a missing attribute and has no fallback,
-        // Galley omits the box and skips its counter changes.
-        $counters->apply($rules, $depth);
-        if ($counters->counting) {
-            return null;
-        }
+        return $this->bind($element, $attributes, false, [], raw: true);
+    }
+
+    public static function expand(
+        array $parts, ElementCounters $counters, int $depth, array $quotes, int &$quoteDepth,
+    ): string {
         $text = '';
         foreach ($parts as $part) {
             $fragments = match (true) {

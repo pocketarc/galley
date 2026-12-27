@@ -707,13 +707,8 @@ final class Stylesheet
         $rules = $pseudo[$element] ?? [];
         // The counter values for ::marker must exclude changes made by ::before.
         if ($item && !$counters->counting) {
-            $markerRules = $rules['marker'] ?? [];
-            $marker = $this->markerContent($element, $markerRules, $listType, $counters, $depth + 1, $quotes);
-            if ($marker !== null) {
-                unset($markerRules['content']);
-                $properties['marker'] = [[], [$marker, $markerRules, $position === 'inside']];
-                $this->styles[$element] = $properties;
-            }
+            $this->attachMarker($properties, $element, $rules['marker'] ?? [], $listType, $position, $counters, $depth + 1, $quotes);
+            $this->styles[$element] = $properties;
         }
         if ($element->localName === 'q') {
             // Authors can style a quotation mark without overriding its default content.
@@ -722,7 +717,8 @@ final class Stylesheet
         }
         $sides = [];
         if (isset($rules['before'])) {
-            $sides['before'] = $this->generateSide($element, $rules['before'], $counters, $depth + 1, $quotes);
+            $sides['before'] = $this->generateSide($element, $rules['before'], $rules['before::marker'] ?? [],
+                $counters, $depth + 1, $quotes, $listType, $position);
         }
         $hasGeneratedChild = false;
         for ($child = $element->firstElementChild; $child !== null; $child = $child->nextElementSibling) {
@@ -731,7 +727,8 @@ final class Stylesheet
             }
         }
         if (isset($rules['after'])) {
-            $sides['after'] = $this->generateSide($element, $rules['after'], $counters, $depth + 1, $quotes);
+            $sides['after'] = $this->generateSide($element, $rules['after'], $rules['after::marker'] ?? [],
+                $counters, $depth + 1, $quotes, $listType, $position);
         }
         $counters->leave($depth + 1);
 
@@ -746,6 +743,17 @@ final class Stylesheet
         return true;
     }
 
+    private function attachMarker(
+        array &$properties, Element $element, array $rules, CounterStyle|CounterSymbols|ListSymbol|string $style,
+        string $position, ElementCounters $counters, int $depth, array $quotes,
+    ): void {
+        $marker = $this->markerContent($element, $rules, $style, $counters, $depth, $quotes);
+        if ($marker !== null) {
+            unset($rules['content']);
+            $properties['marker'] = [[], [$marker, $rules, $position === 'inside']];
+        }
+    }
+
     private function markerContent(
         Element $element, array $rules, CounterStyle|CounterSymbols|ListSymbol|string $style,
         ElementCounters $counters, int $depth, array $quotes,
@@ -754,9 +762,9 @@ final class Stylesheet
         if ($content === null) {
             return null;
         }
-        $text = $content instanceof GeneratedText
-            ? $content->expand($element, $counters, $rules, $depth, $rules['quotes'][1] ?? $quotes, $this->quoteDepth)
-            : null;
+        $parts = $content instanceof GeneratedText ? $content->pseudoParts($element) : null;
+        $text = $parts === null ? null
+            : GeneratedText::expand($parts, $counters, $depth, $rules['quotes'][1] ?? $quotes, $this->quoteDepth);
         if ($text === null) {
             if ($style instanceof ListSymbol) {
                 return $style === ListSymbol::None ? null : $style;
@@ -776,18 +784,34 @@ final class Stylesheet
     }
 
     private function generateSide(
-        Element $element, array $rules, ElementCounters $counters, int $depth, array $quotes,
+        Element $element, array $rules, array $markerRules, ElementCounters $counters, int $depth, array $quotes,
+        CounterStyle|CounterSymbols|ListSymbol|string $listType, string $position,
     ): string|Element|null {
         $content = $rules['content'][1] ?? null;
         if (!$content instanceof GeneratedText || ($rules['display'][1] ?? null) === 'none') {
             return null;
         }
-        $text = $content->expand($element, $counters, $rules, $depth, $rules['quotes'][1] ?? $quotes, $this->quoteDepth);
-        if ($text === null) {
+        // If a typed attr() refers to a missing attribute and has no fallback,
+        // Galley omits the box and skips its counter changes.
+        $parts = $content->pseudoParts($element);
+        if ($parts === null) {
             return null;
         }
+        $item = in_array($rules['display'][1] ?? null, self::LIST_DISPLAYS, true);
+        $counters->apply($rules, $depth, $item);
+        if ($counters->counting) {
+            return null;
+        }
+        $quotes = $rules['quotes'][1] ?? $quotes;
+        // A generated item's marker can change the quote depth before the item's text is rendered.
+        if ($item) {
+            $this->attachMarker($rules, $element, $markerRules, $rules['list-style-type'][1] ?? $listType,
+                $rules['list-style-position'][1] ?? $position, $counters, $depth + 1, $quotes);
+            $counters->leave($depth + 1);
+        }
+        $text = GeneratedText::expand($parts, $counters, $depth, $quotes, $this->quoteDepth);
         unset($rules['content'], $rules['quotes'], $rules['counter-reset'], $rules['counter-increment'], $rules['counter-set']);
-        if (!in_array($rules['display'][1] ?? null, self::BLOCK_DISPLAYS, true)) {
+        if (!$item && !in_array($rules['display'][1] ?? null, self::BLOCK_DISPLAYS, true)) {
             unset($rules['display']);
         }
         if ($rules === []) {
@@ -1102,7 +1126,8 @@ final class Stylesheet
                         $generated = Declarations::parse($blocks, strings: $strings, styles: $styles, pseudo: true);
                         $blockProperty = self::validate($generated, null, $media !== MediaMatch::None);
                     }
-                    if ($side === 'marker') {
+                    $marker = $side === 'marker' || str_ends_with($side, '::marker');
+                    if ($marker) {
                         foreach ($generated as [$property]) {
                             if (!in_array($property, ['content', 'color', 'quotes', ...Declarations::FONT_LONGHANDS], true)) {
                                 throw new InvalidArgumentException("Galley does not support {$property} on ::marker.");
@@ -1112,7 +1137,7 @@ final class Stylesheet
                     foreach ($selector->elements($this->document) as $element) {
                         $tag = $element->localName;
                         if ($tag !== 'body' && !Markup::isContentBlock($tag) && !Markup::isInlineText($tag)) {
-                            if ($side === 'marker') {
+                            if ($marker) {
                                 continue;
                             }
                             throw new InvalidArgumentException("Galley cannot generate text on <{$tag}>.");
@@ -1140,7 +1165,7 @@ final class Stylesheet
         }
         $this->pendingRules = $this->inactiveStyles = [];
         foreach ($blockProperties as [$element, $side, $property]) {
-            if (!in_array($pseudo[$element][$side]['display'][1] ?? null, self::BLOCK_DISPLAYS, true)) {
+            if (!in_array($pseudo[$element][$side]['display'][1] ?? null, [...self::BLOCK_DISPLAYS, ...self::LIST_DISPLAYS], true)) {
                 throw new InvalidArgumentException("Galley does not support {$property} on ::before or ::after.");
             }
         }
@@ -1228,10 +1253,10 @@ final class Stylesheet
             $supported = match ($property) {
                 'content' => $element === null,
                 'quotes', 'counter-reset', 'counter-increment', 'counter-set' => $display === 'block' || $display === 'inline',
-                'list-style-type', 'list-style-position', 'list-style-image' => $element !== null && ($display === 'block' || $inline),
+                'list-style-type', 'list-style-position', 'list-style-image' => $display === 'block' || $inline,
                 'display' => $display !== null && ($value === 'none' || $value === $display
                     || (($content || $tag === 'html') && in_array($value, self::BLOCK_DISPLAYS, true))
-                    || ($element !== null && $content && in_array($value, self::LIST_DISPLAYS, true))),
+                    || ($content && in_array($value, self::LIST_DISPLAYS, true))),
                 'writing-mode', 'direction', 'white-space-collapse', 'text-wrap-mode',
                 'overflow-wrap', 'word-break', 'text-transform', 'tab-size', 'color' => $display !== null,
                 'text-decoration-line', 'text-decoration-color', 'text-decoration-style',

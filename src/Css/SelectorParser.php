@@ -133,13 +133,13 @@ final class SelectorParser
         $headingTags = null;
         $empty = false;
         while ($this->offset < strlen($selector)) {
-            if (preg_match('/(?|::(marker)|::?(before|after))(?![a-z0-9_-])/Ai', $selector, $token, 0, $this->offset)) {
+            if (preg_match('/(?|::(marker)|::?((?:before|after)(?:::marker)?))(?![a-z0-9_-])/Ai', $selector, $token, 0, $this->offset)) {
                 $this->offset += strlen($token[0]);
                 if ($depth !== 0 || $this->offset !== strlen($selector)) {
                     throw Selector::unsupported($selector, $this->strings);
                 }
                 $this->pseudoElement = strtolower($token[1]);
-                ++$specificity[3];
+                $specificity[3] += str_contains($this->pseudoElement, '::') ? 2 : 1;
                 break;
             }
             if ($selector[$this->offset] === '[') {
