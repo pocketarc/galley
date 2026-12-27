@@ -13,6 +13,7 @@ final readonly class ComputedFraction implements ComputedLength
         private array $terms,
         private ?LengthScale $scale = null,
         private bool $percentageStep = false,
+        private bool $percentageSum = false,
     ) {}
 
     public function keys(): iterable
@@ -41,8 +42,13 @@ final readonly class ComputedFraction implements ComputedLength
 
     public function pixels(?int $basis, int $denominator = 1): int
     {
-        // Galley rejects any fractional result from the outer stepped function. Only its operands may be fractional.
-        return LengthSum::checked(1, $this->evaluate($basis, $denominator));
+        // Parent expressions may keep fractional results until layout finishes, when whole-pixel values are required.
+        $value = $this->evaluate($basis, $denominator);
+        if ($value->denominator !== 1) {
+            throw new InvalidArgumentException(Length::PIXEL_ERROR);
+        }
+
+        return $value->sign * $value->numerator;
     }
 
     public function evaluate(?int $basis, int $denominator): LengthScale
@@ -69,7 +75,9 @@ final readonly class ComputedFraction implements ComputedLength
             'min', 'max', 'clamp' => LengthScale::choose($this->operator, $values),
             default => $this->stepped($values[0], $values[1], $basis === null),
         };
-        if ($result === null || $result->absolute()->compare(new LengthScale(Length::MAX_PIXELS)) > 0) {
+        // When measuring a label before its width is known, resolve the percentage after the box width is known so an oversized sum can fall within range.
+        $intrinsic = $basis === null && $this->percentageSum && $this->scale === null;
+        if ($result === null || (!$intrinsic && $result->absolute()->compare(new LengthScale(Length::MAX_PIXELS)) > 0)) {
             throw new InvalidArgumentException(Length::PIXEL_ERROR);
         }
 

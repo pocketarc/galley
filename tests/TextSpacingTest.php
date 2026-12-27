@@ -674,6 +674,13 @@ final class TextSpacingTest extends TestCase
         self::assertEquals([23, 3], [$line->wordSpacingPx, $line->letterSpacingPx]);
     }
 
+    public function testFractionalSpacingKeepsTheDeclaringFont(): void
+    {
+        $html = '<style>div {font-size:15px;word-spacing:calc(.5ch + 10%)}p {font-size:25px}</style>'
+            .'<div>A B<p>C D</p></div>';
+        self::assertEquals([6, 7], array_column($this->lines($html), 'wordSpacingPx'));
+    }
+
     public function testTheChildInheritsTheLengthAndScalesThePercentage(): void
     {
         $input = '<style>div {font-size:20px;word-spacing:calc(.5 * 1ch + 20% / 2)} p {font-size:10px}</style>'

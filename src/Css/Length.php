@@ -70,19 +70,19 @@ final class Length
         return $length;
     }
 
-    public static function product(LengthScale $scale, string $unit, bool $viewport, bool $fractional = false): ?self
+    public static function product(LengthScale $scale, string $unit, bool $viewport): ?self
     {
         $unit = self::unit($unit, true, $viewport, false);
         if ($unit === null) {
             return null;
         }
-        // Check each product before adding it to the sum because a fractional length can produce a whole number of pixels after multiplication.
-        $length = new self($scale->numerator, '', $unit, $scale->sign, $scale);
-        if (!$fractional && isset(self::PIXELS_PER_UNIT[$unit])) {
-            $length->resolve();
-        }
 
-        return $length;
+        return new self($scale->numerator, '', $unit, $scale->sign, $scale);
+    }
+
+    public function isAbsolute(): bool
+    {
+        return isset(self::PIXELS_PER_UNIT[$this->unit]);
     }
 
     private static function unit(string $unit, bool $percentage, bool $viewport, bool $unitless): ?string
@@ -219,7 +219,14 @@ final class Length
             throw new InvalidArgumentException(self::PIXEL_ERROR);
         }
 
-        return $this->scale?->multiply($basis, $divisor) ?? throw new InvalidArgumentException(self::PIXEL_ERROR);
+        if ($this->scale === null) {
+            // Retain the original decimal digits for lengths outside math functions until they resolve to whole pixels.
+            $pixels = $basis === 0 ? 0 : $this->scaled($basis, $divisor, self::MAX_PIXELS, self::PIXEL_ERROR);
+
+            return new LengthScale($pixels, 1, $pixels === 0 ? 1 : $this->sign);
+        }
+
+        return $this->scale->multiply($basis, $divisor) ?? throw new InvalidArgumentException(self::PIXEL_ERROR);
     }
 
     public function resolve(

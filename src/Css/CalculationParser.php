@@ -14,6 +14,7 @@ final class CalculationParser
     private int $offset = 0;
     private int $remaining = 32;
     private bool $space = false;
+    private bool $absolute = true;
 
     private function __construct(
         private readonly string $value,
@@ -26,7 +27,16 @@ final class CalculationParser
         $parser = new self($value, $viewport);
         $result = $parser->group(1);
 
-        return $parser->offset === strlen($value) && !$result instanceof Resolution ? $result : null;
+        if ($parser->offset !== strlen($value) || $result instanceof Resolution) {
+            return null;
+        }
+        // Parse the entire expression before validating an absolute calculation, including inactive rules.
+        if ($parser->absolute && $result instanceof LengthCalculation) {
+            $size = Length::INITIAL_FONT_SIZE;
+            $result->fontPixels($size, Font::Courier, Length::normalLineHeight($size), null);
+        }
+
+        return $result;
     }
 
     public static function media(string $value, Font $font): LengthCalculation|LengthScale|Resolution|null
@@ -35,7 +45,7 @@ final class CalculationParser
             return null;
         }
         $parser = new self($value, false, $font);
-        $result = $parser->group(1, true);
+        $result = $parser->group(1);
 
         return $parser->offset === strlen($value) ? $result : null;
     }
@@ -47,7 +57,7 @@ final class CalculationParser
         }
         if (strpbrk($value, '*/(%') === false) {
             $parser = new self($value, false, $font);
-            $length = $parser->product(1, true);
+            $length = $parser->product(1);
             if ($parser->offset !== strlen($value)) {
                 return null;
             }
@@ -79,7 +89,7 @@ final class CalculationParser
         return new LengthScale($value->numerator === 0 ? 0 : 1, 1, $value->sign);
     }
 
-    private function group(int $depth, bool $fractional = false): LengthCalculation|LengthScale|Resolution|null
+    private function group(int $depth): LengthCalculation|LengthScale|Resolution|null
     {
         if ($depth > self::MAX_DEPTH || !preg_match('/\G(min|max|clamp|calc|abs|sign|round|mod|rem)?\(/', $this->value, $match, 0, $this->offset)) {
             return null;
@@ -91,7 +101,7 @@ final class CalculationParser
         $operator = $match[1] ?? 'calc';
         if (in_array($operator, ['calc', 'abs', 'sign'], true)) {
             $this->skipSpaces();
-            $argument = $this->sum($depth, $fractional);
+            $argument = $this->sum($depth);
             if ($argument === null || ($this->value[$this->offset] ?? '') !== ')') {
                 return null;
             }
@@ -126,7 +136,7 @@ final class CalculationParser
                 $this->skipSpaces();
                 $arguments[] = 'none';
             } else {
-                $argument = $this->sum($depth, $fractional || $stepped);
+                $argument = $this->sum($depth);
                 if ($argument === null) {
                     return null;
                 }
@@ -179,14 +189,14 @@ final class CalculationParser
         return new LengthComparison($operator, $arguments);
     }
 
-    private function sum(int $depth, bool $fractional): LengthCalculation|LengthScale|Resolution|null
+    private function sum(int $depth): LengthCalculation|LengthScale|Resolution|null
     {
         $terms = [];
         $number = null;
         $resolution = false;
         $sign = 1;
         while (true) {
-            $product = $this->product($depth, $fractional);
+            $product = $this->product($depth);
             if ($product === null) {
                 return null;
             }
@@ -224,12 +234,11 @@ final class CalculationParser
         return $resolution ? new Resolution($number) : $number;
     }
 
-    private function product(int $depth, bool $fractional): LengthCalculation|LengthScale|Resolution|null
+    private function product(int $depth): LengthCalculation|LengthScale|Resolution|null
     {
         $scale = new LengthScale();
         $unit = $length = null;
         $operator = '*';
-        $first = true;
         while (true) {
             $divide = $operator === '/';
             if (preg_match('/\G([+-]?)(\d*+\.\d++|\d++)([a-z]++|%)?/', $this->value, $match, 0, $this->offset)) {
@@ -243,13 +252,10 @@ final class CalculationParser
                         return null;
                     }
                     $unit = $match[3];
-                    if (!$fractional && $first && !in_array($this->value[$this->offset] ?? '', ['*', '/'], true)) {
-                        return LengthSum::literal($match[0], $this->viewport);
-                    }
                 }
                 $scale = $scale->by($match[2], $match[1] === '-', $divide);
             } else {
-                $group = $this->group($depth + 1, $fractional);
+                $group = $this->group($depth + 1);
                 if ($group === null) {
                     return null;
                 }
@@ -277,7 +283,6 @@ final class CalculationParser
             if ($scale === null) {
                 return null;
             }
-            $first = false;
             $operator = $this->value[$this->offset] ?? '';
             if ($operator !== '*' && $operator !== '/') {
                 break;
@@ -287,8 +292,10 @@ final class CalculationParser
         }
 
         if ($unit !== null) {
-            $term = Length::product($scale, $unit, $this->viewport, $fractional);
+            $term = Length::product($scale, $unit, $this->viewport);
             if ($term !== null) {
+                $this->absolute = $this->absolute && $term->isAbsolute();
+
                 return LengthSum::single($term);
             }
 

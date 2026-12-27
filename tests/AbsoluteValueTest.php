@@ -69,11 +69,11 @@ final class AbsoluteValueTest extends TestCase
                 }
             } catch (InvalidArgumentException $error) {
                 self::assertSame(Length::PIXEL_ERROR, $error->getMessage(), $value);
-                self::assertMatchesRegularExpression('/^(abs|sign)\(-?1(cm|mm|Q|pt|ex)\)$/', $value);
+                self::assertMatchesRegularExpression('/^abs\(-?1(cm|mm|Q|pt|ex)\)$/', $value);
                 ++$fractional;
             }
         }
-        self::assertSame([20, 26, 18, 79], [$numbers, $lengths, $fractional, $unsupported]);
+        self::assertSame([20, 26, 10, 87], [$numbers, $lengths, $fractional, $unsupported]);
     }
 
     public function testInvalidAbsoluteValuesAndSigns(): void
