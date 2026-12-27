@@ -8,6 +8,8 @@ use InvalidArgumentException;
 
 final class Supports
 {
+    private const string FUNCTION_START = '/(*UTF)('.Tokenizer::ESCAPABLE_IDENTIFIER.')?\(\s*+/A';
+
     public static function open(string $source, int &$offset, array $strings): bool
     {
         $start = $offset;
@@ -67,23 +69,37 @@ final class Supports
         } while ($depth > 0);
     }
 
+    private static function operator(string $query, int &$offset, array $strings): ?string
+    {
+        if (!preg_match(Tokenizer::ESCAPABLE_IDENTIFIER_TOKEN, $query, $token, 0, $offset) || $token[0] === $token[1]) {
+            return null;
+        }
+        $offset += strlen($token[0]);
+
+        return strtolower(Tokenizer::keyword($token[1], $strings));
+    }
+
     private static function matches(string $query, array $strings): bool
     {
         $offset = 0;
         $parents = [];
         $left = $operator = null;
         while (true) {
-            if ($left === null && preg_match('/not\s+/Ai', $query, $token, 0, $offset)) {
-                $operator = 'not';
-                $offset += strlen($token[0]);
+            if ($left === null) {
+                $operator = self::operator($query, $offset, $strings);
+                if ($operator !== null && $operator !== 'not') {
+                    return false;
+                }
             }
-            if (!preg_match('/([a-z_-][a-z0-9_-]*)?\(\s*/Ai', $query, $token, 0, $offset)) {
+            if (!preg_match(self::FUNCTION_START, $query, $token, 0, $offset)) {
                 return false;
             }
-            $function = strtolower($token[1] ?? '');
-            $opening = $offset + strlen($function);
+            $name = $token[1] ?? '';
+            $opening = $offset + strlen($name);
             $offset += strlen($token[0]);
-            if ($function === '' && preg_match('/(?:not\s+|(?:[a-z_-][a-z0-9_-]*)?\()/Ai', $query, $token, 0, $offset)) {
+            $next = $offset;
+            if ($name === '' && (preg_match(self::FUNCTION_START, $query, $token, 0, $offset)
+                || self::operator($query, $next, $strings) === 'not')) {
                 $parents[] = [$left, $operator];
                 $left = $operator = null;
                 continue;
@@ -92,6 +108,7 @@ final class Supports
             if ($end === null) {
                 return false;
             }
+            $function = strtolower(Tokenizer::keyword($name, $strings));
             $value = self::feature($function, trim(substr($query, $offset, $end - $offset - 1)), $strings);
             $offset = $end;
             while (true) {
@@ -111,13 +128,12 @@ final class Supports
             if ($offset === strlen($query)) {
                 return $parents === [] && $value;
             }
-            if (!preg_match('/(and|or)\s+/Ai', $query, $token, 0, $offset)
-                || ($operator !== null && $operator !== strtolower($token[1]))) {
+            $join = self::operator($query, $offset, $strings);
+            if (!in_array($join, ['and', 'or'], true) || ($operator !== null && $operator !== $join)) {
                 return false;
             }
             $left = $value;
-            $operator = strtolower($token[1]);
-            $offset += strlen($token[0]);
+            $operator = $join;
         }
     }
 
