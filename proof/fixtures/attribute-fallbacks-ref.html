@@ -1,0 +1,13 @@
+<!doctype html>
+<style>
+  @page { size: 360px 144px; margin: 40px 20px }
+  @page First { @top-left { content: "Orders" } }
+  @page Second { @top-left { content: "Returns" } }
+  @page Third { @top-left { content: "Standard shipping" } }
+  .one { page: First; bookmark-label: "Orders" }
+  .two { page: Second; bookmark-label: "Returns" }
+  .three { page: Third; bookmark-label: "Standard shipping" }
+</style>
+<h2 class="one">A. Orders by region</h2>
+<h2 class="two">2. Returned items</h2>
+<h2 class="three">3. Standard shipping</h2>

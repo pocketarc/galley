@@ -170,6 +170,8 @@ Use CSS to control PDF bookmarks for headings and paragraphs without changing th
 
 Use `h2 { bookmark-label: attr(data-short, content()) }` to set a short bookmark label for a heading. For `<h2 data-short="Rates">Shipping rates by region</h2>`, Galley displays `Rates` in the bookmarks panel and prints `Shipping rates by region`. If `data-short` is missing, Galley uses the heading text as the bookmark label.
 
+Use `h2 { bookmark-label: attr(data-short, attr(title, content())) }` to try `data-short` first, then `title`, then the heading text. The next choice is used only when the current attribute is missing. The bookmark label is empty when `data-short` is empty.
+
 Use `h2::before { content: attr(data-number) ". " }` to print `<h2 data-number="3">Returns</h2>` as `3. Returns`. To reuse the number and title in a page header, store them with `h2 { string-set: section content(before) " " content() }`. Print them with `@page { @top-center { content: string(section) } }`. Use `content(after)` to get the text from `::after`. The default PDF bookmark label is `Returns`.
 
 To number `h2` headings, reset the counter with `body { counter-reset: chapter }`. Increment it with `h2 { counter-increment: chapter }`. Print the number before each heading with `h2::before { content: counter(chapter) ". " }`. Galley skips hidden headings and continues numbering across page breaks. For nested numbers such as `2.1`, use `counters(chapter, ".")`.
@@ -749,7 +751,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 298 visual comparisons include 115 unchanged pairs from Web Platform Tests (WPT).
+The 299 visual comparisons include 115 unchanged pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

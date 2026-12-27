@@ -37,7 +37,78 @@ final class BookmarkLabelTest extends TestCase
             $generated = '<style>div::after {content:'.$value.'}</style><div'.$tag[1].'>Value: </div>';
             $generated = str_replace(['does-exist', 'does-not-exist'], ['data-value', 'data-absent'], $generated);
             self::assertSame(Pdf::html('<div>Value: '.$label[1].'</div>')->output(), Pdf::html($generated)->output(), $id);
+            $nested = str_replace('content:attr(', 'content:attr(data-other, attr(', $generated);
+            $nested = str_replace(')}</style>', '))}</style>', $nested);
+            self::assertSame(Pdf::html($generated)->output(), Pdf::html($nested)->output(), $id);
         }
+    }
+
+    #[TestWith(['attr(data-short, attr(title, content()))', 'Returns'])]
+    #[TestWith(['attr(data-empty, attr(title, content()))', ''])]
+    #[TestWith(['attr(data-zero, attr(title, content()))', '0'])]
+    #[TestWith(['attr(data-a, attr(data-b, content(text)))', 'Orders'])]
+    #[TestWith(['attr(data-a, attr(data-b, "X" "Y") "-" attr(title))', 'XY-Returns'])]
+    #[TestWith(['attr(data-a, attr(title, "A")"/"attr(data-b, "B"))"!"', 'Returns/B!'])]
+    #[TestWith(['"[" attr(data-a, ATTR( |TITLE RAW-STRING , "A" )) "]"', '[Returns]'])]
+    #[TestWith(['attr(data-a, attr(data-a, "Same"))', 'Same'])]
+    #[TestWith(['attr(title, attr(data-a raw-string))', 'Returns'])]
+    #[TestWith(['attr(data-empty, attr(data-a raw-string)) "X"', 'X'])]
+    #[TestWith(['"X" attr(data-a, attr(data-b raw-string))', 'Orders'])]
+    #[TestWith(['attr(data-a, "(" attr(data-b, ",)") ")")', '(,))'])]
+    public function testNestedFallbacksChooseTheFirstPresentAttribute(string $expression, string $expected): void
+    {
+        $html = '<style>h2 {bookmark-label:'.$expression.'}</style>'
+            .'<h2 title="Returns" data-empty="" data-zero="0">Orders</h2>';
+        self::assertSame([$expected], self::labels(Pdf::html($html)));
+    }
+
+    public function testHeadersAndBookmarksShareTheSelectedFallback(): void
+    {
+        $path = __DIR__.'/../proof/fixtures/attribute-fallbacks-';
+        $html = file_get_contents($path.'print.html');
+        $reference = file_get_contents($path.'ref.html');
+        self::assertIsString($html);
+        self::assertIsString($reference);
+        $pdf = Pdf::html($html);
+        self::assertCount(3, $pdf->papers);
+        self::assertSame(['Orders', 'Returns', 'Standard shipping'], self::labels($pdf));
+        self::assertSame(Pdf::html($reference)->output(), $pdf->output());
+    }
+
+    public function testFallbacksKeepTheCounterValueFromTheHeading(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              body { counter-reset: Part 2 }
+              h2 {
+                counter-increment: Part;
+                bookmark-label: attr(data-short, attr(title, counter(Part, upper-roman) " " content() "/" counter(page)));
+                string-set: Section attr(data-short, counters(Part, ".") " " content()), Code attr(data-key, "A");
+              }
+              h2::before { counter-increment: Part; content: counter(Part) ". " }
+              @page { @top-left { content: string(Section) " " string(Code) } }
+            </style>
+            <h2>Orders</h2>
+            HTML;
+        $pdf = Pdf::html($html);
+        self::assertSame(['III Orders/1'], self::labels($pdf));
+        self::assertStringContainsString('<'.bin2hex('3 Orders A').'> Tj', $pdf->output());
+    }
+
+    public function testDeeplyNestedFallbacksUseTheInnermostValue(): void
+    {
+        $expression = str_repeat('attr(data-a, ', 5000).'"A"'.str_repeat(')', 5000);
+        $html = '<style>h2 {bookmark-label:'.$expression.' "!"}</style><h2>Orders</h2><h2 data-a="B">Returns</h2>';
+        self::assertSame(['A!', 'B!'], self::labels(Pdf::html($html)));
+    }
+
+    public function testUnusedAttributesSkipTextValidation(): void
+    {
+        $css = '<style>h2 {bookmark-label:attr(data-short, attr(title))}</style>';
+        $heading = '<h2 title="Café" data-short="Orders">Other</h2>';
+        self::assertSame(['Orders'], self::labels(Pdf::html($css.$heading)));
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html($css.'<h2 title="Café">Orders</h2>');
     }
 
     #[TestWith(['attr(title)', ''])]

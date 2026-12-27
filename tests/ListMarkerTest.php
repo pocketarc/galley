@@ -111,6 +111,15 @@ final class ListMarkerTest extends PaginationTestCase
         self::assertTrue($c->markers[0]->spaceAfter);
     }
 
+    public function testMarkersUseTheListNumberWhenTheCodeIsMissing(): void
+    {
+        $css = 'li::marker {content:attr(data-code, attr(title, counter(list-item) ")")) " "}';
+        [$a, $b, $c] = $this->linesFor($css, '<ol><li data-code="A">X<li title="B">Y<li>Z</ol>');
+        self::assertSame('A', $a->markers[0]->text);
+        self::assertSame('B', $b->markers[0]->text);
+        self::assertSame('3)', $c->markers[0]->text);
+    }
+
     public function testMissingTypedAttributeRestoresTheNormalMarker(): void
     {
         $css = 'li::marker {content:"Old";content:attr(title raw-string)}';
