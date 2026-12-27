@@ -84,7 +84,7 @@ final readonly class GeneratedText
         $offset = 0;
         $assignments = [];
         do {
-            if (!preg_match('/([a-z0-9_-]++)\s*/Ai', $value, $token, 0, $offset)
+            if (!preg_match(Tokenizer::IDENTIFIER_TOKEN, $value, $token, 0, $offset)
                 || !Declarations::isCustomIdentifier($token[1]) || strtolower($token[1]) === 'none') {
                 return null;
             }

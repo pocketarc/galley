@@ -521,6 +521,8 @@ To print a white heading on a navy band between the two top corners, use `@page 
 
 To repeat the current section title at the top of each page, use `h2 { string-set: section content() }` and `@page { @top-center { content: string(section) } }`. Galley prints the text of the first `h2` on each page. If a page has no new `h2`, Galley repeats the most recent title from an earlier page. Use `string(section, first-except)` to hide the title on pages where a new section begins.
 
+Use `h2 { string-set: 章 content() }` and `@page { @top-center { content: string(章) } }` to repeat the section heading. For `<h2>Orders</h2>`, the header is `Orders`. The string identifier `章` does not appear in the PDF.
+
 Start the section with `<section title="Orders">`. Use `section { string-set: chapter attr(title) }` to set the running title. Add `@page { @top-center { content: string(chapter) } }` to print the title on each page until the next section. A section can span several pages and contain other blocks. Galley creates no heading or bookmark for the `title` attribute.
 
 Use `<data value="A17">Apples</data>` to print `Apples` in the body. Add `data { string-set: item attr(value) }` to store `A17` in the named string `item`. Use `@page { @top-center { content: string(item, first) " - " string(item, last) } }` to print the first and last item codes in each page header.

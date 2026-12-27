@@ -6,6 +6,8 @@ namespace PocketArc\Galley\Css;
 
 final class ListStyle
 {
+    private const string COMPONENT = '/(*UTF)(symbols\([^()]*+\)|\x1f\d+\x1f|'.Tokenizer::IDENTIFIER.')\s*/Air';
+
     private const array INITIAL = [
         'list-style-type' => ListSymbol::Disc,
         'list-style-position' => 'outside',
@@ -38,7 +40,7 @@ final class ListStyle
         $offset = $none = 0;
         $properties = [];
         while ($offset < strlen($value)) {
-            if (!preg_match('/(symbols\([^()]*+\)|\x1f\d+\x1f|[a-z0-9_-]++)\s*/Ai', $value, $token, 0, $offset)) {
+            if (!preg_match(self::COMPONENT, $value, $token, 0, $offset)) {
                 return [];
             }
             $offset += strlen($token[0]);

@@ -36,6 +36,10 @@ final class Declarations
     private const array BACKGROUND_PROPERTIES = ['background', 'background-color', 'background-clip'];
     private const array VISUAL_BOXES = ['border-box', 'padding-box', 'content-box'];
 
+    private const string REVERSED_COUNTER = '/(*UTF)reversed\(\s*('.Tokenizer::IDENTIFIER.')\s*\)\s*/Air';
+    private const string DESCRIPTOR_PART = '/(*UTF)\A(?:\x1f\d++\x1f|[+-]?\d++(?=\s|[+\x1f]|-\d)|'
+        .Tokenizer::IDENTIFIER.'(?=\s|\+))/';
+
     private const array PAPER_SIZES = [
         'letter' => ['8.5in', '11in'],
         'legal' => ['8.5in', '14in'],
@@ -319,9 +323,9 @@ final class Declarations
         $hasPage = false;
         $offset = strtolower($value) === 'none' ? strlen($value) : 0;
         while ($offset < strlen($value)) {
-            if ($allowReversed && preg_match('/reversed\(\s*([a-z0-9_-]++)\s*\)\s*/Ai', $value, $token, 0, $offset)) {
+            if ($allowReversed && preg_match(self::REVERSED_COUNTER, $value, $token, 0, $offset)) {
                 $amount = null;
-            } elseif (preg_match('/([a-z0-9_-]++)\s*/Ai', $value, $token, 0, $offset)) {
+            } elseif (preg_match(Tokenizer::IDENTIFIER_TOKEN, $value, $token, 0, $offset)) {
                 $amount = $increment ? 1 : 0;
             } else {
                 throw new InvalidArgumentException($error);
@@ -336,7 +340,7 @@ final class Declarations
                 throw new InvalidArgumentException('Use the page and pages counters only in page margins, running titles or bookmarks.');
             }
             // A reversed counter can follow a counter with no explicit amount. Apply `reversed()` to the next name.
-            if (preg_match('/([+-]?\d++)(?![a-z0-9_-])\s*/Ai', $value, $token, 0, $offset)) {
+            if (preg_match('/([+-]?\d++)(?![a-z0-9_\x80-\xff-])\s*/Ai', $value, $token, 0, $offset)) {
                 $offset += strlen($token[0]);
                 $number = $token[1];
                 if ($number < -2147483648 || $number > 2147483647) {
@@ -537,7 +541,7 @@ final class Declarations
             if ($end === null) {
                 return null;
             }
-        } elseif (preg_match('/\A(?:\x1f\d++\x1f|[+-]?\d++(?=\s|[+\x1f]|-\d)|[a-z_-][a-z0-9_-]*+(?=\s|\+))/i', $value, $match)) {
+        } elseif (preg_match(self::DESCRIPTOR_PART, $value, $match)) {
             $end = strlen($match[0]);
         } else {
             return null;
@@ -861,7 +865,7 @@ final class Declarations
 
     public static function isCustomIdentifier(string $value): bool
     {
-        return preg_match('/\A(?:--|-?[a-zA-Z_])[a-zA-Z0-9_-]*\z/', $value) === 1
+        return preg_match('/\A'.Tokenizer::IDENTIFIER.'\z/u', $value) === 1
             && !in_array(strtolower($value), ['initial', 'inherit', 'unset', 'revert', 'revert-layer', 'default'], true);
     }
 

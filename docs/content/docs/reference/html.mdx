@@ -2608,7 +2608,7 @@ Directly inside `@page`, Galley accepts all the `display` values in the table ab
 
 The `page` property applies to `html`, `body` and [content blocks](/reference/html/#content-blocks). It takes one name or the keyword `auto` (the default). With `auto`, the element uses the nearest ancestor's explicit page name. If no ancestor supplies a name, the page is unnamed.
 
-Names are case-sensitive, unescaped ASCII identifiers. A name starts with a letter or underscore, optionally preceded by a hyphen, or with two hyphens. The remaining characters can be letters, digits, underscores or hyphens. Examples include `Report_2-A`, `-notes`, `--part` and `none`. The keyword `auto` is case-insensitive.
+Page names are case-sensitive, unescaped [CSS identifiers](#css-rules). Examples include `Report_2-A`, `-notes`, `--part`, `none` and `章`. The rule `@page Été { margin: 24px }` applies to `page: Été`. A block with `page: été` starts a different named page. The keyword `auto` ignores ASCII case.
 
 Galley starts a new sheet when successive rows use different names, including a change to or from an unnamed page. This forces a break even if the names have no matching `@page` rules or the sheets have identical dimensions. Adjacent blocks with the same name can share a sheet.
 
@@ -3048,7 +3048,7 @@ If both headings fit on the first sheet, the header reads `Rates` and the footer
 
 On a sheet with no assignment, all four forms use the most recent value from earlier sheets. Before the first assignment the value is empty. A block sets a string on the sheet where its first row appears. You can also [set a title without printing a heading](#titles-that-appear-only-in-the-margin). [Document metadata](#document-metadata-in-page-margins) can set a string before the first line.
 
-Names are case-sensitive unescaped ASCII identifiers. The keyword `none` and CSS-wide keywords are reserved, as is `default`. A name can match a [page counter](#page-counters) without changing it. To set multiple strings on one element, separate the assignments with commas.
+Named strings use case-sensitive, unescaped [CSS identifiers](#css-rules). For example, `h2 { string-set: 章 content() }` saves the heading text for `string(章)`. The name can contain characters outside the [printable range](#text). The saved text still has to fit the font. The keyword `none` and CSS-wide keywords are reserved, as is `default`. A name can match a [page counter](#page-counters) without changing it. To set multiple strings on one element, separate the assignments with commas.
 
 ```css
 h2 { string-set: Section content(), Code "Part " attr(data-code) }
@@ -3511,7 +3511,7 @@ The left headers read `Front`, `Back`, `Front` and `Back` on sheets 1 through 4.
 
 The integer in `system: fixed`, both ends of a `range`, the width in `pad` and each weight in `additive-symbols` accept [integer calculations](#integer-calculations). A calculated padding width or weight below zero becomes zero. Galley checks the order of the range bounds and weights after rounding. For example, `additive-symbols: calc(2.4) A, calc(1.5) B` is invalid because both weights round to 2.
 
-Use a quoted string or an identifier for each symbol. The following style prints `001` for 1 and `(2)` for −2.
+Use a quoted string or an identifier for each symbol. Unlike the counter style name, each symbol must fit the [printable range](#text). For example, `@counter-style 章 { system: cyclic; symbols: é }` prints `é` for each positive value. The following style prints `001` for 1 and `(2)` for −2.
 
 ```css
 @counter-style Folio {
@@ -3636,7 +3636,7 @@ Use a separate counter for a sequence such as appendix letters. Each custom coun
 
 If one ordinary sheet precedes a two-sheet appendix, the headers read `Sheet 01`, `Sheet 02` and `Sheet 03`. The two appendix footers read `A / 2` and `B / 3`. Omitting `sheet` from the appendix rule would leave both appendix headers at `Sheet 01`. Only `page` has an automatic increment.
 
-Names can contain ASCII letters, digits, underscores and hyphens. Start with a letter, an underscore, two hyphens or one hyphen followed by a letter or underscore. Galley reserves `none`, `default`, `inherit`, `initial`, `unset`, `revert` and `revert-layer` in any case. The names `Page` and `PAGES` refer to custom counters. In `@page` rules, Galley rejects escaped names, [`reversed()`](#reversed-counters) and `calc()` in these declarations.
+Counter names are case-sensitive, unescaped [CSS identifiers](#css-rules). For example, `counter-increment: 番号` advances the value that `counter(番号)` prints. Galley reserves `none`, `default`, `inherit`, `initial`, `unset`, `revert` and `revert-layer` in any case. The names `Page` and `PAGES` refer to custom counters. In `@page` rules, Galley rejects escaped names and [`reversed()`](#reversed-counters).
 
 When you omit an amount, `counter-reset` and `counter-set` use zero and `counter-increment` adds one. To subtract two from `part`, write `counter-increment: part -2`. Without the space, `part-2` is a counter name.
 
@@ -4356,7 +4356,7 @@ Galley prints in the light scheme. [`light-dark()`](https://www.w3.org/TR/css-co
 
 The paragraph prints in navy on pale blue. In `light-dark(currentColor, white)`, `currentColor` follows the same rules as it does outside the function. For `color` it uses the parent's text color. For a border it uses the element's own text color.
 
-Elements accept [`color-scheme`](https://www.w3.org/TR/css-color-adjust-1/#color-scheme-prop) with `normal` or a space-separated list of scheme names. Names can repeat. The list can start or end with one `only`. The values `initial`, `inherit`, `unset`, `revert` and `revert-layer` each stand alone.
+Elements accept [`color-scheme`](https://www.w3.org/TR/css-color-adjust-1/#color-scheme-prop) with `normal` or a space-separated list of scheme names. Custom scheme names follow the [CSS identifier rules](#css-rules). Names can repeat. The list can start or end with one `only`. The values `initial`, `inherit`, `unset`, `revert` and `revert-layer` each stand alone.
 
 Galley selects `light` whenever the list includes it. For `normal` or a list with no supported scheme, such as `only dark`, it falls back to light. A declaration leaves the [`prefers-color-scheme` media query](#print-capabilities) unchanged.
 

@@ -6,12 +6,8 @@ namespace PocketArc\Galley\Css;
 
 final readonly class CounterReference
 {
-    private const string ARGUMENTS = <<<'REGEX'
-        ~\s*([a-z0-9_-]++)\s*
-          (?:,\s*\x1f(\d+)\x1f\s*)?
-          (?:,\s*(symbols\([^()]*+\)|[a-z0-9_-]++)\s*)?
-        \)\s*~Aix
-        REGEX;
+    private const string ARGUMENTS = '~(*UTF)\s*('.Tokenizer::IDENTIFIER.')\s*'
+        .'(?:,\s*\x1f(\d+)\x1f\s*)?(?:,\s*(symbols\([^()]*+\)|'.Tokenizer::IDENTIFIER.')\s*)?\)\s*~Air';
 
     private function __construct(
         public string $name,

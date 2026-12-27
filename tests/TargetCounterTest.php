@@ -43,6 +43,18 @@ final class TargetCounterTest extends PaginationTestCase
             Pdf::html($css.$input.$link.'</a>'.$body)->output());
     }
 
+    public function testCounterNamesWorkInListsAndCrossReferences(): void
+    {
+        $html = '<style>@counter-style Étape {system:extends upper-alpha}'
+            .'@counter-style 番号 {system:extends Étape; suffix:") "}'
+            .'body{counter-reset:章 2}ol{counter-reset:章;list-style:inside 番号}li{counter-increment:章}'
+            .'a::after{content:target-counters(attr(href), 章, ".", 番号)}</style>'
+            .'<a href="#tax"></a><ol><li>Cost</li><li id=tax>Tax</li></ol>';
+        $ascii = strtr($html, ['章' => 'part', '番号' => 'code', 'Étape' => 'step']);
+        self::assertSame(Pdf::html($ascii)->output(), Pdf::html($html)->output());
+        self::assertStringContainsString(bin2hex('B.B'), Pdf::html($html)->output());
+    }
+
     public function testReferencesIncludeReversedAndExplicitListNumbers(): void
     {
         $html = '<ol reversed><li id=a>First</li><li hidden>Notes</li><li id=b>Second</li><li id=c>Third</li></ol>'

@@ -145,6 +145,8 @@ final class LightDarkTest extends TestCase
     #[TestWith(['dark'])]
     #[TestWith(['ONLY dark'])]
     #[TestWith(['custom dark only'])]
+    #[TestWith(['only 暗'])]
+    #[TestWith(['lumière light dark'])]
     #[TestWith(['DARK/**/Light'])]
     public function testSchemeFallback(string $scheme): void
     {
