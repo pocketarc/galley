@@ -53,14 +53,14 @@ final class CalculationParser
 
     public static function mediaLength(string $value, Font $font): ?LengthScale
     {
-        if (in_array($value, ['0', '+0', '-0'], true)) {
-            return new LengthScale(0);
-        }
         if (strpbrk($value, '*/(%') === false) {
             $parser = new self($value, false, $font);
             $length = $parser->product(1);
             if ($parser->offset !== strlen($value)) {
                 return null;
+            }
+            if ($length instanceof LengthScale && $length->numerator === 0) {
+                return $length;
             }
         } else {
             $length = self::media($value, $font);
@@ -247,7 +247,7 @@ final class CalculationParser
         $operator = '*';
         while (true) {
             $divide = $operator === '/';
-            if (preg_match('/\G([+-]?)(\d*+\.\d++|\d++)([a-z]++|%)?/', $this->value, $match, 0, $this->offset)) {
+            if (preg_match('/\G([+-]?)('.LengthScale::NUMBER.')([a-z]++|%)?/', $this->value, $match, 0, $this->offset)) {
                 if (--$this->remaining < 0) {
                     return null;
                 }

@@ -324,6 +324,8 @@ In layout calculations, `sign()` returns -1, 0, or 1 for a number, a combination
 
 With Courier set to 20px, `width: round(down, 100%, 1ch)` fits as many whole characters as the column can hold. Each character is 12 pixels wide. A 130-pixel column leaves the paragraph 120 pixels wide. `mod(-18px, 5px)` gives 2 pixels, and `rem(-18px, 5px)` gives -3 pixels.
 
+Scientific notation is valid in CSS lengths and calculations. For example, `9.6e1px` and `2.54E+0cm` both equal 96 pixels. In a 192-pixel column, the text width is 92 pixels with `width: calc(5e1% - 4px)`.
+
 Galley keeps fractions until the calculation finishes. In a 191-pixel column, `width: calc(50% + .5px)` adds half a pixel to 95.5 pixels and produces a width of 96 pixels. The final width must be a whole number of pixels.
 
 Use `width: round(50%, 1px)` to round half the column width to the nearest pixel. In a 191-pixel column, the paragraph width is 96 pixels, enough for eight characters in 20-pixel Courier. In a 189-pixel column, the paragraph width is 95 pixels, and the eighth character wraps.
@@ -739,7 +741,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of the 294 visual comparisons, 115 are unchanged Web Platform Tests (WPT) pairs.
+Of the 295 visual comparisons, 115 are unchanged pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

@@ -87,6 +87,7 @@ final class MediaFeatureTest extends TestCase
     #[TestWith(['(color-gamut) and (COLOR-GAMUT: sRGB)', true])]
     #[TestWith(['(color-gamut: p3) or (color-gamut: rec2020)', false])]
     #[TestWith(['(color) and (color:8) and (min-color:08) and (max-color:+8)', true])]
+    #[TestWith(['(color:calc(.8e1)) and (grid:calc(4e-1))', true])]
     #[TestWith(['(color-index) or (monochrome) or (max-color: 7)', false])]
     #[TestWith(['(0 = monochrome) and (color-index: -0) and (min-monochrome: -1)', true])]
     #[TestWith(['(min-color:9) or (monochrome > 0) or (color-index < 0)', false])]
@@ -172,6 +173,7 @@ final class MediaFeatureTest extends TestCase
         self::assertSame(1, Pdf::html($html, $paper, Font::TimesRoman)->paper->marginPx);
     }
 
+    #[TestWith(['1e0x - 9.6E1dpi'])]
     #[TestWith(['1x - 96dpi'])]
     #[TestWith(['50dpcm - 127dpi'])]
     #[TestWith(['2.54dppx - 96dpcm'])]

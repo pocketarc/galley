@@ -132,6 +132,11 @@ final class MediaRangeTest extends TestCase
         self::assertSame(1, Pdf::html($input, $paper, Font::TimesRoman)->paper->marginPx);
     }
 
+    #[TestWith(['(width:4.8e2px) and (height:3E+0in)', true])]
+    #[TestWith(['(0e999 < width < 4.800000000000000001e2px)', true])]
+    #[TestWith(['(width <= 4.799999999999999999e2px)', false])]
+    #[TestWith(['(height = calc(1.8e1em))', true])]
+    #[TestWith(['(height = calc(3e0in - 1e-12px))', false])]
     #[TestWith(['(height > .01in)', true])]
     #[TestWith(['(height: .01in)', false])]
     #[TestWith(['(479.9999999999999999px < width < 480.0000000000000001px)', true])]
@@ -151,6 +156,9 @@ final class MediaRangeTest extends TestCase
         $this->assertMatchesPaper($query, new Paper(480, 288, 48), $matches);
     }
 
+    #[TestWith(['1e-999999px'])]
+    #[TestWith(['1e+px'])]
+    #[TestWith(['1e2'])]
     #[TestWith(['calc(1px + 0%)'])]
     #[TestWith(['min(1em, 1vw)'])]
     #[TestWith(['calc(1px + 1)'])]

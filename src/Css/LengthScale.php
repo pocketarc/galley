@@ -8,17 +8,58 @@ use LogicException;
 
 final readonly class LengthScale
 {
+    // The exponent marker must be followed by a digit, with an optional sign before it. The e in em and ex starts a unit.
+    public const string NUMBER = '(?:\d++(?:\.\d++)?|\.\d++)(?:[eE][+-]?\d++)?';
+
     public function __construct(
         public int $numerator = 1,
         public int $denominator = 1,
         public int $sign = 1,
     ) {}
 
+    public static function decimal(string $number): ?array
+    {
+        // Values on opposite sides of a pixel boundary must remain distinct.
+        $end = strcspn($number, 'eE');
+        [$whole, $fraction] = array_pad(explode('.', substr($number, 0, $end), 2), 2, '');
+        if (!isset($number[$end])) {
+            return [$whole, rtrim($fraction, '0')];
+        }
+        $digits = ltrim($whole.$fraction, '0');
+        if ($digits === '') {
+            return ['0', ''];
+        }
+
+        $exponent = substr($number, $end + 1);
+        $magnitude = ltrim($exponent, '+-0');
+        $shift = $magnitude === '' ? 0 : filter_var($magnitude, FILTER_VALIDATE_INT);
+        // Leading or trailing zeros reduce the effective shift before padding.
+        $limit = strlen(sprintf('%d', PHP_INT_MAX));
+        if (!is_int($shift) || $shift > $end + $limit) {
+            return null;
+        }
+        $point = strlen($digits) - strlen($fraction) + (str_starts_with($exponent, '-') ? -$shift : $shift);
+        // A nonzero value smaller than the reciprocal of the largest integer has no whole-pixel representation.
+        if ($point > $limit || $point < 1 - $limit) {
+            return null;
+        }
+
+        $digits = rtrim($digits, '0');
+        if ($point <= 0) {
+            return ['0', str_repeat('0', -$point).$digits];
+        }
+
+        return [str_pad(substr($digits, 0, $point), $point, '0'), substr($digits, $point)];
+    }
+
     public function by(string $number, bool $negative, bool $divide): ?self
     {
-        $pieces = explode('.', $number, 2);
-        $fraction = rtrim($pieces[1] ?? '', '0');
-        $digits = ltrim($pieces[0].$fraction, '0');
+        $pieces = self::decimal($number);
+        if ($pieces === null) {
+            return null;
+        }
+        [$whole, $fraction] = $pieces;
+        $digits = ltrim($whole.$fraction, '0');
         $value = $digits === '' ? 0 : filter_var($digits, FILTER_VALIDATE_INT);
         if (!is_int($value) || ($divide && $value === 0) || strlen($fraction) >= strlen(sprintf('%d', PHP_INT_MAX))) {
             return null;
