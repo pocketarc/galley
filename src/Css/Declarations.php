@@ -187,8 +187,12 @@ final class Declarations
             } elseif (self::isFont($name)) {
                 $properties = self::fontDeclarations($name, $value, $strings);
             } elseif (!$page && $name === 'page') {
-                $pageName = self::customIdentifier($value, $strings);
-                $properties = $pageName === null ? [] : [$name => strtolower($pageName) === 'auto' ? null : $pageName];
+                if (in_array(strtolower(Tokenizer::keyword($value, $strings)), ['auto', 'initial', 'unset'], true)) {
+                    $properties = [$name => null];
+                } else {
+                    $pageName = self::customIdentifier($value, $strings);
+                    $properties = $pageName === null ? [] : [$name => $pageName];
+                }
             } elseif (!$page && $name === 'string-set') {
                 $assignments = GeneratedText::assignments($value, $strings, $styles);
                 $properties = $assignments === null ? [] : [$name => $assignments];
@@ -261,6 +265,8 @@ final class Declarations
                 'list-style', 'list-style-position', 'list-style-type', 'list-style-image',
                 'counter-reset', 'counter-increment', 'counter-set',
                 'string-set', 'bookmark-label', 'bookmark-level', 'bookmark-state',
+                'page', 'break-before', 'break-after', 'break-inside',
+                'page-break-before', 'page-break-after', 'page-break-inside',
                 'text-indent', 'letter-spacing', 'word-spacing', 'text-transform', 'text-underline-offset',
                 'white-space', 'white-space-collapse', 'text-wrap', 'text-wrap-mode', 'tab-size',
                 'overflow-wrap', 'word-wrap', 'word-break', 'line-break', 'hyphens', 'hyphenate-character',
@@ -1088,13 +1094,14 @@ final class Declarations
 
         $name = self::physicalDimension($name);
         if (str_starts_with($name, 'page-break-')) {
-            if (!in_array($value, ['auto', 'avoid', 'always'], true)) {
+            if (!in_array($value, ['auto', 'avoid', 'always', 'initial', 'unset'], true)) {
                 return [];
             }
             $name = substr($name, 5);
         }
         if (in_array($name, ['break-before', 'break-after', 'break-inside'], true)) {
             $break = match ($value) {
+                'initial', 'unset' => PageBreak::Auto,
                 'always', 'all' => PageBreak::Forced,
                 'avoid-page' => PageBreak::Avoid,
                 default => PageBreak::tryFrom($value),

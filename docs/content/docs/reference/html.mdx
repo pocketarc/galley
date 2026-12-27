@@ -248,6 +248,8 @@ sources:
   - tests/OverflowWrapTest.php
   - tests/PageBackgroundTest.php
   - tests/PageBorderTest.php
+  - tests/PaginationVariablesTest.php
+  - tests/NamedPageProofTest.php
   - tests/PageBreakAliasTest.php
   - tests/PageVariablesTest.php
   - tests/PageFontTest.php
@@ -2544,6 +2546,8 @@ Use `var()` in [`font`](#font-shorthand), `color`, `background`, `border`, `outl
 
 Use `var()` in [generated text](#variables-in-generated-text) on `::before`, `::after`, `::marker` and in [margin boxes](#margin-boxes). You can supply the whole `content` value or one part of it.
 
+Use `var()` to select a [named page](#named-pages) with `page` or to control [block breaks](#block-breaks) with the `break-*` properties and their `page-break-*` aliases.
+
 Use `var()` in [`string-set`, `bookmark-label`, `bookmark-level` and `bookmark-state`](#variables-in-bookmarks-and-running-titles).
 
 Use `var()` in [`list-style` and its longhands](#list-marker-position) and in `counter-reset`, `counter-increment` and `counter-set` for [elements](#element-counters) and [pages](#counter-declarations).
@@ -2825,6 +2829,24 @@ Directly inside `@page`, Galley accepts all the `display` values in the table ab
 ## Named pages
 
 The `page` property applies to `html`, `body` and [content blocks](/reference/html/#content-blocks). It takes one name or the keyword `auto` (the default). With `auto`, the element uses the nearest ancestor's explicit page name. If no ancestor supplies a name, the page is unnamed.
+
+A [custom property](#custom-properties) can select a page by name. The selector in `@page` still needs a literal name. For `page`, both `initial` and `unset` mean `auto`. A missing variable without a fallback also selects `auto`, so a child can still use its ancestor's page name.
+
+```html
+<style>
+  :root { --sheet: Notes; --new: page }
+  @page Notes { size: letter landscape }
+  section { page: var(--sheet) }
+  h2 { break-before: var(--new) }
+</style>
+<p>Orders</p>
+<section>
+  <h2>Notes</h2>
+  <h2>Terms</h2>
+</section>
+```
+
+The paragraph occupies the first sheet. The change to `Notes` and the [forced break](#block-breaks) before the first heading start one landscape sheet. The second heading starts another landscape sheet.
 
 Page names are case-sensitive [CSS identifiers](#css-rules). Examples include `Report_2-A`, `-notes`, `--part`, `none` and `章`. The rule `@page Été { margin: 24px }` applies to `page: Été`. A block with `page: été` starts a different named page. The keyword `auto` ignores ASCII case.
 
@@ -4321,6 +4343,8 @@ All three break properties default to `auto`. Each legacy alias and its modern n
 
 On `break-before` and `break-after`, `page`, `always` and `all` each force a page break. On `page-break-before` and `page-break-after`, only `always` forces a break. Neither `break-inside` nor `page-break-inside` can force a break. Galley rejects `left` and `right` as break values and supports no column or region breaks.
 
+All six properties accept `var()`. The value must work with the property that uses it. For example, `--new: page` works in `break-before: var(--new)`. The legacy `page-break-before` requires `always` for a forced break. With either spelling, `initial`, `unset` and a missing variable without a fallback restore `auto`.
+
 The values `avoid` and `avoid-page` have the same effect.
 
 - `break-after: avoid` on one block or `break-before: avoid` on the next asks Galley to keep the last line of the first block with the first line of the second.
@@ -5025,7 +5049,7 @@ Galley skips rules inside a [feature query](#feature-queries) that fails. It che
 
 Galley rejects transparent text. Partially transparent [colors](/reference/html/#color) such as `#639E`, `#663399FE` and `rgb(0 0 0 / 50%)` work on [backgrounds](#partially-transparent-backgrounds), [borders](#block-borders), [outlines](#page-outlines) and [text decorations](#partially-transparent-lines). Galley accepts calculations in [RGB channels](#rgb-functions), [hue and opacity](#calculated-hue-and-opacity), [HSL](#hsl-functions), [HWB](#hwb-colors), [color coordinates](#calculated-color-coordinates) and [color mix percentages](#mixing-colors). It rejects color spaces outside the [supported set](#color). The same limits apply in `@page` and its margin boxes.
 
-Galley rejects the page names `initial`, `inherit`, `unset`, `revert`, `revert-layer` and `default` regardless of case. Quoted names, names starting with a digit and lists such as `page: Report, Notes` are invalid. The `page` property is invalid inside an `@page` rule.
+Page selectors reject the names `initial`, `inherit`, `unset`, `revert`, `revert-layer` and `default` regardless of case. In a `page` declaration, `initial` and `unset` select `auto`. Galley rejects the other four keywords. Quoted names, names starting with a digit and lists such as `page: Report, Notes` are invalid. The `page` property is invalid inside an `@page` rule.
 
 Whitespace separates `@page` from a page name. The name and any pseudo-classes must stay together, as in `@page Report:first:right`. Galley rejects `@pageReport`, `@page Report :first`, `@page Report:right :first`, unsupported pseudo-classes such as `:blank` and empty entries in a selector list.
 

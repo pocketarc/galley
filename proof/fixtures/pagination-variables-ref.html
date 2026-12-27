@@ -1,0 +1,11 @@
+<!doctype html>
+<style>
+  @page { size: 160px 84px; margin: 12px }
+  @page Wide { size: 200px 84px; margin-left: 24px }
+  div { break-before: page }
+  section { page: Wide }
+  section p + p { break-before: page }
+</style>
+<p>Items<br>Apples</p>
+<div><p>Subtotal</p><p>Total</p></div>
+<section><p>Notes</p><p>Terms</p></section>

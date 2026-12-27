@@ -299,6 +299,8 @@ sources:
   - proof/fixtures/extended-counter-styles-print.html
   - proof/fixtures/extended-counter-styles-ref.html
   - proof/fixtures/page-count-print.html
+  - proof/fixtures/pagination-variables-print.html
+  - proof/fixtures/pagination-variables-ref.html
   - proof/fixtures/page-variables-print.html
   - proof/fixtures/page-variables-ref.html
   - proof/fixtures/page-fonts-print.html
@@ -1610,6 +1612,7 @@ sources:
   - tests/PageBackgroundTest.php
   - tests/PageBorderTest.php
   - tests/PageBoxSizingTest.php
+  - tests/PaginationVariablesTest.php
   - tests/PageBreakAliasTest.php
   - tests/PageVariablesTest.php
   - tests/PageFontTest.php
@@ -3256,7 +3259,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 595 comparisons. In 351 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 59 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 596 comparisons. In 351 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 59 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -3271,7 +3274,7 @@ All 15 cases use the same paper throughout. That makes it possible to check wher
 - The five `page-name-propagated` cases vary the names on nested blocks. In case 001 two lines share a sheet because both use the name `a`, even though the second sits inside wrappers named `b` and `c`.
 - In `page-name-002`, the text returns to the enclosing page name after each nested block. The reference puts ten lines on eight sheets, with two lines each on pages three and seven.
 
-Both sides could lose the same line and still match. `NamedPageProofTest.php` checks the page count and the text on each page of every test and reference against explicit expectations.
+Both sides could lose the same line and still match. `NamedPageProofTest.php` checks the page count and the text on each page of every test and reference against explicit expectations. It also replaces the page names and break values in a copy of each test with [custom properties](/reference/html/#custom-properties). Each copy must produce the same PDF as the original.
 
 None of these cases includes a named `@page` rule. A renderer could pass all 15 while ignoring `@page appendix { size: landscape }`. `NamedPageTest.php` checks the dimensions, margins and text positions of a landscape section between two portrait sheets. `NamedPageCssTest.php` checks which declarations win when named rules, `:first` and `!important` compete.
 
@@ -3283,6 +3286,14 @@ The five `basic-pagination` tests use a sheet 293 pixels square. A yellow backgr
 - **002** forces breaks before and after the body and both blocks. The reference instead gives each block the full 283 pixels of printable height. Both documents should have exactly two pages.
 - **003** brings two rules together between the blocks. The first block ends with `break-after: avoid` and the second starts with `break-before: page`. The forced break wins. The reference needs no break rule. Each yellow block is 283 pixels high with a five-pixel white border on all sides. With zero page margin, each block fills a sheet and puts the text and color in the same positions as the test.
 - **004 and 005** force a break between a block of text and an empty block. The empty block needs ten pixels because of its minimum height, so it occupies a page of its own. Both tests must differ from a one-page reference. Looking only at the first page would miss the extra page in 004. Looking only at the last would miss it in 005.
+
+`CssTest.php` also checks the five tests with each break value supplied as a fallback for a missing variable. The PDF bytes must stay the same.
+
+### Why the subtotal moves to the second sheet
+
+In `pagination-variables-print.html`, each sheet has room for three lines. The first two lines leave space for the subtotal alone. The [break rule](/reference/html/#block-breaks) gets `avoid-page` from a variable, so the subtotal and total move together. The reference forces a break before the subtotal.
+
+Two other variables select the wider `Notes` paper and force a break before the notes. These changes coincide, so the notes start on sheet three. The terms use the same paper, but a forced break puts them on sheet four. `PaginationVariablesTest.php` checks the width of each sheet and the position of every line.
 
 ### Sheet size and printable area
 
