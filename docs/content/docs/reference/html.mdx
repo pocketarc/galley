@@ -2892,7 +2892,7 @@ These properties apply to `@page`, individual [margin boxes](#margin-box-outline
 
 | Property | Values | Default |
 | --- | --- | --- |
-| `outline-style` | `solid`, `double`, `dotted`, `dashed` or `none` | `none` |
+| `outline-style` | `solid`, `double`, `dotted`, `dashed`, `groove`, `ridge`, `inset`, `outset` or `none` | `none` |
 | `outline-width` | A nonnegative [length](/reference/html/#lengths), a [calculation](#calculations-for-text), a [comparison](#size-comparisons), `thin` (1 pixel), `medium` (3 pixels) or `thick` (5 pixels) | `medium` |
 | `outline-color` | One [color](/reference/html/#color) | `currentColor`, the text color of the page, margin box or block |
 | `outline-offset` | A signed length, a calculation, a [comparison](#size-comparisons) or `inset` | `0` |
@@ -2915,7 +2915,7 @@ At offset zero the line starts just outside the area enclosed by the margins. A 
 
 A negative offset moves the line inward, where it can cover text. Changing the example to `outline-offset: -2px` puts the outer edge 24 pixels from the sheet edge and the inner edge 26 pixels away. If opposite sides meet, they stop at the center of that axis. The other two sides can keep moving inward.
 
-With [`outline-offset: inset`](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/outline-offset), the outline's outer edge follows the border edge. For a six-pixel outline, the offset is `-6px`. If a later rule changes the width to four pixels, the offset becomes `-4px`. In a double outline, this distance covers both lines and the gap. The keyword belongs to `outline-offset` alone.
+With [`outline-offset: inset`](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/outline-offset), the outline's outer edge follows the border edge. For a six-pixel outline, the offset is `-6px`. If a later rule changes the width to four pixels, the offset becomes `-4px`. In a double outline, this distance covers both lines and the gap. In `outline: 4px inset gray`, `inset` sets the [shading](#block-borders). To place that outline inside the border too, add `outline-offset: inset`.
 
 ## Page fonts
 
@@ -3380,7 +3380,7 @@ Use a border on the bottom of a header or the top of a footer to separate it fro
 
 Margin boxes accept the same physical and logical properties and width units as [page borders](/reference/html/#page-borders). In `border-block-end: double calc(.5ch) green`, the width is half the advance of a zero in the margin box's font. With 20-pixel Courier the border takes up 6 pixels, even if the page uses a different font. A box starts with no visible border, even on a sheet with a page border. If you specify only `border-style: solid`, Galley draws a 3-pixel border in the box's text color.
 
-The styles `solid`, `double`, `dotted` and `dashed` take up the specified width, even with a transparent color. The styles `none` and `hidden` free that space. The border and [padding](/reference/html/#margin-box-padding) must fit alongside the text. The page margins and body dimensions stay the same.
+All [border styles](#block-borders) except `none` and `hidden` take up the specified width, even with a transparent color. The border and [padding](/reference/html/#margin-box-padding) must fit alongside the text. The page margins and body dimensions stay the same.
 
 ### Margin box outlines
 
@@ -3830,7 +3830,7 @@ On `html`, `body` and each [content block](/reference/html/#content-blocks), you
 
 | Property | Values | Effect |
 | --- | --- | --- |
-| `border-style` | One to four values of `none` (default), `hidden`, `solid`, `double`, `dotted` or `dashed` | Sets the styles in the same order as `border-width`. A side with `none` or `hidden` takes up zero space. |
+| `border-style` | One to four values of `none` (default), `hidden`, `solid`, `double`, `dotted`, `dashed`, `groove`, `ridge`, `inset` or `outset` | Sets the styles in the same order as `border-width`. A side with `none` or `hidden` takes up zero space. |
 | `border-top-style`, `border-right-style`, `border-bottom-style`, `border-left-style` | One style each | Sets the style of one side without changing its specified width. |
 | `border-color` | One to four colors, including `transparent`. The default is `currentColor`. | Sets the colors in the same order as `border-width`. |
 | `border-top-color`, `border-right-color`, `border-bottom-color`, `border-left-color` | One color each, including `transparent` | Changes the color of one border without changing its width or style. |
@@ -3870,7 +3870,18 @@ Galley spaces the marks separately on each side so the pattern starts and ends w
 
 On a block, the [background clip](/reference/html/#background-clipping) determines which color shows through the gaps. The default `border-box` extends the block background through the gaps. With `padding-box` or `content-box`, the color behind the block shows through.
 
-A `solid`, `double`, `dotted` or `dashed` border with the color `transparent` keeps its full width. For example, `border: 4px solid transparent` leaves 4 pixels on all four sides. Changing the style to `none` or `hidden` releases that space. The same rules apply to [page borders](/reference/html/#page-borders).
+Galley draws [shaded borders](https://www.w3.org/TR/css-backgrounds-3/#border-style) and outlines as if light came from the upper left. It mixes the specified color with 25% white for the light shade and 25% black for the dark shade, using sRGB channels. For `gray`, the shades are `#a0a0a0` and `#606060`.
+
+| Style | Top and left | Bottom and right |
+| --- | --- | --- |
+| `inset` | Dark | Light |
+| `outset` | Light | Dark |
+| `groove` | Dark outside, light inside | Light outside, dark inside |
+| `ridge` | Light outside, dark inside | Dark outside, light inside |
+
+Each band of a groove or ridge takes half the width. For example, `border: 5px groove navy` draws two bands 2.5 pixels wide on each side. Shading follows the side of the box even when you set a [logical border](#logical-border-widths-styles-and-colors).
+
+A border with the color `transparent` keeps its full width. For example, `border: 4px solid transparent` leaves 4 pixels on all four sides. Changing the style to `none` or `hidden` releases that space. The same rules apply to [page borders](/reference/html/#page-borders).
 
 If adjacent borders have different colors, they meet along the diagonal from the outer corner to the inner corner. For example, `border: 4px solid navy; border-color: navy teal; border-left-color: red` gives the block navy top and bottom borders, a teal right border and a red left border. All four borders stay 4 pixels wide.
 

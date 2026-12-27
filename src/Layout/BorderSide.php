@@ -27,8 +27,25 @@ final readonly class BorderSide
     public static function shapes(
         array $colors, array $widths, int|float $x, int|float $y, int|float $width, int|float $height, array $styles = [],
     ): Generator {
+        $outer = $inner = [];
         foreach ($styles as $index => $style) {
-            if (($style !== 'dotted' && $style !== 'dashed') || $widths[$index] === 0 || $colors[$index] === Color::TRANSPARENT) {
+            if ($widths[$index] === 0 || $colors[$index] === Color::TRANSPARENT) {
+                continue;
+            }
+            if (in_array($style, ['inset', 'outset', 'groove', 'ridge'], true)) {
+                $raised = $style === 'outset' || $style === 'ridge';
+                $light = $raised === ($index === 0 || $index === 3);
+                $color = $colors[$index];
+                if ($style === 'inset' || $style === 'outset') {
+                    $colors[$index] = self::shade($color, $light);
+                } else {
+                    $outer[$index] = self::shade($color, $light);
+                    $inner[$index] = self::shade($color, !$light);
+                    $colors[$index] = Color::TRANSPARENT;
+                }
+                continue;
+            }
+            if ($style !== 'dotted' && $style !== 'dashed') {
                 continue;
             }
             // Paint each side separately to keep adjoining colors and patterns on their own sides of the
@@ -51,25 +68,51 @@ final readonly class BorderSide
         foreach (self::frame($solid, $widths, $x, $y, $width, $height) as $shape) {
             yield $shape;
         }
-        if ($solid === $colors) {
-            return;
+        if ($outer !== []) {
+            // Halve every side, including adjacent sides with different styles, so both bands follow the same
+            // corner diagonal.
+            $clear = array_fill(0, 4, Color::TRANSPARENT);
+            foreach ([$outer, $inner] as $inset => $band) {
+                foreach (self::frame($band + $clear, $widths, $x, $y, $width, $height, 2, $inset) as $shape) {
+                    yield $shape;
+                }
+            }
         }
-
-        // Both lines must meet the adjacent border along the same diagonal, even when that border is solid.
-        $thirds = array_map(static fn (int $width) => $width / 3, $widths);
-        [$top, $right, $bottom, $left] = $thirds;
-        foreach ([0, 2] as $inset) {
-            foreach (self::frame($colors, $thirds, $x + $inset * $left, $y + $inset * $top,
-                $width - $inset * ($left + $right), $height - $inset * ($top + $bottom)) as $shape) {
-                yield $shape;
+        if ($solid !== $colors) {
+            // Both lines must meet the adjacent border along the same diagonal, even when that border is solid.
+            foreach ([0, 2] as $inset) {
+                foreach (self::frame($colors, $widths, $x, $y, $width, $height, 3, $inset) as $shape) {
+                    yield $shape;
+                }
             }
         }
     }
 
+    private static function shade(string $color, bool $light): string
+    {
+        // Blend each color channel toward white or black so the two shades remain distinct for both black and
+        // white borders.
+        $target = $light ? 255 : 0;
+        $shade = '';
+        foreach (str_split($color, 2) as $channel) {
+            $shade .= sprintf('%02x', round((3 * hexdec($channel) + $target) / 4));
+        }
+
+        return $shade;
+    }
+
     private static function frame(
         array $colors, array $widths, int|float $x, int|float $y, int|float $width, int|float $height,
+        int $parts = 1, int $inset = 0,
     ): Generator {
+        if ($parts > 1) {
+            $widths = array_map(static fn (int $side) => $side / $parts, $widths);
+        }
         [$top, $right, $bottom, $left] = $widths;
+        $x += $inset * $left;
+        $y += $inset * $top;
+        $width -= $inset * ($left + $right);
+        $height -= $inset * ($top + $bottom);
         [$topColor, $rightColor, $bottomColor, $leftColor] = $colors;
         $innerTop = $y + $top;
         $innerBottom = $y + $height - $bottom;

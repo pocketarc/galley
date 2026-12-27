@@ -124,7 +124,7 @@ final class TextColorTest extends TestCase
         yield ['p { color: #000000fe }'];
         yield ['.word { color: #1234 }'];
         yield ['p { border: red solid green }'];
-        yield ['p { border: 2px outset }'];
+        yield ['p { border: 2px outset red navy }'];
         yield ['p { border: solid solid }'];
         yield ['p { border: 1px solid bogus }'];
     }
