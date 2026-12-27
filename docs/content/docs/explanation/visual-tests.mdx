@@ -239,6 +239,8 @@ sources:
   - proof/fixtures/absolute-values-ref.html
   - proof/fixtures/stepped-values-print.html
   - proof/fixtures/stepped-values-ref.html
+  - proof/fixtures/fractional-layout-print.html
+  - proof/fixtures/fractional-layout-ref.html
   - proof/fixtures/fractional-rounding-print.html
   - proof/fixtures/fractional-rounding-ref.html
   - proof/fixtures/relational-selectors-print.html
@@ -850,8 +852,6 @@ sources:
   - src/Css/CounterExtension.php
   - src/Css/ComputedFont.php
   - src/Css/ComputedLength.php
-  - src/Css/ComputedSum.php
-  - src/Css/ComputedComparison.php
   - src/Css/ComputedFraction.php
   - src/Css/Declarations.php
   - src/Css/FontSizeKeyword.php
@@ -1468,7 +1468,7 @@ The next paragraph uses `20% hanging each-line`. Only `Ink` wraps. It moves righ
 
 In `absolute-values-print.html`, the three columns are 100, 200 and 400 pixels wide. The expression inside `abs(10% - 20px)` gives −10, 0 and 20 pixels. Taking the absolute value puts the paragraphs 10, 0 and 20 pixels from the left margin. The reference sets those distances as fixed margins. Both files force a page break before each new width because automatic pagination can change the printable width only once, after the first sheet.
 
-`AbsoluteValueTest.php` also reads 143 expressions with literal results from the [WPT sign and absolute value tests](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values/signs-abs-computed.html). Galley matches 20 numbers and 26 lengths. It rejects 18 expressions that require fractional pixels and 79 outside the supported syntax. The test checks 52 invalid examples separately. These examples run in PHPUnit and do not count as visual comparisons.
+`AbsoluteValueTest.php` also reads 143 expressions with literal results from the [WPT sign and absolute value tests](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values/signs-abs-computed.html). Galley matches 20 numbers and 26 lengths. It rejects ten absolute values that require fractional pixels and 87 expressions outside the supported syntax. The latter include calls to `sign()` with lengths in text properties. The test checks 52 invalid examples separately. These examples run in PHPUnit and do not count as visual comparisons.
 
 In `calculated-indent-print.html`, the first paragraph uses `calc(10% + 1ch) each-line`. On the first sheet, 10% of 120 pixels and the width of one Courier digit give a 24-pixel indent. That leaves exactly eight characters for `Order 17`. The rest of the sentence wraps to the next sheet and starts at the margin.
 
@@ -1877,6 +1877,10 @@ In `fractional-rounding-print.html`, the paragraph uses [`width: round(50%, 1px)
 
 On the second sheet, half the available width is 94.5 pixels. Rounding gives 95 pixels, one pixel short of the space the text needs. The last character wraps. The reference sets widths of 96 and 95 pixels, so it checks the rounding independently of the percentage calculation.
 
+`fractional-layout-print.html` uses the same two sheets with [`width: calc(50% + .5px)`](/reference/html/#calculations-for-text). Adding half a pixel gives 96 pixels on the first sheet and 95 on the second. The eighth character moves to the next line only on the second sheet. The reference sets both widths directly.
+
+The page margin adds a third of a pixel and two thirds of a pixel to 19 pixels. The font size and line height also combine fractions. Checking any of those terms separately would reject a layout that uses 20-pixel margins, 20-pixel Courier and 25-pixel lines.
+
 ### Why the yellow block loses a line
 
 In `stepped-values-print.html`, the paragraph rounds its width down to a multiple of one Courier character. At a font size of 20 pixels, each character takes 12 pixels. The paragraph gets 120 of the first column's 130 pixels and 168 of the second column's 170 pixels. Its yellow background shows both widths.
@@ -2254,7 +2258,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 292 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 293 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

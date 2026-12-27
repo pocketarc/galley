@@ -148,6 +148,101 @@ final class SizeComparisonTest extends TestCase
         self::assertSame(Pdf::html($html($expected.'px'), $paper)->output(), Pdf::html($html($value), $paper)->output());
     }
 
+    public function testFractionalLengthsWrapAtTheFinalColumnWidth(): void
+    {
+        $path = __DIR__.'/../proof/fixtures/fractional-layout-';
+        $html = file_get_contents($path.'print.html');
+        $reference = file_get_contents($path.'ref.html');
+        self::assertIsString($html);
+        self::assertIsString($reference);
+        [$first, $second] = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertContainsEquals(new Rectangle('ffff00', 20, 20, 96, 25), $first);
+        self::assertContainsEquals(new Rectangle('ffff00', 20, 20, 95, 50), $second);
+        self::assertSame(['ABCDEFGH'], array_column($first, 'text'));
+        self::assertSame(['ABCDEFG', 'H'], array_column($second, 'text'));
+        self::assertSame(Pdf::html($reference)->output(), Pdf::html($html)->output());
+    }
+
+    #[TestWith(['calc(.5px + .5px)', 1])]
+    #[TestWith(['calc(1px / 2 + 1px / 2)', 1])]
+    #[TestWith(['calc(1px / 3 + 1px / 3 + 1px / 3)', 1])]
+    #[TestWith(['calc((1px / 7 + 2px / 7) * 7)', 3])]
+    #[TestWith(['calc((1em / 3 + 1px / 3) * 3)', 17])]
+    #[TestWith(['min(.5px, 0px)', 0])]
+    #[TestWith(['max(1ch, 10px)', 10])]
+    #[TestWith(['calc(abs(-1ch) + .4px)', 10])]
+    #[TestWith(['calc(min(1ch, 10px) + max(1ch, 10px) - 1ch)', 10])]
+    #[TestWith(['calc(clamp(1.25px, 1.5px, 1.75px) * 2)', 3])]
+    #[TestWith(['calc(50vw + .5px)', 96])]
+    #[TestWith(['calc(50% - .5px)', 95])]
+    #[TestWith(['calc(1pt + 2pt)', 4])]
+    #[TestWith(['calc(1mm + 2.44cm)', 96])]
+    #[TestWith(['calc(0.999999999999999999px + .000000000000000001px)', 1])]
+    public function testNestedFractionsResolveToWholePixels(string $value, int $expected): void
+    {
+        $root = ComputedFont::root([], Font::Courier);
+        $paper = new Paper(191, 100, 0);
+        [[, $length]] = Declarations::parse('width:'.$value);
+        self::assertInstanceOf(LengthCalculation::class, $length);
+        self::assertSame($expected, $length->pixels($root, $root, 191, $paper));
+        self::assertSame($expected, $length->compute($root, $root, $paper)->pixels(191));
+    }
+
+    public function testFractionalProductsUseTheFinalPercentageBasis(): void
+    {
+        $root = ComputedFont::root([], Font::Courier);
+        [[, $length]] = Declarations::parse('text-indent:calc(15% + 15%)');
+        $computed = $length->length->compute($root, $root, null);
+        self::assertSame(1, $computed->pixels(10, 3));
+        self::assertSame(2, $computed->pixels(20, 3));
+        self::assertSame(3, $computed->pixels(10));
+        $this->expectException(InvalidArgumentException::class);
+        $computed->pixels(11, 3);
+    }
+
+    public function testPageAndFontCalculationsKeepFractionalTerms(): void
+    {
+        $html = '<style>html {font:calc(1rem + 4.5px - .5px)/calc(1em + 4.25px + .75px) Courier}'
+            .'@page {size:calc(239.5px + .5px) calc(90pt / 7 * 7);margin:calc(10% + .5px - .5px)}'
+            .'p {border:calc(1px / 3 + 2px / 3) solid navy; padding:calc(5.5px + 2.5px)}</style><p>Paid</p>';
+        $fixed = '<style>html {font:20px/25px Courier}@page {size:240px 120px;margin:12px 24px}'
+            .'p {border:1px solid navy;padding:8px}</style><p>Paid</p>';
+        self::assertSame(Pdf::html($fixed)->output(), Pdf::html($html)->output());
+    }
+
+    #[TestWith(['calc(1px / 3 + 2px / 3)', 'calc(1px / 3 + .66px)'])]
+    #[TestWith(['min(.5px, 0px)', 'max(.5px, 0px)'])]
+    #[TestWith(['calc(1px + .000000000000000001px - .000000000000000001px)', 'calc(1px + .000000000000000001px)'])]
+    public function testAbsoluteCalculationsAreCheckedEvenInInactiveRules(string $valid, string $invalid): void
+    {
+        $html = static fn (string $length) => '<style media="screen">p {width:'.$length.'}</style><p>X</p>';
+        self::assertSame(Pdf::html('<p>X</p>')->output(), Pdf::html($html($valid))->output());
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html($html($invalid));
+    }
+
+    public function testComputedLengthsKeepDistinctFractionalTerms(): void
+    {
+        $root = ComputedFont::root([], Font::Courier);
+        $keys = [];
+        foreach (['calc(50% + .5px)', 'calc(50% - .5px)', 'calc(50% + .25px)', 'calc(25% + .5px)'] as $value) {
+            [[, $length]] = Declarations::parse('width:'.$value);
+            $key = iterator_to_array($length->compute($root, $root, null)->keys(), false);
+            self::assertNotContains($key, $keys);
+            $keys[] = $key;
+        }
+    }
+
+    #[TestWith(['min(19200.1px, 20px)'])]
+    #[TestWith(['calc(19200.1px - .1px)'])]
+    #[TestWith(['calc(19200px + .1px)'])]
+    #[TestWith(['calc(1px - 19201px)'])]
+    public function testIntermediateLengthsStayWithinThePixelLimit(string $value): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<p style="width:'.$value.'">X</p>');
+    }
+
     public function testGroupedCalculationsFollowEachSheetsContentWidth(): void
     {
         $path = __DIR__.'/../proof/fixtures/grouped-calculations-';
@@ -267,10 +362,22 @@ final class SizeComparisonTest extends TestCase
         self::assertStringContainsString('67.50 57.00 105.00 7.50 re f', $bytes);
     }
 
-    #[TestWith(['width:max(80px, 50%)'])]
-    #[TestWith(['width:min(10px, 50% + 20px)'])]
-    #[TestWith(['height:clamp(20px, 50%, 20px)'])]
-    public function testAllArgumentsMustResolveToWholePixels(string $css): void
+    #[TestWith(['width:max(80px, 50%)', 'width:80px'])]
+    #[TestWith(['width:min(10px, 50% + 20px)', 'width:10px'])]
+    #[TestWith(['height:clamp(20px, 50%, 20px)', 'height:20px'])]
+    public function testOnlyTheChosenLengthMustResolveToWholePixels(string $css, string $fixed): void
+    {
+        $render = static fn (string $rule) => Pdf::html(
+            '<div style="height:99px"><p style="background:navy;'.$rule.'">A</p></div>', new Paper(99, 100, 0),
+        )->output();
+        self::assertSame($render($fixed), $render($css));
+    }
+
+    #[TestWith(['width:calc(1em / 3 + .6666666666666666px)'])]
+    #[TestWith(['width:min(80px, 50%)'])]
+    #[TestWith(['width:max(10px, 50% + 20px)'])]
+    #[TestWith(['height:clamp(20px, 50%, 80px)'])]
+    public function testLayoutRejectsFractionalResults(string $css): void
     {
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('whole number of pixels');

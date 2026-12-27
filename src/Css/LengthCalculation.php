@@ -7,21 +7,32 @@ namespace PocketArc\Galley\Css;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Paper;
 
-interface LengthCalculation
+abstract readonly class LengthCalculation
 {
-    public bool $hasPercentage { get; }
+    protected function __construct(public bool $hasPercentage)
+    {
+    }
 
-    public function containsPercentage(): bool;
+    abstract public function containsPercentage(): bool;
 
-    public function usesPageFont(): bool;
+    abstract public function usesPageFont(): bool;
 
-    public function usesViewport(): bool;
+    abstract public function usesViewport(): bool;
 
-    public function fractions(int $size, Font $face, int $lineHeight, ?ComputedFont $root, ?Paper $viewport): ComputedFraction;
+    abstract public function fractions(int $size, Font $face, int $lineHeight, ?ComputedFont $root, ?Paper $viewport): ComputedFraction;
 
-    public function compute(ComputedFont $font, ComputedFont $root, ?Paper $viewport): ComputedLength;
+    public function compute(ComputedFont $font, ComputedFont $root, ?Paper $viewport): ComputedLength
+    {
+        return $this->fractions($font->sizePx, $font->face, $font->lineHeightPx, $root, $viewport);
+    }
 
-    public function fontPixels(int $size, Font $face, int $lineHeight, ?ComputedFont $root): int;
+    public function fontPixels(int $size, Font $face, int $lineHeight, ?ComputedFont $root): int
+    {
+        return $this->fractions($size, $face, $lineHeight, $root, null)->pixels($size);
+    }
 
-    public function pixels(ComputedFont $font, ComputedFont $root, ?int $percentOf, ?Paper $viewport): int;
+    public function pixels(ComputedFont $font, ComputedFont $root, ?int $percentOf, ?Paper $viewport): int
+    {
+        return $this->compute($font, $root, $viewport)->pixels($percentOf);
+    }
 }

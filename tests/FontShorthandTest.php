@@ -178,10 +178,17 @@ final class FontShorthandTest extends PaginationTestCase
         Pdf::html('<style media="screen">p {'.$css.'}</style>X');
     }
 
+    public function testAnUnselectedFractionCanLeaveAWholeLength(): void
+    {
+        $html = '<p style="font-size:max(10%, 16px);line-height:min(16px, 110%)">A<br>B</p>';
+        $fixed = '<p style="font-size:16px;line-height:16px">A<br>B</p>';
+        self::assertSame(Pdf::html($fixed)->output(), Pdf::html($html)->output());
+    }
+
     #[TestWith(['font-size:min(0px, 16px)'])]
-    #[TestWith(['font-size:max(10%, 16px)'])]
+    #[TestWith(['font-size:min(10%, 16px)'])]
     #[TestWith(['line-height:clamp(-4px, -1em, 2px)'])]
-    #[TestWith(['line-height:min(16px, 110%)'])]
+    #[TestWith(['line-height:max(16px, 110%)'])]
     #[TestWith(['font-size:calc(1em - 16px)'])]
     #[TestWith(['font-size:calc(10% + 1px)'])]
     #[TestWith(['font-size:calc(1px - 2px)'])]

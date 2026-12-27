@@ -98,6 +98,9 @@ final class SteppedValueTest extends TestCase
         self::assertSame(Pdf::html($reference)->output(), Pdf::html($html)->output());
     }
 
+    #[TestWith(['calc(round(1.5px, .5px) * 2)', 3])]
+    #[TestWith(['calc(mod(10%, 1px) * 2)', 1])]
+    #[TestWith(['calc(rem(-1.5px, 1px) * 2)', -1])]
     #[TestWith(['round(10%, 1px)', 8])]
     #[TestWith(['round(10%, 5px)', 10])]
     #[TestWith(['round(10pt, 6pt)', 16])]
@@ -155,7 +158,6 @@ final class SteppedValueTest extends TestCase
     #[TestWith(['rem(-1.5px, 1px)'])]
     #[TestWith(['round(19200.25px, 1px)'])]
     #[TestWith(['round(12px, .5px - 1px / 2)'])]
-    #[TestWith(['calc(round(1.5px, .5px) * 2)'])]
     public function testFractionalStepOperandsProduceWholePixelResults(string $input): void
     {
         $this->expectException(InvalidArgumentException::class);
@@ -163,11 +165,11 @@ final class SteppedValueTest extends TestCase
     }
 
     #[TestWith(['abs(-1.5px)'])]
-    #[TestWith(['min(.5px, 0px)'])]
-    #[TestWith(['calc(.5px + .5px)'])]
+    #[TestWith(['max(.5px, 0px)'])]
+    #[TestWith(['calc(.5px + .25px)'])]
     #[TestWith(['calc(round(1.5px, 1px) + .5px)'])]
     #[TestWith(['calc(.5px + round(2.5px, 1px))'])]
-    public function testOnlySteppedFunctionsAcceptFractionalArguments(string $input): void
+    public function testOnlyTheFinalLayoutLengthMustBeWhole(string $input): void
     {
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage(Length::PIXEL_ERROR);

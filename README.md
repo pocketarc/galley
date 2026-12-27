@@ -322,6 +322,8 @@ For `text-indent: abs(10% - 20px)`, a 100-pixel column produces a 10-pixel inden
 
 With Courier set to 20px, `width: round(down, 100%, 1ch)` fits as many whole characters as the column can hold. Each character is 12 pixels wide. A 130-pixel column leaves the paragraph 120 pixels wide. `mod(-18px, 5px)` gives 2 pixels, and `rem(-18px, 5px)` gives -3 pixels.
 
+Galley keeps fractions until the calculation finishes. In a 191-pixel column, `width: calc(50% + .5px)` adds half a pixel to 95.5 pixels and produces a width of 96 pixels. The final width must be a whole number of pixels.
+
 Use `width: round(50%, 1px)` to round half the column width to the nearest pixel. In a 191-pixel column, the paragraph width is 96 pixels, enough for eight characters in 20-pixel Courier. In a 189-pixel column, the paragraph width is 95 pixels, and the eighth character wraps.
 
 With `width: clamp(120px, 75%, 180px)`, the paragraph is 120 pixels wide in a 140-pixel column, 150 pixels wide in a 200-pixel column and 180 pixels wide in a 280-pixel column. Use `min()` for an upper limit or `max()` for a lower limit.
@@ -735,7 +737,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 292 visual comparisons include 115 unchanged pairs from Web Platform Tests (WPT).
+The 293 visual comparisons include 115 unchanged pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

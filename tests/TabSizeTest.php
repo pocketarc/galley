@@ -86,6 +86,7 @@ final class TabSizeTest extends PaginationTestCase
     #[TestWith(['2em', 40])]
     #[TestWith(['2.5', 15])]
     #[TestWith(['+3.5', 21])]
+    #[TestWith(['calc(1.5px + .5px)', 4])]
     #[TestWith(['calc(5 / 2)', 15])]
     #[TestWith(['calc(2ch + 6px)', 30])]
     #[TestWith(['max(24px, 2em)', 40])]
@@ -202,7 +203,7 @@ final class TabSizeTest extends PaginationTestCase
     }
 
     #[TestWith(['1/7'])]
-    #[TestWith(['1.5px + .5px'])]
+    #[TestWith(['1.5px + .25px'])]
     #[TestWith(['19200px + 1px'])]
     #[TestWith(['20000 * 2'])]
     #[TestWith(['9223372036854775807 + 1'])]

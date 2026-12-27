@@ -1,0 +1,11 @@
+<!doctype html>
+<link rel="match" href="fractional-layout-ref.html">
+<style>
+  html { font: calc(19.5px + .5px)/calc(24.25px + .75px) Courier }
+  @page { size: 229px 90px; margin: calc(19px + 1px / 3 + 2px / 3) }
+  @page :first { size: 231px 90px }
+  p { width: calc(50% + .5px); background: yellow; color: navy }
+  p + p { break-before: page }
+</style>
+<p>ABCDEFGH</p>
+<p>ABCDEFGH</p>
