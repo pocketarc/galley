@@ -523,6 +523,8 @@ Use `hsl(calc(1turn / 3) 100% 50% / calc(2 / 5))` for lime green at 40% opacity.
 
 Use `hwb()` to mix a hue with white and black. Separate the values with spaces. For example, `hwb(270 20% 40%)` and `#663399` specify the same purple. If white and black total 100% or more, the shade of gray depends only on their ratio.
 
+In `hsl(0 calc(50% * 2) calc(100% / 4))`, the saturation is 100% and the lightness is 25%. The result is `#800000`. In `hwb(240 calc(20 * 2) calc(40 * 2))`, the white and black amounts total 120%. White makes up one third of the normalized mixture. The result is `#555555`.
+
 In `color(srgb …)`, specify the red, green and blue channels in that order. For each channel, use a number from 0 to 1 or a percentage from 0% to 100%.
 
 Use `lab(50% 0 0)` or `oklab(50% 0 0)` for neutral gray. In Galley output, the `lab()` form is `#777777` and the `oklab()` form is `#636363`. For the same lightness without a percentage, use `50` in `lab()` and `0.5` in `oklab()`.
@@ -898,7 +900,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of the 526 visual comparisons, 292 are unchanged test and reference pairs from Web Platform Tests (WPT).
+The 527 visual comparisons include 292 unchanged test and reference pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

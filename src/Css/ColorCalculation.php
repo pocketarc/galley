@@ -43,7 +43,6 @@ final readonly class ColorCalculation
                     $model === 'rgb' => self::parse($channel),
                     $index === 0 && ($model === 'hsl' || $model === 'hwb'),
                     $index === 2 && ($model === 'lch' || $model === 'oklch') => self::hue($channel),
-                    $model === 'hsl' || $model === 'hwb' => null,
                     default => self::parse($channel,
                         bounded: $index === 0 && !in_array($model, Color::PREDEFINED, true)),
                 };
@@ -152,6 +151,11 @@ final readonly class ColorCalculation
     public static function isPercentage(self|string $channel): bool
     {
         return $channel instanceof self ? $channel->percent : str_ends_with($channel, '%');
+    }
+
+    public function asPercentage(): self
+    {
+        return new self($this->value, true);
     }
 
     public function component(bool $mixing, bool $normalized = false, bool $partial = true): int|float|null

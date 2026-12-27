@@ -53,23 +53,41 @@ final class ColorDecimal
         return self::angle($hue)->toFloat();
     }
 
+    private static function fraction(string|ColorCalculation $channel, ?int $places = null): array
+    {
+        if ($channel instanceof ColorCalculation) {
+            $value = $channel->value;
+
+            return [new self([$value->sign * $value->numerator]), new self([$value->denominator])];
+        }
+
+        return [self::parse($channel, places: $places), new self([1])];
+    }
+
     public static function normalizedAmplitude(array $channels): float
     {
-        [, $amplitude] = self::lightnessAndAmplitude($channels);
+        [, $amplitude, $denominator] = self::lightnessAndAmplitude($channels);
+        $normalized = $amplitude->times(self::parse('0.0001'));
+        $value = $normalized->toFloat();
+        if (!is_finite($value)) {
+            $scale = new self([-1 - array_key_last($denominator->digits) => 1]);
 
-        return $amplitude->times(self::parse('0.0001'))->toFloat();
+            return $normalized->times($scale)->toFloat() / $denominator->times($scale)->toFloat();
+        }
+
+        return $value / $denominator->toFloat();
     }
 
     private static function lightnessAndAmplitude(array $channels): array
     {
-        $saturation = self::parse($channels[1]);
-        // Converting lightness to a float before subtracting it from 100 can
-        // round the difference to zero.
+        // Keep a common denominator so saturation preserves the exact distance from white.
+        [$saturation, $saturationUnit] = self::fraction($channels[1], self::PLACES);
         $extraPlaces = 3 * max(0, 1 + (array_key_last($saturation->digits) ?? -1));
-        $lightness = self::parse($channels[2], places: self::PLACES + $extraPlaces);
-        $distance = $lightness->lessThan(50) ? $lightness : $lightness->minus(100)->times(-1);
+        [$lightness, $lightnessUnit] = self::fraction($channels[2], self::PLACES + $extraPlaces);
+        $distance = $lightness->lessThan($lightnessUnit->times(50))
+            ? $lightness : $lightnessUnit->times(100)->minus($lightness);
 
-        return [$lightness, $saturation->times($distance)];
+        return [$lightness->times($saturationUnit), $saturation->times($distance), $saturationUnit->times($lightnessUnit)];
     }
 
     private function toFloat(): float
@@ -96,13 +114,7 @@ final class ColorDecimal
     {
         // Keep the fraction intact when comparing a linear channel with a midpoint. Multiply both sides by the
         // denominator before raising both sides to a power.
-        if ($channel instanceof ColorCalculation) {
-            $linear = new self([$channel->value->sign * $channel->value->numerator]);
-            $unit = new self([$channel->value->denominator]);
-        } else {
-            $linear = self::parse($channel, places: null);
-            $unit = new self([1]);
-        }
+        [$linear, $unit] = self::fraction($channel);
         if (ColorCalculation::isPercentage($channel)) {
             $unit = $unit->times(100);
         }
@@ -131,29 +143,32 @@ final class ColorDecimal
     public static function hslRoundsUp(array $channels, int $offset, int $lower): bool
     {
         [$factor, $unit] = self::hueFactor($channels[0], $offset);
-        [$lightness, $amplitude] = self::lightnessAndAmplitude($channels);
+        [$lightness, $amplitude, $denominator] = self::lightnessAndAmplitude($channels);
         $scale = $unit->times(self::SCALE);
         $channel = $lightness->times($scale)->minus($amplitude->times($factor));
 
-        return !$channel->times(255)->lessThan($scale->times((2 * $lower + 1) * 50));
+        return !$channel->times(255)->lessThan($scale->times($denominator)->times((2 * $lower + 1) * 50));
     }
 
     public static function hwbRoundsUp(array $channels, int $offset, int $lower): bool
     {
-        $white = self::parse($channels[1], places: null);
-        $black = self::parse($channels[2], places: null);
-        $total = $white->minus($black->times(-1));
-        if (!$total->lessThan(100)) {
-            return !$white->times(510)->minus($total->times(2 * $lower + 1))->lessThan(0);
+        [$white, $whiteUnit] = self::fraction($channels[1]);
+        [$black, $blackUnit] = self::fraction($channels[2]);
+        $denominator = $whiteUnit->times($blackUnit);
+        $white = $white->times($blackUnit);
+        $total = $white->minus($black->times($whiteUnit)->times(-1));
+        $full = $denominator->times(100);
+        if (!$total->lessThan($full)) {
+            return !$white->times(510)->lessThan($total->times(2 * $lower + 1));
         }
 
         // Dividing the hue weight by 60 can force rounding before the byte comparison.
         [$factor, $unit] = self::hueFactor($channels[0], $offset, places: null);
         $weight = $unit->times(30)->minus($factor);
         $scale = $unit->times(60);
-        $channel = $white->times($scale)->minus($total->minus(100)->times($weight));
+        $channel = $white->times($scale)->minus($total->minus($full)->times($weight));
 
-        return !$channel->times(255)->lessThan($scale->times((2 * $lower + 1) * 50));
+        return !$channel->times(255)->lessThan($scale->times($denominator)->times((2 * $lower + 1) * 50));
     }
 
     private static function hueFactor(string|LengthScale $hue, int $offset, ?int $places = self::PLACES): array

@@ -139,6 +139,7 @@ sources:
   - tests/ContrastColorTest.php
   - tests/CalculatedColorMixTest.php
   - tests/CalculatedCoordinateTest.php
+  - tests/CalculatedHslHwbTest.php
   - tests/CalculatedHueAlphaTest.php
   - tests/CalculatedRgbTest.php
   - tests/ColorMixTest.php
@@ -4661,6 +4662,8 @@ Every color function with an alpha channel accepts a calculated number or percen
 
 Both examples give `#663399`. With spaces, `none` stands for zero in any of the three color channels. Galley treats negative saturation as zero. At zero saturation, lightness alone determines the shade of gray.
 
+You can calculate saturation and lightness with the same [math functions](#rgb-functions) as RGB channels. The separator determines which units the result can have. For example, `hsl(0 calc(100 / 3) calc(75 / 2))` and `hsl(0, calc(100% / 3), calc(75% / 2))` both give `#804040`. With commas, both calculations must give percentages. Galley treats `calc(NaN)` as zero and rejects infinite saturation or lightness.
+
 Galley rounds each channel to the nearest byte. For example, `hsl(0 100% 25%)` gives `#800000`, while `hsl(0 100% 24.999999999999999999%)` gives `#7f0000`. Near a rounding boundary, Galley checks at least 36 decimal places and whether any later digit is nonzero. Radian angles and chroma reduction use floating-point precision.
 
 Above 100% saturation, Galley keeps extra digits of lightness because a small difference can change the color. For example, `hsl(240 5e18 99.999999999999999)` gives the blue `#94a6ff`. At exactly `100%` lightness, the same hue and saturation give white.
@@ -4670,6 +4673,8 @@ Above 100% saturation, Galley keeps extra digits of lightness because a small di
 `hwb()` takes three space-separated values in order. Hue accepts the same angles as [`hsl()`](/reference/html/#hsl-functions). Whiteness and blackness each accept a percentage or a number on the same scale, so `20` means `20%`. In any of these three positions, `none` means zero. Optional alpha follows a slash. Galley rejects commas and the function name `hwba()`.
 
 In `hwb(270 20% 40%)`, the mixture contains 20% white, 40% black and 40% of the hue at 270 degrees. The result is `#663399`. The same color can be written as `hwb(-90deg 20 40% / 1)`.
+
+Calculations for whiteness and blackness can return numbers or percentages. For example, `hwb(0 calc(50% / 3) calc(100 / 3))` leaves half the mixture for red and gives `#aa2b2b`. Galley treats `calc(NaN)` as zero and rejects infinite amounts of white or black.
 
 When whiteness and blackness total at least 100%, the hue has no effect. Each sRGB channel equals the whiteness divided by the total. For example, `hwb(240 40 80)` gives 40 ÷ 120, or one third, in each channel. The result is `#555555`.
 
@@ -4814,7 +4819,7 @@ Examples of unsupported input include `<img>`, `<table>`, `<p hidden="until-foun
 
 Galley skips rules inside a [feature query](#feature-queries) that fails. It checks all other selectors and declarations, including those in inactive media groups such as `@media screen`. An unsupported declaration is an error even if its selector matches nothing or another declaration overrides it. Galley also checks property support on every matching element, so `p { display: inline }` fails even inside `@media screen`.
 
-Galley rejects transparent text. Partially transparent [colors](/reference/html/#color) such as `#639E`, `#663399FE` and `rgb(0 0 0 / 50%)` work on [backgrounds](#partially-transparent-backgrounds), [borders](#block-borders), [outlines](#page-outlines) and [text decorations](#partially-transparent-lines). Galley accepts calculations in [RGB channels](#rgb-functions), [hue and opacity](#calculated-hue-and-opacity), [color coordinates](#calculated-color-coordinates) and [color mix percentages](#mixing-colors). It rejects calculations in other color channels and color spaces outside the [supported set](#color). The same limits apply in `@page` and its margin boxes.
+Galley rejects transparent text. Partially transparent [colors](/reference/html/#color) such as `#639E`, `#663399FE` and `rgb(0 0 0 / 50%)` work on [backgrounds](#partially-transparent-backgrounds), [borders](#block-borders), [outlines](#page-outlines) and [text decorations](#partially-transparent-lines). Galley accepts calculations in [RGB channels](#rgb-functions), [hue and opacity](#calculated-hue-and-opacity), [HSL](#hsl-functions), [HWB](#hwb-colors), [color coordinates](#calculated-color-coordinates) and [color mix percentages](#mixing-colors). It rejects color spaces outside the [supported set](#color). The same limits apply in `@page` and its margin boxes.
 
 Galley rejects the page names `initial`, `inherit`, `unset`, `revert`, `revert-layer` and `default` regardless of case. Quoted names, names starting with a digit and lists such as `page: Report, Notes` are invalid. The `page` property is invalid inside an `@page` rule.
 

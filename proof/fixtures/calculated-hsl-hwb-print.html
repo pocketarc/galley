@@ -1,0 +1,13 @@
+<!doctype html>
+<link rel="match" href="calculated-hsl-hwb-ref.html">
+<style>
+  @page { size: 160px 96px; margin: 0 }
+  div { height: 24px; background: hsl(0, calc(100% / 3), calc(75% / 2)) }
+  div + div { background: hsl(0 calc(100 / 3) calc(75 / 2 - 1e-15)) }
+  div + div + div { background: hwb(0 calc(50% / 3) calc(100% / 3)) }
+  div + div + div + div { background: hwb(0 calc(100 / 3) calc(500 / 3)) }
+</style>
+<div></div>
+<div></div>
+<div></div>
+<div></div>
