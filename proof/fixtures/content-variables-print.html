@@ -1,0 +1,21 @@
+<!doctype html>
+<link rel="match" href="content-variables-ref.html">
+<style>
+  :root {
+    --label: "Orders";
+    --order: attr(data-id) ". ";
+    --number: "Page " counter(page) " of " counter(pages);
+  }
+  @page {
+    size: 240px 112px;
+    margin: 28px 12px;
+    @top-left { content: var(--label) }
+    @bottom-right { content: var(--number) }
+  }
+  @page :left { --label: "Returns" }
+  p::before { content: var(--order) }
+  p::after { content: " / " var(--status, "Open") }
+  p + p { --status: "Closed"; break-before: page }
+</style>
+<p data-id="17">Apples</p>
+<p data-id="21">Pears</p>

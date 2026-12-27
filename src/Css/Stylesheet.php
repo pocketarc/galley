@@ -80,6 +80,7 @@ final class Stylesheet
     private bool $hasInheritedBackground = false;
     private bool $hasVariables = false;
     private bool $hasPageVariables = false;
+    private bool $hasVariableMarginContent = false;
     private array $rootVariables = [];
     private array $pageStrings = [];
     private bool $hasFontRelativeColors = false;
@@ -159,7 +160,11 @@ final class Stylesheet
             }
         }
         $this->generate($pseudo);
-        $this->counterStyles = [];
+        // Margin boxes can use a named counter style after page selection. Keep the styles until the page's
+        // variables have been resolved.
+        if (!$this->hasVariableMarginContent) {
+            $this->counterStyles = [];
+        }
         $style = $root === null ? [] : ($this->styles[$root] ?? []);
         $this->computeColors($style, $this->rootFont);
         $this->font = $this->rootFont->face;
@@ -535,7 +540,7 @@ final class Stylesheet
             fn (string $css) => Declarations::parse($css, page: true, strings: $this->pageStrings));
         foreach ($boxes as $box => $rules) {
             $this->computeSubstitutions($rules, $page,
-                fn (string $css) => Declarations::marginBox(null, $css, $this->pageStrings));
+                fn (string $css) => Declarations::marginBox(null, $css, $this->pageStrings, $this->counterStyles));
             foreach ($rules as $name => $entry) {
                 $style[$box.'.'.$name] = $entry;
             }
@@ -904,9 +909,10 @@ final class Stylesheet
     {
         $this->generated = new SplObjectStorage();
         foreach ($pseudo as $element) {
-            foreach ($pseudo[$element] as $rules) {
+            foreach ($pseudo[$element] as $side => $rules) {
                 $content = $rules['content'][1] ?? null;
                 if ($content instanceof GeneratedText) {
+                    $content->validateLeader($side);
                     $this->registerTargets($element, $content);
                 }
             }
@@ -1260,6 +1266,8 @@ final class Stylesheet
         // Substitution results are inherited by child elements. If a child dependency changes, the inherited
         // value remains the parent's value.
         $parse = static fn (string $css) => Declarations::parse($css, strings: $strings);
+        $parsePseudo = fn (string $css) => Declarations::parse($css, strings: $strings,
+            styles: $this->counterStyles, pseudo: true);
         $inherited = new SplObjectStorage();
         foreach ($this->document->querySelectorAll('*') as $element) {
             $parent = $element->parentElement;
@@ -1286,10 +1294,10 @@ final class Stylesheet
             foreach (['before', 'after', 'marker'] as $side) {
                 $origin = $values;
                 if (isset($sides[$side])) {
-                    $origin = $this->computeSubstitutions($sides[$side], $values, $parse);
+                    $origin = $this->computeSubstitutions($sides[$side], $values, $parsePseudo);
                 }
                 if (isset($sides[$side.'::marker'])) {
-                    $this->computeSubstitutions($sides[$side.'::marker'], $origin, $parse);
+                    $this->computeSubstitutions($sides[$side.'::marker'], $origin, $parsePseudo);
                 }
             }
             $pseudo[$element] = $sides;
@@ -1824,11 +1832,9 @@ final class Stylesheet
                         $generated = Declarations::parse($blocks, strings: $strings, styles: $styles, pseudo: true);
                         $blockProperty = self::validate($generated, null, $media !== MediaMatch::None);
                     }
-                    if ($side !== 'after') {
-                        foreach ($generated as [, $value]) {
-                            if ($value instanceof GeneratedText && $value->leader !== null) {
-                                throw new InvalidArgumentException('The content value for an inline ::after must start with leader() and be followed by a label.');
-                            }
+                    foreach ($generated as [, $value]) {
+                        if ($value instanceof GeneratedText && $value->leader !== null) {
+                            $value->validateLeader($side);
                         }
                     }
                     $marker = $side === 'marker' || str_ends_with($side, '::marker');
@@ -1910,7 +1916,9 @@ final class Stylesheet
         if ($media === MediaMatch::BySize) {
             $declarations = array_filter($declarations, static fn (array $entry) => $entry[0] !== 'size');
         }
-        $needsNumbers = array_any($declarations, static fn (array $entry) =>
+        $variableContent = array_any($declarations, static fn (array $entry) =>
+            $entry[1] instanceof VariableValue && str_ends_with($entry[0], '.content'));
+        $needsNumbers = $variableContent || array_any($declarations, static fn (array $entry) =>
             str_starts_with($entry[0], 'counter-') || $entry[1] instanceof MarginContent);
         foreach (explode(',', $list) as $selector) {
             $selector = trim($selector);
@@ -1943,6 +1951,7 @@ final class Stylesheet
             };
             $this->hasPageVariables = $this->hasPageVariables
                 || array_any($declarations, static fn (array $entry) => $entry[1] instanceof VariableValue);
+            $this->hasVariableMarginContent = $this->hasVariableMarginContent || $variableContent;
             $this->needsPageNumbers = $this->needsPageNumbers || $needsNumbers;
             $this->pageRules[$name][$kind] ??= [];
             $this->cascade($this->pageRules[$name][$kind], $declarations, [$name !== '', $first, $left + $right]);

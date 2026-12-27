@@ -569,7 +569,7 @@ final class MarginBoxCssTest extends TestCase
 
         foreach ([
             '', 'title', '123', 'normal "Text"', 'none counter(page)', 'no/**/ne',
-            'url("image.png")', 'attr(title)', 'var(--title)', 'counters(page)',
+            'url("image.png")', 'attr(title)', 'var(title)', 'counters(page)',
             'counter(none)', 'counter(default)', 'counter(1chapter)', 'counter("page")',
             'counter()', 'counter(page,)', 'counter(page, lower-greek)', 'counter(page pages)',
             'counter(page, upper-roman, decimal)', 'counter(page, "upper-alpha")', 'counter(page, upper-/**/roman)',

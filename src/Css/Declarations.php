@@ -118,7 +118,7 @@ final class Declarations
     ): array {
         $declarations = [];
         foreach (self::split($css, $strings) as $declaration => [$name, $value, $important]) {
-            $variables = self::variableProperties($name, $value, $declaration, $strings, $page);
+            $variables = self::variableProperties($name, $value, $declaration, $strings, $page, pseudo: $pseudo);
             if ($variables !== null) {
                 foreach ($variables as $property => $parsed) {
                     $declarations[] = [$property, $parsed, $important];
@@ -152,7 +152,7 @@ final class Declarations
             } elseif ($pseudo && $name === 'content') {
                 // On ::marker, set content to normal to restore the default label or to none to hide it.
                 $content = match (strtolower($value)) {
-                    'normal' => 'normal',
+                    'normal', 'initial', 'unset' => 'normal',
                     'none' => null,
                     default => GeneratedText::parse($value, $strings, $styles, pseudo: true)
                         ?? throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}."),
@@ -219,7 +219,8 @@ final class Declarations
     }
 
     private static function variableProperties(
-        string $name, string $value, string $declaration, array $strings, bool $page, bool $marginBox = false,
+        string $name, string $value, string $declaration, array $strings,
+        bool $page, bool $marginBox = false, bool $pseudo = false,
     ): ?array {
         if (str_starts_with($name, '--')) {
             if ($name === '--') {
@@ -234,6 +235,9 @@ final class Declarations
         }
         if (stripos($value, 'var(') === false) {
             return null;
+        }
+        if ($name === 'content' && ($pseudo || $marginBox)) {
+            return [$name => VariableValue::parse($name, $value, $strings)];
         }
         $descriptor = $page && !$marginBox && ($name === 'size' || $name === 'page-orientation');
         if (!$descriptor && !self::allowsVariables($name)) {

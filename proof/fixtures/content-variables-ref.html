@@ -1,0 +1,13 @@
+<!doctype html>
+<style>
+  @page {
+    size: 240px 112px;
+    margin: 28px 12px;
+    @top-left { content: "Orders" }
+    @bottom-right { content: "Page " counter(page) " of " counter(pages) }
+  }
+  @page :left { @top-left { content: "Returns" } }
+  p + p { break-before: page }
+</style>
+<p>17. Apples / Open</p>
+<p>21. Pears / Closed</p>
