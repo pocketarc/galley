@@ -45,11 +45,61 @@ final class SrgbGamut
         return self::mapOutsideGamut($linear, $lab, $clip);
     }
 
-    public static function mapLinear(array $linear, callable $toBytes): ?string
+    public static function lab(array $values, bool $oklab): ?string
+    {
+        if ($values[0] <= 0) {
+            return Color::BLACK;
+        }
+        if ($values[0] >= ($oklab ? 1 : 100)) {
+            return 'ffffff';
+        }
+        $linear = $oklab ? self::fromOklab($values) : self::fromLab($values);
+        if (!array_all($linear, static fn (float $value): bool => is_finite($value))) {
+            return null;
+        }
+
+        // Gamut mapping must use the original Oklab coordinates to preserve hue and lightness
+        // during RGB conversion and round-tripping.
+        return self::mapLinear($linear, self::bytes(...), $oklab ? $values : null);
+    }
+
+    private static function fromLab(array $lab): array
+    {
+        [$lightness, $a, $b] = $lab;
+        $y = $lightness / 116;
+        $inverse = static fn (float $v): float => $v > 8 / 116
+            ? ($v + 16 / 116) ** 3 : $v * 116 * 27 / 24389;
+        $x = $inverse($y + $a / 500) * (0.3457 / 0.3585);
+        $z = $inverse($y - $b / 200) * (0.2958 / 0.3585);
+        $y = $inverse($y);
+
+        // CSS Lab uses a D50 white point.
+        // Convert to D65 with the Bradford transform before converting XYZ to linear sRGB.
+        $d65 = [
+            0.955473421488075 * $x - 0.02309845494876471 * $y + 0.06325924320057072 * $z,
+            -0.0283697093338637 * $x + 1.0099953980813041 * $y + 0.021041441191917323 * $z,
+            0.012314014864481998 * $x - 0.020507649298898964 * $y + 1.330365926242124 * $z,
+        ];
+
+        return self::fromXyz($d65);
+    }
+
+    private static function fromXyz(array $xyz): array
+    {
+        [$x, $y, $z] = $xyz;
+
+        return [
+            12831 / 3959 * $x - 329 / 214 * $y - 1974 / 3959 * $z,
+            -851781 / 878810 * $x + 1648619 / 878810 * $y + 36519 / 878810 * $z,
+            705 / 12673 * $x - 2585 / 12673 * $y + 705 / 667 * $z,
+        ];
+    }
+
+    public static function mapLinear(array $linear, callable $toBytes, ?array $oklab = null): ?string
     {
         $clip = static fn () => $toBytes(array_map(self::encoded(...), self::clip($linear)));
 
-        return self::contains($linear) ? $clip() : self::mapOutsideGamut($linear, self::toOklab($linear), $clip);
+        return self::contains($linear) ? $clip() : self::mapOutsideGamut($linear, $oklab ?? self::toOklab($linear), $clip);
     }
 
     private static function mapOutsideGamut(array $linear, array $lab, callable $clip): ?string
@@ -92,7 +142,12 @@ final class SrgbGamut
             }
         }
 
-        $bytes = array_map(static fn (float $value) => round(self::encoded($value) * 255), $clipped);
+        return self::bytes(array_map(self::encoded(...), $clipped));
+    }
+
+    private static function bytes(array $encoded): string
+    {
+        $bytes = array_map(static fn (float $value) => round($value * 255), $encoded);
 
         return sprintf('%02x%02x%02x', ...$bytes);
     }

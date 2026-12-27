@@ -58,6 +58,7 @@ $suites = [
     'CSS Color Web Platform Tests' => [
         [
             'wpt/css/css-color/*-[0-9][0-9][0-9].html',
+            'wpt/css/css-color/lab-l-over-100-[12].html',
             'wpt/css/css-color/light-dark-currentcolor.html',
             'wpt/css/css-color/light-dark-inheritance.html',
         ],
