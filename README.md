@@ -299,6 +299,8 @@ The selector `.heading + p` matches a paragraph that immediately follows `.headi
 
 You can use `img, p.café { color: navy }` in a stylesheet shared by a web page and a print document. Galley prints the text of `<p class="café">` in navy. The `img` selector is valid in the stylesheet, but Galley rejects `<img>` in the print document's HTML. You can also use `.-paid` and `#--receipt` without escaping the leading hyphens.
 
+Use `.print\:paid` to match `class="print:paid"` and `[data-order\.id]` to match an element with `data-order.id`. For `id="123"`, use `#\31 23`. The space terminates the hexadecimal escape for `1`.
+
 Use `p.note:empty { display: none }` to hide blank notes and their padding. A paragraph still matches `:empty` if it contains only spaces, tabs, line feeds or comments. If it contains a child element, even a hidden `span`, it no longer matches. Use either `:root` or `:scope` to select the document's `html` element. To tighten the line spacing only when `html` has the `compact` class, use `html:root.compact { line-height: 18px }`.
 
 Use `p:is(.paid, .shipped):not(.draft) { color: green }` to print paid or shipped orders in green unless they're drafts. Replace `:is(.paid, .shipped)` with `:where(.paid, .shipped)` to match the same orders without counting either class toward specificity. Empty and unsupported entries in `:is()` and `:where()` are skipped. For example, `p:is(.paid, :unknown)` matches paid paragraphs. If every entry is invalid, no element matches the selector. Arguments for `:not()`, `:has()` and `@supports selector()` must all be valid.

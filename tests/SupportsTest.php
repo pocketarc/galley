@@ -59,7 +59,7 @@ final class SupportsTest extends PaginationTestCase
     #[TestWith(['not unknown({ a[()] } ; )'])]
     #[TestWith(['not unknown(a\)b)'])]
     #[TestWith(['not (background:url(a\)b))'])]
-    #[TestWith(['not selector(a\(b)'])]
+    #[TestWith(['selector(a\(b)'])]
     #[TestWith(['selector( p:has(> strong) )'])]
     #[TestWith(['(SeLeCtOr(a:link::after))'])]
     #[TestWith(['(display:block) and selector(p:is(.a, .b))'])]

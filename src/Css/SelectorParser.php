@@ -12,11 +12,11 @@ final class SelectorParser
 {
     // Deeply nested functions can exhaust small PHP stacks during parsing or matching.
     private const int MAX_NESTING = 64;
-    private const string NTH = '/:nth-((?:last-)?(?:child|of-type))\(([^()]*?)(\)|\sof(?![a-z0-9_\x80-\xff-]))/Ai';
+    private const string NTH = '/:nth-((?:last-)?(?:child|of-type))\(([^()]*?)(\)|\sof(?![a-z0-9_\x1e\x80-\xff-]))/Ai';
 
-    private const string TYPE = '/(?:(?:\*\x0b*+)?\|\x0b*+)?('.Tokenizer::IDENTIFIER.'|\*)/Au';
-    private const string CLASS_OR_ID = '/[.#]'.Tokenizer::IDENTIFIER.'/Au';
-    private const string DIRECTION = '/:[dD][iI][rR]\([\x09-\x0d ]*+('.Tokenizer::IDENTIFIER.')[\x09-\x0d ]*+\)/Au';
+    private const string TYPE = '/(?:(?:\*\x0b*+)?\|\x0b*+)?('.Tokenizer::SELECTOR_NAME.'|\*)/Au';
+    private const string CLASS_OR_ID = '/[.#]'.Tokenizer::SELECTOR_NAME.'/Au';
+    private const string DIRECTION = '/:[dD][iI][rR]\([\x09-\x0d ]*+('.Tokenizer::SELECTOR_NAME.')[\x09-\x0d ]*+\)/Au';
 
     private int $offset = 0;
     private int $nextPrefix = 0;
@@ -163,7 +163,7 @@ final class SelectorParser
         if (preg_match(self::TYPE, $selector, $type, 0, $this->offset)) {
             $withoutNamespace = $type[0][0] === '|';
             if ($type[1] !== '*') {
-                $tag = $type[1];
+                $tag = Tokenizer::selectorName($type[1], $this->strings);
                 ++$specificity[3];
             }
             $this->offset += strlen($type[0]);
@@ -209,8 +209,8 @@ final class SelectorParser
             if (preg_match(self::CLASS_OR_ID, $selector, $token, 0, $this->offset)) {
                 // Some PHP 8.5 DOM builds reject valid non-ASCII selectors such as `.é`, so Galley matches
                 // non-ASCII names directly.
-                if (preg_match('/[^\x00-\x7f]/', $token[0])) {
-                    $attributes[] = AttributeSelector::qualifier($token[0]);
+                if (preg_match('/[\x1e\x80-\xff]/', $token[0])) {
+                    $attributes[] = AttributeSelector::qualifier(Tokenizer::selectorName($token[0], $this->strings));
                 } else {
                     $qualifiers .= $token[0];
                 }
@@ -223,7 +223,8 @@ final class SelectorParser
                 $empty = true;
                 ++$specificity[2];
             } elseif (preg_match(self::DIRECTION, $selector, $token, 0, $this->offset)) {
-                $this->directions[strtolower($token[1])][++$this->nextPrefix] = true;
+                $direction = Tokenizer::selectorName($token[1], $this->strings);
+                $this->directions[strtolower($direction)][++$this->nextPrefix] = true;
                 $required[] = $this->nextPrefix;
                 ++$specificity[2];
             } elseif (preg_match('/:lang\(([^()]*)\)/Ai', $selector, $token, 0, $this->offset)) {
