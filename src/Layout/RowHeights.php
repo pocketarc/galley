@@ -22,12 +22,13 @@ final class RowHeights
         private readonly int $lineHeight,
         private readonly array $heights,
         private readonly array $minimums,
+        private readonly array $gaps = [],
     ) {
         // All unindexed rows have the same line height.
         $this->rows = array_keys($heights);
         $adjustment = 0;
         foreach ($heights as $row => $height) {
-            $adjustment += $height - $lineHeight;
+            $adjustment += $height + ($gaps[$row] ?? 0) - $lineHeight;
             $this->bottoms[] = ($row + 1) * $lineHeight + $adjustment;
         }
 
@@ -68,7 +69,7 @@ final class RowHeights
         foreach ($trial->extra as $row => $space) {
             $shift += $space;
             $trial->shifts[] = $shift;
-            $trial->changedBottoms[] = $this->baseTop($row + 1) + $shift;
+            $trial->changedBottoms[] = $this->baseTop($row + 1) - ($this->gaps[$row + 1] ?? 0) + $shift;
         }
 
         return $trial;
@@ -93,12 +94,12 @@ final class RowHeights
         }
         $earliest = $this->top($end) + $required - $followingHeight;
 
-        return [max($start + 1, $this->rowAt($earliest - 1) + 1), $end];
+        return [max($start + 1, $this->firstStartAt($earliest)), $end];
     }
 
     public function firstFittingStart(int $height): int
     {
-        $first = $this->rowAt($this->top($this->count) - $height - 1) + 1;
+        $first = $this->firstStartAt($this->top($this->count) - $height);
         if ($this->minimums === []) {
             return $first;
         }
@@ -170,12 +171,21 @@ final class RowHeights
 
     private function baseTop(int $row): int
     {
+        $gap = $this->gaps[$row] ?? 0;
         $previous = self::upperBound($this->rows, $row - 1) - 1;
         if ($previous < 0) {
-            return $row * $this->lineHeight;
+            return $gap + $row * $this->lineHeight;
         }
 
-        return $this->bottoms[$previous] + ($row - $this->rows[$previous] - 1) * $this->lineHeight;
+        return $gap + $this->bottoms[$previous] + ($row - $this->rows[$previous] - 1) * $this->lineHeight;
+    }
+
+    private function firstStartAt(int $position): int
+    {
+        // A page can start in the gap before a row because the break discards that gap.
+        $row = $this->rowAt($position - 1);
+
+        return isset($this->gaps[$row]) && $this->top($row) >= $position ? $row : $row + 1;
     }
 
     private function rowAt(int $position): int

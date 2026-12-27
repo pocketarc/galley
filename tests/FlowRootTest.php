@@ -84,10 +84,31 @@ final class FlowRootTest extends PaginationTestCase
         }
     }
 
+    #[TestWith([''])]
+    #[TestWith(['-list-item'])]
+    public function testMarginsFromTheFlowRootExamples(string $suffix): void
+    {
+        $path = __DIR__.'/../proof/wpt/css/css-display/display-flow-root'.$suffix.'-001';
+        $css = 'body {padding-left:100px; font:16px/1 monospace}';
+        $boxes = [];
+        foreach (['', '-ref'] as $variant) {
+            $html = file_get_contents($path.$variant.'.html');
+            self::assertIsString($html);
+            self::assertSame(1, preg_match('~<div style="border:1px solid">.*?(?=\n\n)~s', $html, $match));
+            $boxes[] = $match[0];
+            if ($variant === '' && $suffix !== '') {
+                self::assertSame(1, preg_match('/\.li \{[^}]+}/', $html, $style));
+                $css .= $style[0];
+            }
+        }
+        $rules = '<style>'.$css.'</style>';
+        self::assertSame(Pdf::html($rules.$boxes[1])->output(), Pdf::html($rules.$boxes[0])->output());
+    }
+
     #[TestWith(['float:left'])]
-    #[TestWith(['margin:20px 0'])]
-    #[TestWith(['margin-block-start:1px'])]
-    public function testFlowRootDoesNotEnableFloatsOrVerticalMargins(string $rule): void
+    #[TestWith(['margin:20% 0'])]
+    #[TestWith(['margin-block-start:-1px'])]
+    public function testFlowRootRejectsFloatsAndUnsupportedMargins(string $rule): void
     {
         $this->expectException(InvalidArgumentException::class);
         Pdf::html('<div style="display:flow-root;'.$rule.'">A</div>');

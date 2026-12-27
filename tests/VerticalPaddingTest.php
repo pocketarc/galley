@@ -163,7 +163,7 @@ final class VerticalPaddingTest extends TestCase
     #[TestWith(['<div style="padding:0.1px"></div>', 'whole number of pixels'])]
     #[TestWith(['<div style="padding:10px 0 2%"></div>', 'Unsupported CSS declaration'])]
     #[TestWith(['<div style="padding:4px -1px"></div>', 'Unsupported CSS declaration'])]
-    #[TestWith(['<div style="margin:4px"></div>', 'Unsupported CSS declaration'])]
+    #[TestWith(['<div style="margin:4%"></div>', 'Unsupported CSS declaration'])]
     public function testInvalidSpacingAndOverflowAreRejected(string $html, string $message): void
     {
         $this->expectException(InvalidArgumentException::class);

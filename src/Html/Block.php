@@ -12,6 +12,9 @@ use PocketArc\Galley\Css\TextAlignment;
 
 final readonly class Block
 {
+    public bool $flowRoot;
+    public int $marginTop;
+    public int $marginBottom;
     public int|Length|null $marginLeft;
     public int|Length|null $marginRight;
     public int|Length $paddingLeft;
@@ -52,6 +55,9 @@ final readonly class Block
         public WrapMode $wrapping = WrapMode::AllowSplits,
         public bool $continuesParagraph = false,
     ) {
+        $this->flowRoot = in_array($style['display'] ?? null, ['flow-root', 'flow-root list-item'], true);
+        $this->marginTop = $style['margin-top'] ?? 0;
+        $this->marginBottom = $style['margin-bottom'] ?? 0;
         $this->marginLeft = array_key_exists('margin-left', $style) ? $style['margin-left'] : 0;
         $this->marginRight = array_key_exists('margin-right', $style) ? $style['margin-right'] : 0;
         $this->paddingLeft = $style['padding-left'] ?? 0;

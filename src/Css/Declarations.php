@@ -1063,7 +1063,7 @@ final class Declarations
                 return [];
             }
             $vertical = $edge === 'top' || $edge === 'bottom';
-            if (!$page && !$marginBox && $vertical && !$length->isZero() && ($property === 'margin' || $length->isPercentage())) {
+            if (!$page && !$marginBox && $vertical && !$length->isZero() && $length->isPercentage()) {
                 return [];
             }
             $declarations[$name] = $length;

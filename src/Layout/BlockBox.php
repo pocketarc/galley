@@ -19,6 +19,7 @@ use PocketArc\Galley\Paper;
 
 final class BlockBox
 {
+    public int $top;
     public ?int $bottom = null;
     public readonly BlockWidth $constraint;
     public readonly ?Language $language;
@@ -36,7 +37,6 @@ final class BlockBox
     public function __construct(
         private readonly Block $block,
         ?self $parent,
-        private readonly int $top,
         public readonly LineBreaker $breaker,
     ) {
         $this->constraint = new BlockWidth($block, $parent?->constraint, $breaker);

@@ -222,6 +222,7 @@ sources:
   - tests/TransparentBorderTest.php
   - tests/TransparentPaintTest.php
   - tests/VariablePageHeightTest.php
+  - tests/VerticalMarginTest.php
   - tests/VerticalPaddingTest.php
   - tests/ViewportUnitTest.php
   - tests/PreformattedTest.php
@@ -666,7 +667,7 @@ Use [`<ul>`](https://html.spec.whatwg.org/multipage/grouping-content.html#the-ul
 | Second level | `circle` | Hollow circle |
 | Third level and deeper | `square` | Solid square |
 
-Each enclosing `<ol>`, `<ul>` or `<menu>` adds one level, even if the outer list hides its markers. Every level adds 40 pixels of left padding by default. The list has no vertical margins.
+Each enclosing `<ol>`, `<ul>` or `<menu>` adds one level, even if the outer list hides its markers. Every level adds 40 pixels of left padding by default. The list has no vertical margins by default.
 
 Use `list-style-type` on a list or an individual item. All three list elements accept the shapes above, `none`, [numbering styles](#ordered-lists) and [custom labels](#custom-list-labels). On `<ul>` and `<li>`, the HTML `type` attribute also accepts `disc`, `circle`, `square` and `none` in any combination of uppercase and lowercase letters. A CSS rule on the same element takes precedence.
 
@@ -1865,7 +1866,7 @@ The subtitle `December` starts 12 pixels to the right of `Orders` on the next li
 
 An inline text element accepts [block properties](#block-layout) such as `width`, `padding`, `border` and `break-before` when its winning display value makes it a block, including a block list item. The order of the properties in the rule doesn't matter. With `display: inline` or `display: none`, Galley rejects block properties on that element. It also rejects `inline-block`.
 
-[`flow-root`](https://www.w3.org/TR/css-display-3/#valdef-display-flow-root) starts a new block formatting context. Galley rejects floats and nonzero vertical margins on elements, so `flow-root` and `block` give the same layout with the supported properties. The contents can still span pages.
+[`flow-root`](https://www.w3.org/TR/css-display-3/#valdef-display-flow-root) starts a new block formatting context. Its [vertical margins](#block-margins-and-padding) stay separate from the margins of its children. The contents can still span pages. Galley rejects floats.
 
 Wherever `list-item` is accepted, it can appear with `block` and either `flow` or `flow-root` in any order. Both additions are optional. For example, `display: flow-root list-item` keeps the marker and the automatic counter step. On `li`, a block value without `list-item` removes the marker and the automatic counter step. Adding `flow` to a display value leaves its behavior unchanged. Any winning `display` declaration overrides the HTML default. Even `p { display: block }` makes a paragraph with `hidden` visible if all its ancestors are visible.
 
@@ -2942,7 +2943,7 @@ The properties in this table apply to `body` and [content blocks](/reference/htm
 | `max-width` | `none` (default), a length or a percentage | Sets an upper limit. `none` removes the maximum. |
 | `margin-left`, `margin-right` | `auto`, a length or a percentage | Leave space outside the border. Automatic margins take up any remaining width. |
 | `padding-left`, `padding-right` | A length or a percentage | Leave space between the content and the border. |
-| `margin-top`, `margin-bottom` | Zero or `auto` | Both give zero space. [Margins in `@page`](/reference/html/#page-size-and-margins) can still be nonzero. |
+| `margin-top`, `margin-bottom` | A nonnegative length, `0%` or `auto` | Leave space outside the border. `auto` gives zero space. Adjoining margins collapse to the largest value. |
 | `padding-top`, `padding-bottom` | A nonnegative length or `0%` | Reserve space above or below the content. Galley rejects nonzero percentages on these sides. |
 | `margin`, `padding` | One to four values | Set all four sides. Each value must be valid for every side it sets. |
 | `height` | `auto` or a length | `auto` grows with the contents. A fixed height reserves space on one page. |
@@ -2969,13 +2970,19 @@ The shorthands `margin-inline`, `margin-block`, `padding-inline` and `padding-bl
 
 The logical and physical names for each dimension or side share a [cascade](/reference/html/#css-rules). With `padding-inline: 8px 16px; padding-left: 12px`, the left padding becomes 12 pixels and the right stays at 16.
 
-- On `body` and content blocks, Galley rejects `max-block-size`, nonzero top and bottom margins and nonzero percentages for top and bottom padding.
+- On `body` and content blocks, Galley rejects `max-block-size` and nonzero percentages for top and bottom margins and padding.
 - In [`@page`](/reference/html/#page-size-and-margins), `inline-size` and `block-size` set the width and height of the [selected page box](/reference/html/#page-box-sizing). Their `min-` and `max-` forms limit those dimensions. Page margins and padding accept nonnegative lengths and percentages. Page margins also accept [`auto`](/reference/html/#automatic-page-margins).
 - In [margin boxes](/reference/html/#margin-box-dimensions), all six size properties apply. For example, `max-block-size: 1lh` limits the height to one line. The [box sizing rules](/reference/html/#margin-box-size-limits) determine whether that height includes padding and borders. Margins accept `auto` and negative values.
 
 ### Block margins and padding
 
 Each side [cascades](/reference/html/#css-rules) independently. Margins and padding default to zero with three exceptions. [Ordered lists](/reference/html/#ordered-lists) and [bulleted lists](#bulleted-lists) have 40 pixels of left padding. [Descriptions](/reference/html/#description-lists) have a 40-pixel left margin. [Horizontal rules](/reference/html/#horizontal-rules) have automatic left and right margins. Children inherit neither margins nor padding. The `margin` and `padding` shorthands use the same order as [page margins](/reference/html/#page-size-and-margins). One value sets all sides. Two set top and bottom, then left and right. Three set top, both sides and bottom. Four set top, right, bottom and left.
+
+With `p { margin-block: 8px 12px }`, the first paragraph has 8 pixels above it. Between paragraphs, the 12-pixel bottom margin and the next 8-pixel top margin [collapse](https://www.w3.org/TR/CSS22/box.html#collapsing-margins) to 12 pixels. An empty block with no border, padding or minimum height can join its own margins to that gap. Only the largest margin counts.
+
+A first child's top margin can collapse with its parent's top margin. A last child's bottom margin can collapse with the bottom margin of a parent whose height is `auto`. A border, padding or a line of text between the margins keeps them separate. Set [`display: flow-root`](#display) on the parent to keep both margins of its children inside the parent.
+
+At an [automatic page break](https://www.w3.org/TR/css-break-3/#break-margins), both adjoining margins disappear. A forced break keeps the following block's top margin. For example, `h2 { break-before: page; margin-top: 12px }` places the heading 12 pixels below the top of the printable area.
 
 For example, `padding: 0 10% 0 5%` puts 10% on the right and 5% on the left. Both percentages use the parent's content width on the current sheet, even if the block itself is narrower. For `body`, use the sheet's printable width. Each percentage must give a whole number of pixels. Galley rejects negative spacing and `auto` padding.
 

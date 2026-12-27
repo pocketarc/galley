@@ -8,6 +8,7 @@ use Generator;
 
 final class BreakPlan
 {
+    public private(set) int $gapHeight = 0;
     private int $offset = 0;
     private int $count = 0;
     private int $tallest = 0;
@@ -171,7 +172,8 @@ final class BreakPlan
 
     private function measure(Generator $rows, int $lineHeight): array
     {
-        $heights = $minimums = $starts = $penalties = [];
+        $heights = $minimums = $starts = $penalties = $gaps = [];
+        $bottom = null;
         $previousStart = $previousHeight = 0;
         // Most rows contain one line of text and can start a new page.
         foreach ($rows as $row) {
@@ -192,7 +194,14 @@ final class BreakPlan
                 $this->precedingHeight = $previousHeight;
             }
             $height = $row->bottom - $row->top;
-            if ($height !== $lineHeight) {
+            // The adjoining gap consumes space only when both rows share a sheet. A page break removes it.
+            $gap = $row->top - ($bottom ?? $row->top);
+            $bottom = $row->bottom;
+            if ($gap > 0) {
+                $gaps[$index] = $gap;
+                $this->gapHeight += $gap;
+            }
+            if ($height !== $lineHeight || $gap > 0) {
                 $heights[$index] = $height;
             }
             if ($row->minimumBottom > $row->bottom) {
@@ -207,7 +216,7 @@ final class BreakPlan
         }
 
         return [
-            new RowHeights($this->count, $lineHeight, $heights, $minimums),
+            new RowHeights($this->count, $lineHeight, $heights, $minimums, $gaps),
             new BreakPenalties($this->count, $starts, $penalties),
         ];
     }
