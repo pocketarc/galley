@@ -7,21 +7,32 @@ namespace PocketArc\Galley\Tests;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Css\ComputedFont;
 use PocketArc\Galley\Css\Declarations;
 use PocketArc\Galley\Css\Length;
+use PocketArc\Galley\Css\LengthSum;
+use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
 
 final class PageSizeLimitTest extends TestCase
 {
+    #[TestWith(['width', 'auto', 4])]
     #[TestWith(['min-width', 'auto', 11])]
     #[TestWith(['min-height', 'auto', 11])]
     #[TestWith(['max-width', 'none', 4])]
     #[TestWith(['max-height', 'none', 4])]
     public function testUpstreamParsingExamples(string $name, string $keyword, int $invalid): void
     {
-        $expected = [$keyword => null, '0' => 0, '0.5em' => 8, '10%' => 20];
+        $font = ComputedFont::root([], Font::Courier);
+        $expected = [$keyword => null, '0.5em' => 8, '10%' => 20];
+        if ($name !== 'width') {
+            $expected['0'] = 0;
+        }
+        if (str_ends_with($name, 'width')) {
+            $expected['calc(10% - 0.5em)'] = 12;
+        }
         foreach (['valid' => 10, 'invalid' => $invalid] as $kind => $count) {
             $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-sizing/parsing/'.$name.'-'.$kind.'.html');
             self::assertIsString($html);
@@ -33,7 +44,11 @@ final class PageSizeLimitTest extends TestCase
                 if ($kind === 'valid' && array_key_exists($value, $expected)) {
                     [[$key, $length]] = Declarations::parse($css, page: true);
                     self::assertSame($name, $key);
-                    self::assertSame($expected[$value], $length instanceof Length ? $length->resolve(percentOf: 200) : $length, $css);
+                    self::assertSame($expected[$value], match (true) {
+                        $length instanceof Length => $length->resolve(percentOf: 200),
+                        $length instanceof LengthSum => $length->pixels($font, $font, 200, null),
+                        default => $length,
+                    }, $css);
                     unset($expected[$value]);
                     continue;
                 }
@@ -46,6 +61,18 @@ final class PageSizeLimitTest extends TestCase
             }
         }
         self::assertSame([], $expected);
+    }
+
+    public function testCalculatedWidthsUseThePageFontBeforeSharingSpace(): void
+    {
+        $html = '<style>@page {size:400px 200px; margin:20px auto; width:calc(80% - 2em); font-size:20px}'
+            .'@page :first {font-size:30px} @page :left {max-inline-size:calc(50% + 2em)}</style>X';
+        $flow = Flow::read($html, new Paper());
+        foreach ([[260, 70], [240, 80], [280, 60]] as $index => [$width, $margin]) {
+            $paper = $flow->paperFor('', $index);
+            self::assertSame([$width, $margin, $margin],
+                [$paper->printableWidthPx, $paper->marginLeftPx, $paper->marginRightPx]);
+        }
     }
 
     public function testConflictingLimitsMoveTheFourthLineOntoTheSecondSheet(): void
@@ -66,6 +93,9 @@ final class PageSizeLimitTest extends TestCase
         }
     }
 
+    #[TestWith(['width:calc(75% - 2em); max-inline-size:calc(50% + 24px)', 224, 160])]
+    #[TestWith(['inline-size:calc(5% - 2rem); min-width:calc(40% + 2px)', 162, 160])]
+    #[TestWith(['min-width:calc(60% + 1lh); max-width:calc(25% + 2px)', 260, 160])]
     #[TestWith(['max-width:300px', 300, 160])]
     #[TestWith(['max-width:95%; min-height:50%', 360, 160])]
     #[TestWith(['min-inline-size:100%; min-block-size:120%', 400, 240])]

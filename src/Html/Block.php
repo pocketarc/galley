@@ -40,9 +40,9 @@ final readonly class Block
     public ?string $background;
     public string $backgroundClip;
     public bool $borderBox;
-    public int|Length|null $width;
-    public int|Length|null $minimumWidth;
-    public int|Length|null $maximumWidth;
+    public int|Length|ComputedLength|null $width;
+    public int|Length|ComputedLength|null $minimumWidth;
+    public int|Length|ComputedLength|null $maximumWidth;
     public ?int $height;
     public int $minimumHeight;
     public ?int $maximumHeight;

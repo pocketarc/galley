@@ -8,8 +8,11 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Css\ComputedFont;
 use PocketArc\Galley\Css\Declarations;
 use PocketArc\Galley\Css\Length;
+use PocketArc\Galley\Css\LengthSum;
+use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\Rectangle;
 use PocketArc\Galley\Layout\TextLayout;
@@ -29,6 +32,7 @@ final class BlockWidthTest extends TestCase
         return $matches[1];
     }
 
+    #[TestWith(['width', 'auto', 4])]
     #[TestWith(['min-width', 'auto', 11])]
     #[TestWith(['max-width', 'none', 4])]
     public function testUpstreamWidthLimits(string $property, string $reset, int $invalidCount): void
@@ -37,14 +41,19 @@ final class BlockWidthTest extends TestCase
         $invalid = $this->upstreamValues($property, 'invalid', $invalidCount);
         self::assertContains($reset, $valid);
         self::assertSame([[$property, null, false]], Declarations::parse($property.': '.$reset));
-        $pixels = ['0' => 0, '10%' => 20, '0.5em' => 8];
+        $font = ComputedFont::root([], Font::Courier);
+        $pixels = ['0' => 0, '10%' => 20, '0.5em' => 8, 'calc(10% - 0.5em)' => 12];
         $lengths = array_intersect($valid, array_keys($pixels));
-        self::assertCount(3, $lengths);
+        self::assertCount(4, $lengths);
         foreach ($lengths as $value) {
             [[$name, $length]] = Declarations::parse($property.': '.$value);
             self::assertSame($property, $name);
-            self::assertInstanceOf(Length::class, $length);
-            self::assertSame($pixels[$value], $length->resolve(percentOf: 200));
+            if ($length instanceof LengthSum) {
+                self::assertSame($pixels[$value], $length->pixels($font, $font, 200, null));
+            } else {
+                self::assertInstanceOf(Length::class, $length);
+                self::assertSame($pixels[$value], $length->resolve(percentOf: 200));
+            }
         }
         foreach ([...$invalid, ...array_diff($valid, $lengths, [$reset])] as $value) {
             try {
@@ -54,6 +63,31 @@ final class BlockWidthTest extends TestCase
                 self::assertStringContainsString($value, $error->getMessage());
             }
         }
+    }
+
+    public function testCalculatedWidthsRewrapOneParagraphOnDifferentSheets(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/calculated-widths-print.html');
+        self::assertIsString($html);
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertCount(2, $pages);
+        self::assertSame(['Order 1042'], array_column($pages[0], 'text'));
+        self::assertSame(['ready for pickup'], array_column($pages[1], 'text'));
+        self::assertContainsEquals(new Rectangle('ffff00', 36, 28, 128, 24), $pages[0]);
+        self::assertContainsEquals(new Rectangle('ffff00', 44, 28, 192, 24), $pages[1]);
+        $pdf = Pdf::html($html);
+        self::assertSame([160, 240], array_column($pdf->papers, 'printableWidthPx'));
+        self::assertSame(1, substr_count($pdf->output(), '/S /P '));
+    }
+
+    public function testAnEmptyBlockUsesTheDestinationWidth(): void
+    {
+        $html = '<style>@page {size:100px 40px; margin:0} @page :first {size:51px 20px}'
+            .'p {inline-size:calc(50% + 6px); background:red}</style>A<div><p></p><p>B</p></div>';
+        [$first, $second] = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertSame(['A'], array_column($first, 'text'));
+        self::assertSame(['B'], array_column($second, 'text'));
+        self::assertContainsEquals(new Rectangle('ff0000', 0, 0, 56, 20), $second);
     }
 
     public function testOneParagraphUsesTheMinimumOnTheCoverAndTheMaximumOnPageTwo(): void
@@ -69,6 +103,13 @@ final class BlockWidthTest extends TestCase
         self::assertSame(1, substr_count(Pdf::html($html)->output(), '/S /P '));
     }
 
+    #[TestWith(['inline-size:calc(50% - 1em)', 84])]
+    #[TestWith(['box-sizing:border-box; width:calc(50% + 1rem)', 100])]
+    #[TestWith(['width:calc(10vw + 2ch / 1.2)', 38])]
+    #[TestWith(['width:calc(2px - 20%); min-inline-size:calc(40% + 2px)', 82])]
+    #[TestWith(['width:calc(120% - 1lh); max-width:calc(75% / 3 + 2em)', 82])]
+    #[TestWith(['width:calc(100% + 2em); max-width:calc(10% - 30px); min-width:calc(50% + 1lh)', 120])]
+    #[TestWith(['width:calc(20% + 2px) !important; inline-size:50%', 42])]
     #[TestWith(['max-width:50%', 100])]
     #[TestWith(['box-sizing:border-box; max-width:50%', 84])]
     #[TestWith(['box-sizing:border-box; max-width:100%', 174])]
@@ -119,6 +160,9 @@ final class BlockWidthTest extends TestCase
         self::assertCount(2, Pdf::html($html)->papers);
     }
 
+    #[TestWith(['width:calc(30px - 50%)', 'width:calc(30px - 40%)'])]
+    #[TestWith(['min-inline-size:calc(100% + 1px)', 'min-width:calc(100% + 0px)'])]
+    #[TestWith(['max-width:calc(15px - 20%)', 'max-width:calc(15px + 20%)'])]
     #[TestWith(['min-width:51px', 'min-width:50px'])]
     #[TestWith(['max-width:9px', 'max-width:10px'])]
     #[TestWith(['max-width:10%', 'max-width:10px'])]
@@ -168,6 +212,14 @@ final class BlockWidthTest extends TestCase
 
     public static function invalidLimits(): iterable
     {
+        yield ['<p style="width:calc(100% + 1px)">X</p>'];
+        yield ['<p style="width:calc(5px - 20%)">X</p>'];
+        yield ['<p style="width:calc(1px/**/+ 20%)">X</p>'];
+        yield ['<p style="max-inline-size:calc(10px +/**/20%)">X</p>'];
+        yield ['<div style="width:99px"><p style="min-width:calc(50% - 1px)">X</p></div>'];
+        yield ['<style>@page {width:calc(100% - 1vw)}</style>X'];
+        yield ['<style>@page {inline-size:calc(10px - 20%)}</style>X'];
+        yield ['<style>@media screen {p {max-width:calc(20px + 1)}}</style>X'];
         yield ['<p style="min-width:100%; margin-left:1px">X</p>'];
         yield ['<p style="min-width:101px; max-width:100px">X</p>'];
         yield ['<p style="box-sizing:border-box; max-width:25px; padding:0 8px">X</p>'];

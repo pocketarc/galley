@@ -148,6 +148,8 @@ sources:
   - proof/fixtures/calculated-margins-ref.html
   - proof/fixtures/calculated-padding-print.html
   - proof/fixtures/calculated-padding-ref.html
+  - proof/fixtures/calculated-widths-print.html
+  - proof/fixtures/calculated-widths-ref.html
   - proof/fixtures/calculated-outlines-print.html
   - proof/fixtures/calculated-outlines-ref.html
   - proof/fixtures/margin-box-outlines-print.html
@@ -592,12 +594,16 @@ sources:
   - proof/wpt/css/css-sizing/parsing/box-sizing-valid.html
   - proof/wpt/css/css-sizing/parsing/max-height-invalid.html
   - proof/wpt/css/css-sizing/parsing/max-height-valid.html
+  - proof/wpt/css/css-sizing/parsing/max-width-computed.html
   - proof/wpt/css/css-sizing/parsing/max-width-invalid.html
   - proof/wpt/css/css-sizing/parsing/max-width-valid.html
   - proof/wpt/css/css-sizing/parsing/min-height-invalid.html
   - proof/wpt/css/css-sizing/parsing/min-height-valid.html
+  - proof/wpt/css/css-sizing/parsing/min-width-computed.html
   - proof/wpt/css/css-sizing/parsing/min-width-invalid.html
   - proof/wpt/css/css-sizing/parsing/min-width-valid.html
+  - proof/wpt/css/css-sizing/parsing/width-invalid.html
+  - proof/wpt/css/css-sizing/parsing/width-valid.html
   - proof/wpt/css/css-syntax/anb-parsing.html
   - proof/wpt/css/css-text-decor/parsing/text-decoration-invalid.html
   - proof/wpt/css/css-text-decor/parsing/text-decoration-line-invalid.html
@@ -1741,7 +1747,20 @@ On the second sheet, half of 360 pixels is 180. The maximum brings that down to 
 
 The reference puts the two lines in separate paragraphs with content widths of 120 and 144 pixels and forces the page break. Proof compares both sheets. `BlockWidthTest.php` also checks that the original paragraph keeps one tag in the PDF.
 
-Four CSS sizing files from WPT supply 35 parser cases for `min-width` and `max-width`. PHPUnit checks that Galley accepts eight cases and rejects the other 27. Of those 27, 15 are invalid CSS and 12 use valid CSS that Galley doesn't support, such as `min-content` and `calc()`. These parser checks produce no images.
+Six CSS sizing files from WPT supply 49 parser cases for `width`, `min-width` and `max-width`. On blocks, Galley accepts 15, rejects 19 invalid declarations and rejects 15 valid declarations that need intrinsic sizing, such as `min-content` and `fit-content()`.
+
+### How a calculation changes the width on each sheet
+
+In `calculated-widths-print.html`, the page and the paragraph both use `width: calc(100% - 2em)` with a 20-pixel font. The page subtracts 40 pixels from the sheet width. The paragraph subtracts another 40 from the printable width.
+
+| Sheet width | Printable width | Paragraph before limits | Paragraph after limits |
+| --- | --- | --- | --- |
+| 200 pixels | 160 pixels | 120 pixels | 128 pixels |
+| 280 pixels | 240 pixels | 200 pixels | 192 pixels |
+
+The minimum of `calc(50% + 48px)` widens the first line. The maximum of `calc(75% + 12px)` narrows the second. The 16 characters in `ready for pickup` fill the second line exactly. The reference fixes both widths in pixels and starts a new paragraph on the second sheet. PHPUnit checks that the original still has one paragraph tag.
+
+The header takes half the distance between the corners plus 20 pixels. Its navy background grows from 100 to 140 pixels wide. Separately, `MarginBoxSizeLimitTest.php` uses a 200-pixel row and the 40-pixel font from the WPT computed value tests. It checks five minimum widths and six maximum widths, including a calculation that gives zero. It skips the twelve cases that depend on intrinsic sizing.
 
 ## How a paragraph stays centered across a page break
 
@@ -1779,7 +1798,7 @@ In `page-size-limits-print.html`, the [printable area](/reference/html/#page-siz
 
 The reference fixes the sheet sizes at 220 by 132 and 160 by 108 pixels, including the margins. It forces a break before D and sets the footers to `1/2` and `2/2`. If the width limits changed the text area alone, the shaded rectangles could match while the centered footers landed in different places.
 
-`PageSizeLimitTest.php` checks the sheet dimensions, text and footer positions. It also checks the 35 WPT width declarations and 35 corresponding height declarations in `@page`. Galley accepts 16, rejects 30 invalid declarations and rejects 24 that use unsupported CSS.
+`PageSizeLimitTest.php` checks the sheet dimensions, text and footer positions. It also checks 49 WPT width declarations and 35 height declarations in `@page`. Galley accepts 22, rejects 34 invalid declarations and rejects 28 that use unsupported CSS. The page needs a positive width, so `width: 0` fails here even though it parses on a block.
 
 ## Why the spacing test changes the sheet width
 
@@ -2083,7 +2102,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 276 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 277 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
