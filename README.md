@@ -256,6 +256,8 @@ On a heading, `letter-spacing: 2px` adds two pixels between adjacent characters.
 
 Set `letter-spacing: 10%` to add two pixels between letters at a font size of 20 pixels. At 10 pixels, the same rule adds one pixel. At a boundary between 20-pixel and 10-pixel text, the gap is 1.5 pixels. `word-spacing` also accepts percentages. Each percentage must resolve to a whole number of pixels for every font size that uses it.
 
+Use `word-spacing: calc(1ch - 10%)` to combine lengths and percentages. In 20-pixel Courier, each space is 10 pixels wider with this value. For a child with a 10-pixel font, the inherited length is 12 pixels, and the percentage term contributes -1 pixel. Sums and differences of up to 32 terms are supported for both spacing properties in Galley. Each term and the result must resolve to whole pixels.
+
 Set `text-align` on `html`, `body` or any block inside `body`. Nested blocks inherit the alignment. Use `left`, `center` or `right` to align each line. For example, use `<p style="text-align: right">Total 42</p>` to align the total with the paragraph's right edge.
 
 With `text-align: justify`, Galley distributes the extra space between words on wrapped lines. The last line and each line before a `<br>` stay left-aligned. To center those lines, use `text-align: justify; text-align-last: center`. To justify every line, use `text-align: justify-all`.
@@ -679,7 +681,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Unmodified test and reference files from Web Platform Tests (WPT) are used in 114 of the 263 visual comparisons.
+Of the 264 visual comparisons, 114 use unmodified test and reference files from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
@@ -727,7 +729,7 @@ Proof compares a two-page sample with a reference that uses block borders at the
 
 PHPUnit checks 21 more [CSS Text parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing) for `text-indent`. It also uses Courier to test all eight combinations of line breaks and indentation in the [WPT indentation test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-indent/text-indent-each-line-hanging.html).
 
-PHPUnit checks how Galley parses `letter-spacing` and `word-spacing` using 25 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing). Galley passes 12 of the 18 valid examples and rejects all seven invalid examples. The six valid examples that remain use `calc()`.
+PHPUnit checks how Galley parses `letter-spacing` and `word-spacing` using 25 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing). In Galley, all 18 valid examples are accepted, and all seven invalid examples are rejected.
 
 Each of the six WPT parsing examples for `hyphens` has a PHPUnit check. Galley accepts `manual` and `none`. The valid `auto` value is rejected because Galley has no hyphenation dictionaries. Galley rejects the three invalid examples.
 
@@ -757,7 +759,7 @@ PHPUnit checks that the default `<hr>` styles match the WPT reference for `displ
 
 The PHPUnit tests check how Galley parses heading selectors in all 28 [WPT examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/parsing/parse-heading.html). They use two more WPT files to check which elements each selector matches.
 
-The PHPUnit tests include 29 parsing examples and 25 computed values from the [WPT overflow tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-overflow/parsing). Galley does not support `calc()` and rejects the 14 valid examples that use it.
+The PHPUnit tests include 29 parsing examples and 25 computed values from the [WPT overflow tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-overflow/parsing). For these overflow properties, the 14 valid examples that use `calc()` are rejected.
 
 The 7 additional comparisons pair WPT test files with local references. The remaining pairs are entirely local. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
 

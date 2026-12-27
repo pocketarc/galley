@@ -49,7 +49,12 @@ final class Declarations
                 throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}.");
             }
 
-            yield $declaration => [strtolower($parts[1]), trim($parts[2]), isset($parts[3])];
+            $name = strtolower($parts[1]);
+            $value = trim($parts[2]);
+            if ($name !== 'word-spacing' && $name !== 'letter-spacing') {
+                $value = str_replace("\v", ' ', $value);
+            }
+            yield str_replace("\v", ' ', $declaration) => [$name, $value, isset($parts[3])];
         }
     }
 
@@ -110,7 +115,7 @@ final class Declarations
                 $indent = TextIndent::parse($value, viewport: !$page);
                 $properties = $indent === null ? [] : [$name => $indent];
             } elseif ($name === 'word-spacing' || $name === 'letter-spacing') {
-                $spacing = self::textSpacing($value, viewport: !$page);
+                $spacing = TextSpacing::parse($value, viewport: !$page);
                 $properties = $spacing === null ? [] : [$name => $spacing];
             } elseif ($name === 'text-underline-offset') {
                 $properties = self::underlineOffset($value, viewport: !$page);
@@ -208,7 +213,7 @@ final class Declarations
             ],
             'text-align-all' => [$name => $initial ? TextAlign::Left : null],
             'text-align-last' => [$name => $initial ? TextAlign::Auto : null],
-            'word-spacing', 'letter-spacing' => [$name => $initial ? [] : null],
+            'word-spacing', 'letter-spacing' => [$name => $initial ? TextSpacing::normal() : null],
             default => null,
         };
         if ($page || $shared !== null) {
@@ -229,11 +234,6 @@ final class Declarations
             'direction' => [$name => 'ltr'],
             default => null,
         };
-    }
-
-    private static function textSpacing(string $value, bool $viewport): ?array
-    {
-        return $value === 'normal' ? [] : self::signedLength($value, $viewport, percentage: true);
     }
 
     private static function underlineOffset(string $value, bool $viewport): array
@@ -544,7 +544,7 @@ final class Declarations
                     'color' => Color::parse($value),
                     'text-transform' => TextTransform::tryFrom($value),
                     'text-indent' => TextIndent::parse($value, viewport: false),
-                    'letter-spacing', 'word-spacing' => self::textSpacing($value, viewport: false),
+                    'letter-spacing', 'word-spacing' => TextSpacing::parse($value, viewport: false),
                     'vertical-align' => in_array($value, ['top', 'middle', 'bottom'], true) ? $value : null,
                     'z-index' => self::stackLevel($value),
                     default => null,

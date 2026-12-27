@@ -12,8 +12,8 @@ final readonly class TextAlignment
         private TextAlign $last = TextAlign::Auto,
         private string $method = 'auto',
         public ?TextIndent $indent = null,
-        public array $wordSpacing = [],
-        public array $letterSpacing = [],
+        public ?TextSpacing $wordSpacing = null,
+        public ?TextSpacing $letterSpacing = null,
         public bool $anywhere = false,
         public ?ComputedFont $indentFont = null,
     ) {}
@@ -27,23 +27,14 @@ final readonly class TextAlignment
         // A child inherits its parent's computed length regardless of font. Percentages resolve against the child's width.
         $indent = $style['text-indent'] ?? $this->indent;
         $indentFont = isset($style['text-indent']) ? $font : $this->indentFont;
-        $word = self::spacing($style['word-spacing'] ?? null, $this->wordSpacing, $font);
-        $letter = self::spacing($style['letter-spacing'] ?? null, $this->letterSpacing, $font);
+        $word = isset($style['word-spacing']) ? $style['word-spacing']->declaredOn($font) : $this->wordSpacing;
+        $letter = isset($style['letter-spacing']) ? $style['letter-spacing']->declaredOn($font) : $this->letterSpacing;
         $anywhere = $style['line-break'] ?? $this->anywhere;
 
         return $all === $this->all && $last === $this->last && $method === $this->method && $indent === $this->indent
             && $word === $this->wordSpacing && $letter === $this->letterSpacing && $anywhere === $this->anywhere
             && $font === $this->font && $indentFont === $this->indentFont
             ? $this : new self($font, $all, $last, $method, $indent, $word, $letter, $anywhere, $indentFont);
-    }
-
-    private static function spacing(?array $value, array $inherited, ComputedFont $font): array
-    {
-        if ($value === null) {
-            return $inherited;
-        }
-
-        return $value === [] ? [] : [$value[0], $value[1], $font];
     }
 
     public function offsets(string $line, int|float $free, bool $wraps): array

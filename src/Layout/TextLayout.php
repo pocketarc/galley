@@ -11,6 +11,7 @@ use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Css\ComputedFont;
 use PocketArc\Galley\Css\PageBreak;
 use PocketArc\Galley\Css\TextAlignment;
+use PocketArc\Galley\Css\TextSpacing;
 use PocketArc\Galley\Html\Block;
 use PocketArc\Galley\Html\BreakType;
 use PocketArc\Galley\Html\ElementStrings;
@@ -1039,21 +1040,15 @@ final class TextLayout
         yield from $this->wrapLines($text, $parent, $keepEmpty, $name, $inline, $firstInBlock, $start, $continuation);
     }
 
-    private function spacing(array $value, int $size): int
+    private function spacing(?TextSpacing $value, int $size): int
     {
-        if ($value === []) {
-            return 0;
-        }
-        [$length, $sign] = $value;
-        $root = $this->flow->rootAlignment->font;
-
-        return $sign * ($value[2] ?? $root)->pixels($length, $root, $size, $this->flow->paper);
+        return $value?->pixels($this->flow->rootAlignment->font, $size, $this->flow->paper) ?? 0;
     }
 
     private function spacingDeltas(TextAlignment $alignment, int $word, int $letter, array $faces, array $breaks): array
     {
-        if (($word === 0 || !$alignment->wordSpacing[0]->isPercentage())
-            && ($letter === 0 || !$alignment->letterSpacing[0]->isPercentage())) {
+        // A zero sum for the block font can differ in a span because the percentage uses the span's font size.
+        if (!$alignment->wordSpacing?->hasPercentage && !$alignment->letterSpacing?->hasPercentage) {
             return [];
         }
 
@@ -1114,7 +1109,7 @@ final class TextLayout
             $faces = $inline->fontsFrom($start, strlen($text));
             $breaks = $alignment->anywhere && $inside === null ? [] : $inline->breaksFrom($start);
             $deltas = $this->spacingDeltas($alignment, $word, $letter, $faces, $breaks);
-            $breaker = $word === 0 && $letter === 0 && !$alignment->anywhere && $faces === []
+            $breaker = $word === 0 && $letter === 0 && !$alignment->anywhere && $faces === [] && $deltas === []
                 ? ($parent->breaker ?? $this->breaker)
                 : new LineBreaker($font->face, $font->sizePx, $font->lineHeightPx, $word, $letter, $alignment->anywhere,
                     $faces, $deltas);

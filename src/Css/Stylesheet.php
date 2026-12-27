@@ -92,7 +92,7 @@ final class Stylesheet
         foreach ($document->querySelectorAll('[style]') as $element) {
             $strings = [];
             $css = Tokenizer::prepare($element->getAttribute('style') ?? '', $strings);
-            $declarations = Declarations::parse(str_replace("\v", ' ', $css), strings: $strings, styles: $this->counterStyles);
+            $declarations = Declarations::parse($css, strings: $strings, styles: $this->counterStyles);
             $this->apply($element, $declarations, [1, 0, 0, 0]);
         }
         foreach ($this->blockProperties as [$element, $property]) {
@@ -130,8 +130,8 @@ final class Stylesheet
             $last === 'match-parent' ? TextAlign::Left : $last,
             $style['text-justify'][1] ?? 'auto',
             $style['text-indent'][1] ?? null,
-            $style['word-spacing'][1] ?? [],
-            $style['letter-spacing'][1] ?? [],
+            $style['word-spacing'][1] ?? null,
+            $style['letter-spacing'][1] ?? null,
             $style['line-break'][1] ?? false,
         );
     }
@@ -438,10 +438,6 @@ final class Stylesheet
         $pageColor = $this->pageColor($rules);
         $alignment = $this->pageAlignment($this->rootAlignment, $rules, $font);
         $transform = $rules['text-transform'][1] ?? $this->rootTransform;
-        $spacing = [
-            'word-spacing' => $this->rootAlignment->wordSpacing,
-            'letter-spacing' => $this->rootAlignment->letterSpacing,
-        ];
         $boxes = [];
         foreach (self::MARGIN_BOXES as $box => [$horizontal, $vertical]) {
             $prefix = '@'.$box.'.';
@@ -460,6 +456,8 @@ final class Stylesheet
                 'line-height' => $boxFont->lineHeightPx,
                 'content' => $content,
                 'text-align' => $boxAlignment,
+                'word-spacing' => $boxAlignment->wordSpacing?->pixels($this->rootFont, $boxFont->sizePx, $viewport) ?? 0,
+                'letter-spacing' => $boxAlignment->letterSpacing?->pixels($this->rootFont, $boxFont->sizePx, $viewport) ?? 0,
                 'text-indent' => $indent === null || $indent->length->isPercentage() ? 0
                     : $indent->offsets(($boxAlignment->indentFont ?? $this->rootFont)->pixels(
                         $indent->length, $this->rootFont, viewport: $viewport,
@@ -490,17 +488,6 @@ final class Stylesheet
                         ?? Declarations::MEDIUM_LINE_WIDTH_PX)
                     : 0;
             }
-            foreach ($spacing as $property => $inherited) {
-                // Length values resolve with the font metrics from their declaration.
-                // Percentages resolve with the font size of each margin box.
-                [$value, $source] = match (true) {
-                    isset($rules[$prefix.$property][1]) => [$rules[$prefix.$property][1], $boxFont],
-                    isset($rules[$property][1]) => [$rules[$property][1], $font],
-                    default => [$inherited, $this->rootFont],
-                };
-                $boxes[$box][$property] = $value === [] ? 0
-                    : $value[1] * $source->pixels($value[0], $this->rootFont, $boxFont->sizePx, $viewport);
-            }
         }
 
         return [
@@ -521,6 +508,8 @@ final class Stylesheet
         return $parent->forChild([
             'font' => $font,
             'text-indent' => $rules[$prefix.'text-indent'][1] ?? null,
+            'word-spacing' => $rules[$prefix.'word-spacing'][1] ?? null,
+            'letter-spacing' => $rules[$prefix.'letter-spacing'][1] ?? null,
             'text-align-all' => $all === null ? $default : $all[1],
             'text-align-last' => $lastValue === 'match-parent' ? null : $lastValue,
             'text-justify' => $rules[$prefix.'text-justify'][1] ?? null,
@@ -1104,7 +1093,7 @@ final class Stylesheet
             }
 
             if (preg_match('/\A@page(?=\s|:|\z)/i', $prelude)) {
-                $this->pendingRules[] = [trim(substr($prelude, 5)), self::pageBlocks($css, $offset), $strings, $media];
+                $this->pendingRules[] = [trim(substr($prelude, 5)), self::pageBlocks($source, $offset), $strings, $media];
                 continue;
             }
             if (!preg_match('/([^{}]*)\}\s*/A', $css, $block, 0, $offset)) {
@@ -1124,7 +1113,8 @@ final class Stylesheet
             }
 
             $selectors = substr($source, $start, strlen($rule[1]));
-            $this->pendingRules[] = [$selectors, $block[1], $strings, $media];
+            $body = substr($source, $start + strlen($rule[0]), strlen($block[1]));
+            $this->pendingRules[] = [$selectors, $body, $strings, $media];
         }
         if ($parents !== []) {
             throw new InvalidArgumentException('Invalid CSS rule.');
