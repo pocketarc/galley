@@ -39,6 +39,7 @@ For `font-style: oblique 10deg`, Galley selects the family's built-in italic or 
 | `<strong>`, `<b>` | Heavier font weight |
 | `<em>`, `<i>`, `<cite>`, `<dfn>`, `<var>` | Italic |
 | `<code>`, `<kbd>`, `<samp>` | Monospace |
+| `<a>` | Anchors with `href` print in blue with a solid underline. |
 | `<abbr>` | Dotted underline with a `title` attribute. |
 | `<u>`, `<ins>` | Underline |
 | `<s>`, `<del>` | Strikethrough |
@@ -79,6 +80,8 @@ Use `<small>` for fine print. In `H<sub>2</sub>O`, the 2 is a subscript. In `m<s
 To align a subscript or superscript with its parent's baseline, set `vertical-align: baseline`. To raise inline text, set `vertical-align` to a positive length. To lower it, use a negative length.
 
 With `line-height: 32px`, `vertical-align: calc(25% - 2px)` shifts text up by 6 pixels. A child with `vertical-align: inherit` shifts up another 6 pixels even when its line height differs.
+
+To print a link destination after its text, use `a:link::after { content: " (" attr(href) ")" }`. For `<a href="/guide">Guide</a>`, the printed text is `Guide (/guide)`. Every hyperlink matches `:link`, and none matches `:visited`. Galley does not fetch link destinations or add clickable links to the PDF.
 
 With `<abbr title="Estimated time of arrival">ETA</abbr>`, Galley prints only ETA with a dotted underline. To remove the underline, omit `title` or use `abbr { text-decoration: none }`.
 
@@ -757,7 +760,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 299 visual comparisons include 115 unchanged pairs from Web Platform Tests (WPT).
+The 300 visual comparisons include 115 unchanged pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

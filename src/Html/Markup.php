@@ -23,6 +23,7 @@ final class Markup
         'ol' => [...self::TEXT_ATTRIBUTES, 'start', 'reversed', 'type'],
         'ul' => [...self::TEXT_ATTRIBUTES, 'type'],
         'li' => [...self::TEXT_ATTRIBUTES, 'value', 'type'],
+        'a' => [...self::TEXT_ATTRIBUTES, 'href', 'target', 'download', 'ping', 'rel', 'hreflang', 'type', 'referrerpolicy'],
         'q' => [...self::TEXT_ATTRIBUTES, 'cite'],
         'time' => [...self::TEXT_ATTRIBUTES, 'datetime'],
         'data' => [...self::TEXT_ATTRIBUTES, 'value'],
@@ -51,7 +52,7 @@ final class Markup
     {
         return in_array($tag, [
             'span', 'strong', 'b', 'em', 'i', 'cite', 'dfn', 'var', 'code', 'kbd', 'samp', 'abbr', 'u', 's', 'ins', 'del',
-            'small', 'sub', 'sup', 'mark', 'time', 'data', 'q',
+            'small', 'sub', 'sup', 'mark', 'time', 'data', 'q', 'a',
         ], true);
     }
 

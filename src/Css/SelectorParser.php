@@ -130,7 +130,7 @@ final class SelectorParser
         $positions = [];
         $attributes = [];
         $conditions = [];
-        $headingTags = null;
+        $allowedTags = null;
         $empty = false;
         while ($this->offset < strlen($selector)) {
             if (preg_match('/(?|::(marker)|::?((?:before|after)(?:::marker)?))(?![a-z0-9_-])/Ai', $selector, $token, 0, $this->offset)) {
@@ -177,9 +177,15 @@ final class SelectorParser
                     ?? throw Selector::unsupported($selector, $this->strings);
                 $required[] = $this->nextPrefix;
                 ++$specificity[2];
+            } elseif (preg_match('/:(any-link|link|visited)/Ai', $selector, $token, 0, $this->offset)) {
+                // Galley has no browsing history, so every hyperlink matches `:link` and none matches `:visited`.
+                $tags = strtolower($token[1]) === 'visited' ? [] : ['a' => true, 'area' => true];
+                $allowedTags = $allowedTags === null ? $tags : array_intersect_key($allowedTags, $tags);
+                $attributes[] = AttributeSelector::presence('href');
+                ++$specificity[2];
             } elseif (preg_match('/:heading(?:\(([^()]*)\))?/Ai', $selector, $token, 0, $this->offset)) {
                 $tags = $this->headingTags($token[1] ?? null);
-                $headingTags = $headingTags === null ? $tags : array_intersect_key($headingTags, $tags);
+                $allowedTags = $allowedTags === null ? $tags : array_intersect_key($allowedTags, $tags);
                 ++$specificity[2];
             } elseif (preg_match('/:(first|last|only)-(child|of-type)/Ai', $selector, $token, 0, $this->offset)) {
                 $which = strtolower($token[1]);
@@ -213,7 +219,7 @@ final class SelectorParser
             $this->needsTotals = true;
         }
 
-        return new CompoundSelector($required, $tag, $qualifiers, $positions, $attributes, $conditions, $headingTags, $empty);
+        return new CompoundSelector($required, $tag, $qualifiers, $positions, $attributes, $conditions, $allowedTags, $empty);
     }
 
     private function headingTags(?string $arguments): array

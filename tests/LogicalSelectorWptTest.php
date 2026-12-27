@@ -74,7 +74,8 @@ final class LogicalSelectorWptTest extends TestCase
         self::checkSelectors('not', $markup, [
             ['d', 'h'],
             ['root', 'head', 'body', 'b', 'c', 'e', 'f', 'g'],
-            null, null, null, null,
+            ['root', 'head', 'body', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'],
+            null, null, null,
             ['a', 'd', 'h'],
             ['a', 'd', 'h'],
             ['root', 'head', 'body', 'a', 'b', 'e', 'f', 'g', 'h'],
@@ -92,7 +93,7 @@ final class LogicalSelectorWptTest extends TestCase
     public function testRelationalSelectors(): void
     {
         $markup = '<html id=root><head id=head></head><body id=body>'
-            .'<section id=a class=a><div id=b class=b><p id=c class=c a=b><span id=d class=d></span></p>'
+            .'<section id=a class=a><div id=b class=b><a id=c class=c a=b><span id=d class=d></span></a>'
             .'<p class=e id=e></p></div><p id=f class=c></p></section><p id=g class=a></p><p id=h class=b></p>';
         self::checkSelectors('has', $markup, [
             ['root', 'body', 'a', 'b'],
@@ -118,7 +119,7 @@ final class LogicalSelectorWptTest extends TestCase
             ['a'],
             null, null,
             null, null, null, null, null, null,
-        ], [':has(a)' => ':has(p)']);
+        ], []);
     }
 
     #[TestWith(['has-basic', 15])]

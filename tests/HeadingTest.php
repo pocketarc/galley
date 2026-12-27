@@ -101,7 +101,7 @@ final class HeadingTest extends TestCase
     #[TestWith(['<h2 align="center">Stock</h2>'])]
     #[TestWith(['<h3 style="display:inline">Stock</h3>'])]
     #[TestWith(['<h4 style="font-size:18">Stock</h4>'])]
-    #[TestWith(['<h5 hidden><a>Stock</a></h5>'])]
+    #[TestWith(['<h5 hidden><a src="stock">Stock</a></h5>'])]
     #[TestWith(['<style>h0 {color:navy}</style>'])]
     #[TestWith(['<style>h10 {color:navy}</style>'])]
     public function testUnsupportedMarkupAndStylesStillFail(string $html): void

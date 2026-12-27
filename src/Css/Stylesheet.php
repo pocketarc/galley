@@ -914,6 +914,10 @@ final class Stylesheet
             'strong', 'b' => ['font-weight' => [[], 'bolder']],
             'em', 'i', 'cite', 'dfn', 'var', 'address' => ['font-style' => [[], 'italic']],
             'code', 'kbd', 'samp' => ['font-family' => [[], Font::Courier]],
+            'a' => $element->hasAttribute('href') ? [
+                'color' => [[], '0000ff'],
+                'text-decoration-line' => [[], ['underline']],
+            ] : [],
             'abbr' => $element->hasAttribute('title') ? [
                 'text-decoration-line' => [[], ['underline']],
                 'text-decoration-style' => [[], 'dotted'],
