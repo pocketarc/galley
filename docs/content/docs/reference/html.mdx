@@ -460,7 +460,7 @@ Galley accepts only `wrap` and `nowrap` for `text-wrap` and `text-wrap-mode` apa
 | Nonnegative number | That many spaces in the block font, including letter and word spacing |
 | Nonnegative [length](/reference/html/#lengths) | The length in whole CSS pixels |
 | `0` or `0px` | No advance |
-| `calc()` | A number of spaces or a length, depending on the expression |
+| `calc()`, `min()`, `max()`, `clamp()` | A number of spaces or a length, depending on the expression |
 
 ```html
 <pre style="font-size: 20px; tab-size: 4">A&#9;B
@@ -1555,7 +1555,7 @@ Each property takes part in the cascade separately. For example, `font-weight: b
 
 The size can be a length, a percentage, a [calculation](#calculations-for-text) or a [font size keyword](/reference/html/#font-size-keywords). Galley rejects system fonts such as `menu`, small caps and condensed or expanded widths.
 
-The size and line height can use [comparison functions](#size-comparisons). With a 20-pixel parent font, `font: clamp(12px, 80%, 18px)/max(1em + 4px, 18px) Courier` selects 16-pixel Courier. The `1em` in the line height uses that 16-pixel size, so the lines are 20 pixels apart. `1lh` in either position uses the parent’s line height. Galley accepts lengths and percentages in these comparisons. For a unitless multiplier, use a number or a numeric `calc()` expression.
+The size and line height can use [comparison functions](#size-comparisons). With a 20-pixel parent font, `font: clamp(12px, 80%, 18px)/max(1em + 4px, 18px) Courier` selects 16-pixel Courier. The `1em` in the line height uses that 16-pixel size, so the lines are 20 pixels apart. `1lh` in either position uses the parent’s line height. Galley accepts lengths and percentages in these comparisons. For a unitless multiplier, use a number or a [numeric calculation](#calculations-for-text).
 
 In `font: calc(50% + 2px)/calc(3 / 2) Courier`, the slash between the calculations separates the size from the line height. The slash inside the second calculation means division. With a 20-pixel parent font, this sets 12-pixel Courier on 18-pixel lines.
 
@@ -3239,9 +3239,9 @@ Use [`min()`, `max()` and `clamp()`](https://www.w3.org/TR/css-values-4/#comp-fu
 
 `min()` and `max()` take one or more comma-separated arguments. `clamp()` takes three. If the minimum exceeds the maximum, the minimum wins. Use `none` to omit either bound. For example, `clamp(none, 75%, 180px)` has the same effect as `min(75%, 180px)`.
 
-Each argument can be a length, a percentage, an [arithmetic expression](#calculations-for-text) or another complete function. For example, `min(280px, max(120px, 75%))` works. Galley accepts up to 32 numeric terms in total and 32 levels of nesting. It rejects arithmetic around a function, such as `calc(min(100%, 280px) - 2em)`.
+Each argument can be a length, a percentage, an [arithmetic expression](#calculations-for-text) or another complete function. For `line-height` and `tab-size`, you can also compare unitless numbers. All the arguments in a numeric comparison must be numbers, apart from `none` for an omitted bound. For example, `min(280px, max(120px, 75%))` works. Galley accepts up to 32 numeric terms in total and 32 levels of nesting. It rejects arithmetic around a function, such as `calc(min(100%, 280px) - 2em)`.
 
-Border and outline widths, outline offsets and clipping offsets accept lengths only. A negative result sets a width to zero and moves an offset inward. Every argument must resolve to whole pixels, even when another argument determines the size. A percentage in any argument makes a block's height depend on its [parent's height](#height-limits). Page and margin box dimensions exclude viewport units.
+Border and outline widths, outline offsets and clipping offsets accept lengths only. A negative result sets a width to zero and moves an offset inward. Every length or percentage argument must resolve to whole pixels, even when another argument determines the size. A percentage in any argument makes a block's height depend on its [parent's height](#height-limits). Page and margin box dimensions exclude viewport units.
 
 ### Width limits
 
@@ -3435,6 +3435,10 @@ In 20-pixel Courier, `word-spacing: -12px` with normal letter spacing closes the
 ## Calculations for text
 
 For `font-size`, `line-height`, `vertical-align`, `text-indent`, `letter-spacing`, `word-spacing`, `text-decoration-thickness` and `text-underline-offset`, [`calc()`](https://www.w3.org/TR/css-values-4/#calc-func) accepts up to 32 numbers, lengths and percentages in total. Galley evaluates multiplication and division from left to right before addition and subtraction. The same rules apply to [tab stops](#tab-stops), which exclude percentages. Only `line-height` and `tab-size` accept calculations made entirely of numbers. `font-size` and `line-height` exclude viewport units.
+
+For example, `line-height: clamp(1, 3 / 2, 2)` selects a multiplier of 1.5. A block in 20-pixel type has 30-pixel lines. A child in 10-pixel type inherits the multiplier and has 15-pixel lines. With `tab-size: min(4, 5 / 2)`, each block uses two and a half spaces in its own font.
+
+Galley compares numbers as exact fractions before applying the winning value to the font. For example, `max(1 / 3, 1.5)` gives a 24-pixel line at a font size of 16 pixels. Only the selected number has to produce a whole-pixel line height. A tab interval can include thousandths of a pixel.
 
 | Operator | Rule | Example in 20-pixel Courier |
 | --- | --- | --- |

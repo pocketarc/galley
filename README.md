@@ -190,6 +190,8 @@ Use `<pre>` to print code in Courier with the spaces and line breaks you typed. 
 
 To set tab stops four spaces apart, use `pre { tab-size: 4 }`. To set them 48 pixels apart regardless of the font, use `tab-size: 48px`. The default is eight spaces.
 
+With `line-height: clamp(1, 3 / 2, 2)`, the lines are 30 pixels apart at a font size of 20 pixels and 15 pixels apart at 10 pixels. With `tab-size: min(4, 5 / 2)`, a tab interval spans two and a half spaces in the block's font.
+
 Use `tab-size: calc(5 / 2)` to place tab stops two and a half spaces apart. With a 20-pixel Courier font, the interval is 30 pixels. A child block with a 10-pixel Courier font has a 15-pixel interval. Set `tab-size: calc(2ch + 6px)` on the parent to keep the interval at 30 pixels in both blocks.
 
 Use `white-space: pre-line` to print a mailing address with the line breaks from your HTML. Galley collapses each run of spaces and tabs to a single space and wraps long lines to fit. To treat line breaks inside a nested `<span>` as spaces, set `white-space: normal` on that span.
@@ -719,7 +721,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 284 visual comparisons include 115 unchanged WPT test/reference pairs.
+Of the 285 visual comparisons, 115 are unmodified test/reference pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

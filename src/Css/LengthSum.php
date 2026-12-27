@@ -35,17 +35,13 @@ final readonly class LengthSum implements LengthCalculation
 
     public static function expression(string $expression, bool $viewport, int &$remaining): ?self
     {
-        $groups = self::groups($expression);
+        $groups = self::groups($expression, $remaining);
         if ($groups === null) {
             return null;
         }
         $terms = [];
         $hasPercentage = false;
         foreach ($groups as [$sign, $parts]) {
-            $remaining -= intdiv(count($parts) + 1, 2);
-            if ($remaining < 0) {
-                return null;
-            }
             if (count($parts) === 1) {
                 $value = trim($parts[0]);
                 // In `calc()`, a unitless zero is a number and cannot be added to a length.
@@ -70,16 +66,16 @@ final readonly class LengthSum implements LengthCalculation
         return new self($terms, $hasPercentage);
     }
 
-    public static function number(string $expression): ?Length
+    public static function number(string $expression, int &$remaining): ?LengthScale
     {
-        $groups = self::groups($expression);
+        $groups = self::groups($expression, $remaining);
         if ($groups === null) {
             return null;
         }
         $number = new LengthScale(0);
         foreach ($groups as [$sign, $parts]) {
             $product = self::product($parts);
-            if ($product === null) {
+            if ($product === null || $product[1] !== null) {
                 return null;
             }
             $number = $number->plus($product[0], $sign);
@@ -88,10 +84,10 @@ final readonly class LengthSum implements LengthCalculation
             }
         }
 
-        return Length::multiplier($number);
+        return $number;
     }
 
-    private static function groups(string $value): ?array
+    private static function groups(string $value, int &$remaining): ?array
     {
         $expression = trim($value);
         // CSS requires whitespace on both sides of binary `+` and `-` operators. Comments do not satisfy that requirement.
@@ -99,9 +95,10 @@ final readonly class LengthSum implements LengthCalculation
             return null;
         }
         $parts = preg_split('~([*/]|(?<=\s)[+-](?=\s))~', $expression, self::MAX_TERMS + 1, PREG_SPLIT_DELIM_CAPTURE);
-        if ($parts === false || count($parts) > 2 * self::MAX_TERMS - 1) {
+        if ($parts === false || count($parts) > 2 * $remaining - 1) {
             return null;
         }
+        $remaining -= intdiv(count($parts) + 1, 2);
         $groups = [];
         $sign = 1;
         $start = 0;

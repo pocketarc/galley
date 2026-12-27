@@ -70,6 +70,50 @@ final readonly class LengthScale
         return new self(intdiv(abs($numerator), $factor), intdiv($denominator, $factor), $numerator < 0 ? -1 : 1);
     }
 
+    public static function choose(string $operator, array $values): self
+    {
+        if ($operator === 'clamp') {
+            [$lower, $value, $upper] = $values;
+            $bounded = $value->compare($upper) > 0 ? $upper : $value;
+
+            return $bounded->compare($lower) < 0 ? $lower : $bounded;
+        }
+        $chosen = $values[0];
+        $direction = $operator === 'min' ? -1 : 1;
+        foreach ($values as $value) {
+            if ($value->compare($chosen) === $direction) {
+                $chosen = $value;
+            }
+        }
+
+        return $chosen;
+    }
+
+    public function compare(self $other): int
+    {
+        if ($this->sign !== $other->sign) {
+            return $this->sign <=> $other->sign;
+        }
+        // Cross-multiplication could overflow, so compare whole parts first and invert only the remainders.
+        $direction = $this->sign;
+        [$a, $b] = [$this->numerator, $this->denominator];
+        [$c, $d] = [$other->numerator, $other->denominator];
+        while (true) {
+            $whole = intdiv($a, $b) <=> intdiv($c, $d);
+            if ($whole !== 0) {
+                return $direction * $whole;
+            }
+            $left = $a % $b;
+            $right = $c % $d;
+            if ($left === 0 || $right === 0) {
+                return $direction * ($left <=> $right);
+            }
+            [$a, $b] = [$b, $left];
+            [$c, $d] = [$d, $right];
+            $direction = -$direction;
+        }
+    }
+
     private static function gcd(int $a, int $b): int
     {
         while ($b !== 0) {

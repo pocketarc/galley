@@ -18,16 +18,14 @@ final readonly class LengthComparison implements LengthCalculation
         $this->hasPercentage = array_any($arguments, static fn (LengthCalculation $arg) => $arg->hasPercentage);
     }
 
-    public static function lengthOrNumber(string $value, bool $viewport, bool $percentage): LengthCalculation|Length|null
+    public static function parse(string $value, bool $viewport, bool $percentage = true): ?LengthCalculation
     {
-        if (preg_match('/\Acalc\(([^a-z%()]++)\)\z/', $value, $match)) {
-            return LengthSum::number($match[1]);
-        }
+        $result = self::lengthOrNumber($value, $viewport, $percentage);
 
-        return self::parse($value, $viewport, $percentage);
+        return $result instanceof LengthCalculation ? $result : null;
     }
 
-    public static function parse(string $value, bool $viewport, bool $percentage = true): ?LengthCalculation
+    public static function lengthOrNumber(string $value, bool $viewport, bool $percentage): LengthCalculation|Length|null
     {
         if (!$percentage && str_contains($value, '%')) {
             return null;
@@ -38,14 +36,17 @@ final readonly class LengthComparison implements LengthCalculation
 
         $remaining = LengthSum::MAX_TERMS;
         $offset = 0;
-        $length = self::comparison($value, $viewport, $offset, 1, $remaining);
+        $result = self::comparison($value, $viewport, $offset, 1, $remaining);
+        if ($offset !== strlen($value)) {
+            return null;
+        }
 
-        return $offset === strlen($value) ? $length : null;
+        return $result instanceof LengthScale ? Length::multiplier($result) : $result;
     }
 
     private static function comparison(
         string $value, bool $viewport, int &$offset, int $depth, int &$remaining,
-    ): ?LengthCalculation {
+    ): LengthCalculation|LengthScale|null {
         if ($depth > self::MAX_DEPTH || !preg_match('/\G(min|max|clamp|calc)\(/', $value, $match, 0, $offset)) {
             return null;
         }
@@ -60,8 +61,11 @@ final readonly class LengthComparison implements LengthCalculation
             } else {
                 $arg = trim(substr($value, $offset, $size));
                 $offset += $size;
-                $length = $operator === 'clamp' && $arg === 'none' && in_array(count($arguments), [0, 2], true)
-                    ? 'none' : LengthSum::expression($arg, $viewport, $remaining);
+                $length = match (true) {
+                    $operator === 'clamp' && $arg === 'none' && in_array(count($arguments), [0, 2], true) => 'none',
+                    !preg_match('/[a-z%]/', $arg) => LengthSum::number($arg, $remaining),
+                    default => LengthSum::expression($arg, $viewport, $remaining),
+                };
             }
             if ($length === null) {
                 return null;
@@ -85,7 +89,15 @@ final readonly class LengthComparison implements LengthCalculation
             }
         }
 
-        return count($arguments) === 1 ? $arguments[0] : new self($operator, $arguments);
+        if (count($arguments) === 1) {
+            return $arguments[0];
+        }
+        if (array_any($arguments, static fn ($arg) => $arg instanceof LengthScale)) {
+            return array_all($arguments, static fn ($arg) => $arg instanceof LengthScale)
+                ? LengthScale::choose($operator, $arguments) : null;
+        }
+
+        return new self($operator, $arguments);
     }
 
     public function containsPercentage(): bool

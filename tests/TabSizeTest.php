@@ -144,6 +144,8 @@ final class TabSizeTest extends PaginationTestCase
 
     #[TestWith(['calc(2 - 3)'])]
     #[TestWith(['calc(-4)'])]
+    #[TestWith(['max(-1, -2)'])]
+    #[TestWith(['min(2, clamp(-2, -1, 1))'])]
     #[TestWith(['calc(1ch - 20px)'])]
     #[TestWith(['calc(-2 * 1em)'])]
     public function testNegativeCalculationsGiveZeroAdvance(string $value): void
@@ -178,6 +180,16 @@ final class TabSizeTest extends PaginationTestCase
     public function testCalculatedNumbersKeepThousandthsOfAPixel(string $value): void
     {
         $css = 'pre {font:15px Helvetica;tab-size:calc('.$value.')}';
+        [[$line]] = $this->pages('<pre>&#9;<mark>A</mark></pre>', $css, '@page {margin:0}');
+        self::assertEqualsWithDelta(10.425, $line->decorations()['background'][0]->leftPx, 0.000001);
+    }
+
+    #[TestWith(['clamp(1, 5 / 2, 3)'])]
+    #[TestWith(['min(4, max(2, 5 / 2))'])]
+    #[TestWith(['max(2.499999999999999999, 2.5)'])]
+    public function testNumericComparisonsKeepThousandthsOfAPixel(string $value): void
+    {
+        $css = 'pre {font:15px Helvetica;tab-size:'.$value.'}';
         [[$line]] = $this->pages('<pre>&#9;<mark>A</mark></pre>', $css, '@page {margin:0}');
         self::assertEqualsWithDelta(10.425, $line->decorations()['background'][0]->leftPx, 0.000001);
     }
