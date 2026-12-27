@@ -199,6 +199,8 @@ To number headings, use `h2 { display: list-item; list-style: decimal inside }`.
 
 Add a first step to an ordered list with `ol::before { display: list-item; content: "Check stock" }`. Numbering for the first `<li>` starts at 2. Use `ol::before::marker { color: navy }` to color only the generated number. To add a final step, use `ol::after` and `ol::after::marker`.
 
+Set `:root { --marker: decimal inside; --step: chapter 2 }`. Use `ol { list-style: var(--marker) }` to put the number on the first line of each item. Use `body { counter-reset: chapter }`, `h2 { counter-increment: var(--step) }`, and `h2::before { content: counter(chapter) ". " }` to number headings 2, 4, 6, and so on.
+
 Use `list-style: inside` to place the marker on the first line of a list item. Wrapped lines start at the item's content edge. To specify the marker type as well, use a declaration such as `list-style: upper-roman inside`. Galley rejects marker images because it cannot load images.
 
 For list markers such as `(A)` and `(B)`, define `@counter-style Step { system: extends upper-alpha; prefix: "("; suffix: ") " }`. Set `list-style-type: Step` on the list. To alternate between `+` and `-`, use `list-style-type: symbols(cyclic "+" "-")`. To repeat the same marker with a trailing space, use `list-style-type: "[ ] "`.
@@ -914,7 +916,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of 593 visual comparisons, 351 use unchanged test and reference pairs from Web Platform Tests (WPT).
+Of 594 visual comparisons, 351 use unchanged test and reference pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

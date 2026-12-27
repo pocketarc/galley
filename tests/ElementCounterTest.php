@@ -182,7 +182,7 @@ final class ElementCounterTest extends TestCase
     #[TestWith(['p:after {counter-set:reversed(x)}'])]
     #[TestWith(['p {counter-increment:X none}'])]
     #[TestWith(['p {counter-increment:name+1+2}'])]
-    #[TestWith(['p {counter-set:initial}'])]
+    #[TestWith(['p {counter-set:initial 1}'])]
     public function testUnsupportedDeclarationsFailEvenInInactiveRules(string $css): void
     {
         $this->expectException(InvalidArgumentException::class);

@@ -287,6 +287,7 @@ sources:
   - tests/BulletedListTest.php
   - tests/ListMarkerTest.php
   - tests/ListCounterStyleTest.php
+  - tests/ListVariablesTest.php
   - tests/ListStyleTest.php
   - tests/SectionBlockTest.php
   - tests/StructuralSelectorTest.php
@@ -1100,6 +1101,8 @@ The [`list-style` shorthand](https://www.w3.org/TR/css-lists-3/#list-style-prope
 
 Use `list-style-position: inside` to keep the current marker type. The shorthand and all three longhands accept `initial`, `inherit` and `unset`. The initial values are `disc`, `outside` and `none` for the type, position and image respectively. Both `inherit` and `unset` take the parent's value.
 
+A [custom property](#custom-properties) can supply the shorthand or any of its three longhands. With `--marker: decimal inside`, the rule `ol { list-style: var(--marker); list-style-type: upper-roman }` places Roman numerals inside each item. The later declaration changes only the type.
+
 ### Custom list labels
 
 Set [`list-style-type`](https://www.w3.org/TR/css-lists-3/#list-style-type-property) on a [list item](#css-list-items) or an ancestor. The following values work alongside the built-in [numbers](#ordered-lists) and [bullets](#bulleted-lists).
@@ -1698,6 +1701,21 @@ You can set these properties on `html`, `body`, [content blocks](#content-blocks
 | `counter-set` | Replaces the innermost value | 0 |
 
 Each property takes `none` or a list of [case-sensitive names](#custom-page-counters), each with an optional integer from `-2147483648` to `2147483647`. An [integer calculation](#integer-calculations) can supply the amount. An increment that goes outside this range stops at the nearest limit. Reading, setting or incrementing a missing counter starts it at zero. For example, `counter-set: part 9` makes the next increment by one give `10`.
+
+Use `var()` for the name, the amount or the entire list of counters. For each of the three properties, `initial`, `unset` and a missing variable without a fallback have the same effect as `none`.
+
+```html
+<style>
+  :root { --start: reversed(task); --step: task -1 }
+  body { counter-reset: var(--start) }
+  p { counter-increment: var(--step) }
+  p::before { content: counter(task) ". " }
+</style>
+<p>Pack</p>
+<p>Ship</p>
+```
+
+The paragraphs read `2. Pack` and `1. Ship`. Galley calculates the start of the [reversed counter](#reversed-counters) after it resolves both variables.
 
 Galley processes each element, its prefix, its children and its suffix in order. It skips hidden subtrees and suppressed prefixes and suffixes. An empty string still creates a box and can change a counter.
 
@@ -2503,6 +2521,8 @@ Use `var()` in [`font`](#font-shorthand), `color`, `background`, `border`, `outl
 
 Use `var()` in [generated text](#variables-in-generated-text) on `::before`, `::after`, `::marker` and in [margin boxes](#margin-boxes). You can supply the whole `content` value or one part of it.
 
+Use `var()` in [`list-style` and its longhands](#list-marker-position) and in `counter-reset`, `counter-increment` and `counter-set` for [elements](#element-counters) and [pages](#counter-declarations).
+
 You can also use `var()` with the following text properties wherever Galley supports them.
 
 | Effect | Properties |
@@ -2843,7 +2863,7 @@ A page inherits [custom properties](#custom-properties) from the root element. E
 
 The first sheet is 220 pixels wide with a navy header. The second is 200 pixels wide with a green header. The page numbers stay maroon and both paragraphs stay navy.
 
-Use `var()` in page and margin box fonts, colors, backgrounds, borders, outlines, dimensions, `box-sizing`, margins and padding. Page rules and margin boxes also accept variables for indentation, word and letter spacing, alignment, case and underline offsets. Use variables in `size` and `page-orientation` on the page and in `text-decoration` in a margin box. A margin box can also take its [content from a variable](#variables-in-generated-text).
+Use `var()` in page and margin box fonts, colors, backgrounds, borders, outlines, dimensions, `box-sizing`, margins and padding. Page rules and margin boxes also accept variables for indentation, word and letter spacing, alignment, case and underline offsets. Use variables in `size`, `page-orientation` and [counter declarations](#counter-declarations) on the page and in `text-decoration` in a margin box. A margin box can also take its [content from a variable](#variables-in-generated-text).
 
 A missing variable without a fallback has the same effect as `unset`. For example, `size: var(--paper)` uses the supplied paper size when `--paper` is missing. In that case `margin: var(--paper)` sets all four margins to zero.
 
@@ -3816,6 +3836,8 @@ The fallback receives the original counter value and applies its own range, sign
 ### Counter declarations
 
 `counter-reset`, `counter-increment` and `counter-set` apply directly inside `@page`. Each accepts `none` or a space-separated list of names. Each name can take a signed integer from `-2147483648` through `2147483647` or an [integer calculation](#integer-calculations). [Element counters](#element-counters) have their own scope. Galley rejects counter declarations inside margin boxes.
+
+With `@page { --step: page 2; counter-increment: var(--step) }`, the first three sheets have numbers 2, 4 and 6. If `--step` holds `chapter 2` instead, the chapter counter advances by two and the page number advances by one. As on elements, `initial` and `unset` have the same effect as `none`.
 
 The winning declaration replaces the whole list for that property. If a name occurs more than once in a list, increments add together. The last reset or set for that name wins.
 

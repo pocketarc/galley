@@ -1,0 +1,15 @@
+<!doctype html>
+<link rel="match" href="list-variables-ref.html">
+<style>
+  @page { size: 160px 148px; margin: 12px }
+  :root { --marker: decimal inside; --start: reversed(task); --step: task -1 }
+  body { counter-reset: var(--start) }
+  ol { list-style: var(--marker); padding: 0 }
+  li { width: 48px }
+  li + li { width: 47px }
+  p { counter-increment: var(--step) }
+  p::before { content: counter(task) ". " }
+</style>
+<ol><li>AB</li><li>AB</li></ol>
+<p>Pack</p>
+<p>Ship</p>
