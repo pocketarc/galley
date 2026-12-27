@@ -36,6 +36,15 @@ final class MarginBoxPaddingTest extends TestCase
         }
     }
 
+    public function testComparisonsUseTheEdgeAndCornerDimensions(): void
+    {
+        $style = 'content:"X"; background:navy content-box;';
+        $rule = $style.'padding:min(25%, .25em) clamp(2px, 10%, 16px); margin-inline:0 max(-10%, -8px)';
+        $expected = '@top-left-corner {'.$style.'padding:5px 4px; margin-right:-4px}'
+            .'@top-left {'.$style.'padding:5px 16px; margin-right:-8px}';
+        self::assertSame($this->layout($expected), $this->layout('@top-left-corner {'.$rule.'} @top-left {'.$rule.'}'));
+    }
+
     public function testTheHeaderAndCornerUseTheirOwnPercentageBases(): void
     {
         $rule = 'content:"X"; padding:calc(25% - .25em) calc(10% + .5ch); background:navy content-box';
@@ -149,6 +158,9 @@ final class MarginBoxPaddingTest extends TestCase
         $this->layout($css);
     }
 
+    #[TestWith(['padding:max(10px, 1vw)'])]
+    #[TestWith(['margin-inline:min(5%, 1vh)'])]
+    #[TestWith(['padding-left:clamp(1px, none, 5px)'])]
     #[TestWith(['padding:calc(1px + 1vw)'])]
     #[TestWith(['padding-left:calc(1px +/**/2px)'])]
     #[TestWith(['padding-left:1vw'])]

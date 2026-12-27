@@ -1,0 +1,25 @@
+<!doctype html>
+<link rel="match" href="spacing-comparisons-ref.html">
+<style>
+  @page {
+    size: 340px 140px;
+    margin: max(32px, 25%) clamp(20px, 10%, 30px);
+    padding: min(5px, 1em) min(10%, 20px);
+    @top-center {
+      content: "";
+      margin-inline: max(-20px, -10%);
+      padding: min(20%, 5px) clamp(10px, 5%, 14px);
+      background: navy content-box;
+    }
+  }
+  @page :first { size: 200px 140px }
+  p {
+    font: 20px/24px Courier;
+    margin: max(8px, .5em) min(10%, 18px);
+    padding: min(6px, .5em) clamp(8px, 5%, 10px);
+    background: yellow content-box;
+  }
+  p + p { break-before: page }
+</style>
+<p>Paper</p>
+<p>Labels</p>

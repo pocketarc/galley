@@ -97,6 +97,9 @@ final class PagePaddingTest extends TestCase
         }
     }
 
+    #[TestWith(['min(10%, 1em)', [10, 16, 10, 16]])]
+    #[TestWith(['clamp(4px, 10% - 10px, 5px) max(10%, 1em)', [4, 20, 4, 20]])]
+    #[TestWith(['min(-5px, 1em) max(10px, min(15%, 25px))', [0, 25, 0, 25]])]
     #[TestWith(['calc(10% - 6px)', [4, 14, 4, 14]])]
     #[TestWith(['calc(10% + 5px) calc(.5em) calc(1rem - 2lh) calc(1lh + 2% / 2)', [15, 8, 0, 22]])]
     #[TestWith(['10%', [10, 20, 10, 20]])]
@@ -215,6 +218,8 @@ final class PagePaddingTest extends TestCase
             paddingBottomPx: $bottom, paddingLeftPx: $left);
     }
 
+    #[TestWith(['padding:min(1vh, 1em)'])]
+    #[TestWith(['padding-inline:max(10px, .1%)'])]
     #[TestWith(['padding:calc(1vh + 2px)'])]
     #[TestWith(['padding-inline:calc(1px/**/+ 1px)'])]
     #[TestWith(['padding-top:calc(1px + 0.1%)'])]

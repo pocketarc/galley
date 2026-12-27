@@ -97,6 +97,8 @@ final class VerticalPaddingTest extends TestCase
         self::assertSame([34], array_column($page, 'baselinePx'));
     }
 
+    #[TestWith(['padding-block:clamp(10px, 50vh, 40px) min(50vh, 36px)'])]
+    #[TestWith(['padding-top:max(100vh, 1em)'])]
     #[TestWith(['padding-block:calc(25vh - 5px) calc(75vh + 5px)'])]
     #[TestWith(['padding-top:calc(30vh * 2 + 24px)'])]
     #[TestWith(['padding-top:100vh'])]

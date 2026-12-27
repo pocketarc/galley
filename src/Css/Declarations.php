@@ -1171,13 +1171,14 @@ final class Declarations
                 continue;
             }
             $block = !$page && !$marginBox;
-            $length = str_starts_with($token, 'calc(')
-                ? LengthSum::parse($token, viewport: $block)
+            $length = str_contains($token, '(')
+                ? LengthComparison::parse($token, viewport: $block)
                 : Length::parse($token, percentage: true, viewport: $block, signed: $marginBox && $property === 'margin');
             if ($length === null) {
                 return [];
             }
-            $percentage = $length instanceof LengthSum ? $length->hasPercentage : !$length->isZero() && $length->isPercentage();
+            $percentage = $length instanceof LengthCalculation
+                ? $length->hasPercentage : !$length->isZero() && $length->isPercentage();
             if ($block && ($edge === 'top' || $edge === 'bottom') && $percentage) {
                 return [];
             }

@@ -1058,7 +1058,7 @@ final class Stylesheet
         return Block::resolveHeight($value, $basis) > 0;
     }
 
-    private function reservesInset(Length|LengthSum $length, ComputedFont $font, string $pageName): bool
+    private function reservesInset(Length|LengthCalculation $length, ComputedFont $font, string $pageName): bool
     {
         if ($length instanceof Length) {
             return !$length->isZero();
