@@ -31,7 +31,9 @@ sources:
   - src/Css/FontSizeKeyword.php
   - src/Css/FontWeight.php
   - src/Css/Color.php
+  - src/Css/ColorCoordinates.php
   - src/Css/ColorMix.php
+  - src/Css/SrgbHue.php
   - src/Css/ColorDecimal.php
   - src/Css/SrgbGamut.php
   - src/Css/CounterStyle.php
@@ -4345,7 +4347,7 @@ The [deprecated system colors](https://www.w3.org/TR/css-color-4/#deprecated-sys
 
 ### Mixing colors
 
-[`color-mix()`](https://www.w3.org/TR/css-color-5/#color-mix) takes one or more colors separated by commas. Use a named color, a system color, a hex value, `currentColor`, `rgb()`, `rgba()`, `color()` with a predefined space or another mix. Supply all three channels. The optional `in` clause selects the space for the calculation independently of the input colors.
+[`color-mix()`](https://www.w3.org/TR/css-color-5/#color-mix) takes one or more colors separated by commas. Use a named color, a system color, a hex value, `currentColor`, `rgb()`, `rgba()`, `hsl()`, `hsla()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()`, `color()` with a predefined space or another mix. Supply all three channels. The optional `in` clause selects the space for the calculation independently of the input colors.
 
 | Mix | Result |
 | --- | --- |
@@ -4359,7 +4361,11 @@ The [deprecated system colors](https://www.w3.org/TR/css-color-4/#deprecated-sys
 
 Galley also accepts `in display-p3`, `in display-p3-linear`, `in a98-rgb`, `in prophoto-rgb`, `in rec2020`, `in xyz`, `in xyz-d50` and `in xyz-d65`. For example, `color-mix(in xyz, color(display-p3 1 0 0), white)` takes the red from [Display P3](#display-p3-coordinates), mixes it with white in [XYZ](#xyz-coordinates) and prints `#ffb8ba`. Galley keeps values outside sRGB until it converts the final mix for the PDF.
 
-Omitting the space selects Oklab. In `lch` or `oklch`, choose a [hue interpolation method](https://www.w3.org/TR/css-color-4/#hue-interpolation) after the space name. The default is `shorter hue`. The alternatives are `longer hue`, `increasing hue` and `decreasing hue`. For example, `color-mix(in oklch shorter hue, red, blue)` gives `#b700be`. The longer path gives `#008a0e`.
+Omitting the space selects Oklab. In `hsl`, `hwb`, `lch` or `oklch`, choose a [hue interpolation method](https://www.w3.org/TR/css-color-4/#hue-interpolation) after the space name. The default is `shorter hue`. The alternatives are `longer hue`, `increasing hue` and `decreasing hue`. For example, `color-mix(in oklch shorter hue, red, blue)` gives `#b700be`. The longer path gives `#008a0e`.
+
+In [HSL](#hsl-functions) and [HWB](#hwb-colors), the shorter path from red to blue passes through magenta (`#ff00ff`). The longer path passes through lime (`#00ff00`).
+
+A gray can have an explicit hue. In `color-mix(in hsl, hsl(240 0% 50%), red)`, the gray contributes its hue of 240 degrees. The result is `#bf40bf`. Replace that gray with `rgb(50% 50% 50%)` and the result is `#bf4040`. Converting the RGB gray to HSL leaves its hue missing, so Galley uses the hue of red for both colors.
 
 The next example mixes the text color with white in sRGB.
 

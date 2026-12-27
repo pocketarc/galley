@@ -13,7 +13,6 @@ final class Color
         'srgb', 'srgb-linear', 'display-p3', 'display-p3-linear', 'a98-rgb', 'prophoto-rgb', 'rec2020',
         'xyz', 'xyz-d50', 'xyz-d65',
     ];
-    private const array HUE_OFFSETS = [0, 240, 120];
     private const string CONTRAST_CURRENT = 'contrast-color(currentcolor)';
     private const string DOUBLE_CONTRAST_CURRENT = 'contrast-color(contrast-color(currentcolor))';
 
@@ -245,12 +244,31 @@ final class Color
 
     // Keep fractional channel values through the last mix. Rounding a nested mix can change the printed color
     // by one channel value.
-    private static function paintValue(array|string $color): string
+    private static function paintValue(ColorCoordinates|string $color): string
     {
-        return is_array($color) ? SrgbGamut::mixPaint($color) : $color;
+        return $color instanceof ColorCoordinates ? SrgbGamut::mixPaint($color->rgb) : $color;
     }
 
-    private static function mixInput(string $token, string $current): array|string|null
+    private static function colorFunction(string $value): ?array
+    {
+        if (preg_match('/\A(rgba?|hsla?|hwb|lab|oklab|lch|oklch)\(([^()]*+)\)\z/', $value, $function)) {
+            $model = match ($function[1]) {
+                'rgba' => 'rgb',
+                'hsla' => 'hsl',
+                default => $function[1],
+            };
+
+            return [$model, $function[2]];
+        }
+        if (preg_match(self::COLOR_FUNCTION, $value, $function)
+            && in_array($function[1], self::PREDEFINED, true)) {
+            return [$function[1], $function[2]];
+        }
+
+        return null;
+    }
+
+    private static function mixInput(string $token, string $current): ColorCoordinates|string|null
     {
         if ($token === self::CURRENT) {
             return $current;
@@ -258,39 +276,38 @@ final class Color
         if (!str_contains($token, '(')) {
             return self::simplePaint($token);
         }
-        if (preg_match(self::COLOR_FUNCTION, $token, $match)
-            && in_array($match[1], self::PREDEFINED, true)) {
-            $model = $match[1];
-        } elseif (preg_match('/\A(rgba?)\(([^()]*+)\)\z/', $token, $match)) {
-            $model = 'rgb';
-        } else {
+        $function = self::colorFunction($token);
+        if ($function === null) {
             return null;
         }
-        $parts = self::arguments($model, $match[2]);
+        [$model, $arguments] = $function;
+        $parts = self::arguments($model, $arguments);
         if ($parts === null) {
             return null;
         }
         [$channels, $legacy, $opacity] = $parts;
-        $rgb = [];
-        foreach ($channels as $channel) {
-            $percent = str_ends_with($channel, '%');
-            if (($legacy && $percent !== str_ends_with($channels[0], '%'))
-                || !preg_match('/\A([+-]?'.LengthScale::NUMBER.')%?\z/', $channel, $number)) {
-                return null;
-            }
-            $component = ColorDecimal::number($number[1]);
-            if ($percent) {
-                $component /= 100;
-            }
-            if ($model === 'rgb') {
-                $component = max(0, min(255, $percent ? $component * 255 : $component));
-            } elseif ($model === 'srgb') {
-                $component *= 255;
-            }
-            $rgb[] = $component;
+        if (in_array('none', $channels, true)) {
+            return null;
         }
-
-        $input = SrgbGamut::mixChannels($model === 'rgb' ? 'srgb' : $model, $rgb);
+        $values = self::coordinates($model, $channels, $legacy);
+        if ($values === null) {
+            return null;
+        }
+        if ($model === 'rgb') {
+            $model = 'srgb';
+        } elseif ($model === 'srgb') {
+            $values = array_map(static fn (float $value) => $value * 255, $values);
+        } elseif ($model === 'hsl' || $model === 'hwb') {
+            // Hue must remain the last interpolated component for every polar color space.
+            [$hue, $first, $second] = $values;
+            $values = [$model === 'hsl' ? max(0, $first) : $first, $second, $hue];
+        } elseif (str_ends_with($model, 'lch') || str_ends_with($model, 'lab')) {
+            $values[0] = min(str_starts_with($model, 'ok') ? 1 : 100, max(0, $values[0]));
+            if (str_ends_with($model, 'lch')) {
+                $values[1] = max(0, $values[1]);
+            }
+        }
+        $input = ColorCoordinates::from($model, $values, $channels);
 
         return $input !== null && $opacity === 0 ? self::TRANSPARENT : $input;
     }
@@ -300,18 +317,9 @@ final class Color
         if ($value === self::CURRENT || $value === self::TRANSPARENT) {
             return $value;
         }
-        if (preg_match('/\A(rgba?|hsla?|hwb|lab|oklab|lch|oklch)\(([^()]*+)\)\z/', $value, $function)) {
-            $model = match ($function[1]) {
-                'rgba' => 'rgb',
-                'hsla' => 'hsl',
-                default => $function[1],
-            };
-
-            return self::functional($model, $function[2]);
-        }
-        if (preg_match(self::COLOR_FUNCTION, $value, $function)
-            && in_array($function[1], self::PREDEFINED, true)) {
-            return self::functional($function[1], $function[2]);
+        $function = self::colorFunction($value);
+        if ($function !== null) {
+            return self::functional(...$function);
         }
         if (!str_starts_with($value, '#')) {
             return self::NAMED[$value] ?? self::SYSTEM[self::SYSTEM_ALIASES[$value] ?? $value] ?? null;
@@ -373,13 +381,9 @@ final class Color
             return self::rgb($channels, $legacy);
         }
 
-        $values = [];
-        foreach ($channels as $index => $channel) {
-            $value = self::coordinate($channel, $model, $index, $legacy);
-            if ($value === null) {
-                return null;
-            }
-            $values[] = $value;
+        $values = self::coordinates($model, $channels, $legacy);
+        if ($values === null) {
+            return null;
         }
         if ($model === 'lch' || $model === 'oklch') {
             [$lightness, $chroma, $hue] = $values;
@@ -406,7 +410,7 @@ final class Color
             return SrgbGamut::predefined($model, $values);
         }
         if ($model === 'hwb') {
-            return self::hueColor(self::hwb($values), $channels, ColorDecimal::hwbRoundsUp(...));
+            return self::hueColor(SrgbHue::hwb($values), $channels, ColorDecimal::hwbRoundsUp(...));
         }
         // CSS Color 4 §7.1 sets a minimum saturation of zero and allows values above 100%, which can affect every RGB channel.
         if ($values[1] <= 0 && !preg_match('/^\+?[0.]*[1-9]/', $channels[1])) {
@@ -416,13 +420,13 @@ final class Color
             return self::rgb([$gray, $gray, $gray], false);
         }
 
-        return self::hueColor(self::hsl($values, $channels), $channels, ColorDecimal::hslRoundsUp(...));
+        return self::hueColor(SrgbHue::hsl($values, $channels), $channels, ColorDecimal::hslRoundsUp(...));
     }
 
     private static function hueColor(array $rgb, array $channels, callable $roundsUp): ?string
     {
         return SrgbGamut::map($rgb, static fn () => self::roundedBytes($rgb,
-            static fn (int $index, int $lower) => $roundsUp($channels, self::HUE_OFFSETS[$index], $lower)));
+            static fn (int $index, int $lower) => $roundsUp($channels, SrgbHue::OFFSETS[$index], $lower)));
     }
 
     private static function roundedBytes(array $rgb, callable $roundsUp): string
@@ -465,6 +469,30 @@ final class Color
 
         // The exponent limit prevents integer overflow in digit indices.
         return strlen($digits) <= self::MAX_COMPONENT_DIGITS && $exponent >= -intdiv(PHP_INT_MAX, 2);
+    }
+
+    private static function coordinates(string $model, array $channels, bool $legacy): ?array
+    {
+        $values = [];
+        foreach ($channels as $index => $channel) {
+            if ($model === 'rgb') {
+                $percent = str_ends_with($channel, '%');
+                if (($legacy && $percent !== str_ends_with($channels[0], '%'))
+                    || !preg_match('/\A([+-]?'.LengthScale::NUMBER.')%?\z/', $channel, $number)) {
+                    return null;
+                }
+                $value = ColorDecimal::number($number[1]);
+                $values[] = max(0, min(255, $percent ? $value / 100 * 255 : $value));
+                continue;
+            }
+            $value = self::coordinate($channel, $model, $index, $legacy);
+            if ($value === null) {
+                return null;
+            }
+            $values[] = $value;
+        }
+
+        return $values;
     }
 
     private static function coordinate(string $value, string $model, int $index, bool $legacy): ?float
@@ -510,59 +538,6 @@ final class Color
         }
 
         return ColorDecimal::degrees($value);
-    }
-
-    private static function hueFactor(float $hue, int $offset): float
-    {
-        $k = fmod($offset + $hue, 360);
-
-        return max(-30, min($k - 90, 270 - $k, 30));
-    }
-
-    private static function hsl(array $values, array $channels): array
-    {
-        [$hue, $saturation, $lightness] = $values;
-        // CSS HSL saturation can exceed 100% by enough to make even a tiny
-        // difference from 100% lightness visible.
-        $amplitude = $saturation > 100
-            ? ColorDecimal::normalizedAmplitude($channels)
-            : ($saturation / 100) * (min($lightness, 100 - $lightness) / 100);
-        $rgb = [];
-        foreach (self::HUE_OFFSETS as $offset) {
-            $factor = self::hueFactor($hue, $offset) / 30;
-            $rgb[] = $lightness / 100 - $amplitude * $factor;
-        }
-
-        return $rgb;
-    }
-
-    private static function hwb(array $values): array
-    {
-        [$hue, $white, $black] = $values;
-        // The gray ratio and every hue mixture clip to the same endpoint here.
-        // Large inputs of opposite signs can cancel to zero in floating point
-        // even when their exact sum is nonzero.
-        if ($white >= 100 && $black <= 0) {
-            return [1, 1, 1];
-        }
-        if ($black >= 100 && $white <= 0) {
-            return [0, 0, 0];
-        }
-
-        $halfTotal = $white / 2 + $black / 2;
-        if ($halfTotal >= 50) {
-            $gray = min(1, max(0, ($white / 2) / $halfTotal));
-
-            return [$gray, $gray, $gray];
-        }
-
-        $rgb = [];
-        foreach (self::HUE_OFFSETS as $offset) {
-            $weight = (30 - self::hueFactor($hue, $offset)) / 60;
-            $rgb[] = ((1 - $weight) * $white + $weight * (100 - $black)) / 100;
-        }
-
-        return $rgb;
     }
 
     private static function component(string $value, bool $alpha = false, bool $normalized = false): ?int

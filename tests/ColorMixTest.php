@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Css\Color;
+use PocketArc\Galley\Css\SrgbGamut;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
@@ -63,6 +64,8 @@ final class ColorMixTest extends TestCase
         }
     }
 
+    #[TestWith(['hsl', 'ff00ff', '00ff00'])]
+    #[TestWith(['hwb', 'ff00ff', '00ff00'])]
     #[TestWith(['lch', 'cd007e', '006e50'])]
     #[TestWith(['oklch', 'b700be', '008a0e'])]
     public function testHuePathsAcrossZeroDegrees(string $space, string $short, string $long): void
@@ -75,6 +78,89 @@ final class ColorMixTest extends TestCase
         self::assertSame($long, Color::parse($start.' longer hue, red, blue)'));
         self::assertSame($long, Color::parse($start.' increasing hue, red, blue)'));
         self::assertSame($long, Color::parse($start.' decreasing hue, blue, red)'));
+    }
+
+    #[TestWith(['in hsl, hsl(350 100 50), hsl(10 100 50)', 'ff0000'])]
+    #[TestWith(['in hsl, red, lime, blue', '00ff00'])]
+    #[TestWith(['in hsl, hsl(20 -10 50), hsl(100 100 50)', 'bfbf40'])]
+    #[TestWith(['in hsl longer hue, red, red', '00ffff'])]
+    #[TestWith(['in hwb, lime, blue 25%', '00ff80'])]
+    #[TestWith(['in hwb, hwb(120 20 30), hwb(240 40 10)', '4dcccc'])]
+    #[TestWith(['in hsl, hsl(120, 100%, 50%), blue', '00ffff'])]
+    #[TestWith(['in hwb, hsl(240 0 50), red', 'bf4040'])]
+    #[TestWith(['in hsl, hwb(240 50 50), red', 'bf4040'])]
+    #[TestWith(['in hsl, black, white', '808080'])]
+    #[TestWith(['in hwb, black, white', '808080'])]
+    public function testPolarMixes(string $items, string $hex): void
+    {
+        self::assertSame($hex, Color::parse('color-mix('.$items.')'));
+    }
+
+    #[TestWith(['hsl(270 50 40%)'])]
+    #[TestWith(['hsla(-90deg, 50%, 40%, 100%)'])]
+    #[TestWith(['hwb(270 20% 40%)'])]
+    #[TestWith(['lab(50% 20 -10)'])]
+    #[TestWith(['lch(50 20 300)'])]
+    #[TestWith(['oklab(50% 0.1 -0.1)'])]
+    #[TestWith(['oklch(.5 .05 300)'])]
+    #[TestWith(['hsl(120 140% 50%)'])]
+    #[TestWith(['hsl(240 5e18 99.999999999999999)'])]
+    #[TestWith(['hwb(120 -20% -20%)'])]
+    public function testMixesUseFunctionalColorInputs(string $color): void
+    {
+        $expected = Color::parse($color);
+        self::assertNotNull($expected);
+        self::assertSame($expected, Color::parse('color-mix(in srgb, '.$color.', white 0%)'));
+    }
+
+    #[TestWith(['hsl', 'hsl(240 0% 50%), red', 'hsl(300 50% 50%)'])]
+    #[TestWith(['hwb', 'hwb(240 50% 50%), red', 'hwb(300 25% 25%)'])]
+    #[TestWith(['lch', 'lch(50 0 240), lch(50 40 0)', 'lch(50 20 300)'])]
+    #[TestWith(['oklch', 'oklch(50% 0 240), oklch(50% .1 0)', 'oklch(.5 .05 300)'])]
+    public function testAnExplicitHueSurvivesMixingInTheSameSpace(string $space, string $items, string $expected): void
+    {
+        self::assertSame(Color::parse($expected), Color::parse('color-mix(in '.$space.', '.$items.')'));
+    }
+
+    public function testNestedMixesKeepTheAuthoredHue(): void
+    {
+        $grays = 'hsl(180 0 50), hsl(300 0 50)';
+        self::assertSame('bf40bf', Color::parse('color-mix(in hsl, color-mix(in hsl, '.$grays.'), red)'));
+        self::assertSame('bf4040', Color::parse('color-mix(in hsl, color-mix(in srgb, '.$grays.'), red)'));
+    }
+
+    #[TestWith(['in hsl, red, hsl(200grad 100% 50%)', '80ff00'])]
+    #[TestWith(['in hwb, red, hwb(0.5turn 0% 0%)', '80ff00'])]
+    #[TestWith(['in hsl, hsl(240 0% 50%), currentColor', 'bf40bf'])]
+    #[TestWith(['in hsl, rgb(50% 50% 50%), currentColor', 'bf4040'])]
+    #[TestWith(['in hwb longer hue, red, blue', '00ff00'])]
+    public function testPrintedHuePaths(string $items, string $hex): void
+    {
+        $mix = 'color-mix('.$items.')';
+        $html = '<p style="color:red;background:'.$mix.'">X</p>';
+        self::assertSame(Pdf::html(str_replace($mix, '#'.$hex, $html))->output(), Pdf::html($html)->output());
+    }
+
+    #[TestWith(['hsl'])]
+    #[TestWith(['hwb'])]
+    public function testNeutralColorsTakeTheirHueFromTheOtherInput(string $space): void
+    {
+        $start = 'color-mix(in '.$space;
+        foreach (['rgb(50% 50% 50%)', 'color(srgb .5 .50000001 .5)'] as $gray) {
+            self::assertSame('bf4040', Color::parse($start.', '.$gray.', red)'));
+            self::assertSame('bf4040', Color::parse($start.', red, '.$gray.')'));
+            self::assertSame('40bfbf', Color::parse($start.' longer hue, '.$gray.', red)'));
+        }
+    }
+
+    #[TestWith(['hsl'])]
+    #[TestWith(['hwb'])]
+    public function testHslAndHwbRoundTrips(string $space): void
+    {
+        foreach ([[17, 34, 51], [255, 0, 128], [0, 128, 64], [10, 10, 10], [-100, 0, 50], [400, 200, 300]] as $rgb) {
+            $values = SrgbGamut::mixCoordinates($space, $rgb);
+            self::assertEqualsWithDelta($rgb, SrgbGamut::mixChannels($space, $values), 1e-10);
+        }
     }
 
     #[TestWith(['srgb', '804000', '808080'])]
@@ -159,6 +245,8 @@ final class ColorMixTest extends TestCase
     #[TestWith(['oklch'])]
     #[TestWith(['lab'])]
     #[TestWith(['oklab'])]
+    #[TestWith(['hsl'])]
+    #[TestWith(['hwb'])]
     public function testGrayLevelsSurviveConversion(string $space): void
     {
         $start = 'color-mix(in '.$space.', ';
@@ -222,6 +310,14 @@ final class ColorMixTest extends TestCase
     #[TestWith(['in oklch hue, red, blue'])]
     #[TestWith(['in lch backwards hue, red, blue'])]
     #[TestWith(['in lab, red, blue,'])]
+    #[TestWith(['in hsl longer, red, blue'])]
+    #[TestWith(['in hwb, hwb(10, 0%, 0%), red'])]
+    #[TestWith(['in hsl, hsl(0, 50, 50), blue'])]
+    #[TestWith(['in hsl, hsl(10% 20% 30%), red'])]
+    #[TestWith(['in hsl, hsl(120 100 50 / .5), blue'])]
+    #[TestWith(['in hsl, hsl(120 100 50), lab(1 2)'])]
+    #[TestWith(['in lch, lch(10 20 30%), red'])]
+    #[TestWith(['in oklch, oklch(50% 1e999 30), red'])]
     public function testInvalidOrUnsupportedMixes(string $items): void
     {
         $value = 'color-mix('.$items.')';

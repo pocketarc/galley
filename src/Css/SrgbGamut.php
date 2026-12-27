@@ -137,6 +137,9 @@ final class SrgbGamut
         if ($space === 'srgb') {
             return $rgb;
         }
+        if ($space === 'hsl' || $space === 'hwb') {
+            return SrgbHue::coordinates($space, $rgb);
+        }
         if ($space === 'display-p3' && $rgb[0] === $rgb[1] && $rgb[1] === $rgb[2]) {
             return array_fill(0, 3, $rgb[0] / 255);
         }
@@ -161,8 +164,14 @@ final class SrgbGamut
         return [$lightness, $chroma, fmod(rad2deg(atan2($b, $a)) + 360, 360)];
     }
 
-    public static function mixChannels(string $space, array $coordinates): ?array
+    public static function mixChannels(string $space, array $coordinates, ?array $channels = null): ?array
     {
+        if ($space === 'hsl' || $space === 'hwb') {
+            $values = [$coordinates[2] ?? 0, $coordinates[0], $coordinates[1]];
+            $rgb = $space === 'hsl' ? SrgbHue::hsl($values, $channels) : SrgbHue::hwb($values, clip: false);
+            $coordinates = array_map(static fn (float $value) => 255 * $value, $rgb);
+            $space = 'srgb';
+        }
         if ($space === 'display-p3' && $coordinates[0] === $coordinates[1] && $coordinates[1] === $coordinates[2]) {
             $coordinates = array_fill(0, 3, 255 * $coordinates[0]);
             $space = 'srgb';
