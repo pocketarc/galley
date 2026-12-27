@@ -51,7 +51,7 @@ final class PdfOutline
         // One byte past the label limit is enough to detect overflow
         // without storing the rest of the text.
         $remaining = PdfWriter::MAX_STRING_BYTES + 1 - strlen($entry['label']);
-        $entry['label'] .= substr($line->original ?? $line->text, 0, $remaining);
+        $entry['label'] .= substr($line->sourceText(), 0, $remaining);
     }
 
     public function resolveCounters(int $pageId, int $pages, array $counters): void

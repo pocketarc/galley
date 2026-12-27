@@ -207,9 +207,9 @@ final readonly class GeneratedText
     public static function normalize(string $value, bool $collapse): string
     {
         $value = str_replace(["\t", "\r", "\n", "\f", "\u{00a0}"], ' ', $value);
-        $value = str_replace("\u{200b}", '', $value);
+        $value = str_replace(["\u{00ad}", "\u{200b}"], '', $value);
         if (preg_match('/[^\x20-\x7e]/', $value)) {
-            throw new InvalidArgumentException('In bookmark labels and named strings, use only printable ASCII characters, whitespace, nonbreaking spaces and zero-width spaces.');
+            throw new InvalidArgumentException('In bookmark labels and named strings, use only printable ASCII characters, whitespace, nonbreaking spaces, zero-width spaces and soft hyphens.');
         }
 
         return $collapse ? preg_replace('/ +/', ' ', $value) : $value;

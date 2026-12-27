@@ -281,6 +281,8 @@ sources:
   - proof/fixtures/width-limits-ref.html
   - proof/fixtures/word-breaks-print.html
   - proof/fixtures/word-breaks-ref.html
+  - proof/fixtures/soft-hyphens-print.html
+  - proof/fixtures/soft-hyphens-ref.html
   - proof/fixtures/zero-width-space-print.html
   - proof/fixtures/zero-width-space-ref.html
   - proof/fixtures/wrap-print.html
@@ -596,6 +598,8 @@ sources:
   - proof/wpt/css/css-text/parsing/white-space-collapse-valid.html
   - proof/wpt/css/css-text/parsing/white-space-invalid.html
   - proof/wpt/css/css-text/parsing/white-space-valid.html
+  - proof/wpt/css/css-text/parsing/hyphens-valid.html
+  - proof/wpt/css/css-text/parsing/hyphens-invalid.html
   - proof/wpt/css/css-text/parsing/word-break-invalid.html
   - proof/wpt/css/css-text/parsing/word-break-valid.html
   - proof/wpt/css/css-text/parsing/word-spacing-invalid.html
@@ -924,6 +928,7 @@ sources:
   - tests/TabSizeTest.php
   - tests/WhiteSpaceTest.php
   - tests/WordBreakTest.php
+  - tests/SoftHyphenTest.php
   - tests/ZeroWidthSpaceTest.php
 ---
 
@@ -1372,6 +1377,14 @@ In `word-breaks-print.html`, the cover has room for six Courier characters. The 
 On the second sheet, `BOX-<wbr>123456` fills all ten columns. A space at the marker would force the digits onto another line. The last paragraph has only six columns again, so `North` and `East` print on separate lines. The reference sets the left margins of those lines to 12 and 24 pixels to check the right alignment.
 
 `WordBreakTest.php` also uses the [WPT paragraph and reference](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/semantics/text-level-semantics/the-wbr-element). The upstream test fits 20 Ahem glyphs on a line. PHPUnit uses 20 Courier columns and checks all 23 line lengths twice, first with the original `<wbr>` elements and then with zero-width spaces in their place. The first five letters differ between the two files, so the test checks the complete text against the input and the positions of the breaks against the reference.
+
+## Why the second hyphen does not fit
+
+In `soft-hyphens-print.html`, the cover fits five Courier characters. The heading fills the line with `BOOK-`. Only the [soft hyphen](/reference/html/#conditional-hyphens) has a red foreground and yellow background. The wider second page fits all of `SHOP`, so the marker after `SH` leaves no trace.
+
+The paragraph on the second sheet has five columns. A break after `ABCDE` would need a sixth column for the hyphen. Galley takes the earlier break and prints `AB-` above `CDEFG`. The reference uses a left margin of 24 pixels to leave two empty columns before `AB-`.
+
+`SoftHyphenTest.php` checks that the bookmark reads `bookshop` and the printed hyphen has empty replacement text in the PDF. It also runs six [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing) for `hyphens`. Galley accepts `manual` and `none` and rejects `auto` and all three invalid examples.
 
 ## Where a zero-width space lets the code wrap
 
@@ -1915,7 +1928,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 258 comparisons. In 112 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 43 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 259 comparisons. In 112 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 43 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

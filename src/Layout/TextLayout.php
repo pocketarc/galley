@@ -1113,7 +1113,15 @@ final class TextLayout
                 $source = $inline->original === null ? null : substr($inline->original, $lineStart, strlen($line));
                 $next = $offset + strlen($line) + ($spaceAfter ? 1 : 0);
                 $wraps = $next < strlen($text);
-                $styles = $line === '' && $wraps ? null : $inline->takeStyles($lineStart, strlen($line), !$wraps);
+                $hyphen = $result[5] ?? null;
+                $length = strlen($line);
+                $styles = $line === '' && $wraps ? null : $inline->takeStyles($lineStart, $length, !$wraps, $hyphen);
+                if ($hyphen !== null) {
+                    $line .= '-';
+                    if ($source !== null) {
+                        $source .= '-';
+                    }
+                }
                 $offset = $next;
                 $free = $width - $indent - $advance / 1000 - $lineWidth;
                 // Use ordinary spaces after line breaking so that PDF word spacing applies and readers can copy the text easily.
@@ -1145,14 +1153,14 @@ final class TextLayout
                 $lineError = $position < $paper->printableLeftPx
                     ? 'With this value of text-indent, the text extends beyond the printable area.' : null;
                 $row = $this->line($line, $position, $spaceAfter, $error ?? $lineError, $parent,
-                    $constraint, $wordSpacing, $letterSpacing, $source === $line ? null : $source, $styles, $tabs);
-                $inline->placeStrings($row, $lineStart, $lineStart + strlen($line), !$wraps);
+                    $constraint, $wordSpacing, $letterSpacing, $source === $line ? null : $source, $styles, $tabs, $hyphen !== null);
+                $inline->placeStrings($row, $lineStart, $lineStart + $length, !$wraps);
                 $row->breaker = $breaker;
                 $row->softWrapAfter = $wraps;
                 $row->preservesSpaces = $preservesSpaces;
                 $row->markerAdvance = $advance;
                 $row->canMeasureSuffix = $advance === 0 && $indent === $restIndent && !$inline->variableHeight
-                    && $wrapModes === [] && !$row->preservesSpaces;
+                    && $wrapModes === [] && !$row->preservesSpaces && !$inline->hasHyphens;
                 if ($this->wrappedText !== null && !$row->softWrapAfter && $line !== $text) {
                     // Rows from several paragraphs can be buffered at once.
                     $this->wrappedText[$row] = [$text, $width - $restIndent, $breaks];
@@ -1187,6 +1195,7 @@ final class TextLayout
         ?string $original = null,
         ?array $styles = null,
         array $tabs = [],
+        bool $hyphenated = false,
     ): Row {
         $top = $this->applyMargins();
         $breaker = $parent->breaker ?? $this->breaker;
@@ -1202,7 +1211,7 @@ final class TextLayout
             $this->paragraph, $spaceAfter, $color, $wordSpacing, $letterSpacing, $original,
             $parent->role ?? TextRole::P, $parent?->bookmark, $parent?->language,
             $font->face, $above, $colors, $languages, $faces, $decorations, $sizes, $rises, $below, $tabs,
-            $this->stringBlocks, structure: $this->structure);
+            $this->stringBlocks, structure: $this->structure, hyphenated: $hyphenated);
 
         $row = new Row($top, $this->cursor, $this->paper, $this->pageName,
             $this->takeBreak(), $this->boxes, $line, $error, $constraint);

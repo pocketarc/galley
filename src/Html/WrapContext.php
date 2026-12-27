@@ -15,6 +15,7 @@ final readonly class WrapContext
         public bool $noWrap,
         private bool $keepWords,
         private string $wordBreak,
+        private string $hyphens,
     ) {
         $this->depth = ($parent->depth ?? 0) + 1;
         // The legacy value break-word takes precedence over overflow-wrap on this element.
@@ -33,10 +34,17 @@ final readonly class WrapContext
         $noWrap = $style['text-wrap-mode'] ?? $parent->noWrap ?? false;
         $keepWords = isset($style['overflow-wrap']) ? $style['overflow-wrap'] === 'normal' : ($parent->keepWords ?? false);
         $wordBreak = $style['word-break'] ?? $parent->wordBreak ?? 'normal';
+        $hyphens = $style['hyphens'] ?? $parent->hyphens ?? 'manual';
 
         return $noWrap === ($parent->noWrap ?? false) && $keepWords === ($parent->keepWords ?? false)
             && $wordBreak === ($parent->wordBreak ?? 'normal')
-            ? $parent : new self($parent, $noWrap, $keepWords, $wordBreak);
+            && $hyphens === ($parent->hyphens ?? 'manual')
+            ? $parent : new self($parent, $noWrap, $keepWords, $wordBreak, $hyphens);
+    }
+
+    public function allowsHyphenation(): bool
+    {
+        return !$this->noWrap && $this->wordBreak !== 'break-all' && $this->hyphens === 'manual';
     }
 
     public static function between(?self $left, ?self $right): WrapMode

@@ -76,7 +76,7 @@ final readonly class ElementStrings
         foreach ($children as $node) {
             if ($node instanceof Text) {
                 if ($original) {
-                    $value = str_replace("\u{200b}", '', $node->data);
+                    $value = str_replace(["\u{00ad}", "\u{200b}"], '', $node->data);
                     $text .= match ($collapse) {
                         'collapse' => strtr($value, "\t\r\n\f", '    '),
                         'preserve-breaks' => strtr($value, "\t\r\f", '   '),

@@ -100,7 +100,8 @@ final readonly class Flow implements IteratorAggregate
             default => '/./s',
         };
         foreach ($styles->childNodes($parent) as $node) {
-            if ($node instanceof Text && preg_match($content, str_replace(self::ZERO_WIDTH_SPACE, '', $node->data))) {
+            if ($node instanceof Text
+                && preg_match($content, str_replace([self::ZERO_WIDTH_SPACE, TextRun::SOFT_HYPHEN], '', $node->data))) {
                 return $name;
             }
             if (!$node instanceof Element || $styles->hidesSubtree($node)) {
@@ -237,13 +238,14 @@ final readonly class Flow implements IteratorAggregate
         foreach ($this->styles->childNodes($parent) as $node) {
             if ($node instanceof Text) {
                 $text = $node->data;
-                if (preg_match('/[^\t\n\f\r\x20-\x7e\x{00a0}\x{200b}]/u', $text) !== 0) {
-                    throw new InvalidArgumentException('Use only printable ASCII characters, nonbreaking spaces and zero-width spaces in body text.');
+                if (preg_match('/[^\t\n\f\r\x20-\x7e\x{00a0}\x{00ad}\x{200b}]/u', $text) !== 0) {
+                    throw new InvalidArgumentException('Body text may contain only printable ASCII characters, nonbreaking spaces, zero-width spaces and soft hyphens.');
                 }
 
                 $noWrap = $wrapping->noWrap ?? false;
                 $spaces = SpaceMode::forText($collapse, $noWrap);
-                $breaks = $collapse === 'collapse' ? '/'.self::ZERO_WIDTH_SPACE.'/' : '/'.self::ZERO_WIDTH_SPACE.'|\n/';
+                $markers = self::ZERO_WIDTH_SPACE.'|'.TextRun::SOFT_HYPHEN;
+                $breaks = $collapse === 'collapse' ? '/'.$markers.'/' : '/'.$markers.'|\n/';
                 $start = 0;
                 while ($start < strlen($text)) {
                     $end = preg_match($breaks, $text, $match, PREG_OFFSET_CAPTURE, $start)
@@ -260,7 +262,12 @@ final readonly class Flow implements IteratorAggregate
                         break;
                     }
                     $marker = $match[0][0];
-                    if ($marker === self::ZERO_WIDTH_SPACE) {
+                    if ($marker === TextRun::SOFT_HYPHEN) {
+                        $empty = false;
+                        if (!$alignment->anywhere && ($wrapping?->allowsHyphenation() ?? true)) {
+                            yield new TextRun($marker, $transform, $color, $inlineLanguage, $inline, $decoration->active ?? []);
+                        }
+                    } elseif ($marker === self::ZERO_WIDTH_SPACE) {
                         if (!$noWrap) {
                             yield BreakType::Opportunity;
                         }

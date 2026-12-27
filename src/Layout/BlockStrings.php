@@ -32,7 +32,7 @@ final class BlockStrings
             if ($this->space || ($this->paragraph !== null && $this->paragraph !== $line->paragraph)) {
                 $this->text .= ' ';
             }
-            $this->text .= $line->original ?? $line->text;
+            $this->text .= $line->sourceText();
             $this->space = $line->spaceAfter;
         }
         $this->paragraph = $line->paragraph;

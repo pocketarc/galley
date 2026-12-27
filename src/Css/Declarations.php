@@ -204,6 +204,7 @@ final class Declarations
             'text-wrap', 'text-wrap-mode' => ['text-wrap-mode' => $initial ? false : null],
             'overflow-wrap', 'word-wrap' => ['overflow-wrap' => $initial ? 'normal' : null],
             'word-break' => [$name => $initial ? 'normal' : null],
+            'hyphens' => [$name => $initial ? 'manual' : null],
             'line-break' => [$name => $initial ? false : null],
             'tab-size' => [$name => $initial ? Length::parse('8', unitless: true) : null],
             'writing-mode' => [$name => 'horizontal-tb'],
@@ -788,6 +789,9 @@ final class Declarations
         }
         if ($name === 'overflow-wrap' || $name === 'word-wrap') {
             return in_array($value, ['normal', 'anywhere', 'break-word'], true) ? ['overflow-wrap' => $value] : [];
+        }
+        if ($name === 'hyphens') {
+            return in_array($value, ['manual', 'none'], true) ? [$name => $value] : [];
         }
         if ($name === 'word-break') {
             return in_array($value, ['normal', 'break-all', 'keep-all', 'break-word'], true) ? [$name => $value] : [];

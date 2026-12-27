@@ -19,7 +19,8 @@ final class InlineText
     public private(set) string $text = '';
     public private(set) ?string $original = null;
     private array $breaks = [];
-    private bool $pendingBreak = false;
+    private bool|TextRun $pendingBreak = false;
+    public private(set) bool $hasHyphens = false;
     private ?WrapContext $wrapping = null;
     private array $wrapModes = [];
     private array $spaceModes = [];
@@ -115,6 +116,13 @@ final class InlineText
 
     public function append(string|TextRun|InlineBox $part): void
     {
+        if ($part instanceof TextRun && $part->text === TextRun::SOFT_HYPHEN) {
+            if ($this->pendingBreak === false && $this->text !== '' && !str_ends_with($this->text, ' ')
+                && !str_ends_with($this->text, "\t")) {
+                $this->pendingBreak = $part;
+            }
+            return;
+        }
         $font = $part instanceof InlineBox ? $part : ($part->box ?? $this->baseFont);
         if ($font->above > $this->baseFont->above || $font->below > $this->baseFont->below) {
             $this->variableHeight = true;
@@ -150,13 +158,19 @@ final class InlineText
             $this->spaceModes[$offset] = $this->lastSpaces = [$spaces, $tabSize];
         }
         $collapsed = $piece[0] === ' ' && $spaces === SpaceMode::Collapse;
+        if ($this->pendingBreak instanceof TextRun && ($piece[0] === ' ' || $piece[0] === "\t")) {
+            $this->pendingBreak = false;
+        }
         if ($this->pendingBreak && !$collapsed) {
-            $this->breaks[$offset] = true;
+            $this->breaks[$offset] = $this->pendingBreak;
+            if ($this->pendingBreak instanceof TextRun) {
+                $this->hasHyphens = true;
+            }
         }
         if ($context !== null || $this->wrapping !== null) {
             // The nearest common ancestor controls breaks between letters. The element containing a space controls breaks at that space.
             $boundary = $collapsed ? $mode : WrapContext::between($this->wrapping, $context);
-            $this->setWrapMode($offset, $this->pendingBreak ? WrapMode::AllowSplits : $boundary);
+            $this->setWrapMode($offset, $this->pendingBreak === true ? WrapMode::AllowSplits : $boundary);
             if (strlen($piece) > 1) {
                 $this->setWrapMode($offset + 1, $mode);
             }
@@ -193,9 +207,9 @@ final class InlineText
             return $this->breaks;
         }
         $remaining = [];
-        foreach ($this->breaks as $at => $_) {
+        foreach ($this->breaks as $at => $break) {
             if ($at > $offset) {
-                $remaining[$at - $offset] = true;
+                $remaining[$at - $offset] = $break;
             }
         }
 
@@ -233,7 +247,7 @@ final class InlineText
         return $remaining;
     }
 
-    public function takeStyles(int $offset, int $length, bool $last): array
+    public function takeStyles(int $offset, int $length, bool $last, ?TextRun $hyphen = null): array
     {
         // A change in sheet width can force rewrapping mid-span.
         while (($at = key($this->fonts)) !== null && $at <= $offset) {
@@ -289,6 +303,34 @@ final class InlineText
                 $decorations[$at - $offset] = $this->activeDecorations = $active;
             }
             next($this->styles);
+        }
+
+        if ($hyphen !== null) {
+            $box = $hyphen->box ?? $this->baseFont;
+            $above = max($above, $box->above);
+            $below = max($below, $box->below);
+            if ($box->face !== $this->activeFont->face) {
+                $fonts[$length] = $box->face;
+            }
+            if ($box->sizePx !== $this->activeFont->sizePx) {
+                $sizes[$length] = $box->sizePx;
+            }
+            if ($box->rise !== $this->activeFont->rise) {
+                $rises[$length] = $box->rise;
+            }
+            if ($hyphen->color !== $this->activeColor) {
+                $colors[$length] = $hyphen->color;
+            }
+            $language = $hyphen->language;
+            if ($language !== null && strcasecmp($language->tag, $this->language ?? '') === 0) {
+                $language = null;
+            }
+            if ($language?->tag !== $this->activeLanguage?->tag) {
+                $languages[$length] = $language;
+            }
+            if ($hyphen->decorations !== $this->activeDecorations) {
+                $decorations[$length] = $hyphen->decorations;
+            }
         }
 
         return [$first, $colors, $languages, $firstFont, $fonts, $decorations, $sizes, $rises, $above, $below];

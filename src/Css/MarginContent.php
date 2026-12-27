@@ -93,7 +93,7 @@ final readonly class MarginContent
 
     public static function collapse(string $text): string
     {
-        return preg_replace('/[ \t\n\r\f]+/', ' ', str_replace("\u{200b}", '', $text));
+        return preg_replace('/[ \t\n\r\f]+/', ' ', str_replace(["\u{00ad}", "\u{200b}"], '', $text));
     }
 
     public static function normalize(string $text): string

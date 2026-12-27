@@ -10,6 +10,7 @@ use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\GlyphWidths;
 use PocketArc\Galley\Html\SpaceMode;
+use PocketArc\Galley\Html\TextRun;
 use PocketArc\Galley\Html\WrapMode;
 
 final readonly class LineBreaker
@@ -165,6 +166,10 @@ final readonly class LineBreaker
             $spaceAfter = $spaceAfter || ($keepEmpty && $line !== '' && $offset === strlen($text));
             $widthPx = $line === '' || ($result[4] ?? 0) === strlen($line)
                 ? 0 : ($advance - 1000 * $this->letterSpacingPx) / 1000;
+            if (isset($result[5])) {
+                yield [$line, $spaceAfter, $widthPx, $result[3], $result[4], $result[5]];
+                continue;
+            }
             yield $spaceModes === [] ? [$line, $spaceAfter, $widthPx]
                 : [$line, $spaceAfter, $widthPx, $result[3], $result[4]];
         }
@@ -270,7 +275,8 @@ final readonly class LineBreaker
             $used = $hanging = $hung = 0;
             $tabs = [];
             $previous = null;
-            $break = $breakAfterMarker ? [0, 0, $font, $mode, $spaces, false, 0] : null;
+            $hyphen = null;
+            $break = $breakAfterMarker ? [0, 0, $font, $mode, $spaces, false, 0, null] : null;
             $preferred = $breakAfterMarker && isset($breaks[0]);
             $breakAfterMarker = $skip = false;
             for ($end = $start; $end < strlen($text); ++$end) {
@@ -281,12 +287,24 @@ final readonly class LineBreaker
                 $current = $glyph === ' ' || $glyph === "\t" ? $spaces[0] : null;
                 $afterSpace = $previous === SpaceMode::BreakAfter
                     || ($previous === SpaceMode::Hang && $current !== SpaceMode::Hang);
-                if ($end > $start && $previous !== SpaceMode::Collapse && ($mode !== WrapMode::NoWrap || $afterSpace)) {
+                if ($end > $start && $previous !== SpaceMode::Collapse
+                    && ($mode !== WrapMode::NoWrap || $afterSpace || isset($breaks[$end]))) {
+                    $candidate = $breaks[$end] ?? null;
+                    $extra = 0;
+                    // The hyphen counts toward line width only when the word breaks at that point. An earlier break may still fit.
+                    if ($candidate instanceof TextRun) {
+                        $extra = $this->advance('-', $candidate->box ?? $this->base);
+                        if ($used + $extra > $limit) {
+                            $candidate = null;
+                            $extra = 0;
+                        }
+                    }
                     $opportunity = $this->anywhere || $afterSpace || $current === SpaceMode::Collapse
-                        || isset($breaks[$end]) || $mode->breaksBetween($text[$end - 1], $glyph);
+                        || $candidate !== null || $mode->breaksBetween($text[$end - 1], $glyph);
                     if ($opportunity || (!$preferred && $mode->allowsEmergencyBreak())) {
                         $preferred = $opportunity;
-                        $break = [$end, $used - $hanging, $font, $mode, $spaces, $current === SpaceMode::Collapse, $hung];
+                        $break = [$end, $used - $hanging + $extra, $font, $mode, $spaces, $current === SpaceMode::Collapse,
+                            $hung, $candidate instanceof TextRun ? $candidate : null];
                     }
                 }
                 if ($glyph === "\t") {
@@ -307,7 +325,7 @@ final readonly class LineBreaker
                             ? 'Text with nowrap is too wide to fit on one line.'
                             : 'The word is too wide to fit on one line.');
                     }
-                    [$end, $used, $font, $mode, $spaces, $skip, $hung] = $break;
+                    [$end, $used, $font, $mode, $spaces, $skip, $hung, $hyphen] = $break;
                     while ($tabs !== [] && array_key_last($tabs) >= $end - $start) {
                         array_pop($tabs);
                     }
@@ -323,7 +341,7 @@ final readonly class LineBreaker
                 $used = min($used, $limit);
                 $hung = 0;
             }
-            yield [substr($text, $start, $end - $start), $used, $skip, $tabs, $hung];
+            yield [substr($text, $start, $end - $start), $used, $skip, $tabs, $hung, $hyphen];
             $start = $skip ? $end + 1 : $end;
         } while ($start < strlen($text));
     }

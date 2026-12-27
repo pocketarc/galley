@@ -8,7 +8,7 @@ use InvalidArgumentException;
 
 final class Tokenizer
 {
-    private const string STRING_ERROR = 'Use only printable ASCII characters, whitespace, nonbreaking spaces and zero-width spaces in CSS strings.';
+    private const string STRING_ERROR = 'CSS strings may contain only printable ASCII characters, whitespace, nonbreaking spaces, zero-width spaces and soft hyphens.';
 
     public static function prepare(string $css, ?array &$strings = null): string
     {
@@ -74,11 +74,12 @@ final class Tokenizer
                 $code = hexdec($escape[1]);
                 return match ($code) {
                     0x00a0 => "\u{00a0}",
+                    0x00ad => "\u{00ad}",
                     0x200b => "\u{200b}",
                     default => $code <= 127 ? chr($code) : throw new InvalidArgumentException(self::STRING_ERROR),
                 };
             }, $raw);
-        if ($value === null || preg_match('/[^\t\r\n\f\x20-\x7e\x{00a0}\x{200b}]/u', $value) !== 0) {
+        if ($value === null || preg_match('/[^\t\r\n\f\x20-\x7e\x{00a0}\x{00ad}\x{200b}]/u', $value) !== 0) {
             throw new InvalidArgumentException(self::STRING_ERROR);
         }
 

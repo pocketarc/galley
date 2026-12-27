@@ -42,6 +42,7 @@ final readonly class TextLine
         public array $markers = [],
         public ?int $structure = null,
         public ?Clip $clip = null,
+        public bool $hyphenated = false,
     ) {}
 
     public function at(
@@ -58,12 +59,19 @@ final readonly class TextLine
             $this->role, $this->bookmark, $this->language, $this->font, $this->baselineOffsetPx,
             $this->colorChanges, $this->languageChanges, $this->fontChanges, $this->decorationChanges,
             $this->sizeChanges, $this->riseChanges, $this->belowBaselinePx, $this->tabAdjustments, $this->stringBlocks, $markers,
-            $this->structure, $clip);
+            $this->structure, $clip, $this->hyphenated);
+    }
+
+    public function sourceText(): string
+    {
+        $source = $this->original ?? $this->text;
+
+        return $this->hyphenated ? substr($source, 0, -1) : $source;
     }
 
     public function firstLetter(string $defaultLanguage): string
     {
-        return FirstLetter::from($this->original ?? $this->text, $this->language->tag ?? $defaultLanguage,
+        return FirstLetter::from($this->sourceText(), $this->language->tag ?? $defaultLanguage,
             $this->languageChanges);
     }
 
