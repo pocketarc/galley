@@ -10,6 +10,7 @@ use PocketArc\Galley\Css\FirstLetter;
 use PocketArc\Galley\Css\GeneratedText;
 use PocketArc\Galley\Css\Stylesheet;
 use PocketArc\Galley\Css\TextSource;
+use PocketArc\Galley\Layout\LayoutTarget;
 
 final readonly class ElementStrings
 {
@@ -22,9 +23,10 @@ final readonly class ElementStrings
         Stylesheet $styles,
         public bool $inline = false,
         string $collapse = 'collapse',
-        public ?string $targetId = null,
+        public ?LayoutTarget $target = null,
     ) {
-        $needsText = $needsInitial = false;
+        $needsText = false;
+        $needsInitial = $target->initial ?? false;
         foreach ($assignments as [, $parts]) {
             $needsText = $needsText || in_array(TextSource::Text, $parts, true);
             $needsInitial = $needsInitial || in_array(TextSource::FirstLetter, $parts, true);

@@ -851,9 +851,9 @@ final class TextLayout
         $breaker = $this->breakerFor($block->alignment->font);
         $box = new BlockBox($block, $parent, $breaker);
         $capture = false;
-        if ($block->targetId !== null || ($block->strings !== [] && $this->flow->needsPageNumbers())) {
+        if ($block->target !== null || ($block->strings !== [] && $this->flow->needsPageNumbers())) {
             // The paragraph number assigned when Galley enters the block stays the same when it rewraps text after the cover.
-            $strings = new BlockStrings($this->paragraph, $block->strings, $block->targetId);
+            $strings = new BlockStrings($this->paragraph, $block->strings, $block->target);
             // The first row may fall on the next sheet, whether it comes from the block or its first non-empty child.
             $this->pendingStrings[] = $strings;
             $capture = $strings->needsText || $strings->needsInitial;

@@ -19,10 +19,10 @@ final class BlockStrings
     public function __construct(
         public readonly int $id,
         public readonly array $assignments,
-        public readonly ?string $targetId = null,
+        public readonly ?LayoutTarget $target = null,
     ) {
         $this->needsText = array_any($assignments, static fn (array $set) => in_array(TextSource::Text, $set[1], true));
-        $this->needsInitial = array_any($assignments, static fn (array $set) => in_array(TextSource::FirstLetter, $set[1], true));
+        $this->needsInitial = $target?->initial || array_any($assignments, static fn (array $set) => in_array(TextSource::FirstLetter, $set[1], true));
     }
 
     public function append(TextLine $line, string $language): void

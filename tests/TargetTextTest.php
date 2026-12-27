@@ -89,7 +89,7 @@ final class TargetTextTest extends PaginationTestCase
     #[TestWith(['target-text(attr(href length))'])]
     #[TestWith(['target-text(attr(href), marker)'])]
     #[TestWith(['target-text("#a", after, before)'])]
-    #[TestWith(['target-text("#a", first-letter)'])]
+    #[TestWith(['target-text("#a", first)'])]
     #[TestWith(['target-text("#a",)'])]
     #[TestWith(['target-text("#a", content, content)'])]
     #[TestWith(['target-text(attr(href)'])]

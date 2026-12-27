@@ -87,6 +87,8 @@ To print a heading's text beside a link, use `a::after { content: " - " target-t
 
 Use `target-text(attr(href), before)` to copy the `::before` text from the destination. If the rendered heading is `Part 2. Fees`, a link can reuse the `Part 2.` prefix without repeating the counter rules. Use `after` to copy the `::after` text.
 
+To print a heading's initial beside a link, use `a::before { content: target-text(attr(href), first-letter) " / " }`. A link to `(A)ppendix` starts with `(A) / `. A generated prefix can provide the initial.
+
 Use `a::before { content: target-counters(attr(href), Part, ".") " " }` to print the section number before the link text. If the destination has an outer `Part` counter of 2 and an inner `Part` counter of 3, the prefix is `2.3 `. Use `target-counter(attr(href), Part)` to print only `3`. Both functions read element counters.
 
 To print a page number after each table-of-contents entry, use `nav a::after { content: " ... " target-counter(attr(href), page) }`. For `<a href="#terms">Terms</a>`, the page number is the page on which the element with `id="terms"` starts. Use `target-counter(attr(href), page, lower-roman)` to print Roman numerals.
@@ -768,7 +770,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 304 visual comparisons include 115 unchanged pairs from the Web Platform Tests (WPT).
+The 305 visual comparisons include 115 unchanged pairs from the Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
