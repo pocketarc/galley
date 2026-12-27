@@ -318,7 +318,9 @@ With 20px text, `width: calc(100% - 2em)` subtracts 40px from the parent width. 
 
 With `width: calc((min(100%, 240px) - 20px) / 2)`, the paragraph is 90 pixels wide in a 200-pixel column and 110 pixels wide in a 300-pixel column. Galley evaluates the grouped expression by subtracting 20 pixels before dividing by two.
 
-For `text-indent: abs(10% - 20px)`, a 100-pixel column produces a 10-pixel indent, 200 pixels produces none, and 400 pixels produces a 20-pixel indent. For text properties, `sign()` accepts unitless numbers and returns -1, 0, or 1. In media queries, it also accepts lengths and resolutions.
+For `text-indent: abs(10% - 20px)`, a 100-pixel column produces a 10-pixel indent, 200 pixels produces none, and 400 pixels produces a 20-pixel indent.
+
+In layout calculations, `sign()` returns -1, 0, or 1 for a number, a combination of absolute lengths, or lengths that use the same relative unit. For example, `sign(1in - 96px)` gives 0, and `sign(1ch - 2ch)` gives -1. Media queries also accept resolutions and can compare font units with pixels.
 
 With Courier set to 20px, `width: round(down, 100%, 1ch)` fits as many whole characters as the column can hold. Each character is 12 pixels wide. A 130-pixel column leaves the paragraph 120 pixels wide. `mod(-18px, 5px)` gives 2 pixels, and `rem(-18px, 5px)` gives -3 pixels.
 
@@ -737,7 +739,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 293 visual comparisons include 115 unchanged pairs from Web Platform Tests (WPT).
+Of the 294 visual comparisons, 115 are unchanged Web Platform Tests (WPT) pairs.
 
 | WPT group | Tests |
 | --- | ---: |
