@@ -17,7 +17,7 @@ final readonly class ComputedFont
         private Font $initial,
         public Font $face,
         public string $style,
-        public string $weight,
+        public string|LengthScale $weight,
         public int $sizePx,
         Length|LengthCalculation|int|string $height,
         ?self $parent = null,
