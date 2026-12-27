@@ -56,6 +56,7 @@ final class Declarations
                 'font-size', 'line-height', 'font', 'vertical-align',
                 'text-underline-offset', 'text-decoration-thickness', 'text-decoration',
                 'outline', 'outline-width', 'outline-offset',
+                'width', 'min-width', 'max-width', 'inline-size', 'min-inline-size', 'max-inline-size',
             ], true)) {
                 $value = str_replace("\v", ' ', $value);
             }
@@ -273,7 +274,7 @@ final class Declarations
         }
         $name = self::physicalDimension($name);
         if (preg_match('/\A(?:(?:min|max)-)?(?:width|height)\z/', $name)) {
-            return self::pageDimension($name, $value, allowZero: $name !== 'width' && $name !== 'height');
+            return self::dimension($name, $value, allowZero: $name !== 'width' && $name !== 'height');
         }
         if (preg_match('/\A(margin|padding)(?:-(.+))?\z/', $name, $parts)) {
             return self::spacing($parts[1], $parts[2] ?? null, $value, page: true);
@@ -343,12 +344,17 @@ final class Declarations
         return $counters;
     }
 
-    private static function pageDimension(string $name, string $value, bool $allowZero): array
+    private static function dimension(string $name, string $value, bool $allowZero = true, bool $viewport = false): array
     {
         if ($value === (str_starts_with($name, 'max-') ? 'none' : 'auto')) {
             return [$name => null];
         }
-        $length = Length::parse($value, percentage: true);
+        if (str_ends_with($name, 'width') && str_starts_with($value, 'calc(')) {
+            $length = LengthSum::parse($value, $viewport);
+
+            return $length === null ? [] : [$name => $length];
+        }
+        $length = Length::parse($value, percentage: true, viewport: $viewport);
 
         return $length === null || (!$allowZero && $length->isZero()) ? [] : [$name => $length];
     }
@@ -536,7 +542,7 @@ final class Declarations
             } elseif ($name === 'box-sizing' || in_array($name, self::ALIGNMENT_PROPERTIES, true)) {
                 $properties = self::element($name, strtolower($value));
             } elseif (preg_match('/\A(?:(?:min|max)-)?(?:width|height)\z/', $name)) {
-                $properties = self::pageDimension($name, strtolower($value), allowZero: true);
+                $properties = self::dimension($name, strtolower($value));
             } elseif ($name === 'content') {
                 $properties = [$name => MarginContent::parse($value, $strings, $styles)];
             } else {
@@ -921,16 +927,11 @@ final class Declarations
         if (preg_match('/\A(margin|padding)(?:-(.+))?\z/', $name, $parts)) {
             return self::spacing($parts[1], $parts[2] ?? null, $value);
         }
-        if (($value === 'auto' && in_array($name, ['width', 'min-width', 'height', 'min-height'], true))
-            || (in_array($name, ['max-width', 'max-height'], true) && $value === 'none')) {
-            return [$name => null];
+        if (in_array($name, ['width', 'min-width', 'max-width', 'height', 'min-height', 'max-height'], true)) {
+            return self::dimension($name, $value, viewport: true);
         }
-        if (!in_array($name, ['width', 'min-width', 'max-width', 'height', 'min-height', 'max-height'], true)) {
-            return [];
-        }
-        $length = Length::parse($value, percentage: true, viewport: true);
 
-        return $length === null ? [] : [$name => $length];
+        return [];
     }
 
     private static function physicalDimension(string $name): string

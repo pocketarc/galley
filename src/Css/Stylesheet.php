@@ -646,12 +646,12 @@ final class Stylesheet
         $outside = $margins + (($page['box-sizing'] ?? 'content-box') === 'border-box' ? 0 : $paddingAndBorders);
         $length = $this->pixels($font, $page[$axis] ?? null, $size) ?? $size - $outside;
         $maximum = $this->pixels($font, $page['max-'.$axis] ?? null, $size);
-        $minimum = $this->pixels($font, $page['min-'.$axis] ?? null, $size);
+        $minimum = $this->pixels($font, $page['min-'.$axis] ?? null, $size) ?? 0;
         if ($maximum !== null) {
             $length = min($length, $maximum);
         }
 
-        $required = $outside + ($minimum === null ? $length : max($length, $minimum));
+        $required = $outside + max(0, $length, $minimum);
         if ($start !== null && $end !== null) {
             return [$required, $start, $end];
         }
@@ -1037,7 +1037,8 @@ final class Stylesheet
             } elseif ($name === 'overflow-clip-margin') {
                 [$edge, $length] = $value;
                 $value = [$edge, $length?->pixels($font, $this->rootFont, null, $paper) ?? 0];
-            } elseif ($value instanceof LengthSum && (str_starts_with($name, 'padding-') || str_starts_with($name, 'margin-'))) {
+            } elseif ($value instanceof LengthSum && (str_starts_with($name, 'padding-')
+                || str_starts_with($name, 'margin-') || in_array($name, ['width', 'min-width', 'max-width'], true))) {
                 if ($value->hasPercentage) {
                     $value = new ComputedLength($value, $font, $this->rootFont, $paper);
                 } else {

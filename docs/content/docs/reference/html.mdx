@@ -2032,9 +2032,9 @@ From the sheet edge inward, each side has a margin, a [page border](/reference/h
 | `padding` | One to four lengths, percentages or calculations | Sets the padding inside the page borders. Each side defaults to zero on a new `Paper`. |
 | `padding-top`, `padding-right`, `padding-bottom`, `padding-left` | One length, percentage or calculation | Sets the page padding on that edge. |
 | [`box-sizing`](/reference/html/#page-box-sizing) | `content-box` (default) or `border-box` | Selects the edges used for dimensions and limits. |
-| `width`, `height` | `auto` or a positive length or percentage | Sets the selected dimension before limits apply. With `auto`, the content takes the space left inside the padding. |
-| `min-width`, `min-height` | `auto` (default) or a nonnegative length or percentage | Sets a lower limit on the selected dimension. `auto` removes the limit. |
-| `max-width`, `max-height` | `none` (default) or a nonnegative length or percentage | Sets an upper limit on the selected dimension. `none` removes the limit. |
+| `width`, `height` | `auto`, a positive length or percentage, or a calculation for `width` | Sets the selected dimension before limits apply. With `auto`, the content takes the space left inside the padding. |
+| `min-width`, `min-height` | `auto` (default), a nonnegative length or percentage, or a calculation for `min-width` | Sets a lower limit on the selected dimension. `auto` removes the limit. |
+| `max-width`, `max-height` | `none` (default), a nonnegative length or percentage, or a calculation for `max-width` | Sets an upper limit on the selected dimension. `none` removes the limit. |
 
 You can use [logical sizes, margins and padding](/reference/html/#logical-sizes-margins-and-padding) and [logical borders](/reference/html/#logical-border-widths-styles-and-colors) in `@page`. The same sides apply on left and right pages, even when you rotate the sheet after layout.
 
@@ -2074,6 +2074,8 @@ The paper size and the choice of portrait or landscape cascade together as one `
 Page margins and padding accept [calculations](#calculations-for-text) with lengths and percentages. On a 200 by 100 pixel sheet, `padding: calc(10% - 6px)` leaves 4 pixels above and below the content and 14 pixels on each side. On the same size sheet with no padding or borders, `margin: calc(10% + 4px) auto` and `width: 120px` give top and bottom margins of 14 pixels each. The side margins split the remaining 80 pixels equally.
 
 `em` uses the page font size. Galley rejects viewport units in page margins and padding. A negative padding result becomes zero. A negative page margin raises an `InvalidArgumentException`.
+
+Page `width`, `min-width` and `max-width` also accept `calc()`. On a 400-pixel sheet with a 20-pixel page font, `width: calc(80% - 2em)` gives 280 pixels before limits apply. Adding `max-width: calc(50% + 2em)` limits that width to 240 pixels. With `margin: 20px auto`, the side margins take 80 pixels each. The calculation can include percentages and lengths other than viewport units.
 
 By default, the printable area takes the space left after subtracting margins, borders and padding. With `content-box`, an explicit `width` or `height` sets that printable dimension. Galley then applies the maximum followed by the minimum. If the minimum exceeds the maximum, the minimum wins. Galley adds the space outside the selected box to get the final sheet dimension.
 
@@ -2590,7 +2592,9 @@ The label gets its own line settings. A decoration on `html` or `body` stays in 
 
 ### Margin box dimensions
 
-By default, `width` and `height` set the size of the content area. Galley adds padding and borders on the outside. Use [`box-sizing: border-box`](/reference/html/#margin-box-size-limits) to include both in the dimensions. Each dimension accepts `auto`, a nonnegative length or a percentage. Font units use the box's own font. Percentages use the same [dimensions as padding](/reference/html/#margin-box-padding) on the current sheet. Galley rejects viewport units, fractional pixel lengths and sizing keywords such as `fit-content`.
+By default, `width` and `height` set the size of the content area. Galley adds padding and borders on the outside. Use [`box-sizing: border-box`](/reference/html/#margin-box-size-limits) to include both in the dimensions. Each dimension accepts `auto`, a nonnegative length or a percentage. The width also accepts a [calculation](#calculations-for-text). Font units use the box's own font. Percentages use the same [dimensions as padding](/reference/html/#margin-box-padding) on the current sheet. Galley rejects viewport units, fractional pixel lengths and sizing keywords such as `fit-content`.
+
+For example, with a 20-pixel box font, `width: calc(50% + .5em)` gives a 110-pixel header when the gap between the corners is 200 pixels. In a 40-pixel corner the same calculation gives 30 pixels. The same percentage bases apply to `min-width` and `max-width`.
 
 ```css
 @page {
@@ -2623,7 +2627,7 @@ The box must fit the available space. Text must fit the content area on one line
 
 ### Margin box size limits
 
-Use `min-width`, `max-width`, `min-height` and `max-height` to limit the size of a page label. They accept the same lengths and percentages as [width and height](/reference/html/#margin-box-dimensions). Set a minimum to `auto` or a maximum to `none` to remove that limit. When the minimum exceeds the maximum, the minimum wins.
+Use `min-width`, `max-width`, `min-height` and `max-height` to limit the size of a page label. Each limit accepts the same values for lengths, percentages and calculations as its corresponding [width or height](/reference/html/#margin-box-dimensions). Set a minimum to `auto` or a maximum to `none` to remove that limit. When the minimum exceeds the maximum, the minimum wins.
 
 ```css
 @page {
@@ -3031,9 +3035,9 @@ Use these properties on `body` and [content blocks](/reference/html/#content-blo
 | Property | Values | Effect |
 | --- | --- | --- |
 | `box-sizing` | `content-box` (default) or `border-box` | Determines what the specified dimensions and their limits include. |
-| `width` | `auto` (default), a length or a percentage | Sets the width before limits apply. With `auto`, the content takes the width left after margins, borders and padding. |
-| `min-width` | `auto` (default), a length or a percentage | Sets a lower limit. `auto` removes the explicit minimum. |
-| `max-width` | `none` (default), a length or a percentage | Sets an upper limit. `none` removes the maximum. |
+| `width` | `auto` (default), a length, a percentage or a calculation | Sets the width before limits apply. With `auto`, the content takes the width left after margins, borders and padding. |
+| `min-width` | `auto` (default), a length, a percentage or a calculation | Sets a lower limit. `auto` removes the explicit minimum. |
+| `max-width` | `none` (default), a length, a percentage or a calculation | Sets an upper limit. `none` removes the maximum. |
 | `margin-left`, `margin-right` | `auto`, a length, a percentage or a calculation | Leave space outside the border. Automatic margins take up any remaining width. |
 | `padding-left`, `padding-right` | A length, percentage or calculation | Leave space between the content and the border. |
 | `margin-top`, `margin-bottom` | A nonnegative length, a calculation with lengths, `0%` or `auto` | Leave space outside the border. `auto` gives zero space. Adjoining margins collapse to the largest value. |
@@ -3198,6 +3202,8 @@ The shorthands `border-inline` and `border-block` take one combination of width,
 ### Width limits
 
 `width`, `min-width` and `max-width` [cascade](/reference/html/#css-rules) independently. Children inherit none of them. Galley applies the maximum first, then the minimum, even when `width` is `auto`. If the minimum exceeds the maximum, the minimum wins.
+
+All three accept [calculations](#calculations-for-text) that mix lengths and percentages. With a 20-pixel font in a 160-pixel column, `width: calc(100% - 2em)` gives 120 pixels. Adding `min-inline-size: calc(50% + 48px)` raises that to 128 pixels. A negative result becomes zero before Galley applies the limits. The final content area must still fit at least one character.
 
 For all three properties, Galley calculates percentages from the parent's content width on the current sheet. The root uses the sheet's printable width. The body uses the root's content width. When a [nested block spans pages](/explanation/pagination/#when-the-next-sheet-is-wider), Galley recalculates the parent and child widths on each sheet. Each percentage must resolve to a whole number of pixels, even if another limit determines the final width.
 

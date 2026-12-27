@@ -63,6 +63,8 @@ final class AutomaticPageMarginTest extends TestCase
         [40, 48, 40, 152], [200, 120]])]
     #[TestWith(['margin-block:calc(5% + 10px); margin-inline:auto calc(1em / 2); max-inline-size:60%',
         [20, 8, 20, 152], [240, 160]])]
+    #[TestWith(['margin:20px auto; width:calc(50% + 4px); box-sizing:border-box; padding-inline:10px',
+        [20, 98, 20, 98], [184, 160]])]
     #[TestWith(['margin:auto', [0, 0, 0, 0], [400, 200]])]
     #[TestWith(['margin:auto; width:240px; height:120px', [40, 80, 40, 80], [240, 120]])]
     #[TestWith(['margin:10% auto; width:50%', [20, 100, 20, 100], [200, 160]])]

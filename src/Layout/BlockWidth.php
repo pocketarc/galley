@@ -15,9 +15,9 @@ final class BlockWidth
     public private(set) int $outerWidth;
     public private(set) int|float $borderOffset;
     public private(set) int|float $contentOffset;
-    private readonly int|Length|null $width;
-    private readonly int|Length|null $minimumWidth;
-    private readonly int|Length|null $maximumWidth;
+    private readonly int|Length|ComputedLength|null $width;
+    private readonly int|Length|ComputedLength|null $minimumWidth;
+    private readonly int|Length|ComputedLength|null $maximumWidth;
     private readonly int|Length|ComputedLength|null $marginLeft;
     private readonly int|Length|ComputedLength|null $marginRight;
     private readonly int|Length|ComputedLength $paddingLeft;

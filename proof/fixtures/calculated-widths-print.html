@@ -1,0 +1,26 @@
+<!doctype html>
+<link rel="match" href="calculated-widths-ref.html">
+<style>
+  @page {
+    size: 280px 104px;
+    font: 20px/24px Courier;
+    margin: 28px auto;
+    width: calc(100% - 2em);
+    @top-center {
+      content: "Orders";
+      max-inline-size: calc(50% + 1em);
+      background: navy;
+      color: white;
+    }
+  }
+  @page :first { size: 200px 80px }
+  p {
+    font: 20px/24px Courier;
+    width: calc(100% - 2em);
+    min-inline-size: calc(50% + 48px);
+    max-width: calc(75% + 12px);
+    margin-inline: auto;
+    background: yellow;
+  }
+</style>
+<p>Order 1042 ready for pickup</p>

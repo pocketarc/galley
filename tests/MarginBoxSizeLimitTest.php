@@ -34,6 +34,58 @@ final class MarginBoxSizeLimitTest extends TestCase
         }
     }
 
+    #[TestWith(['min-width', 11, '0'])]
+    #[TestWith(['max-width', 12, '100%'])]
+    public function testUpstreamComputedWidthLimits(string $property, int $count, string $width): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-sizing/parsing/'.$property.'-computed.html');
+        self::assertIsString($html);
+        self::assertStringContainsString('font-size: 40px', $html);
+        preg_match_all('/test_computed_value\(["\']'.$property.'["\'], ["\']([^"\']+)["\'](?:, ["\']([^"\']+)["\'])?\);/',
+            $html, $cases, PREG_SET_ORDER);
+        self::assertCount($count, $cases);
+        $checked = 0;
+        foreach ($cases as $case) {
+            $value = $case[1];
+            if (str_contains($value, 'content')) {
+                continue;
+            }
+            $expected = match ($case[2] ?? $value) {
+                'none' => 200,
+                '10px' => 10,
+                '20%' => 40,
+                'calc(10% + 40px)' => 60,
+                '0px' => 0,
+                '30px' => 30,
+                default => self::fail($value),
+            };
+            $box = '@top-left {content:""; background:blue; font-size:40px; width:'.$width.'; '.$property.':'.$value.'}';
+            self::assertSame($expected === 0 ? [] : [[40, 0, $expected, 40]], $this->bounds($box), $box);
+            ++$checked;
+        }
+        self::assertSame($count - 6, $checked);
+    }
+
+    public function testCalculatedLimitsShareTheFullRowBetweenLabels(): void
+    {
+        self::assertSame([[40, 0, 90, 40], [130, 0, 110, 40]],
+            $this->bounds('@top-left {content:"XXX"; max-width:calc(50% + 1em); background:blue}'
+                .'@top-right {content:"X"; min-inline-size:calc(50% + .5em); background:red}'));
+    }
+
+    public function testACalculatedWidthCanShrinkToZeroBeforeTheMinimumApplies(): void
+    {
+        self::assertSame([[40, 0, 60, 40]],
+            $this->bounds('@top-left {content:"X"; background:blue; width:calc(5% - 1em); min-width:calc(25% + 10px)}'));
+    }
+
+    public function testTheSameCalculationUsesDifferentWidthsInTheHeaderAndCorner(): void
+    {
+        $style = ' {content:""; width:calc(50% + .5em); margin:auto; background:navy}';
+        self::assertSame([[85, 0, 110, 40]], $this->bounds('@top-center'.$style));
+        self::assertSame([[5, 0, 30, 40]], $this->bounds('@top-left-corner'.$style));
+    }
+
     public function testTheRightMinimumLeavesTheLeftBelowItsMaximum(): void
     {
         $left = '@top-left {content:"XXX"; max-width:120px; background:blue}';
@@ -145,6 +197,8 @@ final class MarginBoxSizeLimitTest extends TestCase
         $this->bounds($css);
     }
 
+    #[TestWith(['max-inline-size:calc(1vw + 10px)'])]
+    #[TestWith(['width:calc(100% -/**/1em)'])]
     #[TestWith(['min-width:none'])]
     #[TestWith(['max-height:auto'])]
     #[TestWith(['min-height:-1px'])]
