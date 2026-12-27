@@ -1,0 +1,26 @@
+<!doctype html>
+<style>
+  @page {
+    size: 280px 144px;
+    margin: 40px 20px;
+    font: 20px/24px Courier;
+  }
+  @page First {
+    @top-left { content: "A"; }
+    @top-right { content: "X"; }
+  }
+  @page Second {
+    @top-left { content: "B"; }
+    @top-right { content: "Y"; }
+  }
+  @page Third {
+    @top-left { content: "003"; }
+    @top-right { content: "YX"; }
+  }
+  .one { page: First; }
+  .two { page: Second; }
+  .three { page: Third; }
+</style>
+<p class="one">North</p>
+<p class="two">South</p>
+<p class="three">East</p>

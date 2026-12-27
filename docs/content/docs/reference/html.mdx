@@ -168,6 +168,7 @@ sources:
   - tests/NamedCounterStyleTest.php
   - tests/PaddedCounterStyleTest.php
   - tests/CounterStyleRangeTest.php
+  - tests/CalculatedCounterStyleTest.php
   - tests/AdditiveCounterStyleTest.php
   - tests/ExtendedCounterStyleTest.php
   - tests/MarginBoxCssTest.php
@@ -2913,6 +2914,8 @@ The left headers read `Front`, `Back`, `Front` and `Back` on sheets 1 through 4.
 | [`fallback`](https://www.w3.org/TR/css-counter-styles-3/#counter-style-fallback) | One counter style name | Selects the next style to try. Defaults to `decimal`. |
 | `prefix`, `suffix` | A single string or identifier each | For [list labels](#custom-list-labels), the prefix defaults to `""` and the suffix to `". "`. Both go outside any negative signs. `counter()` and `counters()` omit them. |
 
+The integer in `system: fixed`, both ends of a `range`, the width in `pad` and each weight in `additive-symbols` accept [integer calculations](#integer-calculations). A calculated padding width or weight below zero becomes zero. Galley checks the order of the range bounds and weights after rounding. For example, `additive-symbols: calc(2.4) A, calc(1.5) B` is invalid because both weights round to 2.
+
 Use a quoted string or an identifier for each symbol. The following style prints `001` for 1 and `(2)` for −2.
 
 ```css
@@ -3493,8 +3496,9 @@ The three [counter declarations](#counter-declarations), `bookmark-level` and th
 | `counter-set: page max(3, 7 / 2)` | Set the running page number to 4. |
 | `bookmark-level: calc(3 / 2)` | Create a level 2 bookmark. |
 | `z-index: calc(-1 / 2)` | Use stacking level 0. |
+| `pad: calc(5 / 2) "0"` | Pad a [named counter style](#named-counter-styles) to at least three characters. |
 
-Galley limits the rounded result to the property's range. A calculated bookmark level below 1 becomes 1. Literal values must already be integers in range. For example, `counter-increment: Part 1.5` is invalid, while `counter-increment: Part calc(1.5)` adds 2.
+Galley limits the rounded result to the property's range. A calculated bookmark level below 1 becomes 1. Literal integers must fall within the allowed range, except that [counter style range bounds](#counter-ranges-and-fallbacks) also clamp to the nearest supported value. For example, `counter-increment: Part 1.5` is invalid, while `counter-increment: Part calc(1.5)` adds 2.
 
 Counter names keep their case. In `counter-set: Part CALC(1 + 2) part 5`, `Part` gets 3 and `part` gets 5. Each calculation has its own limit of 32 values. As in [text calculations](#calculations-for-text), a comment alone cannot supply the required whitespace around `+` or `-`.
 

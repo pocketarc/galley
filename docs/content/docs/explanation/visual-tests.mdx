@@ -206,6 +206,8 @@ sources:
   - proof/fixtures/padded-counter-styles-ref.html
   - proof/fixtures/counter-style-ranges-print.html
   - proof/fixtures/counter-style-ranges-ref.html
+  - proof/fixtures/calculated-counter-styles-print.html
+  - proof/fixtures/calculated-counter-styles-ref.html
   - proof/fixtures/additive-counter-styles-print.html
   - proof/fixtures/additive-counter-styles-ref.html
   - proof/fixtures/extended-counter-styles-print.html
@@ -962,6 +964,7 @@ sources:
   - tests/NamedCounterStyleTest.php
   - tests/PaddedCounterStyleTest.php
   - tests/CounterStyleRangeTest.php
+  - tests/CalculatedCounterStyleTest.php
   - tests/AdditiveCounterStyleTest.php
   - tests/ExtendedCounterStyleTest.php
   - tests/RunningHeaderTest.php
@@ -1159,6 +1162,10 @@ The reference sets all six labels explicitly. `PaddedCounterStyleTest.php` also 
 In `counter-style-ranges-print.html`, the [opening style](/reference/html/#counter-ranges-and-fallbacks) covers 1 and 2. The third sheet falls outside that range. The fallback style pads the current value, 3, so the reference expects `03`. Restarting the count would produce `01`.
 
 The other header shows `Front`, `Back` and `Front`. Its two styles name each other as fallbacks, and one of them covers each sheet. The [WPT fallback example](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-counter-styles/counter-style-at-rule/descriptor-fallback.html) also includes numbers that neither style covers. `CounterStyleRangeTest.php` checks the printed numbers and viewer labels against all 27 entries in that reference. It also checks [range syntax](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-counter-styles/counter-style-at-rule/range-syntax.html) and invalid declarations separately.
+
+In `calculated-counter-styles-print.html`, the [fixed sequence](/reference/html/#named-counter-styles) has three symbols, `A`, `B` and `C`. Its first value, `calc(1 / 2)`, rounds to 1. The range ends at `min(3, 2)`, so the third sheet uses the decimal fallback. Its padding width, `calc(5 / 2)`, rounds to 3. The printed labels and the PDF viewer both show `A`, `B` and `003`.
+
+The right header uses a separate counter. The weight of `Y` is `max(1, 1.5)`, which rounds to 2. The weight of `X` is 1. The three headers read `X`, `Y` and `YX`.
 
 ## Why four prints as IIII
 
@@ -2284,7 +2291,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 297 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 298 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

@@ -55,6 +55,7 @@ final class Declarations
                 'word-spacing', 'letter-spacing', 'text-indent', 'tab-size', 'overflow-clip-margin',
                 'font-size', 'font-weight', 'line-height', 'font', 'vertical-align',
                 'counter-reset', 'counter-set', 'counter-increment', 'bookmark-level', 'z-index',
+                'system', 'pad', 'range', 'additive-symbols',
                 'text-underline-offset', 'text-decoration-thickness', 'text-decoration',
                 'outline', 'outline-width', 'outline-offset', 'size',
                 'width', 'min-width', 'max-width', 'inline-size', 'min-inline-size', 'max-inline-size',
@@ -435,20 +436,23 @@ final class Declarations
                     continue;
                 }
                 $base = null;
-                if (!preg_match('/\A(cyclic|numeric|alphabetic|symbolic|fixed|additive)(?:(?:\s+|(?=\+))([+-]?\d+))?\z/i', $value, $match)) {
+                if (!preg_match('/\A(cyclic|numeric|alphabetic|symbolic|fixed|additive)(?:(?:\s++|(?=\+))(.+))?\z/is', $value, $match)) {
                     throw new InvalidArgumentException($error);
                 }
                 $system = strtolower($match[1]);
-                if (isset($match[2]) && ($system !== 'fixed' || $match[2] < -2147483648 || $match[2] > 2147483647)) {
-                    throw new InvalidArgumentException($error);
+                $first = 1;
+                if (isset($match[2])) {
+                    if ($system !== 'fixed') {
+                        throw new InvalidArgumentException($error);
+                    }
+                    $first = self::integerValue($match[2]) ?? throw new InvalidArgumentException($error);
                 }
-                $first = isset($match[2]) ? intval($match[2]) : 1;
             } elseif ($descriptor === 'symbols') {
                 $symbols = CounterSymbols::parseSymbols($value, $strings) ?? throw new InvalidArgumentException($error);
             } elseif ($descriptor === 'additive-symbols') {
                 $additiveSymbols = [];
-                foreach (explode(',', $value) as $pair) {
-                    [$weight, $symbol] = self::weightedSymbol(trim($pair), $strings) ?? throw new InvalidArgumentException($error);
+                foreach (Tokenizer::splitList($value, ',') as $pair) {
+                    [$weight, $symbol] = self::weightedSymbol($pair, $strings) ?? throw new InvalidArgumentException($error);
                     if ($additiveSymbols !== [] && $weight >= array_key_last($additiveSymbols)) {
                         throw new InvalidArgumentException($error);
                     }
@@ -500,13 +504,14 @@ final class Declarations
             return [];
         }
         $ranges = [];
-        foreach (explode(',', $value) as $range) {
-            if (!preg_match('/\A(infinite|[+-]?\d++)(?:\s+|(?=\+)|(?<=\d)(?=-))(infinite|[+-]?\d+)\z/', trim($range), $parts)) {
+        foreach (Tokenizer::splitList($value, ',') as $range) {
+            $parts = self::descriptorPair($range);
+            if ($parts === null) {
                 return null;
             }
-            $low = $parts[1] === 'infinite' ? PHP_INT_MIN : max(-2147483648, min(2147483647, intval($parts[1])));
-            $high = $parts[2] === 'infinite' ? PHP_INT_MAX : max(-2147483648, min(2147483647, intval($parts[2])));
-            if ($low > $high) {
+            $low = $parts[0] === 'infinite' ? PHP_INT_MIN : self::integerValue($parts[0], clampLiteral: true);
+            $high = $parts[1] === 'infinite' ? PHP_INT_MAX : self::integerValue($parts[1], clampLiteral: true);
+            if ($low === null || $high === null || $low > $high) {
                 return null;
             }
             $ranges[] = [$low, $high];
@@ -515,21 +520,40 @@ final class Declarations
         return $ranges;
     }
 
-    private static function weightedSymbol(string $value, array $strings): ?array
+    private static function descriptorPair(string $value): ?array
     {
-        if (preg_match('/\A([+-]?\d++)(?:\s+|(?=\x1f))(.+)\z/', $value, $parts)) {
-            [, $width, $symbol] = $parts;
-        } elseif (preg_match('/\A(\x1f\d+\x1f|[a-z0-9_-]++)\s*([+-]?\d+)\z/i', $value, $parts)) {
-            [, $symbol, $width] = $parts;
+        // Adjacent tokens in CSS descriptor pairs remain distinct when no whitespace separates them.
+        if (preg_match('/\A[a-z]++\(/i', $value, $match)) {
+            $end = Tokenizer::functionEnd($value, strlen($match[0]) - 1);
+            if ($end === null) {
+                return null;
+            }
+        } elseif (preg_match('/\A(?:\x1f\d++\x1f|[+-]?\d++(?=\s|[+\x1f]|-\d)|[a-z_-][a-z0-9_-]*+(?=\s|\+))/i', $value, $match)) {
+            $end = strlen($match[0]);
         } else {
             return null;
         }
+
+        return [substr($value, 0, $end), ltrim(substr($value, $end))];
+    }
+
+    private static function weightedSymbol(string $value, array $strings): ?array
+    {
+        $parts = self::descriptorPair($value);
+        if ($parts === null) {
+            return null;
+        }
+        [$weight, $symbol] = $parts;
+        if (self::isCustomIdentifier($weight) || $weight[0] === "\x1f") {
+            [$weight, $symbol] = [$symbol, $weight];
+        }
+        $width = self::integerValue($weight, 0);
         $symbols = CounterSymbols::parseSymbols($symbol, $strings);
-        if (count($symbols ?? []) !== 1 || $width < 0 || $width > 2147483647) {
+        if ($width === null || count($symbols ?? []) !== 1) {
             return null;
         }
 
-        return [intval($width), $symbols[0]];
+        return [$width, $symbols[0]];
     }
 
     public static function marginBox(string $box, string $css, array $strings, array $styles = []): array
@@ -594,20 +618,31 @@ final class Declarations
 
     private static function stackLevel(string $value): ?int
     {
-        if (str_contains($value, '(')) {
-            return self::calculatedInteger($value);
-        }
         if (in_array($value, ['auto', 'initial', 'unset', 'inherit'], true)) {
             return 0;
         }
-        if (!preg_match('/\A([+-]?)0*(\d{1,10})\z/', $value, $parts)) {
+
+        return self::integerValue($value);
+    }
+
+    private static function integerValue(string $value, int $minimum = -2147483648, bool $clampLiteral = false): ?int
+    {
+        if (str_contains($value, '(')) {
+            return self::calculatedInteger(strtolower($value), $minimum);
+        }
+        if (!preg_match('/\A([+-]?)(\d++)\z/', $value, $parts)) {
             return null;
         }
-        $level = filter_var($parts[1].$parts[2], FILTER_VALIDATE_INT, [
-            'options' => ['min_range' => -2147483648, 'max_range' => 2147483647],
+        $digits = ltrim($parts[2], '0');
+        $result = filter_var($parts[1].($digits === '' ? '0' : $digits), FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => $minimum, 'max_range' => 2147483647],
         ]);
+        if ($result !== false) {
+            return $result;
+        }
 
-        return $level === false ? null : $level;
+        // Range bounds clamp to the supported interval even for literal integers, while other literal integers are rejected on overflow.
+        return $clampLiteral ? ($parts[1] === '-' ? $minimum : 2147483647) : null;
     }
 
     private static function isFont(string $name): bool
@@ -852,17 +887,12 @@ final class Declarations
                 ? [] : [$name => $break];
         }
         if ($name === 'bookmark-level') {
-            if (str_contains($value, '(')) {
-                $level = self::calculatedInteger($value, 1);
-
-                return $level === null ? [] : [$name => $level];
-            }
             if ($value === 'none') {
                 return [$name => null];
             }
+            $level = self::integerValue($value, 1);
 
-            return preg_match('/\A\+?\d+\z/', $value) && $value > 0 && $value <= 2147483647
-                ? [$name => intval($value)] : [];
+            return $level === null ? [] : [$name => $level];
         }
         if ($name === 'bookmark-state') {
             return in_array($value, ['open', 'closed'], true) ? [$name => $value] : [];

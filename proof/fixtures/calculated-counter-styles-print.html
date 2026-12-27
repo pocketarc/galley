@@ -1,0 +1,32 @@
+<!doctype html>
+<link rel="match" href="calculated-counter-styles-ref.html">
+<style>
+  @page {
+    size: 280px 144px;
+    margin: 40px 20px;
+    font: 20px/24px Courier;
+    @top-left { content: counter(page, Opening); }
+    @top-right { content: counter(pageCopy, Tally); }
+    counter-increment: pageCopy;
+  }
+  @counter-style Opening {
+    system: fixed calc(1 / 2);
+    symbols: A B C;
+    range: calc(1) min(3, 2);
+    fallback: Folio;
+  }
+  @counter-style Folio {
+    system: extends decimal;
+    pad: calc(5 / 2) "0";
+  }
+  @counter-style Tally {
+    system: additive;
+    additive-symbols: max(1, 1.5) Y, X calc(1);
+  }
+  .one { page: First; }
+  .two { page: Second; }
+  .three { page: Third; }
+</style>
+<p class="one">North</p>
+<p class="two">South</p>
+<p class="three">East</p>
