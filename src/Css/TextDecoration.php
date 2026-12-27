@@ -79,7 +79,7 @@ final readonly class TextDecoration
 
     private static function colorOrThickness(string $part, bool $viewport): array
     {
-        $color = Color::parsePaint(str_replace("\v", ' ', $part));
+        $color = Color::parsePaint(str_replace("\v", ' ', $part), partial: true);
         if ($color !== null) {
             return ['text-decoration-color', $color];
         }

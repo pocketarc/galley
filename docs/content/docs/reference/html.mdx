@@ -278,6 +278,7 @@ sources:
   - tests/TextColorTest.php
   - tests/TextDecorationTest.php
   - tests/ErrorDecorationTest.php
+  - tests/DecorationOpacityTest.php
   - tests/TextDefaultsTest.php
   - tests/TextIndentTest.php
   - tests/TextJustifyTest.php
@@ -701,7 +702,7 @@ The old price has a maroon line through it. The new price has a navy underline. 
 | Property | Supported values | Initial value |
 | --- | --- | --- |
 | `text-decoration-line` | `none`, `spelling-error`, `grammar-error` or any combination of `underline`, `overline`, `line-through` and `blink`, each at most once. `blink` has no effect in print. | `none` |
-| `text-decoration-color` | One [color](/reference/html/#color), including `transparent` | `currentColor` |
+| `text-decoration-color` | One [color](/reference/html/#color), including `transparent` and [colors with partial opacity](#partially-transparent-lines) | `currentColor` |
 | `text-decoration-style` | `solid`, `double`, `dashed`, `dotted` or `wavy` | `solid` |
 | `text-decoration-thickness` | `auto`, `from-font`, a length, a percentage of the font size or a [calculation](#calculations-for-text) | `auto` |
 
@@ -712,6 +713,18 @@ These properties do not inherit by default. `initial` and `unset` restore the in
 Use `text-decoration-color: transparent` to hide an element's own underline, overline or strikethrough. A line from an ancestor stays visible. A child can copy the hidden lines with `text-decoration: inherit` and make its copy visible with `text-decoration-color: navy`.
 
 Galley paints underlines and overlines behind the letters and strikethroughs in front. Lines run continuously across the letters and internal spaces. They stop before any space dropped at a line break. For a repeated header or footer, set the decoration in its [margin box](/reference/html/#margin-label-decorations).
+
+### Partially transparent lines
+
+Set the alpha channel in a decoration color to let the background show through an underline, overline or strikethrough. The same value works in [page labels](#margin-label-decorations). It leaves the text color and the opacity of other lines unchanged.
+
+```css
+p { text-decoration: underline 4px rgb(0 0 0 / 40%) }
+```
+
+This draws a black line at 40% opacity. The equivalent hexadecimal value is `#00000066`. The line appears gray over white and dark yellow over yellow.
+
+You can use four or eight hexadecimal digits, or specify alpha in `rgb()`, `hsl()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()` and `color()`. The legacy `rgba()` and `hsla()` spellings also work. Galley clamps alpha to the range from 0 to 1 and rounds it to the nearest multiple of 1/255. A tie rounds up. For example, 50% gives `80` in hexadecimal. Partial opacity inside `light-dark()`, `contrast-color()` and `color-mix()` remains unsupported.
 
 ### Spelling and grammar marks
 
@@ -4330,7 +4343,7 @@ Text, [text decorations](/reference/html/#text-decorations), backgrounds, border
 
 For full opacity, omit [alpha](https://www.w3.org/TR/css-color-4/#alpha-syntax) or supply a number of at least `1` or a percentage of at least `100%`. Text must be opaque, including text in margin boxes.
 
-Backgrounds, borders, text decorations and outlines also accept fully transparent colors. Use `transparent` or set alpha to zero, as in `rgb(0 0 0 / 0%)`. Negative alpha values count as zero. With space-separated channels, an explicit `none` after the slash also counts as zero. Galley rejects partial opacity and `none` in comma-separated functions.
+Backgrounds, borders, text decorations and outlines also accept fully transparent colors. Use `transparent` or set alpha to zero, as in `rgb(0 0 0 / 0%)`. Negative alpha values count as zero. With space-separated channels, an explicit `none` after the slash also counts as zero. Only [text decorations](#partially-transparent-lines) accept partial opacity. Galley rejects `none` in comma-separated functions.
 
 Hexadecimal values take 3, 4, 6 or 8 digits after `#`. For an opaque color, use `F` in `#RGBA` or `FF` in `#RRGGBBAA`. For a transparent color, use `0` or `00` respectively. Galley expands `#RGB` and `#RGBA` by repeating each digit. For example, `RebeccaPurple`, `#639`, `#639F`, `#663399` and `#663399ff` all give the same purple.
 
@@ -4616,7 +4629,7 @@ The first line has a `#777777` background and the second has a darker `#636363` 
 
 Lightness at or below the minimum prints as black. At or above the maximum it prints as white. Galley converts other colors to [sRGB](#srgb-coordinates) and maps out-of-range colors into the printable gamut. It rejects values that overflow during conversion.
 
-An optional alpha follows a slash. Text requires full opacity. For a background, border, outline or text decoration, zero alpha or `/ none` gives a transparent color. Partial opacity and calculations inside the functions are unsupported.
+An optional alpha follows a slash. Text requires full opacity. For a background, border, outline or text decoration, zero alpha or `/ none` gives a transparent color. Only [text decorations](#partially-transparent-lines) accept partial opacity. Galley rejects calculations inside the functions.
 
 ### LCH and OKLCH colors
 
@@ -4723,7 +4736,7 @@ Examples of unsupported input include `<img>`, `<table>`, `<p hidden="until-foun
 
 Galley skips rules inside a [feature query](#feature-queries) that fails. It checks all other selectors and declarations, including those in inactive media groups such as `@media screen`. An unsupported declaration is an error even if its selector matches nothing or another declaration overrides it. Galley also checks property support on every matching element, so `p { display: inline }` fails even inside `@media screen`.
 
-Galley rejects transparent text and partially transparent [colors](/reference/html/#color), including `#639E`, `#663399FE` and `rgb(0 0 0 / 50%)`. It also rejects `calc()` in color channels and any color space other than `srgb` in `color()`. The same limits apply in `@page` and its margin boxes.
+Galley rejects transparent text. Partially transparent [colors](/reference/html/#color) such as `#639E`, `#663399FE` and `rgb(0 0 0 / 50%)` work only on [text decorations](#partially-transparent-lines). Galley also rejects `calc()` in color channels and color spaces outside the [supported set](#color). The same limits apply in `@page` and its margin boxes.
 
 Galley rejects the page names `initial`, `inherit`, `unset`, `revert`, `revert-layer` and `default` regardless of case. Quoted names, names starting with a digit and lists such as `page: Report, Notes` are invalid. The `page` property is invalid inside an `@page` rule.
 

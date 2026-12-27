@@ -68,6 +68,8 @@ sources:
   - proof/fixtures/wavy-overline-ref.html
   - proof/fixtures/error-marks-print.html
   - proof/fixtures/error-marks-ref.html
+  - proof/fixtures/decoration-opacity-print.html
+  - proof/fixtures/decoration-opacity-ref.html
   - proof/fixtures/decoration-metrics-print.html
   - proof/fixtures/decoration-metrics-ref.html
   - proof/fixtures/calculated-decorations-print.html
@@ -1014,6 +1016,10 @@ sources:
   - proof/wpt/css/css-text-decor/text-underline-offset-calc-ref.html
   - proof/wpt/css/css-text-decor/text-underline-offset-calc.html
   - proof/wpt/css/css-text-decor/text-underline-offset-computed.html
+  - proof/wpt/css/css-text-decor/text-decoration-line-spelling-error-color-001.html
+  - proof/wpt/css/css-text-decor/text-decoration-line-spelling-error-color-001-ref.html
+  - proof/wpt/css/css-text-decor/text-decoration-line-grammar-error-color-001.html
+  - proof/wpt/css/css-text-decor/text-decoration-line-grammar-error-color-001-ref.html
   - proof/wpt/css/css-text-decor/text-underline-offset-decorating-element.html
   - proof/wpt/css/css-text-decor/text-underline-offset-decorating-element-ref.html
   - proof/wpt/css/css-text-decor/text-underline-offset-invalid.html
@@ -1511,6 +1517,7 @@ sources:
   - tests/TextColorTest.php
   - tests/TextDecorationTest.php
   - tests/ErrorDecorationTest.php
+  - tests/DecorationOpacityTest.php
   - tests/TextDefaultsTest.php
   - tests/TextIndentTest.php
   - tests/TextJustifyTest.php
@@ -2333,7 +2340,7 @@ Two more [sRGB mix](/reference/html/#mixing-colors) tests check inheritance. In 
 
 The [LCH percentage test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color/color-mix-percents-01.html) puts six mixtures of purple and plum below a band of the expected color. Each uses equal shares, even the rule that sets both to 80%. The seven bands must form a single square of `#af5cae`. In `color-mix-currentcolor-002`, a child inherits a mix of `currentColor` and blue in LCH. The reference uses green and blue directly.
 
-The [missing component test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color/color-mix-missing-components.html) supplies three more expressions for `ColorMixTest.php`. The first mixes `oklch(0 none none)` with white in sRGB. Neither chroma nor hue corresponds to an individual RGB channel, so the first color converts to black. The result is `#808080`. In the other two expressions, a missing alpha takes the other color’s 50% opacity. Galley rejects both because it cannot print partial opacity. These checks run in PHPUnit and do not add visual comparisons.
+The [missing component test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color/color-mix-missing-components.html) supplies three more expressions for `ColorMixTest.php`. The first mixes `oklch(0 none none)` with white in sRGB. Neither chroma nor hue corresponds to an individual RGB channel, so the first color converts to black. The result is `#808080`. In the other two expressions, a missing alpha takes the other color’s 50% opacity. Galley rejects both because the resulting mixes have partial opacity. These checks run in PHPUnit and do not add visual comparisons.
 
 The [red and green test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color/color-mix-non-srgb-001.html) creates its nine swatches with JavaScript. `ColorMixTest.php` reads the rows from both files and checks the colors directly. Eight match the reference. The equal LCH mix has a negative blue channel. Clipping it to zero gives the reference color `#917400`. Galley's [gamut mapping](/reference/html/#srgb-coordinates) reduces chroma and gives `#8f7500`. Proof excludes this pair from the visual comparison count.
 
@@ -2395,7 +2402,7 @@ In `text-decoration-print.html`, a heading has a navy [underline and overline](/
 
 Each letter takes 12 pixels in 20-pixel Courier. Five fit across the 60-pixel sheet, so the page break falls between the green letters `E` and `F`. The reference places one paragraph on each sheet. The top and bottom borders of each paragraph draw the two lines independently of the text decoration code. A two-pixel page margin puts the top border two pixels from the edge. Two pixels of padding and a 15-pixel line box put the bottom border 20 pixels from the same edge.
 
-`TextDecorationTest.php` checks the position and color of both lines and the single bookmark for all ten letters. It also reads 108 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor/parsing). Galley accepts all 67 valid `text-decoration-line` examples, 16 of the 17 valid shorthand examples and all five valid styles. The remaining shorthand example uses a partially transparent color. Galley rejects all 19 invalid examples.
+`TextDecorationTest.php` checks the position and color of both lines and the single bookmark for all ten letters. It also reads 108 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor/parsing). Galley accepts all 67 valid `text-decoration-line` examples, all 17 valid shorthand examples and all five valid styles. Galley rejects all 19 invalid examples.
 
 In `double-decoration-print.html`, each half of the heading has a [double overline and underline](/reference/html/#line-thickness-and-underline-offset). The overline strokes start 6 and 8 pixels from the top of each page. The underline strokes start 26 and 28 pixels from the top. A bold green span crosses the page break. All four strokes stay navy.
 
@@ -2406,6 +2413,14 @@ The reference places each half of the heading in a paragraph inside a block. Bot
 In `error-marks-print.html`, a paragraph sets a [spelling mark](/reference/html/#spelling-and-grammar-marks) alongside a double line, a navy color and a five-pixel thickness. The mark keeps its red wave. Changing the text color inside the paragraph leaves the wave intact, even where the span crosses the page break. A green grammar mark runs under each page number.
 
 The reference uses ordinary wavy underlines in red and green. At a font size of 20 pixels, the stroke is one pixel thick and starts two pixels below the baseline. Five letters fit on each sheet. The reference forces a page break after `E` to check where the second wave starts.
+
+Two unchanged WPT comparisons set `text-decoration-color` on the first of two identical words. The test color has 75% opacity. Both words must keep the same wave color, red in the spelling test and green in the grammar test. The references omit the color declaration.
+
+## Why the same underline has two colors
+
+In `decoration-opacity-print.html`, both paragraphs use a [black underline at 40% opacity](/reference/html/#partially-transparent-lines). The first has a white background and the second has a yellow one. The PDF reader combines the line with the background beneath it. Each paragraph contains six nonbreaking spaces. That gives the underline a width of 72 pixels and keeps differences in letter smoothing out of the comparison.
+
+The reference uses opaque colors. On white, 60% of each channel remains, giving 153 for red, green and blue (`#999999`). On yellow, the blue channel starts at zero, giving `#999900`. Both lines are four pixels thick and start four pixels below the baseline.
 
 ## Where the wave starts on the second page
 
@@ -3029,7 +3044,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 510 comparisons. In 287 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 178 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 513 comparisons. In 289 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 178 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

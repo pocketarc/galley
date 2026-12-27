@@ -68,7 +68,12 @@ $suites = [
         new Paper(480, 384, 48),
     ],
     'CSS Text Decoration Web Platform Tests' => [
-        'wpt/css/css-text-decor/text-underline-offset-decorating-element.html', Font::TimesRoman, null,
+        [
+            'wpt/css/css-text-decor/text-underline-offset-decorating-element.html',
+            'wpt/css/css-text-decor/text-decoration-line-*-error-color-001.html',
+        ],
+        Font::TimesRoman,
+        null,
     ],
     'CSS Text Web Platform Tests' => ['wpt/css/css-text/text-align/*-[0-9][0-9][0-9].html', Font::TimesRoman, null],
     'CSS Logical Properties Web Platform Tests' => [

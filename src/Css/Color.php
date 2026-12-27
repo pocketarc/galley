@@ -148,7 +148,7 @@ final class Color
         return $color === self::TRANSPARENT ? null : $color;
     }
 
-    public static function parsePaint(string $value): ?string
+    public static function parsePaint(string $value, bool $partial = false): ?string
     {
         $value = strtolower($value);
 
@@ -161,7 +161,7 @@ final class Color
         }
 
         return str_starts_with($value, 'light-dark(') || str_starts_with($value, 'contrast-color(')
-            ? self::composite($value, null) : self::simplePaint($value);
+            ? self::composite($value, null) : self::simplePaint($value, $partial);
     }
 
     private static function composite(string $value, ?string $current): ?string
@@ -328,14 +328,14 @@ final class Color
         return ColorCoordinates::from($model, $values, $opacity, $channels);
     }
 
-    private static function simplePaint(string $value): ?string
+    private static function simplePaint(string $value, bool $partial = false): ?string
     {
         if ($value === self::CURRENT || $value === self::TRANSPARENT) {
             return $value;
         }
         $function = self::colorFunction($value);
         if ($function !== null) {
-            return self::functional(...$function);
+            return self::functional($function[0], $function[1], partial: $partial);
         }
         if (!str_starts_with($value, '#')) {
             return self::NAMED[$value] ?? self::SYSTEM[self::SYSTEM_ALIASES[$value] ?? $value] ?? null;
@@ -353,10 +353,16 @@ final class Color
             return $rgb[0].$rgb[0].$rgb[1].$rgb[1].$rgb[2].$rgb[2];
         }
 
+        if ($partial && preg_match('/\A#([0-9a-f]{4}|[0-9a-f]{8})\z/', $value, $hex)) {
+            $rgba = $hex[1];
+
+            return strlen($rgba) === 8 ? $rgba : $rgba[0].$rgba[0].$rgba[1].$rgba[1].$rgba[2].$rgba[2].$rgba[3].$rgba[3];
+        }
+
         return null;
     }
 
-    private static function arguments(string $model, string $arguments): ?array
+    private static function arguments(string $model, string $arguments, bool $partial = false): ?array
     {
         $trim = static fn (string $part): string => trim($part, " \t\r\n\f");
         $legacy = str_contains($arguments, ',');
@@ -377,21 +383,25 @@ final class Color
         if (!$legacy && $alpha === 'none') {
             return [$channels, false, null];
         }
-        $opacity = $alpha === null ? 255 : self::component($alpha, alpha: true);
+        $opacity = $alpha === null ? 255 : self::component($alpha, alpha: !$partial, normalized: $partial);
 
         return $opacity === null ? null : [$channels, $legacy, $opacity];
     }
 
-    private static function functional(string $model, string $arguments): ?string
+    private static function functional(string $model, string $arguments, bool $partial): ?string
     {
-        $parts = self::arguments($model, $arguments);
+        $parts = self::arguments($model, $arguments, $partial);
         if ($parts === null) {
             return null;
         }
         [$channels, $legacy, $opacity] = $parts;
         $color = self::channels($model, $channels, $legacy);
 
-        return $color !== null && $opacity !== 255 ? self::TRANSPARENT : $color;
+        if ($color === null || $opacity === 255) {
+            return $color;
+        }
+
+        return $opacity === 0 || $opacity === null ? self::TRANSPARENT : $color.sprintf('%02x', $opacity);
     }
 
     private static function channels(string $model, array $channels, bool $legacy): ?string

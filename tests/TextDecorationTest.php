@@ -151,7 +151,7 @@ final class TextDecorationTest extends TestCase
                 preg_match_all('/test_'.$kind.'_value\("'.$name.'", "([^"]+)"/', $html, $cases);
                 self::assertCount($count, $cases[1]);
                 foreach ($cases[1] as $value) {
-                    $supported = $kind === 'valid' && !str_contains($value, 'rgba');
+                    $supported = $kind === 'valid';
                     yield $name.' '.$value => [$name, $value, $supported];
                 }
             }
