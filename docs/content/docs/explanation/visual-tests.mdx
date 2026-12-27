@@ -82,6 +82,8 @@ sources:
   - proof/fixtures/wavy-overline-ref.html
   - proof/fixtures/escaped-functions-print.html
   - proof/fixtures/escaped-functions-ref.html
+  - proof/fixtures/escaped-pseudos-print.html
+  - proof/fixtures/escaped-pseudos-ref.html
   - proof/fixtures/escaped-declarations-print.html
   - proof/fixtures/escaped-declarations-ref.html
   - proof/fixtures/escaped-color-names-print.html
@@ -3239,6 +3241,16 @@ The footers read `Page 1` and `Page 2`. The function follows a quoted string wit
 
 `EscapedDeclarationTest.php` also substitutes `v\61 r(` for each `var(` in copies of the 64 [CSS Custom Properties tests](#why-the-variable-tests-share-one-green-paragraph). Each PDF must match the one from the original input.
 
+## Why both fruit names print in navy
+
+In `escaped-pseudos-print.html`, a [feature query](/reference/html/#feature-queries) checks whether Galley accepts the selector for a section whose first child is a paragraph. If Galley cannot parse the escaped names in the query, the paragraphs stay red and lose their labels.
+
+The section matches `section:has(> p:first-child)`, so its paragraphs turn navy. A later rule tries to make both paragraphs red. Its selector, `p:where(#first, .item)`, matches the first paragraph by ID, but [the arguments of `:where()`](/reference/html/#logical-pseudo-classes) add no specificity. The navy rule wins for both paragraphs.
+
+The reference spells out `1. Apples` and `2. Pears / Paid`. The test generates both numbers with `::before` and the payment status with `::after`. It counts only children that match `:is(.item)` when selecting the second item.
+
+`DocumentSelectorTest.php` also escapes names in copies of eight language tests, one writing direction test and four selector queries from Web Platform Tests. Each copy must produce the same PDF as its original. These 13 checks run outside Proof.
+
 ## Why South starts on page two
 
 In `heading-selectors-print.html`, all five lines fit on one sheet. The rule [`:heading(2).next`](/reference/html/#heading-selectors) starts a new sheet at `South`. Its bookmark has level 4, but the HTML element is an `<h2>`. Matching by bookmark level would leave the whole report on page one.
@@ -3343,7 +3355,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 608 comparisons. In 356 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 609 comparisons. In 356 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

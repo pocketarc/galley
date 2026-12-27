@@ -1373,7 +1373,16 @@ Type, class and ID selectors accept [CSS identifiers](https://www.w3.org/TR/css-
 
 Use a [CSS escape](https://www.w3.org/TR/css-syntax-3/#escaping) for a leading digit or for punctuation that would otherwise split a selector. In `.print\:paid`, the colon belongs to the class name. In `#\31 23`, the space ends the hexadecimal escape `\31` for `1`. The selector matches `id="123"`. A second space starts a descendant selector.
 
-Escapes work in type, class and ID names, attribute names, unquoted attribute values, case flags and arguments to `:dir()` and `:lang()`. Write pseudo-class and pseudo-element names without escapes.
+Escapes work in type, class and ID names, attribute names, unquoted attribute values, case flags and arguments to `:dir()` and `:lang()`. Escapes also work in pseudo-class and pseudo-element names. Write the `:` or `::` literally. An escaped colon stays in the identifier.
+
+```html
+<style>
+  p:f\69 rst-child::b\65 fore { content: "1. " }
+</style>
+<section><p>Apples</p><p>Pears</p></section>
+```
+
+The first paragraph reads `1. Apples`. The selector has the same specificity as `p:first-child::before`. A [feature query](#feature-queries) accepts the same spellings. If an argument of `:is()` names an unknown pseudo-class, `@supports selector()` returns false even when another argument is valid. In a style rule, `:is()` keeps the valid arguments.
 
 ```html
 <style>
