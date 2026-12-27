@@ -129,7 +129,7 @@ final class PageBackgroundTest extends TestCase
     public static function unsupportedBackgrounds(): iterable
     {
         yield ['background-color:none'];
-        yield ['background:#ff08'];
+        yield ['background:#ff08 #ff08'];
         yield ['background:linear-gradient(red, blue)'];
         yield ['background:url(paper.png)'];
         yield ['background:blue no-repeat'];

@@ -117,7 +117,7 @@ final class RgbColorTest extends TestCase
         }
         yield ['@page { color: rgb(1 2 3 / 50%) }'];
         yield ['@page { @top-left { color: rgba(1, 2, 3, .5) } }'];
-        yield ['body { background: rgb(0 0 0 / .5) }'];
+        yield ['body { background: rgb(0 0 0 / .5%) red }'];
         yield ['p { border: 1px solidrgb(0 0 0) }'];
         yield ['p { border: 1px solid rgb(0 0 0) red }'];
         yield ['p { border: rgb(0 0 0) solid rgb(0 0 0) 1px }'];

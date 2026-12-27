@@ -85,6 +85,8 @@ Wrap a word or phrase in `<mark>` to highlight it. In `<p>Board at <mark>Gate 4<
 
 To change the default colors, use `mark { color: navy; background: #fce98c }`. You can set `background` or `background-color` on any inline text element. If the text wraps, Galley highlights each part separately.
 
+Use `mark { background: rgb(0 0 0 / 40%) }` for a black highlight at 40% opacity. On white, the highlight is gray. On yellow, it is dark yellow. Text remains opaque.
+
 Use `background-color: transparent` or `background: none` to clear an element's background. The background behind the element stays visible.
 
 Use `background: inherit` to inherit the parent's background color and clipping area. Use `background-color: inherit` or `background-clip: inherit` to inherit one property. The child element resolves inherited `currentColor` against its own text color.
@@ -517,7 +519,7 @@ Use `color(display-p3 ...)` or `color(display-p3-linear ...)` for Display P3 col
 
 Use `xyz` or `xyz-d65` for the D65 white point. Use `xyz-d50` for D50. Both `color(xyz 0.216595 0.1459994 0.594365)` and `color(xyz-d50 0.2004941 0.140872 0.4470838)` print as `#7654cd`.
 
-For borders, backgrounds, text decorations and outlines, use `transparent`, `#0000` or a color with zero alpha, such as `rgb(0 0 0 / 0)`. For underlines, overlines and strikethroughs, specify partial opacity with hexadecimal colors or color functions such as `rgb()` and `hsl()`. Galley rounds alpha to the nearest of 256 levels. Text colors must be fully opaque. Colors for backgrounds, borders and outlines must be fully opaque or fully transparent.
+For borders, backgrounds, text decorations and outlines, use `transparent`, `#0000` or a color with zero alpha, such as `rgb(0 0 0 / 0)`. For backgrounds, underlines, overlines and strikethroughs, specify partial opacity with hexadecimal colors or color functions such as `rgb()` and `hsl()`. Galley rounds alpha to the nearest of 256 levels. Text colors must be fully opaque. Use fully opaque or fully transparent colors for borders and outlines.
 
 Text is black by default. Set `color` on `html` to change the text color throughout the document, including headers and footers.
 
@@ -878,12 +880,12 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of the 513 visual comparisons, 289 use unchanged test and reference pairs from Web Platform Tests (WPT).
+Of the 517 visual comparisons, 292 are based on unchanged test and reference pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
 | [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) | 45 |
-| CSS Color | 178 |
+| CSS Color | 181 |
 | CSS Conditional Rules | 37 |
 | CSS Values and Units | 1 |
 | CSS Text | 1 |
@@ -921,7 +923,7 @@ PHPUnit also checks 18 examples of valid and invalid media query syntax. In 12 o
 
 PHPUnit checks 123 more examples from the WPT media query suite. They cover color, resolution, page overflow, display updates and input devices. Galley accepts negative resolution limits as valid under [Media Queries Level 4](https://www.w3.org/TR/mediaqueries-4/#mq-range-context). In the WPT version in this repository, those limits are invalid.
 
-The 178 [CSS Color tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) contain cases for `rebeccapurple`, the four hex formats, RGB, HSL, HWB, Lab, Oklab, LCH, OKLCH, `light-dark()`, `currentColor`, system colors and all ten predefined `color()` names. Most references use six-digit hex values. Three HSL cases outside the sRGB gamut use `color(srgb …)` references, and five HWB cases use hex or RGB references. The two `light-dark()` tests use a 100-pixel green square as their reference, while the two `currentColor` tests use a separate 192-pixel green square as their reference. In each of the 23 alias cases, a deprecated system color is compared with its replacement. The tests use five `color-mix()` pairs for inherited backgrounds, inherited text, nested mixes, and LCH percentages.
+Cases for `rebeccapurple`, the four hex formats, RGB, HSL, HWB, Lab, Oklab, LCH, OKLCH, `light-dark()`, `currentColor`, system colors and all ten predefined `color()` names appear in the 181 [CSS Color tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color). Three pairs contain `rgb()` and `rgba()` backgrounds with the same alpha values written in different ways. Most references use six-digit hex values. Three HSL cases outside the sRGB gamut use `color(srgb …)` references, and five HWB cases use hex or RGB references. The two `light-dark()` tests use a 100-pixel green square as their reference, while the two `currentColor` tests use a separate 192-pixel green square as their reference. In each of the 23 alias cases, a deprecated system color is compared with its replacement. The tests use five `color-mix()` pairs for inherited backgrounds, inherited text, nested mixes, and LCH percentages.
 
 The [CSS Text test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align/text-align-006.html) checks that `text-align: start` places "Filler Text" at the left edge of a blue box.
 

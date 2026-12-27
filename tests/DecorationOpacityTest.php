@@ -105,11 +105,10 @@ final class DecorationOpacityTest extends PaginationTestCase
     }
 
     #[TestWith(['color:#1234'])]
-    #[TestWith(['background-color:rgba(1,2,3,.2)'])]
     #[TestWith(['border:solid #aabbcc01'])]
     #[TestWith(['outline:solid rgb(255 0 0 / 0.4)'])]
     #[TestWith(['text-decoration:underline color-mix(in srgb,red,transparent)'])]
-    public function testPartialAlphaStaysLimitedToDecorations(string $style): void
+    public function testUnsupportedAlphaValuesStillFail(string $style): void
     {
         $this->expectException(InvalidArgumentException::class);
         Pdf::html('<p style="'.$style.'">A</p>');

@@ -105,7 +105,7 @@ final class BlockBackgroundClipTest extends PaginationTestCase
     #[TestWith(['background:initial padding-box'])]
     #[TestWith(['background:none none'])]
     #[TestWith(['background-color:yellow padding-box'])]
-    #[TestWith(['background:rgb(0 0 0 / .5) content-box'])]
+    #[TestWith(['background:rgb(0 0 0 / .5 .5) content-box'])]
     public function testMalformedOrUnsupportedLayersFailInInactiveRules(string $rule): void
     {
         $this->expectException(InvalidArgumentException::class);

@@ -1198,7 +1198,7 @@ final class Declarations
             return in_array($value, self::VISUAL_BOXES, true) ? [$name => $value] : [];
         }
         if ($name === 'background-color') {
-            $color = Color::parsePaint($value);
+            $color = Color::parsePaint($value, partial: true);
 
             return $color === null ? [] : [$name => $color === Color::TRANSPARENT ? null : $color];
         }
@@ -1219,7 +1219,7 @@ final class Declarations
             } elseif ($part === 'none' && !$none) {
                 $none = true;
             } else {
-                $color = Color::parsePaint($part);
+                $color = Color::parsePaint($part, partial: true);
                 if (array_key_exists('background-color', $properties) || $color === null) {
                     return [];
                 }
