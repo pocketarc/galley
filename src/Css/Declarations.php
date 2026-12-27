@@ -1203,6 +1203,7 @@ final class Declarations
         if ($value === 'initial' || $value === 'unset') {
             $value = match (true) {
                 str_ends_with($name, '-width') => 'medium',
+                $name === 'outline-color' => 'auto',
                 str_ends_with($name, '-color') => Color::CURRENT,
                 default => 'none',
             };
@@ -1228,8 +1229,8 @@ final class Declarations
         }
         if (str_starts_with($name, 'outline-')) {
             $parsed = match ($name) {
-                'outline-style' => in_array($value, self::OUTLINE_STYLES, true) ? $value : null,
-                'outline-color' => Color::parsePaint($value),
+                'outline-style' => $value === 'auto' || in_array($value, self::OUTLINE_STYLES, true) ? $value : null,
+                'outline-color' => $value === 'auto' ? $value : Color::parsePaint($value),
                 'outline-width' => self::lineWidth($value, $viewport),
                 default => null,
             };
@@ -1252,8 +1253,11 @@ final class Declarations
         }
         $allowed = $name === 'outline' ? self::OUTLINE_STYLES : self::LINE_STYLES;
         $width = $style = $color = null;
+        $automatic = 0;
         foreach ($parts as $part) {
-            if ($style === null && in_array($part, $allowed, true)) {
+            if ($name === 'outline' && $part === 'auto') {
+                ++$automatic;
+            } elseif ($style === null && in_array($part, $allowed, true)) {
                 $style = $part;
             } elseif ($width === null && ($length = self::lineWidth($part, $viewport)) !== null) {
                 $width = $length;
@@ -1267,10 +1271,18 @@ final class Declarations
             }
         }
 
+        // A lone `auto` sets both the style and color. Adding an explicit style or color leaves only the other
+        // component as `auto`, regardless of word order.
+        if ($automatic > 0) {
+            if ($automatic > ($style === null ? 1 : 0) + ($color === null ? 1 : 0)) {
+                return [];
+            }
+            $style ??= 'auto';
+        }
         $components = [
             'width' => $width ?? self::lineWidth('medium', $viewport),
             'style' => $style ?? 'none',
-            'color' => $color ?? Color::CURRENT,
+            'color' => $color ?? ($name === 'outline' ? 'auto' : Color::CURRENT),
         ];
         $declarations = [];
         foreach ($components as $property => $component) {

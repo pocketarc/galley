@@ -23,6 +23,7 @@ final class Color
     public const string CURRENT = 'currentcolor';
     public const string TRANSPARENT = 'transparent';
     public const string LINK_TEXT = '0000ff';
+    public const string ACCENT = 'b3d7ff';
     public const string MARK = 'ffff00';
 
     private const array SYSTEM = [
@@ -32,7 +33,7 @@ final class Color
         'field' => 'ffffff', 'fieldtext' => self::BLACK, 'graytext' => '555555',
         'highlight' => 'b3d7ff', 'highlighttext' => self::BLACK,
         'selecteditem' => 'b3d7ff', 'selecteditemtext' => self::BLACK,
-        'accentcolor' => 'b3d7ff', 'accentcolortext' => self::BLACK,
+        'accentcolor' => self::ACCENT, 'accentcolortext' => self::BLACK,
         'mark' => self::MARK, 'marktext' => self::BLACK,
     ];
 
