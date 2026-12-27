@@ -138,7 +138,7 @@ final class Supports
                 return true;
             }
             // A trailing semicolon makes a declaration query fail.
-            if ($function !== '' || str_contains($input, ';')) {
+            if ($function !== '' || Tokenizer::declarationBoundary($input, ';') < strlen($input)) {
                 return false;
             }
 

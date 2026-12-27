@@ -60,6 +60,22 @@ final class Tokenizer
         return $tokens;
     }
 
+    public static function declarationBoundary(string $source, string $delimiters, int $offset = 0): int
+    {
+        $tokens = '('.$delimiters;
+        while (true) {
+            $offset += strcspn($source, $tokens, $offset);
+            $token = $source[$offset] ?? '';
+            if ($token === '(') {
+                $offset = self::functionEnd($source, $offset) ?? strlen($source);
+            } elseif ($token === '!' && $offset > 0 && substr($source, $offset - 1, 4) === '<!--') {
+                $offset += 3;
+            } else {
+                return $offset;
+            }
+        }
+    }
+
     public static function splitList(string $source, string $separator): iterable
     {
         $start = $depth = 0;
