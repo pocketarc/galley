@@ -345,16 +345,18 @@ final class Paginator
         $painted = [];
         $page = [];
         foreach ($rows as $row) {
+            $clip = null;
             foreach ($row->boxes as $box) {
                 $id = spl_object_id($box);
-                if (!isset($painted[$id])) {
-                    $painted[$id] = true;
+                if (!array_key_exists($id, $painted)) {
                     // The box may already have the next fragment's dimensions when Galley paints the previous sheet.
                     $box->measure($paper);
+                    $painted[$id] = $box->clip($clip, $paper, $top, $bottom);
                     foreach ($box->shapes($top, $bottom, $printableTop) as $shape) {
                         $page[] = $shape;
                     }
                 }
+                $clip = $painted[$id];
             }
             foreach ($row->stringsBefore as $strings) {
                 $page[] = $strings;
@@ -365,15 +367,16 @@ final class Paginator
                 $left = $line->leftPx + $paper->printableLeftPx - $row->paper->printableLeftPx;
                 $baseline = $printableTop + $line->baselinePx - $top;
                 $markers = [];
-                foreach ($row->markers as [$box, $breaker]) {
-                    $marker = $box->marker($paper, $baseline, $breaker, $left);
+                foreach ($row->markers as [$box, $breaker, $owner]) {
+                    $markerClip = $owner === null ? null : $painted[spl_object_id($owner)];
+                    $marker = $box->marker($paper, $baseline, $breaker, $left, $markerClip);
                     if ($marker instanceof Bullet) {
                         $page[] = $marker;
                     } else {
                         $markers[] = $marker;
                     }
                 }
-                $page[] = $line->at($left + $row->markerAdvance / 1000, $baseline, markers: $markers);
+                $page[] = $line->at($left + $row->markerAdvance / 1000, $baseline, markers: $markers, clip: $clip);
             }
             foreach ($row->stringsAfter as $strings) {
                 $page[] = $strings;

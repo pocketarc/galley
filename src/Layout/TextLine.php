@@ -41,6 +41,7 @@ final readonly class TextLine
         public array $stringBlocks = [],
         public array $markers = [],
         public ?int $structure = null,
+        public ?Clip $clip = null,
     ) {}
 
     public function at(
@@ -49,6 +50,7 @@ final readonly class TextLine
         float $extraWordSpacing = 0,
         float $extraLetterSpacing = 0,
         array $markers = [],
+        ?Clip $clip = null,
     ): self {
         return new self($this->text, $left, $baseline, $this->fontSizePx, $this->paragraph,
             $this->spaceAfter, $this->color, $this->wordSpacingPx + $extraWordSpacing,
@@ -56,7 +58,7 @@ final readonly class TextLine
             $this->role, $this->bookmark, $this->language, $this->font, $this->baselineOffsetPx,
             $this->colorChanges, $this->languageChanges, $this->fontChanges, $this->decorationChanges,
             $this->sizeChanges, $this->riseChanges, $this->belowBaselinePx, $this->tabAdjustments, $this->stringBlocks, $markers,
-            $this->structure);
+            $this->structure, $clip);
     }
 
     public function firstLetter(string $defaultLanguage): string

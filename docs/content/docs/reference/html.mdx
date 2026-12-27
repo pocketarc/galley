@@ -76,6 +76,7 @@ sources:
   - src/Layout/Paginator.php
   - src/Layout/BlockBox.php
   - src/Layout/Bullet.php
+  - src/Layout/Clip.php
   - src/Layout/BlockStrings.php
   - src/Layout/BlockWidth.php
   - src/Layout/BorderSide.php
@@ -132,6 +133,7 @@ sources:
   - tests/HiddenAttributeTest.php
   - tests/HslColorTest.php
   - tests/HwbColorTest.php
+  - tests/InkClippingTest.php
   - tests/InlineBackgroundTest.php
   - tests/InlineBaselineTest.php
   - tests/InlineColorTest.php
@@ -3148,6 +3150,26 @@ For example, with 200 by 80 pixels of printable space per sheet, this paragraph 
 ```html
 <p style="box-sizing: border-box; border: 50px solid; min-height: 80px">A<br>B</p>
 ```
+
+### Clipping text and decorations
+
+On a [content block](#content-blocks), [`overflow: clip`](https://www.w3.org/TR/css-overflow-3/#overflow-properties) hides the parts of glyphs, inline backgrounds, decorations and list markers that extend beyond the padding edge. The border stays visible. The default is `visible`.
+
+| Property | Axis |
+| --- | --- |
+| `overflow-x`, `overflow-inline` | Horizontal |
+| `overflow-y`, `overflow-block` | Vertical |
+| `overflow` | One value sets both axes. Two set the horizontal axis first and the vertical axis second. |
+
+```css
+p { overflow: visible clip; text-decoration: underline; text-underline-offset: 12px }
+```
+
+The underline disappears if it falls entirely below the bottom padding edge. A descendant with `overflow: visible` still has to fit inside the ancestor's clip. On a block that spans several sheets, Galley clips each fragment separately.
+
+Clipping affects what the reader sees. It leaves text in the PDF, so it cannot redact sensitive information. It also preserves margins, line breaks and page breaks. Galley rejects content that exceeds the block's layout limits, including its [height limits](#height-limits).
+
+Galley accepts only `visible` and `clip`. It rejects these properties on `html`, `body`, inline boxes, pages and margin boxes.
 
 ### Block breaks
 

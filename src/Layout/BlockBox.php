@@ -72,7 +72,37 @@ final class BlockBox
         return $width;
     }
 
-    public function marker(Paper $paper, int|float $baseline, LineBreaker $breaker, int|float $lineLeft): TextLine|Bullet
+    public function clip(?Clip $outer, Paper $paper, int $pageTop, int $pageBottom): ?Clip
+    {
+        $block = $this->block;
+        if (!$block->clipX && !$block->clipY) {
+            return $outer;
+        }
+        $left = $outer->left ?? 0;
+        $right = $outer->right ?? $paper->widthPx;
+        $top = $outer->top ?? 0;
+        $bottom = $outer->bottom ?? $paper->heightPx;
+        if ($block->clipX) {
+            $left = max($left, $this->left + $block->borderLeft);
+            $right = min($right, $this->left + $this->width - $block->borderRight);
+        }
+        if ($block->clipY) {
+            $offset = $paper->printableTopPx - $pageTop;
+            $end = $this->bottom === null ? $pageBottom : min($pageBottom, $this->bottom - $block->borderBottom);
+            $top = max($top, $offset + max($pageTop, $this->top + $block->borderTop));
+            $bottom = min($bottom, $offset + $end);
+        }
+
+        return new Clip($left, $top, $right, $bottom);
+    }
+
+    public function marker(
+        Paper $paper,
+        int|float $baseline,
+        LineBreaker $breaker,
+        int|float $lineLeft,
+        ?Clip $clip,
+    ): TextLine|Bullet
     {
         $this->measure($paper);
         $marker = $this->block->marker;
@@ -83,7 +113,7 @@ final class BlockBox
             $left = $marker->inside ? $lineLeft + $unit : $this->markerLeft(15 * $unit);
 
             return new Bullet($content, new Rectangle($marker->color, $left,
-                $baseline - 8 * $unit, 6 * $unit, 6 * $unit));
+                $baseline - 8 * $unit, 6 * $unit, 6 * $unit), $clip);
         }
         $left = $lineLeft;
         if (!$marker->inside) {
@@ -94,7 +124,7 @@ final class BlockBox
 
         return new TextLine($space ? substr($content, 0, -1) : $content,
             $left, $baseline, $font->sizePx,
-            spaceAfter: $space, color: $marker->color, language: $this->language, font: $font->face);
+            spaceAfter: $space, color: $marker->color, language: $this->language, font: $font->face, clip: $clip);
     }
 
     private function markerLeft(int|float|null $width): int|float

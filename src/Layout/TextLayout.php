@@ -861,7 +861,9 @@ final class TextLayout
         }
         // A list item's first line can fall inside a child block and double as the first line of a nested item.
         if ($block->marker !== null) {
-            $this->pendingMarkers[spl_object_id($box)] = [$box, $this->breakerFor($block->marker->font)];
+            // A marker stays with its list item when the first line is rendered by a child with a tighter clip.
+            $owner = $block->paints ? $box : ($this->boxes === [] ? null : $this->boxes[array_key_last($this->boxes)]);
+            $this->pendingMarkers[spl_object_id($box)] = [$box, $this->breakerFor($block->marker->font), $owner];
         }
         $children = $this->contents($block->children, $box, $block->pageName);
         if (!$reservesSpace && !$block->paints && !$block->flowRoot && $block->height === null

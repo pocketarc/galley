@@ -177,7 +177,7 @@ final class MirroredMarginsTest extends TestCase
 
     public function testUpstreamFacingPagesPlaceOneYellowSquareInEachExpectedCorner(): void
     {
-        $file = dirname(__DIR__).'/proof/wpt/with-local-references/page-margins/page-left-right-001-print.html';
+        $file = dirname(__DIR__).'/proof/wpt/css/css-page/page-left-right-001-print.html';
         $html = file_get_contents($file);
         self::assertNotFalse($html);
         $pdf = Pdf::html($html, new Paper(480, 288, 48), Font::TimesRoman);

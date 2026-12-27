@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<link rel="match" href="ink-clipping-ref.html">
+<style>
+  @page { size: 200px 140px; margin: 10px; }
+  p { text-decoration: underline solid 2px navy; text-underline-offset: 12px; margin-bottom: 14px; }
+  .vertical { overflow: visible clip; }
+  .horizontal { overflow: clip visible; }
+  ul { list-style: square; }
+  li:first-child { overflow: clip; }
+</style>
+<p class="vertical">First</p>
+<p class="horizontal">Second</p>
+<ul><li>Third</li><li>Fourth</li></ul>

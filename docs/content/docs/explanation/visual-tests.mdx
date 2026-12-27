@@ -265,6 +265,8 @@ sources:
   - proof/fixtures/vertical-margins-ref.html
   - proof/fixtures/vertical-padding-print.html
   - proof/fixtures/vertical-padding-ref.html
+  - proof/fixtures/ink-clipping-print.html
+  - proof/fixtures/ink-clipping-ref.html
   - proof/fixtures/height-limits-print.html
   - proof/fixtures/height-limits-ref.html
   - proof/fixtures/root-sizing-print.html
@@ -482,6 +484,8 @@ sources:
   - proof/wpt/css/css-page/page-box-010-print-ref.html
   - proof/wpt/css/css-page/page-box-011-print.html
   - proof/wpt/css/css-page/page-box-011-print-ref.html
+  - proof/wpt/css/css-page/page-left-right-001-print.html
+  - proof/wpt/css/css-page/page-left-right-001-print-ref.html
   - proof/wpt/css/css-page/page-context-inherits-from-root-001-print-ref.html
   - proof/wpt/css/css-page/page-context-inherits-from-root-002-print-ref.html
   - proof/wpt/css/css-page/page-context-inherits-from-root-em-rem-print.html
@@ -684,8 +688,6 @@ sources:
   - proof/wpt/with-local-references/margin-boxes/content-009-print-ref.html
   - proof/wpt/with-local-references/margin-boxes/dimensions-010-print.html
   - proof/wpt/with-local-references/margin-boxes/dimensions-010-print-ref.html
-  - proof/wpt/with-local-references/page-margins/page-left-right-001-print.html
-  - proof/wpt/with-local-references/page-margins/page-left-right-001-print-ref.html
   - proof/wpt/with-local-references/text-align/text-align-007.html
   - proof/wpt/with-local-references/text-align/text-align-007-ref.html
   - src/Css/AnPlusB.php
@@ -742,6 +744,7 @@ sources:
   - src/Html/WrapContext.php
   - src/Layout/BlockBox.php
   - src/Layout/Bullet.php
+  - src/Layout/Clip.php
   - src/Layout/BlockStrings.php
   - src/Layout/BlockWidth.php
   - src/Layout/BorderSide.php
@@ -824,6 +827,7 @@ sources:
   - tests/HelveticaTest.php
   - tests/HiddenAttributeTest.php
   - tests/HslColorTest.php
+  - tests/InkClippingTest.php
   - tests/InlineBackgroundTest.php
   - tests/InlineBaselineTest.php
   - tests/InlineColorTest.php
@@ -1205,6 +1209,12 @@ In `root-line-height-print.html`, [`line-height: 1.5`](/reference/html/#root-lin
 The reference keeps the normal 20-pixel lines and adds two pixels of padding above and below each item. That puts the text on the same baselines without using `line-height`. It also forces the break before the second header and prints the labels as ordinary text. A misplaced label or a sixth item on the first page changes the image.
 
 Separately, `RootLineHeightTest.php` reads 31 examples from the [WPT line-height tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-inline/parsing). It applies the values to the root element and checks the resulting line height or the expected error. Galley rejects all eight invalid examples. It also rejects some valid CSS, including zero heights, fractional pixel results and `calc()` expressions.
+
+## Why one underline and one bullet disappear
+
+In `ink-clipping-print.html`, the first two paragraphs put a navy underline 12 pixels below the baseline. That places the line outside the bottom padding edge. [Vertical clipping](/reference/html/#clipping-text-and-decorations) hides the first underline. Horizontal clipping leaves the second one visible.
+
+The two list items have square markers to the left of the padding edge. Only the first item clips its marker. The reference omits the first underline and the first marker. If clipping carries over to the next block, the second underline or marker goes missing too.
 
 ## Why the three blocks have different heights
 
@@ -1882,11 +1892,11 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 255 comparisons. In 111 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 42 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 256 comparisons. In 112 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 43 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
-Eight more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other three check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors), [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
+Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
-Of the 42 CSS Page pairs, 15 check named pages, five check pagination, nine check page sizing, three check orientation after the first page and four check margins relative to the root font size. The remaining six check a print media query, [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [page padding](/explanation/visual-tests/#why-the-pink-strips-have-four-different-widths), [page outlines](/explanation/visual-tests/#why-the-green-line-reaches-the-sheet-edge) and [a page border with `display: none`](/explanation/visual-tests/#why-the-page-stays-visible).
+Of the 43 CSS Page pairs, 15 check named pages, five check pagination, nine check page sizing, three check orientation after the first page and four check margins relative to the root font size. The remaining seven check [facing pages](#why-the-yellow-squares-change-corners), a print media query, [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [page padding](/explanation/visual-tests/#why-the-pink-strips-have-four-different-widths), [page outlines](/explanation/visual-tests/#why-the-green-line-reaches-the-sheet-edge) and [a page border with `display: none`](/explanation/visual-tests/#why-the-page-stays-visible).
 
 ### Named pages
 
@@ -2087,11 +2097,11 @@ The WPT [alignment test](https://github.com/web-platform-tests/wpt/blob/d581171f
 
 PHPUnit adds a 20-pixel root font size to an in-memory copy of the input. That makes the original `font-size: 0.7em` in `@page` exactly 14 pixels. The test keeps the original `font-family: monospace` too. Each letter in 14-pixel Courier advances 8.4 pixels. This check runs separately from Proof’s pixel comparisons.
 
-## Why facing pages use a local reference
+## Why the yellow squares change corners
 
 In [`page-left-right-001`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-left-right-001-print.html), the margins leave a 100-pixel square on each of four sheets measuring 600 by 300 pixels. The yellow body background fills that square. It appears at the bottom left on sheets one and three and at the top right on sheets two and four.
 
-The upstream reference uses `overflow: clip`, which Galley doesn't support. The local reference uses fixed-height blocks with zero page margins. A 200-pixel spacer puts the first yellow square at the bottom. A 500-pixel left margin puts the next square at the right edge.
+The upstream reference uses zero page margins and four yellow blocks. A 200-pixel top margin moves the odd blocks to the bottom. A 500-pixel left margin pushes the even blocks to the right. Each block uses [`overflow: clip`](/reference/html/#clipping-text-and-decorations) to keep the glyphs inside the square.
 
 The reference positions the squares without [side selectors](/reference/html/#page-selectors), so reversing the sides would move all four squares in the test alone. `MirroredMarginsTest.php` also checks the position of each square and its text in the PDF.
 

@@ -30,6 +30,8 @@ final readonly class Block
     public array $borderColors;
     public array $borderStyles;
     public bool $paints;
+    public bool $clipX;
+    public bool $clipY;
     public string $color;
     public ?string $background;
     public string $backgroundClip;
@@ -80,7 +82,9 @@ final readonly class Block
         $this->color = $style['color'] ?? Color::BLACK;
         $this->background = $style['background-color'] ?? null;
         $this->backgroundClip = $style['background-clip'] ?? 'border-box';
-        $this->paints = $this->background !== null
+        $this->clipX = ($style['overflow-x'] ?? 'visible') === 'clip';
+        $this->clipY = ($style['overflow-y'] ?? 'visible') === 'clip';
+        $this->paints = $this->clipX || $this->clipY || $this->background !== null
             || $this->borderTop + $this->borderRight + $this->borderBottom + $this->borderLeft > 0;
         $this->borderBox = ($style['box-sizing'] ?? 'content-box') === 'border-box';
         $this->width = $style['width'] ?? null;
