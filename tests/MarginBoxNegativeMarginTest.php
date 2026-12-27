@@ -77,6 +77,15 @@ final class MarginBoxNegativeMarginTest extends TestCase
         self::assertSame(10, $line->leftPx);
     }
 
+    public function testNegativeCalculatedMarginsUseTheHeaderAndSideDimensions(): void
+    {
+        self::assertEquals([
+            new Rectangle('ff0000', 10, 0, 180, 50),
+            new Rectangle('0000ff', 140, 25, 60, 90),
+        ], $this->items('@top-center {content:""; margin:0 calc(1em - 50px) calc(10px - 50%); background:red}'
+            .'@right-middle {content:""; margin-block:calc(15px - 50%); margin-left:calc(1em - 100%); background:blue}'));
+    }
+
     public function testNegativePercentagesUseTheMarginBoxContainingBlockOnEachAxis(): void
     {
         self::assertEquals([
@@ -132,6 +141,7 @@ final class MarginBoxNegativeMarginTest extends TestCase
         self::assertNull(Length::parse('-1px'));
     }
 
+    #[TestWith(['@top-left {margin-left:calc(19px - 50%)}'])]
     #[TestWith(['@top-left {margin-left:-41px}'])]
     #[TestWith(['@top-right {margin-right:-41px}'])]
     #[TestWith(['@left-top {margin-top:-41px}'])]
@@ -148,6 +158,7 @@ final class MarginBoxNegativeMarginTest extends TestCase
         $this->items(str_replace('{', '{content:""; ', $box));
     }
 
+    #[TestWith(['@page {margin:calc(1vw + 2px)}'])]
     #[TestWith(['@page {margin:-1px}'])]
     #[TestWith(['@page {@top-center {padding:-1px}}'])]
     #[TestWith(['@page {@top-center {margin:-2vw}}'])]

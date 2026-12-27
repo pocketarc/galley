@@ -1,0 +1,28 @@
+<!doctype html>
+<style>
+  @page {
+    size: 300px 140px;
+    font-size: 20px;
+    margin: 40px;
+    @top-center {
+      content: "Orders";
+      margin: 0 -34px;
+      background: navy;
+      color: white;
+    }
+  }
+  @page :first {
+    size: 200px 140px;
+    margin: 40px 30px;
+    @top-center { margin: 0 -18px }
+  }
+  p {
+    font: 20px/24px Courier;
+    width: 100px;
+    margin: 12px 18px 10px 22px;
+    background: yellow;
+  }
+  p + p { break-before: page; margin: 12px 26px 10px 94px }
+</style>
+<p>Paper</p>
+<p>Labels</p>

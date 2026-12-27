@@ -37,6 +37,16 @@ final class BlockSpacingTest extends TestCase
             'margin-top:10px' => ['margin-top' => 10],
             'margin:auto' => ['margin-top' => null, 'margin-right' => null, 'margin-bottom' => null, 'margin-left' => null],
             'margin-right:20%' => ['margin-right' => 60],
+            'margin:calc(2em + 3ex)' => [
+                'margin-top' => 67, 'margin-right' => 67, 'margin-bottom' => 67, 'margin-left' => 67,
+            ],
+            'margin:calc(2em + 3ex) auto' => [
+                'margin-top' => 67, 'margin-right' => null, 'margin-bottom' => 67, 'margin-left' => null,
+            ],
+            'margin:10px 20% calc(2em + 3ex) auto' => [
+                'margin-top' => 10, 'margin-right' => 60, 'margin-bottom' => 67, 'margin-left' => null,
+            ],
+            'margin-bottom:calc(2em + 3ex)' => ['margin-bottom' => 67],
             'margin-left:auto' => ['margin-left' => null],
             'padding:10px' => [
                 'padding-top' => 10, 'padding-right' => 10, 'padding-bottom' => 10, 'padding-left' => 10,
@@ -78,8 +88,51 @@ final class BlockSpacingTest extends TestCase
                 self::assertStringContainsString($css, $error->getMessage());
             }
         }
-        $valid = $property === 'padding' ? 9 : 5;
-        self::assertSame($kind === 'valid' ? $valid : 0, $accepted);
+        self::assertSame($kind === 'valid' ? 9 : 0, $accepted);
+    }
+
+    public function testCalculatedMarginsTrackTheAvailableWidthOnEachSheet(): void
+    {
+        $path = __DIR__.'/../proof/fixtures/calculated-margins-';
+        $html = file_get_contents($path.'print.html');
+        $ref = file_get_contents($path.'ref.html');
+        self::assertIsString($html);
+        self::assertIsString($ref);
+        self::assertSame(Pdf::html($ref)->output(), Pdf::html($html)->output());
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertCount(2, $pages);
+        foreach ([52, 134] as $index => $x) {
+            self::assertEquals(new Rectangle('ffff00', $x, 52, 100, 24), $pages[$index][0]);
+            self::assertSame([$x, $x], array_column($pages[$index], 'leftPx'));
+            self::assertSame([70], array_column($pages[$index], 'baselinePx'));
+        }
+    }
+
+    public function testCalculatedMarginsUseTheDestinationSheetForEmptyBlocks(): void
+    {
+        $html = '<style>@page {size:100px 40px; margin:0} @page :first {size:51px 20px}'
+            .'p {margin-inline-start:calc(20% - 12px)}</style>A<div><p></p><p>B</p></div>';
+        [$first, $second] = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertSame(['A'], array_column($first, 'text'));
+        self::assertSame(['B'], array_column($second, 'text'));
+        self::assertSame([8], array_column($second, 'leftPx'));
+    }
+
+    #[TestWith(['@page {margin:calc(10% - 12px)}'])]
+    #[TestWith(['p {margin-inline-start:calc(10% - 12px)}'])]
+    #[TestWith(['p {margin-block-end:calc(2px - 1em)}'])]
+    public function testNegativeResultsFailOutsideMarginBoxes(string $css): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Negative margins are allowed only in page margin boxes. Use a nonnegative margin on a page or block.');
+        Pdf::html('<style>'.$css.'</style><p>X</p>', new Paper(100, 80, 0));
+    }
+
+    public function testOnlyTheWinningMarginNeedsToFit(): void
+    {
+        $html = '<style>@page {margin:calc(5% - 20px); margin:0} p {margin:calc(2px - 1em); margin:auto}</style><p>X</p>';
+        $paper = new Paper(100, 80, 0);
+        self::assertSame(Pdf::html('<p>X</p>', $paper)->output(), Pdf::html($html, $paper)->output());
     }
 
     public function testCalculatedPaddingTracksTheParentWidthAcrossSheets(): void
@@ -112,6 +165,8 @@ final class BlockSpacingTest extends TestCase
         self::assertSame(1, substr_count(Pdf::html($html)->output(), '/S /P '));
     }
 
+    #[TestWith(['margin-inline:auto calc(5% + 10px); width:50%', 46, 100])]
+    #[TestWith(['margin:0 auto 0 calc(10vw - 2px); width:50%', 18, 100])]
     #[TestWith(['margin:auto', 0, 166])]
     #[TestWith(['margin:0 10% 0', 20, 126])]
     #[TestWith(['margin:auto 5% 0 auto', 0, 156])]
@@ -192,6 +247,8 @@ final class BlockSpacingTest extends TestCase
         self::assertSame([20], array_column($second, 'leftPx'));
     }
 
+    #[TestWith(['margin-inline-start:calc(35px + 20%)', 'margin-inline-start:calc(35px - 20%)'])]
+    #[TestWith(['margin-right:calc(80% + 5px)', 'margin-right:calc(80% + 0px)'])]
     #[TestWith(['margin-left:90%', 'margin-left:80%'])]
     #[TestWith(['margin-right:90%', 'margin-right:auto'])]
     #[TestWith(['padding-right:calc(80% + 5px)', 'padding-right:calc(80% + 0px)'])]
@@ -213,6 +270,10 @@ final class BlockSpacingTest extends TestCase
         Pdf::html($html);
     }
 
+    #[TestWith(['margin-bottom:calc(10% - 2px)'])]
+    #[TestWith(['margin:calc(1px/**/+ 2px)'])]
+    #[TestWith(['margin-inline-end:calc(1px +/**/2px)'])]
+    #[TestWith(['margin:auto calc(2px + 0.5%)'])]
     #[TestWith(['padding-bottom:calc(10% - 2px)'])]
     #[TestWith(['padding:calc(10% + 1px) 0'])]
     #[TestWith(['padding:calc(1px/**/+ 2px)'])]

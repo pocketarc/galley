@@ -15,6 +15,7 @@ final class VerticalMarginTest extends PaginationTestCase
 {
     private const string SHEET = '@page {size:96px 160px; margin:0}';
 
+    #[TestWith(['<div style="margin-block:calc(1em - 7px) calc(.5lh + 3px)"></div>', 13])]
     #[TestWith(['<div></div>', 11])]
     #[TestWith(['<div style="margin-block:9px 13px"></div>', 13])]
     #[TestWith(['<div style="height:0"><p style="margin:18px 0"></p></div>', 18])]
@@ -60,6 +61,15 @@ final class VerticalMarginTest extends PaginationTestCase
         $pages = $this->pages($html, '', '@page {size:96px 60px; margin:0}'.$rule);
         self::assertEquals(new Rectangle('ffff00', 0, 0, 96, 40), $pages[1][0]);
         self::assertSame([[['A', 0, 14]], [['B', 0, 19], ['End', 0, 54]]], $this->lines($pages));
+    }
+
+    #[TestWith(['auto', 14])]
+    #[TestWith(['page', 21])]
+    public function testCalculatedMarginsPreserveTheGapAfterAForcedBreak(string $break, int $baseline): void
+    {
+        $css = 'p {margin-bottom:calc(1em - 7px)} p + p {margin-top:calc(.5lh - 3px); break-before:'.$break.'}';
+        $pages = $this->pages('<p>A</p><p>B</p>', $css, '@page {size:96px 48px; margin:0}');
+        self::assertSame([[['A', 0, 14]], [['B', 0, $baseline]]], $this->lines($pages));
     }
 
     public function testAutomaticBreakDiscardsBothMarginsOnAlternatingSheets(): void

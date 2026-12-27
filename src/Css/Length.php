@@ -142,6 +142,16 @@ final class Length
         return $this->key ??= ($this->sign < 0 && !$this->isZero() ? '-' : '').$this->whole.'.'.$this->fraction.$this->unit.$ratio;
     }
 
+    public static function nonnegativeMargin(int $pixels): int
+    {
+        // Page and block margins must be nonnegative. Margin boxes may extend into adjacent space.
+        if ($pixels < 0) {
+            throw new InvalidArgumentException('Negative margins are allowed only in page margin boxes. Use a nonnegative margin on a page or block.');
+        }
+
+        return $pixels;
+    }
+
     public static function checkFontSize(int $fontSizePx): void
     {
         if ($fontSizePx < 1 || $fontSizePx > self::MAX_PIXELS) {

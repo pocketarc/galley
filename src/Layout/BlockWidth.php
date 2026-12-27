@@ -18,8 +18,8 @@ final class BlockWidth
     private readonly int|Length|null $width;
     private readonly int|Length|null $minimumWidth;
     private readonly int|Length|null $maximumWidth;
-    private readonly int|Length|null $marginLeft;
-    private readonly int|Length|null $marginRight;
+    private readonly int|Length|ComputedLength|null $marginLeft;
+    private readonly int|Length|ComputedLength|null $marginRight;
     private readonly int|Length|ComputedLength $paddingLeft;
     private readonly int|Length|ComputedLength $paddingRight;
     private readonly int $borderLeft;
@@ -82,7 +82,7 @@ final class BlockWidth
     private static function pixels(int|Length|ComputedLength $size, int $basis): int
     {
         return match (true) {
-            $size instanceof ComputedLength => max(0, $size->pixels($basis)),
+            $size instanceof ComputedLength => $size->pixels($basis),
             $size instanceof Length => $size->resolve(percentOf: $basis),
             default => $size,
         };
@@ -90,10 +90,11 @@ final class BlockWidth
 
     private function resolve(int $basis): void
     {
-        $left = self::pixels($this->marginLeft ?? 0, $basis);
-        $right = self::pixels($this->marginRight ?? 0, $basis);
-        $paddingLeft = self::pixels($this->paddingLeft, $basis);
-        $edges = $paddingLeft + self::pixels($this->paddingRight, $basis) + $this->borderLeft + $this->borderRight;
+        $left = Length::nonnegativeMargin(self::pixels($this->marginLeft ?? 0, $basis));
+        $right = Length::nonnegativeMargin(self::pixels($this->marginRight ?? 0, $basis));
+        $paddingLeft = max(0, self::pixels($this->paddingLeft, $basis));
+        $paddingRight = max(0, self::pixels($this->paddingRight, $basis));
+        $edges = $paddingLeft + $paddingRight + $this->borderLeft + $this->borderRight;
         $available = $basis - $left - $right - $edges;
         $included = $this->borderBox ? $edges : 0;
 

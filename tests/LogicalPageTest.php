@@ -32,8 +32,8 @@ final class LogicalPageTest extends TestCase
             }
             $properties[$name] = match (true) {
                 $value instanceof Length => $value->resolve(percentOf: 200),
-                $value instanceof LengthSum && str_starts_with($name, 'padding-') => $value->pixels($font, $font, 200, null),
-                $value instanceof LengthSum => $value->fontPixels(16, Font::Courier, 20, null),
+                $value instanceof LengthSum && str_starts_with($name, 'border-') => $value->fontPixels(16, Font::Courier, 20, null),
+                $value instanceof LengthSum => $value->pixels($font, $font, 200, null),
                 default => $value,
             };
         }
@@ -56,6 +56,10 @@ final class LogicalPageTest extends TestCase
     public function testAll47UpstreamSpacingDeclarations(bool $box): void
     {
         $expected = [
+            'margin-block-start:calc(20% + 10px)' => ['margin-top' => 50],
+            'margin-inline-end:calc(2em + 3ex)' => ['margin-right' => 67],
+            'margin-inline:calc(2em + 3ex)' => ['margin-left' => 67, 'margin-right' => 67],
+            'margin-inline:auto calc(2em + 3ex)' => ['margin-left' => null, 'margin-right' => 67],
             'margin-inline:20%' => ['margin-left' => 40, 'margin-right' => 40],
             'margin-block-start:auto' => ['margin-top' => null],
             'margin-block:auto' => ['margin-top' => null, 'margin-bottom' => null],
@@ -72,6 +76,8 @@ final class LogicalPageTest extends TestCase
         ];
         if ($box) {
             $expected += [
+                'margin-block:calc(2em + 3ex) -20%' => ['margin-top' => 67, 'margin-bottom' => -40],
+                'margin-block:-20% calc(20% + 10px)' => ['margin-top' => -40, 'margin-bottom' => 50],
                 'margin-block-end:-10px' => ['margin-bottom' => -10],
                 'margin-inline-start:-20%' => ['margin-left' => -40],
                 'margin-block:-10px' => ['margin-top' => -10, 'margin-bottom' => -10],

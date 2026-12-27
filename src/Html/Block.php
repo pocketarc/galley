@@ -18,8 +18,8 @@ final readonly class Block
     public bool $flowRoot;
     public int $marginTop;
     public int $marginBottom;
-    public int|Length|null $marginLeft;
-    public int|Length|null $marginRight;
+    public int|Length|ComputedLength|null $marginLeft;
+    public int|Length|ComputedLength|null $marginRight;
     public int|Length|ComputedLength $paddingLeft;
     public int|Length|ComputedLength $paddingRight;
     public int $topInset;
