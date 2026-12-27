@@ -225,6 +225,8 @@ Set the paper size with an `@page` rule in a `<style>` element. You can set the 
 
 Use `<pre>` to print code in Courier with the spaces and line breaks you typed. By default, Galley throws `InvalidArgumentException` if a line is too wide to fit. To wrap lines after a run of spaces, use `pre { white-space: pre-wrap }`. To wrap after any space, even in the middle of an indent, use `white-space: break-spaces`.
 
+`white-space: preserve-spaces` preserves repeated spaces and converts each tab and line feed to one space. In Galley, a line can wrap after a run of spaces. Use `nowrap` to keep it together.
+
 To set tab stops four spaces apart, use `pre { tab-size: 4 }`. To set them 48 pixels apart regardless of the font, use `tab-size: 48px`. The default is eight spaces.
 
 With `line-height: clamp(1, 3 / 2, 2)`, the lines are 30 pixels apart at a font size of 20 pixels and 15 pixels apart at 10 pixels. With `tab-size: min(4, 5 / 2)`, a tab interval spans two and a half spaces in the block's font.
@@ -786,7 +788,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 313 visual comparisons include 115 unchanged pairs from Web Platform Tests (WPT).
+Of the 314 visual comparisons, 115 are unchanged pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

@@ -11,7 +11,9 @@ use PocketArc\Galley\WinAnsi;
 
 final class Declarations
 {
-    private const array WHITE_SPACE_COLLAPSE = ['collapse', 'preserve-breaks', 'preserve', 'break-spaces'];
+    private const array WHITE_SPACE_COLLAPSE = [
+        'collapse', 'preserve-breaks', 'preserve', 'preserve-spaces', 'break-spaces',
+    ];
 
     public const array BORDER_WIDTHS = [
         'border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width',

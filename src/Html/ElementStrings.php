@@ -86,8 +86,9 @@ final readonly class ElementStrings
         $children = $needsInitial ? $styles->childNodes($parent) : $parent->childNodes;
         foreach ($children as $node) {
             if ($node instanceof Text) {
+                $data = SpaceMode::convert($node->data, $collapse);
                 if ($original) {
-                    $value = str_replace(["\u{00ad}", "\u{200b}"], '', $node->data);
+                    $value = str_replace(["\u{00ad}", "\u{200b}"], '', $data);
                     $text .= match ($collapse) {
                         'collapse' => strtr($value, "\t\r\n\f", '    '),
                         'preserve-breaks' => strtr($value, "\t\r\f", '   '),
@@ -98,11 +99,11 @@ final readonly class ElementStrings
                 if ($needsInitial) {
                     $languages[strlen($text)] = $language;
                 }
-                if ($needsInitial && $collapse !== 'collapse' && str_contains($node->data, "\n")) {
-                    $lines = explode("\n", $node->data);
+                if ($needsInitial && $collapse !== 'collapse' && str_contains($data, "\n")) {
+                    $lines = explode("\n", $data);
                     $text .= implode("\n", array_map(static fn (string $line) => GeneratedText::normalize($line, true), $lines));
                 } else {
-                    $text .= GeneratedText::normalize($node->data, true);
+                    $text .= GeneratedText::normalize($data, true);
                 }
             } elseif ($node instanceof Element && !$styles->hidesSubtree($node)) {
                 if ($node->localName === 'br') {
