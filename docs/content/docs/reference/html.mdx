@@ -1867,11 +1867,15 @@ When you join a negated condition to another condition, put the negation in its 
 ### Paper features
 
 - `(width: 5in)` and `(height: 288px)` compare the sheet dimensions with a [length](/reference/html/#lengths). Font units use the initial font, size and line height. Percentages and viewport units are invalid.
-- `(aspect-ratio: 5/3)` compares the sheet's width divided by its height with the given ratio. Use nonnegative integers or decimals without exponents. A single number such as `1.5` means `1.5/1`. A zero denominator counts as infinity, even in `0/0`.
+- `(aspect-ratio: 5/3)` compares the sheet's width divided by its height with the given ratio. Each component accepts a nonnegative integer, a decimal without an exponent or a calculation that returns a number. A single number such as `1.5` means `1.5/1`. A zero denominator counts as infinity, even in `0/0`.
 - `(orientation: portrait)` matches when the height equals or exceeds the width. `(orientation: landscape)` matches when the width exceeds the height.
 - `(width)`, `(height)`, `(aspect-ratio)` and `(orientation)` always match because both paper dimensions are positive.
 
 For width, height and aspect ratio, a colon tests for equality. Add `min-` or `max-` to include the limit and all values above or below it, respectively. For example, `(min-aspect-ratio: 5/3)` and `(aspect-ratio >= 5/3)` are equivalent.
+
+A slash inside `calc()` divides two numbers. A slash outside a function separates the numerator and denominator of the [ratio](https://www.w3.org/TR/css-values-4/#ratios). For example, `(aspect-ratio: calc(5 / 3))` and `(aspect-ratio: calc(10 / 2) / min(4, 3))` both match a sheet 480 pixels wide and 288 pixels high.
+
+Galley compares the ratio exactly. Each component has its own limit of 32 numeric terms and 32 levels of nesting. If a calculation gives a negative result, Galley sets that component to zero. For example, `1 / calc(2 - 2)` has a zero denominator and counts as infinity. Galley rejects division by zero inside a calculation such as `calc(1 / 0)`.
 
 Width and height limits accept fractional lengths and [calculations](#calculations-for-text) that produce a length. Galley keeps fractions of a pixel throughout the comparison. For example, `(calc(30em - .5px) < width < min(31em, 480.5px))` matches a 480-pixel sheet. With the initial font size of 16 pixels, the limits are 479.5 and 480.5 pixels. A larger font on `html` leaves both limits unchanged.
 
