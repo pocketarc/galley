@@ -23,6 +23,21 @@ final class TargetTextTest extends PaginationTestCase
         self::assertStringContainsString('/Title <'.bin2hex('Payment terms').'>', $pdf->output());
     }
 
+    #[TestWith(['data-ref.id', 'data-ref\.id'])]
+    #[TestWith(['data-ref:id', 'DATA-REF\3a id'])]
+    #[TestWith(['data-先', 'data-\5148'])]
+    #[TestWith(['data-先', 'data-先'])]
+    #[TestWith(['data-x)y', 'data-x\)y'])]
+    public function testEscapedAttributeNamesWorkInTargetReferences(string $attribute, string $name): void
+    {
+        $body = '<p id=terms>Terms</p>';
+        $css = '<style>p {counter-set:part 3} nav::after {content:target-text(attr(|'.$name.'  url))'
+            .' " " target-counter(attr('.$name.'), part)}</style>';
+        $link = '<nav '.$attribute.'="#terms"></nav>';
+        $reference = '<nav>Terms 3</nav>'.$body;
+        self::assertSame(Pdf::html($reference)->output(), Pdf::html($css.$link.$body)->output());
+    }
+
     #[TestWith(['target-text("#Terms")'])]
     #[TestWith(['target-text(url(#Terms))'])]
     #[TestWith(['target-text(url( "#Terms" ), content)'])]

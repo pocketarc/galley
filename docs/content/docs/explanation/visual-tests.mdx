@@ -759,6 +759,8 @@ sources:
   - proof/wpt/css/css-inline/parsing/vertical-align-computed.html
   - proof/wpt/css/css-inline/parsing/vertical-align-invalid.html
   - proof/wpt/css/css-inline/parsing/vertical-align-valid.html
+  - proof/wpt/css/css-content/attr-case-sensitivity-001.html
+  - proof/wpt/css/css-content/attr-case-sensitivity-ref-001.html
   - proof/wpt/css/css-content/quotes-003.html
   - proof/wpt/css/css-content/reference/quotes-003-ref.html
   - proof/wpt/css/css-content/parsing/content-valid.html
@@ -1613,6 +1615,8 @@ In `generated-content-print.html`, [`::before`](/reference/html/#generated-text)
 
 An image comparison would miss a change to the bookmark. `RunningHeaderTest.php` checks that its label is still `Returns` and compares the two PDFs byte for byte. The WPT cases `string-set-006.html` and `string-set-007.html` check each side separately. `BookmarkLabelTest.php` also compares four quoted attribute fallbacks from [WPT](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values/attr-notype-fallback.html) with their reference text. It substitutes supported `data-*` names for the custom attributes.
 
+The [WPT attribute case test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content/attr-case-sensitivity-001.html) reads each of three attributes with three spellings. PHPUnit adds `data-` to the names in the HTML and CSS. It compares the PDF with the reference text `aaabbbccc`, then repeats the check with an escaped `D` in each `attr()` name.
+
 ## How a link gets the text of a later heading
 
 In `target-text-print.html`, the first sheet has a link to the heading on the second sheet. The [cross-reference](/reference/html/#cross-references) reads `See - Payment terms`. The heading itself reads `1. PAYMENT TERMS`. If Galley copied the printed heading, the link would also have a number and capital letters. If it copied every text node, the hidden word `Notes` would appear.
@@ -1659,7 +1663,7 @@ The reference spells out the entries and has plain headings. `NamedAnchorTest.ph
 
 ## How a heading supplies a short label
 
-In `attribute-fallbacks-print.html`, the header and bookmark both use [nested attribute fallbacks](/reference/html/#bookmark-labels-from-attributes). On the first sheet, `data-short` supplies “Orders” even though the heading also has a `title`. The second heading has only a `title`, so its label reads “Returns”. The third has neither attribute. Its label uses the full heading, “Standard shipping”.
+In `attribute-fallbacks-print.html`, the header and bookmark both use [nested attribute fallbacks](/reference/html/#bookmark-labels-from-attributes). On the first sheet, `data-title.short` supplies “Orders” even though the heading also has a `title`. The second heading has only a `title`, so its label reads “Returns”. The third has neither attribute. Its label uses the full heading, “Standard shipping”.
 
 A separate fallback prints the heading number. The first heading supplies its own prefix, “A. ”, and the next two use the counter, giving “2. ” and “3. ”. The reference sets the headings, headers and bookmarks directly. `BookmarkLabelTest.php` compares both PDFs byte for byte and checks the four WPT expressions above inside another `attr()` fallback.
 

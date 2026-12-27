@@ -10,7 +10,8 @@ use PocketArc\Galley\WinAnsi;
 
 final readonly class GeneratedText
 {
-    private const string ATTRIBUTE = '~attr\(\s*\|?((?:--|-?[a-z_])[a-z0-9_-]*+)(?:\s+(raw-string))?\s*([,)])\s*~Ai';
+    private const string ATTRIBUTE = '~(*UTF)attr\(\s*\|?('.Tokenizer::ESCAPABLE_IDENTIFIER.')'
+        .'(?:\s+(raw-string))?\s*([,)])\s*~Air';
 
     public bool $hasCounters;
     private bool $hasTargets;
@@ -134,7 +135,8 @@ final readonly class GeneratedText
                 if ($token[3] === ',') {
                     $fallbacks[] = count($parts);
                 }
-                $parts[] = [strtolower($token[1]), $token[2] === '' ? '' : false];
+                $name = Tokenizer::identifierValue($token[1], $strings);
+                $parts[] = [strtolower($name), $token[2] === '' ? '' : false];
             } elseif (($target = TargetReference::read($value, $offset, $strings, $styles)) !== null) {
                 $parts[] = $target;
                 continue;

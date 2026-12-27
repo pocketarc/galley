@@ -19,6 +19,41 @@ final class BookmarkLabelTest extends TestCase
         return array_map(hex2bin(...), $matches[1]);
     }
 
+    public function testHtmlAttributeNamesIgnoreAsciiCaseInGeneratedText(): void
+    {
+        $path = __DIR__.'/../proof/wpt/css/css-content/attr-case-sensitivity-';
+        $html = file_get_contents($path.'001.html');
+        $reference = file_get_contents($path.'ref-001.html');
+        self::assertIsString($html);
+        self::assertIsString($reference);
+        self::assertSame(1, preg_match('~<style[^>]*>(.*?)</style>~s', $html, $css));
+        self::assertSame(1, preg_match('~<div [^>]*></div>~', $html, $body));
+        self::assertSame(1, preg_match('~<div>[^<]*</div>~', $reference, $expected));
+        $input = '<style>'.$css[1].'</style>'.$body[0];
+        $input = preg_replace('/\b(foo|bar|baz)\b/i', 'data-$1', $input, count: $count);
+        self::assertSame(12, $count);
+        self::assertIsString($input);
+        $pdf = Pdf::html($expected[0])->output();
+        self::assertSame($pdf, Pdf::html($input)->output());
+        $escaped = str_replace('attr(data-', 'attr(\44 ATA-', $input);
+        self::assertSame($pdf, Pdf::html($escaped)->output());
+    }
+
+    #[TestWith(['attr(data-order\.id)', 'A17'])]
+    #[TestWith(['attr(data-order\2e id)', 'A17'])]
+    #[TestWith(['attr(|DATA-ORDER\.ID raw-string)', 'A17'])]
+    #[TestWith(['attr(data-地域, "Missing")', 'West'])]
+    #[TestWith(['attr(data-\5730\57df)', 'West'])]
+    #[TestWith(['attr(data-missing\,x, attr(data-order\.id))', 'A17'])]
+    #[TestWith(['attr(data-x\)y, "Missing")', '\41'])]
+    #[TestWith(['attr(data-\1f4e6, "Missing")', 'Missing'])]
+    public function testEscapedAttributeNamesReadLiteralValues(string $value, string $expected): void
+    {
+        $html = '<style>h1 {bookmark-label:'.$value.'}</style>'
+            .'<h1 data-order.id="A17" data-地域="West" data-x)y="\41">Orders</h1>';
+        self::assertSame([$expected], self::labels(Pdf::html($html)));
+    }
+
     public function testUpstreamUntypedStringFallbacks(): void
     {
         $path = __DIR__.'/../proof/wpt/css/css-values/attr-notype-fallback';
