@@ -65,6 +65,8 @@ To print curly quotation marks around `<q>` text, set `body { quotes: "“" "”
 
 Wrap an inline quotation in `<q>`. In every language, Galley uses straight double quotes for the outermost quotation and straight single quotes for all nested quotations. To print `[one (two)]` for `<q>one <q>two</q></q>`, set `body { quotes: "[" "]" "(" ")" }`. Use `quotes: none` to hide the quotation marks. You can use the optional `cite` attribute in CSS selectors and `attr()`.
 
+Define `--outer: "[" "]"` and `--inner: "(" ")"` on the parent. Set `quotes: var(--outer) var(--inner)` on each paragraph. Override `--inner` with `"«" "»"` in one paragraph. For `<q>one <q>two</q></q>`, the result is `[one «two»]`.
+
 You can nest inline elements to combine styles.
 
 ```html
@@ -926,7 +928,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of 601 visual comparisons, 354 are based on the original test and reference pairs from Web Platform Tests (WPT).
+Of 602 visual comparisons, 354 use the original Web Platform Tests (WPT) test and reference pairs.
 
 | WPT group | Tests |
 | --- | ---: |

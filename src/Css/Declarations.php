@@ -277,7 +277,7 @@ final class Declarations
             || in_array($name, [
                 'list-style', 'list-style-position', 'list-style-type', 'list-style-image',
                 'counter-reset', 'counter-increment', 'counter-set',
-                'string-set', 'bookmark-label', 'bookmark-level', 'bookmark-state',
+                'quotes', 'string-set', 'bookmark-label', 'bookmark-level', 'bookmark-state',
                 'page', 'break-before', 'break-after', 'break-inside',
                 'page-break-before', 'page-break-after', 'page-break-inside',
                 'overflow', ...self::OVERFLOW_AXES, 'overflow-clip-margin',

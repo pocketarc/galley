@@ -1691,6 +1691,22 @@ The [`quotes` property](https://www.w3.org/TR/css-content-3/#quotes) inherits. Y
 | `none` | Hide the marks and keep tracking the nesting level. |
 | `match-parent`, `inherit`, `unset` | Use the parent's marks. On the root element, use the default marks. |
 
+Use [variables](#custom-properties) for the entire `quotes` value, individual pairs or single strings. Each opening mark needs a closing string. An empty string such as `""` still counts.
+
+```html
+<style>
+  body { --outer: "[" "]"; --inner: "(" ")" }
+  p { quotes: var(--outer) var(--inner) }
+  p + p { --inner: "«" "»" }
+</style>
+<p><q>one <q>two</q></q></p>
+<p><q>one <q>two</q></q></p>
+```
+
+The first paragraph prints `[one (two)]` and the second prints `[one «two»]`. Each paragraph resolves `quotes` with its own value of `--inner`. If you move the `quotes` declaration to `body`, both paragraphs inherit the pairs that `body` already resolved. Changing `--inner` on the second paragraph then has no effect.
+
+If a variable has no value or fallback, `quotes` inherits the parent's marks. A value with an odd number of strings raises `InvalidArgumentException`.
+
 In [generated text](#generated-text), `open-quote` prints the opening mark and enters the next level. `close-quote` returns to the previous level and prints its closing mark. `no-open-quote` and `no-close-quote` change the level without printing a mark. Galley ignores a closing keyword when no quotation is open.
 
 Nesting follows the order of the generated text, even across paragraphs and page breaks. A hidden element or a pseudo-element with `display: none`, `content: none` or `content: normal` leaves the level unchanged. Default bookmark labels and `content()` omit the generated marks.
@@ -2556,6 +2572,8 @@ p { -\2d ink: green; color: var(\2d -ink) }
 The first paragraph prints in white on navy. The second prints in black on lime. Both have a navy left border because the root resolves `var(--accent)` in `--rule` before the paragraphs inherit it.
 
 Use `var()` in [`font`](#font-shorthand), `color`, `background`, `border`, `outline`, `text-decoration` and their supported longhands and side shorthands. On blocks, it also works in `box-sizing`, `width`, `height`, their minimum and maximum sizes, `margin`, `padding` and their [logical equivalents](#logical-sizes-margins-and-padding). The usual [cascade](#css-rules) selects each longhand separately. For example, `border: var(--rule)` followed by `border-left-color: white` keeps the width and style on the left and changes only its color.
+
+Use `var()` in [`quotes`](#inline-quotations) to select the marks at each nesting level.
 
 Use `var()` in [generated text](#variables-in-generated-text) on `::before`, `::after`, `::marker` and in [margin boxes](#margin-boxes). You can supply the whole `content` value or one part of it.
 

@@ -29,6 +29,93 @@ final class InlineQuoteTest extends TestCase
         self::assertSame($streams[1], $streams[0]);
     }
 
+    #[TestWith(['valid', 9, 8])]
+    #[TestWith(['computed', 9, 8])]
+    #[TestWith(['invalid', 5, 0])]
+    public function testUpstreamQuoteValuesWithAndWithoutVariables(string $kind, int $count, int $supported): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-content/parsing/quotes-'.$kind.'.html');
+        self::assertIsString($html);
+        $pattern = '/test_'.$kind.'_value\("quotes", (["`])(.+?)\1(?:, "[^"]+")?\);/';
+        self::assertSame($count, preg_match_all($pattern, $html, $cases, PREG_SET_ORDER));
+        $accepted = 0;
+        foreach ($cases as [, , $raw]) {
+            $value = json_decode('"'.str_replace('"', '\"', $raw).'"', flags: JSON_THROW_ON_ERROR);
+            self::assertIsString($value);
+            $outside = str_contains($value, "\u{2005}");
+            $expected = $kind === 'invalid' || $outside ? null : match (strtolower($value)) {
+                'auto' => "\"A'B'\"",
+                'none' => 'AB',
+                'match-parent' => '[A(B)]',
+                '"“" "”" "‘" "’"' => '“A‘B’”',
+                '"»" ""' => '»A»B',
+                default => self::fail($value),
+            };
+            foreach (['quotes:'.$value, '--marks:'.$value.';quotes:var(--marks)'] as $rule) {
+                $doc = '<style>body {quotes:"[" "]" "(" ")"} p {'.$rule.'}</style><p><q>A<q>B</q></q></p>';
+                try {
+                    $pdf = Pdf::html($doc)->output();
+                } catch (InvalidArgumentException $error) {
+                    self::assertNull($expected, $rule);
+                    self::assertStringContainsString($outside ? 'supported text range' : 'Unsupported CSS declaration',
+                        $error->getMessage());
+                    continue;
+                }
+                self::assertNotNull($expected, $rule);
+                self::assertSame(Pdf::html('<p>'.$expected.'</p>')->output(), $pdf, $rule);
+                ++$accepted;
+            }
+        }
+        self::assertSame(2 * $supported, $accepted);
+    }
+
+    public function testVariableQuotePairsKeepTheirDepthAcrossSheets(): void
+    {
+        $path = __DIR__.'/../proof/fixtures/quote-variables-';
+        $html = file_get_contents($path.'print.html');
+        $reference = file_get_contents($path.'ref.html');
+        self::assertIsString($html);
+        self::assertIsString($reference);
+        $pdf = Pdf::html($html);
+        self::assertCount(2, $pdf->papers);
+        self::assertSame(Pdf::html($reference)->output(), $pdf->output());
+    }
+
+    #[TestWith(['quotes:var(--missing)', '[A]'])]
+    #[TestWith(['--pair:var(--pair);quotes:var(--pair)', '[A]'])]
+    #[TestWith(['quotes:var(--missing,"(" ")")', '(A)'])]
+    #[TestWith(['--pair:none;quotes:var(--pair)!important;quotes:auto', 'A'])]
+    #[TestWith(['--pair:"!";quotes:var(--pair);quotes:auto', '"A"'])]
+    #[TestWith(['--end:"!";quotes:var(--start) var(--end)', 'OpenA!'])]
+    public function testVariableQuotePairsFollowTheCascade(string $rule, string $expected): void
+    {
+        $style = '<style>body {--start:"Open";quotes:"[" "]"} q {quotes:none}</style>';
+        $html = $style.'<p><q style=\''.$rule.'\'>A</q></p>';
+        self::assertSame(Pdf::html('<p>'.$expected.'</p>')->output(), Pdf::html($html)->output());
+    }
+
+    public function testVariableQuoteMarksOnGeneratedTextAndMarkers(): void
+    {
+        $css = 'p {--left:"[" "]";--right:"(" ")"} p::before {content:open-quote;quotes:var(--left)}'
+            .'p::after {content:close-quote;quotes:var(--right)}';
+        self::assertSame(Pdf::html('<p>[A)</p>')->output(), Pdf::html('<style>'.$css.'</style><p>A</p>')->output());
+        $list = '<style>li {--pair:"[" "]";list-style-position:inside}'
+            .'li::marker {quotes:var(--pair);content:open-quote counter(list-item) close-quote " "}</style><ol><li>A</li></ol>';
+        $reference = str_replace('quotes:var(--pair)', 'quotes:"[" "]"', $list);
+        self::assertSame(Pdf::html($reference)->output(), Pdf::html($list)->output());
+    }
+
+    #[TestWith(['q {--pair:"start";quotes:var(--pair,none)}'])]
+    #[TestWith(['q {quotes:var(--pair,"a" "b", "c" "d")}'])]
+    #[TestWith(['q::after {quotes:var(--pair,none "a" "b")}'])]
+    #[TestWith(['@page {quotes:var(--pair,auto)}'])]
+    #[TestWith(['@page {@top-left {content:"A";quotes:var(--pair,auto)}}'])]
+    public function testInvalidVariableQuotePairsAreRejected(string $rule): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>'.$rule.'</style><p><q>A</q></p>');
+    }
+
     public function testAQuotationCanStartAndEndOnDifferentSheets(): void
     {
         $path = __DIR__.'/../proof/fixtures/inline-quotes-';
