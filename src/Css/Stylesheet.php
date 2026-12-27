@@ -990,8 +990,8 @@ final class Stylesheet
             } elseif ($name === 'overflow-clip-margin') {
                 [$edge, $length] = $value;
                 $value = [$edge, $length?->pixels($font, $this->rootFont, null, $paper) ?? 0];
-            } elseif ($name === 'vertical-align' && is_array($value)) {
-                $value = $value[1] * $font->pixels($value[0], $this->rootFont, $font->lineHeightPx, $paper);
+            } elseif ($name === 'vertical-align' && $value instanceof LengthSum) {
+                $value = $value->pixels($font, $this->rootFont, $font->lineHeightPx, $paper);
             } elseif ($name === 'text-underline-offset' && is_array($value) && !$value[0]->isPercentage()) {
                 // Children inherit computed lengths but resolve percentage offsets
                 // against their own font size.

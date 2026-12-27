@@ -1675,8 +1675,11 @@ Here the line with the price takes 36 pixels. A line with only ordinary text tak
 | `sub` | Down by one fifth of the parent's font size, rounded to the nearest pixel. |
 | Signed length | Up for positive values and down for negative values. Zero leaves the baseline unchanged. |
 | Signed percentage | As for lengths, measured against the element's own `line-height`. |
+| [Calculation](#calculations-for-text) | Combine lengths and percentages. For example, `calc(25% - 2px)` raises text on a 32-pixel line by 6 pixels. |
 
-Lengths and percentages must resolve to whole pixels. For example, `vertical-align: 25%` raises text with a 32-pixel line height by 8 pixels.
+Lengths and percentages must resolve to whole pixels. A percentage uses the element's own line height before the shift, even when a taller neighbor increases the height of the line.
+
+The [shorthand](https://drafts.csswg.org/css-inline-3/#propdef-vertical-align) accepts up to one value from each of three groups, in any order. You can combine `first` or `last`, `baseline` or `alphabetic`, and one shift. For ordinary inline text in Galley's built-in fonts, each fragment has one alphabetic baseline. For example, `last alphabetic 4px` and `4px` both raise the text by four pixels.
 
 ```html
 <p style="font: 30px monospace">H<sub>2</sub>O</p>
@@ -1685,7 +1688,7 @@ Lengths and percentages must resolve to whole pixels. For example, `vertical-ali
 
 Both digits use a [smaller font](/reference/html/#font-size-keywords) of 25 pixels. The first digit sits 6 pixels below the paragraph's baseline. The second sits 10 pixels above it.
 
-Nested shifts add up. A child with `vertical-align: baseline` stays level with its parent, even if the parent is a superscript. The property does not inherit by default. Both `initial` and `unset` select `baseline`. With `inherit`, the child applies the parent's computed shift again. It uses the same pixel distance for a length or percentage and recalculates `sub` or `super` from its parent's font size.
+Nested shifts add up. A child with `vertical-align: baseline` stays level with its parent, even if the parent is a superscript. The property does not inherit by default. Both `initial` and `unset` select `baseline`. With `inherit`, the child applies the parent's computed shift again. It uses the same pixel distance for a length, percentage or calculation and recalculates `sub` or `super` from its parent's font size.
 
 The values `top`, `middle` and `bottom` apply only in [page margin boxes](/reference/html/#margin-boxes).
 
@@ -3356,7 +3359,7 @@ In 20-pixel Courier, `word-spacing: -12px` with normal letter spacing closes the
 
 ## Calculations for text
 
-For `font-size`, `line-height`, `text-indent`, `letter-spacing` and `word-spacing`, [`calc()`](https://www.w3.org/TR/css-values-4/#calc-func) accepts up to 32 numbers, lengths and percentages in total. Galley evaluates multiplication and division from left to right before addition and subtraction. The same rules apply to [tab stops](#tab-stops), which exclude percentages. Only `line-height` and `tab-size` accept calculations made entirely of numbers. `font-size` and `line-height` exclude viewport units.
+For `font-size`, `line-height`, `vertical-align`, `text-indent`, `letter-spacing` and `word-spacing`, [`calc()`](https://www.w3.org/TR/css-values-4/#calc-func) accepts up to 32 numbers, lengths and percentages in total. Galley evaluates multiplication and division from left to right before addition and subtraction. The same rules apply to [tab stops](#tab-stops), which exclude percentages. Only `line-height` and `tab-size` accept calculations made entirely of numbers. `font-size` and `line-height` exclude viewport units.
 
 | Operator | Rule | Example in 20-pixel Courier |
 | --- | --- | --- |

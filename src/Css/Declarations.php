@@ -53,7 +53,7 @@ final class Declarations
             $value = trim($parts[2]);
             if (!in_array($name, [
                 'word-spacing', 'letter-spacing', 'text-indent', 'tab-size', 'overflow-clip-margin',
-                'font-size', 'line-height', 'font',
+                'font-size', 'line-height', 'font', 'vertical-align',
             ], true)) {
                 $value = str_replace("\v", ' ', $value);
             }
@@ -735,14 +735,43 @@ final class Declarations
             && !in_array(strtolower($value), ['initial', 'inherit', 'unset', 'revert', 'revert-layer', 'default'], true);
     }
 
+    private static function verticalAlign(string $value): LengthSum|string|null
+    {
+        if ($value === 'initial' || $value === 'unset' || $value === 'inherit') {
+            return $value === 'inherit' ? 'inherit' : 'baseline';
+        }
+        $parts = LengthSum::components($value, 3);
+        if (!$parts) {
+            return null;
+        }
+        // Inline text uses one alphabetic baseline, so vertical shifts determine its position.
+        $source = $baseline = false;
+        $shift = null;
+        foreach ($parts as $part) {
+            if (!$source && ($part === 'first' || $part === 'last')) {
+                $source = true;
+            } elseif (!$baseline && ($part === 'baseline' || $part === 'alphabetic')) {
+                $baseline = true;
+            } elseif ($shift === null) {
+                $shift = match ($part) {
+                    'sub', 'super' => $part,
+                    default => LengthSum::parse($part, viewport: true),
+                };
+                if ($shift === null) {
+                    return null;
+                }
+            } else {
+                return null;
+            }
+        }
+
+        return $shift ?? 'baseline';
+    }
+
     private static function element(string $name, string $value): array
     {
         if ($name === 'vertical-align') {
-            $alignment = match ($value) {
-                'initial', 'unset', 'baseline' => 'baseline',
-                'sub', 'super', 'inherit' => $value,
-                default => self::signedLength($value, viewport: true, percentage: true),
-            };
+            $alignment = self::verticalAlign($value);
 
             return $alignment === null ? [] : [$name => $alignment];
         }

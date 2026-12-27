@@ -14,6 +14,97 @@ use PocketArc\Galley\Pdf;
 
 final class InlineBaselineTest extends PaginationTestCase
 {
+    #[TestWith(['valid', 30, 18])]
+    #[TestWith(['computed', 23, 14])]
+    #[TestWith(['invalid', 9, 0])]
+    public function testUpstreamVerticalAlignValues(string $kind, int $count, int $supported): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-inline/parsing/vertical-align-'.$kind.'.html');
+        self::assertIsString($html);
+        preg_match_all('/test_'.$kind.'_value\("vertical-align", "([^"]+)"/', $html, $cases);
+        self::assertCount($count, $cases[1]);
+        $accepted = 0;
+        foreach ($cases[1] as $value) {
+            $css = 'body {font:30px Courier} span {font:40px/50px Courier; vertical-align:'.$value.'}';
+            $expected = match ($value) {
+                'baseline', '0', '0px', 'baseline 0', '0px baseline', 'first', 'last',
+                'first baseline', 'alphabetic', 'calc(20% - 10px)' => 0,
+                '-10px', 'calc(10px - 0.5em)' => -10,
+                'sub', 'last baseline sub' => -6,
+                'super', 'baseline super', '20%' => 10,
+                '0.5em', 'calc(20% + 10px)' => 20,
+                '1em last' => 40,
+                default => null,
+            };
+            if ($expected === null) {
+                try {
+                    $this->pages('A<span>B</span>C', $css, '@page {margin:0}');
+                    self::fail('Unexpected `vertical-align` support. '.$value);
+                } catch (InvalidArgumentException $error) {
+                    self::assertNotEmpty($error->getMessage());
+                }
+                continue;
+            }
+            [[$line]] = $this->pages('A<span>B</span>C', $css, '@page {margin:0}');
+            self::assertSame($expected === 0 ? [] : [1 => $expected, 2 => 0], $line->riseChanges, $value);
+            ++$accepted;
+        }
+        self::assertSame($supported, $accepted);
+    }
+
+    public function testCalculatedShiftsMoveTheNextLineToANewSheet(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/calculated-baselines-print.html');
+        self::assertIsString($html);
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertSame([[['A12B34C', 0, 28]], [['Next', 0, 22]]], $this->lines($pages));
+        $first = $pages[0][0];
+        self::assertSame([1 => 6, 3 => 0, 4 => -8, 6 => 0], $first->riseChanges);
+        self::assertEquals([new Rectangle('000080', 12, 24, 24, 1)], $first->decorations()['underline']);
+        self::assertEquals([new Rectangle('ffff00', 48, 21, 24, 20)], $first->decorations()['background']);
+        $taller = Flow::read(str_replace('77px', '78px', $html), new Paper());
+        self::assertSame([[['A12B34C', 0, 28], ['Next', 0, 68]]], $this->lines(iterator_to_array(TextLayout::pages($taller))));
+    }
+
+    public function testOneRuleUsesEachInlineElementsLineHeight(): void
+    {
+        $css = 'span {vertical-align:calc(25% - 2px)}';
+        [[$line]] = $this->pages('<span style="line-height:32px">A</span><span style="line-height:16px">B</span>C',
+            $css, '@page {margin:0}');
+        self::assertSame([0 => 6, 1 => 2, 2 => 0], $line->riseChanges);
+    }
+
+    public function testCalculatedVerticalAlignKeepsTheFirstSheetsViewport(): void
+    {
+        $css = '@page {size:200px 100px; margin:0} @page :first {size:100px 100px}'
+            .'p + p {break-before:page} span {vertical-align:calc(10vw - 2px)}';
+        $pages = $this->pages('<p>A<span>B</span></p><p>C<span>D</span></p>', $css, '');
+        foreach ($pages as [$line]) {
+            self::assertSame([1 => 8], $line->riseChanges);
+        }
+        self::assertCount(2, $pages);
+    }
+
+    #[TestWith(['first first'])]
+    #[TestWith(['last 1em first'])]
+    #[TestWith(['alphabetic baseline'])]
+    #[TestWith(['inherit baseline'])]
+    #[TestWith(['first initial'])]
+    #[TestWith(['last sub unset'])]
+    #[TestWith(['first 0 1px'])]
+    #[TestWith(['super calc(5px)'])]
+    #[TestWith(['calc(10px + 1)'])]
+    #[TestWith(['calc(10px / 0)'])]
+    #[TestWith(['calc(10px +/**/.5em)'])]
+    #[TestWith(['calc(1% - 2px)'])]
+    #[TestWith(['calc(19200px + 1px)'])]
+    #[TestWith(['calc(-19200px - 1px)'])]
+    public function testInvalidVerticalAlignCombinations(string $value): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<span style="vertical-align:'.$value.'">X</span>');
+    }
+
     public function testSubscriptAndSuperscriptExpandOppositeSidesOfTheLine(): void
     {
         $html = file_get_contents(__DIR__.'/../proof/fixtures/inline-baselines-print.html');
@@ -55,6 +146,12 @@ final class InlineBaselineTest extends PaginationTestCase
         self::assertSame(32, $line->baselinePx);
     }
 
+    #[TestWith(['calc(25% - 2px)', 6])]
+    #[TestWith(['calc(-25% + 2px)', -6])]
+    #[TestWith(['first calc(2 * 1ch / 3) alphabetic', 8])]
+    #[TestWith(['CaLc(10vw - .5em) LAST', 10])]
+    #[TestWith(['calc(1lh / 2 - 1rlh)', -4])]
+    #[TestWith(['alphabetic/**/last/**/calc(25% +/**/ .5em)', 18])]
     #[TestWith(['+10px', 10])]
     #[TestWith(['-0.5em', -10])]
     #[TestWith(['25%', 8])]
@@ -76,6 +173,7 @@ final class InlineBaselineTest extends PaginationTestCase
     #[TestWith(['super', 10, 18])]
     #[TestWith(['sub', -6, -11])]
     #[TestWith(['25%', 8, 16])]
+    #[TestWith(['last baseline calc(25% - 2px)', 6, 12])]
     #[TestWith(['-.2em', -5, -10])]
     public function testExplicitInheritanceAppliesTheComputedValueAgain(string $value, int $outer, int $inner): void
     {
