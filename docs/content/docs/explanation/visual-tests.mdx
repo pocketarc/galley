@@ -300,6 +300,8 @@ sources:
   - proof/fixtures/section-blocks-ref.html
   - proof/fixtures/structural-selectors-print.html
   - proof/fixtures/structural-selectors-ref.html
+  - proof/fixtures/target-text-print.html
+  - proof/fixtures/target-text-ref.html
   - proof/fixtures/text-align-print.html
   - proof/fixtures/text-align-ref.html
   - proof/fixtures/text-color-print.html
@@ -881,6 +883,7 @@ sources:
   - src/Css/LengthComparison.php
   - src/Css/MarginContent.php
   - src/Css/GeneratedText.php
+  - src/Css/TargetText.php
   - src/Css/QuoteMark.php
   - src/Css/TextSource.php
   - src/Css/FirstLetter.php
@@ -980,6 +983,7 @@ sources:
   - tests/GeneratedBlockTest.php
   - tests/GeneratedListItemTest.php
   - tests/GeneratedContentTest.php
+  - tests/TargetTextTest.php
   - tests/HtmlInputTest.php
   - tests/BookmarkLabelTest.php
   - tests/FirstLetterContentTest.php
@@ -1244,6 +1248,12 @@ The reference puts the code in its own paragraph and uses a filled rectangle for
 In `generated-content-print.html`, [`::before`](/reference/html/#generated-text) adds `3. ` to the heading and `::after` adds ` days` to a number in the paragraph. The header combines the prefix and the original heading text. The reference puts both additions directly in the HTML and sets the header to `3. Returns`.
 
 An image comparison would miss a change to the bookmark. `RunningHeaderTest.php` checks that its label is still `Returns` and compares the two PDFs byte for byte. The WPT cases `string-set-006.html` and `string-set-007.html` check each side separately. `BookmarkLabelTest.php` also compares four quoted attribute fallbacks from [WPT](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values/attr-notype-fallback.html) with their reference text. It substitutes supported `data-*` names for the custom attributes.
+
+## How a link gets the text of a later heading
+
+In `target-text-print.html`, the first sheet has a link to the heading on the second sheet. The [cross-reference](/reference/html/#cross-references) reads `See - Payment terms`. The heading itself reads `1. PAYMENT TERMS`. If Galley copied the printed heading, the link would also have a number and capital letters. If it copied every text node, the hidden word `Notes` would appear.
+
+The second sheet refers back to the first. It takes `Index` from the navigation block to print `Index / Fees`. The reference spells out both labels. `TargetTextTest.php` compares the PDF bytes and checks that the bookmark reads `Payment terms`.
 
 ## How a heading supplies a short label
 
@@ -2321,7 +2331,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 300 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 301 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

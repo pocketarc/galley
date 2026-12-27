@@ -17,6 +17,7 @@ sources:
   - src/Css/Stylesheet.php
   - src/Css/Tokenizer.php
   - src/Css/GeneratedText.php
+  - src/Css/TargetText.php
   - src/Css/QuoteMark.php
   - src/Css/TextSource.php
   - src/Css/FirstLetter.php
@@ -209,6 +210,7 @@ sources:
   - tests/GeneratedBlockTest.php
   - tests/GeneratedListItemTest.php
   - tests/GeneratedContentTest.php
+  - tests/TargetTextTest.php
   - tests/RunningHeaderTest.php
   - tests/FirstLetterContentTest.php
   - tests/PdfPageLabelsTest.php
@@ -974,7 +976,7 @@ The following properties apply to `<h1>` through `<h6>` and `<p>`. They follow t
 | Property | Values | Default |
 | --- | --- | --- |
 | `bookmark-level` | `none` omits the entry. An integer from 1 through 2,147,483,647 or an [integer calculation](#integer-calculations) sets its level. | The heading level, or `none` for a paragraph |
-| [`bookmark-label`](https://www.w3.org/TR/css-content-3/#bookmark-label) | One or more quoted [CSS strings](/reference/html/#css-strings), `content()`, `content(text)`, [`content(before)` or `content(after)`](#generated-text), [`content(first-letter)`](#first-letters), [`attr()`](#bookmark-labels-from-attributes), [element counters](#numbers-in-titles-and-bookmarks) or [page counters](#page-numbers-in-bookmarks). | `content(text)` |
+| [`bookmark-label`](https://www.w3.org/TR/css-content-3/#bookmark-label) | One or more quoted [CSS strings](/reference/html/#css-strings), `content()`, `content(text)`, [`content(before)` or `content(after)`](#generated-text), [`content(first-letter)`](#first-letters), [`attr()`](#bookmark-labels-from-attributes), [cross-references](#cross-references), [element counters](#numbers-in-titles-and-bookmarks) or [page counters](#page-numbers-in-bookmarks). | `content(text)` |
 | `bookmark-state` | `open` shows child entries. `closed` hides them until the reader expands the bookmark. | `open` |
 
 A label or state alone won't create an entry. Galley joins the parts of a label in order without adding spaces. Both `content()` and `content(text)` insert the original text across all pages. In a quoted string or attribute value, Galley replaces each tab, carriage return, line feed, form feed and nonbreaking space with an ordinary space. It omits zero-width spaces and soft hyphens. An empty string produces a blank label.
@@ -1080,7 +1082,7 @@ Both the heading and the page header read `3. Returns`. The default PDF bookmark
 
 | Property | Values on the pseudo-element |
 | --- | --- |
-| `content` | One or more [quoted strings](#css-strings), [`attr()` expressions](#bookmark-labels-from-attributes), [quotation marks](#inline-quotations) or [element counters](#element-counters) in any order. `none` and `normal` each suppress the text. |
+| `content` | One or more [quoted strings](#css-strings), [`attr()` expressions](#bookmark-labels-from-attributes), [cross-references](#cross-references), [quotation marks](#inline-quotations) or [element counters](#element-counters) in any order. `none` and `normal` each suppress the text. |
 | [`quotes`](#inline-quotations) | `auto`, `none`, `match-parent`, one or more pairs of quoted strings, `inherit`, `initial` or `unset` |
 | [Counters](#element-counters) | `counter-reset`, `counter-increment` and `counter-set` |
 | `display` | `inline` (default), `inline flow`, `flow inline`, `block`, `flow`, `block flow`, `flow block`, `flow-root`, `block flow-root`, `flow-root block`, [`list-item` and its block variants](#css-list-items) or `none` |
@@ -1123,6 +1125,34 @@ The first line reads `A4` in navy. The next line reads `Shipping`. The empty suf
 With `content: ""`, Galley creates an empty box. A block can still have a height, padding and borders. An inline box can affect the line height. Use `content: none` to remove the box. Block properties require a winning block display value. Set `string-set` and bookmark properties on the element itself, subject to the usual restrictions on those properties.
 
 In [running titles](#running-headers-and-footers) and [bookmark labels](#pdf-bookmarks), `content(before)` and `content(after)` read just that element's prefix or suffix. They keep the original case (`a3.` in this example), collapse ordinary whitespace and trim it at both ends. An absent or suppressed side gives an empty string. Use `content()` or `content(text)` for the element's original text. Both omit generated text, including any on descendants. [`content(first-letter)`](#first-letters) can take its initial from generated text.
+
+### Cross-references
+
+Use [`target-text()`](https://drafts.csswg.org/css-content-3/#funcdef-target-text) to copy text from an element with an ID. The element can come before or after the reference.
+
+```html
+<style>
+  a:link::after { content: " - " target-text(attr(href)) }
+  h2::before { content: "1. " }
+  h2 { text-transform: uppercase }
+</style>
+<a href="#terms">See</a>
+<h2 id="terms">Payment <em>terms</em></h2>
+```
+
+The link reads `See - Payment terms`. The heading reads `1. PAYMENT TERMS`. The reference uses the original letter case and the link's formatting. It omits generated text, including the heading number. A reference to the element itself also reads only its original text.
+
+| Expression | Source |
+| --- | --- |
+| `target-text(attr(href))` or `target-text(attr(href url))` | The current element's `href` attribute |
+| `target-text(attr(data-ref))` | Another attribute containing a fragment such as `#terms` |
+| `target-text("#terms")`, `target-text(url(#terms))` or `target-text(url("#terms"), content)` | A fragment specified in the stylesheet |
+
+Galley checks IDs in document order, with exact letter case. It tries the literal fragment first, then percent-decodes it once. An empty fragment, a missing ID or a URL outside the document contributes an empty string. Galley reads no external resources.
+
+The text includes visible descendants. Spaces, line breaks and block boundaries collapse to a single space. Galley trims both ends and omits hidden elements and document metadata. The optional second argument accepts only `content`.
+
+You can use `target-text()` in [generated text](#generated-text), [list markers](#list-markers), [bookmark labels](#pdf-bookmarks) and [named strings](#running-headers-and-footers). To print the result in a page margin, assign it with `string-set` and use `string()` in the margin box.
 
 ### Inline quotations
 
@@ -2506,7 +2536,7 @@ h2 { string-set: Section content(), Code "Part " attr(data-code) }
 h2.appendix { string-set: none }
 ```
 
-Galley joins quoted strings, [attribute values](#bookmark-labels-from-attributes), text, [element counters](#numbers-in-titles-and-bookmarks) and [page counters](#page-counters) in order. `content()`, `content(text)` and `contents` use the full original text, including lines that continue on later sheets. Use [`content(before)` or `content(after)`](#generated-text) for a generated prefix or suffix. The margin box applies its own letter case and spacing. Each [attribute fallback](#bookmark-labels-from-attributes) can combine these same parts. A missing attribute with an explicit `raw-string` type and no fallback invalidates the entire assignment list only if Galley reaches that attribute.
+Galley joins quoted strings, [attribute values](#bookmark-labels-from-attributes), text, [cross-references](#cross-references), [element counters](#numbers-in-titles-and-bookmarks) and [page counters](#page-counters) in order. `content()`, `content(text)` and `contents` use the full original text, including lines that continue on later sheets. Use [`content(before)` or `content(after)`](#generated-text) for a generated prefix or suffix. The margin box applies its own letter case and spacing. Each [attribute fallback](#bookmark-labels-from-attributes) can combine these same parts. A missing attribute with an explicit `raw-string` type and no fallback invalidates the entire assignment list only if Galley reaches that attribute.
 
 The winning declaration replaces the whole list. `string-set: none` skips the assignment and leaves the previous value in effect. Use `string-set: Section ""` to clear a title.
 
