@@ -11,6 +11,7 @@ use PocketArc\Galley\GlyphWidths;
 use PocketArc\Galley\Html\Bookmark;
 use PocketArc\Galley\Html\Language;
 use PocketArc\Galley\Html\TextRole;
+use PocketArc\Galley\Html\TextRun;
 use PocketArc\Galley\WinAnsi;
 
 final readonly class TextLine
@@ -66,7 +67,7 @@ final readonly class TextLine
 
     public function sourceText(): string
     {
-        $source = $this->original ?? $this->text;
+        $source = $this->original === null ? $this->text : str_replace(TextRun::CONTINUATION, '', $this->original);
 
         return WinAnsi::decode($this->hyphenLength === 0 ? $source : substr($source, 0, -$this->hyphenLength));
     }
