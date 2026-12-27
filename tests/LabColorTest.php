@@ -32,39 +32,43 @@ final class LabColorTest extends TestCase
         self::assertSame($expected, Color::parse($input));
     }
 
-    #[TestWith(['lab', 35, 12])]
-    #[TestWith(['oklab', 35, 12])]
-    #[TestWith(['lch', 44, 20])]
-    #[TestWith(['oklch', 44, 20])]
-    public function testUpstreamValues(string $model, int $count, int $supported): void
+    #[TestWith(['lab', 35, 19, 7])]
+    #[TestWith(['oklab', 35, 19, 7])]
+    #[TestWith(['lch', 44, 27, 8])]
+    #[TestWith(['oklch', 44, 27, 8])]
+    public function testUpstreamValues(string $model, int $count, int $opaqueCount, int $partialCount): void
     {
         $valid = file_get_contents(self::WPT.'color-valid-lab.html');
         self::assertIsString($valid);
         $pattern = '/^\s*\["('.$model.'\([^"]+\))", "([^"]+)"\]/m';
         self::assertSame($count, preg_match_all($pattern, $valid, $cases, PREG_SET_ORDER));
-        $opaque = $transparent = 0;
+        $opaque = $partial = $transparent = 0;
         foreach ($cases as [, $input, $expected]) {
-            if (preg_match('~\A((?:ok)?lch\(\S+ \S+ )calc\((0\.5|-?infinity|NaN|0 / 0)\)\)\z~', $input, $hue)) {
-                $literal = $hue[1].($hue[2] === '0.5' ? '0.5' : '0').')';
-                $color = Color::parse($literal);
-                self::assertNotNull($color);
-                self::assertSame($color, Color::parse($input), $input);
-                ++$opaque;
-            } elseif (str_contains($input, 'calc(') || str_contains($expected, ' / 0.5)')) {
-                self::assertNull(Color::parsePaint($input), $input);
-            } elseif (str_contains($expected, ' / ')) {
-                self::assertNull(Color::parse($input), $input);
-                self::assertSame(Color::TRANSPARENT, Color::parsePaint($input), $input);
+            $actual = Color::parsePaint($input, partial: true);
+            if (str_contains($input, 'sign(1em - 10px)') || preg_match('/\(\S+ calc\(-?infinity\) /', $input)) {
+                self::assertNull($actual, $input);
+                continue;
+            }
+
+            $literal = str_replace(['calc(NaN)', 'calc(-infinity)'], '0', $expected);
+            $literal = str_replace('calc(infinity)', str_starts_with($literal, $model.'(calc(') ? '100%' : '0', $literal);
+            $literal = preg_replace('/calc\(([-.\d]+(?:deg|%)?)\)/', '$1', $literal);
+            self::assertNotNull($actual, $input);
+            self::assertSame(Color::parsePaint($literal, partial: true), $actual, $input);
+            if ($actual === Color::TRANSPARENT) {
                 ++$transparent;
+                self::assertNull(Color::parse($input), $input);
+            } elseif (Color::hasTransparency($actual)) {
+                ++$partial;
+                self::assertNull(Color::parse($input), $input);
             } else {
-                $color = Color::parse($input);
-                self::assertNotNull($color, $input);
-                self::assertSame(Color::parse($expected), $color, $input);
                 ++$opaque;
+                self::assertSame($actual, Color::parse($input), $input);
             }
         }
-        self::assertSame($supported, $opaque);
-        self::assertSame(4, $transparent);
+        self::assertSame($opaqueCount, $opaque);
+        self::assertSame($partialCount, $partial);
+        self::assertSame(5, $transparent);
     }
 
     #[TestWith(['lab', 6])]

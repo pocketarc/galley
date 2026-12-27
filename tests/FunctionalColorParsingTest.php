@@ -78,6 +78,8 @@ final class FunctionalColorParsingTest extends TestCase
             $hex = match ($arguments) {
                 '0% 0% 0%', '0 0 0 / 1', '0 0 0 / 110%', '0 0 0 / 300%', 'none none none',
                 '50% -160 160', '50% -200 200', '-200 -200 -200' => '000000',
+                'calc(NaN) 0 0', 'calc(0 / 0) 0 0' => '000000',
+                'calc(50%) 50% 0.5' => Color::parse('color('.$space.' .5 .5 .5)'),
                 '10% 10% 10%' => $gray,
                 '.2 .2 25%' => $mixed,
                 '200 200 200', '200 200 200 / 200', '200% 200% 200%', '200% 200% 200% / 200%' => 'ffffff',
@@ -88,7 +90,7 @@ final class FunctionalColorParsingTest extends TestCase
                 ++$accepted;
             }
         }
-        self::assertSame(14, $accepted);
+        self::assertSame(17, $accepted);
     }
 
     public function testInvalidUpstreamColorFunctionSyntax(): void

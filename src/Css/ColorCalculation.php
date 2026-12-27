@@ -6,7 +6,7 @@ namespace PocketArc\Galley\Css;
 
 final readonly class ColorCalculation
 {
-    private function __construct(private LengthScale $value, private bool $percent) {}
+    private function __construct(public LengthScale $value, public bool $percent) {}
 
     public static function split(string $model, string $arguments): ?array
     {
@@ -43,7 +43,9 @@ final readonly class ColorCalculation
                     $model === 'rgb' => self::parse($channel),
                     $index === 0 && ($model === 'hsl' || $model === 'hwb'),
                     $index === 2 && ($model === 'lch' || $model === 'oklch') => self::hue($channel),
-                    default => null,
+                    $model === 'hsl' || $model === 'hwb' => null,
+                    default => self::parse($channel,
+                        bounded: $index === 0 && !in_array($model, Color::PREDEFINED, true)),
                 };
                 if ($channels[$index] === null) {
                     return null;
@@ -105,12 +107,12 @@ final readonly class ColorCalculation
         return new LengthScale($remainder, $angle->denominator, $angle->sign);
     }
 
-    private static function parse(string $expression): ?self
+    private static function parse(string $expression, bool $bounded = true): ?self
     {
         $offset = 0;
         $result = CalculationParser::colorComponent($expression, $offset);
         if ($result === null) {
-            return self::nonfinite($expression);
+            return self::nonfinite($expression, $bounded);
         }
         if ($offset !== strlen($expression)) {
             return null;
@@ -122,18 +124,22 @@ final readonly class ColorCalculation
         return $result->unit === '%' ? new self($result->value, true) : null;
     }
 
-    private static function nonfinite(string $expression): ?self
+    private static function nonfinite(string $expression, bool $bounded = true): ?self
     {
         // Galley maps infinite hues to zero degrees. In RGB and alpha channels, positive infinity maps to the
         // channel maximum. Negative infinity and NaN map to zero.
         if (preg_match('/\Acalc\(\s*(infinity|-infinity|nan)\s*\)\z/', $expression, $match)) {
+            if (!$bounded && $match[1] !== 'nan') {
+                return null;
+            }
+
             return new self(new LengthScale($match[1] === 'infinity' ? 255 : 0), false);
         }
         $quotient = '/\Acalc\(\s*([+-]?)('.LengthScale::NUMBER.')(%?)\s*\/\s*[+-]?('.LengthScale::NUMBER.')\s*\)\z/';
         if (preg_match($quotient, $expression, $match)) {
             $denominator = (new LengthScale())->by($match[4], false, false);
             $numerator = (new LengthScale())->by($match[2], $match[1] === '-', false);
-            if ($denominator?->numerator === 0 && $numerator !== null) {
+            if ($denominator?->numerator === 0 && $numerator !== null && ($bounded || $numerator->numerator === 0)) {
                 $positive = $numerator->numerator > 0 && $numerator->sign > 0;
 
                 return new self(new LengthScale($positive ? 255 : 0), $match[3] === '%');
@@ -148,16 +154,16 @@ final readonly class ColorCalculation
         return $channel instanceof self ? $channel->percent : str_ends_with($channel, '%');
     }
 
-    public function component(bool $mixing, bool $alpha = false, bool $partial = true): int|float|null
+    public function component(bool $mixing, bool $normalized = false, bool $partial = true): int|float|null
     {
-        $maximum = $this->percent ? 100 : ($alpha ? 1 : 255);
+        $maximum = $this->percent ? 100 : ($normalized ? 1 : 255);
         if ($this->value->sign < 0 || $this->value->numerator === 0) {
             return 0;
         }
         if ($this->value->compare(new LengthScale($maximum)) >= 0) {
             return 255;
         }
-        if ($alpha && !$partial) {
+        if (!$partial) {
             return null;
         }
         if ($mixing) {

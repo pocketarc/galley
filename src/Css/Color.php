@@ -439,7 +439,7 @@ final class Color
             }
         }
         if ($alpha instanceof ColorCalculation) {
-            $opacity = $alpha->component($mixing, alpha: true, partial: $partial);
+            $opacity = $alpha->component($mixing, normalized: true, partial: $partial);
 
             return $opacity === null ? null : [$channels, $legacy, $opacity];
         }
@@ -550,7 +550,7 @@ final class Color
         $hex = '';
         foreach ($channels as $channel) {
             $byte = match (true) {
-                $channel instanceof ColorCalculation => $channel->component(mixing: false),
+                $channel instanceof ColorCalculation => $channel->component(mixing: false, normalized: $normalized),
                 $channel === 'none' => 0,
                 default => self::component($channel, normalized: $normalized),
             };
@@ -609,8 +609,14 @@ final class Color
         return $values;
     }
 
-    private static function coordinate(string $value, string $model, int $index, bool $legacy): ?float
+    private static function coordinate(string|ColorCalculation $value, string $model, int $index, bool $legacy): ?float
     {
+        if ($value instanceof ColorCalculation) {
+            $scale = $value->value;
+            $number = $scale->sign * $scale->numerator / $scale->denominator;
+
+            return $value->percent ? self::percentage($number, $model, $index) : $number;
+        }
         if (!preg_match('/\A([+-]?(?:\d++(?:\.\d++)?|\.\d++)(?:e[+-]?\d++)?)(deg|grad|rad|turn|%)?\z/', $value, $parts)) {
             return null;
         }
@@ -630,6 +636,11 @@ final class Color
             return !$legacy && $unit === '' ? $number : null;
         }
 
+        return self::percentage($number, $model, $index);
+    }
+
+    private static function percentage(float $number, string $model, int $index): float
+    {
         return match ($model) {
             'lab' => $index === 0 ? $number : $number * 1.25,
             'lch' => $index === 0 ? $number : $number * 1.5,
