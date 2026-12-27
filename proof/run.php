@@ -49,6 +49,12 @@ $suites = [
         'wpt/css/css-lists/counter-reset-reversed-*list-item*.html', Font::TimesRoman, null,
     ],
     'Web Platform Tests for CSS Values and Units' => ['wpt/css/css-values/*-print.html', Font::TimesRoman, null],
+    'CSS Conditional Rules Web Platform Tests' => [
+        'wpt/css/css-conditional/at-supports-[0-9][0-9][0-9].html', Font::TimesRoman, null,
+    ],
+    'Web Platform Tests for selector queries' => [
+        'wpt/css/css-conditional/at-supports-selector-*[0-9s].html', Font::TimesRoman, new Paper(480, 960, 48),
+    ],
     'CSS Color Web Platform Tests' => ['wpt/css/css-color/*-[0-9][0-9][0-9].html', Font::TimesRoman, new Paper(480, 384, 48)],
     'CSS Text Decoration Web Platform Tests' => [
         'wpt/css/css-text-decor/text-underline-offset-decorating-element.html', Font::TimesRoman, null,

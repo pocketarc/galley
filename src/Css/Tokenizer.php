@@ -9,6 +9,7 @@ use PocketArc\Galley\WinAnsi;
 
 final class Tokenizer
 {
+    private const string UNSUPPORTED_STRING = "\x1f!\x1f";
     private const string STRING_ERROR = 'The CSS string contains a character outside Galley\'s supported text range.';
 
     public static function components(string $value, int $limit, bool $paint = false): ?array
@@ -66,9 +67,16 @@ final class Tokenizer
         $offset = $opening + 1;
         $depth = 1;
         do {
-            $offset += strcspn($value, '()', $offset);
+            $offset += strcspn($value, '()\\', $offset);
             if (!isset($value[$offset])) {
                 return null;
+            }
+            if ($value[$offset] === '\\') {
+                if (!isset($value[$offset + 1])) {
+                    return null;
+                }
+                $offset += 2;
+                continue;
             }
             $depth += $value[$offset] === '(' ? 1 : -1;
             ++$offset;
@@ -77,19 +85,34 @@ final class Tokenizer
         return $offset;
     }
 
-    public static function prepare(string $css, ?array &$strings = null): string
+    public static function checkStrings(string $source): void
+    {
+        if (str_contains($source, self::UNSUPPORTED_STRING)) {
+            throw new InvalidArgumentException(self::STRING_ERROR);
+        }
+    }
+
+    public static function prepare(string $css, ?array &$strings = null, bool $deferUnsupported = false): string
     {
         // Rule, selector and declaration delimiters are literal inside CSS strings.
         $pattern = <<<'REGEX'
             ~(?:/\*.*?\*/)+|"(?:[^"\\]++|\\.)*+"|'(?:[^'\\]++|\\.)*+'|["'\x0b\x1f]~s
             REGEX;
-        $clean = preg_replace_callback($pattern, static function (array $match) use ($css, &$strings): string {
+        $clean = preg_replace_callback($pattern, static function (array $match) use ($css, &$strings, $deferUnsupported): string {
             [$comment, $start] = $match[0];
             if ($comment[0] !== '/') {
                 if ($strings === null || strlen($comment) === 1) {
                     throw new InvalidArgumentException('The CSS string is invalid.');
                 }
-                $strings[] = self::stringValue(substr($comment, 1, -1));
+                $value = self::stringValue(substr($comment, 1, -1));
+                if ($value === null) {
+                    // A feature query can guard CSS strings outside a font's character range.
+                    if ($deferUnsupported) {
+                        return self::UNSUPPORTED_STRING;
+                    }
+                    throw new InvalidArgumentException(self::STRING_ERROR);
+                }
+                $strings[] = $value;
 
                 return "\x1f".array_key_last($strings)."\x1f";
             }
@@ -125,7 +148,7 @@ final class Tokenizer
         return trim(str_replace("\f", " ", $clean));
     }
 
-    private static function stringValue(string $raw): string
+    private static function stringValue(string $raw): ?string
     {
         $value = preg_replace_callback('~\\\\(?:([0-9a-f]{1,6})(?:\r\n|[ \t\r\n\f])?|\r\n|[\r\n\f]|(.))|[\r\n\f]~is',
             static function (array $escape): string {
@@ -143,15 +166,11 @@ final class Tokenizer
                     return chr($code);
                 }
                 if ($code < 0xa0 || $code > 0x2122) {
-                    throw new InvalidArgumentException(self::STRING_ERROR);
+                    return "\u{fffd}";
                 }
 
                 return html_entity_decode('&#'.$code.';', ENT_HTML5, 'UTF-8');
             }, $raw);
-        if ($value === null || preg_match(WinAnsi::UNSUPPORTED_TEXT, $value) !== 0) {
-            throw new InvalidArgumentException(self::STRING_ERROR);
-        }
-
-        return $value;
+        return $value !== null && preg_match(WinAnsi::UNSUPPORTED_TEXT, $value) === 0 ? $value : null;
     }
 }
