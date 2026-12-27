@@ -96,7 +96,7 @@ final class PageOutlineTest extends TestCase
         foreach ($matches[1] as $style) {
             $css = 'outline-style:'.$style;
             $source = '<style>@page {outline:6px solid navy; '.$css.'}</style>A';
-            if ($kind === 'valid' && in_array($style, ['none', 'solid', 'double', 'dotted', 'dashed'], true)) {
+            if ($kind === 'valid' && $style !== 'auto') {
                 $flow = Flow::read($source, new Paper());
                 self::assertSame($style === 'none' ? null : ['000080', 6, 0, $style], $flow->pageOutlineFor('', 0));
                 continue;
@@ -348,7 +348,7 @@ final class PageOutlineTest extends TestCase
     #[TestWith(['@page {outline:double solid}'])]
     #[TestWith(['@page {outline:double initial}'])]
     #[TestWith(['@page {outline:double hidden}'])]
-    #[TestWith(['@page {outline:ridge}'])]
+    #[TestWith(['@page {outline:ridge dotted}'])]
     #[TestWith(['@page {outline:none solid}'])]
     #[TestWith(['@page {outline:solid thick thin}'])]
     #[TestWith(['@page {outline:solid red blue}'])]
@@ -372,7 +372,7 @@ final class PageOutlineTest extends TestCase
     #[TestWith(['@page {outline-style:auto}'])]
     #[TestWith(['@page {outline-top-width:4px}'])]
     #[TestWith(['@page {@top-left {outline:hidden}}'])]
-    #[TestWith(['p {outline:ridge}'])]
+    #[TestWith(['p {outline:ridge hidden}'])]
     #[TestWith(['html {outline-offset:5%}'])]
     public function testUnsupportedOutlinesAreRejectedInInactiveMedia(string $css): void
     {

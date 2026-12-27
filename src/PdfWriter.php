@@ -442,7 +442,7 @@ final class PdfWriter
         $widths = [$paper->borderTopPx, $paper->borderRightPx, $paper->borderBottomPx, $paper->borderLeftPx];
         $visible = array_intersect_key($colors, array_filter($widths));
         if (count(array_unique($visible)) > 1
-            || array_intersect(array_intersect_key($styles, $visible), ['double', 'dotted', 'dashed']) !== []) {
+            || array_diff(array_intersect_key($styles, $visible), ['solid']) !== []) {
             $stream = '';
             foreach (BorderSide::shapes($colors, $widths, $paper->marginLeftPx, $paper->marginTopPx,
                 $paper->widthInsideMarginsPx, $paper->heightInsideMarginsPx, $styles) as $shape) {
@@ -476,7 +476,7 @@ final class PdfWriter
         $x = min(-$outline->offsetPx, $outline->widthPx / 2);
         $y = min(-$outline->offsetPx, $outline->heightPx / 2);
         $clip = $outline->clip;
-        if ($outline->style === 'dotted' || $outline->style === 'dashed') {
+        if ($outline->style !== 'solid' && $outline->style !== 'double') {
             $outerLeft = $left + $x - $width;
             $outerTop = $outline->topPx + $y - $width;
             $outerWidth = $outline->widthPx + 2 * ($width - $x);

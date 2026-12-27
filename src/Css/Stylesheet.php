@@ -688,7 +688,7 @@ final class Stylesheet
 
     private static function reservesBorderWidth(?string $style): bool
     {
-        return in_array($style, ['solid', 'double', 'dotted', 'dashed'], true);
+        return in_array($style, Declarations::VISIBLE_LINE_STYLES, true);
     }
 
     private function pageBorderWidths(array $page, ComputedFont $font): array

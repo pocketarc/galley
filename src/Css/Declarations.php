@@ -26,7 +26,8 @@ final class Declarations
     public const array BORDER_COLORS = [
         'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color',
     ];
-    private const array OUTLINE_STYLES = ['solid', 'double', 'dotted', 'dashed', 'none'];
+    public const array VISIBLE_LINE_STYLES = ['solid', 'double', 'dotted', 'dashed', 'groove', 'ridge', 'inset', 'outset'];
+    private const array OUTLINE_STYLES = [...self::VISIBLE_LINE_STYLES, 'none'];
     private const array LINE_STYLES = [...self::OUTLINE_STYLES, 'hidden'];
     public const int MEDIUM_LINE_WIDTH_PX = 3;
     public const array FONT_LONGHANDS = [

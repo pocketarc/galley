@@ -111,20 +111,13 @@ final class LogicalPageTest extends TestCase
         $json = file_get_contents(self::PARSING.'border-values.json');
         self::assertIsString($json);
         $cases = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
-        $accepted = $rejected = $unsupported = 0;
+        $accepted = $rejected = 0;
         foreach ($cases as $file => $examples) {
             foreach ($examples as [$name, $value]) {
                 $css = $name.':'.$value;
-                $invalid = str_ends_with($file, '-invalid.html');
-                if ($invalid || !in_array($value, ['0', '10px', '10px 10px', 'thin', 'medium', 'thick',
-                    'none', 'solid', 'double', 'dotted', 'dashed', 'hidden', 'hidden hidden',
-                    'calc(10px + 0.5em)', 'calc(10px - 0.5em)', 'medium calc(10px + 0.5em)'], true)) {
+                if (str_ends_with($file, '-invalid.html')) {
                     self::assertRejected($css, $box);
-                    if ($invalid) {
-                        ++$rejected;
-                    } else {
-                        ++$unsupported;
-                    }
+                    ++$rejected;
                     continue;
                 }
                 $sides = str_contains($name, 'inline') ? ['left', 'right'] : ['top', 'bottom'];
@@ -140,6 +133,7 @@ final class LogicalPageTest extends TestCase
                         'thin' => 1, 'medium' => 3, 'thick' => 5, '0' => 0, '10px', '10px 10px' => 10,
                         'calc(10px + 0.5em)' => 18, 'calc(10px - 0.5em)' => 2,
                         'medium calc(10px + 0.5em)' => $edge === $sides[0] ? 3 : 18,
+                        'double groove' => $edge === $sides[0] ? 'double' : 'groove',
                         'hidden hidden' => 'hidden', default => $value,
                     };
                 }
@@ -147,7 +141,7 @@ final class LogicalPageTest extends TestCase
                 ++$accepted;
             }
         }
-        self::assertSame([36, 26, 10], [$accepted, $rejected, $unsupported]);
+        self::assertSame([46, 26], [$accepted, $rejected]);
     }
 
     public function testAlternatingPageMarginsShiftTheHeaderBodyAndFooterTogether(): void

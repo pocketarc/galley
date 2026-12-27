@@ -123,11 +123,11 @@ final class BorderStyleTest extends PaginationTestCase
     }
 
     #[TestWith(['p {border-left-style:solid none}'])]
-    #[TestWith(['p {border-style:solid outset}'])]
+    #[TestWith(['p {border-style:solid, outset}'])]
     #[TestWith(['p {border-style:solid none solid none solid}'])]
     #[TestWith(['p {border:solid hidden}'])]
-    #[TestWith(['@page {border-bottom-style:groove}'])]
-    #[TestWith(['@page {outline:groove}'])]
+    #[TestWith(['@page {border-bottom-style:groove ridge}'])]
+    #[TestWith(['@page {outline:groove ridge}'])]
     #[TestWith(['@page {outline:hidden}'])]
     #[TestWith(['span {border-top-style:solid}'])]
     #[TestWith(['head {border-style:solid}'])]

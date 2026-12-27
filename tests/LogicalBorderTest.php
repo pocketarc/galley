@@ -20,7 +20,7 @@ final class LogicalBorderTest extends PaginationTestCase
         self::assertIsString($json);
         $cases = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
         self::assertCount(8, $cases);
-        $accepted = $rejected = $unsupported = 0;
+        $accepted = $rejected = 0;
         foreach (['block' => ['top', 'bottom'], 'inline' => ['left', 'right']] as $axis => [$start, $end]) {
             $expected = [
                 'start-width:10px' => ['border-'.$start.'-width' => 10],
@@ -38,6 +38,11 @@ final class LogicalBorderTest extends PaginationTestCase
                 'start-style:dotted' => ['border-'.$start.'-style' => 'dotted'],
                 'end-style:dashed' => ['border-'.$end.'-style' => 'dashed'],
                 'style:dotted' => ['border-'.$start.'-style' => 'dotted', 'border-'.$end.'-style' => 'dotted'],
+                'start-style:groove' => ['border-'.$start.'-style' => 'groove'],
+                'start-style:inset' => ['border-'.$start.'-style' => 'inset'],
+                'end-style:outset' => ['border-'.$end.'-style' => 'outset'],
+                'end-style:ridge' => ['border-'.$end.'-style' => 'ridge'],
+                'style:double groove' => ['border-'.$start.'-style' => 'double', 'border-'.$end.'-style' => 'groove'],
                 'end-style:double' => ['border-'.$end.'-style' => 'double'],
                 'end-style:hidden' => ['border-'.$end.'-style' => 'hidden'],
                 'style:hidden hidden' => ['border-'.$start.'-style' => 'hidden', 'border-'.$end.'-style' => 'hidden'],
@@ -47,7 +52,8 @@ final class LogicalBorderTest extends PaginationTestCase
                 foreach ($cases[$prefix.$test.'.html'] as [$property, $value]) {
                     $css = $property.':'.$value;
                     $key = substr($css, strlen($prefix));
-                    if (str_ends_with($test, '-valid') && isset($expected[$key])) {
+                    if (str_ends_with($test, '-valid')) {
+                        self::assertArrayHasKey($key, $expected, $css);
                         $actual = [];
                         foreach (Declarations::parse($css) as [$side, $parsed]) {
                             $actual[$side] = match (true) {
@@ -66,15 +72,11 @@ final class LogicalBorderTest extends PaginationTestCase
                     } catch (InvalidArgumentException $error) {
                         self::assertStringContainsString($css, $error->getMessage());
                     }
-                    if (str_ends_with($test, '-invalid')) {
-                        ++$rejected;
-                    } else {
-                        ++$unsupported;
-                    }
+                    ++$rejected;
                 }
             }
         }
-        self::assertSame([36, 26, 10], [$accepted, $rejected, $unsupported]);
+        self::assertSame([46, 26], [$accepted, $rejected]);
     }
 
     #[TestWith(['border-inline-style:solid; border-inline-width:4px 1px', 'border-width:0 1px 0 4px'])]
