@@ -4345,7 +4345,7 @@ The [deprecated system colors](https://www.w3.org/TR/css-color-4/#deprecated-sys
 
 ### Mixing colors
 
-[`color-mix()`](https://www.w3.org/TR/css-color-5/#color-mix) takes one or more colors separated by commas. Use a named color, a system color, a hex value, `currentColor`, `rgb()`, `rgba()`, `color(srgb …)` or another mix. Supply all three channels and keep `color(srgb …)` coordinates between 0 and 1. The optional `in` clause selects the color space for the calculation.
+[`color-mix()`](https://www.w3.org/TR/css-color-5/#color-mix) takes one or more colors separated by commas. Use a named color, a system color, a hex value, `currentColor`, `rgb()`, `rgba()`, `color()` with a predefined space or another mix. Supply all three channels. The optional `in` clause selects the space for the calculation independently of the input colors.
 
 | Mix | Result |
 | --- | --- |
@@ -4356,6 +4356,8 @@ The [deprecated system colors](https://www.w3.org/TR/css-color-4/#deprecated-sys
 | `color-mix(in lch, black, white)` | `#777777` |
 | `color-mix(in srgb, black, white)` | `#808080` |
 | `color-mix(in srgb-linear, black, white)` | `#bcbcbc` |
+
+Galley also accepts `in display-p3`, `in display-p3-linear`, `in a98-rgb`, `in prophoto-rgb`, `in rec2020`, `in xyz`, `in xyz-d50` and `in xyz-d65`. For example, `color-mix(in xyz, color(display-p3 1 0 0), white)` takes the red from [Display P3](#display-p3-coordinates), mixes it with white in [XYZ](#xyz-coordinates) and prints `#ffb8ba`. Galley keeps values outside sRGB until it converts the final mix for the PDF.
 
 Omitting the space selects Oklab. In `lch` or `oklch`, choose a [hue interpolation method](https://www.w3.org/TR/css-color-4/#hue-interpolation) after the space name. The default is `shorter hue`. The alternatives are `longer hue`, `increasing hue` and `decreasing hue`. For example, `color-mix(in oklch shorter hue, red, blue)` gives `#b700be`. The longer path gives `#008a0e`.
 

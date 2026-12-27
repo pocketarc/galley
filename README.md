@@ -469,6 +469,8 @@ Use `background: color-mix(in srgb, currentColor 25%, white)` to create a pale b
 
 Mixing the same colors in different spaces produces different results. With equal shares of black and white, `color-mix(black, white)` uses Oklab and produces `#636363`. With `in srgb`, it produces `#808080`. With `in srgb-linear`, it produces `#bcbcbc`. You can also mix colors in Lab, LCH, and OKLCH.
 
+In `color-mix(in xyz, color(display-p3 1 0 0), white)`, `display-p3` identifies the red input's color space, and `xyz` selects the space for the mix. In the PDF, the result uses sRGB.
+
 Use `color: contrast-color(navy)` for white text on a navy background. CSS leaves the contrast algorithm up to the renderer. Galley returns black or white for the supplied opaque color. Set the background separately. The argument must be opaque.
 
 Galley keeps text and background colors in the PDF for both `print-color-adjust: exact` and `print-color-adjust: economy`. The `economy` hint allows a rendering engine to save ink. Galley does not remove colors or pass CSS print hints to the printer.

@@ -77,6 +77,83 @@ final class ColorMixTest extends TestCase
         self::assertSame($long, Color::parse($start.' decreasing hue, blue, red)'));
     }
 
+    #[TestWith(['srgb', '804000', '808080'])]
+    #[TestWith(['srgb-linear', 'bc5c00', 'bcbcbc'])]
+    #[TestWith(['display-p3', '9a550f', '808080'])]
+    #[TestWith(['display-p3-linear', 'bc5c00', 'bcbcbc'])]
+    #[TestWith(['a98-rgb', 'a73d00', '818181'])]
+    #[TestWith(['prophoto-rgb', 'ab5f02', '929292'])]
+    #[TestWith(['rec2020', 'a45c08', '787878'])]
+    #[TestWith(['xyz', 'bc5c00', 'bcbcbc'])]
+    #[TestWith(['xyz-d65', 'bc5c00', 'bcbcbc'])]
+    #[TestWith(['xyz-d50', 'bc5c00', 'bcbcbc'])]
+    public function testPredefinedMixingSpaces(string $space, string $pair, string $gray): void
+    {
+        self::assertSame($pair, Color::parse('color-mix(in '.$space.', red, green)'));
+        self::assertSame($gray, Color::parse('color-mix(in '.$space.', black, white)'));
+    }
+
+    public function testMixesAcceptPredefinedCoordinates(): void
+    {
+        foreach (Color::PREDEFINED as $space) {
+            $color = 'color('.$space.' .25 .5 .75)';
+            $expected = Color::parse($color);
+            self::assertNotNull($expected);
+            self::assertSame($expected, Color::parse('color-mix(in srgb, '.$color.')'), $space);
+            $start = 'color-mix(in '.$space.', color('.$space;
+            self::assertSame($expected, Color::parse($start.' 0 25% 50%), color('.$space.' .5 .75 1))'), $space);
+        }
+    }
+
+    public function testTheUpstreamRedAndGreenMixes(): void
+    {
+        $path = __DIR__.'/../proof/wpt/css/css-color/color-mix/color-mix-non-srgb-001';
+        $test = file_get_contents($path.'.html');
+        $reference = file_get_contents($path.'-ref.html');
+        self::assertIsString($test);
+        self::assertIsString($reference);
+        $rows = '/\["([^"]+)", "([^"]+)", "([^"]+)", "(rgb\([^)]+\))"\]/';
+        self::assertSame(9, preg_match_all($rows, $test, $cases, PREG_SET_ORDER));
+        self::assertSame(9, preg_match_all($rows, $reference, $control, PREG_SET_ORDER));
+        self::assertSame($control, $cases);
+        foreach ($cases as [, $from, $to, $space, $rgb]) {
+            $value = 'color-mix(in '.$space.', '.$from.', '.$to.')';
+            if ($value === 'color-mix(in lch, red, green)') {
+                // The WPT reference is hardcoded and matches clipping of the negative blue channel. Galley
+                // reduces chroma before printing the result in sRGB.
+                self::assertSame('917400', Color::parse($rgb));
+                self::assertSame('8f7500', Color::parse($value));
+            } else {
+                self::assertSame(Color::parse($rgb), Color::parse($value), $value);
+            }
+        }
+    }
+
+    public function testLinearMixesAgreeAcrossWhitePoints(): void
+    {
+        $items = 'color(xyz-d50 .2 .4 .5), color(display-p3 0 1 0) 30%, #def';
+        $linear = Color::parse('color-mix(in srgb-linear, '.$items.')');
+        self::assertNotNull($linear);
+        foreach (['xyz', 'xyz-d50', 'xyz-d65', 'display-p3-linear'] as $space) {
+            self::assertSame($linear, Color::parse('color-mix(in '.$space.', '.$items.')'));
+        }
+    }
+
+    public function testWideGamutInputsStayUnclippedUntilTheFinalMix(): void
+    {
+        self::assertSame('ffb8ba', Color::parse('color-mix(in xyz, color(display-p3 1 0 0), white)'));
+        self::assertSame('bf0000', Color::parse('color-mix(in srgb, color(srgb 1.5 0 0), black)'));
+        self::assertSame('00ffbc', Color::parse('color-mix(in xyz-d50, color(srgb-linear -1 1 0), white)'));
+        self::assertSame('999999', Color::parse('color-mix(in srgb, color(srgb-linear .5 .5 .5), #777)'));
+    }
+
+    #[TestWith(['display-p3'])]
+    #[TestWith(['display-p3-linear'])]
+    #[TestWith(['a98-rgb'])]
+    #[TestWith(['prophoto-rgb'])]
+    #[TestWith(['rec2020'])]
+    #[TestWith(['xyz-d50'])]
+    #[TestWith(['xyz-d65'])]
     #[TestWith(['srgb-linear'])]
     #[TestWith(['lch'])]
     #[TestWith(['oklch'])]
@@ -129,7 +206,12 @@ final class ColorMixTest extends TestCase
     #[TestWith(['in srgb, red 100%, bogus 0%'])]
     #[TestWith(['in srgb, red, rgb(1, 0%, 0)'])]
     #[TestWith(['in srgb, red, rgb(0 none 0)'])]
-    #[TestWith(['in srgb, red, color(srgb 0 0 2)'])]
+    #[TestWith(['in srgb, red, color(srgb 0 0 1e999)'])]
+    #[TestWith(['in xyz, red, color(display-p3 1 0)'])]
+    #[TestWith(['in xyz shorter hue, red, blue'])]
+    #[TestWith(['in display-p3, red, color(unknown 0 0 1)'])]
+    #[TestWith(['in display-p3, color(display-p3 1 0 none), green'])]
+    #[TestWith(['in a98-rgb, color(xyz 0 1 0 / .5), blue'])]
     #[TestWith(['in srgb, red, white)junk('])]
     #[TestWith(['in srgb, color-mix(in srgb, red, bad), blue'])]
     #[TestWith(['in srgb, blue, light-dark(green, bad)'])]
