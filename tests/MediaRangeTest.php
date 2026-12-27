@@ -7,6 +7,7 @@ namespace PocketArc\Galley\Tests;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Css\LengthScale;
 use PocketArc\Galley\Css\MediaMatch;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Paper;
@@ -15,6 +16,117 @@ use PocketArc\Galley\Pdf;
 final class MediaRangeTest extends TestCase
 {
     private const string WPT = __DIR__.'/../proof/wpt/css/mediaqueries/';
+
+    public function testReusedMetricPaperMatchesItsPhysicalDimensions(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-page/page-size-011-print.html');
+        self::assertIsString($html);
+        $papers = Pdf::html($html)->papers;
+        self::assertCount(14, $papers);
+        $sizes = [[148, 210], [210, 297], [297, 420], [176, 250], [250, 353], [182, 257], [257, 364]];
+        foreach ($papers as $index => $paper) {
+            [$short, $long] = $sizes[intdiv($index, 2)];
+            [$w, $h] = $index % 2 === 0 ? [$short, $long] : [$long, $short];
+            $this->assertMatchesPaper("(width:{$w}mm) and (height:{$h}mm) and (aspect-ratio:$w/$h)", $paper, true);
+            $this->assertMatchesPaper("(device-width:{$w}mm) and (device-height:{$h}mm) and (device-aspect-ratio:$w/$h)", $paper, true);
+            $this->assertMatchesPaper("(width:{$paper->widthPx}px) or (height:{$paper->heightPx}px)", $paper, false);
+            self::assertEquals($paper, Pdf::html('X', $paper)->paper);
+        }
+    }
+
+    public function testA4MediaQueriesMatchTheOrderReference(): void
+    {
+        $base = __DIR__.'/../proof/fixtures/a4/a4-order-';
+        $html = file_get_contents($base.'print.html');
+        $reference = file_get_contents($base.'ref.html');
+        self::assertIsString($html);
+        self::assertIsString($reference);
+        $paper = Pdf::html('<style>@page{size:A4;margin:0}</style>')->paper;
+        $pdf = Pdf::html($html, $paper);
+        self::assertSame([559, 794, 38], [$pdf->paper->widthPx, $pdf->paper->heightPx, $pdf->paper->marginPx]);
+        self::assertSame(Pdf::html($reference, $paper)->output(), $pdf->output());
+        self::assertStringContainsString('<'.bin2hex('Order 17').'> Tj', $pdf->output());
+        self::assertStringContainsString('347.55 556.50 Tm <'.bin2hex('Apples').'> Tj', $pdf->output());
+    }
+
+    #[TestWith(['(width:210mm) and (height:29.7cm)', true])]
+    #[TestWith(['(793.7px < width < 793.71px)', true])]
+    #[TestWith(['(device-height < 1123px)', true])]
+    #[TestWith(['(width:794px) or (height:1123px)', false])]
+    #[TestWith(['(device-aspect-ratio:calc(70/99))', true])]
+    #[TestWith(['(aspect-ratio:794/1123)', false])]
+    #[TestWith(['(aspect-ratio > 794/1123)', true])]
+    public function testTheSameLayoutGridCanGiveDifferentMediaQueryResults(string $query, bool $metric): void
+    {
+        $paper = Pdf::html('<style>@page{size:calc(3 * 70mm) 297mm;margin:0}</style>')->paper;
+        $this->assertMatchesPaper($query, $paper, $metric);
+        $this->assertMatchesPaper($query, new Paper(794, 1123, 0), !$metric);
+    }
+
+    public function testOrientationUsesTheLongerPhysicalEdge(): void
+    {
+        $paper = Pdf::html('<style>@page{size:calc(100.25px) calc(99.75px);margin:0}</style>')->paper;
+        self::assertSame([100, 100], [$paper->widthPx, $paper->heightPx]);
+        $this->assertMatchesPaper('(orientation:landscape) and (aspect-ratio:401/399)', $paper, true);
+        $this->assertMatchesPaper('(orientation:portrait)', $paper, false);
+        $portrait = Pdf::html('<style>@page{size:portrait}</style>X', $paper)->paper;
+        $this->assertMatchesPaper('(orientation:portrait) and (aspect-ratio:399/401)', $portrait, true);
+        self::assertSame([74.8125, 75.1875], [$portrait->widthPt, $portrait->heightPt]);
+        self::assertEquals($paper, Pdf::html('<style>@page{size:landscape}</style>X', $portrait)->paper);
+    }
+
+    public function testMediaQueriesUseTheOriginalPaperBeforePageRulesAndRotation(): void
+    {
+        $paper = Pdf::html('<style>@page{size:A4;margin:0;page-orientation:rotate-right}</style>X')->paper;
+        $html = '<style>@page{size:landscape}@media (width:210mm) and (orientation:portrait)'
+            .'{@page{size:letter !important;margin:10mm}}</style>X';
+        $landscape = Pdf::html($html, $paper)->paper;
+        self::assertSame([1123, 794, 38], [$landscape->widthPx, $landscape->heightPx, $landscape->marginPx]);
+        $this->assertMatchesPaper('(width:297mm) and (height:210mm) and (orientation:landscape)', $landscape, true);
+    }
+
+    public function testPageLimitsReplaceOnlyTheAffectedPhysicalDimension(): void
+    {
+        $paper = Pdf::html('<style>@page{size:A4;margin:0;max-width:300px}</style>X')->paper;
+        $this->assertMatchesPaper('(width:300px) and (height:297mm)', $paper, true);
+        $this->assertMatchesPaper('(width:210mm) or (height:1123px)', $paper, false);
+    }
+
+    public function testPointDimensionsSetTheMediaQuerySize(): void
+    {
+        $paper = new Paper(399, 267, 0, widthPt: 299, heightPt: 200);
+        $this->assertMatchesPaper('(width:299pt) and (height:200pt) and (aspect-ratio:299/200)', $paper, true);
+        $this->assertMatchesPaper('(width:399px) or (height:267px)', $paper, false);
+        self::assertEquals($paper, Pdf::html('X', $paper)->paper);
+    }
+
+    #[TestWith([100, 0, 1])]
+    #[TestWith([100, 1, -1])]
+    #[TestWith([100, 1, 0])]
+    #[TestWith([-100, 1, 1])]
+    #[TestWith([201, 2, 1])]
+    #[TestWith([9949, 100, 1])]
+    public function testInvalidExactDimensionsAreRejected(int $numerator, int $denominator, int $sign): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        new Paper(100, 100, 0, exactWidthPx: new LengthScale($numerator, $denominator, $sign));
+    }
+
+    public function testConflictingPhysicalDimensionsAreRejected(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        new Paper(100, 100, 0, heightPt: 75, exactHeightPx: new LengthScale(100));
+    }
+
+    public function testAspectRatiosKeepLargeFractionalProductsExact(): void
+    {
+        $html = '<style>@page{size:calc(100.0000000000000001px) calc(100.0000000000000002px);margin:0}</style>X';
+        $paper = Pdf::html($html)->paper;
+        self::assertSame([75.0, 75.0], [$paper->widthPt, $paper->heightPt]);
+        $this->assertMatchesPaper('(aspect-ratio:1000000000000000001/1000000000000000002)', $paper, true);
+        $this->assertMatchesPaper('(aspect-ratio:1) or (width:100px)', $paper, false);
+        $this->assertMatchesPaper('(width:100.0000000000000001px) and (aspect-ratio < 1)', $paper, true);
+    }
 
     public function testUpstreamWidthAndHeightComparisons(): void
     {

@@ -813,18 +813,19 @@ final class Stylesheet
         $defaults = $this->defaults;
         $width = $defaults->widthPx;
         $height = $defaults->heightPx;
-        $widthPt = $defaults->widthPt;
-        $heightPt = $defaults->heightPt;
+        $exactWidth = $defaults->exactWidthPx;
+        $exactHeight = $defaults->exactHeightPx;
         $size = $page['size'] ?? 'auto';
         if (is_array($size)) {
-            [$width, $widthPt] = $this->sheetDimension($font, $size[0]);
-            [$height, $heightPt] = $this->sheetDimension($font, $size[1]);
+            [$width, $exactWidth] = $this->sheetDimension($font, $size[0]);
+            [$height, $exactHeight] = $this->sheetDimension($font, $size[1]);
             if ($width <= 0 || $height <= 0) {
                 throw new InvalidArgumentException('Each length in the page size descriptor must resolve to a positive pixel value.');
             }
-        } elseif (($size === 'portrait' && $width > $height) || ($size === 'landscape' && $height > $width)) {
+        } elseif (($size === 'portrait' && $exactWidth->compare($exactHeight) > 0)
+            || ($size === 'landscape' && $exactWidth->compare($exactHeight) < 0)) {
             [$width, $height] = [$height, $width];
-            [$widthPt, $heightPt] = [$heightPt, $widthPt];
+            [$exactWidth, $exactHeight] = [$exactHeight, $exactWidth];
         }
         $top = $this->pageMargin($font, $page, 'margin-top', $height, $defaults->marginTopPx);
         $right = $this->pageMargin($font, $page, 'margin-right', $width, $defaults->marginRightPx);
@@ -847,8 +848,8 @@ final class Stylesheet
             paddingBottomPx: $paddingBottom, paddingLeftPx: $paddingLeft,
             borderTopPx: $borderTop, borderRightPx: $borderRight, borderBottomPx: $borderBottom, borderLeftPx: $borderLeft,
             orientation: $orientation,
-            widthPt: $width === $initialWidth ? $widthPt : null,
-            heightPt: $height === $initialHeight ? $heightPt : null);
+            exactWidthPx: $width === $initialWidth ? $exactWidth : null,
+            exactHeightPx: $height === $initialHeight ? $exactHeight : null);
     }
 
     private function sheetDimension(ComputedFont $font, Length|LengthCalculation $length): array
@@ -857,7 +858,7 @@ final class Stylesheet
             $length = Length::pageLength($this->pageFraction($font, $length));
         }
 
-        return [$font->pixels($length, $this->rootFont), $length->pagePoints];
+        return [$font->pixels($length, $this->rootFont), $length->pagePixels];
     }
 
     private function pageFraction(ComputedFont $font, LengthCalculation $length): LengthScale

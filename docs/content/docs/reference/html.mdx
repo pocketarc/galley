@@ -2796,7 +2796,7 @@ A query can contain a media type, a condition or both. The types `print` and `al
 
 A [media type](https://www.w3.org/TR/mediaqueries-5/#media-types) must be a [CSS identifier](#css-rules). Galley accepts the deprecated types `tty`, `tv`, `projection`, `handheld`, `braille`, `embossed`, `aural` and `speech`. Like unknown media types, they never match on their own. For example, `handheld, print` matches because of `print`, and `not speech` matches because the PDF is a print document.
 
-Media types, logical operators, feature names and keyword values accept [CSS escapes](#css-rules). For example, `\70 rint \61 nd (\77 idth: 5in)` matches `print and (width: 5in)`. A space after a hexadecimal escape ends the escape. In `print an\64  (width)`, the second space separates `and` from `(`. Write numbers and units without escapes. In `screen\,print`, the comma belongs to a single unknown media type.
+Media types, logical operators, feature names and keyword values accept [CSS escapes](#css-rules). For example, `\70 rint \61 nd (\77 idth: 5in)` matches `print and (width: 5in)`. A space after a hexadecimal escape ends the escape. In `print an\64  (width)`, the second space separates `and` from `(`. Write the number without escapes. The unit can contain escapes, so `210\6d m` means `210mm`. In `screen\,print`, the comma belongs to a single unknown media type.
 
 The [query grammar](https://www.w3.org/TR/mediaqueries-5/#mq-syntax) reserves `only`, `not`, `and`, `or` and `layer`. Galley rejects these as media type names. A bare `unknown` is a valid type that never matches. In parentheses, `(unknown)` tests an unsupported media feature and raises `InvalidArgumentException`.
 
@@ -2856,6 +2856,8 @@ Each limit can contain up to 32 numeric terms and 32 levels of nested functions 
 ```
 
 Galley tests the full [Paper](/reference/php/#paper) passed to `Pdf::html()`, including margins, before applying any `@page` rules. Changing the page size or margins never triggers a second evaluation.
+
+When you reuse the `Paper` from an A4 document, `(width: 210mm) and (height: 297mm) and (aspect-ratio: 70/99)` matches. The width is just over 793.7 pixels, so `(width: 794px)` fails even though the layout uses 794 columns. Galley compares the [exact dimensions](/reference/php/#paper) before rounding for layout or PDF output. A sheet 100.25 pixels wide and 99.75 pixels high matches `(orientation: landscape)` even though both layout dimensions are 100 pixels.
 
 Older stylesheets can use the [device size features](https://www.w3.org/TR/mediaqueries-4/#device-width) `device-width`, `device-height` and `device-aspect-ratio`. On paper these measure the same sheet as `width`, `height` and `aspect-ratio`. Use the shorter names in new stylesheets. For example, `(min-device-width: 5in)`, `(min-width: 5in)` and `(width >= 5in)` all match sheets at least five inches wide.
 

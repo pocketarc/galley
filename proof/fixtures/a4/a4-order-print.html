@@ -1,0 +1,17 @@
+<!doctype html>
+<link rel="match" href="a4-order-ref.html">
+<style>
+  @page { size: A5; margin: 8px }
+  p { color: maroon }
+  @media print and (width: 210mm) and (height: 297mm) and (aspect-ratio: 70/99) {
+    @page { size: A3; margin: 10mm; @top-left { content: "Order 17" } }
+    p { color: navy; border-bottom: 2px solid }
+  }
+  @media (width: 794px), (height: 1123px), (width: 148mm) {
+    p { display: none }
+  }
+</style>
+<style media="(793.7px < device-width < 793.71px) and (orientation: portrait)">
+  p { text-align: right }
+</style>
+<p>Apples</p>

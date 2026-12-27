@@ -39,6 +39,9 @@ try {
 
 $suites = [
     'Local fixtures' => ['fixtures/*-print.html', Font::Courier, null],
+    'A4 media queries' => [
+        'fixtures/a4/*-print.html', Font::Courier, Pdf::html('<style>@page{size:A4;margin:0}</style>')->paper,
+    ],
     'Helvetica fixtures' => ['fixtures/helvetica/*-print.html', Font::Helvetica, null],
     'Web Platform Tests' => ['wpt/css/css-page/*-print.html', Font::TimesRoman, null],
     'CSS Generated Content Web Platform Tests' => ['wpt/css/css-content/quotes-003.html', Font::TimesRoman, null],

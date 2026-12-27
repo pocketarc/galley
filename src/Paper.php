@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley;
 
 use InvalidArgumentException;
+use PocketArc\Galley\Css\LengthScale;
 
 final readonly class Paper
 {
@@ -12,6 +13,10 @@ final readonly class Paper
     public const int MIN_DIMENSION_PX = 4;
     public const int MAX_DIMENSION_PX = 19200;
 
+    private const string INVALID_DIMENSION = 'An exact sheet dimension must be between 4 and 19,200 pixels and must round to its layout size.';
+
+    public LengthScale $exactWidthPx;
+    public LengthScale $exactHeightPx;
     public float $widthPt;
     public float $heightPt;
     public int $displayWidthPx;
@@ -47,13 +52,15 @@ final readonly class Paper
         public PageOrientation $orientation = PageOrientation::Upright,
         ?float $widthPt = null,
         ?float $heightPt = null,
+        ?LengthScale $exactWidthPx = null,
+        ?LengthScale $exactHeightPx = null,
     ) {
         if (min($widthPx, $heightPx) < self::MIN_DIMENSION_PX || max($widthPx, $heightPx) > self::MAX_DIMENSION_PX) {
             throw new InvalidArgumentException('The sheet width and height, including margins, must each be between 4 and 19,200 pixels.');
         }
 
-        $this->widthPt = self::points($widthPx, $widthPt);
-        $this->heightPt = self::points($heightPx, $heightPt);
+        [$this->exactWidthPx, $this->widthPt] = self::dimension($widthPx, $widthPt, $exactWidthPx);
+        [$this->exactHeightPx, $this->heightPt] = self::dimension($heightPx, $heightPt, $exactHeightPx);
         $this->displayWidthPx = $orientation === PageOrientation::Upright ? $widthPx : $heightPx;
         $this->displayHeightPx = $orientation === PageOrientation::Upright ? $heightPx : $widthPx;
         $this->marginTopPx = $marginTopPx ?? $marginPx;
@@ -87,19 +94,35 @@ final readonly class Paper
         $this->printableHeightPx = $height - $borderTopPx - $borderBottomPx;
     }
 
-    private static function points(int $pixels, ?float $points): float
+    private static function dimension(int $pixels, ?float $points, ?LengthScale $exact): array
     {
-        if ($points === null) {
-            return $pixels * self::POINTS_PER_PX;
-        }
         $upper = ($pixels + 0.5) * self::POINTS_PER_PX;
-        if (!is_finite($points) || $points < self::MIN_DIMENSION_PX * self::POINTS_PER_PX
+        if ($exact !== null) {
+            if ($points !== null) {
+                throw new InvalidArgumentException('Each sheet dimension must use points or an exact pixel fraction, never both.');
+            }
+            if ($exact->sign !== 1 || $exact->numerator <= 0 || $exact->denominator <= 0
+                || $exact->compare(new LengthScale(self::MIN_DIMENSION_PX)) < 0
+                || $exact->compare(new LengthScale(self::MAX_DIMENSION_PX)) > 0
+                || $exact->compare(new LengthScale(2 * $pixels - 1, 2)) < 0
+                || $exact->compare(new LengthScale(2 * $pixels + 1, 2)) >= 0) {
+                throw new InvalidArgumentException(self::INVALID_DIMENSION);
+            }
+            // Exact width queries depend on the original fractions. Converting A4 to PDF points and back changes the result.
+            $points = $exact->numerator / $exact->denominator * self::POINTS_PER_PX;
+        } elseif ($points === null) {
+            return [new LengthScale($pixels), $pixels * self::POINTS_PER_PX];
+        } elseif (!is_finite($points) || $points < self::MIN_DIMENSION_PX * self::POINTS_PER_PX
             || $points > self::MAX_DIMENSION_PX * self::POINTS_PER_PX
             || $points < ($pixels - 0.5) * self::POINTS_PER_PX || $points >= $upper) {
             throw new InvalidArgumentException('The sheet size in points must round to the supplied CSS pixel size and stay between 3 and 14,400 points.');
         }
 
-        return round(min($points, $upper - 0.000001), 6);
+        $points = round(min($points, $upper - 0.000001), 6);
+        $exact ??= (new LengthScale(4, 3))->by(sprintf('%.6F', $points), negative: false, divide: false)
+            ?? throw new InvalidArgumentException(self::INVALID_DIMENSION);
+
+        return [$exact, $points];
     }
 
     public function hasBorder(): bool

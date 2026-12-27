@@ -95,7 +95,7 @@ final readonly class MediaFeature
             return $value !== null && str_ends_with($value, '0');
         }
         [$actual, $allowed] = match ($name) {
-            'orientation' => [$paper->heightPx >= $paper->widthPx ? 'portrait' : 'landscape', ['portrait', 'landscape']],
+            'orientation' => [$paper->exactHeightPx->compare($paper->exactWidthPx) >= 0 ? 'portrait' : 'landscape', ['portrait', 'landscape']],
             'overflow-block' => ['paged', ['none', 'scroll', 'paged']],
             'overflow-inline' => ['none', ['none', 'scroll']],
             'update' => ['none', ['none', 'slow', 'fast']],
@@ -157,9 +157,9 @@ final readonly class MediaFeature
             throw new InvalidArgumentException("Unsupported CSS media query: {$term}.");
         }
         // Compare sheet size with a fractional-pixel limit without placing content at that position.
-        $actual = $name === 'width' ? $paper->widthPx : $paper->heightPx;
+        $actual = $name === 'width' ? $paper->exactWidthPx : $paper->exactHeightPx;
 
-        return (new LengthScale($actual))->compare($limit);
+        return $actual->compare($limit);
     }
 
     private static function matches(int $comparison, string $operator): bool

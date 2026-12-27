@@ -37,7 +37,7 @@ final class Length
         private readonly int $sign = 1,
         private readonly ?LengthScale $scale = null,
         private readonly bool $snapAsLine = false,
-        public readonly ?float $pagePoints = null,
+        public readonly ?LengthScale $pagePixels = null,
     ) {}
 
     public static function parse(
@@ -92,9 +92,8 @@ final class Length
     {
         // Keep the physical sheet size until PDF output because rounding A4 to whole pixels changes its printed dimensions.
         $pixels = $exact->stepped('nearest', new LengthScale()) ?? throw new InvalidArgumentException(self::PIXEL_ERROR);
-        $points = $exact->sign * $exact->numerator / $exact->denominator * Paper::POINTS_PER_PX;
 
-        return new self($pixels->numerator, '', 'px', $exact->sign, pagePoints: $points);
+        return new self($pixels->numerator, '', 'px', $exact->sign, pagePixels: $exact);
     }
 
     public static function product(LengthScale $scale, string $unit, bool $viewport): ?self
