@@ -9,6 +9,8 @@ use PocketArc\Galley\Layout\InlinePaint;
 
 final readonly class TextDecoration
 {
+    private const array ERROR_COLORS = ['spelling-error' => 'ff0000', 'grammar-error' => '008000'];
+
     private const array INITIAL = [
         'text-decoration-line' => [],
         'text-decoration-color' => Color::CURRENT,
@@ -45,16 +47,18 @@ final readonly class TextDecoration
         $lines = [];
         $previous = null;
         foreach ($parts as $part) {
-            if (in_array($part, ['none', 'underline', 'overline', 'line-through', 'blink'], true)) {
+            if (in_array($part, ['underline', 'overline', 'line-through', 'blink'], true)) {
                 // The shorthand accepts line keywords as a single group in any position.
                 $property = 'text-decoration-line';
-                if ($lines !== [] && ($previous !== $property || $part === 'none' || isset($lines['none']) || isset($lines[$part]))) {
+                if (isset($properties[$property]) && ($lines === [] || $previous !== $property || isset($lines[$part]))) {
                     return [];
                 }
                 $lines[$part] = true;
-                $properties[$property] = $part === 'none' ? [] : array_keys($lines);
+                $properties[$property] = array_keys($lines);
             } else {
                 [$property, $parsed] = match ($part) {
+                    'none' => ['text-decoration-line', []],
+                    'spelling-error', 'grammar-error' => ['text-decoration-line', [$part]],
                     'solid', 'double', 'dashed', 'dotted', 'wavy' => ['text-decoration-style', $part],
                     'auto', 'from-font' => ['text-decoration-thickness', $part],
                     default => self::colorOrThickness($part, $viewport),
@@ -135,6 +139,13 @@ final readonly class TextDecoration
         }
         foreach ($lines as $line) {
             if ($line === 'blink') {
+                continue;
+            }
+            // Under CSS Text Decoration Level 4, other decoration settings are ignored for error marks and
+            // remain inheritable by descendants.
+            if (isset(self::ERROR_COLORS[$line])) {
+                $active[] = new InlinePaint('underline', self::ERROR_COLORS[$line], $size, $box->rise ?? 0,
+                    style: 'wavy', subtree: $box?->subtree);
                 continue;
             }
             $width = $thickness instanceof ComputedLength ? max(1, $thickness->pixels($size)) : null;

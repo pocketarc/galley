@@ -137,6 +137,8 @@ Use `text-decoration: underline dashed 2px` for a dashed underline. Each dash is
 
 Use `text-decoration: underline wavy 2px` to draw a wavy underline. The stroke is 2 pixels thick and the peaks are 12 pixels apart.
 
+Use `text-decoration: spelling-error` for a red wavy underline or `text-decoration: grammar-error` for a green one. Galley renders these marks only on text you select with CSS. It does not check spelling or grammar.
+
 To remove the default underline from inserted text, use `ins { text-decoration: none }`. You can remove a decoration only on the element where it starts.
 
 Use `ins { text-decoration-color: transparent }` to hide the underline on inserted text. Any underline from a parent element remains visible.
@@ -874,7 +876,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 509 visual comparisons include 287 unchanged test-reference pairs from Web Platform Tests (WPT).
+Of the 510 visual comparisons, 287 are unchanged test-reference pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
@@ -923,7 +925,7 @@ The [CSS Text test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf
 
 PHPUnit checks 45 [CSS Text parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing) for `text-align`, `text-align-all`, `text-align-last` and `text-justify`. Proof compares the positions of the letters in `A B C` and `ABC` with those of three page labels. In `A B C`, the extra space is between words. In `ABC`, it is between characters. The labels are at the left edge, center and right edge of the top margin.
 
-PHPUnit checks the same 101 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor/parsing) for `text-decoration` and `text-decoration-line` on ordinary text and in page margin boxes. In each context, Galley's parser accepts 81 of the 84 valid examples and rejects all 17 invalid examples.
+PHPUnit checks the same 101 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor/parsing) for `text-decoration` and `text-decoration-line` on ordinary text and in page margin boxes. In each context, 83 of the 84 valid examples are accepted and all 17 invalid examples are rejected. The remaining valid example uses a partially transparent color.
 
 Proof compares a two-page sample with a reference that uses block borders at the same positions as the underline and overline.
 
