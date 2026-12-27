@@ -48,6 +48,8 @@ final class Declarations
     private const array OVERFLOW_AXES = ['overflow-x', 'overflow-y', 'overflow-inline', 'overflow-block'];
     private const array VISUAL_BOXES = ['border-box', 'padding-box', 'content-box'];
 
+    private const string DECLARATION = '/(*UTF)\A('.Tokenizer::ESCAPABLE_IDENTIFIER.')\s*:\s*(.*+)\z/s';
+    private const string PRIORITY = '/(*UTF)!\s*('.Tokenizer::ESCAPABLE_IDENTIFIER.')\s*(?:;|\z)/A';
     private const string PAINT_KEYWORD = '~(*UTF)(?:\A|(?<=[\s(),/%*+]))'.Tokenizer::ESCAPABLE_IDENTIFIER
         .'(?=[\s(),/#%*+]|\z)~';
 
@@ -69,7 +71,8 @@ final class Declarations
             $declaration = trim(substr($css, $offset, $end - $offset));
             $important = ($css[$end] ?? '') === '!';
             if ($important) {
-                if ($declaration === '' || !preg_match('/!\s*important\s*(?:;|\z)/Ai', $css, $priority, 0, $end)) {
+                if ($declaration === '' || !preg_match(self::PRIORITY, $css, $priority, 0, $end)
+                    || strtolower(Tokenizer::identifierValue($priority[1], $strings)) !== 'important') {
                     throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}.");
                 }
                 $offset = $end + strlen($priority[0]);
@@ -79,22 +82,19 @@ final class Declarations
             if ($declaration === '') {
                 continue;
             }
-            // A CSS escape can represent either leading dash in a custom property name. Decode the name before
-            // checking its prefix.
-            $custom = str_starts_with($declaration, '--') || str_starts_with($declaration, "-\x1e")
-                || str_starts_with($declaration, "\x1e");
-            $pattern = $custom
-                ? '/(*UTF)\A('.Tokenizer::ESCAPABLE_IDENTIFIER.')\s*:\s*(.*+)\z/isr'
-                : '/\A([a-z-]+)\s*:\s*(.++)\z/is';
-            if (!preg_match($pattern, $declaration, $parts)) {
+            if (!preg_match(self::DECLARATION, $declaration, $parts)) {
                 throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}.");
             }
 
-            $name = $custom ? Tokenizer::identifierValue($parts[1], $strings) : strtolower($parts[1]);
-            if ($custom && !str_starts_with($name, '--')) {
-                throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}.");
-            }
+            $name = Tokenizer::identifierValue($parts[1], $strings);
+            $custom = str_starts_with($name, '--');
             $value = trim($parts[2]);
+            if (!$custom) {
+                $name = strtolower($name);
+                if ($value === '' || !preg_match('/\A[a-z-]+\z/', $name)) {
+                    throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}.");
+                }
+            }
             if (str_contains($value, "\x1e")
                 && ($custom || preg_match('/\A(?:color|background|border|outline|text-decoration)(?:-|\z)/', $name))) {
                 $value = preg_replace_callback(self::PAINT_KEYWORD,
