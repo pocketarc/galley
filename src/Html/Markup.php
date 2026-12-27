@@ -53,7 +53,7 @@ final class Markup
     {
         return in_array($tag, [
             'span', 'strong', 'b', 'em', 'i', 'cite', 'dfn', 'var', 'code', 'kbd', 'samp', 'abbr', 'u', 's', 'ins', 'del',
-            'small', 'sub', 'sup', 'mark', 'time', 'data', 'q', 'a',
+            'small', 'sub', 'sup', 'mark', 'time', 'data', 'q', 'a', 'bdi', 'bdo',
         ], true);
     }
 
@@ -81,7 +81,7 @@ final class Markup
         self::validate($html);
 
         $document = HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8');
-        foreach ($document->querySelectorAll('[dir=auto i]') as $element) {
+        foreach ($document->querySelectorAll('bdi, [dir=auto i]') as $element) {
             if (Direction::of($element, 'ltr') !== 'ltr') {
                 throw new InvalidArgumentException(self::DIRECTION_ERROR);
             }
@@ -150,6 +150,7 @@ final class Markup
     private static function attributes(string $html, int $offset, string $tag, array $allowed): int
     {
         $seen = [];
+        $direction = null;
         while (preg_match(self::ATTRIBUTE, $html, $attribute, 0, $offset)) {
             $name = strtolower($attribute[1]);
             if (isset($seen[$name])) {
@@ -159,17 +160,21 @@ final class Markup
                 && !in_array($name, ['id', 'class', 'title', 'dir', 'hidden'], true) && !str_starts_with($name, 'data-')) {
                 throw new InvalidArgumentException("Unsupported HTML attribute: {$name} on <{$tag}>.");
             }
-            if ($name === 'dir' || $name === 'hidden') {
-                $value = strtolower(self::attributeValue($attribute[2] ?? ''));
-                if ($name === 'dir' && !in_array($value, ['ltr', 'auto'], true)) {
-                    throw new InvalidArgumentException(self::DIRECTION_ERROR);
-                }
-                if ($name === 'hidden' && $value === 'until-found') {
-                    throw new InvalidArgumentException('Unsupported HTML attribute value: hidden="until-found".');
-                }
+            if ($name === 'dir') {
+                $direction = strtolower(self::attributeValue($attribute[2] ?? ''));
+            }
+            if ($name === 'hidden' && strtolower(self::attributeValue($attribute[2] ?? '')) === 'until-found') {
+                throw new InvalidArgumentException('Unsupported HTML attribute value: hidden="until-found".');
             }
             $seen[$name] = true;
             $offset += strlen($attribute[0]);
+        }
+
+        if ($tag === 'bdo' && $direction !== 'ltr') {
+            throw new InvalidArgumentException('<bdo> must have dir="ltr" in Galley.');
+        }
+        if ($direction !== null && !in_array($direction, ['ltr', 'auto'], true)) {
+            throw new InvalidArgumentException(self::DIRECTION_ERROR);
         }
 
         return $offset;

@@ -1,0 +1,11 @@
+<!doctype html>
+<link rel="match" href="inline-direction-ref.html">
+<style>
+  @page { size: 132px 75px; margin: 0; }
+  p { font: 20px/25px Courier; }
+  p:has(bdi:dir(ltr)) { color: navy; }
+  bdi:not([dir]) { font-weight: bold; }
+  bdi[dir=auto] { color: green; }
+  bdo:dir(ltr) { color: maroon; font-style: italic; }
+</style>
+<p dir="auto">Order <bdi>AB-12</bdi> <bdi dir="AUTO">CD-34</bdi><br>Gate <bdo dir="LTR">12</bdo></p>
