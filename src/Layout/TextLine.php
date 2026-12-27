@@ -74,7 +74,7 @@ final readonly class TextLine
     public function firstLetter(string $defaultLanguage): string
     {
         return FirstLetter::from($this->sourceText(), $this->language->tag ?? $defaultLanguage,
-            $this->languageChanges);
+            $this->languageChanges, glyphOffsets: true);
     }
 
     public function decorations(): array

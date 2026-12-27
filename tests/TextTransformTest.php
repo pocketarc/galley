@@ -225,6 +225,12 @@ final class TextTransformTest extends TestCase
         self::assertSame(['DUE'.$amounts, 'Due'.$amounts], $this->pdfText($pdf));
     }
 
+    public function testPunctuationSurvivesCaseChanges(): void
+    {
+        $pdf = Pdf::html('<p style="text-transform:uppercase">“It’s due…”</p>')->output();
+        self::assertSame(["\x93IT\x92S DUE\x85\x94", "\x93It\x92s due\x85\x94"], $this->pdfText($pdf));
+    }
+
     private function text(string $html): array
     {
         $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));

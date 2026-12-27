@@ -13,7 +13,7 @@ enum WrapMode
     case NoWrap;
 
     // Under CSS Text, ASCII characters in Unicode line break classes AL and NU count as letters for word-break.
-    private const string LETTERS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#&*<=>@^_`~';
+    private const string LETTERS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#&*<=>@^_`~'."\x95";
 
     public function breaksBetween(string $left, string $right): bool
     {

@@ -289,7 +289,7 @@ final readonly class GeneratedText
         $value = str_replace(["\t", "\r", "\n", "\f", "\u{00a0}"], ' ', $value);
         $value = str_replace(["\u{00ad}", "\u{200b}"], '', $value);
         if (preg_match(WinAnsi::NONPRINTING, $value) !== 0) {
-            throw new InvalidArgumentException('In bookmark labels and named strings, use printable ASCII, €, £, ¥, ¢, ¤, whitespace, nonbreaking spaces, zero-width spaces, or soft hyphens.');
+            throw new InvalidArgumentException('Use only supported characters in bookmark labels and named strings.');
         }
 
         return $collapse ? preg_replace('/ +/', ' ', $value) : $value;

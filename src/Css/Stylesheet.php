@@ -966,7 +966,7 @@ final class Stylesheet
     private static function markerText(string $text): string
     {
         if (preg_match(WinAnsi::NONPRINTING, $text) !== 0) {
-            throw new InvalidArgumentException('Keep the list marker on one line. Use printable ASCII or the currency signs €, £, ¥, ¢, and ¤.');
+            throw new InvalidArgumentException('Keep the list marker on one line and use only supported printable characters.');
         }
 
         return WinAnsi::encode($text);

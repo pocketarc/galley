@@ -4,7 +4,7 @@
 
 You can pass UTF-8 HTML to `Pdf::html()` with or without a leading byte order mark. You can omit the `type` attribute on `<style>`, set it to `text/css` or leave it empty.
 
-By default, text is rendered in Courier on US Letter pages. Text that contains printable ASCII, nonbreaking spaces, or the currency signs €, £, ¥, ¢, and ¤ is wrapped. You can use plain text or mark it up with `<p>`, `<div>`, `<span>` and `<br>`. For proportional text, pass `font: Font::Helvetica` (sans-serif) or `font: Font::TimesRoman` (serif) to `Pdf::html()`.
+Galley prints on US Letter pages in Courier by default. It supports printable ASCII, nonbreaking spaces, the currency signs €, £, ¥, ¢, and ¤, and common punctuation. You can use plain text or mark it up with `<p>`, `<div>`, `<span>` and `<br>`. For proportional text, pass `font: Font::Helvetica` (sans-serif) or `font: Font::TimesRoman` (serif) to `Pdf::html()`.
 
 For `€25`, use `€25` or `&euro;25` in HTML. In CSS, use `content: "€25"` or `content: "\20AC 25"`. The space ends the escape and does not appear in the price. Each sign is as wide as one digit in each of the twelve built-in fonts.
 
@@ -50,6 +50,8 @@ For `font-style: oblique 10deg`, Galley selects the family's built-in italic or 
 | `<small>` | Smaller text |
 | `<sub>` | Smaller text below the baseline |
 | `<sup>` | Smaller text above the baseline |
+
+To print curly quotation marks around `<q>` text, set `body { quotes: "“" "”" "‘" "’" }`. Galley also accepts « », ‹ ›, ‚ „, en and em dashes, bullets, and ellipses. With `text-transform: capitalize`, Galley treats the curly apostrophe in `today’s` as part of the word and produces `Today’s`.
 
 Wrap an inline quotation in `<q>`. In every language, Galley uses straight double quotes for the outermost quotation and straight single quotes for all nested quotations. To print `[one (two)]` for `<q>one <q>two</q></q>`, set `body { quotes: "[" "]" "(" ")" }`. Use `quotes: none` to hide the quotation marks. You can use the optional `cite` attribute in CSS selectors and `attr()`.
 
@@ -778,7 +780,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 309 visual comparisons include 115 unchanged pairs from Web Platform Tests (WPT).
+Of the 310 visual comparisons, 115 are unchanged pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

@@ -59,7 +59,7 @@ final readonly class TextRun
         $prefix = substr($before, -3);
         $initial = $dutch ? '(?:[Ii][Jj]|[a-z])' : '[a-z]';
         $result = preg_replace_callback(
-            "/(?<![A-Za-z0-9_])(?<![A-Za-z0-9_]')".$initial.'/',
+            "/(?<![A-Za-z0-9_])(?<![A-Za-z0-9_]['\x91\x92])".$initial.'/',
             static fn (array $match) => strtoupper($match[0]),
             $prefix.$this->text,
         );
