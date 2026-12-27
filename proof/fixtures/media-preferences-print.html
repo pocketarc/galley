@@ -1,0 +1,19 @@
+<!doctype html>
+<link rel="match" href="media-preferences-ref.html">
+<style media="print and (prefers-color-scheme: light)">
+  @page { size: 288px 144px; margin: 24px; }
+  body { font: 20px/24px Courier; color: navy; }
+  @media (prefers-contrast: no-preference) and (forced-colors: none) {
+    p + p { padding-left: 24px; color: green; }
+  }
+</style>
+<style>
+  @media (prefers-color-scheme: dark), (prefers-contrast), (inverted-colors), (forced-colors) {
+    p { color: red !important; }
+  }
+  @media (prefers-reduced-data) or (prefers-reduced-motion) or (prefers-reduced-transparency) {
+    p + p { display: none; }
+  }
+</style>
+<p>Order 17</p>
+<p>Paid</p>
