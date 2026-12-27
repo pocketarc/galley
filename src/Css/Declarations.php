@@ -233,7 +233,7 @@ final class Declarations
 
     private static function textSpacing(string $value, bool $viewport): ?array
     {
-        return $value === 'normal' ? [] : self::signedLength($value, $viewport);
+        return $value === 'normal' ? [] : self::signedLength($value, $viewport, percentage: true);
     }
 
     private static function underlineOffset(string $value, bool $viewport): array

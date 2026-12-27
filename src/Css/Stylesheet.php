@@ -491,15 +491,15 @@ final class Stylesheet
                     : 0;
             }
             foreach ($spacing as $property => $inherited) {
-                // Inherited lengths use the font metrics of the element or page
-                // where the length was specified.
+                // Length values resolve with the font metrics from their declaration.
+                // Percentages resolve with the font size of each margin box.
                 [$value, $source] = match (true) {
                     isset($rules[$prefix.$property][1]) => [$rules[$prefix.$property][1], $boxFont],
                     isset($rules[$property][1]) => [$rules[$property][1], $font],
                     default => [$inherited, $this->rootFont],
                 };
                 $boxes[$box][$property] = $value === [] ? 0
-                    : $value[1] * $source->pixels($value[0], $this->rootFont, viewport: $viewport);
+                    : $value[1] * $source->pixels($value[0], $this->rootFont, $boxFont->sizePx, $viewport);
             }
         }
 

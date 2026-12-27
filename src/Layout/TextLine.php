@@ -43,6 +43,7 @@ final readonly class TextLine
         public ?int $structure = null,
         public ?Clip $clip = null,
         public int $hyphenLength = 0,
+        public array $spacingChanges = [],
     ) {}
 
     public function at(
@@ -59,7 +60,7 @@ final readonly class TextLine
             $this->role, $this->bookmark, $this->language, $this->font, $this->baselineOffsetPx,
             $this->colorChanges, $this->languageChanges, $this->fontChanges, $this->decorationChanges,
             $this->sizeChanges, $this->riseChanges, $this->belowBaselinePx, $this->tabAdjustments, $this->stringBlocks, $markers,
-            $this->structure, $clip, $this->hyphenLength);
+            $this->structure, $clip, $this->hyphenLength, $this->spacingChanges);
     }
 
     public function sourceText(): string
@@ -85,6 +86,7 @@ final readonly class TextLine
         $size = $this->fontSizePx;
         $advance = $spaces = $i = 0;
         $tabs = 0;
+        $wordDelta = $letterDelta = $adjustment = 0;
         $starts = $layers = [];
         // At a line wrap, the space must survive copying without affecting layout.
         foreach ($this->decorationChanges + [strlen($this->text) => []] as $at => $active) {
@@ -92,19 +94,22 @@ final readonly class TextLine
                 $font = $this->fontChanges[$i] ?? $font;
                 $size = $this->sizeChanges[$i] ?? $size;
                 $advance += $size * GlyphWidths::advance($font, $this->text[$i]);
+                [$wordDelta, $letterDelta] = $this->spacingChanges[$i] ?? [$wordDelta, $letterDelta];
+                $adjustment += $letterDelta;
                 if ($this->text[$i] === ' ') {
+                    $adjustment += $wordDelta;
                     ++$spaces;
                     $tabs += $this->tabAdjustments[$i] ?? 0;
                 }
             }
-            $x = $this->leftPx + $advance / 1000 + $tabs
+            $x = $this->leftPx + $advance / 1000 + $tabs + $adjustment
                 + $spaces * $this->wordSpacingPx + $at * $this->letterSpacingPx;
             foreach ($starts as $depth => [$start, $decoration]) {
                 if ($decoration->matches($active[$depth] ?? null)) {
                     continue;
                 }
                 $continues = ($active[$depth]->kind ?? null) === $decoration->kind;
-                $width = $x - $start - ($continues ? 0 : $this->letterSpacingPx);
+                $width = $x - $start - ($continues ? 0 : $this->letterSpacingPx + $letterDelta);
                 if ($width > 0) {
                     foreach ($decoration->shapes($start, $width, $this->baselinePx) as $shape) {
                         $layers[$depth][] = [$decoration->kind, $shape];

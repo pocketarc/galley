@@ -250,6 +250,8 @@ sources:
   - proof/fixtures/text-indent-ref.html
   - proof/fixtures/text-spacing-print.html
   - proof/fixtures/text-spacing-ref.html
+  - proof/fixtures/percentage-spacing-print.html
+  - proof/fixtures/percentage-spacing-ref.html
   - proof/fixtures/page-text-spacing-print.html
   - proof/fixtures/page-text-spacing-ref.html
   - proof/fixtures/text-transform-print.html
@@ -1333,7 +1335,11 @@ In `page-text-spacing-print.html`, the same three letters fill a single header. 
 
 The footer resets letter spacing to `normal` and puts an extra `4ch` between `Page` and the page number. The six characters in `Page 1` take 72 pixels, including the space. Another 48 pixels fill the rest of the row. In the reference, `Page` sits at the left edge and `1` at the right.
 
-`TextSpacingTest.php` also checks 25 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing). For each property it measures the start of right-aligned text in a paragraph and a margin box with `normal`, zero, a positive length and a negative length. The other ten valid examples use percentages or `calc()`, which Galley rejects along with all seven invalid examples.
+In `percentage-spacing-print.html`, the outer letters of `ABC` use 20-pixel Courier. The middle letter uses 10-pixel Courier. With `letter-spacing: 20%`, each gap is the average of 4 and 2 pixels. The three letters take 30 pixels and the two gaps add 6. That leaves 62 pixels on each side of the centered line in a 160-pixel block.
+
+The reference places the line with a 62-pixel left margin and sets both gaps to 3 pixels. It also gives the header and footer fixed spacing. In the test, the same `word-spacing: 40%` adds 4 pixels to the space in the 10-pixel header and 6 pixels to the one in the 15-pixel footer.
+
+`TextSpacingTest.php` also checks 25 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing). For each property it measures the start of right-aligned text in a paragraph and a margin box with `normal`, zero, positive and negative lengths, `120%` and `-10%`. Galley rejects the six valid examples that use `calc()` and all seven invalid examples.
 
 ## Why the same word prints with different capitals
 
@@ -1945,7 +1951,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 262 comparisons. In 114 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 263 comparisons. In 114 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

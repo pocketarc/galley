@@ -721,10 +721,10 @@ final class PdfWriter
             self::points($line->leftPx),
             self::points($paper->heightPx - $line->baselinePx),
         );
-        if ($line->wordSpacingPx !== 0.0) {
+        if ($line->wordSpacingPx !== 0.0 && !isset($line->spacingChanges[0])) {
             $stream .= sprintf('%.6F Tw ', $line->wordSpacingPx * self::POINTS_PER_PX);
         }
-        if ($line->letterSpacingPx !== 0.0) {
+        if ($line->letterSpacingPx !== 0.0 && !isset($line->spacingChanges[0])) {
             $stream .= sprintf('%.6F Tc ', $line->letterSpacingPx * self::POINTS_PER_PX);
         }
         $stream .= self::showText($line, $fontId, $fontIds, $mapped, $line->spaceAfter || $endOfBlock);
@@ -748,6 +748,8 @@ final class PdfWriter
         $sizes = $line->sizeChanges;
         $rises = $line->riseChanges;
         $tabs = $line->tabAdjustments;
+        $spacing = $line->spacingChanges;
+        $hasSpaces = $spacing !== [] && str_contains($text, ' ');
         $rise = 0;
         // PDF word and character spacing persist across line breaks and would affect
         // the extra space used for text extraction.
@@ -755,6 +757,10 @@ final class PdfWriter
         $resetAt = $reset === '' ? null : strlen($text);
         if ($line->letterSpacingPx !== 0.0) {
             $reset .= "0 Tc\n";
+            $resetAt = max(0, strlen($text) - 1);
+        }
+        if ($spacing !== []) {
+            $reset = "0 Tw\n0 Tc\n";
             $resetAt = max(0, strlen($text) - 1);
         }
         if ($spaceAfter) {
@@ -780,7 +786,15 @@ final class PdfWriter
                     $mapped = false;
                 }
                 $stream .= $reset;
+                $spacing = [];
                 $resetAt = null;
+            } elseif (key($spacing) === $offset) {
+                [$wordDelta, $letterDelta] = $spacing[$offset];
+                if ($hasSpaces) {
+                    $stream .= sprintf('%.6F Tw ', ($line->wordSpacingPx + $wordDelta) * self::POINTS_PER_PX);
+                }
+                $stream .= sprintf('%.6F Tc ', ($line->letterSpacingPx + $letterDelta) * self::POINTS_PER_PX);
+                next($spacing);
             }
             // A language change alone must preserve the paragraph's MCID
             // and text position. See W3C PDF19, example 3.
@@ -816,7 +830,7 @@ final class PdfWriter
             $tab = key($tabs);
             $end = min($offset + self::MAX_STRING_BYTES, strlen($text), $resetAt ?? PHP_INT_MAX,
                 key($colors) ?? PHP_INT_MAX, key($languages) ?? PHP_INT_MAX, key($fonts) ?? PHP_INT_MAX,
-                key($sizes) ?? PHP_INT_MAX, key($rises) ?? PHP_INT_MAX,
+                key($sizes) ?? PHP_INT_MAX, key($rises) ?? PHP_INT_MAX, key($spacing) ?? PHP_INT_MAX,
                 $tab === null ? PHP_INT_MAX : $tab + 1);
             if ($line->hyphenLength > 0 && $offset < strlen($line->text)) {
                 $end = min($end, $offset < $hyphenAt ? $hyphenAt : strlen($line->text));

@@ -21,6 +21,7 @@ final readonly class LineBreaker
     private ?array $widths;
     private int $minimumAdvance;
     private int $spaceAdvance;
+    private int $maximumLetterSpacing;
 
     public function __construct(
         Font $font,
@@ -30,22 +31,29 @@ final readonly class LineBreaker
         private int $letterSpacingPx = 0,
         private bool $anywhere = false,
         private array $fonts = [],
+        private array $spacingDeltas = [],
     ) {
         $this->lineHeight = $lineHeightPx ?? Length::normalLineHeight($sizePx);
         $this->base = new InlineBox($font, $sizePx, $this->lineHeight);
         $this->baseline = $this->base->above;
         // Widths are in thousandths of a CSS pixel so adding gaps requires no rounding of glyph widths.
         $this->widths = GlyphWidths::table($font);
-        $minimum = $sizePx * GlyphWidths::minimum($font);
-        $space = $sizePx * GlyphWidths::advance($font, ' ');
+        $minimum = $sizePx * GlyphWidths::minimum($font) + 1000 * $letterSpacingPx;
+        $space = $sizePx * GlyphWidths::advance($font, ' ') + 1000 * ($wordSpacingPx + $letterSpacingPx);
+        $maximumLetter = $letterSpacingPx;
         // A narrower cover font can fit more text, so the estimate must
         // account for every possible break on the next sheet.
         foreach ($fonts as $box) {
-            $minimum = min($minimum, $box->sizePx * GlyphWidths::minimum($box->face));
-            $space = min($space, $box->sizePx * GlyphWidths::advance($box->face, ' '));
+            [$wordDelta, $letterDelta] = $spacingDeltas[$box->sizePx] ?? [0, 0];
+            $letter = $letterSpacingPx + $letterDelta;
+            $maximumLetter = max($maximumLetter, $letter);
+            $minimum = min($minimum, $box->sizePx * GlyphWidths::minimum($box->face) + 1000 * $letter);
+            $space = min($space, $box->sizePx * GlyphWidths::advance($box->face, ' ')
+                + 1000 * ($wordSpacingPx + $wordDelta + $letter));
         }
-        $this->minimumAdvance = $minimum + 1000 * $letterSpacingPx;
-        $this->spaceAdvance = $space + 1000 * ($wordSpacingPx + $letterSpacingPx);
+        $this->maximumLetterSpacing = $maximumLetter;
+        $this->minimumAdvance = $minimum;
+        $this->spaceAdvance = $space;
         if ($this->minimumAdvance <= 0) {
             throw new InvalidArgumentException('Increase the letter spacing so every printable character in the font has a positive advance.');
         }
@@ -71,8 +79,9 @@ final readonly class LineBreaker
         $width = 0;
         $font = $this->base;
         for ($i = 0; $i < strlen($text); ++$i) {
+            $previous = $i === 0 ? null : $font;
             $font = $this->fonts[$i] ?? $font;
-            $width += $this->advance($text[$i], $font);
+            $width += $this->advance($text[$i], $font) + $this->gapAdjustment($previous, $font);
             if ($width > $limit) {
                 return null;
             }
@@ -88,7 +97,7 @@ final readonly class LineBreaker
 
     public function maxCharactersPerLine(int $width): int
     {
-        $limit = max(0, $this->limit($width));
+        $limit = max(0, ($width + $this->maximumLetterSpacing) * 1000);
         if ($this->spaceAdvance < $this->minimumAdvance) {
             // After whitespace collapses, each pair of adjacent characters contains at most one space.
             $pair = $this->minimumAdvance + $this->spaceAdvance;
@@ -113,7 +122,20 @@ final readonly class LineBreaker
         $width = $font->face === $this->base->face ? ($this->widths[ord($glyph)] ?? GlyphWidths::COURIER)
             : GlyphWidths::advance($font->face, $glyph);
 
-        return $width * $font->sizePx + 1000 * ($this->letterSpacingPx + ($glyph === ' ' ? $this->wordSpacingPx : 0));
+        $word = $glyph === ' ' ? $this->wordSpacingPx + ($this->spacingDeltas[$font->sizePx][0] ?? 0) : 0;
+
+        return $width * $font->sizePx + 1000 * ($this->letterSpacingPx + $word);
+    }
+
+    private function gapAdjustment(?InlineBox $previous, InlineBox $current): int
+    {
+        if ($previous === null || $this->spacingDeltas === []) {
+            return 0;
+        }
+
+        // Each character contributes half of its letter spacing to the gap.
+        // The line width already includes block spacing, so add only the difference.
+        return 500 * (($this->spacingDeltas[$previous->sizePx][1] ?? 0) + ($this->spacingDeltas[$current->sizePx][1] ?? 0));
     }
 
     private function tabAdvance(int $x, Length|int|null $size): int
@@ -275,6 +297,7 @@ final readonly class LineBreaker
             $used = $hanging = $hung = 0;
             $tabs = [];
             $previous = null;
+            $previousFont = null;
             $hyphen = null;
             $break = $breakAfterMarker ? [0, 0, $font, $mode, $spaces, false, 0, null] : null;
             $preferred = $breakAfterMarker && isset($breaks[0]);
@@ -294,8 +317,10 @@ final readonly class LineBreaker
                     // The hyphen counts toward line width only when the word breaks at that point. An earlier break may still fit.
                     if ($candidate instanceof TextRun) {
                         $suffix = $candidate->hyphen();
+                        $markerFont = $candidate->box ?? $this->base;
                         for ($i = 0; $i < strlen($suffix); ++$i) {
-                            $extra += $this->advance($suffix[$i], $candidate->box ?? $this->base);
+                            $extra += $this->advance($suffix[$i], $markerFont)
+                                + $this->gapAdjustment($i === 0 ? $previousFont : $markerFont, $markerFont);
                         }
                         if ($suffix === '') {
                             $candidate = true;
@@ -312,12 +337,15 @@ final readonly class LineBreaker
                             $hung, $candidate instanceof TextRun ? $candidate : null];
                     }
                 }
+                $gap = $this->gapAdjustment($previousFont, $font);
                 if ($glyph === "\t") {
-                    $advance = $this->tabAdvance($indent + $used, $spaces[1]);
+                    $advance = $this->tabAdvance($indent + $used + $gap, $spaces[1]);
                     $tabs[$end - $start] = $advance - $this->advance(' ', $font);
                 } else {
                     $advance = $this->advance($glyph, $font);
                 }
+                $advance += $gap;
+                $previousFont = $glyph === "\t" ? null : $font;
                 if ($current === SpaceMode::Hang) {
                     $hanging += $advance;
                     ++$hung;

@@ -10,6 +10,7 @@ use InvalidArgumentException;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Css\ComputedFont;
 use PocketArc\Galley\Css\PageBreak;
+use PocketArc\Galley\Css\TextAlignment;
 use PocketArc\Galley\Html\Block;
 use PocketArc\Galley\Html\BreakType;
 use PocketArc\Galley\Html\ElementStrings;
@@ -1038,7 +1039,7 @@ final class TextLayout
         yield from $this->wrapLines($text, $parent, $keepEmpty, $name, $inline, $firstInBlock, $start, $continuation);
     }
 
-    private function spacing(array $value): int
+    private function spacing(array $value, int $size): int
     {
         if ($value === []) {
             return 0;
@@ -1046,7 +1047,35 @@ final class TextLayout
         [$length, $sign] = $value;
         $root = $this->flow->rootAlignment->font;
 
-        return $sign * ($value[2] ?? $root)->pixels($length, $root, viewport: $this->flow->paper);
+        return $sign * ($value[2] ?? $root)->pixels($length, $root, $size, $this->flow->paper);
+    }
+
+    private function spacingDeltas(TextAlignment $alignment, int $word, int $letter, array $faces, array $breaks): array
+    {
+        if (($word === 0 || !$alignment->wordSpacing[0]->isPercentage())
+            && ($letter === 0 || !$alignment->letterSpacing[0]->isPercentage())) {
+            return [];
+        }
+
+        $sizes = [];
+        foreach ($faces as $face) {
+            $sizes[$face->sizePx] = true;
+        }
+        foreach ($breaks as $break) {
+            if ($break instanceof TextRun && $break->box !== null && $break->hyphen() !== '') {
+                $sizes[$break->box->sizePx] = true;
+            }
+        }
+        unset($sizes[$alignment->font->sizePx]);
+        $deltas = [];
+        foreach ($sizes as $size => $_) {
+            $deltas[$size] = [
+                $this->spacing($alignment->wordSpacing, $size) - $word,
+                $this->spacing($alignment->letterSpacing, $size) - $letter,
+            ];
+        }
+
+        return $deltas;
     }
 
     private function wrapLines(
@@ -1080,13 +1109,15 @@ final class TextLayout
                 $pixels = ($alignment->indentFont ?? $root)->pixels($alignment->indent->length, $root, $width, $this->flow->paper);
                 [$firstIndent, $restIndent] = $alignment->indent->offsets($pixels, $firstInBlock, $continuation);
             }
-            $word = $this->spacing($alignment->wordSpacing);
-            $letter = $this->spacing($alignment->letterSpacing);
+            $word = $this->spacing($alignment->wordSpacing, $font->sizePx);
+            $letter = $this->spacing($alignment->letterSpacing, $font->sizePx);
             $faces = $inline->fontsFrom($start, strlen($text));
+            $breaks = $alignment->anywhere && $inside === null ? [] : $inline->breaksFrom($start);
+            $deltas = $this->spacingDeltas($alignment, $word, $letter, $faces, $breaks);
             $breaker = $word === 0 && $letter === 0 && !$alignment->anywhere && $faces === []
                 ? ($parent->breaker ?? $this->breaker)
-                : new LineBreaker($font->face, $font->sizePx, $font->lineHeightPx, $word, $letter, $alignment->anywhere, $faces);
-            $breaks = $alignment->anywhere && $inside === null ? [] : $inline->breaksFrom($start);
+                : new LineBreaker($font->face, $font->sizePx, $font->lineHeightPx, $word, $letter, $alignment->anywhere,
+                    $faces, $deltas);
             $wrapModes = $inline->wrapModesFrom($start, strlen($text));
             $markerAdvance = 0;
             $breakAfterMarker = false;
@@ -1154,13 +1185,15 @@ final class TextLayout
                 $lineError = $position < $paper->printableLeftPx
                     ? 'With this value of text-indent, the text extends beyond the printable area.' : null;
                 $row = $this->line($line, $position, $spaceAfter, $error ?? $lineError, $parent,
-                    $constraint, $wordSpacing, $letterSpacing, $source === $line ? null : $source, $styles, $tabs, strlen($suffix));
+                    $constraint, $wordSpacing, $letterSpacing, $source === $line ? null : $source, $styles, $tabs, strlen($suffix),
+                    $deltas);
                 $inline->placeStrings($row, $lineStart, $lineStart + $length, !$wraps);
                 $row->breaker = $breaker;
                 $row->softWrapAfter = $wraps;
                 $row->preservesSpaces = $preservesSpaces;
                 $row->markerAdvance = $advance;
-                $row->canMeasureSuffix = $advance === 0 && $indent === $restIndent && !$inline->variableHeight
+                // The backward scan requires a constant trailing gap. Rewrap lines with variable spacing before measuring them.
+                $row->canMeasureSuffix = $deltas === [] && $advance === 0 && $indent === $restIndent && !$inline->variableHeight
                     && $wrapModes === [] && !$row->preservesSpaces && !$inline->hasHyphens;
                 if ($this->wrappedText !== null && !$row->softWrapAfter && $line !== $text) {
                     // Rows from several paragraphs can be buffered at once.
@@ -1184,6 +1217,27 @@ final class TextLayout
         }
     }
 
+    private static function spacingChanges(int $firstSize, array $sizes, array $deltas): array
+    {
+        if ($deltas === []) {
+            return [];
+        }
+
+        [$word, $letter] = $deltas[$firstSize] ?? [0, 0];
+        $changes = isset($deltas[$firstSize]) ? [0 => [$word, $letter]] : [];
+        foreach ($sizes as $at => $size) {
+            [$nextWord, $nextLetter] = $deltas[$size] ?? [0, 0];
+            if ($letter !== $nextLetter) {
+                $changes[$at - 1] = [$word, ($letter + $nextLetter) / 2];
+            }
+            $changes[$at] = [$nextWord, $nextLetter];
+            $word = $nextWord;
+            $letter = $nextLetter;
+        }
+
+        return $changes;
+    }
+
     private function line(
         string $text,
         int|float $left,
@@ -1197,6 +1251,7 @@ final class TextLayout
         ?array $styles = null,
         array $tabs = [],
         int $hyphenLength = 0,
+        array $deltas = [],
     ): Row {
         $top = $this->applyMargins();
         $breaker = $parent->breaker ?? $this->breaker;
@@ -1208,11 +1263,24 @@ final class TextLayout
             $below = max($below, $markerBreaker->base->below);
         }
         $this->cursor += $above + $below;
+        $changes = self::spacingChanges($font->sizePx, $sizes, $deltas);
+        if ($changes !== [] && $tabs !== []) {
+            $positions = array_keys($changes);
+            $index = $letterDelta = 0;
+            foreach ($tabs as $offset => $adjustment) {
+                while (isset($positions[$index]) && $positions[$index] <= $offset) {
+                    $letterDelta = $changes[$positions[$index]][1];
+                    ++$index;
+                }
+                $tabs[$offset] = $adjustment - $letterDelta;
+            }
+        }
         $line = new TextLine($text, $left, $top + $above, $font->sizePx,
             $this->paragraph, $spaceAfter, $color, $wordSpacing, $letterSpacing, $original,
             $parent->role ?? TextRole::P, $parent?->bookmark, $parent?->language,
             $font->face, $above, $colors, $languages, $faces, $decorations, $sizes, $rises, $below, $tabs,
-            $this->stringBlocks, structure: $this->structure, hyphenLength: $hyphenLength);
+            $this->stringBlocks, structure: $this->structure, hyphenLength: $hyphenLength,
+            spacingChanges: $changes);
 
         $row = new Row($top, $this->cursor, $this->paper, $this->pageName,
             $this->takeBreak(), $this->boxes, $line, $error, $constraint);
