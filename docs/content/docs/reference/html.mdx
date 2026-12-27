@@ -175,6 +175,7 @@ sources:
   - tests/InheritedBackgroundTest.php
   - tests/InlineBackgroundTest.php
   - tests/InlineBaselineTest.php
+  - tests/NamedBaselineTest.php
   - tests/InlineColorTest.php
   - tests/InlineDirectionTest.php
   - tests/InlineFontSizeTest.php
@@ -1965,7 +1966,7 @@ A [CSS number](https://www.w3.org/TR/css-values-4/#numbers) can include a decima
 
 Galley accepts all seven absolute units wherever a length is allowed. Unit names are case-insensitive. At 96 CSS pixels per inch, `1in`, `2.54cm`, `25.4mm`, `101.6Q`, `72pt` and `6pc` all equal `96px`.
 
-Galley accepts `12.7mm` (48 pixels) and `12pt` (16 pixels). It rejects `10mm` and `10pt` because both give fractional pixels. To round a length explicitly, use [`round()`](#rounding-and-remainders). For example, `round(10pt, 1px)` gives 13 pixels.
+For `width`, Galley accepts `12.7mm` (48 pixels) and `12pt` (16 pixels). It rejects `10mm` and `10pt` for this property because both give fractional pixels. For `border-width`, those two lengths snap to 37 and 13 pixels. To round a length explicitly, use [`round()`](#rounding-and-remainders). For example, `round(10pt, 1px)` gives 13 pixels.
 
 The available relative units depend on where the length appears. Galley measures character widths and letter heights at the font size in the second column. Media queries and the root element's `font-size` use the [initial font](/reference/php/#font). Page dimensions and margins use the [page font](/reference/html/#page-fonts). A [block](/reference/html/#block-fonts) can use its own font for local units.
 
@@ -1990,7 +1991,7 @@ The available relative units depend on where the length appears. Galley measures
 
 `1ch` is the width of the digit zero in the element's font. `1rch` uses the root element's font. At 16 pixels, a Courier paragraph inside a Times-Roman document measures 96 pixels at `10ch` and 80 pixels at `10rch`.
 
-In Courier, a zero takes up 60% of the font size. It takes up 50% in Times-Roman and 55.6% in Helvetica. The digit width stays the same across all four faces of each family. For layout, Galley checks for whole pixels after multiplying by the number of units. At 16 pixels in Courier, Galley rejects `1ch` (9.6 pixels) but accepts `1.25ch` (12 pixels) and `10ch` (96 pixels). In Helvetica, `10ch` resolves to 88.96 pixels at a font size of 16 pixels, which Galley rejects. At 25 pixels it resolves to exactly 139 pixels.
+In Courier, a zero takes up 60% of the font size. It takes up 50% in Times-Roman and 55.6% in Helvetica. The digit width stays the same across all four faces of each family. For `width`, Galley checks for whole pixels after multiplying by the number of units. At 16 pixels in Courier, Galley rejects `1ch` (9.6 pixels) but accepts `1.25ch` (12 pixels) and `10ch` (96 pixels). In Helvetica, `10ch` resolves to 88.96 pixels at a font size of 16 pixels, which Galley rejects. At 25 pixels it resolves to exactly 139 pixels.
 
 Media queries and the root element's `font-size` use the initial font at the initial size of 16 pixels. With `:root { font-size: 20px }` in Courier, `(min-width: 10ch)` still tests for a sheet at least 96 pixels wide. A block with `width: 10ch` now measures 120 pixels across. With Helvetica as the initial font, `(width: 31.25ch)` matches a 278-pixel sheet regardless of the root font size.
 
@@ -2193,11 +2194,17 @@ Here the line with the price takes 36 pixels. A line with only ordinary text tak
 
 ### Inline vertical alignment
 
-`vertical-align` sets the position of inline text relative to its parent's baseline. It leaves the font size unchanged. A shift can increase the line height and move a line to the next sheet.
+`vertical-align` aligns a baseline of the inline text with the corresponding baseline of its parent. It can then shift the text up or down. Both steps leave the font size unchanged and can increase the height of the line enough to move text to the next sheet.
 
 | Value | Position |
 | --- | --- |
-| `baseline` | On the parent's baseline. This is the initial value. |
+| `baseline`, `alphabetic` | Align the alphabetic baselines. The initial value is `baseline`. |
+| `text-top`, `text-bottom` | Align the top or bottom edges of the [inline backgrounds](#inline-backgrounds), even when no color is set. |
+| `middle` | Align the halfway points of the two fonts’ [x-heights](#lengths). |
+| `central` | Align the centers of the two inline backgrounds. |
+| `ideographic` | Align the lower edges of the two inline backgrounds. |
+| `mathematical` | Align the centers of the minus signs in the two fonts. |
+| `hanging` | Align points 60% of each font size above the alphabetic baseline. |
 | `super` | Up by one third of the parent's font size, rounded to the nearest pixel. |
 | `sub` | Down by one fifth of the parent's font size, rounded to the nearest pixel. |
 | Signed length | Up for positive values and down for negative values. Zero leaves the baseline unchanged. |
@@ -2206,7 +2213,17 @@ Here the line with the price takes 36 pixels. A line with only ordinary text tak
 
 Lengths and percentages must resolve to whole pixels. A percentage uses the element's own line height before the shift, even when a taller neighbor increases the height of the line.
 
-The [shorthand](https://drafts.csswg.org/css-inline-3/#propdef-vertical-align) accepts up to one value from each of three groups, in any order. You can combine `first` or `last`, `baseline` or `alphabetic`, and one shift. For ordinary inline text in Galley's built-in fonts, each fragment has one alphabetic baseline. For example, `last alphabetic 4px` and `4px` both raise the text by four pixels.
+The [`vertical-align` shorthand](https://drafts.csswg.org/css-inline-3/#propdef-vertical-align) accepts up to one value from each of three groups, in any order. It resets omitted longhands to their initial values.
+
+| Longhand | Values | Initial value |
+| --- | --- | --- |
+| `baseline-source` | `auto`, `first`, `last`. The shorthand accepts only `first` and `last`. Each inline fragment has one baseline of each type, so all three choices give the same position. | `auto` |
+| `alignment-baseline` | `baseline`, `alphabetic`, `middle`, `text-top`, `text-bottom`, `central`, `ideographic`, `mathematical`, `hanging` | `baseline` |
+| `baseline-shift` | `sub`, `super`, a length, a percentage or a calculation | `0` |
+
+The text box extends three quarters of the font size above the alphabetic baseline and one quarter below it. Galley uses those edges to [supply the missing ideographic metrics](https://www.w3.org/TR/css-inline-3/#baseline-synthesis-fonts) in the built-in fonts. It uses the [Adobe font metrics](https://github.com/tecnickcom/tc-font-core14-afms) for the x-height and the bounds of the minus sign. Galley rounds the difference between the two baseline positions to the nearest pixel, with ties away from zero.
+
+For example, `vertical-align: text-top 2px` raises 16-pixel text in a 32-pixel paragraph by 14 pixels. Aligning the tops accounts for 12 pixels. The shift adds another two. Changing only `baseline-shift` to `0` keeps the tops aligned.
 
 ```html
 <p style="font: 30px monospace">H<sub>2</sub>O</p>
@@ -2215,9 +2232,9 @@ The [shorthand](https://drafts.csswg.org/css-inline-3/#propdef-vertical-align) a
 
 Both digits use a [smaller font](/reference/html/#font-size-keywords) of 25 pixels. The first digit sits 6 pixels below the paragraph's baseline. The second sits 10 pixels above it.
 
-Nested shifts add up. A child with `vertical-align: baseline` stays level with its parent, even if the parent is a superscript. The property does not inherit by default. Both `initial` and `unset` select `baseline`. With `inherit`, the child applies the parent's computed shift again. It uses the same pixel distance for a length, percentage or calculation and recalculates `sub` or `super` from its parent's font size.
+Nested shifts add up. A child with `vertical-align: baseline` stays level with its parent, even if the parent is a superscript. The property does not inherit by default. Both `initial` and `unset` select `baseline`. With `inherit`, the child applies the parent's computed shift again. It uses the same pixel distance for a length, percentage or calculation and recalculates `sub` or `super` from its parent's font size. An inherited `alignment-baseline` uses the child’s font and its parent’s font. You can inherit either longhand separately.
 
-The values `top`, `middle` and `bottom` apply only in [page margin boxes](/reference/html/#margin-boxes).
+Galley rejects the line-relative shifts `top`, `center` and `bottom` on inline text. In [page margin boxes](/reference/html/#margin-boxes), `vertical-align` accepts `top`, `middle` and `bottom` to position the whole label.
 
 ## Block font size and line height
 

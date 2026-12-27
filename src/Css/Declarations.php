@@ -13,6 +13,14 @@ final class Declarations
 {
     private const array RESERVED_IDENTIFIERS = ['initial', 'inherit', 'unset', 'revert', 'revert-layer', 'default'];
 
+    private const array BASELINES = [
+        'baseline', 'alphabetic', 'middle', 'text-top', 'text-bottom', 'central', 'ideographic', 'mathematical', 'hanging',
+    ];
+
+    private const array VERTICAL_DEFAULTS = [
+        'baseline-source' => 'auto', 'alignment-baseline' => 'baseline', 'baseline-shift' => 0,
+    ];
+
     private const array WHITE_SPACE_COLLAPSE = [
         'collapse', 'discard', 'preserve-breaks', 'preserve', 'preserve-spaces', 'break-spaces',
     ];
@@ -68,7 +76,7 @@ final class Declarations
             }
             if (!preg_match('/\A(?:border|margin|padding)(?:-|\z)/', $name) && !in_array($name, [
                 'word-spacing', 'letter-spacing', 'text-indent', 'tab-size', 'overflow-clip-margin',
-                'font-size', 'font-weight', 'font-style', 'line-height', 'font', 'vertical-align',
+                'font-size', 'font-weight', 'font-style', 'line-height', 'font', 'vertical-align', 'baseline-shift',
                 'counter-reset', 'counter-set', 'counter-increment', 'bookmark-level', 'z-index',
                 'system', 'pad', 'range', 'additive-symbols',
                 'text-underline-offset', 'text-decoration-thickness', 'text-decoration',
@@ -905,37 +913,54 @@ final class Declarations
             && !in_array(strtolower($value), self::RESERVED_IDENTIFIERS, true);
     }
 
-    private static function verticalAlign(string $value): LengthCalculation|string|null
+    private static function baselineShift(string $value): LengthCalculation|string|null
+    {
+        return match ($value) {
+            'sub', 'super' => $value,
+            default => LengthComparison::parse($value, viewport: true),
+        };
+    }
+
+    private static function verticalAlign(string $name, string $value): array
     {
         if ($value === 'initial' || $value === 'unset' || $value === 'inherit') {
-            return $value === 'inherit' ? 'inherit' : 'baseline';
+            $defaults = $value === 'inherit' ? array_fill_keys(array_keys(self::VERTICAL_DEFAULTS), 'inherit')
+                : self::VERTICAL_DEFAULTS;
+
+            return $name === 'vertical-align' ? $defaults : [$name => $defaults[$name]];
         }
-        $parts = Tokenizer::components($value, 3);
-        if (!$parts) {
-            return null;
-        }
-        // Inline text uses one alphabetic baseline, so vertical shifts determine its position.
-        $source = $baseline = false;
-        $shift = null;
-        foreach ($parts as $part) {
-            if (!$source && ($part === 'first' || $part === 'last')) {
-                $source = true;
-            } elseif (!$baseline && ($part === 'baseline' || $part === 'alphabetic')) {
-                $baseline = true;
-            } elseif ($shift === null) {
-                $shift = match ($part) {
-                    'sub', 'super' => $part,
-                    default => LengthComparison::parse($part, viewport: true),
-                };
-                if ($shift === null) {
-                    return null;
-                }
-            } else {
-                return null;
-            }
+        if ($name !== 'vertical-align') {
+            $parsed = match ($name) {
+                'baseline-source' => in_array($value, ['auto', 'first', 'last'], true) ? $value : null,
+                'alignment-baseline' => in_array($value, self::BASELINES, true) ? $value : null,
+                'baseline-shift' => self::baselineShift($value),
+                default => null,
+            };
+
+            return $parsed === null ? [] : [$name => $parsed];
         }
 
-        return $shift ?? 'baseline';
+        $parts = Tokenizer::components($value, 3);
+        if (!$parts) {
+            return [];
+        }
+        $properties = [];
+        foreach ($parts as $part) {
+            if ($part === 'first' || $part === 'last') {
+                $property = 'baseline-source';
+            } elseif (in_array($part, self::BASELINES, true)) {
+                $property = 'alignment-baseline';
+            } else {
+                $property = 'baseline-shift';
+                $part = self::baselineShift($part);
+            }
+            if ($part === null || isset($properties[$property])) {
+                return [];
+            }
+            $properties[$property] = $part;
+        }
+
+        return $properties + self::VERTICAL_DEFAULTS;
     }
 
     private static function colorScheme(string $value): bool
@@ -961,10 +986,8 @@ final class Declarations
 
     private static function element(string $name, string $value): array
     {
-        if ($name === 'vertical-align') {
-            $alignment = self::verticalAlign($value);
-
-            return $alignment === null ? [] : [$name => $alignment];
+        if ($name === 'vertical-align' || isset(self::VERTICAL_DEFAULTS[$name])) {
+            return self::verticalAlign($name, $value);
         }
         if ($name === 'text-decoration' || str_starts_with($name, 'text-decoration-')) {
             return TextDecoration::parse($name, $value);

@@ -152,6 +152,8 @@ sources:
   - proof/fixtures/inline-baselines-ref.html
   - proof/fixtures/calculated-baselines-print.html
   - proof/fixtures/calculated-baselines-ref.html
+  - proof/fixtures/named-baselines-print.html
+  - proof/fixtures/named-baselines-ref.html
   - proof/fixtures/inline-color-print.html
   - proof/fixtures/inline-color-ref.html
   - proof/fixtures/inline-direction-print.html
@@ -782,6 +784,12 @@ sources:
   - proof/wpt/css/css-fonts/parsing/font-style-computed.html
   - proof/wpt/css/css-fonts/parsing/font-style-invalid.html
   - proof/wpt/css/css-fonts/parsing/font-style-valid.html
+  - proof/wpt/css/css-inline/parsing/alignment-baseline-computed.html
+  - proof/wpt/css/css-inline/parsing/alignment-baseline-invalid.html
+  - proof/wpt/css/css-inline/parsing/alignment-baseline-valid.html
+  - proof/wpt/css/css-inline/parsing/baseline-shift-computed.html
+  - proof/wpt/css/css-inline/parsing/baseline-shift-invalid.html
+  - proof/wpt/css/css-inline/parsing/baseline-shift-valid.html
   - proof/wpt/css/css-inline/parsing/line-height-computed.html
   - proof/wpt/css/css-inline/parsing/line-height-invalid.html
   - proof/wpt/css/css-inline/parsing/line-height-valid.html
@@ -1411,6 +1419,7 @@ sources:
   - tests/InheritedBackgroundTest.php
   - tests/InlineBackgroundTest.php
   - tests/InlineBaselineTest.php
+  - tests/NamedBaselineTest.php
   - tests/InlineColorTest.php
   - tests/InlineDirectionTest.php
   - tests/InlineFontSizeTest.php
@@ -2446,7 +2455,15 @@ In `calculated-baselines-print.html`, each line starts at 32 pixels high. The [v
 
 Together the shifts make the first line 46 pixels high. That leaves 31 pixels on the 77-pixel sheet, so `Next` moves to the second sheet. The reference uses fixed shifts and a forced page break. PHPUnit adds one pixel to the sheet and checks that both lines fit.
 
-`InlineBaselineTest.php` also reads 62 [WPT examples for vertical alignment](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-inline/parsing). It checks the positions of letters in a span with 40-pixel type on a 50-pixel line. Galley handles 18 of the 30 valid parsing examples and 14 of the 23 computed examples. The remaining cases use unsupported baseline types or alignment relative to the line box. Galley rejects all nine invalid declarations.
+`InlineBaselineTest.php` also reads 62 [WPT examples for vertical alignment](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-inline/parsing). It checks the positions of letters in a span with 40-pixel type on a 50-pixel line. Galley handles 27 of the 30 valid parsing examples and 20 of the 23 computed examples. All nine invalid declarations fail. The six unsupported examples align text relative to the whole line with `top`, `center` or `bottom`.
+
+## Why the yellow highlights move with the letters
+
+In `named-baselines-print.html`, two pairs of letters use the same 16-pixel Courier font in a 32-pixel paragraph. The first pair uses [`text-top`](/reference/html/#inline-vertical-alignment) and the second uses `text-bottom`. The larger text extends 24 pixels above its baseline and 8 below it. The smaller text extends 12 above and 4 below. The reference raises the first pair 12 pixels and lowers the second pair 4 pixels. Each yellow background and navy underline must follow its letters.
+
+The second line combines alignment with a shift. The midpoints of the two x-heights differ by 3.408 pixels. That rounds to 3 pixels, and a 2-pixel shift brings the total to 5. The minus signs differ in height above the baseline by 4.12 pixels. Aligning their centers raises the letters 4 pixels before a downward shift of 2 pixels.
+
+`NamedBaselineTest.php` reads 46 more examples from the same WPT directory. It checks all 24 examples for `alignment-baseline` and 22 for `baseline-shift`. The only unsupported values are the same three line-relative shifts. Another test adds one pixel to a 60-pixel sheet so the line following a raised span fits on the same page.
 
 ## How two sizes share a baseline
 
@@ -2990,7 +3007,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 507 comparisons. In 287 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 178 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 508 comparisons. In 287 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 178 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

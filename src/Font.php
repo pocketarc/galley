@@ -68,6 +68,19 @@ enum Font: string
         };
     }
 
+    // The mathematical baseline is the center of the minus sign. Each value is the sum of the lower and upper
+    // bounds in Adobe's font metrics.
+    public function twiceMathAxis(): int
+    {
+        return match ($this) {
+            self::Courier, self::CourierOblique => 515,
+            self::CourierBold, self::CourierBoldOblique => 516,
+            self::Helvetica, self::HelveticaOblique => 505,
+            self::HelveticaBold, self::HelveticaBoldOblique,
+            self::TimesRoman, self::TimesItalic, self::TimesBold, self::TimesBoldItalic => 506,
+        };
+    }
+
     public function capHeight(): int
     {
         return match ($this) {

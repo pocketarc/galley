@@ -14,8 +14,8 @@ use PocketArc\Galley\Pdf;
 
 final class InlineBaselineTest extends PaginationTestCase
 {
-    #[TestWith(['valid', 30, 18])]
-    #[TestWith(['computed', 23, 14])]
+    #[TestWith(['valid', 30, 27])]
+    #[TestWith(['computed', 23, 20])]
     #[TestWith(['invalid', 9, 0])]
     public function testUpstreamVerticalAlignValues(string $kind, int $count, int $supported): void
     {
@@ -34,6 +34,11 @@ final class InlineBaselineTest extends PaginationTestCase
                 'super', 'baseline super', '20%' => 10,
                 '0.5em', 'calc(20% + 10px)' => 20,
                 '1em last' => 40,
+                'middle', 'middle 0' => -2,
+                'super middle first' => 8,
+                'text-top' => -8,
+                'text-bottom', 'ideographic' => 3,
+                'central', 'mathematical', 'text-top first 10%' => -3,
                 default => null,
             };
             if ($expected === null) {
