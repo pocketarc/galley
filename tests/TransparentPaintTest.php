@@ -20,6 +20,12 @@ final class TransparentPaintTest extends PaginationTestCase
     #[TestWith(['color-function', 6, 'srgb-linear'])]
     #[TestWith(['color-function', 6, 'display-p3'])]
     #[TestWith(['color-function', 6, 'display-p3-linear'])]
+    #[TestWith(['color-function', 6, 'a98-rgb'])]
+    #[TestWith(['color-function', 6, 'prophoto-rgb'])]
+    #[TestWith(['color-function', 6, 'rec2020'])]
+    #[TestWith(['color-function', 6, 'xyz'])]
+    #[TestWith(['color-function', 6, 'xyz-d50'])]
+    #[TestWith(['color-function', 6, 'xyz-d65'])]
     public function testTransparentValuesFromWpt(string $model, int $count, string $space = ''): void
     {
         $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-color/parsing/color-valid-'.$model.'.html');

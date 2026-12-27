@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
+use LogicException;
+
 final class SrgbGamut
 {
     private const float JND = 0.02;
@@ -45,9 +47,9 @@ final class SrgbGamut
         return self::mapOutsideGamut($linear, $lab, $clip);
     }
 
-    public static function displayP3(array $values, bool $linear): string
+    public static function predefined(string $space, array $values): string
     {
-        $rgb = self::linearP3ToSrgb($linear ? $values : array_map(self::linear(...), $values));
+        $rgb = self::toLinearSrgb($space, $values);
         $hex = self::mapLinear($rgb, self::bytes(...));
         if ($hex !== null) {
             return $hex;
@@ -55,11 +57,51 @@ final class SrgbGamut
 
         // When conversion overflows, scale all three channels together to preserve the sign of Oklab lightness
         // because any nonzero lightness at this scale is outside the printable range.
-        $scale = max(array_map(abs(...), $values));
-        $scaled = array_map(static fn (float $channel): float => $linear
-            ? $channel / $scale : self::linear($channel, $scale), $values);
+        $scaled = self::toLinearSrgb($space, $values, max(array_map(abs(...), $values)));
 
-        return self::toOklab(self::linearP3ToSrgb($scaled))[0] > 0 ? 'ffffff' : Color::BLACK;
+        return self::toOklab($scaled)[0] > 0 ? 'ffffff' : Color::BLACK;
+    }
+
+    private static function toLinearSrgb(string $space, array $values, float $scale = 1): array
+    {
+        $channels = array_map(static fn (float $value): float => match ($space) {
+            'display-p3' => self::linear($value, $scale),
+            'a98-rgb' => self::signedPower($value / $scale, 563 / 256),
+            'prophoto-rgb' => abs($value) <= 1 / 32
+                ? $value / 16 * $scale ** -1.8 : self::signedPower($value / $scale, 1.8),
+            // Use the BT.1886 display transfer function for Rec. 2020 to match CSS Color 4. Keep negative
+            // channels signed until gamut mapping.
+            'rec2020' => self::signedPower($value / $scale, 2.4),
+            default => $value / $scale,
+        }, $values);
+        [$r, $g, $b] = $channels;
+
+        return match ($space) {
+            'display-p3', 'display-p3-linear' => self::linearP3ToSrgb($channels),
+            'xyz', 'xyz-d65' => self::fromXyz($channels),
+            'xyz-d50' => self::fromD50($channels),
+            'a98-rgb' => self::fromXyz([
+                573536 / 994567 * $r + 263643 / 1420810 * $g + 187206 / 994567 * $b,
+                591459 / 1989134 * $r + 6239551 / 9945670 * $g + 374412 / 4972835 * $b,
+                53769 / 1989134 * $r + 351524 / 4972835 * $g + 4929758 / 4972835 * $b,
+            ]),
+            'prophoto-rgb' => self::fromD50([
+                0.7977666449006423 * $r + 0.13518129740053308 * $g + 0.0313477341283922 * $b,
+                0.2880748288194013 * $r + 0.711835234241873 * $g + 0.00008993693872564 * $b,
+                0.8251046025104602 * $b,
+            ]),
+            'rec2020' => self::fromXyz([
+                63426534 / 99577255 * $r + 20160776 / 139408157 * $g + 47086771 / 278816314 * $b,
+                26158966 / 99577255 * $r + 472592308 / 697040785 * $g + 8267143 / 139408157 * $b,
+                19567812 / 697040785 * $g + 295819943 / 278816314 * $b,
+            ]),
+            default => throw new LogicException($space),
+        };
+    }
+
+    private static function signedPower(float $value, float $power): float
+    {
+        return ($value < 0 ? -1 : 1) * abs($value) ** $power;
     }
 
     // Combine the CSS Color 4 matrices for linear Display P3 to XYZ and XYZ to linear sRGB so neutral grays
@@ -98,17 +140,21 @@ final class SrgbGamut
             ? ($v + 16 / 116) ** 3 : $v * 116 * 27 / 24389;
         $x = $inverse($y + $a / 500) * (0.3457 / 0.3585);
         $z = $inverse($y - $b / 200) * (0.2958 / 0.3585);
-        $y = $inverse($y);
 
-        // CSS Lab uses a D50 white point.
-        // Convert to D65 with the Bradford transform before converting XYZ to linear sRGB.
-        $d65 = [
+        return self::fromD50([$x, $inverse($y), $z]);
+    }
+
+    private static function fromD50(array $xyz): array
+    {
+        [$x, $y, $z] = $xyz;
+
+        // Lab, ProPhoto RGB and XYZ D50 share a D50 white point. Use the Bradford transform to adapt the D50
+        // white point to D65 for sRGB.
+        return self::fromXyz([
             0.955473421488075 * $x - 0.02309845494876471 * $y + 0.06325924320057072 * $z,
             -0.0283697093338637 * $x + 1.0099953980813041 * $y + 0.021041441191917323 * $z,
             0.012314014864481998 * $x - 0.020507649298898964 * $y + 1.330365926242124 * $z,
-        ];
-
-        return self::fromXyz($d65);
+        ]);
     }
 
     private static function fromXyz(array $xyz): array

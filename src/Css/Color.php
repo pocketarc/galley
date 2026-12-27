@@ -6,11 +6,15 @@ namespace PocketArc\Galley\Css;
 
 final class Color
 {
+    private const array PREDEFINED = [
+        'srgb', 'srgb-linear', 'display-p3', 'display-p3-linear', 'a98-rgb', 'prophoto-rgb', 'rec2020',
+        'xyz', 'xyz-d50', 'xyz-d65',
+    ];
     private const array HUE_OFFSETS = [0, 240, 120];
     private const string CONTRAST_CURRENT = 'contrast-color(currentcolor)';
     private const string DOUBLE_CONTRAST_CURRENT = 'contrast-color(contrast-color(currentcolor))';
 
-    // The 1,024-significant-digit limit keeps exact multiplication tractable near HWB and linear sRGB rounding boundaries.
+    // Use a significant digit limit to keep exact multiplication near a rounding boundary tractable.
     private const int MAX_COMPONENT_DIGITS = 1024;
 
     public const string BLACK = '000000';
@@ -204,7 +208,8 @@ final class Color
 
             return self::functional($model, $function[2]);
         }
-        if (preg_match('/\Acolor\([ \t\r\n\f]*((?:srgb|display-p3)(?:-linear)?)[ \t\r\n\f]++([^()]*+)\)\z/', $value, $function)) {
+        if (preg_match('/\Acolor\([ \t\r\n\f]*([a-z0-9-]++)[ \t\r\n\f]++([^()]*+)\)\z/', $value, $function)
+            && in_array($function[1], self::PREDEFINED, true)) {
             return self::functional($function[1], $function[2]);
         }
         if (!str_starts_with($value, '#')) {
@@ -276,10 +281,8 @@ final class Color
         if ($model === 'lab' || $model === 'oklab') {
             return SrgbGamut::lab($values, $model === 'oklab');
         }
-        if ($model === 'display-p3' || $model === 'display-p3-linear') {
-            if ($values[0] !== $values[1] || $values[1] !== $values[2]) {
-                return SrgbGamut::displayP3($values, $model === 'display-p3-linear');
-            }
+        if (($model === 'display-p3' || $model === 'display-p3-linear')
+            && $values[0] === $values[1] && $values[1] === $values[2]) {
             // Keep the original decimals for neutral grays because Display P3 and sRGB use the same white
             // point and transfer curve, and rounding twice shifts their channels.
             $model = $model === 'display-p3' ? 'srgb' : 'srgb-linear';
@@ -290,6 +293,9 @@ final class Color
         if ($model === 'srgb-linear') {
             return SrgbGamut::mapLinear($values, static fn (array $rgb) => self::roundedBytes($rgb,
                 static fn (int $index, int $lower) => ColorDecimal::linearRoundsUp($channels[$index], $lower)));
+        }
+        if (in_array($model, self::PREDEFINED, true)) {
+            return SrgbGamut::predefined($model, $values);
         }
         if ($model === 'hwb') {
             return self::hueColor(self::hwb($values), $channels, ColorDecimal::hwbRoundsUp(...));
@@ -393,8 +399,8 @@ final class Color
             'lab' => $index === 0 ? $number : $number * 1.25,
             'lch' => $index === 0 ? $number : $number * 1.5,
             'oklab', 'oklch' => $number / ($index === 0 ? 100 : 250),
-            'srgb', 'srgb-linear', 'display-p3', 'display-p3-linear' => $number / 100,
-            default => $number,
+            'hsl', 'hwb' => $number,
+            default => $number / 100,
         };
     }
 

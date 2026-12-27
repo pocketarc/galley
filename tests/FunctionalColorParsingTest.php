@@ -59,6 +59,12 @@ final class FunctionalColorParsingTest extends TestCase
     #[TestWith(['srgb-linear', '595959', '7c7c89'])]
     #[TestWith(['display-p3', '1a1a1a', '333341'])]
     #[TestWith(['display-p3-linear', '595959', '7c7c8a'])]
+    #[TestWith(['a98-rgb', '131313', '30303e'])]
+    #[TestWith(['prophoto-rgb', '222222', '3d4253'])]
+    #[TestWith(['rec2020', '0d0d0d', '272837'])]
+    #[TestWith(['xyz', '615755', '807985'])]
+    #[TestWith(['xyz-d50', '5a5863', '767a99'])]
+    #[TestWith(['xyz-d65', '615755', '807985'])]
     public function testUpstreamColorFunctionValues(string $space, string $gray, string $mixed): void
     {
         $html = file_get_contents(self::WPT.'color-valid-color-function.html');
@@ -89,17 +95,25 @@ final class FunctionalColorParsingTest extends TestCase
     {
         $html = file_get_contents(self::WPT.'color-invalid-color-function.html');
         self::assertIsString($html);
-        $rgb = explode('for (const colorSpace of XYZ_SPACES)', $html)[0];
-        preg_match_all('/test_invalid_value\("color", `([^`]+)`/', $rgb, $templates);
-        preg_match_all('/test_invalid_value\("color", "([^"]+)"/', $html, $literals);
-        self::assertCount(13, $templates[1]);
-        self::assertCount(13, $literals[1]);
-        foreach ($templates[1] as $case) {
-            foreach (['srgb', 'srgb-linear', 'display-p3', 'display-p3-linear'] as $space) {
-                $input = str_replace('${colorSpace}', $space, $case);
-                self::assertNull(Color::parsePaint($input), $input);
+        $groups = explode('for (const colorSpace of XYZ_SPACES)', $html);
+        self::assertCount(2, $groups);
+        $spaces = [
+            ['srgb', 'srgb-linear', 'display-p3', 'display-p3-linear', 'a98-rgb', 'prophoto-rgb', 'rec2020'],
+            ['xyz', 'xyz-d50', 'xyz-d65'],
+        ];
+        foreach ($groups as $index => $group) {
+            preg_match_all('/test_invalid_value\("color", `(color\([^`]+\))`/', $group, $templates);
+            self::assertCount(13, $templates[1]);
+            foreach ($spaces[$index] as $space) {
+                foreach ($templates[1] as $case) {
+                    $input = str_replace('${colorSpace}', $space, $case);
+                    self::assertNull(Color::parsePaint($input), $input);
+                }
+                self::assertNull(Color::parsePaint($space.'(0 0 0)'));
             }
         }
+        preg_match_all('/test_invalid_value\("color", "([^"]+)"/', $html, $literals);
+        self::assertCount(13, $literals[1]);
         foreach ($literals[1] as $input) {
             self::assertNull(Color::parse($input), $input);
         }
