@@ -4480,6 +4480,8 @@ In [HSL](#hsl-functions) and [HWB](#hwb-colors), the shorter path from red to bl
 
 A gray can have an explicit hue. In `color-mix(in hsl, hsl(240 0% 50%), red)`, the gray contributes its hue of 240 degrees. The result is `#bf40bf`. Replace that gray with `rgb(50% 50% 50%)` and the result is `#bf4040`. Converting the RGB gray to HSL leaves its hue missing, so Galley uses the hue of red for both colors.
 
+The same rule applies to white. In `color-mix(in hsl, lch(100% 0 0), blue)`, converting white from LCH to HSL leaves its hue missing. Both colors use the blue hue, giving `#9f9fdf`. In `color-mix(in hsl, hsl(0 100% 100%), blue)`, both inputs are already in HSL. White retains its explicit hue and saturation, giving `#ff80ff`.
+
 The next example mixes the text color with white in sRGB.
 
 ```css
