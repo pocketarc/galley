@@ -65,7 +65,7 @@ final class Declarations
     {
         $offset = 0;
         while ($offset < strlen($css)) {
-            $end = Tokenizer::declarationBoundary($css, ';!', $offset);
+            $end = Tokenizer::declarationBoundary($css, ';!', $offset) ?? strlen($css);
             $declaration = trim(substr($css, $offset, $end - $offset));
             $important = ($css[$end] ?? '') === '!';
             if ($important) {

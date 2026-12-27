@@ -9,6 +9,8 @@ use PocketArc\Galley\WinAnsi;
 
 final class Tokenizer
 {
+    public const array CLOSING = ['(' => ')', '[' => ']', '{' => '}'];
+
     // CSS Syntax excludes nonbreaking spaces and bidirectional override characters from identifier code
     // points.
     private const string NAME_START = 'a-zA-Z_\x{b7}\x{c0}-\x{d6}\x{d8}-\x{f6}\x{f8}-\x{37d}\x{37f}-\x{1fff}'
@@ -60,20 +62,40 @@ final class Tokenizer
         return $tokens;
     }
 
-    public static function declarationBoundary(string $source, string $delimiters, int $offset = 0): int
+    public static function declarationBoundary(string $source, string $delimiters, int $offset = 0): ?int
     {
-        $tokens = '('.$delimiters;
-        while (true) {
+        $tokens = '()[]{}\\'.$delimiters;
+        $closing = [];
+        while ($offset < strlen($source)) {
             $offset += strcspn($source, $tokens, $offset);
-            $token = $source[$offset] ?? '';
-            if ($token === '(') {
-                $offset = self::functionEnd($source, $offset) ?? strlen($source);
-            } elseif ($token === '!' && $offset > 0 && substr($source, $offset - 1, 4) === '<!--') {
-                $offset += 3;
-            } else {
+            if (!isset($source[$offset])) {
+                break;
+            }
+            $token = $source[$offset];
+            if ($token === '\\') {
+                if (!isset($source[$offset + 1])) {
+                    return null;
+                }
+                $offset += 2;
+                continue;
+            }
+            if ($closing === [] && str_contains($delimiters, $token)) {
+                if ($token === '!' && $offset > 0 && substr($source, $offset - 1, 4) === '<!--') {
+                    $offset += 3;
+                    continue;
+                }
+
                 return $offset;
             }
+            if (isset(self::CLOSING[$token])) {
+                $closing[] = self::CLOSING[$token];
+            } elseif (str_contains(')]}', $token) && array_pop($closing) !== $token) {
+                return null;
+            }
+            ++$offset;
         }
+
+        return $closing === [] ? $offset : null;
     }
 
     public static function splitList(string $source, string $separator): iterable
@@ -94,25 +116,9 @@ final class Tokenizer
 
     public static function functionEnd(string $value, int $opening): ?int
     {
-        $offset = $opening + 1;
-        $depth = 1;
-        do {
-            $offset += strcspn($value, '()\\', $offset);
-            if (!isset($value[$offset])) {
-                return null;
-            }
-            if ($value[$offset] === '\\') {
-                if (!isset($value[$offset + 1])) {
-                    return null;
-                }
-                $offset += 2;
-                continue;
-            }
-            $depth += $value[$offset] === '(' ? 1 : -1;
-            ++$offset;
-        } while ($depth > 0);
+        $end = self::declarationBoundary($value, ')', $opening + 1);
 
-        return $offset;
+        return $end === null || $end === strlen($value) ? null : $end + 1;
     }
 
     public static function checkStrings(string $source, array $strings): void
