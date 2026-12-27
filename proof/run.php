@@ -61,6 +61,9 @@ $suites = [
     'CSS Selectors Web Platform Tests' => [
         'wpt/css/selectors/selectors-4/lang-0[01][01579].html', Font::TimesRoman, null,
     ],
+    'Web Platform Test for CSS direction selectors' => [
+        'wpt/css/selectors/dir-selector-white-space-001.html', Font::TimesRoman, new Paper(480, 480, 48),
+    ],
     'HTML Web Platform Tests' => [
         'wpt/html/editing/the-hidden-attribute/hidden-1[a-z].html', Font::TimesRoman, null,
     ],

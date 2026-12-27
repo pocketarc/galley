@@ -20,6 +20,7 @@ final class SelectorParser
     private array $filters = [];
     private array $relations = [];
     private array $languages = [];
+    private array $directions = [];
     private ?string $pseudoElement = null;
 
     public function __construct(
@@ -42,7 +43,7 @@ final class SelectorParser
     private function selector(CompoundSelector $subject, array $specificity): Selector
     {
         return new Selector($subject, $this->prefixes, $this->needsTotals, $specificity,
-            $this->filters, $this->relations, $this->languages, $this->pseudoElement);
+            $this->filters, $this->relations, $this->languages, $this->pseudoElement, $this->directions);
     }
 
     private function chain(array &$specificity, int $depth): CompoundSelector
@@ -171,6 +172,10 @@ final class SelectorParser
                 ++$specificity[2];
             } elseif (preg_match('/:empty/Ai', $selector, $token, 0, $this->offset)) {
                 $empty = true;
+                ++$specificity[2];
+            } elseif (preg_match('/:dir\(\s*((?:-?[a-z_]|--)[a-z0-9_-]*+)\s*\)/Ai', $selector, $token, 0, $this->offset)) {
+                $this->directions[strtolower($token[1])][++$this->nextPrefix] = true;
+                $required[] = $this->nextPrefix;
                 ++$specificity[2];
             } elseif (preg_match('/:lang\(([^()]*)\)/Ai', $selector, $token, 0, $this->offset)) {
                 $this->languages[++$this->nextPrefix] = LanguageSelector::parse($token[1], $this->strings)

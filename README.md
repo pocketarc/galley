@@ -399,7 +399,7 @@ Use `margin-block: 8px 12px` on paragraphs to leave 8 pixels above and 12 pixels
 
 To center a block, set `margin: 0 auto`. Galley divides the remaining space equally between the left and right margins. In a 200-pixel parent, `<p style="max-width: 240px; margin: 0 auto">Order 17</p>` fills the available width. In a 300-pixel parent, the paragraph is 240 pixels wide with 30 pixels on each side. To align a block with its parent's right edge, set `margin-left: auto` and leave the right margin at zero. On each sheet, Galley uses the parent's content width to calculate percentage values for left and right margins and padding.
 
-Galley supports only horizontal, left-to-right layout. To declare this layout explicitly, set `writing-mode: horizontal-tb` and `direction: ltr`.
+Galley supports horizontal, left-to-right layout only. Use `<html dir="ltr">` to set the direction in HTML. Use `dir="auto"` when the direction resolves to left to right. In CSS, `p:dir(ltr)` matches paragraphs with left-to-right HTML direction, including inherited direction. The selector `p[dir=ltr]` matches only paragraphs with their own `dir=ltr` attribute. The CSS defaults are `writing-mode: horizontal-tb` and `direction: ltr`.
 
 Use logical properties to set sizes, margins and padding on `html`, `body` and their block descendants. You can also set the width, style and color of each border.
 
@@ -790,7 +790,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of the 315 visual comparisons, 115 are unchanged pairs from Web Platform Tests (WPT).
+The 316 visual comparisons include 116 unchanged pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
@@ -802,7 +802,7 @@ Of the 315 visual comparisons, 115 are unchanged pairs from Web Platform Tests (
 | CSS Logical Properties | 1 |
 | CSS Generated Content | 1 |
 | CSS Lists and Counters | 7 |
-| CSS Selectors | 8 |
+| CSS Selectors | 9 |
 | HTML | 5 |
 
 Proof uses its default print settings for the CSS Page tests.
@@ -860,6 +860,8 @@ Eight [CSS Selectors tests](https://github.com/web-platform-tests/wpt/tree/d5811
 - In one test, `:lang()` matches the document language and turns all the text green.
 - In five tests, `:lang()` matches individual spans and turns their text from red to green.
 - In two tests, `:lang()` doesn't match, so the text stays green.
+
+The ninth CSS Selectors test covers whitespace around the argument to `:dir()`. All three squares must turn green. PHPUnit runs 29 selector queries and 22 automatic direction cases from two additional WPT files without JavaScript.
 
 PHPUnit runs all three assertions from the WPT [specificity test for `:is()`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/is-specificity.html). It checks that the target element is 30 pixels wide and 20 pixels high and has a font size of 10 pixels.
 

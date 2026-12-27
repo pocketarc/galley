@@ -825,6 +825,10 @@ sources:
   - proof/wpt/css/selectors/parsing/parse-where.html
   - proof/wpt/css/selectors/root-siblings.html
   - proof/wpt/css/selectors/scope-without-scoping.html
+  - proof/wpt/css/selectors/dir-selector-auto.html
+  - proof/wpt/css/selectors/dir-selector-querySelector.html
+  - proof/wpt/css/selectors/dir-selector-white-space-001-ref.html
+  - proof/wpt/css/selectors/dir-selector-white-space-001.html
   - proof/wpt/css/selectors/selectors-4/lang-000.html
   - proof/wpt/css/selectors/selectors-4/lang-000-ref.html
   - proof/wpt/css/selectors/selectors-4/lang-005.html
@@ -941,6 +945,7 @@ sources:
   - src/Html/Block.php
   - src/Html/Flow.php
   - src/Html/ElementStrings.php
+  - src/Html/Direction.php
   - src/Html/Language.php
   - src/Html/ListHints.php
   - src/Html/ListMarker.php
@@ -1065,6 +1070,7 @@ sources:
   - tests/InlineValueTest.php
   - tests/InlineLanguageTest.php
   - tests/JustificationTest.php
+  - tests/DirectionSelectorTest.php
   - tests/LanguageSelectorTest.php
   - tests/LineBreakTest.php
   - tests/LineHeightUnitTest.php
@@ -1725,6 +1731,12 @@ In `block-languages-print.html`, [`text-transform: capitalize`](/reference/html/
 The last paragraph on that sheet clears the [section language](/reference/html/#block-languages) with `lang=""`, so it reads `Ijzer`. The next paragraph inherits Dutch again and starts the second sheet with `IJzer`. The reference spells out the six lines and forces the break.
 
 A PDF could look right even if a screen reader received the wrong language. `BlockLanguageTest.php` checks the language on the PDF catalog and on each heading and paragraph tag. It also checks that a three-page paragraph has one tag with one language and three page references.
+
+## Why all three squares turn green
+
+The [WPT direction selector test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/dir-selector-white-space-001.html) starts with three red squares, each 100 pixels wide and 100 pixels tall. Each has `dir="ltr"`. Three rules turn them green using [`:dir()`](/reference/html/#direction-selectors) with a space before `ltr`, after it or on both sides. The reference sets all three backgrounds to green directly. Proof uses a 480-pixel square sheet so the instructions and all three squares fit on one page.
+
+`DirectionSelectorTest.php` also reads [29 selector queries](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/dir-selector-querySelector.html) and [22 automatic direction checks](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/dir-selector-auto.html). It repeats the text and attribute changes on the parsed HTML and checks both directions without executing JavaScript. This tests right-to-left matching independently of the PDF renderer, which supports only left-to-right layout.
 
 ## Why only Bonjour moves to the right
 
@@ -2472,7 +2484,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 315 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 316 comparisons. In 116 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
