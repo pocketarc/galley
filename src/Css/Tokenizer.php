@@ -142,7 +142,7 @@ final class Tokenizer
                 if ($code <= 127) {
                     return chr($code);
                 }
-                if ($code < 0xa0 || $code > 0x20ac) {
+                if ($code < 0xa0 || $code > 0x2122) {
                     throw new InvalidArgumentException(self::STRING_ERROR);
                 }
 

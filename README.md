@@ -8,6 +8,8 @@ Galley prints on US Letter pages in Courier by default. It supports printable AS
 
 Use precomposed letters for words such as `café` and `piñata`. In HTML, `caf&eacute;` and `café` print the same word. Use CSS to display `café` as `CAFÉ`. Readers can copy `café`.
 
+Use `20 °C`, `12 × 8 cm`, `½` or `©` directly in page text. HTML character references such as `&times;` and CSS escapes such as `\D7` render the same multiplication sign as a literal `×`.
+
 For `€25`, use `€25` or `&euro;25` in HTML. In CSS, use `content: "€25"` or `content: "\20AC 25"`. The space ends the escape and does not appear in the price. Each sign is as wide as one digit in each of the twelve built-in fonts.
 
 Set `font-family` on the root element, `body` or any block inside `body`. In this example, Galley prints `h1` headings in Helvetica, stock codes in Courier and the rest of the text in Times-Roman.
@@ -782,7 +784,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 311 visual comparisons include 115 unchanged pairs from Web Platform Tests (WPT).
+The 312 visual comparisons include 115 unchanged pairs from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
