@@ -195,8 +195,14 @@ final class Color
         if ($value === self::CURRENT || $value === self::TRANSPARENT) {
             return $value;
         }
-        if (preg_match('/\A(rgba?|hsla?|hwb)\(([^()]*+)\)\z/', $value, $function)) {
-            return self::functional(substr($function[1], 0, 3), $function[2]);
+        if (preg_match('/\A(rgba?|hsla?|hwb|lab|oklab)\(([^()]*+)\)\z/', $value, $function)) {
+            $model = match ($function[1]) {
+                'rgba' => 'rgb',
+                'hsla' => 'hsl',
+                default => $function[1],
+            };
+
+            return self::functional($model, $function[2]);
         }
         if (preg_match('/\Acolor\([ \t\r\n\f]*(srgb(?:-linear)?)[ \t\r\n\f]++([^()]*+)\)\z/', $value, $function)) {
             return self::functional($function[1], $function[2]);
@@ -261,6 +267,9 @@ final class Color
                 return null;
             }
             $values[] = $value;
+        }
+        if ($model === 'lab' || $model === 'oklab') {
+            return SrgbGamut::lab($values, $model === 'oklab');
         }
         if ($model === 'srgb') {
             return SrgbGamut::map($values, static fn () => self::rgb($channels, false, normalized: true));
@@ -347,6 +356,16 @@ final class Color
             return null;
         }
         $unit = $parts[2] ?? '';
+        if ($model === 'lab' || $model === 'oklab') {
+            if ($unit !== '%') {
+                return $unit === '' ? $number : null;
+            }
+            if ($model === 'oklab') {
+                return $number / ($index === 0 ? 100 : 250);
+            }
+
+            return $index === 0 ? $number : $number * 1.25;
+        }
         $normalized = $model === 'srgb' || $model === 'srgb-linear';
         if ($normalized || $index !== 0) {
             if ($unit !== '%' && ($legacy || $unit !== '')) {

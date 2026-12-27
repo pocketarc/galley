@@ -17,6 +17,7 @@ final class ContrastColorTest extends TestCase
         'contrast-color(white)' => '000000',
         'contrast-color(black)' => 'ffffff',
         'contrast-color(pink)' => '000000',
+        'contrast-color(lab(0.2 0.5 0.2))' => 'ffffff',
         'contrast-color(color(srgb 10 10 10))' => '000000',
         'contrast-color(color(srgb -10 -10 -10))' => 'ffffff',
         'contrast-color(contrast-color(pink))' => 'ffffff',
