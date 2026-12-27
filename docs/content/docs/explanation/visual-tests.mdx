@@ -1201,7 +1201,9 @@ sources:
   - src/Css/AspectRatio.php
   - src/Css/AttributeSelector.php
   - src/Css/Color.php
+  - src/Css/ColorCoordinates.php
   - src/Css/ColorMix.php
+  - src/Css/SrgbHue.php
   - src/Css/CompoundSelector.php
   - src/Css/CounterStyle.php
   - src/Css/ListSymbol.php
@@ -2278,6 +2280,8 @@ The [first linear sRGB test](https://github.com/web-platform-tests/wpt/blob/d581
 ## Why a nested color mix needs fractional channels
 
 The [nested mix test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color/color-mix-currentcolor-nested-for-color-property.html) mixes blue text with lime and then mixes the result with white. The first mix has green and blue channels of 127.5 on a scale from 0 to 255. Mixing each with 255 gives 191.25, which rounds to 191. Rounding the first mix to 128 would give 191.5 and print both channels one step too bright.
+
+`ColorMixTest.php` also compares the PDF output for [HSL and HWB mixes](/reference/html/#mixing-colors) with output for explicit hex colors. Two grays with different hues look identical on their own. Mixing each with red reveals whether Galley kept the hue through a nested mix.
 
 Two more [sRGB mix](/reference/html/#mixing-colors) tests check inheritance. In `color-mix-currentcolor-001`, the inner box inherits the background formula and uses its own green text color. The square must be green. In `color-mix-currentcolor-003`, the inner box inherits the pale green text color that the outer box already mixed with white.
 

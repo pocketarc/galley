@@ -30,12 +30,12 @@ final class ColorMix
             return null;
         }
         $offset += strlen($match[0]);
-        $polar = str_ends_with($match[1], 'lch');
+        $polar = in_array($match[1], ['hsl', 'hwb', 'lch', 'oklch'], true);
         if (!$polar && isset($match[2])) {
             return null;
         }
 
-        if (!in_array($match[1], [...Color::PREDEFINED, 'lab', 'oklab', 'lch', 'oklch'], true)) {
+        if (!$polar && !in_array($match[1], [...Color::PREDEFINED, 'lab', 'oklab'], true)) {
             return null;
         }
         // Weighted averaging commutes with the linear transformations among XYZ, linear Display P3, and linear
@@ -66,7 +66,7 @@ final class ColorMix
         return true;
     }
 
-    public function add(string|array $color): bool
+    public function add(string|ColorCoordinates $color): bool
     {
         if ($this->percentage === null) {
             ++$this->omitted;
@@ -83,7 +83,7 @@ final class ColorMix
         return true;
     }
 
-    public function result(): array|string|null
+    public function result(): ColorCoordinates|string|null
     {
         $hundred = new LengthScale(100);
         $comparison = $this->sum->compare($hundred);
@@ -111,20 +111,22 @@ final class ColorMix
                 $transparent = true;
                 continue;
             }
-            $rgb = is_array($color) ? $color : array_map(hexdec(...), str_split($color, 2));
-            if ($first === null) {
-                $first = $rgb;
-            } elseif ($this->hue === 'longer' || $first != $rgb) {
+            $input = is_string($color) ? ColorCoordinates::hex($color) : $color;
+            $converted = $input->convert($this->space);
+            $coordinates = $converted->values;
+            $initial = $first === null;
+            if ($initial) {
+                $first = $converted;
+            } elseif ($this->hue === 'longer' || $first->values !== $coordinates || $first->rgb != $converted->rgb) {
                 $constant = false;
             }
-            $coordinates = SrgbGamut::mixCoordinates($this->space, $rgb);
             $total += $weight;
             $channels[0] += $weight * $coordinates[0];
             $channels[1] += $weight * $coordinates[1];
             if ($this->hue === null) {
                 $channels[2] += $weight * $coordinates[2];
             } else {
-                $hue = $this->interpolateHue($hue, $coordinates[2], $weight / $total);
+                $hue = $initial ? $coordinates[2] : $this->interpolateHue($hue, $coordinates[2], $weight / $total);
             }
         }
         if ($total == 0) {
@@ -138,7 +140,7 @@ final class ColorMix
             return $first;
         }
 
-        return SrgbGamut::mixChannels($this->space, [
+        return ColorCoordinates::from($this->space, [
             $channels[0] / $total,
             $channels[1] / $total,
             $this->hue === null ? $channels[2] / $total : $hue,
@@ -148,9 +150,11 @@ final class ColorMix
     private function interpolateHue(?float $from, ?float $to, float $progress): ?float
     {
         // For a neutral color, use the other color's hue during interpolation.
-        if ($from === null || $to === null) {
-            return $from ?? $to;
+        if ($from === null && $to === null) {
+            return null;
         }
+        $from ??= $to;
+        $to ??= $from;
         $delta = $to - $from;
         $delta += match ($this->hue) {
             'increasing' => $delta < 0 ? 360 : 0,
