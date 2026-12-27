@@ -95,6 +95,8 @@ To print a page number after each table-of-contents entry, use `nav a::after { c
 
 To align page numbers at the right edge of a contents page, use `nav a::after { content: leader(dotted) target-counter(attr(href), page) }`. Each entry needs its own line. Use `leader(solid)` for underscores and `leader(space)` for a blank gap. Use `leader(".-")` to repeat a pattern.
 
+In older documents, a link to `#fees` can point to `<a name="fees">Fees</a>`. Galley checks for an element with `id="fees"` first. If no element has that ID, it uses the first anchor with `name="fees"`. Use `id` in new documents.
+
 With `<abbr title="Estimated time of arrival">ETA</abbr>`, Galley prints only ETA with a dotted underline. To remove the underline, omit `title` or use `abbr { text-decoration: none }`.
 
 Galley prints `9 am` for `<time datetime="09:00">9 am</time>` and `$18` for `<data value="18">$18</data>`. You can use `datetime` and `value` in CSS selectors. To print `9 am` in navy, use `time[datetime="09:00"] { color: navy }`.
@@ -772,7 +774,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 306 visual comparisons include 115 unchanged pairs from the Web Platform Tests (WPT).
+The 307 visual comparisons include 115 unchanged pairs from the Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

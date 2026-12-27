@@ -9,5 +9,5 @@ final class LayoutTarget
     public bool $page = false;
     public bool $initial = false;
 
-    public function __construct(public readonly string $id) {}
+    public function __construct(public readonly string $key) {}
 }

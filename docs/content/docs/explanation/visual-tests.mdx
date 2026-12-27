@@ -10,6 +10,8 @@ sources:
   - proof/Rasterizer.php
   - proof/fixtures/abbreviation-print.html
   - proof/fixtures/abbreviation-ref.html
+  - proof/fixtures/named-anchors-print.html
+  - proof/fixtures/named-anchors-ref.html
   - proof/fixtures/anchors-print.html
   - proof/fixtures/anchors-ref.html
   - proof/fixtures/absolute-lengths-print.html
@@ -960,6 +962,7 @@ sources:
   - src/PdfWriter.php
   - tests/AbbreviationTest.php
   - tests/AnchorTest.php
+  - tests/NamedAnchorTest.php
   - tests/AbsoluteLengthTest.php
   - tests/AnPlusBTest.php
   - tests/AttributeSelectorTest.php
@@ -1305,6 +1308,12 @@ In the narrow example, a line fits five Courier characters. `See 1` leaves room 
 The contents page in `leaders-print.html` fits 20 Courier characters per line. Terms takes five characters and its page number takes one. The [leader](/reference/html/#leaders-in-a-table-of-contents) fills the remaining 14 places with dots. Late fees takes nine characters and its page number takes two, leaving nine dots.
 
 The reference has the dots and page numbers in the HTML. `LeaderTest.php` compares both PDFs and checks the end position in Courier, Helvetica and Times. In a proportional font, the gap can include a fraction of a dot's width. Galley leaves that fraction blank to keep the number at the right edge.
+
+## How a name identifies a destination
+
+The contents page in `named-anchors-print.html` refers to two [named anchors](/reference/html/#named-anchors). The first link points to `#terms`. The second points to `#late%20fees`, which matches the anchor named `late fees` after percent-decoding. Each entry takes its text and page number from the same anchor. The final paragraph refers back to the first heading and reads `See Terms / 2`.
+
+The reference spells out the entries and has plain headings. `NamedAnchorTest.php` checks that the two PDFs match and that a matching ID takes precedence over a name, even when the named anchor appears earlier.
 
 ## How a heading supplies a short label
 
@@ -2382,7 +2391,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 306 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 307 comparisons. In 115 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

@@ -67,7 +67,7 @@ final readonly class TargetReference
 
     public function resolve(Element $source, Stylesheet $styles, bool $defer = false): string|CounterValue|TargetLabel
     {
-        $target = $this->element($source);
+        $target = $this->element($source, $styles);
         if ($target === null) {
             return '';
         }
@@ -84,7 +84,7 @@ final readonly class TargetReference
         return $this->counter === null ? $styles->targetText($target) : $styles->targetCounter($target, $this->counter);
     }
 
-    public function element(Element $source): ?Element
+    public function element(Element $source, Stylesheet $styles): ?Element
     {
         $url = $this->attribute === null ? $this->url : $source->getAttribute($this->attribute) ?? '';
         $url = str_replace(["\t", "\r", "\n"], '', trim($url, "\x00..\x20"));
@@ -92,16 +92,14 @@ final readonly class TargetReference
             return null;
         }
 
-        // Match the literal fragment before decoding the ID.
-        $id = preg_replace_callback('/[\x00-\x20"\x3c\x3e\x60\x7f-\xff]/',
+        // Literal anchor names take precedence over percent-decoded IDs.
+        $fragment = preg_replace_callback('/[\x00-\x20"\x3c\x3e\x60\x7f-\xff]/',
             static fn (array $match) => rawurlencode($match[0]), substr($url, 1));
-        $document = $source->ownerDocument;
-        $target = $document->getElementById($id);
-        if ($target === null && str_contains($id, '%')) {
-            $id = rawurldecode($id);
-            $target = $document->getElementById($id);
+        $target = $styles->fragmentTarget($fragment);
+        if ($target === null && str_contains($fragment, '%')) {
+            $target = $styles->fragmentTarget(rawurldecode($fragment));
         }
 
-        return $target !== null && $target->id === $id ? $target : null;
+        return $target;
     }
 }

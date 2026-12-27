@@ -59,6 +59,7 @@ final class Stylesheet
     private readonly LengthCalculation|string $rootUnderlineOffset;
     private array $pendingRules = [];
     private array $targetTexts = [];
+    private ?array $namedAnchors = null;
     private array $pendingLabels = [];
     private array $targetLabels = [];
     private ?SplObjectStorage $counterTargets = null;
@@ -243,6 +244,34 @@ final class Stylesheet
         return $assignments === [] ? null : new ElementStrings($assignments, $element, $this);
     }
 
+    public function fragmentTarget(string $fragment): ?Element
+    {
+        // An ID match takes precedence even when the named anchor appears first.
+        $target = $this->document->getElementById($fragment);
+        if ($target !== null && $target->id === $fragment) {
+            return $target;
+        }
+        if ($this->namedAnchors === null) {
+            $this->namedAnchors = [];
+            foreach ($this->document->querySelectorAll('a[name]') as $anchor) {
+                $this->namedAnchors[$anchor->getAttribute('name')] ??= $anchor;
+            }
+        }
+
+        return $this->namedAnchors[$fragment] ?? null;
+    }
+
+    private function targetKey(Element $target): string
+    {
+        // A duplicate ID does not prevent a name match. Keep the named anchor's measurements separate from the first element with that ID.
+        if ($target->localName === 'a' && $target->hasAttribute('name')
+            && ($target->id === '' || $this->document->getElementById($target->id) !== $target)) {
+            return 'name:'.$target->getAttribute('name');
+        }
+
+        return 'id:'.$target->id;
+    }
+
     public function hasLayoutTargets(): bool
     {
         return $this->layoutTargets !== null;
@@ -260,14 +289,14 @@ final class Stylesheet
 
     public function targetInitial(Element $target): string
     {
-        return $this->targetValues['initials'][$target->id] ?? '';
+        return $this->targetValues['initials'][$this->targetKey($target)] ?? '';
     }
 
     public function targetCounter(Element $target, CounterReference $counter): CounterValue|string
     {
         if ($counter->name === 'page') {
             $number = $this->targetValues === null ? ($this->layoutTarget($target)?->page ? 1 : null)
-                : ($this->targetValues['pages'][$target->id] ?? null);
+                : ($this->targetValues['pages'][$this->targetKey($target)] ?? null);
 
             return $number === null ? '' : new CounterValue($counter, [$number]);
         }
@@ -278,15 +307,16 @@ final class Stylesheet
 
     public function targetText(Element $target): string
     {
-        if (isset($this->targetTexts[$target->id])) {
-            return $this->targetTexts[$target->id];
+        $key = $this->targetKey($target);
+        if (isset($this->targetTexts[$key])) {
+            return $this->targetTexts[$key];
         }
         if (!$this->visibleTarget($target)) {
-            return $this->targetTexts[$target->id] = '';
+            return $this->targetTexts[$key] = '';
         }
 
         // Read only the original text, including self-references and references to later elements.
-        return $this->targetTexts[$target->id] = ElementStrings::plainText($target, $this);
+        return $this->targetTexts[$key] = ElementStrings::plainText($target, $this);
     }
 
     public function isBlock(Element $element): bool
@@ -745,13 +775,13 @@ final class Stylesheet
     private function registerTargets(Element $source, GeneratedText $text): void
     {
         foreach ($text->targets($source) as $reference) {
-            $target = $reference->element($source);
+            $target = $reference->element($source, $this);
             if ($target === null || !$this->visibleTarget($target)) {
                 continue;
             }
             if ($reference->source === TextSource::FirstLetter || $reference->counter?->name === 'page') {
                 $this->layoutTargets ??= new SplObjectStorage();
-                $request = $this->layoutTargets[$target] ??= new LayoutTarget($target->id);
+                $request = $this->layoutTargets[$target] ??= new LayoutTarget($this->targetKey($target));
                 if ($reference->source === TextSource::FirstLetter) {
                     $request->initial = true;
                 } else {
