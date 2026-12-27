@@ -158,7 +158,7 @@ final class BorderColorTest extends PaginationTestCase
     #[TestWith(['p {border-color:blue rgba(0 0 0 / .5)}'])]
     #[TestWith(['p {border-block-color:transparent transparent transparent}'])]
     #[TestWith(['p {border-inline-end-color:rgb(0 0 0)red}'])]
-    #[TestWith(['html {border-bottom-color:blue}'])]
+    #[TestWith(['head {border-bottom-color:blue}'])]
     #[TestWith(['span {border-bottom-color:red}'])]
     public function testInvalidColorsAndContextsFailEvenInInactiveRules(string $rule): void
     {

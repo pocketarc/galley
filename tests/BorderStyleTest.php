@@ -130,7 +130,7 @@ final class BorderStyleTest extends PaginationTestCase
     #[TestWith(['@page {outline:groove}'])]
     #[TestWith(['@page {outline:hidden}'])]
     #[TestWith(['span {border-top-style:solid}'])]
-    #[TestWith(['html {border-style:solid}'])]
+    #[TestWith(['head {border-style:solid}'])]
     public function testUnsupportedStylesFailEvenInInactiveRules(string $rule): void
     {
         $this->expectException(InvalidArgumentException::class);

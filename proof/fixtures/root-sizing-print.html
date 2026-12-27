@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<link rel="match" href="root-sizing-ref.html">
+<style>
+  @page { size: 240px 160px; margin: 10px; }
+  :root { block-size: 100%; box-sizing: border-box; border: 2px solid navy; padding: 8px; }
+  body { height: 75%; }
+  header { height: 40%; background: lightblue; }
+  section { min-block-size: 60%; background: lightgreen; }
+</style>
+<header>Receipt</header>
+<section>Total 42</section>

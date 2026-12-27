@@ -251,7 +251,7 @@ final class BorderWidthTest extends TestCase
     #[TestWith(['p {border-color: red, blue}'])]
     #[TestWith(['p {border-left-color: blue red}'])]
     #[TestWith(['body {border-width:0%}'])]
-    #[TestWith(['html {border-color:navy}'])]
+    #[TestWith(['head {border-color:navy}'])]
     #[TestWith(['span {border-right-width:0}'])]
     #[TestWith(['@page {border-style:dashed}'])]
     #[TestWith(['@page {@top-left {border-width:1vw}}'])]

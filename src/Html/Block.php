@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Html;
 
+use Closure;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Css\Declarations;
 use PocketArc\Galley\Css\Length;
@@ -12,6 +13,7 @@ use PocketArc\Galley\Css\TextAlignment;
 
 final readonly class Block
 {
+    public iterable $children;
     public bool $flowRoot;
     public int $marginTop;
     public int $marginBottom;
@@ -47,15 +49,17 @@ final readonly class Block
 
     public function __construct(
         array $style,
-        public iterable $children,
+        iterable|Closure $children,
         public string $pageName,
         public TextAlignment $alignment,
         public TextRole $role,
         public ?Language $language = null,
         public WrapMode $wrapping = WrapMode::AllowSplits,
         public bool $continuesParagraph = false,
+        ?int $containingHeight = null,
+        bool $root = false,
     ) {
-        $this->flowRoot = in_array($style['display'] ?? null, ['flow-root', 'flow-root list-item'], true);
+        $this->flowRoot = $root || in_array($style['display'] ?? null, ['flow-root', 'flow-root list-item'], true);
         $this->marginTop = $style['margin-top'] ?? 0;
         $this->marginBottom = $style['margin-bottom'] ?? 0;
         $this->marginLeft = array_key_exists('margin-left', $style) ? $style['margin-left'] : 0;
@@ -83,9 +87,12 @@ final readonly class Block
         $this->maximumWidth = $style['max-width'] ?? null;
         $insets = $this->topInset + $this->bottomInset;
         $includedHeight = $this->borderBox ? $insets : 0;
-        $minimum = max($style['height'] ?? 0, $style['min-height'] ?? 0);
-        $this->height = isset($style['height']) ? max(0, $style['height'] - $includedHeight) : null;
+        $height = self::resolveHeight($style['height'] ?? null, $containingHeight);
+        $minimum = max($height ?? 0, self::resolveHeight($style['min-height'] ?? null, $containingHeight) ?? 0);
         $this->minimumHeight = max(0, $minimum - $includedHeight);
+        // A percentage height needs a definite content height. A percentage `min-height` alone still lets the parent grow with its contents.
+        $this->height = $height === null ? null : $this->minimumHeight;
+        $this->children = $children instanceof Closure ? $children($this->height) : $children;
         $this->reservedHeight = $minimum > 0 && !$this->borderBox
             ? $minimum + $insets
             : $minimum;
@@ -95,5 +102,14 @@ final readonly class Block
         $this->bookmark = Bookmark::forBlock($role, $style);
         $this->strings = $style['string-set'] ?? [];
         $this->marker = $style['marker'] ?? null;
+    }
+
+    private static function resolveHeight(int|Length|null $value, ?int $basis): ?int
+    {
+        if (!$value instanceof Length) {
+            return $value;
+        }
+
+        return $basis === null ? null : $value->percentageOf($basis, 1);
     }
 }

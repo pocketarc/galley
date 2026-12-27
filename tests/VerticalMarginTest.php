@@ -130,7 +130,7 @@ final class VerticalMarginTest extends PaginationTestCase
     #[TestWith(['<p style="margin:2% 0">A</p>'])]
     #[TestWith(['<p style="margin-bottom:-2px">A</p>'])]
     #[TestWith(['<span style="margin-top:10px">A</span>'])]
-    #[TestWith(['<html style="margin-bottom:1px">A'])]
+    #[TestWith(['<html style="margin-bottom:1%">A'])]
     #[TestWith(['<div style="height:24px"><p style="margin-bottom:5px">A</p></div>'])]
     #[TestWith(['<p style="margin-top:21px">A</p>'])]
     public function testUnusableMargins(string $html): void

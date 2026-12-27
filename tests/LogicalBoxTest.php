@@ -141,7 +141,7 @@ final class LogicalBoxTest extends PaginationTestCase
         self::assertSame(Pdf::html($body)->output(), Pdf::html($css.$body)->output());
     }
 
-    #[TestWith(['html {inline-size:100px}'])]
+    #[TestWith(['html {inline-size:110%}'])]
     #[TestWith(['span {padding-inline:1px}'])]
     #[TestWith(['p {margin-inline:0 auto 0}'])]
     #[TestWith(['p {padding-inline-start:0 1px}'])]
@@ -149,7 +149,7 @@ final class LogicalBoxTest extends PaginationTestCase
     #[TestWith(['p {margin-block:0 1%}'])]
     #[TestWith(['p {padding-block:10% 0}'])]
     #[TestWith(['p {max-block-size:100px}'])]
-    #[TestWith(['p {block-size:50%}'])]
+    #[TestWith(['p {block-size:-50%}'])]
     #[TestWith(['p {padding-inline-left:1px}'])]
     #[TestWith(['p {direction:rtl}'])]
     #[TestWith(['@media screen {p {writing-mode:vertical-lr}}'])]

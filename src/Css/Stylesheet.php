@@ -914,14 +914,22 @@ final class Stylesheet
         return $this->styles[$element]['marker'][1][2] ?? false;
     }
 
-    public function reservesSpace(Element $element): bool
+    public function definiteHeight(Element $element, bool $parentHeight): bool
+    {
+        $height = $this->styles[$element]['height'][1] ?? null;
+
+        return $height !== null && (!$height->isPercentage() || $parentHeight);
+    }
+
+    public function reservesSpace(Element $element, bool $parentHeight = false): bool
     {
         $style = $this->elementStyle($element);
         if (isset($style['marker'])) {
             return true;
         }
         foreach (['height', 'min-height', 'padding-top', 'padding-bottom'] as $name) {
-            if (isset($style[$name][1]) && !$style[$name][1]->isZero()) {
+            $length = $style[$name][1] ?? null;
+            if ($length !== null && !$length->isZero() && (!$length->isPercentage() || $parentHeight)) {
                 return true;
             }
         }
@@ -989,6 +997,10 @@ final class Stylesheet
                 // against their own font size.
                 $value = $value[1] * $font->pixels($value[0], $this->rootFont, viewport: $paper);
             } elseif ($name === 'tab-size' && $value instanceof Length && $value->isNumber()) {
+                $properties[$name] = $value;
+                continue;
+            } elseif ($value instanceof Length && $value->isPercentage() && ($name === 'height' || $name === 'min-height')) {
+                // Even `0%` behaves like `auto` when the containing block's height depends on its contents.
                 $properties[$name] = $value;
                 continue;
             } elseif ($value instanceof Length && $value->isZero()) {
@@ -1239,6 +1251,13 @@ final class Stylesheet
         }
     }
 
+    public static function rootBoxProperty(string $property): bool
+    {
+        return in_array($property, ['box-sizing', 'width', 'min-width', 'max-width', 'height', 'min-height'], true)
+            || str_starts_with($property, 'margin-') || str_starts_with($property, 'padding-')
+            || str_starts_with($property, 'border-');
+    }
+
     private static function validate(array $declarations, ?Element $element, bool $active): ?string
     {
         $blockProperty = null;
@@ -1270,7 +1289,7 @@ final class Stylesheet
                 'page', 'text-align-all', 'text-align-last', 'text-justify', 'text-indent',
                 'letter-spacing', 'word-spacing', 'line-break' => $block,
                 'print-color-adjust' => $tag === 'html',
-                default => $tag === 'html' ? false : $block,
+                default => $tag === 'html' ? self::rootBoxProperty($property) : $block,
             };
             if ($supported === null) {
                 $blockProperty ??= $property;

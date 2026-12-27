@@ -165,7 +165,7 @@ final class BoxSizingTest extends TestCase
         yield ['<style>@media screen { p { box-sizing:padding-box } }</style>'];
         yield ['<style>@page { box-sizing:padding-box }</style>'];
         yield ['<style>@page { @top-left { box-sizing:padding-box } }</style>'];
-        yield ['<html style="box-sizing:border-box">X</html>'];
+        yield ['<html style="box-sizing:padding-box">X</html>'];
         yield ['<style>.word { box-sizing:content-box }</style><span class="word">X</span>'];
     }
 }

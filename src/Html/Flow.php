@@ -73,7 +73,8 @@ final readonly class Flow implements IteratorAggregate
         $name = $body === null ? $rootName : ($styles->pageName($body) ?? $rootName);
         // A nested block can supply the page name that determines the first sheet's dimensions for viewport units.
         if ($body !== null) {
-            $name = self::firstPageName($body, $styles, $name) ?? $name;
+            $rootHeight = $styles->definiteHeight($root, true);
+            $name = self::firstPageName($body, $styles, $name, parentHeight: $rootHeight) ?? $name;
         }
         $first = $styles->paperFor($name, 0);
         $background = $body === null ? null : ($styles->properties($body, $first, $styles->rootColor)['background-color'] ?? null);
@@ -86,10 +87,12 @@ final readonly class Flow implements IteratorAggregate
         Stylesheet $styles,
         string $name,
         string $collapse = 'collapse',
+        bool $parentHeight = false,
     ): ?string {
         if ($styles->hasInsideMarker($parent)) {
             return $name;
         }
+        $definite = $styles->isBlock($parent) ? $styles->definiteHeight($parent, $parentHeight) : $parentHeight;
         $collapse = $styles->whiteSpaceCollapse($parent, $collapse);
         $content = match ($collapse) {
             'collapse' => '/\S/',
@@ -107,14 +110,14 @@ final readonly class Flow implements IteratorAggregate
                 return $name;
             }
             if (Markup::isInlineText($node->localName) || Markup::isContentBlock($node->localName)) {
-                $first = self::firstPageName($node, $styles, $styles->pageName($node) ?? $name, $collapse);
+                $first = self::firstPageName($node, $styles, $styles->pageName($node) ?? $name, $collapse, $definite);
                 if ($first !== null) {
                     return $first;
                 }
             }
         }
 
-        return $styles->reservesSpace($parent) ? $name : null;
+        return $styles->reservesSpace($parent, $parentHeight) ? $name : null;
     }
 
     public function metadataStrings(): iterable
@@ -228,6 +231,7 @@ final readonly class Flow implements IteratorAggregate
         ?WrapContext $wrapping = null,
         Length|int|null $tabSize = null,
         bool $inParagraph = false,
+        ?int $containingHeight = null,
     ): Generator {
         $empty = true;
         foreach ($this->styles->childNodes($parent) as $node) {
@@ -291,10 +295,17 @@ final readonly class Flow implements IteratorAggregate
                 $childWrapping = WrapContext::child($wrapping, $style);
                 $childTabSize = $style['tab-size'] ?? $tabSize;
                 if ($tag === 'html') {
-                    yield from $this->children($node, $style['page'] ?? $name, $color, $alignment,
+                    $pageName = $style['page'] ?? $name;
+                    $children = fn (?int $height) => $this->children($node, $pageName, $color, $alignment,
                         transform: $style['text-transform'] ?? $transform,
                         decoration: TextDecoration::forElement($tag, $style, $alignment->font->sizePx, null),
-                        wrapping: $childWrapping, tabSize: $childTabSize);
+                        wrapping: $childWrapping, tabSize: $childTabSize, containingHeight: $height);
+                    if (array_any(array_keys($style), Stylesheet::rootBoxProperty(...))) {
+                        yield new Block($style, $children, $pageName, $alignment, TextRole::P,
+                            containingHeight: $this->paper->printableHeightPx, root: true);
+                    } else {
+                        yield from $children(null);
+                    }
                     continue;
                 }
                 $childAlignment = $alignment->forChild($style);
@@ -312,7 +323,7 @@ final readonly class Flow implements IteratorAggregate
                     }
                     yield from $this->children($node, $name, $style['color'], $childAlignment,
                         $childCollapse, $style['text-transform'] ?? $transform,
-                        $language, $childDecoration, $box, $childWrapping, $childTabSize, $inParagraph);
+                        $language, $childDecoration, $box, $childWrapping, $childTabSize, $inParagraph, $containingHeight);
                     continue;
                 }
                 if ($this->ignoreAvoidance) {
@@ -324,12 +335,12 @@ final readonly class Flow implements IteratorAggregate
                 }
                 $role = TextRole::tryFrom($tag);
                 $continues = $textElement && $inParagraph;
-                $children = $this->children($node, $pageName, $style['color'], $childAlignment,
+                $children = fn (?int $height) => $this->children($node, $pageName, $style['color'], $childAlignment,
                     $this->styles->whiteSpaceCollapse($node, $collapse), $style['text-transform'] ?? $transform,
                     $continues ? $language : null, $childDecoration, wrapping: $childWrapping, tabSize: $childTabSize,
-                    inParagraph: $continues || $role !== null);
+                    inParagraph: $continues || $role !== null, containingHeight: $height);
                 yield new Block($style, $children, $pageName, $childAlignment, $role ?? TextRole::P,
-                    $continues ? null : $language, $childWrapping->mode ?? WrapMode::AllowSplits, $continues);
+                    $continues ? null : $language, $childWrapping->mode ?? WrapMode::AllowSplits, $continues, $containingHeight);
             } elseif ($tag === 'br') {
                 $empty = false;
                 if ($inline !== null) {
