@@ -318,6 +318,11 @@ final readonly class Flow implements IteratorAggregate
         return $this->styles->pageOutlineFor($name, $index);
     }
 
+    public function selectsFirstPage(): bool
+    {
+        return $this->firstPageName !== '' || $this->styles->openingBreak->forcesPage();
+    }
+
     public function needsSectionPlan(): bool
     {
         return $this->styles->needsSectionPlan($this->firstPageName);

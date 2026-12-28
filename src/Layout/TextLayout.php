@@ -319,7 +319,10 @@ final class TextLayout
 
             return [$plan, $rows->getReturn() === SectionFailure::PageLimit];
         };
-        $wrap = $sections === null && !$this->openingOnly && !$this->wrapPerSheet ? $this->resumeText(...) : null;
+        // With a page name or an explicit starting side, Galley can run the section planner for a single
+        // section.
+        $wrap = !$this->openingOnly && !$this->wrapPerSheet && ($sections === null || $this->flow->selectsFirstPage())
+            ? $this->resumeText(...) : null;
         $groups = Paginator::groups($this->rows(), $nextPaper, $planFrom, $resume, $coverProgress, $sections,
             $this->flow->startsLeft, $wrap);
         foreach ($groups as $rows) {
@@ -692,7 +695,11 @@ final class TextLayout
     private function selectPage(string $name, PageBreak $before): Generator
     {
         if ($this->rowCount > 0 && ($name !== $this->pageName || $before->forcesPage())) {
-            // A preceding block can span several sheets and change which side the next section starts on.
+            // After a forced break or page name change, the next section's starting side can depend on which
+            // side the previous section ended on.
+            if ($this->wrapPerSheet) {
+                throw new InvalidArgumentException(Paginator::WIDTH_CHANGE);
+            }
             yield $before->forcesPage() ? $before : PageBreak::Forced;
             $this->forcedBreak = true;
             $this->forcedSheets[] = $this->sheetIndex;

@@ -22,6 +22,79 @@ final class AlternatingWidthTest extends PaginationTestCase
             ['ABCD', 'EFGH', 'IJKL', 'MNOP', 'QRST', 'UVWX', 'YZ']);
     }
 
+    #[TestWith(['html'])]
+    #[TestWith(['body'])]
+    #[TestWith(['section'])]
+    #[TestWith(['p'])]
+    public function testSheetsCanKeepTheSamePageNameAsPrintableWidthsAlternate(string $selector): void
+    {
+        $rules = self::PAGES.'@page Report:left {width:30px} '.$selector.' {page:Report}';
+        $this->assertPdfPages($rules, '<section><p>ABCDEFGHIJKL</p></section>', ['AB', 'CDE', 'FG', 'HIJ', 'KL']);
+    }
+
+    #[TestWith(['left', ['ABCD', 'EF', 'GHIJ', 'KL']])]
+    #[TestWith(['verso', ['ABCD', 'EF', 'GHIJ', 'KL']])]
+    #[TestWith(['right', ['AB', 'CDEF', 'GH', 'IJKL']])]
+    #[TestWith(['recto', ['AB', 'CDEF', 'GH', 'IJKL']])]
+    #[TestWith(['page', ['AB', 'CDEF', 'GH', 'IJKL']])]
+    public function testTheStartingSideCanBeSetOnTheFirstBlock(string $side, array $expected): void
+    {
+        $this->assertPdfPages(self::PAGES.'p {break-before:'.$side.'}', '<p>ABCDEFGHIJKL</p>', $expected);
+    }
+
+    public function testTheFirstNamedSheetCanStartOnTheLeft(): void
+    {
+        $rules = self::PAGES.'@page Report:left {width:30px} body {page:Report;break-before:left}';
+        $this->assertPdfPages($rules, 'ABCDEFGHIJKL', ['ABC', 'DE', 'FGH', 'IJ', 'KL']);
+    }
+
+    public function testParagraphsWithTheSamePageNameCanShareASheet(): void
+    {
+        $rules = self::PAGES.'@page {height:40px} p {page:Report}';
+        $this->assertPdfPages($rules, '<p>A</p><p>B</p><p>C</p><p>D</p><p>E</p>', ['AB', 'CD', 'E']);
+    }
+
+    #[TestWith(['body {page:Report} p {page:Notes}', 'ABCDEFGHIJKL<p>Z</p>'])]
+    #[TestWith(['p {page:Report}', '<p>ABCDEFGHIJKL</p>Z'])]
+    #[TestWith(['body {break-before:left} p {break-before:page}', 'ABCDEFGHIJKL<p>Z</p>'])]
+    #[TestWith(['body {page:Report} p {break-after:right}', '<p>ABCDEFGHIJKL</p>Z'])]
+    public function testGalleyRejectsSectionChangesOnceRewrappingStarts(string $rules, string $body): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('automatic page break');
+        Pdf::html('<style>'.self::PAGES.$rules.'</style>'.$body);
+    }
+
+    public function testGalleySelectsTheNamedHeaderBySheetSide(): void
+    {
+        $rules = '@page {size:40px 40px;margin:20px 0 0}'
+            .'@page Report:left {width:30px;@top-center {content:"L"}}'
+            .'@page Report:right {width:20px;@top-center {content:"R"}}'
+            .'body {page:Report;break-before:left}';
+        $this->assertPdfPages($rules, 'ABCDEFGHIJ', ['ABC'.'L', 'DE'.'R', 'FGH'.'L', 'IJ'.'R']);
+    }
+
+    public function testTheFirstSheetCanHaveADifferentWidthWithTheSamePageName(): void
+    {
+        $rules = self::PAGES.'@page Report:first {width:10px} @page Report:left {width:30px} p {page:Report}';
+        $this->assertPdfPages($rules, '<p>ABCDEFGHIJKL</p>', ['A', 'BCD', 'EF', 'GHI', 'JK', 'L']);
+    }
+
+    #[TestWith(['inherit'])]
+    #[TestWith(['auto'])]
+    public function testTheFirstBlockCanInheritThePageName(string $page): void
+    {
+        $rules = self::PAGES.'@page Report:left {width:30px} section {page:Report} p {page:'.$page.'}';
+        $this->assertPdfPages($rules, '<section><p>ABCDEFGHIJ</p></section>', ['AB', 'CDE', 'FG', 'HIJ']);
+    }
+
+    public function testGalleyRejectsAnAutomaticWidthChangeAfterAForcedBreak(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('automatic page break');
+        Pdf::html('<style>'.self::PAGES.'body {page:Report} p {break-before:page}</style>AB<p>ABCDEFGHIJKL</p>');
+    }
+
     public function testWidthCanChangeForTheFirstTimeOnTheThirdSheet(): void
     {
         $this->assertPdfPages(self::PAGES.'@page:first {width:40px}', 'ABCDEFGHIJKL', ['ABCD', 'EFGH', 'IJ', 'KL']);
@@ -302,12 +375,15 @@ final class AlternatingWidthTest extends PaginationTestCase
         ], $this->lines($pages));
     }
 
-    public function testGalleyAppliesThePageLimitAcrossAlternatingWidths(): void
+    #[TestWith(['', 'AB'])]
+    #[TestWith(['body {page:Report;break-before:left}', 'ABCD'])]
+    #[TestWith(['body {page:Report;break-before:right}', 'AB'])]
+    public function testThePageLimitIsTheSameForEitherStartingSide(string $rules, string $last): void
     {
-        $html = '<style>'.self::PAGES.'</style>'.str_repeat('ABCDEF', 4095).'AB';
+        $html = '<style>'.self::PAGES.$rules.'</style>'.str_repeat('ABCDEF', 4095).$last;
         self::assertCount(8191, Pdf::html($html)->papers);
 
         $this->expectException(PageLimitExceeded::class);
-        Pdf::html($html.'C');
+        Pdf::html($html.'X');
     }
 }

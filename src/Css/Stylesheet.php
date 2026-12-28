@@ -82,7 +82,8 @@ final class Stylesheet
     public readonly TextAlignment $rootAlignment;
     public private(set) bool $needsPageNumbers = false;
     public private(set) bool $needsViewportCheck = false;
-    public private(set) bool $startsLeft = false;
+    public private(set) PageBreak $openingBreak = PageBreak::Auto;
+    public bool $startsLeft { get => $this->openingBreak === PageBreak::Left; }
     private readonly Paper $pageViewport;
     private readonly ExactViewport $exactPageViewport;
     private readonly ComputedFont $rootFont;
@@ -734,7 +735,7 @@ final class Stylesheet
 
     public function startOn(PageBreak $break): void
     {
-        $this->startsLeft = $break === PageBreak::Left;
+        $this->openingBreak = $break;
     }
 
     private function computePageVariables(array &$style): bool
