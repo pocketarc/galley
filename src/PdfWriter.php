@@ -290,7 +290,7 @@ final class PdfWriter
         $destinations = $links->namedDestinations($objects);
         $names = $destinations === [] ? '' : ' /Names << /Dests '.self::indexTree($objects, $destinations, 'Names').' >>';
         // Use the final-pass position because pagination retries can move the target.
-        $position = $openingTarget === null ? null : $links->positionFor($openingTarget);
+        $position = $openingTarget === null ? null : $links->positionFor($openingTarget, $initialView->zoomPercent);
         unset($destinations, $links);
         $fonts = $this->fontResources($objects, $fontIds, $mapped);
         $xObjects = [];
@@ -318,7 +318,7 @@ final class PdfWriter
         $ranges = $labels->ranges();
         $labelEntry = $ranges === [] ? '' : ' /PageLabels '.self::indexTree($objects, $ranges, 'Nums');
         $outlineEntry = $bookmarks->write($objects);
-        $view = $initialView === null ? '' : self::initialView($initialView, $kids, $outlineEntry !== '', $position);
+        $view = $initialView === null ? '' : self::initialView($initialView, $kids, $papers, $outlineEntry !== '', $position);
         $objects[1] = "<< /Type /Catalog /Pages 2 0 R{$lang}{$preferences}{$outlineEntry}{$labelEntry}{$names}{$view}"
             .' /MarkInfo << /Marked true >> /StructTreeRoot 4 0 R >>';
 
@@ -327,14 +327,18 @@ final class PdfWriter
         return [$this->serialize($objects, $infoId), $papers];
     }
 
-    private static function initialView(InitialView $view, array $pages, bool $hasBookmarks, ?string $position): string
-    {
+    private static function initialView(
+        InitialView $view, array $pages, array $papers, bool $hasBookmarks, ?string $position,
+    ): string {
         $entries = '';
-        if ($view->page !== null) {
+        if ($view->page !== null || ($view->zoomPercent !== null && $view->target === null)) {
             // Page labels can repeat, and blank sheets count toward physical page references.
-            $page = $pages[$view->page - 1]
+            $index = ($view->page ?? 1) - 1;
+            $page = $pages[$index]
                 ?? throw new OutOfBoundsException('The opening page must not exceed the number of sheets in the PDF.');
-            $entries .= " /OpenAction [{$page} /Fit]";
+            $entries .= ' /OpenAction '.($view->zoomPercent === null
+                ? "[{$page} /Fit]"
+                : (new PdfDestination($page, $papers[$index]))->output($view->zoomPercent));
         } elseif ($view->target !== null) {
             if ($position === null) {
                 throw new OutOfBoundsException('The opening target must match an HTML ID or anchor name that has a position in the PDF.');

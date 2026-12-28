@@ -261,14 +261,16 @@ final class InitialViewTest extends TestCase
     }
 
     #[RunInSeparateProcess]
-    public function testTheOpeningTargetSurvivesPaginationRetry(): void
+    #[TestWith([null, 'null'])]
+    #[TestWith([125, '1.25'])]
+    public function testTheOpeningTargetSurvivesPaginationRetry(?int $zoomPercent, string $factor): void
     {
         $html = '<style>@page {size:96px 40px;margin:0} @page Notes {size:10px 20px}</style>'
             .'A<p style="break-after:avoid">H</p>B<br>C<div style="page:Notes">'.str_repeat('Z', 8188)
             .'<span id="last">Z</span></div>';
-        $pdf = Pdf::html($html, initialView: new InitialView(target: 'last'));
+        $pdf = Pdf::html($html, initialView: new InitialView(target: 'last', zoomPercent: $zoomPercent));
         self::assertCount(8191, $pdf->papers);
-        self::assertOpeningPage($pdf->output(), 8191, '/XYZ 0.000000 15.000000 null');
+        self::assertOpeningPage($pdf->output(), 8191, '/XYZ 0.000000 15.000000 '.$factor);
     }
 
     public function testAnOpeningTargetCanShareTheViewWithAPanelAndLayout(): void
@@ -304,6 +306,131 @@ final class InitialViewTest extends TestCase
         $pdf = Pdf::html($html, initialView: new InitialView(target: 'fees'));
         self::assertCount(3, $pdf->papers);
         self::assertOpeningPage($pdf->output(), 1, '/XYZ 0.000000 15.000000 null');
+    }
+
+    #[TestWith([8, '0.08'])]
+    #[TestWith([99, '0.99'])]
+    #[TestWith([100, '1.00'])]
+    #[TestWith([125, '1.25'])]
+    #[TestWith([3200, '32.00'])]
+    public function testZoomAloneOpensTheFirstSheet(int $percent, string $factor): void
+    {
+        $view = new InitialView(zoomPercent: $percent);
+        $bytes = Pdf::html('', initialView: $view)->output();
+        self::assertOpeningPage($bytes, 1, '/XYZ 0.000000 792.000000 '.$factor);
+        self::assertSame($bytes, Pdf::html('', initialView: new InitialView(page: 1, zoomPercent: $percent))->output());
+    }
+
+    #[TestWith([2])]
+    #[TestWith([3])]
+    public function testZoomUsesTheSelectedSheetAfterABlankPage(int $page): void
+    {
+        $html = '<style>@page{size:120px 60px;margin:0;counter-reset:page 1} h2{break-before:right}</style>'
+            .'<p>Guide</p><h2>Fees</h2>';
+        $pdf = Pdf::html($html, initialView: new InitialView(page: $page, zoomPercent: 150));
+        self::assertCount(3, $pdf->papers);
+        self::assertOpeningPage($pdf->output(), $page, '/XYZ 0.000000 45.000000 1.50');
+    }
+
+    #[TestWith(['upright', '0.000000 45.000000'])]
+    #[TestWith(['rotate-left', '90.000000 45.000000'])]
+    #[TestWith(['rotate-right', '0.000000 0.000000'])]
+    public function testOpeningZoomUsesTheDisplayedTopLeftCorner(string $orientation, string $position): void
+    {
+        $html = '<style>@page N {size:120px 60px;margin:0;page-orientation:'.$orientation.'}</style>'
+            .'Cover<p style="page:N">Fees</p>';
+        $bytes = Pdf::html($html, initialView: new InitialView(page: 2, zoomPercent: 104))->output();
+        self::assertOpeningPage($bytes, 2, '/XYZ '.$position.' 1.04');
+    }
+
+    #[TestWith(['rotate-left', '90.000000 45.000000'])]
+    #[TestWith(['rotate-right', '0.000000 30.000000'])]
+    public function testZoomFollowsARotatedTarget(string $orientation, string $position): void
+    {
+        $html = '<style>@page N{size:120px 60px;margin:0;page-orientation:'.$orientation.'}</style>'
+            .'Cover<p style="page:N" id="fees">Fees</p>';
+        $bytes = Pdf::html($html, initialView: new InitialView(target: 'fees', zoomPercent: 125))->output();
+        self::assertOpeningPage($bytes, 2, '/XYZ '.$position.' 1.25');
+        self::assertStringNotContainsString('/Names', $bytes);
+    }
+
+    public function testOpeningZoomPreservesLinksAndNamedDestinations(): void
+    {
+        $args = ['internalLinks' => true, 'namedDestinations' => ['fees']];
+        $plain = Pdf::html(self::GUIDE, ...$args)->output();
+        $view = new InitialView(target: 'fees', zoomPercent: 175);
+        $bytes = Pdf::html(self::GUIDE, ...$args, initialView: $view)->output();
+        self::assertOpeningPage($bytes, 2, '/XYZ 0.000000 756.000000 1.75');
+        self::assertStringContainsString('/XYZ 0.000000 756.000000 null]', $bytes);
+        self::assertSame(self::afterCatalog($plain), self::afterCatalog($bytes));
+    }
+
+    #[TestWith([PHP_INT_MIN])]
+    #[TestWith([-1])]
+    #[TestWith([0])]
+    #[TestWith([7])]
+    #[TestWith([3201])]
+    #[TestWith([PHP_INT_MAX])]
+    public function testZoomOutsideTheSupportedRangeIsRejected(int $percent): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The opening zoom must be between 8% and 3200%.');
+        new InitialView(zoomPercent: $percent);
+    }
+
+    public function testZoomStillRequiresAnExistingPage(): void
+    {
+        $this->expectException(OutOfBoundsException::class);
+        Pdf::html(self::GUIDE, initialView: new InitialView(page: 3, zoomPercent: 125));
+    }
+
+    public function testZoomStillRequiresAVisibleTarget(): void
+    {
+        $this->expectException(OutOfBoundsException::class);
+        Pdf::html('<p hidden id="fees">Fees</p>', initialView: new InitialView(target: 'fees', zoomPercent: 125));
+    }
+
+    public function testZoomWorksWithThePanelAndLayout(): void
+    {
+        $view = new InitialView(panel: NavigationPanel::Bookmarks, layout: PageLayout::TwoColumnRight, zoomPercent: 85);
+        $bytes = Pdf::html(self::GUIDE, initialView: $view)->output();
+        self::assertStringContainsString('/PageMode /UseOutlines /PageLayout /TwoColumnRight', $bytes);
+        self::assertOpeningPage($bytes, 1, '/XYZ 0.000000 792.000000 0.85');
+    }
+
+    #[RequiresFunction('gzcompress')]
+    public function testZoomOnlyChangesTheCatalogInACompressedPdf(): void
+    {
+        $html = self::GUIDE.str_repeat('Fees ', 60);
+        $plain = Pdf::html($html, compress: true);
+        $pdf = Pdf::html($html, compress: true, initialView: new InitialView(page: 2, zoomPercent: 110));
+        self::assertEquals($plain->papers, $pdf->papers);
+        self::assertStringContainsString('/FlateDecode', $pdf->output());
+        self::assertSame(self::afterCatalog($plain->output()), self::afterCatalog($pdf->output()));
+        self::assertOpeningPage($pdf->output(), 2, '/XYZ 0.000000 792.000000 1.10');
+    }
+
+    public function testZoomUsesTheTrimCornerWithBleedAndMarks(): void
+    {
+        $html = '<style>@page{size:120px 60px;margin:0;bleed:4px;marks:crop}</style>Fees';
+        $bytes = Pdf::html($html, initialView: new InitialView(zoomPercent: 105))->output();
+        self::assertStringContainsString('/MediaBox [-21.00 -21.00 111.00 66.00]', $bytes);
+        self::assertOpeningPage($bytes, 1, '/XYZ 0.000000 45.000000 1.05');
+    }
+
+    public function testOpeningZoomFollowsTheFirstFragmentOfAWrappedTarget(): void
+    {
+        $html = '<style>@page{size:48px 20px;margin:0}</style>ABC <span id="fees">DEFGHIJK</span>';
+        $pdf = Pdf::html($html, initialView: new InitialView(target: 'fees', zoomPercent: 200));
+        self::assertCount(3, $pdf->papers);
+        self::assertOpeningPage($pdf->output(), 2, '/XYZ 0.000000 15.000000 2.00');
+    }
+
+    public function testZoomPreservesFractionalPageDimensions(): void
+    {
+        $html = '<style>@page{size:A4}</style>Fees';
+        $pdf = Pdf::html($html, initialView: new InitialView(zoomPercent: 101));
+        self::assertOpeningPage($pdf->output(), 1, '/XYZ 0.000000 841.889764 1.01');
     }
 
     private static function afterCatalog(string $bytes): string
