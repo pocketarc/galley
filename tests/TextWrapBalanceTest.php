@@ -262,7 +262,7 @@ final class TextWrapBalanceTest extends PaginationTestCase
     public function testLongParagraphsStillStream(): void
     {
         $text = str_repeat('ABC ', 100000).'Z';
-        $lines = (new LineBreaker(Font::Courier, 20))->wrap($text, 48, false, balance: true);
+        $lines = (new LineBreaker(Font::Courier, 20))->wrap($text, 48, false, wrapStyle: 'balance');
         memory_reset_peak_usage();
         $before = memory_get_usage();
         self::assertSame('ABC', $lines->current()[0]);

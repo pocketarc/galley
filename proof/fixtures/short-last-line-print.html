@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<link rel="match" href="short-last-line-ref.html">
+<style>
+  @page { size: 192px 192px; margin: 0 }
+  html { font: 20px/24px Courier }
+  p { width: 14ch; text-wrap: avoid-short-last-line }
+  .indented { width: 16ch; text-indent: 2ch }
+  .right { width: 12ch; text-align: right }
+</style>
+<p>Next stop Main St by the park Next stop <b>Main</b> St</p>
+<p class="indented">Next stop Main St</p>
+<p class="right">ABC D EFGHIJ K</p>

@@ -342,6 +342,7 @@ sources:
   - tests/TextTransformTest.php
   - tests/TextWrapTest.php
   - tests/TextWrapBalanceTest.php
+  - tests/ShortLastLineTest.php
   - tests/TransparentBackgroundTest.php
   - tests/TransparentBorderTest.php
   - tests/TransparentPaintTest.php
@@ -691,7 +692,7 @@ The [`text-wrap` shorthand](https://www.w3.org/TR/css-text-4/#text-wrap) sets tw
 | Property | Values | Initial value |
 | --- | --- | --- |
 | `text-wrap-mode` | `wrap`, `nowrap` | `wrap` |
-| `text-wrap-style` | `auto`, `balance`, `stable` | `auto` |
+| `text-wrap-style` | `auto`, `balance`, `stable`, [`avoid-short-last-line`](#short-final-lines) | `auto` |
 
 `text-wrap: balance` allows wrapping. To keep the current mode, set `text-wrap-style: balance`. The `white-space` shorthand resets the mode and leaves the style alone. For example, `text-wrap: nowrap balance` followed by `white-space: normal` enables balanced wrapping.
 
@@ -708,6 +709,22 @@ The block's style controls line breaks. Galley balances each group of up to ten 
 Balancing preserves the spaces and tabs that the [white space rules](#white-space) keep. With `pre-wrap` and `preserve-spaces`, trailing spaces at a soft break hang outside the measured text. Before a forced break or at the end of the block, they count up to the full line width. With `break-spaces`, every preserved space and tab counts, and Galley can split a run of spaces across two lines. [Tab stops](#tab-stops) depend on the position of the tab on its new line.
 
 Galley keeps the ordinary breaks for groups longer than ten lines, lines with `leader()` and groups with overflowing text or a marker on a line by itself. Balancing alone cannot split a word that fits on a line. The [white space](#white-space) and wrapping properties are unavailable in `@page` and its margin boxes.
+
+### Short final lines
+
+[`text-wrap: avoid-short-last-line`](https://drafts.csswg.org/css-text-4/#valdef-text-wrap-style-avoid-short-last-line) allows wrapping and asks Galley to lengthen a short final line. Use `text-wrap-style: avoid-short-last-line` to keep the current wrapping mode. The style inherits.
+
+```html
+<p style="font: 20px Courier; width: 14ch; text-wrap: avoid-short-last-line">
+  Next stop Main St by the park Next stop Main St
+</p>
+```
+
+The first two lines read `Next stop Main` and `St by the park`. On the third line, `Main` moves down to join `St` on the fourth. The first two lines keep their original breaks.
+
+The [CSS Text draft](https://drafts.csswg.org/css-text-4/#text-wrap-style) leaves the threshold to the renderer. Galley tries an earlier break when the last line fills less than a third of its available width. The break must lengthen that line, keep the preceding line at least half full and preserve the number of lines. Galley skips a new break that would print a hyphen or split a word that already fits.
+
+Each group between forced line breaks has its own last line. Only the last two lines can change, even in a long paragraph. Groups with `leader()` or a list marker on a line by itself keep their ordinary breaks. To control how many lines cross a page break, use [`widows` and `orphans`](#widows-and-orphans).
 
 ### Tab stops
 

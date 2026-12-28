@@ -287,6 +287,8 @@ Use `text-wrap: balance` to even out lines in a heading or short paragraph. The 
 
 Set `text-wrap-style: stable` to disable inherited balancing. The `nowrap` value is unchanged. Galley fills each line in order for both `stable` and `auto`.
 
+Use `text-wrap: avoid-short-last-line` when a paragraph's final line is too short. If the final line uses less than one-third of the available width, Galley checks for an earlier break. Galley uses that break only when the preceding line is at least half full. The number of lines stays the same.
+
 Use `white-space: pre-wrap` with `text-wrap: balance` to preserve repeated spaces and tab stops. At a soft line break, spaces hang past the text and do not affect alignment. With `white-space: break-spaces`, each space counts toward the line width.
 
 Use `white-space: pre-line` to print a mailing address with the line breaks from your HTML. Galley collapses each run of spaces and tabs to a single space and wraps long lines to fit. To treat line breaks inside a nested `<span>` as spaces, set `white-space: normal` on that span.
@@ -1008,7 +1010,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 631 visual comparisons include 357 test/reference pairs from the original Web Platform Tests (WPT).
+The 632 visual comparisons include 357 test/reference pairs from the original Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
