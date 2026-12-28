@@ -1,0 +1,14 @@
+<!doctype html>
+<style>
+  html { font: 20px/24px Courier }
+  @page { size: 144px 72px; margin: 24px }
+  @page Tall { size: 120px 96px }
+  p + p { break-before: page }
+  .tall { page: Tall }
+</style>
+<p>ABCDEFGH</p>
+<p class="tall">IJKLMN<br>OPQRST</p>
+<p>UVWXYZab</p>
+<p>cdefghij</p>
+<p class="tall">klmnop<br>qrstuv</p>
+<p>wxyz</p>
