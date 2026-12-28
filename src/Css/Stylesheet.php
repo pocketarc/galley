@@ -2187,7 +2187,8 @@ final class Stylesheet
                 'text-decoration-thickness', 'text-underline-offset' => $display !== null,
                 'baseline-source', 'alignment-baseline', 'baseline-shift' => $inline,
                 'background-color', 'background-clip' => $content,
-                'overflow-x', 'overflow-y', 'overflow-clip-margin' => $tag === 'html' || $tag === 'body' ? false : $block,
+                'overflow-x', 'overflow-y', 'overflow-clip-margin', 'text-overflow'
+                    => $tag === 'html' || $tag === 'body' ? false : $block,
                 'bookmark-level', 'bookmark-label', 'bookmark-state' => TextRole::tryFrom($tag) !== null,
                 'string-set' => $element !== null && ($content
                     || ($tag === 'title' && $element->parentElement?->localName === 'head')

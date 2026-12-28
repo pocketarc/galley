@@ -15,6 +15,7 @@ use PocketArc\Galley\Layout\BorderGroup;
 use PocketArc\Galley\Layout\BorderSide;
 use PocketArc\Galley\Layout\Bullet;
 use PocketArc\Galley\Layout\Clip;
+use PocketArc\Galley\Layout\Ellipsis;
 use PocketArc\Galley\Layout\MarginLayout;
 use PocketArc\Galley\Layout\Outline;
 use PocketArc\Galley\Layout\PageCounters;
@@ -972,7 +973,19 @@ final class PdfWriter
             $stream = self::colorOperator($line->color).$stream;
         }
 
-        return $line->color === Color::BLACK && $line->colorChanges === [] ? $stream : $stream."0 g\n";
+        if ($line->color !== Color::BLACK || $line->colorChanges !== []) {
+            $stream .= "0 g\n";
+        }
+        $ellipsis = $line->ellipsis;
+        if ($ellipsis !== null) {
+            // Keep the full label available for copying, with only the clipped suffix represented as invisible text.
+            // Exclude the ellipsis from copied text when replacement text is empty.
+            $mark = new TextLine(Ellipsis::GLYPH, $line->leftPx + $ellipsis->advance / 1000, $line->baselinePx,
+                $ellipsis->font->sizePx, color: $ellipsis->color, font: $ellipsis->font->face);
+            $stream .= "0 Tr\n/Span << /ActualText () >> BDC\n".self::drawLine($mark, $paper, $fontIds, $mapped)."EMC\n";
+        }
+
+        return $stream;
     }
 
     private static function showText(
@@ -982,6 +995,7 @@ final class PdfWriter
         $text = $line->text;
         $original = $line->original;
         $hyphenAt = strlen($text) - $line->hyphenLength;
+        $hideAt = $line->ellipsis->offset ?? PHP_INT_MAX;
         $colors = $line->colorChanges;
         $languages = $line->languageChanges;
         $fonts = $line->fontChanges;
@@ -1021,6 +1035,10 @@ final class PdfWriter
         $marked = false;
         $language = null;
         do {
+            if ($offset === $hideAt) {
+                $stream .= "3 Tr\n";
+                $hideAt = PHP_INT_MAX;
+            }
             if (key($tags) === $offset) {
                 // A language span cannot cross the boundary between a link and the surrounding text.
                 if ($offset > 0) {
@@ -1082,7 +1100,7 @@ final class PdfWriter
                 next($rises);
             }
             $tab = key($tabs);
-            $end = min($offset + self::MAX_STRING_BYTES, strlen($text), $resetAt ?? PHP_INT_MAX,
+            $end = min($offset + self::MAX_STRING_BYTES, strlen($text), $hideAt, $resetAt ?? PHP_INT_MAX,
                 key($colors) ?? PHP_INT_MAX, key($languages) ?? PHP_INT_MAX, key($fonts) ?? PHP_INT_MAX,
                 key($tags) ?? PHP_INT_MAX,
                 key($sizes) ?? PHP_INT_MAX, key($rises) ?? PHP_INT_MAX, key($spacing) ?? PHP_INT_MAX,

@@ -1322,7 +1322,10 @@ final class TextLayout
                     }
                 }
                 $offset = $next;
-                $free = $width - $indent - $advance / 1000 - $lineWidth;
+                $available = ($width - $indent) * 1000 - $advance;
+                $free = $available / 1000 - $lineWidth;
+                $ellipsis = $free < 0 && $parent?->constraint->ellipsize && $styles !== null
+                    ? $breaker->ellipsis($line, $source, $styles[7], $tabs, $available, $parent) : null;
                 $gaps = [];
                 $leaderShift = $leaderBytes = 0;
                 if (isset($result[6])) {
@@ -1361,7 +1364,7 @@ final class TextLayout
                     ? 'With this value of text-indent, the text extends beyond the printable area.' : null;
                 $row = $this->line($line, $position, $spaceAfter, $error ?? $lineError, $parent,
                     $constraint, $wordSpacing, $letterSpacing, $source === $line ? null : $source, $styles, $tabs, strlen($suffix),
-                    $deltas, $gaps);
+                    $deltas, $gaps, $ellipsis);
                 $row->leaderBytes = $leaderBytes;
                 $inline->placeStrings($row, $lineStart, $lineStart + $length, !$wraps);
                 $row->breaker = $breaker;
@@ -1429,6 +1432,7 @@ final class TextLayout
         int $hyphenLength = 0,
         array $deltas = [],
         array $gaps = [],
+        ?Ellipsis $ellipsis = null,
     ): Row {
         $this->resolveOpeningMargins();
         $top = $this->applyMargins();
@@ -1465,7 +1469,7 @@ final class TextLayout
             $parent->role ?? TextRole::P, $parent?->bookmark, $parent?->language,
             $font->face, $above, $colors, $languages, $faces, $decorations, $sizes, $rises, $below, $tabs,
             $this->stringBlocks, structure: $this->structure, hyphenLength: $hyphenLength,
-            spacingChanges: $changes, linkChanges: $links);
+            spacingChanges: $changes, linkChanges: $links, ellipsis: $ellipsis);
 
         $row = new Row($top, $this->cursor, $this->paper, $this->pageName,
             $this->takeBreak(), $this->boxes, $line, $error, $constraint);

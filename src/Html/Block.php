@@ -34,6 +34,7 @@ final readonly class Block
     public bool $paints;
     public ?array $outline;
     public bool $scrollContainer;
+    public string $textOverflow;
     public bool $clipX;
     public bool $clipY;
     public string $clipEdge;
@@ -68,8 +69,10 @@ final readonly class Block
         bool $root = false,
         public ?LayoutTarget $target = null,
         public ?Closure $openingPage = null,
+        public array $decorations = [],
     ) {
         $this->scrollContainer = Declarations::scrollContainer($style);
+        $this->textOverflow = $style['text-overflow'] ?? 'clip';
         $this->flowRoot = $root || $this->scrollContainer
             || in_array($style['display'] ?? null, ['flow-root', 'flow-root list-item'], true);
         $this->marginTop = $style['margin-top'] ?? 0;

@@ -1,0 +1,12 @@
+<!doctype html>
+<link rel="match" href="ellipsis-ref.html">
+<style>
+  @page { size: 200px 160px; margin: 12px }
+  p { font-size: 20px; width: 6ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  p + p { color: navy }
+  span { font: 10px Courier; color: maroon; vertical-align: super }
+  p:last-child { text-decoration: underline }
+</style>
+<p>BOX-123456<br>OK</p>
+<p><span>ABCDEFGHIJKLMN</span></p>
+<p><mark>ABCDEFGHI</mark></p>
