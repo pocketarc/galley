@@ -128,10 +128,103 @@ final class PageFontSizeTest extends PaginationTestCase
         Pdf::html($html, new Paper(120, 39, 0));
     }
 
+    #[TestWith(['font-size:5vw', '', 20, 25])]
+    #[TestWith(['line-height:12vh', '', 16, 24])]
+    #[TestWith(['font-size:10vh', 'line-height:6vi', 20, 24])]
+    #[TestWith(['', 'font:4vw/10vh Helvetica', 16, 20])]
+    #[TestWith(['', 'font-size:5cqi;line-height:12dvb', 20, 24])]
+    #[TestWith(['font:5vw/12vh Courier', 'font:inherit', 20, 24])]
+    #[TestWith(['font:5vw/12vh Courier', 'font:initial', 16, 20])]
+    #[TestWith(['font-size:5vw', 'font-size:calc(50% + 1vh);line-height:calc(1lh + 1vw)', 12, 29])]
+    #[TestWith(['font:bold calc(1vw + 1em)/calc(100% + 2vh) Times', 'line-height:max(1lh, 5vh)', 20, 24])]
+    #[TestWith(['font:5vw/12vh Courier', 'font:calc(1rem + 1vw)/calc(1rlh + 1vh) Times', 20, 22])]
+    public function testPageAndMarginBoxFontsUseTheFullDefaultPaperSizeForViewportUnits(string $page, string $label, int $size, int $height): void
+    {
+        $html = '<style>@page {size:300px; margin:50px;'.$page.';@top-left {content:"A";'.$label.'}}</style>X';
+        $flow = Flow::read($html, new Paper(400, 200, 20));
+        $box = $flow->marginsFor('', 0)['boxes']['top-left'];
+        self::assertSame([$size, $height], [$box['font-size'], $box['line-height']]);
+    }
+
+    #[TestWith(['12vh', 24, 24])]
+    #[TestWith(['calc(100% + 1vw)', 24, 24])]
+    #[TestWith(['1.5', 30, 18])]
+    #[TestWith(['calc(3 / 2)', 30, 18])]
+    #[TestWith(['normal', 25, 15])]
+    public function testPageLabelsInheritLineHeightAsAComputedLengthOrAUnitlessMultiplier(string $height, int $page, int $label): void
+    {
+        $html = '<style>@page {size:300px; margin:1lh; font:5vw/'.$height.' Courier;'
+            .'@top-left {content:"A";font-size:3vw}@bottom-left {content:"B"}}</style>X';
+        $flow = Flow::read($html, new Paper(400, 200, 20));
+        self::assertSame($page, $flow->paper->marginTopPx);
+        $boxes = $flow->marginsFor('', 0)['boxes'];
+        self::assertSame([12, 20], array_column($boxes, 'font-size'));
+        self::assertSame([$label, $page], array_column($boxes, 'line-height'));
+    }
+
+    public function testFontRelativePageDimensionsUseThePageFontForEachSelector(): void
+    {
+        $html = '<style>@page {font:5vw/12vh Courier; size:15em 10lh; margin:1lh 1em;'
+            .'@top-left {content:"A";font-size:50%}}'
+            .'@page:first {line-height:15vh}@page:left {font-size:4vw}'
+            .'@page Notes {font-size:6vw} p+p {break-before:page}</style><p>A</p><p>B</p><p>C</p>';
+        $input = new Paper(400, 200, 20);
+        $flow = Flow::read($html, $input);
+        $expected = [
+            new Paper(300, 300, 0, 30, 20, 30, 20),
+            new Paper(240, 240, 0, 24, 16, 24, 16),
+            new Paper(300, 240, 0, 24, 20, 24, 20),
+        ];
+        self::assertEquals($expected, Pdf::html($html, $input)->papers);
+        self::assertEquals(new Paper(360, 240, 0, 24, 24, 24, 24), $flow->paperFor('Notes', 1));
+        foreach ([10, 8, 10] as $index => $size) {
+            self::assertSame($size, $flow->marginsFor('', $index)['boxes']['top-left']['font-size']);
+        }
+    }
+
+    #[TestWith(['5vw', '12vh', '3vw', '10vh'])]
+    #[TestWith(['max(5vi, 1em)', 'calc(100% + 1vw)', 'calc(50% + 1vh)', 'min(1lh, 5vw)'])]
+    #[TestWith(['5cqmax', '12vmin', 'clamp(8px, 3dvi, 18px)', '5lvw'])]
+    public function testViewportUnitsAndEquivalentFixedFontLengthsProduceIdenticalPdfs(string $size, string $height, string $box, string $line): void
+    {
+        $render = static function (string $size, string $height, string $box, string $line): string {
+            $html = '<style>html {--page:bold '.$size.'/'.$height.' Courier;--label:'.$box.'}'
+                .'@page {font:var(--page);size:15em 10lh;margin:2lh 2em;'
+                .'@top-left {content:"A";font:italic var(--label)/'.$line.' Times;padding:0.5lh}'
+                .'@bottom-right {content:counter(page)}}'
+                .'@page:left {size:400px 300px} p+p {break-before:page}</style><p>A</p><p>B</p>';
+
+            return Pdf::html($html, new Paper(400, 200, 20))->output();
+        };
+        self::assertSame($render('20px', '24px', '12px', '20px'), $render($size, $height, $box, $line));
+    }
+
+    #[TestWith(['font-size:1vw'])]
+    #[TestWith(['font:5vh/1vw Times'])]
+    #[TestWith(['line-height:calc(1vh - 2px)'])]
+    #[TestWith(['font-size:calc(5vh - 11px)'])]
+    #[TestWith(['@top-left {content:"A";font-size:1vw}'])]
+    #[TestWith(['@top-left {content:"A";line-height:calc(1vw + 10px)}'])]
+    #[TestWith(['@top-left {content:"A";font:0vi/10vh Courier}'])]
+    public function testPageAndMarginBoxFontLengthsMustBePositiveWholePixels(string $css): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>@page {margin:40px;'.$css.'}</style>X', new Paper(401, 200, 20));
+    }
+
+    #[TestWith(['html {font:5vw/12vh Courier}'])]
+    #[TestWith(['body {font:16px/12vh Courier}'])]
+    #[TestWith(['p {--s:5vw; font-size:var(--s)}'])]
+    #[TestWith(['p {line-height:calc(1em + 2vh)}'])]
+    public function testViewportUnitsAreInvalidForFontSizeAndLineHeightOnHtmlElements(string $rule): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>'.$rule.'</style><p>A</p>', new Paper(400, 200, 20));
+    }
+
     #[TestWith(['font-size:0'])]
     #[TestWith(['font-size:0%'])]
     #[TestWith(['font-size:12'])]
-    #[TestWith(['font-size:10vh'])]
     #[TestWith(['font-size:0.7em'])]
     #[TestWith(['font-size:19201px'])]
     #[TestWith(['line-height:0'])]

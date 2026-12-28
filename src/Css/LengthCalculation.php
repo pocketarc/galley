@@ -42,9 +42,9 @@ abstract readonly class LengthCalculation
         return $this->fractions($font->sizePx, $font->face, $font->lineHeightPx, $root, $viewport);
     }
 
-    public function fontPixels(int $size, Font $face, int $lineHeight, ?ComputedFont $root): int
+    public function fontPixels(int $size, Font $face, int $lineHeight, ?ComputedFont $root, ?Paper $viewport = null): int
     {
-        return $this->fractions($size, $face, $lineHeight, $root, null)->pixels($size);
+        return $this->fractions($size, $face, $lineHeight, $root, $viewport)->pixels($size);
     }
 
     public function pixels(ComputedFont $font, ComputedFont $root, ?int $percentOf, ?Paper $viewport): int

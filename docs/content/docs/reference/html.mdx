@@ -2872,8 +2872,10 @@ The table shows how Galley resolves relative units where you set a length. Galle
 | Root `font-size` | 16 pixels | 20 pixels | `%` of 16 pixels |
 | Root `line-height` | Root font size | 20 pixels | `%` of the root font size |
 | Media query width or height | 16 pixels | 20 pixels | None |
-| Block, inline text element, `@page` or margin box `font-size` | Parent font size | Parent line height | `%` of the parent font size |
-| Block, inline text element, `@page` or margin box `line-height` | Local font size | Parent line height | `%` of the local font size |
+| Block or inline text element `font-size` | Parent font size | Parent line height | `%` of the parent font size |
+| Block or inline text element `line-height` | Local font size | Parent line height | `%` of the local font size |
+| `@page` or margin box `font-size` | Parent font size | Parent line height | `%` of the parent font size. [Viewport units](#viewport-units-in-page-rules) use the full input sheet. |
+| `@page` or margin box `line-height` | Local font size | Parent line height | `%` of the local font size. [Viewport units](#viewport-units-in-page-rules) use the full input sheet. |
 | `@page` size, bleed, border widths, outline width and outline offset | Page font size | Page line height | [Viewport units](#viewport-units) use the full input sheet. |
 | [Margin box borders](/reference/html/#margin-box-borders), [outline width and offset](/reference/html/#margin-box-outlines) | Box font size | Box line height | [Viewport units](#viewport-units) use the full input sheet. |
 | [Margin box dimensions](/reference/html/#margin-box-dimensions), [padding](/reference/html/#margin-box-padding) and [margins](/reference/html/#spacing-between-margin-boxes) | Box font size | Box line height | [Viewport units](#viewport-units) use the full input sheet. Percentages use the margin's width or height between the corners, or the dimensions of the corner itself. |
@@ -2932,13 +2934,15 @@ One viewport unit equals 1% of a width or height. On HTML elements, Galley uses 
 
 Galley lays out text horizontally, so the inline axis (`vi`) runs across the page and the block axis (`vb`) runs down it. Each unit also accepts the [small, large and dynamic prefixes](https://www.w3.org/TR/css-values-4/#viewport-relative-lengths) `s`, `l` and `d`. All four forms of a unit give the same length in print. For example, `40vmin`, `40svmin`, `40lvmin` and `40dvmin` are equal.
 
-In a parent 120 pixels wide on that first sheet, `width: 50%` gives 60 pixels and `width: 50vi` gives 100 pixels. Both lengths must resolve to whole pixels. Galley rejects viewport units in `font-size`, `line-height` and media queries.
+In a parent 120 pixels wide on that first sheet, `width: 50%` gives 60 pixels and `width: 50vi` gives 100 pixels. Both lengths must resolve to whole pixels. Galley rejects viewport units in media queries and in `font-size` and `line-height` on HTML elements.
 
 #### Viewport units in page rules
 
 In `@page` and its [margin boxes](#margin-boxes), Galley uses the full width and height in CSS pixels of the [`Paper`](/reference/php/#paper) passed to `Pdf::html()`. Without an explicit paper size, the dimensions are 816 by 1,056 pixels. Margins, padding, borders and CSS changes to the sheet size leave this calculation unchanged. Galley follows the [tentative Web Platform Tests](/explanation/visual-tests/#why-the-header-matches-the-cyan-block) while the [CSS Working Group discusses the rule](https://github.com/w3c/csswg-drafts/issues/5437).
 
 Use viewport units for `size` and `bleed` in `@page`. On pages and margin boxes, you can also use them for width, height, size limits, margins, padding, border widths, outline width and outline offset. A margin box can inherit these lengths from its page. Galley rejects viewport lengths inherited from `html` for these properties.
+
+In `@page` and its margin boxes, [`font-size` and `line-height`](#font-size-and-line-height-in-page-margins) accept viewport units, including in the [`font` shorthand](#font-shorthand).
 
 For [label indentation](#margin-label-indentation), [letter and word spacing](#letter-and-word-spacing) and [underline offsets](#margin-label-decorations), a value set on `html` keeps the first sheet's printable dimensions when a page or margin box inherits it. Values set in `@page` or a margin box use the full input sheet. A margin box also accepts viewport units for `text-decoration-thickness`.
 
@@ -4362,6 +4366,22 @@ A unitless line height passes down as a multiplier. A length or percentage passe
 - In `font-size`, percentages and local font units use the parent's font. In `line-height`, percentages and character measurements use the new font.
 - In either property, `lh` uses the parent's line height. In dimensions, margins and padding set directly in `@page`, it uses the page's own line height.
 - Root units such as `rem`, `rch` and `rlh` keep the root element's measurements.
+
+[Viewport units](#viewport-units-in-page-rules) in both properties use the full input sheet. With `new Paper(400, 200, 20)`, the width for `vw` is 400 pixels and the height for `vh` is 200 pixels, even though the following rule sets both page dimensions to 300 pixels.
+
+```css
+@page {
+  size: 300px;
+  margin: 1lh;
+  font: 5vw/12vh Courier;
+  @top-left { content: "Orders"; font-size: 3vw }
+  @bottom-right { content: counter(page) }
+}
+```
+
+The page number inherits the page's 20-pixel font size and 24-pixel line height. The header uses a 12-pixel font and inherits the same 24-pixel line height. Each margin measures 24 pixels.
+
+Changing the page font to `font: 5vw/1.5 Courier` gives the page number a 30-pixel line height and the header an 18-pixel line height. The margins grow to 30 pixels because `1lh` uses the page's line height.
 
 Each explicit size or line height must resolve to a positive whole number of pixels. At the default root size of 16 pixels, Galley accepts `@page { font-size: 75% }` (12 pixels) and rejects `@page { font-size: 70% }` (11.2 pixels).
 
@@ -6095,7 +6115,7 @@ Counter names keep their case. In `counter-set: Part CALC(1 + 2) part 5`, `Part`
 
 ## Calculations for text
 
-For `font-size`, `line-height`, `vertical-align`, `text-indent`, `letter-spacing`, `word-spacing`, `text-decoration-thickness` and `text-underline-offset`, [`calc()`](https://www.w3.org/TR/css-values-4/#calc-func) accepts up to 32 values in total, including those inside nested functions. Galley evaluates multiplication and division from left to right before addition and subtraction. The same rules apply to [tab stops](#tab-stops), which exclude percentages. Of these properties, `line-height` and `tab-size` accept calculations made entirely of numbers. [Font weights](#font-weight) also accept numeric calculations. `font-size` and `line-height` exclude viewport units.
+For `font-size`, `line-height`, `vertical-align`, `text-indent`, `letter-spacing`, `word-spacing`, `text-decoration-thickness` and `text-underline-offset`, [`calc()`](https://www.w3.org/TR/css-values-4/#calc-func) accepts up to 32 values in total, including those inside nested functions. Galley evaluates multiplication and division from left to right before addition and subtraction. The same rules apply to [tab stops](#tab-stops), which exclude percentages. Of these properties, `line-height` and `tab-size` accept calculations made entirely of numbers. [Font weights](#font-weight) also accept numeric calculations. In `font-size` and `line-height`, calculations accept [viewport units](#viewport-units-in-page-rules) only in `@page` and margin boxes.
 
 `abs()` takes one calculation and returns its magnitude in the same units. In `text-indent: abs(10% - 20px)`, Galley resolves the percentage against the content width before taking the absolute value. Columns of 100, 200 and 400 pixels give indents of 10, 0 and 20 pixels respectively.
 
