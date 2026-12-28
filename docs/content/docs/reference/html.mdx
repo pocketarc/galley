@@ -223,6 +223,7 @@ sources:
   - tests/LinearSrgbTest.php
   - tests/HwbColorTest.php
   - tests/InkClippingTest.php
+  - tests/InlineSizeContainmentTest.php
   - tests/LayoutContainmentTest.php
   - tests/PaintContainmentTest.php
   - tests/TextOverflowTest.php
@@ -2461,7 +2462,7 @@ A prefix on the aside can read the outer value with `counter(chapter)`. The firs
 
 Quotation marks start at the surrounding depth. After the element, Galley restores that depth even if `open-quote`, `close-quote`, `no-open-quote` or `no-close-quote` changed it inside. A page break leaves the scope intact.
 
-Galley accepts `contain` on `html`, `body`, [content blocks](#content-blocks), [inline text elements](#inline-fonts), `br`, `wbr` and [`::details-content`](#disclosure-content). Use `none` (the default), `initial` or `unset` to leave the surrounding scope in effect. With `inherit`, a child of an element with `contain: style` starts another scope. Combine `style` with [`layout`](#layout-containment), [`paint`](#paint-containment) or both. Use `content` for all three.
+Galley accepts `contain` on `html`, `body`, [content blocks](#content-blocks), [inline text elements](#inline-fonts), `br`, `wbr` and [`::details-content`](#disclosure-content). Use `none` (the default), `initial` or `unset` to leave the surrounding scope in effect. With `inherit`, a child of an element with `contain: style` starts another scope. Combine `style` with [`inline-size`](#inline-size-containment), [`layout`](#layout-containment) or [`paint`](#paint-containment). Use `content` for `layout`, `style` and `paint` together.
 
 #### Reversed counters
 
@@ -5557,6 +5558,21 @@ Each axis accepts `visible`, `clip`, `hidden`, `auto`, `scroll` or `overlay`. Us
 
 Both `initial` and `unset` restore `visible`. If a [variable](#custom-properties) has no value or fallback, `overflow` resets both axes and a longhand resets only its own axis. Galley rejects overflow properties on `html`, `body`, inline boxes, pages and margin boxes.
 
+### Inline-size containment
+
+[`contain: inline-size`](https://www.w3.org/TR/css-contain-3/#containment-inline-size) keeps a block’s intrinsic width independent of its contents. Galley already uses the available width or the [width you specify](#block-layout). The contents still determine the block’s automatic height and can span several sheets.
+
+```html
+<style>
+  section { contain: inline-size; width: 60px; contain-intrinsic-width: 20px }
+</style>
+<section>Orders Fees</section>
+```
+
+With the default 16-pixel Courier, `Orders` fits on the first line and `Fees` wraps to the second. The block measures 60 by 40 pixels. The 20-pixel [intrinsic width](#intrinsic-size-of-hidden-contents) leaves the specified width unchanged. Galley rejects `width: fit-content`, `width: min-content` and `width: max-content`.
+
+On its own, `inline-size` allows margins to collapse and forced page breaks to move outside the block. It leaves overflow visible. On `html` or `body`, it limits the [body background](#body-backgrounds) to the body box.
+
 ### Layout containment
 
 [`contain: layout`](https://drafts.csswg.org/css-contain-2/#containment-layout) starts an independent formatting context on a block. Its children's top and bottom margins stay inside it. Layout containment alone leaves overflow visible and keeps the surrounding counter and quote scopes in effect.
@@ -5595,13 +5611,14 @@ The top of the line containing `Fees` sits 12 pixels below the preceding line bo
 | Value of `contain` | Effect |
 | --- | --- |
 | `none` (default), `initial`, `unset` | The element adds no containment. |
+| `inline-size` | A block’s [intrinsic width](#inline-size-containment) is independent of its contents. |
 | `layout` | A block keeps child margins and [forced breaks](#layout-containment) inside its borders. |
 | `paint` | A block clips its contents and keeps its child margins separate. An inline box adds no clip. |
 | `style` | The element scopes [counter changes and quote nesting](#style-containment). |
 | `content` | Applies `layout`, `style` and `paint` together. |
 | `inherit` | The element uses its parent’s value. A block inside an inline element can inherit `paint`. |
 
-Combine `layout`, `style` and `paint` in any order, using each keyword at most once. All other values must stand alone. Galley rejects `size`, `inline-size` and `strict`.
+Combine `inline-size`, `layout`, `style` and `paint` in any order, using each keyword at most once. For example, `contain: inline-size paint` also clips overflow. All other values must stand alone. Galley rejects `size` and `strict`.
 
 Paint containment leaves the `overflow` declarations in effect. A block with `overflow: visible` still clips its contents. An [overflow clip margin](#overflow-clip-margin) can extend that clip. On a [scroll container](#scroll-containers-in-print), the padding edge still limits the visible area.
 

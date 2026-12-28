@@ -10,13 +10,15 @@ final readonly class Containment
         public bool $layout,
         public bool $style,
         public bool $paint,
+        public bool $inlineSize,
     ) {}
 
-    public static function content(): self
+    public static function content(bool $inlineSize = false): self
     {
-        static $content = new self(true, true, true);
+        static $content = new self(true, true, true, false);
+        static $withInlineSize = new self(true, true, true, true);
 
-        return $content;
+        return $inlineSize ? $withInlineSize : $content;
     }
 
     public static function parse(string $value): ?self
@@ -26,13 +28,13 @@ final readonly class Containment
         }
 
         $types = [];
-        foreach (preg_split('/\s+/', $value, 4) as $type) {
-            if (isset($types[$type]) || !in_array($type, ['layout', 'style', 'paint'], true)) {
+        foreach (preg_split('/\s+/', $value, 5) as $type) {
+            if (isset($types[$type]) || !in_array($type, ['inline-size', 'layout', 'style', 'paint'], true)) {
                 return null;
             }
             $types[$type] = true;
         }
 
-        return new self(isset($types['layout']), isset($types['style']), isset($types['paint']));
+        return new self(isset($types['layout']), isset($types['style']), isset($types['paint']), isset($types['inline-size']));
     }
 }

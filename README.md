@@ -441,7 +441,7 @@ Galley lays out text from left to right, so `start` means `left` and `end` means
 
 Use `@page :first { background: #eef }` to shade the entire first sheet, including its margins. A background on `body` covers the area inside the page margins, including any page padding. You can set separate borders on `body` and on individual blocks.
 
-If the `contain` property on `html` or `body` includes `layout`, `style` or `paint`, Galley paints the body background only inside the body box. The page background remains visible below a short body. To color the whole sheet, set `background` in `@page`.
+If `html` or `body` has any type of containment, Galley paints the body background only inside the body box. If the body is shorter than the page, the page background remains visible below it. To color the whole sheet, set `background` in `@page`.
 
 To draw a line under a paragraph, use `<p style="border-bottom: 2px solid navy">Total</p>`.
 
@@ -632,6 +632,8 @@ When you specify two values for `text-overflow`, put the left marker first and t
 Use `overflow: clip; overflow-clip-margin: content-box 3px` to let ink extend 3 pixels beyond the content edge. The default edge is `padding-box`. You can also use `border-box`. A negative length moves the edge inward, as described in the [CSS Overflow editor's draft](https://drafts.csswg.org/css-overflow-3/#overflow-clip-margin). A child cannot paint past an ancestor's clip.
 
 Use `section { contain: layout }` to keep child margins inside a section without clipping its contents. If you set `break-before: page` on the first child, the child starts on the next page. The section's top border and padding stay on the current page.
+
+With `contain: inline-size`, a block's width is independent of its contents. Galley already uses the available width or the width you set. If the height is `auto`, Galley still calculates it from the contents, which can span several sheets. To clip overflow as well, use `contain: inline-size paint`.
 
 Use `contain: content` to combine `layout`, `style` and `paint`. Galley also clips the section's contents. Its descendants have their own scope for counters and quote nesting.
 
