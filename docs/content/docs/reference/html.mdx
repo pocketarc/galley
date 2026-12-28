@@ -2380,6 +2380,22 @@ The text before the leader wraps first. When the last line has too little room f
 
 Use one leader between the entry and the label. All text from the leader to the next forced break must fit on one line. Preserved tabs in the label, leaders in markers and leaders on generated blocks are unsupported.
 
+With [alternating printable widths](#alternating-printable-widths), the last line of an entry can have less room than the preceding line.
+
+```html
+<style>
+  @page { size: 120px 25px; margin: 0 }
+  @page :right { width: 72px }
+  @page :first { counter-set: page 10 }
+  body { font: 20px/25px Courier }
+  a::after { content: leader(dotted) target-counter(attr(href), page) }
+</style>
+<a href="#end">ABCDEFGHIJKLMNOPQ</a>
+<p id="end">End</p>
+```
+
+The first sheet holds `ABCDEF` and the second holds `GHIJKLMNOP`. The third sheet fits six characters. The last letter and the two-digit [page reference](#page-numbers-in-cross-references) leave room for three dots, so the line reads `Q...13`. The destination `End` is on the fourth sheet, numbered 13.
+
 ### Inline quotations
 
 Use `<q>` to enclose inline text in quotation marks. Galley supplies `content: open-quote` on `q::before` and `content: close-quote` on `q::after`. You can style each mark separately. The optional `cite` attribute supplies a string to [selectors](#attribute-selectors) and `attr()`. Galley never fetches the source.
@@ -4220,7 +4236,7 @@ For an automatic width change onto sheet three or later, the document must meet 
 - `widows` and `orphans` are both 1.
 - Blocks have automatic height, no minimum height and no list markers. Top and bottom padding and borders are zero. These limits apply to content blocks. The sheet can have its own margins, padding and borders.
 - In a separate block formatting context such as [`display: flow-root`](#display), any enclosed bottom margin must fit on the same sheet as the last line. Galley rejects an empty formatting context that needs a row just for its children's margins.
-- Inline styles leave the line height unchanged. Paragraphs can have different line heights. The text contains no [leaders](#leaders-in-a-table-of-contents).
+- Inline styles leave the line height unchanged. Paragraphs can have different line heights. For a [leader](#leaders-in-a-table-of-contents), at least one complete copy of the pattern and the following label must fit on the same line.
 
 Galley recalculates percentage block widths, horizontal spacing and indentation on each sheet. The [limits on sheet sizes selected by position](#selecting-sheets-by-position) still apply.
 

@@ -12,6 +12,7 @@ use PocketArc\Galley\Pdf;
 final class LeaderTest extends PaginationTestCase
 {
     private const string SIZE = '@page{size:120px 150px;margin:0}body{font:20px/25px Courier}';
+    private const string FACING = self::SIZE.'@page{height:25px}@page:right{width:72px}';
     private const string DOTS = 'p::after{content:leader(dotted) "12"}';
 
     public function testContentsEntriesMatchLiteralLeaders(): void
@@ -98,6 +99,85 @@ final class LeaderTest extends PaginationTestCase
     {
         $rules = self::SIZE.'@page:first{size:120px 25px}@page:left{size:180px 75px}'.self::DOTS;
         $this->assertPdfPages($rules, '<p>'.$text.'</p>', [$first, $second]);
+    }
+
+    #[TestWith(['dotted', 'Q...12'])]
+    #[TestWith(['solid', 'Q___12'])]
+    #[TestWith(['space', 'Q   12'])]
+    public function testGalleyFillsTheLastLineAtTheNewWidth(string $pattern, string $last): void
+    {
+        $css = self::FACING.'p::after{content:leader('.$pattern.') "12"}';
+        $this->assertPdfPages($css, '<p>ABCDEFGHIJKLMNOPQ</p>', ['ABCDEF', 'GHIJKLMNOP', $last]);
+    }
+
+    #[TestWith(['auto'])]
+    #[TestWith(['balance'])]
+    #[TestWith(['pretty'])]
+    #[TestWith(['avoid-short-last-line'])]
+    public function testGalleyMovesTheLeaderAndLabelTogetherToTheWiderSheet(string $style): void
+    {
+        $rules = self::FACING.self::DOTS.'p{text-wrap-style:'.$style.'}';
+        $this->assertPdfPages($rules, '<p>ABCDEFGHIJKLMNOPQRST</p>', ['ABCDEF', 'GHIJKLMNOP', 'QRST', '........12']);
+    }
+
+    public function testGalleyUsesTheFinalPageNumberAfterSeveralWidthChanges(): void
+    {
+        $css = self::FACING.'@page:first{counter-set:page 10}'
+            .'a::after{content:leader(dotted) target-counter(attr(href),page)}';
+        $body = '<a href="#end">ABCDEFGHIJKLMNOPQ</a><p id="end">End</p>';
+        $this->assertPdfPages($css, $body, ['ABCDEF', 'GHIJKLMNOP', 'Q...13', 'End']);
+    }
+
+    public function testTheLeaderAndLabelMustFitOnTheDestinationSheet(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The leader and its label must fit on one line.');
+        Pdf::html('<style>'.self::FACING.self::DOTS.'@page:right{width:24px}</style><p>ABCDEFGHIJKL</p>');
+    }
+
+    public function testGalleyPreservesTheColorOfTheLeaderAndLabelOnTheLastSheet(): void
+    {
+        $pages = $this->pages('<p>ABCDEFGHIJKLMNOPQ</p>', self::DOTS.'p::after{color:red}', self::FACING);
+        self::assertSame('Q...12', $pages[2][0]->text);
+        self::assertSame('000000', $pages[2][0]->color);
+        self::assertSame([1 => 'ff0000'], $pages[2][0]->colorChanges);
+    }
+
+    public function testGalleyRepeatsWholePatternsAndAlignsTheLabelWithTheRightEdge(): void
+    {
+        $css = 'p::after{content:leader(".-") "12"}';
+        $pages = $this->pages('<p>ABCDEFGHIJKLMNOPQ</p>', $css, self::FACING);
+        $line = $pages[2][0];
+        self::assertSame('Q.-12', $line->text);
+        self::assertEquals([0 => 12], $line->tabAdjustments);
+        self::assertEquals(72, $line->leftPx + 12 * strlen($line->text) + array_sum($line->tabAdjustments));
+    }
+
+    public function testGalleyFitsTheLeaderOfEachEntryToTheNewWidth(): void
+    {
+        $this->assertPdfPages(self::FACING.self::DOTS, '<p>A</p><p>B</p><p>C</p><p>D</p>',
+            ['A...12', 'B.......12', 'C...12', 'D.......12']);
+    }
+
+    public function testGalleyFitsTheLeaderAfterAHangingIndent(): void
+    {
+        $pages = $this->pages('<p>ABCDEFGHIJKLMNOP</p>', self::DOTS.'p{text-indent:12px hanging}', self::FACING);
+        $lines = array_merge(...$pages);
+        self::assertSame(['ABCDEF', 'GHIJKLMNO', 'P..12'], array_column($lines, 'text'));
+        self::assertSame([0, 12, 12], array_column($lines, 'leftPx'));
+    }
+
+    public function testGalleyKeepsTheLeaderOutOfTheHeadingBookmarkWhenWidthsAlternate(): void
+    {
+        $pdf = Pdf::html('<style>'.self::FACING.'h2::after{content:leader(solid) "12"}</style><h2>ABCDEFGHIJKLMNOPQ</h2>');
+        self::assertCount(3, $pdf->papers);
+        self::assertStringContainsString('/Title <'.bin2hex('ABCDEFGHIJKLMNOPQ').'>', $pdf->output());
+    }
+
+    public function testGalleyUsesTheFirstSheetWidthOnlyForLeadersOnTheCover(): void
+    {
+        $css = self::FACING.self::DOTS.'@page:first{width:120px}';
+        $this->assertPdfPages($css, '<p>ABCDEFGHIJKLMNOPQRSTUV</p>', ['ABCDEFGHIJ', 'KLMNOPQRST', 'UV..12']);
     }
 
     #[TestWith(['p::after{content:leader() "12"}'])]

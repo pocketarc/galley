@@ -1332,7 +1332,7 @@ final class TextLayout
 
         if ($this->wrapPerSheet) {
             $alignment = $parent->alignment ?? $this->flow->rootAlignment;
-            if ($inline->variableHeight || $inline->leader !== null || $alignment->widows > 1 || $alignment->orphans > 1) {
+            if ($inline->variableHeight || $alignment->widows > 1 || $alignment->orphans > 1) {
                 throw new InvalidArgumentException(Paginator::WIDTH_CHANGE);
             }
             // If the line and the gap above it don't fit, the line must wrap at the next sheet's width.
@@ -1571,9 +1571,10 @@ final class TextLayout
                 }
                 // A fixed origin for text offsets avoids rescanning all remaining spans when the printable width changes.
                 $positions ??= [array_keys($faces), array_keys($wrapModes), array_keys($spaceModes)];
+                // The leader position and wrap offset are both relative to the start of the run's original text.
                 $lines = $breaker->wrap($text, $width - $restIndent, $keepEmpty, null, $breaks, $wrapModes,
-                    $spaceModes, $restIndent, $restIndent, allowOverflow: $allowOverflow, wrapStyle: $alignment->wrapStyle,
-                    offset: $offset, positions: $positions);
+                    $spaceModes, $restIndent, $restIndent, leader: $leader, allowOverflow: $allowOverflow,
+                    wrapStyle: $alignment->wrapStyle, offset: $offset, positions: $positions);
             }
         } catch (InvalidArgumentException $failure) {
             $row = $this->line(substr($text, $offset), $left, $keepEmpty, $error ?? $failure->getMessage(),
