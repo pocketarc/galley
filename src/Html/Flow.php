@@ -154,7 +154,8 @@ final readonly class Flow implements IteratorAggregate
             }
         }
         $first = $styles->paperFor($name, 0);
-        $background = $body === null ? null : ($styles->properties($body, $first, $styles->rootColor)['background-color'] ?? null);
+        $background = $body === null || $styles->hasContainment($root) || $styles->hasContainment($body)
+            ? null : ($styles->properties($body, $first, $styles->rootColor)['background-color'] ?? null);
 
         return new self($document, $styles, $first, $name, $languages, $document->title, $background);
     }
@@ -485,7 +486,7 @@ final readonly class Flow implements IteratorAggregate
                         $language, $childDecoration, $box, $childWrapping, $childTabSize, $inParagraph, $containingHeight, $childLink);
                     continue;
                 }
-                if ($tag === 'body') {
+                if ($tag === 'body' && $this->background !== null) {
                     unset($style['background-color']);
                 }
                 $role = TextRole::tryFrom($tag);

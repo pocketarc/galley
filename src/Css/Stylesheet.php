@@ -1509,6 +1509,11 @@ final class Stylesheet
         ), $this->generated[$element] ?? []);
     }
 
+    public function hasContainment(Element $element): bool
+    {
+        return isset($this->styles[$element]['contain'][1]);
+    }
+
     public function containsLayout(Element $element): bool
     {
         return ($this->styles[$element]['contain'][1]->layout ?? false) && $this->isBlock($element);
