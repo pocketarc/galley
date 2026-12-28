@@ -1,0 +1,19 @@
+<!doctype html>
+<link rel="match" href="details-content-ref.html">
+<style>
+  @page { size: 192px 140px; margin: 10px; }
+  details { --gap: 8px; }
+  @media print {
+    details::details-content {
+      content-visibility: visible;
+      color: navy;
+      background: aqua;
+      padding: 4px var(--gap);
+      border-left: 4px solid green;
+    }
+  }
+  details:open::details-content { content-visibility: hidden; }
+</style>
+<details><summary>Orders</summary>Fees</details>
+<details open><summary>Returns</summary><h2>Hidden</h2></details>
+<p>Total</p>
