@@ -1045,7 +1045,8 @@ Galley can rewrap text when the printable width changes at an automatic page bre
 - Use one continuous flow without forced or named page breaks.
 - Set `widows` and `orphans` to 1. Omit break avoidance.
 - Use automatic block heights with no minimum height.
-- Omit vertical padding, vertical margins and top and bottom borders.
+- Omit padding and borders at the top and bottom of each block. Vertical margins can collapse between blocks. Use `margin-break: keep` to keep a top margin at an automatic page break.
+- In a separate formatting context (for example, with `display: flow-root`), any enclosed bottom margin must fit on the same sheet as the last line. Margins alone must not occupy a row, even in an empty block.
 - Omit list markers and leaders.
 - Keep the line height uniform within each run, even when inline styles change. Line heights can differ between paragraphs.
 
