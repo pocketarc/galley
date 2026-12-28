@@ -59,8 +59,12 @@ final readonly class MarginDimension
             return [$origin + ($before ?? 0), $size, $size, 1];
         }
 
+        // CSS Page gives the margin next to the page area precedence when both margins cannot fit.
+        if ($this->outerPx > $available) {
+            $before ??= 0;
+            $after ??= 0;
+        }
         $free = $available - $this->borderBoxPx;
-        // When the size across the page margin and both box margins are explicit, CSS Page ignores the margin nearest the sheet edge to preserve the box's offset from the page area.
         $offset = match (true) {
             $before === null && $after === null => $free / 2,
             $before === null || ($after !== null && $startsAtSheetEdge) => $free - $after,

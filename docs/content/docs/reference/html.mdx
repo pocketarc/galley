@@ -4683,10 +4683,28 @@ Across a row, `height: auto` fills the row after subtracting margins, borders an
 | Margins across the row or column | Position |
 | --- | --- |
 | Both `auto` | The box sits halfway between the sheet edge and the page area. |
-| One `auto` | That margin takes all the remaining space. |
+| One `auto` | That margin takes any remaining space. |
 | Neither `auto` | Galley keeps the margin on the side facing the page area and adjusts the one nearest the sheet edge. |
 
-The box must fit the available space. Text must fit the content area on one line. For a horizontal rule without text, use `content: ""; height: 0; border-bottom: 1px solid` in a header.
+If a fixed-size box and its outer margin need more space than the page margin provides, an automatic margin facing the page area becomes zero. Galley reduces the gap at the sheet edge. It uses the size of the box including padding and borders after applying any [size limits](/reference/html/#margin-box-size-limits).
+
+```css
+@page {
+  size: 500px 400px;
+  margin: 100px;
+  @top-center {
+    content: "Orders";
+    height: 25px;
+    border: 3px solid;
+    margin-top: 90px;
+    margin-bottom: auto;
+  }
+}
+```
+
+The header measures 31 pixels high including its two 3-pixel borders. It sits 69 pixels from the top of the sheet, flush with the page area. If you swap the two margins, the 90-pixel gap below the header would push it past the sheet edge. Galley rejects that layout.
+
+The border box must stay on the sheet. Text must fit the content area on one line. For a horizontal rule without text, use `content: ""; height: 0; border-bottom: 1px solid` in a header.
 
 ### Margin box size limits
 
