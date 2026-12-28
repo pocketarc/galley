@@ -334,6 +334,11 @@ final readonly class Flow implements IteratorAggregate
             ignoreAvoidance: true);
     }
 
+    public function initialCounters(): array
+    {
+        return $this->styles->initialCounters();
+    }
+
     public function marginsFor(?string $name, int $index): array
     {
         return $this->styles->marginsFor($name, $index, $this->paper);

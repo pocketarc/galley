@@ -1036,9 +1036,11 @@ To count appendix sheets separately, set `page` to `Appendix` on the appendix el
 
 The `appendix` counter increases only on sheets named `Appendix`. The `page` counter increases on every sheet. If the appendix starts on page 5, the first two footers are `A / 5` and `B / 6`.
 
+To print the next page number in a footer, use `@page { @bottom-right { counter-increment: page; content: "Next " counter(page) } }`. The first footer shows `Next 2`. The page numbers in the header and on the next sheet stay the same. `counter(pages)` always returns the total number of sheets.
+
 Use `counter(page, symbols(cyclic "Front" "Back"))` to alternate page labels between `Front` and `Back`. With `symbols(alphabetic "A" "B")`, the first four labels are `A`, `B`, `AA` and `AB`. Use quoted strings for symbols. Galley falls back to decimal numbers if the formatted value would exceed 60 Unicode code points.
 
-The separator in `counters()` appears only between nested counter values. Each page counter has one value per sheet. For example, `counters(page, ".", lower-roman)` produces the same page number as `counter(page, lower-roman)`.
+A margin box shows only one value for each page counter. A local reset hides the outer value. With no values to separate, Galley renders `counters(page, ".", lower-roman)` and `counter(page, lower-roman)` identically.
 
 Define `@counter-style Side { system: cyclic; symbols: Front Back }` once. Use `counter(page, Side)` in both the header and the footer. The labels alternate between `Front` and `Back` on successive pages. On each page, the header and footer have the same label. The name `Side` is case-sensitive. Write `counter(page, \53 ide)` to select `Side`. The space ends the hexadecimal escape for `S`. If you define `Side` again, the last matching definition replaces the entire earlier rule.
 
@@ -1055,6 +1057,8 @@ Use `@counter-style Ticket { system: extends Folio; pad: 4 "0" }` to pad `Folio`
 To start numbering at 10, use `@page :first { counter-set: page 10 }`. The second page is numbered 11. Restarting page numbering leaves `counter(pages)` unchanged. It always counts every page in the document.
 
 Galley uses the page numbers printed in the margins as PDF page labels. Suppose the front matter is numbered `i` and `ii`, and page numbering restarts at `1` in Chapter 1. In a PDF viewer that supports page labels, you can enter `1` to go straight to Chapter 1. For a footer like `Page 7 of 12`, Galley uses only the current page number (`7`) as the label.
+
+If the header and footer have different `page` values, Galley uses the running page number in decimal for the PDF viewer's page label. If only the counter styles differ, Galley uses the shared value in decimal.
 
 Use pixels (`px`), inches (`in`), centimeters (`cm`), millimeters (`mm`), quarter-millimeters (`Q`), points (`pt`), or picas (`pc`) for absolute lengths. The `width` property must resolve to whole pixels. For example, `12pt` and `1pc` both equal `16px`. The value `width: 12.7mm` is accepted (48 pixels). The value `width: 10mm` is rejected (about 37.8 pixels). Border widths, outline widths, and outline offsets may resolve to fractional pixels. Galley snaps these values to the pixel grid after calculating them. The value `border-width: 10mm` resolves to 37 pixels.
 
@@ -1242,7 +1246,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof runs 659 visual comparisons. Of these, 368 use unchanged tests and references from Web Platform Tests (WPT).
+The proof suite runs 663 visual comparisons, including 368 with unmodified tests and references from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
@@ -1342,7 +1346,7 @@ The PHPUnit tests check how Galley parses heading selectors in all 28 [WPT examp
 
 The PHPUnit tests include 29 parsing examples and 25 computed values from the [WPT overflow tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-overflow/parsing). Galley accepts all 48 valid examples, including 14 calculations, and rejects all six invalid declarations.
 
-Another 12 comparisons use WPT tests with local references. The remaining 279 use local tests and references. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
+Another 16 comparisons use WPT tests with local references. The remaining 279 use local tests and references. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
 
 PHPUnit uses the unmodified inputs from [case 001](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-001-print.html) and [case 002](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-002-print.html) to check that the borders and text are in the expected positions along each page edge. Both reference files use Flexbox.
 
@@ -1362,7 +1366,7 @@ In the [page background test](https://github.com/web-platform-tests/wpt/blob/d58
 
 The WPT cases for automatic page margins cover [a fixed printable area](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-margin-auto-print.html) and [a mix of automatic and fixed margins](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-margin-auto-and-non-zero-print.html). Each input has six named pages. The WPT references position the yellow blocks with Flexbox. Proof compares the original inputs with local references that position the blocks with fixed pixel margins.
 
-Proof compares five original [page counter inputs](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes) against local references. The upstream references use CSS Grid, which Galley does not support. The local references use fixed-height blocks and literal page numbers.
+Proof compares nine unmodified [page counter tests from WPT](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes) against local references. Galley does not support the CSS Grid layout in the WPT references. The local references use fixed-height blocks and literal page numbers. In tests 010 to 012, a counter starts at 10 on the root element. A reset can mask that counter for one page or a single margin box. Test 013 includes declarations for `pages` on the document element, the page and the margin boxes. The header and footer still show `4` on each of the four sheets.
 
 The upstream reference for the [`text-align: end` test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align/text-align-007.html) uses `direction: rtl`. Galley doesn't support right-to-left text, so Proof uses a local reference. In that reference, 314 pixels of left padding place "Filler Text" at the box's right edge.
 

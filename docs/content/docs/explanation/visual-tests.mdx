@@ -1492,6 +1492,14 @@ sources:
   - proof/wpt/with-local-references/margin-boxes/content-008-print-ref.html
   - proof/wpt/with-local-references/margin-boxes/content-009-print.html
   - proof/wpt/with-local-references/margin-boxes/content-009-print-ref.html
+  - proof/wpt/with-local-references/margin-boxes/content-010-print.html
+  - proof/wpt/with-local-references/margin-boxes/content-010-print-ref.html
+  - proof/wpt/with-local-references/margin-boxes/content-011-print.html
+  - proof/wpt/with-local-references/margin-boxes/content-011-print-ref.html
+  - proof/wpt/with-local-references/margin-boxes/content-012-print.html
+  - proof/wpt/with-local-references/margin-boxes/content-012-print-ref.html
+  - proof/wpt/with-local-references/margin-boxes/content-013-print.html
+  - proof/wpt/with-local-references/margin-boxes/content-013-print-ref.html
   - proof/wpt/with-local-references/margin-boxes/dimensions-010-print.html
   - proof/wpt/with-local-references/margin-boxes/dimensions-010-print-ref.html
   - proof/wpt/with-local-references/page-boxes/page-box-002-print.html
@@ -1749,6 +1757,7 @@ sources:
   - tests/LogicalSelectorWptTest.php
   - tests/MarginBackgroundTest.php
   - tests/MarginBoxBorderTest.php
+  - tests/MarginBoxCounterTest.php
   - tests/MarginBoxDecorationTest.php
   - tests/MarginBoxDimensionTest.php
   - tests/MarginBoxMarginTest.php
@@ -1896,7 +1905,7 @@ In `custom-page-counters-print.html`, the summary appears on the first sheet. Th
 
 The first appendix footer reads `A / 2/3`. The next reads `B / 3/3`. If the appendix rule listed only `appendix` in `counter-increment`, both footers would still match. The headers would repeat `Sheet 01`, since the winning declaration replaces the whole list. The reference spells out all six labels and forces the break between East and South.
 
-`CustomPageCounterTest.php` also checks 77 declarations on elements and in `@page` rules from the [WPT counter parsing tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists/parsing). Galley accepts 28 declarations in both contexts, including three that use `a\ 8` for a counter named `a 8`. It accepts five more with `reversed()` on elements. It rejects 41 invalid declarations and three valid declarations that use container units.
+`CustomPageCounterTest.php` checks 77 declarations from the [WPT counter parsing tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists/parsing) on elements and in `@page` rules. Galley accepts 28 in both contexts and in margin boxes, including three that use `a\ 8` for a counter named `a 8`. It accepts five more with `reversed()` on elements. It rejects 41 invalid declarations and three valid declarations that use container units.
 
 ## Why the sheet numbers increase as the headings count down
 
@@ -3681,9 +3690,9 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 659 comparisons. In 368 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 57 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 663 comparisons. In 368 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 57 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
-Twelve more comparisons pair unchanged WPT inputs with local references. One checks [quotation marks in page margins](#why-the-footer-uses-brackets-and-braces). Two check [page backgrounds](#why-the-blue-sheet-looks-violet) and [page selectors](#why-the-first-border-is-orange). Two check [automatic page margins](#where-the-extra-space-goes). Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
+Sixteen more comparisons pair unchanged WPT inputs with local references. One checks [quotation marks in page margins](#why-the-footer-uses-brackets-and-braces). Two check [page backgrounds](#why-the-blue-sheet-looks-violet) and [page selectors](#why-the-first-border-is-orange). Two check [automatic page margins](#where-the-extra-space-goes). Nine check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining 279 comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
 Of the 57 CSS Page pairs, 17 check named pages, five check pagination, eleven check page sizing, three check orientation after the first page and five check [page rotation](#how-the-rotation-test-distinguishes-left-from-right). Seven check margins, including four that use the root font size and one that uses a custom property. One checks [a hidden page border](#why-the-hidden-border-still-takes-up-space). The remaining eight check [facing pages](#why-the-yellow-squares-change-corners), a print media query, [a background across body margins](#why-yellow-reaches-the-edges), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [page padding](/explanation/visual-tests/#why-the-pink-strips-have-four-different-widths), [page outlines](/explanation/visual-tests/#why-the-green-line-reaches-the-sheet-edge) and [a page border with `display: none`](/explanation/visual-tests/#why-the-page-stays-visible).
 
@@ -4044,7 +4053,7 @@ The upstream reference uses Grid and generates the marks with the same keywords 
 
 ## Why page counters use local references
 
-The upstream references for five [margin box inputs](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes) use CSS Grid, which Galley doesn't support. Proof keeps the inputs unchanged and compares them with local documents that put literal labels in fixed-height blocks.
+The upstream references for nine [margin box inputs](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes) use CSS Grid, which Galley doesn't support. Proof keeps the inputs unchanged and compares them with local documents that put literal labels in fixed-height blocks.
 
 On Proof's 288-pixel-high sheet, the inputs reserve `4em` (64 pixels) above and below the body. The local references set both vertical margins to zero and stack three blocks 64, 160 and 64 pixels high. A mistake in a [counter](/reference/html/#page-counters) or a label's position can change the image because the reference uses ordinary body text.
 
@@ -4052,8 +4061,16 @@ On Proof's 288-pixel-high sheet, the inputs reserve `4em` (64 pixels) above and 
 - **005 and 007** hide both labels on the first sheet. Case 005 forces page breaks. Case 007 names the middle sheet, so the name changes force the same breaks. Both use the reference for 005, where the first visible labels read `Page 2 of 3`.
 - **008** adds two to the running number on each sheet. The footers read `2`, `4`, `6` and `8`. The first header still reads `There are 4 pages`.
 - **009** adds zero on the right and three on the left. In [physical sheet order](/explanation/pagination/#why-galley-draws-footers-last), the increments are `0`, `3`, `0`, `3`, so the footers read `0`, `3`, `3`, `6`. Only the second sheet has a page name. If Galley restarted on the right at each name change, the second footer would also read `0`.
+- **010** starts `foo` at 10 on `html`. Each page adds one. The reference puts `11`, `12`, `13` and `14` in the four footer blocks. The sequence continues across the named second sheet.
+- **011** moves that sequence to the header. The footer resets its own copy of `foo` to 2 and adds one. The reference repeats `3` in every footer. If that value carried over, the second header would read `4` instead of `12`.
+- **012** gives the two header boxes different values. The left box shows the page's value of `foo`. The right box adds one. The reference puts each pair in a single block and uses `word-spacing` to position the second number halfway across the line.
+- **013** tries to change `pages` on `html`, on the page and in both margin boxes. The reference puts `4` in every header and footer because the document has four sheets.
 
-Pixels alone cannot tell a generated label from a paragraph in the same position. `MarginBoxTest.php` checks each input's label text, coordinates and PDF pagination markers.
+In **012**, the four header pairs read `11 12`, `6 7`, `12 13` and `6 7`. The counter starts at 10 on `html`. Each left-hand sheet resets it to 5 before adding one. That reset hides the running value for one sheet. The third sheet picks up where the first left off, advancing from 11 to 12.
+
+The footer in **012** adds three. On left-hand sheets it resets `foo` to 2 first. On right-hand sheets it inherits the page's `counter-reset: none` and adds three to the page value. The reference spells out the four results in order, `14`, `5`, `15` and `5`.
+
+Pixels alone cannot tell a generated label from a paragraph in the same position. `MarginBoxTest.php` checks each input's label text, coordinates and PDF pagination markers. `MarginBoxCounterTest.php` checks the [PDF page label](/reference/html/#pdf-page-labels) when visible boxes agree or disagree on the number. A wrong viewer label leaves the printed sheet unchanged.
 
 ## How a 20% label leaves 234 pixels for its neighbor
 

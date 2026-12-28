@@ -586,7 +586,7 @@ final class MarginBoxCssTest extends TestCase
             'text-align: justify auto', 'text-align: middle', 'text-align: le/**/ft',
             'vertical-align: center', 'vertical-align: baseline', 'vertical-align: 2px',
             'margin: --1px', 'padding: auto', 'color: transparent', 'font-size: 12',
-            'size: 200px', 'page: Report', 'counter-increment: page', 'counter-reset: page',
+            'size: 200px', 'page: Report', 'counter-increment: page 1.5', 'counter-reset: reversed(page)',
             'content "Missing colon"', 'content: "A" text-align: right',
         ] as $declaration) {
             yield '@page { @top-left { '.$declaration.' } }';
@@ -604,7 +604,7 @@ final class MarginBoxCssTest extends TestCase
                 yield '@page { '.$property.': '.$value.' }';
             }
             yield 'p { '.$property.': page 1 }';
-            yield '@page { @top-center { '.$property.': page 1 } }';
+            yield '@page { @top-center { '.$property.': page 1 none } }';
         }
         yield '@page { content: "Text" }';
         yield '@page { text-align: center end }';
@@ -645,7 +645,11 @@ final class MarginBoxCssTest extends TestCase
                 'font', 'font-size', 'line-height', 'content', 'text-align', 'text-indent', 'text-transform', 'vertical-align', 'visible', 'color',
                 'letter-spacing', 'word-spacing', 'background-color', 'background-clip', 'padding', 'margin', 'width', 'height', 'decorations', 'outline', 'z-index',
                 'border-width', 'border-style', 'border-color', 'box-sizing', 'min-width', 'max-width', 'min-height', 'max-height',
+                'counter-reset', 'counter-increment', 'counter-set',
             ], array_keys($box));
+            foreach (['counter-reset', 'counter-increment', 'counter-set'] as $property) {
+                self::assertSame([], $box[$property]);
+            }
             self::assertNull($box['background-color']);
             self::assertTrue($box['visible']);
             self::assertSame(0, $box['z-index']);

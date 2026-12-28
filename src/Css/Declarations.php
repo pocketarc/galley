@@ -537,7 +537,6 @@ final class Declarations
         $increment = $property === 'counter-increment';
         $allowReversed = !$page && $property === 'counter-reset';
         $counters = [];
-        $hasPage = false;
         $offset = 0;
         while ($offset < strlen($value)) {
             if ($allowReversed && preg_match(self::REVERSED_COUNTER, $value, $token, 0, $offset)) {
@@ -556,8 +555,8 @@ final class Declarations
             if (self::isReservedName($name)) {
                 throw new InvalidArgumentException($error);
             }
-            if (!$page && ($name === 'page' || $name === 'pages')) {
-                throw new InvalidArgumentException('Use the page and pages counters only in page margins, running titles or bookmarks.');
+            if (!$page && $name === 'page') {
+                throw new InvalidArgumentException('Change the page counter only in @page or one of its margin boxes.');
             }
             // A reversed counter can follow a counter with no explicit amount. Apply `reversed()` to the next name.
             if (preg_match('/([+-]?\d++)(?![a-z0-9_\x1e\x80-\xff-])\s*/Ai', $value, $token, 0, $offset)) {
@@ -577,12 +576,7 @@ final class Declarations
             }
             if ($name !== 'pages') {
                 $counters[] = $reversedList ? [$name, $amount, true] : [$name, $amount];
-                $hasPage = $hasPage || $name === 'page';
             }
-        }
-        // The page counter advances by one per sheet unless the winning counter-increment declaration names it.
-        if ($page && $increment && !$hasPage) {
-            $counters[] = ['page', 1];
         }
 
         return $counters;
@@ -880,6 +874,9 @@ final class Declarations
             } elseif (preg_match('/\A(?:(?:min|max)-)?(?:width|height)\z/', $name)) {
                 $value = strtolower($value);
                 $properties = $value === 'max-content' ? [$name => $value] : self::dimension($name, $value);
+            } elseif (in_array($name, ['counter-reset', 'counter-increment', 'counter-set'], true)) {
+                $properties = [$name => strtolower(Tokenizer::keyword($value, $strings)) === 'inherit'
+                    ? null : self::counters($value, $name, true, $strings)];
             } elseif ($name === 'content') {
                 $properties = [$name => MarginContent::parse($value, $strings, $styles)];
             } elseif ($name === 'quotes') {
