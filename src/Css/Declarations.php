@@ -185,7 +185,7 @@ final class Declarations
                     'none' => [$name => []],
                     default => self::quotes($value, $strings),
                 };
-            } elseif ($pseudo && $name === 'content-visibility') {
+            } elseif (!$page && $name === 'content-visibility') {
                 $properties = match ($value) {
                     'hidden' => [$name => 'hidden'],
                     'visible', 'initial', 'unset', 'inherit' => [$name => 'visible'],
@@ -293,7 +293,7 @@ final class Declarations
         if ($name === 'all') {
             return $page && !$marginBox ? ['all' => $pending, 'size' => $pending] : ['all' => $pending];
         }
-        if (($name === 'content' && ($pseudo || $marginBox)) || ($pseudo && $name === 'content-visibility')) {
+        if ($name === 'content' && ($pseudo || $marginBox)) {
             return [$name => $pending];
         }
 

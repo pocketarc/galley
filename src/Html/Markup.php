@@ -181,7 +181,8 @@ final class Markup
             if ($name === 'dir') {
                 $direction = strtolower(self::attributeValue($attribute[2] ?? ''));
             }
-            if ($name === 'hidden' && strtolower(self::attributeValue($attribute[2] ?? '')) === 'until-found') {
+            if ($name === 'hidden' && !self::isContentBlock($tag)
+                && strtolower(self::attributeValue($attribute[2] ?? '')) === 'until-found') {
                 throw new InvalidArgumentException('Unsupported HTML attribute value: hidden="until-found".');
             }
             $seen[$name] = true;

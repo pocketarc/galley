@@ -26,6 +26,7 @@ final class HtmlInputTest extends TestCase
 
     #[TestWith([''])]
     #[TestWith(['Plain text'])]
+    #[TestWith(['<p hidden=until-found>X</p>'])]
     #[TestWith(['<h2>Title</h2>'])]
     #[TestWith(['<!doctype html><meta name=author content="Ada Reed"><title>Report</title><p>Body</p>'])]
     #[TestWith(['<!-- Comment --><html lang="nl"><head><title>Report</title></head><body>Text</body></html>'])]
@@ -39,7 +40,7 @@ final class HtmlInputTest extends TestCase
     #[TestWith([" \u{feff}Text"])]
     #[TestWith(["<p>A\u{feff}B</p>"])]
     #[TestWith(['&#xfeff;Text'])]
-    #[TestWith(["\u{feff}<p hidden=until-found>X</p>"])]
+    #[TestWith(["\u{feff}<span hidden=until-found>X</span>"])]
     #[TestWith(["\u{feff}<p>Bad\0text</p>"])]
     public function testOtherMarksAndInvalidMarkupStillFail(string $html): void
     {

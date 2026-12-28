@@ -497,7 +497,7 @@ final class Stylesheet
         $this->hasListItems = true;
 
         $properties = $this->styles[$summary] ?? [];
-        if (!$summary->hasAttribute('hidden')) {
+        if (!$summary->hasAttribute('hidden') || self::untilFound($summary)) {
             $properties['display'] ??= [[], 'list-item'];
         }
         $this->styles[$summary] = $properties + [
@@ -521,24 +521,25 @@ final class Stylesheet
             return false;
         }
 
-        if ($this->disclosures !== null && $element->parentElement?->localName === 'details') {
-            $disclosure = $this->disclosures[$element->parentElement];
-            if ($element !== $disclosure->summary && $this->skipsContent($disclosure->content)) {
-                return true;
-            }
-        }
-
         // Authors must be able to override [hidden] with a type selector alone.
         $display = $this->styles[$element]['display'][1] ?? null;
 
-        return $display === 'none' || ($display === null && $element->hasAttribute('hidden'));
+        return $display === 'none' || ($display === null && $element->hasAttribute('hidden') && !self::untilFound($element));
     }
 
-    private function skipsContent(Element $box): bool
+    private static function untilFound(Element $element): bool
     {
-        $rules = $this->styles[$box];
+        return strcasecmp($element->getAttribute('hidden') ?? '', 'until-found') === 0;
+    }
 
-        return ($rules['display'][1] ?? null) === 'none' || $rules['content-visibility'][1] === 'hidden';
+    private function skipsContent(Element $element): bool
+    {
+        if (!$this->mayHideElements) {
+            return false;
+        }
+        $visibility = $this->styles[$element]['content-visibility'][1] ?? null;
+
+        return $visibility === null ? self::untilFound($element) : $visibility === 'hidden';
     }
 
     private function layoutStyles(): iterable
@@ -1067,8 +1068,10 @@ final class Stylesheet
 
     public function visibleTarget(Element $target): bool
     {
-        for ($ancestor = $target; $ancestor !== null; $ancestor = $ancestor->parentElement) {
-            if ($this->hidesSubtree($ancestor) || Markup::isMetadata($ancestor->localName)) {
+        // The block can be a destination. Skipped descendants cannot be destinations.
+        for ($ancestor = $target; $ancestor !== null; $ancestor = $this->styleParent($ancestor)) {
+            if ($this->hidesSubtree($ancestor) || Markup::isMetadata($ancestor->localName)
+                || ($ancestor !== $target && $this->skipsContent($ancestor))) {
                 return false;
             }
         }
@@ -1180,7 +1183,8 @@ final class Stylesheet
             }
             $this->styles[$element] = $properties;
         }
-        if ($hidden) {
+        // The block remains in the layout and retains its own counters when its contents are hidden.
+        if ($hidden || $this->skipsContent($element)) {
             return false;
         }
         $quotes = $properties['quotes'][1] ?? $quotes;
@@ -1401,6 +1405,10 @@ final class Stylesheet
 
     public function childNodes(HTMLDocument|Element $parent, bool $generated = true): iterable
     {
+        // Hidden content leaves the content box's borders and padding visible.
+        if ($parent instanceof Element && $this->skipsContent($parent)) {
+            return [];
+        }
         $sides = $generated ? ($this->generated[$parent] ?? []) : [];
         $disclosure = $this->disclosures[$parent] ?? null;
         if ($disclosure === null) {
@@ -1408,8 +1416,7 @@ final class Stylesheet
         } elseif ($parent === $disclosure->details) {
             $children = [$disclosure->summary, $disclosure->content];
         } else {
-            // Hidden content leaves the content box's borders and padding visible.
-            $children = $this->skipsContent($disclosure->content) ? [] : $disclosure->contents();
+            $children = $disclosure->contents();
         }
 
         return $sides === [] ? $children : $this->withGeneratedText($children, $sides);
@@ -2321,7 +2328,7 @@ final class Stylesheet
             }
             $supported = match ($property) {
                 'content' => $element === null,
-                'content-visibility' => $element !== null && ($this->disclosures[$element]->content ?? null) === $element,
+                'content-visibility' => $element !== null && Markup::isContentBlock($tag),
                 'quotes', 'counter-reset', 'counter-increment', 'counter-set' => $display === 'block' || $display === 'inline',
                 'list-style-type', 'list-style-position', 'list-style-image' => $display === 'block' || $inline,
                 'display' => $display !== null && ($value instanceof VariableValue || $value instanceof Rollback
@@ -2388,7 +2395,8 @@ final class Stylesheet
     private function checkElementStyle(array $properties): void
     {
         $display = $properties['display'][1] ?? null;
-        $this->mayHideElements = $this->mayHideElements || $display === 'none';
+        $this->mayHideElements = $this->mayHideElements || $display === 'none'
+            || ($properties['content-visibility'][1] ?? null) === 'hidden';
         $this->hasListItems = $this->hasListItems || in_array($display, self::LIST_DISPLAYS, true);
         $this->hasInheritedBackground = $this->hasInheritedBackground || self::inheritsBackground($properties);
         $this->needsPageNumbers = $this->needsPageNumbers || ($properties['bookmark-label'][1]->hasCounters ?? false);
