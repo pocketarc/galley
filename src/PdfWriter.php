@@ -271,7 +271,9 @@ final class PdfWriter
         unset($deferred);
 
         $links->write($objects, $parentTree);
-        unset($links);
+        $destinations = $links->namedDestinations($objects);
+        $names = $destinations === [] ? '' : ' /Names << /Dests '.self::indexTree($objects, $destinations, 'Names').' >>';
+        unset($destinations, $links);
         $fonts = self::fontResources($objects, $fontIds, $mapped);
         $xObjects = [];
         if ($this->usesWave) {
@@ -292,11 +294,11 @@ final class PdfWriter
         $objects[2] = '<< /Type /Pages /Count '.count($kids).' /Kids ['.implode(' ', $kids).']'
             ." /MediaBox {$mediaBox} /Resources << /Font << {$fonts} >>{$forms}{$states}{$colors} >> >>";
         $objects[5] = '<< /Type /StructElem /S /Document /P 4 0 R /K ['.self::documentKids($objects, $parts).'] >>';
-        $objects[6] = self::numberTree($objects, $parentTree);
+        $objects[6] = self::indexTree($objects, $parentTree, 'Nums');
         $ranges = $labels->ranges();
-        $labelEntry = $ranges === [] ? '' : ' /PageLabels '.self::numberTree($objects, $ranges);
+        $labelEntry = $ranges === [] ? '' : ' /PageLabels '.self::indexTree($objects, $ranges, 'Nums');
         $outlineEntry = $bookmarks->write($objects);
-        $objects[1] = "<< /Type /Catalog /Pages 2 0 R{$lang}{$preferences}{$outlineEntry}{$labelEntry}"
+        $objects[1] = "<< /Type /Catalog /Pages 2 0 R{$lang}{$preferences}{$outlineEntry}{$labelEntry}{$names}"
             .' /MarkInfo << /Marked true >> /StructTreeRoot 4 0 R >>';
 
         unset($parts, $parentTree, $kids, $paragraphIds, $labels, $ranges, $bookmarks, $strings);
@@ -450,18 +452,18 @@ final class PdfWriter
         return implode(' ', $references);
     }
 
-    private static function numberTree(array &$objects, array $pairs): string
+    private static function indexTree(array &$objects, array $pairs, string $entry): string
     {
-        // The 8,191-element limit allows 4,095 key-value pairs per Nums array.
+        // PDF 1.4 limits arrays to 8,191 entries and leaves to 4,095 key-value pairs.
         $capacity = intdiv(self::MAX_ARRAY_ITEMS, 2);
         if (count($pairs) <= $capacity) {
-            return '<< /Nums ['.implode(' ', $pairs).'] >>';
+            return "<< /{$entry} [".implode(' ', $pairs).'] >>';
         }
 
         $leaves = [];
         foreach (array_chunk($pairs, $capacity, true) as $leaf) {
             $limits = array_key_first($leaf).' '.array_key_last($leaf);
-            $objects[] = "<< /Limits [{$limits}] /Nums [".implode(' ', $leaf).'] >>';
+            $objects[] = "<< /Limits [{$limits}] /{$entry} [".implode(' ', $leaf).'] >>';
             $leaves[] = count($objects).' 0 R';
         }
 
@@ -499,6 +501,9 @@ final class PdfWriter
             $value = "\xfe\xff".mb_convert_encoding($value, 'UTF-16BE', 'UTF-8');
         }
         if (strlen($value) > self::MAX_STRING_BYTES) {
+            if ($field === 'Dests') {
+                throw new InvalidArgumentException('A PDF destination name cannot exceed 65,535 bytes.');
+            }
             throw new InvalidArgumentException("The encoded value of the PDF {$field} field exceeds 65,535 bytes.");
         }
 

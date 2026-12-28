@@ -6,6 +6,7 @@ namespace PocketArc\Galley\Layout;
 
 final class LayoutTarget
 {
+    public array $names = [];
     public bool $page = false;
     public bool $initial = false;
     public int $topPx = 0;

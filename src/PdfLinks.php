@@ -13,6 +13,7 @@ final class PdfLinks
 {
     private ?string $start = null;
     private array $destinations = [];
+    private array $names = [];
     private array $lastLink = [];
     private array $links = [];
 
@@ -27,6 +28,26 @@ final class PdfLinks
         $edge = $paper->orientation === PageOrientation::RotateRight ? $target->bottomPx : $target->topPx;
         $top = $paper->heightPt - $edge * Paper::POINTS_PER_PX;
         $this->destinations[$target->key] ??= self::position($paper, $page, $top);
+        foreach ($target->names as $name) {
+            $this->names[PdfWriter::encodeTextString('Dests', $name)] = $target->key;
+        }
+    }
+
+    public function namedDestinations(array &$objects): array
+    {
+        // Sort the encoded bytes before adding the angle brackets. Shorter names then come before names that extend them.
+        ksort($this->names, SORT_STRING);
+        $pairs = [];
+        $references = [];
+        foreach ($this->names as $hex => $key) {
+            if (!isset($references[$key])) {
+                $objects[] = $this->destinations[$key];
+                $references[$key] = count($objects).' 0 R';
+            }
+            $pairs["<{$hex}>"] = "<{$hex}> ".$references[$key];
+        }
+
+        return $pairs;
     }
 
     private static function position(Paper $paper, int $page, float $top): string
