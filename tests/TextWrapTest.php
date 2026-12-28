@@ -116,6 +116,86 @@ final class TextWrapTest extends PaginationTestCase
         Pdf::html('<style>html {font-size:20px;white-space:nowrap} p {width:4ch}</style>'.$html);
     }
 
+    #[TestWith(['text-wrap:stable'])]
+    #[TestWith(['text-wrap:wrap stable'])]
+    #[TestWith(['text-wrap:stable wrap'])]
+    #[TestWith(['text-wrap-style:STABLE'])]
+    #[TestWith(['text-wrap:stable nowrap;white-space:normal'])]
+    #[TestWith(['text-wrap:nowrap stable;text-wrap-mode:wrap'])]
+    #[TestWith(['text-wrap-style:stable!important;text-wrap:balance'])]
+    #[TestWith(['--style:stable;text-wrap:wrap var(--style)'])]
+    #[TestWith(['text-wrap-style:var(--missing,stable)'])]
+    public function testStableWrappingOverridesInheritedBalancing(string $rule): void
+    {
+        $css = 'html{font:20px Courier;text-wrap:balance} p{width:14ch;'.$rule.'}';
+        [$page] = $this->pages('<p>Next stop Main St</p>', $css, '');
+        self::assertSame(['Next stop Main', 'St'], array_column($page, 'text'));
+    }
+
+    #[TestWith(['text-wrap:nowrap stable'])]
+    #[TestWith(['text-wrap:stable nowrap'])]
+    #[TestWith(['text-wrap:nowrap;text-wrap-style:stable'])]
+    public function testStableWrappingPreservesNoWrap(string $rule): void
+    {
+        $css = 'html{font:20px Courier} p{width:10ch} span{'.$rule.'}';
+        [$page] = $this->pages('<p>Go to <span>Gate 12</span> now</p>', $css, '');
+        self::assertSame(['Go to', 'Gate 12', 'now'], array_column($page, 'text'));
+    }
+
+    public function testChangingLaterWordsDoesNotAffectEarlierLines(): void
+    {
+        $css = 'html{font:20px/24px Courier;text-wrap:stable} p{width:14ch}';
+        foreach (['St', 'St by the park', 'St by the park and the lake'] as $end) {
+            $pages = $this->pages('<p>Next stop Main '.$end.'</p>', $css, '@page{margin:0}');
+            self::assertSame(['Next stop Main', 0, 18], $this->lines($pages)[0][0]);
+        }
+    }
+
+    public function testTextWrapShorthandRestoresWrappingWhileTextWrapStyleKeepsNoWrap(): void
+    {
+        $css = 'html{font:20px Courier;text-wrap:nowrap balance} p{width:14ch;text-wrap:stable}';
+        $body = '<p>Next stop Main St</p>';
+        [$page] = $this->pages($body, $css, '');
+        self::assertSame(['Next stop Main', 'St'], array_column($page, 'text'));
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('nowrap');
+        $this->pages($body, str_replace('text-wrap:stable', 'text-wrap-style:stable', $css), '');
+    }
+
+    public function testStableWrappingMatchesAutoWrappingInThePdf(): void
+    {
+        $html = '<style>html{font:20px/24px Courier;text-wrap:balance} div{ text-wrap-style:stable }'
+            .'p{width:14ch;white-space:pre-wrap;tab-size:4}</style>'
+            .'<div><p>Next stop Main St<br>Next  stop <b>Main</b>&#9;St</p></div>';
+        $auto = str_replace('text-wrap-style:stable', 'text-wrap-style:auto', $html);
+        self::assertSame(Pdf::html($auto)->output(), Pdf::html($html)->output());
+    }
+
+    public function testStableWrappingKeepsTheFirstLineOnTheCover(): void
+    {
+        $css = 'html{font:20px/24px Courier;text-wrap:stable}';
+        $paper = '@page{size:96px 96px;margin:0}@page :first{size:168px 24px}';
+        $pages = $this->pages('<p>Next stop Main St</p>', $css, $paper);
+        self::assertSame([[['Next stop Main', 0, 18]], [['St', 0, 18]]], $this->lines($pages));
+    }
+
+    public function testBalancedChildElementsOverrideStableWrapping(): void
+    {
+        $css = 'html{font:20px Courier;text-wrap:stable} p{width:14ch;text-wrap-style:balance}';
+        [$page] = $this->pages('<p>Next stop Main St</p>', $css, '');
+        self::assertSame(['Next stop', 'Main St'], array_column($page, 'text'));
+    }
+
+    public function testStableWrappingIsRecognizedByFeatureQuery(): void
+    {
+        $css = 'html{font:20px Courier;text-wrap:balance} p{width:14ch}'
+            .'@supports (text-wrap:stable wrap) and (text-wrap-style:stable) and (not (text-wrap-mode:stable))'
+            .'{p{text-wrap:stable}}';
+        [$page] = $this->pages('<p>Next stop Main St</p>', $css, '');
+        self::assertSame(['Next stop Main', 'St'], array_column($page, 'text'));
+    }
+
     #[TestWith(['white-space:pre-line nowrap'])]
     #[TestWith(['white-space:nowrap wrap'])]
     #[TestWith(['white-space:nowrap nowrap'])]
@@ -130,6 +210,35 @@ final class TextWrapTest extends PaginationTestCase
     #[TestWith(['text-wrap:stable pretty'])]
     #[TestWith(['text-wrap:delicious wrap'])]
     #[TestWith(['text-wrap:5px'])]
+    #[TestWith(['text-wrap-style:normal'])]
+    #[TestWith(['text-wrap-style:none'])]
+    #[TestWith(['text-wrap-style:nowrap'])]
+    #[TestWith(['text-wrap-style:wrap wrap'])]
+    #[TestWith(['text-wrap-style:nowrap nowrap'])]
+    #[TestWith(['text-wrap-style:wrap nowrap'])]
+    #[TestWith(['text-wrap-style:pretty balance'])]
+    #[TestWith(['text-wrap-style:balance stable'])]
+    #[TestWith(['text-wrap-style:stable pretty'])]
+    #[TestWith(['text-wrap-style:delicious wrap'])]
+    #[TestWith(['text-wrap-style:5px'])]
+    #[TestWith(['text-wrap-mode:auto'])]
+    #[TestWith(['text-wrap-mode:none'])]
+    #[TestWith(['text-wrap-mode:pretty'])]
+    #[TestWith(['text-wrap-mode:stable'])]
+    #[TestWith(['text-wrap-mode:wrap stable'])]
+    #[TestWith(['text-wrap-mode:nowrap stable'])]
+    #[TestWith(['text-wrap-mode:wrap auto'])]
+    #[TestWith(['text-wrap-mode:balance balance'])]
+    #[TestWith(['text-wrap-mode:pretty pretty'])]
+    #[TestWith(['text-wrap-mode:stable stable'])]
+    #[TestWith(['text-wrap-mode:pretty balance'])]
+    #[TestWith(['text-wrap-mode:balance stable'])]
+    #[TestWith(['text-wrap-mode:stable pretty'])]
+    #[TestWith(['text-wrap-mode:delicious wrap'])]
+    #[TestWith(['text-wrap-mode:5px'])]
+    #[TestWith(['text-wrap:stable stable'])]
+    #[TestWith(['text-wrap:stable auto'])]
+    #[TestWith(['text-wrap-style:stable stable'])]
     #[TestWith(['text-wrap-style:wrap'])]
     #[TestWith(['text-wrap-style:auto balance'])]
     #[TestWith(['text-wrap-mode:balance'])]

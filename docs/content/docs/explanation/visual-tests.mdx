@@ -2519,6 +2519,8 @@ The heading in `text-wrap-balance-print.html` fits 14 Courier characters per lin
 
 The paragraph below the heading fits three letters and the spaces between them. Seven letters would normally split into groups of three, three and one. Narrowing every line to two letters would add a fourth line. Galley moves one letter from the second line to the third, so both end up with two. The reference sets all three breaks with `<br>` and uses the same widths and alignment.
 
+With [`text-wrap-style: stable`](/reference/html/#balanced-lines), the same heading fills all 14 columns on the first line. `TextWrapTest.php` appends words after `St` and checks that the first line still reads `Next stop Main`. It also checks both orders of `stable` with `wrap` and `nowrap` from the [WPT shorthand tests](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing/text-wrap-valid.html).
+
 ## How spaces and tabs change the balance
 
 In `balanced-spaces-print.html`, the first paragraph uses [balanced wrapping](/reference/html/#balanced-lines) with `pre-wrap`. Two spaces separate `Next` from `stop`, and two more follow `stop`. The last two hang outside the measured text when the line wraps. Right alignment places the ten visible columns against the right edge of a 16-column line. That leaves six columns, or 72 pixels, on the left.
