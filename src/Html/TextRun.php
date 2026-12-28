@@ -26,7 +26,7 @@ final readonly class TextRun
         public SpaceMode $spaces = SpaceMode::Collapse,
         public Length|int|null $tabSize = null,
         public bool $leader = false,
-        public ?InternalLink $link = null,
+        public InternalLink|ExternalLink|null $link = null,
     ) {}
 
     public function hyphen(): string

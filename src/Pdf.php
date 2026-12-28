@@ -19,6 +19,7 @@ final readonly class Pdf
         Font $font = Font::Courier,
         bool $internalLinks = false,
         array $namedDestinations = [],
+        bool $externalLinks = false,
     ): self {
         if (!array_is_list($namedDestinations)) {
             throw new InvalidArgumentException('Pass namedDestinations as a list of names.');
@@ -28,7 +29,7 @@ final readonly class Pdf
                 throw new InvalidArgumentException('Use nonempty UTF-8 strings without null bytes for named destinations.');
             }
         }
-        $flow = Flow::read($html, $paper, $font, $internalLinks, $namedDestinations);
+        $flow = Flow::read($html, $paper, $font, $internalLinks, $namedDestinations, $externalLinks);
         try {
             return self::render($flow);
         } catch (PageLimitExceeded $limit) {

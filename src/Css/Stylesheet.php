@@ -13,6 +13,7 @@ use InvalidArgumentException;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Block;
 use PocketArc\Galley\Html\ElementStrings;
+use PocketArc\Galley\Html\ExternalLink;
 use PocketArc\Galley\Html\InternalLink;
 use PocketArc\Galley\Html\LinkNames;
 use PocketArc\Galley\Html\ListHints;
@@ -371,8 +372,9 @@ final class Stylesheet
         return $this->layoutTargets[$element] ??= new LayoutTarget($this->targetKey($element));
     }
 
-    public function finishLayoutTargets(bool $internalLinks = false, array $namedDestinations = []): void
-    {
+    public function finishLayoutTargets(
+        bool $internalLinks = false, array $namedDestinations = [], bool $externalLinks = false,
+    ): void {
         $this->layoutTargets = null;
         foreach ($namedDestinations as $name) {
             $element = $this->fragmentTarget($name);
@@ -380,32 +382,40 @@ final class Stylesheet
                 $this->requireTarget($element)->names[$name] = $name;
             }
         }
-        if (!$internalLinks) {
+        if (!$internalLinks && !$externalLinks) {
             return;
         }
         $names = new LinkNames($this->document, $this);
         foreach ($this->document->querySelectorAll('a[href]') as $anchor) {
-            $url = $anchor->getAttribute('href') ?? '';
-            $target = LocalLink::target($url, $this);
-            if ($target === null && !LocalLink::fallsBackToTop($url)) {
-                continue;
-            }
             if (!$this->visibleTarget($anchor)) {
                 continue;
             }
-            $key = null;
-            if ($target !== null) {
-                if (!$this->visibleTarget($target)) {
-                    continue;
-                }
-                $key = $this->requireTarget($target)->key;
+            $link = $internalLinks ? $this->internalLink($anchor, $names) : null;
+            if ($externalLinks && $link === null) {
+                $link = ExternalLink::forAnchor($anchor, $names);
             }
-            $this->links ??= new SplObjectStorage();
-            $this->links[$anchor] = new InternalLink($key, $names->forAnchor($anchor));
+            if ($link !== null) {
+                $this->links ??= new SplObjectStorage();
+                $this->links[$anchor] = $link;
+            }
         }
     }
 
-    public function linkFor(Element $anchor): ?InternalLink
+    private function internalLink(Element $anchor, LinkNames $names): ?InternalLink
+    {
+        $url = $anchor->getAttribute('href') ?? '';
+        $target = LocalLink::target($url, $this);
+        if ($target === null) {
+            return LocalLink::fallsBackToTop($url) ? new InternalLink(null, $names->forAnchor($anchor)) : null;
+        }
+        if (!$this->visibleTarget($target)) {
+            return null;
+        }
+
+        return new InternalLink($this->requireTarget($target)->key, $names->forAnchor($anchor));
+    }
+
+    public function linkFor(Element $anchor): InternalLink|ExternalLink|null
     {
         return $this->links[$anchor] ?? null;
     }

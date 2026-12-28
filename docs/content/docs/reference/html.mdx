@@ -79,6 +79,7 @@ sources:
   - src/Html/ListHints.php
   - src/Html/ListMarker.php
   - src/Html/LinkNames.php
+  - src/Html/ExternalLink.php
   - src/Html/InternalLink.php
   - src/Html/Markup.php
   - src/Html/Flow.php
@@ -183,6 +184,7 @@ sources:
   - tests/FunctionalColorParsingTest.php
   - tests/HeadingSelectorTest.php
   - tests/DocumentStartLinkTest.php
+  - tests/ExternalLinkTest.php
   - tests/InternalLinkTest.php
   - tests/HeadingTest.php
   - tests/HorizontalRuleTest.php
@@ -899,11 +901,37 @@ The selector has the specificity of one class. Galley rejects the form with a pa
 
 #### Clickable links in the PDF
 
-With [`internalLinks: true`](/reference/php/#pdf), a reader can click the text of a link to jump to its destination in the PDF. Galley uses the same [fragment lookup](#cross-references) as `target-text()`. The destination can be an ID or a [named anchor](#named-anchors). An empty `href`, an external URL or a reference to a hidden element produces no clickable area. A missing element leaves the link inactive unless the fragment identifies the [start of the document](#links-to-the-start-of-the-document).
+With [`internalLinks: true`](/reference/php/#pdf), a reader can click the text of a link to jump to its destination in the PDF. Galley uses the same [fragment lookup](#cross-references) as `target-text()`. The destination can be an ID or a [named anchor](#named-anchors). With this option alone, an empty `href`, an external URL or a reference to a hidden element produces no clickable area. A missing element leaves the link inactive unless the fragment identifies the [start of the document](#links-to-the-start-of-the-document).
 
 In the example above, the whole `Fees / 2` label takes the reader to the second sheet. The link still goes to that sheet if a page counter reset changes the printed number. `Guide (/guide#fees)` stays plain text.
 
 Each visible line of a wrapped link has its own clickable area. The areas follow the text across page breaks and stop at [clipping edges](#clipping-text-and-decorations).
+
+#### Clickable web links
+
+With [`externalLinks: true`](/reference/php/#pdf), an anchor with an absolute HTTP or HTTPS address can open a web page from the PDF.
+
+```html
+<a href="https://example.org/guide?edition=2&amp;lang=en#fees">Guide to fees</a>
+```
+
+The [PDF link annotation](https://www.w3.org/WAI/WCAG22/Techniques/pdf/PDF11) points to `https://example.org/guide?edition=2&lang=en#fees`. Galley decodes HTML character references once and preserves percent escapes. It never requests the address. A PDF reader can prompt for confirmation or block the link.
+
+Enable this option only for trusted destinations. The PDF contains the complete address, including the query and fragment. Keep secrets out of links.
+
+Galley accepts the following subset of [HTTP and HTTPS addresses](https://www.rfc-editor.org/rfc/rfc9110.html#section-4.2).
+
+| Part | Accepted values |
+| --- | --- |
+| Scheme | `http://` or `https://`, in any ASCII case |
+| Host | ASCII host labels of 1 to 63 letters, digits or hyphens, with no leading or trailing hyphen. The name can have up to 253 characters plus an optional final dot. Use Punycode for internationalized names. |
+| IP address | Four decimal IPv4 octets without leading zeros or an IPv6 address in square brackets. A numeric or hexadecimal final label requires a valid IPv4 address. |
+| Port | Optional decimal number from 0 to 65535 |
+| Path, query and fragment | [URI characters and percent escapes](https://www.rfc-editor.org/rfc/rfc3986.html#section-2). Use `%20` for a space and UTF-8 percent escapes such as `%C3%A9` for non-ASCII text. |
+
+Addresses with a username or password, raw whitespace, malformed escapes or more than 65,535 bytes stay inactive. Relative paths, scheme-relative addresses and other schemes such as `mailto:` also stay inactive. This has no effect on the printed text or [link selectors](#anchors).
+
+Each visible line gets its own clickable area. Wrapped links share the same address and [accessible name](#accessible-link-names). A hidden link or one entirely outside the clipping area adds no annotation.
 
 #### Named PDF destinations
 
@@ -940,7 +968,7 @@ A link to the start of the document has no target element. In this case, [`targe
 
 #### Accessible link names
 
-The text inside a clickable link normally gives it a name. When several links print the same text, use [`aria-label`](https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA8) on each `<a>` to distinguish them. Start each name with the words readers see on the page.
+The text inside a clickable internal link or [web link](#clickable-web-links) normally gives it a name. When several links print the same text, use [`aria-label`](https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA8) on each `<a>` to distinguish them. Start each name with the words readers see on the page.
 
 ```html
 <p>Orders <a href="#fees" aria-label="Details about fees">Details</a></p>
