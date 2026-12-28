@@ -213,12 +213,10 @@ final class DisplayTest extends TestCase
         self::assertNotNull($visible->withoutAvoidance());
     }
 
-    #[TestWith(['html'])]
-    #[TestWith(['body'])]
-    public function testHidingTheDocumentKeepsMetadataAndPageLabels(string $tag): void
+    public function testHidingOnlyTheBodyPreservesMetadataAndPageLabels(): void
     {
         $start = '<html lang="en"><title>Order</title><style>@page { @top-center {content:"Page " counter(page)} }';
-        $html = $start.$tag.' {display:none;page:Draft} @page Draft {size:1px}</style>'
+        $html = $start.'body {display:none;page:Draft} @page Draft {size:1px}</style>'
             .'<body style="background:red;width:1vw"><p style="display:block">A</p>';
         $pdf = Pdf::html($html);
         self::assertCount(1, $pdf->papers);

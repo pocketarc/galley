@@ -1148,6 +1148,8 @@ sources:
   - proof/wpt/css/css-page/page-size-014-print-ref.html
   - proof/wpt/css/css-page/page-visibility-hidden-001-print.html
   - proof/wpt/css/css-page/page-visibility-hidden-001-print-ref.html
+  - proof/wpt/css/css-page/blank/root-element-display-none-print.html
+  - proof/wpt/css/css-page/blank/reference/blank-print-ref.html
   - proof/wpt/css/css-page/parsing/size-invalid.html
   - proof/wpt/css/css-page/parsing/size-valid.html
   - proof/wpt/css/css-sizing/parsing/box-sizing-invalid.html
@@ -1688,6 +1690,7 @@ sources:
   - tests/PrintSymbolTest.php
   - tests/WinAnsiTextTest.php
   - tests/HiddenAttributeTest.php
+  - tests/HiddenRootTest.php
   - tests/HslColorTest.php
   - tests/LabColorTest.php
   - tests/LchColorTest.php
@@ -4153,6 +4156,12 @@ In [`page-box-011`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf
 The [reference](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-011-print-ref.html) puts the border, padding and yellow background on `body`. With `height: 100vh` and `box-sizing: border-box`, the body reaches the bottom of the sheet. Its border should line up with the page border in the test.
 
 Both files leave 440 pixels across for text on a 480-pixel sheet. `PageBorderTest.php` checks the sentence, both line positions and all four black strips in each PDF. A missing line or border in both files could otherwise pass the pixel comparison.
+
+## Why PHPUnit checks the blank sheet separately
+
+The [hidden root test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/root-element-display-none-print.html) sets a hot pink page background and a red border, then [hides `html`](/reference/html/#display). A check for missing text alone would miss both the background and the border.
+
+Proof rejects two blank documents because a renderer that dropped all the content could otherwise pass a comparison. In this case both documents should be blank. `HiddenRootTest.php` checks the input and its reference separately. Each must produce one 480-by-288-pixel sheet with an empty PDF content stream. Another test hides only `body` and checks that the root background and a Roman page number still print.
 
 ## Why the hidden border still takes up space
 

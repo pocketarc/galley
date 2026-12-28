@@ -76,9 +76,11 @@ final class HiddenAttributeTest extends TestCase
         self::assertEquals([new Paper(120, 80, 10)], Pdf::html($html)->papers);
     }
 
-    #[TestWith(['<html hidden lang=en>', '<body>'])]
-    #[TestWith(['<html lang=en>', '<body hidden>'])]
-    public function testHiddenDocumentsKeepTheirMetadataAndRunningLabels(string $root, string $body): void
+    #[TestWith(['<html hidden lang=en>', '<body>', 0])]
+    #[TestWith(['<html lang=en>', '<body hidden>', 1])]
+    public function testHidingEitherElementPreservesMetadataButOnlyHidingTheBodyPreservesRunningLabels(
+        string $root, string $body, int $labels,
+    ): void
     {
         $head = '<head hidden><title hidden>Receipt</title>'
             .'<style hidden>@page { @top-center { content:"Page " counter(page) } }</style></head>';
@@ -88,7 +90,7 @@ final class HiddenAttributeTest extends TestCase
         $output = $pdf->output();
         self::assertStringContainsString('/Title <'.bin2hex('Receipt').'>', $output);
         self::assertStringContainsString('/Lang (en)', $output);
-        self::assertStringContainsString('<'.bin2hex('Page 1').'> Tj', $output);
+        self::assertSame($labels, substr_count($output, '<'.bin2hex('Page 1').'> Tj'));
         self::assertStringNotContainsString('<'.bin2hex('Internal').'> Tj', $output);
     }
 

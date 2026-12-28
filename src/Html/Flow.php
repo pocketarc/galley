@@ -50,6 +50,7 @@ final readonly class Flow implements IteratorAggregate
         public ?string $background,
         public string $backgroundClip,
         private ?Element $backgroundSource,
+        private bool $visibleRoot,
         private bool $ignoreAvoidance = false,
     ) {
         $this->startsLeft = $styles->startsLeft;
@@ -160,7 +161,7 @@ final readonly class Flow implements IteratorAggregate
         $canvas = $source === null ? [] : $styles->properties($source, $first, $styles->rootColor);
 
         return new self($document, $styles, $first, $name, $languages, $document->title,
-            $canvas['background-color'] ?? null, $canvas['background-clip'] ?? 'border-box', $source);
+            $canvas['background-color'] ?? null, $canvas['background-clip'] ?? 'border-box', $source, $visibleRoot);
     }
 
     private static function firstPageName(
@@ -294,7 +295,7 @@ final readonly class Flow implements IteratorAggregate
 
     public function pageVisible(?string $name, int $index): bool
     {
-        return $this->styles->pageVisible($name, $index);
+        return $this->visibleRoot && $this->styles->pageVisible($name, $index);
     }
 
     public function pageBackgroundFor(?string $name, int $index): ?string
@@ -329,7 +330,7 @@ final readonly class Flow implements IteratorAggregate
         }
 
         return new self($this->document, $this->styles, $this->paper, $this->firstPageName,
-            $this->languages, $this->title, $this->background, $this->backgroundClip, $this->backgroundSource,
+            $this->languages, $this->title, $this->background, $this->backgroundClip, $this->backgroundSource, $this->visibleRoot,
             ignoreAvoidance: true);
     }
 
@@ -340,7 +341,7 @@ final readonly class Flow implements IteratorAggregate
 
     public function needsPageNumbers(): bool
     {
-        return $this->styles->needsPageNumbers;
+        return $this->visibleRoot && $this->styles->needsPageNumbers;
     }
 
     public function getIterator(): Generator

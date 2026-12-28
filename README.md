@@ -1136,6 +1136,8 @@ Put fallback text inside `<noscript>` in the document body. Galley prints the te
 
 Use `@media print { .screen-only { display: none } }` to hide a block, span or line break in the PDF. The hidden element and its contents take up no space. Galley still counts hidden siblings when matching selectors such as `p:nth-child(even)`.
 
+With `html { display: none }`, Galley prints a blank page. The PDF retains its title and language. The sheet size and printer marks stay the same. Use `body { display: none }` to hide the content while keeping the page background, border, outline and running labels visible.
+
 Use `<p hidden>Draft</p>` to hide a paragraph by default. Galley also hides elements with unrecognized `hidden` values, including `hidden="false"`. To print a hidden receipt, use `<p class="receipt" hidden>Total 42</p>` and add `@media print { .receipt { display: block } }` to your stylesheet.
 
 A content block with `hidden="until-found"` hides its contents while preserving its borders, padding, and explicit sizes. Automatic heights use an empty box. Use `@media print { .receipt { content-visibility: visible } }` to print the contents of `<p class="receipt" hidden="until-found">Total 42</p>`. Hidden text omitted from the PDF cannot appear in search results.
@@ -1321,6 +1323,8 @@ Eight [CSS Selectors tests](https://github.com/web-platform-tests/wpt/tree/d5811
 The ninth CSS Selectors test covers whitespace around the argument to `:dir()`. All three squares must turn green. PHPUnit runs 29 selector queries and 22 automatic direction cases from two additional WPT files without JavaScript. PHPUnit also checks 26 WPT `:dir()` assertions for `<bdi>` with changes to its text and `dir` attribute.
 
 PHPUnit runs all three assertions from the WPT [specificity test for `:is()`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/is-specificity.html). It checks that the target element is 30 pixels wide and 20 pixels high and has a font size of 10 pixels.
+
+Proof rejects comparisons between two blank documents, so PHPUnit checks the [hidden root test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/root-element-display-none-print.html) and its reference separately. Each must produce exactly one blank page.
 
 The five [HTML tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) check which paragraphs Galley hides by default and when CSS can override `hidden`.
 
