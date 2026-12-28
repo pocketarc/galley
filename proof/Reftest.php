@@ -57,6 +57,7 @@ final class Reftest
         Font $font = Font::Courier,
         ?Paper $paper = null,
         Rasterizer $rasterizer = Rasterizer::Poppler,
+        bool $checkCompression = false,
     ): void {
         $html = self::read($path);
         $document = Markup::parse($html);
@@ -70,15 +71,38 @@ final class Reftest
 
         $paper ??= new Paper(widthPx: 480, heightPx: 288, marginPx: 48);
         $test = Pdf::html($html, $paper, $font);
+        $pages = $rasterizer->pages($test->output(), $test->papers);
+        if ($checkCompression) {
+            // A reference mismatch can hide a compression change, so compare every page with the original first.
+            $compressed = Pdf::html($html, $paper, $font, compress: true);
+            if ($compressed->output() !== $test->output()) {
+                self::compareCompression($pages, $rasterizer->pages($compressed->output(), $compressed->papers));
+            }
+            unset($compressed);
+        }
+        unset($test);
         $referenceHtml = self::read($reference);
         $referenceDocument = Markup::parse($referenceHtml);
         $control = Pdf::html($referenceHtml, $paper, $font);
 
         self::compare(
-            self::selectPages($document, $rasterizer->pages($test->output(), $test->papers)),
+            self::selectPages($document, $pages),
             self::selectPages($referenceDocument, $rasterizer->pages($control->output(), $control->papers)),
             $link->getAttribute('rel') === 'match',
         );
+    }
+
+    public static function compareCompression(array $original, array $compressed): void
+    {
+        if (count($original) !== count($compressed)) {
+            throw new RuntimeException(sprintf('Compression changed the page count from %d to %d.',
+                count($original), count($compressed)));
+        }
+        foreach ($original as $index => $page) {
+            if ($page !== $compressed[$index]) {
+                throw new RuntimeException(sprintf('Compression changed page %d.', $index + 1));
+            }
+        }
     }
 
     public static function selectPages(HTMLDocument $document, array $pages): array

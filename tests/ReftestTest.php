@@ -10,12 +10,85 @@ use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\PageOrientation;
 use PocketArc\Galley\Paper;
+use PocketArc\Galley\Proof\Options;
 use PocketArc\Galley\Proof\Rasterizer;
 use PocketArc\Galley\Proof\Reftest;
 use RuntimeException;
 
 final class ReftestTest extends TestCase
 {
+    #[TestWith([[], Rasterizer::Poppler, false])]
+    #[TestWith([['--ghostscript'], Rasterizer::Ghostscript, false])]
+    #[TestWith([['--compress'], Rasterizer::Poppler, true])]
+    #[TestWith([['--ghostscript', '--compress'], Rasterizer::Ghostscript, true])]
+    #[TestWith([['--compress', '--ghostscript'], Rasterizer::Ghostscript, true])]
+    public function testProofAcceptsTheCompressionFlagWithEitherRenderer(array $arguments, Rasterizer $expected, bool $compress): void
+    {
+        $options = Options::parse($arguments);
+        self::assertNotNull($options);
+        self::assertSame($expected, $options->rasterizer);
+        self::assertSame($compress, $options->checkCompression);
+    }
+
+    #[TestWith([null])]
+    #[TestWith([['--compress', '--compress']])]
+    #[TestWith([['--ghostscript', '--ghostscript']])]
+    #[TestWith([['--ghostscript', '--compress', '--compress']])]
+    #[TestWith([['--compress', '--unknown']])]
+    public function testProofRejectsDuplicateAndUnknownFlags(?array $arguments): void
+    {
+        self::assertNull(Options::parse($arguments));
+    }
+
+    public function testCompressionCanPreserveAnEntirelyBlankDocument(): void
+    {
+        $blank = ['size' => '4 5', 'digest' => null];
+        Reftest::compareCompression([$blank], [$blank]);
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Both documents are blank.');
+        Reftest::compare([$blank], [$blank], true);
+    }
+
+    public function testCompressionCannotChangeThePageCount(): void
+    {
+        $blank = ['size' => '4 5', 'digest' => null];
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Compression changed the page count from 2 to 1.');
+        Reftest::compareCompression([$blank, $blank], [$blank]);
+    }
+
+    public function testCompressionChecksPagesOutsideTheReferenceSelection(): void
+    {
+        $blank = ['size' => '4 5', 'digest' => null];
+        $text = ['size' => '4 5', 'digest' => 'first'];
+        $original = [$text, $text, $blank];
+        $compressed = [$text, $blank, $text];
+        $selection = '<meta name="reftest-pages" content="1">';
+        self::assertSame($this->select($selection, $original), $this->select($selection, $compressed));
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Compression changed page 2.');
+        Reftest::compareCompression($original, $compressed);
+    }
+
+    public function testAReferenceMismatchCannotHideCompressionErrors(): void
+    {
+        $reference = [['size' => '4 5', 'digest' => null]];
+        $original = [['size' => '4 5', 'digest' => 'first']];
+        $compressed = [['size' => '4 5', 'digest' => 'second']];
+        Reftest::compare($original, $reference, false);
+        Reftest::compare($compressed, $reference, false);
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Compression changed page 1.');
+        Reftest::compareCompression($original, $compressed);
+    }
+
+    public function testCompressionDoesNotChangePageDimensions(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Compression changed page 1.');
+        Reftest::compareCompression([['size' => '4 5', 'digest' => null]], [['size' => '5 4', 'digest' => null]]);
+    }
+
     public function testSharedReferencesAreLocalToTheCssSuite(): void
     {
         $root = __DIR__.'/../proof/';

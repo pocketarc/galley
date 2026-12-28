@@ -5,21 +5,22 @@ declare(strict_types=1);
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
-use PocketArc\Galley\Proof\Rasterizer;
+use PocketArc\Galley\Proof\Options;
 use PocketArc\Galley\Proof\Reftest;
 
 require dirname(__DIR__).'/vendor/autoload.php';
 
 $arguments = isset($argv) ? array_slice($argv, 1) : null;
-$rasterizer = match ($arguments) {
-    [] => Rasterizer::Poppler,
-    ['--ghostscript'] => Rasterizer::Ghostscript,
-    default => null,
-};
-if ($rasterizer === null) {
-    fwrite(STDERR, "Usage: php proof/run.php [--ghostscript]\n");
+$options = Options::parse($arguments);
+if ($options === null) {
+    fwrite(STDERR, "Usage: php proof/run.php [--ghostscript] [--compress]\n");
     exit(2);
 }
+if ($options->checkCompression && !function_exists('gzcompress')) {
+    fwrite(STDERR, "The --compress option requires PHP's zlib extension and the gzcompress() function.\n");
+    exit(1);
+}
+$rasterizer = $options->rasterizer;
 
 try {
     $samples = [];
@@ -125,7 +126,7 @@ foreach ($suites as $name => [$patterns, $font, $paper]) {
     printf("%s\n", $name);
     foreach ($tests as $path) {
         try {
-            Reftest::run($path, $font, $paper, $rasterizer);
+            Reftest::run($path, $font, $paper, $rasterizer, $options->checkCompression);
             printf("PASS %s\n", basename($path));
             $passed++;
         } catch (Throwable $error) {
