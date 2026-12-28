@@ -576,6 +576,15 @@ Define `:root { --gutter: 5% }` and use `p { padding-inline: var(--gutter) }` to
 
 In a 200-pixel column, `margin-inline: auto calc(10% + 4px)` gives a 100-pixel-wide paragraph a 24-pixel right margin. The automatic left margin is 76 pixels.
 
+Set `width`, `height`, `min-width`, `max-width`, `min-height` or `max-height` to `inherit` to copy the parent's computed value. You can also use logical property names such as `inline-size` and `max-block-size`. In Galley's horizontal left-to-right layout, these correspond to `width` and `max-height`.
+
+```css
+section { font-size: 20px; width: calc(50% + 1em) }
+section > p { font-size: 12px; width: inherit }
+```
+
+In a 400-pixel column, the section is 220 pixels wide. Galley resolves `1em` against the section's font size, so the paragraph inherits `calc(50% + 20px)`. The paragraph's `50%` is half the section's width, giving it a width of 130 pixels (110 pixels + 20 pixels).
+
 With 20px text, `width: calc(100% - 2em)` subtracts 40px from the parent width. A 160px parent gives the paragraph a preferred width of 120px. On the next sheet, a 240px parent gives it a preferred width of 200px. `min-width` and `max-width` then determine the used width from that preferred width.
 
 With `width: calc((min(100%, 240px) - 20px) / 2)`, the paragraph is 90 pixels wide in a 200-pixel column and 110 pixels wide in a 300-pixel column. Galley evaluates the grouped expression by subtracting 20 pixels before dividing by two.

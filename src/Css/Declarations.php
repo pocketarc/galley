@@ -616,6 +616,9 @@ final class Declarations
 
     private static function dimension(string $name, string $value, bool $allowZero = true, bool $viewport = false): array
     {
+        if ($value === 'inherit') {
+            return [$name => $value];
+        }
         $default = str_starts_with($name, 'max-') ? 'none' : 'auto';
         if ($value === 'initial' || $value === 'unset' || $value === $default) {
             return [$name => null];

@@ -160,6 +160,7 @@ sources:
   - tests/InheritedBorderShorthandTest.php
   - tests/InheritedBorderStyleTest.php
   - tests/InheritedBorderWidthTest.php
+  - tests/InheritedDimensionTest.php
   - tests/InheritedOutlineOffsetTest.php
   - tests/InheritedSpacingTest.php
   - tests/BorderWidthTest.php
@@ -2823,7 +2824,7 @@ Galley accepts all seven absolute units wherever a length is allowed. Unit names
 
 For `width`, Galley accepts `12.7mm` (48 pixels) and `12pt` (16 pixels). It rejects `10mm` and `10pt` for this property because both give fractional pixels. For `border-width`, those two lengths snap to 37 and 13 pixels. To round a length explicitly, use [`round()`](#rounding-and-remainders). For example, `round(10pt, 1px)` gives 13 pixels.
 
-The table shows how Galley resolves relative units where you set a length. Galley measures character widths and letter heights at the font size in the second column. Media queries and the root element's `font-size` use the [initial font](/reference/php/#font). Page dimensions and margins set directly in `@page` use the [page font](/reference/html/#page-fonts). A [block](/reference/html/#block-fonts) can use its own font for local units. [Inherited margins and padding](#inherited-margins-and-padding) keep the font and line height where the length was specified.
+The table shows how Galley resolves relative units where you set a length. Galley measures character widths and letter heights at the font size in the second column. Media queries and the root element's `font-size` use the [initial font](/reference/php/#font). Page dimensions and margins set directly in `@page` use the [page font](/reference/html/#page-fonts). A [block](/reference/html/#block-fonts) can use its own font for local units. [Inherited dimensions](#inherited-dimensions), [margins and padding](#inherited-margins-and-padding) keep the font and line height where the length was specified.
 
 | Context | `1em` | `1lh` | Other relative units |
 | --- | --- | --- | --- |
@@ -3836,9 +3837,9 @@ From the trim line inward, each side has a margin, a [page border](/reference/ht
 | `padding` | One to four lengths, percentages or calculations, or [`inherit`](#inherited-margins-and-padding) alone | Sets the padding inside the page borders. Each side defaults to zero on a new `Paper`. |
 | `padding-top`, `padding-right`, `padding-bottom`, `padding-left` | One length, percentage, calculation or `inherit` | Sets the page padding on that edge. |
 | [`box-sizing`](/reference/html/#page-box-sizing) | `content-box` (default) or `border-box` | Selects the edges used for dimensions and limits. |
-| `width`, `height` | `auto`, a positive length, a positive percentage or a calculation | Sets the selected dimension before limits apply. With `auto`, the content takes the space left inside the padding. |
-| `min-width`, `min-height` | `auto` (default), a nonnegative length, a nonnegative percentage or a calculation | Sets a lower limit on the selected dimension. `auto` removes the limit. |
-| `max-width`, `max-height` | `none` (default), a nonnegative length, a nonnegative percentage or a calculation | Sets an upper limit on the selected dimension. `none` removes the limit. |
+| `width`, `height` | `auto` (default), a positive length, a positive percentage, a calculation or [`inherit`](#inherited-dimensions) | Sets the selected dimension before limits apply. With `auto`, the content takes the space left inside the padding. |
+| `min-width`, `min-height` | `auto` (default), a nonnegative length, a nonnegative percentage, a calculation or `inherit` | Sets a lower limit on the selected dimension. `auto` removes the limit. |
+| `max-width`, `max-height` | `none` (default), a nonnegative length, a nonnegative percentage, a calculation or `inherit` | Sets an upper limit on the selected dimension. `none` removes the limit. |
 
 Use `size` to set the starting sheet dimensions. For example, `size: min(12em, 240px) 160px` makes the sheet 192 pixels wide with a 16-pixel page font. The width stops growing at 240 pixels when the page font reaches 20 pixels. A [calculation](https://www.w3.org/TR/css-page-3/#page-size-prop) may combine absolute lengths with units based on the page or root font. Galley rejects percentages and viewport units in `size`. Each dimension must be positive. Galley calculates margins from the sheet dimensions in whole CSS pixels.
 
@@ -3932,7 +3933,9 @@ Page margins and padding accept [calculations](#calculations-for-text) and [comp
 
 For page margins and padding, `em` uses the page font size when set in `@page` and the root font size when inherited from `html`. Galley throws `InvalidArgumentException` for [viewport units](#viewport-units) in page margins or padding, including calculations inherited from `html`. A negative padding result becomes zero. A negative page margin raises an `InvalidArgumentException`.
 
-Both page dimensions and all four size limits accept `calc()` and [comparison functions](#size-comparisons). On a 400-pixel sheet with a 20-pixel page font, `width: calc(80% - 2em)` gives 280 pixels before limits apply. Adding `max-width: calc(50% + 2em)` limits that width to 240 pixels. With `margin: 20px auto`, the side margins take 80 pixels each. On a 200-pixel-tall sheet, `height: calc(80% - 20px)` sets the height to 140 pixels. Without padding or borders, `margin-block: auto` leaves 30 pixels at each end. The calculation can include percentages and lengths other than viewport units.
+Both page dimensions and all four size limits accept `calc()` and [comparison functions](#size-comparisons). On a 400-pixel sheet with a 20-pixel page font, `width: calc(80% - 2em)` gives 280 pixels before limits apply. Adding `max-width: calc(50% + 2em)` limits that width to 240 pixels. With `margin: 20px auto`, the side margins take 80 pixels each. On a 200-pixel-tall sheet, `height: calc(80% - 20px)` sets the height to 140 pixels. Without padding or borders, `margin-block: auto` leaves 30 pixels at each end.
+
+In `@page`, each dimension or limit set to `inherit` takes its value from `html`. Inherited percentages use the starting sheet width or height. Inherited lengths keep the root font and line height. Galley throws `InvalidArgumentException` for [viewport units](#viewport-units) in page dimensions and limits, including calculations inherited from `html`. The `size` descriptor does not accept `inherit`.
 
 By default, the printable area takes the space left after subtracting margins, borders and padding. With `content-box`, an explicit `width` or `height` sets that printable dimension. Galley then applies the maximum followed by the minimum. If the minimum exceeds the maximum, the minimum wins. Galley adds the space outside the selected box to get the final sheet dimension.
 
@@ -4271,9 +4274,9 @@ Each box accepts the properties in this table and their [logical equivalents](/r
 | [`letter-spacing`](/reference/html/#letter-and-word-spacing) | `normal`, a signed length, a signed percentage or a [calculation](#calculations-for-text) | Inherited from the page |
 | [`line-height`](/reference/html/#font-size-and-line-height-in-page-margins) | `normal`, positive number, length or percentage | Inherited from the page |
 | [`box-sizing`](/reference/html/#margin-box-size-limits) | `content-box` or `border-box` | `content-box` |
-| [`width`, `height`](/reference/html/#margin-box-dimensions) | One nonnegative length, a percentage, a calculation or `auto` | `auto` |
-| [`min-width`, `min-height`](/reference/html/#margin-box-size-limits) | One nonnegative length, a percentage, a calculation or `auto` | `auto` |
-| [`max-width`, `max-height`](/reference/html/#margin-box-size-limits) | One nonnegative length, a percentage, a calculation or `none` | `none` |
+| [`width`, `height`](/reference/html/#margin-box-dimensions) | A nonnegative length, a percentage, a calculation, `auto` or [`inherit`](#inherited-dimensions) | `auto` |
+| [`min-width`, `min-height`](/reference/html/#margin-box-size-limits) | A nonnegative length, a percentage, a calculation, `auto` or `inherit` | `auto` |
+| [`max-width`, `max-height`](/reference/html/#margin-box-size-limits) | A nonnegative length, a percentage, a calculation, `none` or `inherit` | `none` |
 | [`margin`](/reference/html/#spacing-between-margin-boxes) | One to four signed lengths, percentages, calculations or `auto`, or [`inherit`](#inherited-margins-and-padding) alone. `margin-top`, `margin-right`, `margin-bottom` and `margin-left` each take one value | `0` on every side |
 | [`outline`](/reference/html/#margin-box-outlines) | Width, style and color in any order, or `outline-width`, `outline-style` and `outline-color` separately | `medium none auto` |
 | [`outline-offset`](/reference/html/#margin-box-outlines) | A signed length, a length calculation, `inset` or `inherit` | `0` |
@@ -4539,7 +4542,9 @@ Both [`text-underline-position`](#underline-position) and [`text-underline-offse
 
 ### Margin box dimensions
 
-By default, `width` and `height` set the size of the content area. Galley adds padding and borders on the outside. Use [`box-sizing: border-box`](/reference/html/#margin-box-size-limits) to include both in the dimensions. Each dimension accepts `auto`, a nonnegative length, a percentage, a [calculation](#calculations-for-text) or a [comparison](#size-comparisons). Font units use the box's own font. Percentages use the same [dimensions as padding](/reference/html/#margin-box-padding) on the current sheet. Galley rejects viewport units, fractional pixel lengths and sizing keywords such as `fit-content`.
+By default, `width` and `height` set the size of the content area. Galley adds padding and borders on the outside. Use [`box-sizing: border-box`](/reference/html/#margin-box-size-limits) to include both in the dimensions. Each dimension accepts `auto`, a nonnegative length, a percentage, a [calculation](#calculations-for-text), a [comparison](#size-comparisons) or `inherit`. Galley rejects viewport units, fractional pixel lengths and sizing keywords such as `fit-content`.
+
+With `inherit`, a margin box takes the dimension or limit from the selected page. If the page has `width: auto`, the box gets `auto` even when `size` fixes the sheet width. Local units such as `em`, `ch` and `lh` use the box's font and line height when set directly on the box. Inherited lengths keep the font and line height of the page or root where the value was set. Percentages always use the same [dimensions as padding](/reference/html/#margin-box-padding) in the current row, column or corner.
 
 For example, with a 20-pixel box font, `width: calc(50% + .5em)` gives a 110-pixel header when the gap between the corners is 200 pixels. In a 40-pixel corner the same calculation gives 30 pixels. The same percentage bases apply to `min-width` and `max-width`. In a 30-pixel top margin, `height: calc(100% - 6px)` gives a 24-pixel header. In a side column, the same percentage uses the full height between the top and bottom margins.
 
@@ -5043,22 +5048,56 @@ Use these properties on `body` and [content blocks](/reference/html/#content-blo
 | Property | Values | Effect |
 | --- | --- | --- |
 | [`box-sizing`](#box-sizing) | `content-box` (default), `border-box` or `inherit` | Determines what the specified dimensions and their limits include. |
-| `width` | `auto` (default), a length, a percentage or a calculation | Sets the width before limits apply. With `auto`, the content takes the width left after margins, borders and padding. |
-| `min-width` | `auto` (default), a length, a percentage or a calculation | Sets a lower limit. `auto` removes the explicit minimum. |
-| `max-width` | `none` (default), a length, a percentage or a calculation | Sets an upper limit. `none` removes the maximum. |
+| `width` | `auto` (default), a length, a percentage, a calculation or [`inherit`](#inherited-dimensions) | Sets the width before limits apply. With `auto`, the content takes the width left after margins, borders and padding. |
+| `min-width` | `auto` (default), a length, a percentage, a calculation or `inherit` | Sets a lower limit. `auto` removes the explicit minimum. |
+| `max-width` | `none` (default), a length, a percentage, a calculation or `inherit` | Sets an upper limit. `none` removes the maximum. |
 | `margin-left`, `margin-right` | `auto`, a length, a percentage, a calculation or `inherit` | Leave space outside the border. Automatic margins take up any remaining width. |
 | `padding-left`, `padding-right` | A length, percentage, calculation or `inherit` | Leave space between the content and the border. |
 | `margin-top`, `margin-bottom` | A nonnegative length, a percentage, a calculation, `auto` or `inherit` | Leave space outside the border. `auto` gives zero space. Adjoining margins collapse to the largest value. |
 | `padding-top`, `padding-bottom` | A nonnegative length, a percentage, a calculation or `inherit` | Reserve space above or below the content. Percentages use the containing block's content width. |
 | `margin`, `padding` | One to four values or [`inherit`](#inherited-margins-and-padding) alone | Set all four sides. Each value must be valid for every side it sets. |
-| `height` | `auto` (default), a length, a [percentage](#percentage-heights) or a calculation | `auto` grows with the contents. A fixed height reserves space on one page. |
-| `min-height` | `auto` (default), a length, a [percentage](#percentage-heights) or a calculation | Reserves space even for an empty block. It can raise a smaller fixed height. `auto` removes the minimum. |
-| `max-height` | `none` (default), a length, a [percentage](#percentage-heights) or a calculation | Caps the [height](#height-limits). `none` removes the maximum. |
+| `height` | `auto` (default), a length, a [percentage](#percentage-heights), a calculation or [`inherit`](#inherited-dimensions) | `auto` grows with the contents. A fixed height reserves space on one page. |
+| `min-height` | `auto` (default), a length, a [percentage](#percentage-heights), a calculation or `inherit` | Reserves space even for an empty block. It can raise a smaller fixed height. `auto` removes the minimum. |
+| `max-height` | `none` (default), a length, a [percentage](#percentage-heights), a calculation or `inherit` | Caps the [height](#height-limits). `none` removes the maximum. |
 | `break-before`, `break-after` | `auto`, `avoid`, `avoid-page`, `page`, `always`, `all`, `left`, `right`, `recto` or `verso` | Allow, discourage or force a break at the start or end of the block. |
 | `break-inside` | `auto`, `avoid` or `avoid-page` | Allow or discourage breaks between lines or child blocks. |
 | [`orphans`, `widows`](#widows-and-orphans) | Positive integers | Set minimum line counts before and after a page break. |
 | `page-break-before`, `page-break-after` | `auto`, `avoid`, `always`, `left` or `right` | Legacy aliases for `break-before` and `break-after`. |
 | `page-break-inside` | `auto` or `avoid` | Legacy alias for `break-inside`. |
+
+### Inherited dimensions
+
+`width`, `height`, `min-width`, `min-height`, `max-width` and `max-height` do not inherit by default. Set any one to `inherit` to take that property from the immediate parent. For example, `width: inherit` copies the parent's width before limits apply. The child uses its own [`box-sizing`](#box-sizing), minimum and maximum. With `max-width: inherit` alone, the child applies the parent's upper limit to its own width.
+
+On `html`, `inherit` gives each property its initial value. Width, height and both minimums start at `auto`. Both maximums start at `none`. A child that inherits `auto` for its width or height uses its own available width or content height. An inherited `auto` minimum or `none` maximum removes that limit.
+
+A block generated by `::before` or `::after` inherits from the element that generates it. In a [disclosure](#disclosure-content), the first direct `summary` and `::details-content` inherit from `details`. The other direct children inherit from `::details-content`.
+
+Outside the document tree, [`@page`](#page-size-and-margins) inherits dimensions and limits from `html`. A [margin box](#margin-box-dimensions) inherits them from the selected page.
+
+An inherited percentage uses the child's containing block. Widths and width limits use its content width on the current sheet. Heights and height limits use its [definite content height](#percentage-heights). Without a definite height, a percentage height behaves like `auto` and percentage height limits have no effect.
+
+In [calculations](#calculations-for-text) and [comparisons](#size-comparisons), Galley evaluates percentages for each child. Units such as `em`, `ch` and `lh` keep the font and line height where the value was set, even through several levels of inheritance. [Viewport units](#viewport-units) on blocks still use the first sheet's printable area.
+
+```html
+<style>
+  body { width: 400px }
+  section { font-size: 20px; width: calc(50% + 1em) }
+  div { font-size: 12px; width: inherit }
+  p { font-size: 10px; inline-size: inherit }
+</style>
+<section><div><p>Orders</p></div></section>
+```
+
+The paragraph uses [`inline-size`](#logical-sizes-margins-and-padding) to inherit `width` from the `div`. Each block gets half its parent's content width plus 20 pixels. The section's font size supplies `1em` at all three levels.
+
+| Block | Half the parent's content width | Width after adding `1em` |
+| --- | --- | --- |
+| `section` | 200px | 220px |
+| `div` | 110px | 130px |
+| `p` | 65px | 85px |
+
+`inherit` must be the entire value. A [variable fallback](#custom-properties) can supply it, as in `width: var(--width, inherit)`. Galley throws `InvalidArgumentException` for `width: inherit 1px`, `width: calc(inherit + 1px)` and `width: inherit` on an inline `span`.
 
 ### Percentage heights
 
@@ -5080,10 +5119,14 @@ The same rules apply to the [entire calculation](https://www.w3.org/TR/css-value
 
 In Galley's [writing mode](/reference/html/#writing-mode-and-direction), the inline axis runs from left to right and the block axis runs from top to bottom. Each logical property accepts the same values as its physical equivalent wherever that equivalent applies.
 
+| Logical size | Physical equivalent | Default and inheritance on blocks, pages and margin boxes |
+| --- | --- | --- |
+| `inline-size`, `block-size` | `width`, `height` | `auto` (default) or [`inherit`](#inherited-dimensions) |
+| `min-inline-size`, `min-block-size` | `min-width`, `min-height` | `auto` (default) or `inherit` |
+| `max-inline-size`, `max-block-size` | `max-width`, `max-height` | `none` (default) or `inherit` |
+
 | Logical property | Physical equivalent |
 | --- | --- |
-| `inline-size`, `min-inline-size`, `max-inline-size` | `width`, `min-width`, `max-width` |
-| `block-size`, `min-block-size`, `max-block-size` | `height`, `min-height`, `max-height` |
 | `margin-inline-start`, `margin-inline-end` | `margin-left`, `margin-right` |
 | `padding-inline-start`, `padding-inline-end` | `padding-left`, `padding-right` |
 | `margin-block-start`, `margin-block-end` | `margin-top`, `margin-bottom` |
@@ -5392,7 +5435,7 @@ Border and outline widths, outline offsets and clipping offsets accept lengths o
 
 ### Width limits
 
-`width`, `min-width` and `max-width` [cascade](/reference/html/#css-rules) independently. Children inherit none of them. Galley applies the maximum first, then the minimum, even when `width` is `auto`. If the minimum exceeds the maximum, the minimum wins.
+`width`, `min-width` and `max-width` [cascade](/reference/html/#css-rules) independently. A child can [inherit each property separately](#inherited-dimensions). Galley applies the maximum first, then the minimum, even when `width` is `auto`. If the minimum exceeds the maximum, the minimum wins.
 
 All three accept [calculations](#calculations-for-text) that mix lengths and percentages. With a 20-pixel font in a 160-pixel column, `width: calc(100% - 2em)` gives 120 pixels. Adding `min-inline-size: calc(50% + 48px)` raises that to 128 pixels. A negative result becomes zero before Galley applies the limits. The [block layout limits](#block-layout) determine whether the final content area must fit at least one character.
 
