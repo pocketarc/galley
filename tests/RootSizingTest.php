@@ -204,7 +204,6 @@ final class RootSizingTest extends PaginationTestCase
     #[TestWith(['html {min-height:101%}'])]
     #[TestWith(['html {height:99px} body {height:50%}'])]
     #[TestWith(['html {width:100%; margin-left:1px}'])]
-    #[TestWith(['html {background:red}'])]
     #[TestWith(['html, body {height:100%} p {height:0%}'])]
     #[TestWith(['body {height:50px} p {min-height:110%}'])]
     #[TestWith(['body {height:90px} p {height:22.5%}'])]

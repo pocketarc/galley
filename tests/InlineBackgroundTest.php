@@ -103,7 +103,7 @@ final class InlineBackgroundTest extends PaginationTestCase
         self::assertSame(Pdf::html('AB D')->output(), Pdf::html($html)->output());
     }
 
-    #[TestWith(['<html style="background:red">A'])]
+    #[TestWith(['<html style="background:url(example.png)">A'])]
     #[TestWith(['<br style="background:navy">'])]
     #[TestWith(['<wbr style="background-color:navy">'])]
     #[TestWith(['<mark style="background:url(example.png)">A</mark>'])]

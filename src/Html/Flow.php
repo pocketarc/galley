@@ -48,6 +48,8 @@ final readonly class Flow implements IteratorAggregate
         private SplObjectStorage $languages,
         public string $title,
         public ?string $background,
+        public string $backgroundClip,
+        private ?Element $backgroundSource,
         private bool $ignoreAvoidance = false,
     ) {
         $this->startsLeft = $styles->startsLeft;
@@ -154,10 +156,11 @@ final readonly class Flow implements IteratorAggregate
             }
         }
         $first = $styles->paperFor($name, 0);
-        $background = $body === null || $styles->hasContainment($root) || $styles->hasContainment($body)
-            ? null : ($styles->properties($body, $first, $styles->rootColor)['background-color'] ?? null);
+        $source = $visibleRoot ? $styles->canvasSource($root, $body) : null;
+        $canvas = $source === null ? [] : $styles->properties($source, $first, $styles->rootColor);
 
-        return new self($document, $styles, $first, $name, $languages, $document->title, $background);
+        return new self($document, $styles, $first, $name, $languages, $document->title,
+            $canvas['background-color'] ?? null, $canvas['background-clip'] ?? 'border-box', $source);
     }
 
     private static function firstPageName(
@@ -321,7 +324,8 @@ final readonly class Flow implements IteratorAggregate
         }
 
         return new self($this->document, $this->styles, $this->paper, $this->firstPageName,
-            $this->languages, $this->title, $this->background, ignoreAvoidance: true);
+            $this->languages, $this->title, $this->background, $this->backgroundClip, $this->backgroundSource,
+            ignoreAvoidance: true);
     }
 
     public function marginsFor(?string $name, int $index): array
@@ -425,6 +429,9 @@ final readonly class Flow implements IteratorAggregate
             $textElement = Markup::isInlineText($tag);
             if ($textElement || $tag === 'html' || $tag === 'body' || Markup::isContentBlock($tag)) {
                 $style = $this->styles->properties($node, $this->paper, $color, $alignment, $collapse, $parentStyle);
+                if ($node === $this->backgroundSource) {
+                    unset($style['background-color']);
+                }
                 $inlineChild = $textElement && !$this->styles->isBlock($node);
                 $childWrapping = WrapContext::child($wrapping, $style);
                 $childTabSize = $style['tab-size'] ?? $tabSize;
@@ -485,9 +492,6 @@ final readonly class Flow implements IteratorAggregate
                         $childCollapse, $style['text-transform'] ?? $transform,
                         $language, $childDecoration, $box, $childWrapping, $childTabSize, $inParagraph, $containingHeight, $childLink);
                     continue;
-                }
-                if ($tag === 'body' && $this->background !== null) {
-                    unset($style['background-color']);
                 }
                 $role = TextRole::tryFrom($tag);
                 $continues = $textElement && $inParagraph;

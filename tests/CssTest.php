@@ -438,7 +438,6 @@ final class CssTest extends TestCase
         yield ['<div style="height: 80px">A<p style="break-before:page">B</p></div>'];
         yield ['<style>@page {size: 19201px}</style>Text'];
         yield ['<style>body {background: #ff0ag}</style>Text'];
-        yield ['<style>html {background-color: red}</style><p>Text</p>'];
         yield ['<style>head {border: 2px solid red}</style>Text'];
         yield ['<p style="border: 2px wavy red">Text</p>'];
         yield ['<p style="border: 2px solid #f00a green">Text</p>'];
