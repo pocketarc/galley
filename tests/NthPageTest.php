@@ -1,0 +1,145 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PocketArc\Galley\Tests;
+
+use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\TestWith;
+use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Paper;
+use PocketArc\Galley\Pdf;
+
+final class NthPageTest extends PaginationTestCase
+{
+    private const string CSS = '@page {size:160px 100px;margin:24px 0} p+p {break-before:page}';
+    private const string BODY = '<p>A</p><p>B</p><p>C</p><p>D</p><p>E</p><p>F</p>';
+
+    public function testNthCountsPhysicalSheetsAcrossPageNameChangesAndCounterResets(): void
+    {
+        $css = self::CSS.'@page {@bottom-center {content:counter(page)}}'
+            .'@page:nth(2) {counter-set:page 7}@page:nth(3n) {@top-center {content:"X"}}'
+            .'p:nth-child(n + 3) {page:Notes} p:first-child::after {content:target-counter("#n",page)}';
+        $body = str_replace('<p>C', '<p id="n">C', self::BODY);
+        $this->assertPdfPages($css, $body, ['A81', 'B7', 'CX8', 'D9', 'E10', 'FX11']);
+    }
+
+    public function testNthCountsBlankSheetsAndCombinesWithSideSelectors(): void
+    {
+        $css = self::CSS.'p+p {break-before:right}@page :nth(even) {@bottom-center {content:"Y"}}'
+            .'@page :blank:nth(4):left {size:140px 160px;@top-center {content:"X"}}'
+            .'@page :right:nth(3n) {@top-center {content:"R"}}';
+        $body = '<p>A</p><p>B</p><p>C</p>';
+        $this->assertPdfPages($css, $body, ['A', 'Y', 'BR', 'XY', 'C']);
+        $sheets = Pdf::html('<style>'.$css.'</style>'.$body)->papers;
+        self::assertSame([160, 160, 160, 140, 160], array_column($sheets, 'widthPx'));
+    }
+
+    public function testOddMatchesOddSheetNumbersRegardlessOfTheStartingSide(): void
+    {
+        $css = self::CSS.'p:first-child {break-before:left}'
+            .'@page:nth(odd):left {@top-left {content:"L"}}@page:right:nth(2n) {@top-left {content:"R"}}';
+        $this->assertPdfPages($css, self::BODY, ['AL', 'BR', 'CL', 'DR', 'EL', 'FR']);
+    }
+
+    #[TestWith([':nth(0)', []])]
+    #[TestWith([':nth(-1)', []])]
+    #[TestWith([':nth(3)', [3]])]
+    #[TestWith([':nth(3n + 1)', [1, 4]])]
+    #[TestWith([':nth(-2n + 5)', [1, 3, 5]])]
+    #[TestWith([':nth(3n - 5)', [1, 4]])]
+    #[TestWith([':nth(-n+4):nth(n+2)', [2, 3, 4]])]
+    #[TestWith([':nth(2n):nth(3n)', [6]])]
+    #[TestWith([':nth(1), :nth(4)', [1, 4]])]
+    #[TestWith([':nth(2):first', []])]
+    #[TestWith([':first:NTH( ODD )', [1]])]
+    #[TestWith([':n\74 h(\65 ven)', [2, 4, 6]])]
+    #[TestWith([':nth(2\6e + 1)', [1, 3, 5]])]
+    public function testNthCountsSheetsFromOne(string $selector, array $positions): void
+    {
+        $css = self::CSS.'@page '.$selector.' {@top-left {content:"X"}}';
+        $expected = [];
+        foreach (range('A', 'F') as $index => $text) {
+            $expected[] = $text.(in_array($index + 1, $positions, true) ? 'X' : '');
+        }
+        $this->assertPdfPages($css, self::BODY, $expected);
+    }
+
+    #[TestWith([':first', ':nth(1)', 'Y'])]
+    #[TestWith([':nth(1)', ':first', 'Y'])]
+    #[TestWith([':nth(1)', ':right:right', 'X'])]
+    #[TestWith([':nth(1):right', ':first', 'X'])]
+    #[TestWith([':nth(1):nth(odd)', ':first:right', 'X'])]
+    #[TestWith([':nth(n):nth(n)', 'Notes', 'Y'])]
+    #[TestWith([':nth(n), :nth(1):right', ':first', 'X'])]
+    public function testNthHasTheSameSpecificityAsFirstAndFollowsTheCascade(string $first, string $second, string $winner): void
+    {
+        $css = self::CSS.'p {page:Notes}@page '.$first.' {@top-left {content:"X"}}'
+            .'@page '.$second.' {@top-left {content:"Y"}}';
+        $this->assertPdfPages($css, '<p>A</p>', ['A'.$winner]);
+        $this->assertPdfPages($css.'@page {@top-left {content:"Z" !important}}', '<p>A</p>', ['AZ']);
+    }
+
+    public function testSheetsOnTheSameSideCanHaveDifferentNthStyles(): void
+    {
+        $css = self::CSS.'@layer base, labels; @layer base {@page {@top-center {content:"X"}}}'
+            .'@layer labels {@page {--label:"Y";@top-center {content:var(--label)}}'
+            .'@page:nth(3) {--label:"Z";page-orientation:rotate-right}'
+            .'@page:nth(5) {@top-center {content:revert-layer}}}';
+        $this->assertPdfPages($css, self::BODY, ['AY', 'BY', 'CZ', 'DY', 'EX', 'FY']);
+        $pdf = Pdf::html('<style>'.$css.'</style>'.self::BODY);
+        self::assertSame(1, substr_count($pdf->output(), '/Rotate 90'));
+    }
+
+    public function testTheFirstSheetAndEachSideCanHaveDifferentPrintableSizes(): void
+    {
+        $css = self::CSS.'@page:nth(1) {width:200px}@page:nth(even) {width:120px}'
+            .'@page:nth(2n + 3) {width:140px}@page:nth(6) {margin:20px 0 28px}';
+        $html = '<style>'.$css.'</style>'.self::BODY;
+        self::assertTrue(Flow::read($html, new Paper())->needsSectionPlan());
+        $papers = Pdf::html($html)->papers;
+        self::assertSame([200, 120, 140, 120, 140, 120], array_column($papers, 'printableWidthPx'));
+        self::assertSame([24, 24, 24, 24, 24, 20], array_column($papers, 'marginTopPx'));
+    }
+
+    #[TestWith(['@page:nth(4) {margin-left:10px}'])]
+    #[TestWith(['@page:nth(2) {height:60px}'])]
+    #[TestWith(['@page:nth(5) {border-top:2px solid}'])]
+    #[TestWith(['@page {margin:1em}@page:nth(4) {font-size:20px}'])]
+    #[TestWith(['@page {--size:160px;width:var(--size)}@page:nth(4) {--size:140px}'])]
+    public function testSheetsAfterTheThirdMustMatchThePrintableSizeForTheirPageNameAndSide(string $rule): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('A :nth() rule changes the printable width or height');
+        Pdf::html('<style>'.self::CSS.$rule.'p:nth-child(n + 4) {page:Notes}</style>'.self::BODY);
+    }
+
+    #[TestWith([':nth()'])]
+    #[TestWith([':nth (2)'])]
+    #[TestWith([':nth(2n+1'])]
+    #[TestWith([':nth(2.5)'])]
+    #[TestWith([':nth(1,2)'])]
+    #[TestWith([':nth(2n + -1)'])]
+    #[TestWith([':nth(calc(2))'])]
+    #[TestWith([':nth(odd) :left'])]
+    #[TestWith([':nth(2 of Notes)'])]
+    #[TestWith(['Notes:nth(2)'])]
+    #[TestWith([':first, :nth(2147483648)'])]
+    public function testGalleyRejectsMalformedAndGroupedPageSelectors(string $selector): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style media="screen">@page '.$selector.' {color:navy}</style>X');
+    }
+
+    public function testPositionalPageRulesProduceTheSamePdfAsFixedPageStyles(): void
+    {
+        $css = self::CSS.'@page:nth(1) {margin-top:30px}@page:nth(even) {background:navy}'
+            .'@page:nth(3n+1) {@top-left {content:"Notes"}}@page:nth(5) {counter-set:page 9}'
+            .'@page {@bottom-center {content:counter(page)}}';
+        $reference = self::CSS.'@page:first {margin-top:30px}@page:left {background:navy}'
+            .'@page:first, Notes {@top-left {content:"Notes"}}@page N {counter-set:page 9}'
+            .'@page {@bottom-center {content:counter(page)}}p:nth-child(4) {page:Notes}p:nth-child(5) {page:N}';
+        $render = static fn (string $rules) => Pdf::html('<style>'.$rules.'</style>'.self::BODY)->output();
+        self::assertSame($render($reference), $render($css));
+    }
+}

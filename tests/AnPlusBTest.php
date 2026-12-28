@@ -9,6 +9,8 @@ use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Css\AnPlusB;
 use PocketArc\Galley\Css\Selector;
+use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Paper;
 
 final class AnPlusBTest extends TestCase
 {
@@ -19,9 +21,16 @@ final class AnPlusBTest extends TestCase
         preg_match_all('/testANB\("([^"]+)", "([^"]+)"\);/', $html, $cases, PREG_SET_ORDER);
         self::assertCount(67, $cases);
         foreach ($cases as [, $input, $expected]) {
+            $page = '<style>@page :nth('.$input.') {background:navy}</style>X';
             $formula = AnPlusB::parse($input);
             if ($expected === 'parse error') {
                 self::assertNull($formula, $input);
+                try {
+                    Flow::read($page, new Paper());
+                    self::fail($input);
+                } catch (InvalidArgumentException $error) {
+                    self::assertStringContainsString(':nth('.$input.')', $error->getMessage());
+                }
                 continue;
             }
             self::assertNotNull($formula, $input);
@@ -37,6 +46,9 @@ final class AnPlusBTest extends TestCase
                 default => self::fail($expected),
             };
             self::assertSame($positions, array_values(array_filter(range(1, 10), $formula->matches(...))), $input);
+            $flow = Flow::read($page, new Paper());
+            $sheets = array_filter(range(1, 10), static fn (int $sheet) => $flow->pageBackgroundFor('', $sheet - 1) === '000080');
+            self::assertSame($positions, array_values($sheets), $input);
         }
     }
 

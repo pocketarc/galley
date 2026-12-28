@@ -296,6 +296,7 @@ sources:
   - tests/MirroredMarginsTest.php
   - tests/NamedPageCssTest.php
   - tests/NamedPageTest.php
+  - tests/NthPageTest.php
   - tests/NamedPaperSizeTest.php
   - tests/NonbreakingSpaceTest.php
   - tests/OverflowWrapTest.php
@@ -3854,6 +3855,10 @@ The [first row](/explanation/pagination/#which-block-names-the-sheet) determines
 | --- | --- |
 | `@page` | Every sheet |
 | `@page :first` | The first sheet of the document |
+| [`@page :nth(3)`](#selecting-sheets-by-position) | The third sheet of the document |
+| `@page :nth(3n + 1)` | Sheets 1, 4, 7 and so on |
+| `@page :nth(n + 2):nth(-n + 4)` | Sheets 2 through 4 |
+| `@page :blank:nth(even)` | Inserted blank sheets in even positions |
 | `@page :right` | Right-hand sheets, by default 1, 3, 5 and so on |
 | `@page :left` | Left-hand sheets, by default 2, 4, 6 and so on |
 | `@page :first:right` | The first sheet if it starts on the right |
@@ -3870,7 +3875,7 @@ The first physical sheet starts on the right by default. A [side break](#block-b
 
 Rules with `:left` or `:right` accept all supported `@page` declarations, including [`size`, margins, `width` and `height`](/reference/html/#page-size-and-margins), [text and background colors](/reference/html/#color) and [page counters](/reference/html/#counter-declarations). They also accept [margin boxes](/reference/html/#margin-boxes). The same applies to named selectors and selector lists.
 
-Page pseudo-classes are case-insensitive and can repeat in any order. Repetition increases specificity without changing which sheets match. Both `:right:first` and `:first:right` match the first sheet when it starts on the right. A selector combining `:left` with `:right` is valid but never matches.
+Page pseudo-classes are case-insensitive and can repeat in any order. Repeating the same pseudo-class with the same arguments increases specificity without changing which sheets match. Both `:right:first` and `:first:right` match the first sheet when it starts on the right. A selector combining `:left` with `:right` is valid but never matches.
 
 In a comma-separated list, Galley uses the most specific selector that matches each sheet. For example, `@page Report:left, :right` matches left-hand sheets named `Report` and all right-hand sheets.
 
@@ -3879,9 +3884,30 @@ Galley chooses a value for each page property separately, including each margin 
 1. An `!important` declaration beats a normal one, even in a general `@page` rule.
 2. [Layer order](#cascade-layers) applies before page selector specificity.
 3. A named selector beats an unnamed selector. For example, `Report` outranks `:first:first`.
-4. More occurrences of `:first` or `:blank` win. For example, `Report:first` outranks `Report`, and `:blank` outranks `:left:left`.
+4. More occurrences of `:first`, `:blank` or `:nth()` win. For example, `Report:first` outranks `Report`, and `:blank` outranks `:left:left`.
 5. More occurrences of `:left` or `:right` win. For example, `Report:right:right` outranks `Report:right`, and `:first:right` outranks `:first`.
 6. The last declaration wins a tie.
+
+### Selecting sheets by position
+
+The [`:nth()` page selector](https://www.w3.org/TR/css-gcpm-3/#document-page-selectors) counts sheets from 1, including [inserted blank sheets](#blank-pages). It accepts an integer, `odd`, `even` or an [`An+B` expression](#sibling-positions). Galley starts with `n = 0` and uses only positive results. For example, `:nth(-2n + 5)` matches sheets 1, 3 and 5. With a [left-hand start](#block-breaks), those sheets are on the left.
+
+```html
+<style>
+  @page { @bottom-center { content: counter(page) } }
+  @page :nth(2) { counter-set: page 7 }
+  @page :nth(3) { @top-center { content: "Notes" } }
+  p + p { break-before: right }
+</style>
+<p>A</p>
+<p>B</p>
+```
+
+The first sheet shows `A` and the number 1. Galley inserts a blank left-hand sheet so that `B` starts on the right. The blank sheet shows 7 in its footer. The third sheet shows the header `Notes`, the body text `B` and the number 8. Changing the [page counter](#page-counters) or the [page name](#named-pages) leaves the sheet positions unchanged.
+
+All the pseudo-classes in a selector must match the same sheet. In Galley each `:nth()` has the same specificity as `:first`. The CSS Working Group is [discussing how to rank it](https://github.com/w3c/csswg-drafts/issues/3524). Galley supports positions in the whole document only. It rejects `@page Notes:nth(2)` and `@page :nth(2 of Notes)`.
+
+After sheet 3, Galley checks each ordinary sheet's printable width and height against the dimensions for the same page name on the same side. For sheet 4, Galley applies the current name to the rules for sheet 2, even if sheet 2 had a different name. For sheet 5, it uses the rules for sheet 3. This pattern repeats. A change in either printable dimension raises an `InvalidArgumentException`. Use a [named page](#named-pages) for a different size. Inserted blank sheets can have their own sizes.
 
 ### Blank pages
 

@@ -107,6 +107,8 @@ final class Stylesheet
     private BookmarkCounterStyles $bookmarkStyles;
     private array $inactiveStyles = [];
     private array $pageRules = [];
+    private array $nthPageSelectors = [];
+    private readonly bool $nthAffectsPaper;
     // Sheets with the same size and margins can have different backgrounds and margin labels.
     private array $pageStyles = [];
     private array $papers = [];
@@ -165,6 +167,8 @@ final class Stylesheet
             array_any($rules, static fn (array $style) => isset($style['all']) || array_any(Declarations::BORDER_STYLES,
                 static fn (string $name) => ($style[$name][1] ?? null) === 'inherit'
                     || self::reservesBorderWidth($style[$name][1] ?? null))));
+        $this->nthAffectsPaper = array_any($this->nthPageSelectors,
+            fn (array $selector, string $key) => !str_starts_with($selector[0], 'blank') && $this->hasPaperRule($key));
         foreach ($document->querySelectorAll('[style]') as $element) {
             $css = Tokenizer::prepare($element->getAttribute('style') ?? '', $strings);
             $declarations = Declarations::parse($css, strings: $strings, styles: $this->counterStyles,
@@ -287,7 +291,18 @@ final class Stylesheet
         $orientation = $rules['page-orientation'][1] ?? $this->defaults->orientation;
         $variant .= ':'.$orientation->value;
 
-        return $this->papers[$key][$variant] ??= $this->resolvePaper($rules, $font, $orientation);
+        $paper = $this->papers[$key][$variant] ??= $this->resolvePaper($rules, $font, $orientation);
+        if ($this->nthAffectsPaper && $index >= 3 && $name !== null) {
+            // For each page name, the break planner repeats the layouts that sheets 2 and 3 would have with that name.
+            $reference = $this->paperFor($name, $index % 2 === 1 ? 1 : 2);
+            if ($paper->printableWidthPx !== $reference->printableWidthPx
+                || $paper->printableHeightPx !== $reference->printableHeightPx) {
+                throw new InvalidArgumentException('A :nth() rule changes the printable width or height after sheet 3.'
+                    .' Keep both dimensions constant for each page name and side. Use a named page for a different size.');
+            }
+        }
+
+        return $paper;
     }
 
     public function pageVisible(?string $name, int $index): bool
@@ -649,8 +664,9 @@ final class Stylesheet
 
     public function needsSectionPlan(string $firstPageName = ''): bool
     {
-        $sides = $this->hasPaperRule('left') || $this->hasPaperRule('right');
-        $cover = $this->hasPaperRule('first') || $this->hasPaperRule($this->startsLeft ? 'first:left' : 'first:right');
+        $sides = $this->nthAffectsPaper || $this->hasPaperRule('left') || $this->hasPaperRule('right');
+        $cover = $this->nthAffectsPaper || $this->hasPaperRule('first')
+            || $this->hasPaperRule($this->startsLeft ? 'first:left' : 'first:right');
         if (!$sides && !$cover) {
             return false;
         }
@@ -755,18 +771,27 @@ final class Stylesheet
         $left = $this->startsLeft ? 0 : 1;
         $side = $index % 2 === $left ? 'left' : 'right';
         $pseudo = $blank ? 'blank' : ($index === 0 ? 'first' : null);
-        $position = $pseudo === null ? $side : $pseudo.':'.$side;
+        $combined = $pseudo === null ? $side : $pseudo.':'.$side;
+        $position = $combined;
+        $matches = [];
+        // Sheets on the same side can match different :nth() rules.
+        foreach ($this->nthPageSelectors as $key => [$kind, $positions]) {
+            if (in_array($kind, ['all', $side, $pseudo, $combined], true)
+                && array_all($positions, static fn (AnPlusB $formula) => $formula->matches($index + 1))) {
+                $position .= ':'.$key;
+                $matches[] = $this->pageRules[''][$key];
+            }
+        }
         if (isset($this->pageStyles[$name][$position])) {
             return $this->pageStyles[$name][$position];
         }
 
-        $matches = [];
         foreach ($name === '' ? [''] : ['', $name] as $key) {
             $matches[] = $this->pageRules[$key]['all'] ?? [];
             $matches[] = $this->pageRules[$key][$side] ?? [];
             if ($pseudo !== null) {
                 $matches[] = $this->pageRules[$key][$pseudo] ?? [];
-                $matches[] = $this->pageRules[$key][$position] ?? [];
+                $matches[] = $this->pageRules[$key][$combined] ?? [];
             }
         }
 
@@ -2567,7 +2592,7 @@ final class Stylesheet
             $selector = trim($selector);
             $source = Selector::decodePseudoNames($selector, $strings);
             if (($selector === '' && $list !== '')
-                || !preg_match('/\A([^:]*+)(?::(?:first|blank|left|right))*+\z/i', $source, $parts)) {
+                || !preg_match('/\A([^:]*+)(?::(?:first|blank|left|right|nth\([^()]*+\)))*+\z/i', $source, $parts)) {
                 throw Selector::unsupported($selector, $strings);
             }
 
@@ -2576,6 +2601,16 @@ final class Stylesheet
                 throw Selector::unsupported($selector, $strings);
             }
             $pseudo = strtolower(substr($source, strlen($parts[1])));
+            $positions = [];
+            if (str_contains($pseudo, ':nth(')) {
+                if ($name !== '') {
+                    throw Selector::unsupported($selector, $strings);
+                }
+                preg_match_all('/:nth\(([^()]*+)\)/', $pseudo, $expressions);
+                foreach ($expressions[1] as $expression) {
+                    $positions[] = AnPlusB::parse($expression, $strings) ?? throw Selector::unsupported($selector, $strings);
+                }
+            }
             $first = substr_count($pseudo, ':first');
             $blank = substr_count($pseudo, ':blank');
             $left = substr_count($pseudo, ':left');
@@ -2595,9 +2630,14 @@ final class Stylesheet
                     $entry[1] instanceof VariableValue || $entry[1] instanceof Rollback);
             $this->hasVariableMarginContent = $this->hasVariableMarginContent || $variableContent;
             $this->needsPageNumbers = $this->needsPageNumbers || $needsNumbers;
+            if ($positions !== []) {
+                $key = 'nth'.count($this->nthPageSelectors);
+                $this->nthPageSelectors[$key] = [$kind, $positions];
+                $kind = $key;
+            }
             $this->pageRules[$name][$kind] ??= [];
             $this->cascade($this->pageRules[$name][$kind], $declarations,
-                [0, $name !== '', $first + $blank, $left + $right], $layer);
+                [0, $name !== '', $first + $blank + count($positions), $left + $right], $layer);
         }
     }
 
