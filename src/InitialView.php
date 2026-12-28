@@ -13,12 +13,18 @@ final readonly class InitialView
         public ?NavigationPanel $panel = null,
         public ?PageLayout $layout = null,
         public ?string $target = null,
+        public ?int $zoomPercent = null,
     ) {
         if ($page !== null && $target !== null) {
             throw new InvalidArgumentException('Choose either an opening page or an opening target.');
         }
         if ($target !== null && ($target === '' || str_contains($target, "\0") || preg_match('//u', $target) !== 1)) {
             throw new InvalidArgumentException('The opening target must be a nonempty UTF-8 string without null bytes.');
+        }
+        // The supported range follows the approximate Acrobat zoom range in Appendix C of the PDF 1.4 reference.
+        // PDF readers may support a narrower range.
+        if ($zoomPercent !== null && ($zoomPercent < 8 || $zoomPercent > 3200)) {
+            throw new InvalidArgumentException('The opening zoom must be between 8% and 3200%.');
         }
         if ($page !== null && $page < 1) {
             throw new InvalidArgumentException('The opening page must be at least 1.');

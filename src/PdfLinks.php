@@ -13,7 +13,7 @@ use PocketArc\Galley\Layout\TextLine;
 
 final class PdfLinks
 {
-    private ?string $start = null;
+    private ?PdfDestination $start = null;
     private array $destinations = [];
     private array $names = [];
     private array $lastLink = [];
@@ -21,23 +21,20 @@ final class PdfLinks
 
     public function start(Paper $paper, int $page): void
     {
-        $top = $paper->orientation === PageOrientation::RotateRight ? 0 : $paper->heightPt;
-        $this->start = self::position($paper, $page, $top);
+        $this->start = new PdfDestination("{$page} 0 R", $paper);
     }
 
     public function destination(LayoutTarget $target, Paper $paper, int $page): void
     {
-        $edge = $paper->orientation === PageOrientation::RotateRight ? $target->bottomPx : $target->topPx;
-        $top = $paper->heightPt - $edge * Paper::POINTS_PER_PX;
-        $this->destinations[$target->key] ??= self::position($paper, $page, $top);
+        $this->destinations[$target->key] ??= new PdfDestination("{$page} 0 R", $paper, $target);
         foreach ($target->names as $name) {
             $this->names[PdfWriter::encodeTextString('Dests', $name)] = $target->key;
         }
     }
 
-    public function positionFor(LayoutTarget $target): ?string
+    public function positionFor(LayoutTarget $target, ?int $zoomPercent = null): ?string
     {
-        return $this->destinations[$target->key] ?? null;
+        return ($this->destinations[$target->key] ?? null)?->output($zoomPercent);
     }
 
     public function namedDestinations(array &$objects): array
@@ -48,20 +45,13 @@ final class PdfLinks
         $references = [];
         foreach ($this->names as $hex => $key) {
             if (!isset($references[$key])) {
-                $objects[] = $this->destinations[$key];
+                $objects[] = $this->destinations[$key]->output();
                 $references[$key] = count($objects).' 0 R';
             }
             $pairs["<{$hex}>"] = "<{$hex}> ".$references[$key];
         }
 
         return $pairs;
-    }
-
-    private static function position(Paper $paper, int $page, float $top): string
-    {
-        $left = $paper->orientation === PageOrientation::RotateLeft ? $paper->widthPt : 0;
-
-        return sprintf('[%d 0 R /XYZ %.6F %.6F null]', $page, $left, $top);
     }
 
     public function tags(
@@ -148,7 +138,7 @@ final class PdfLinks
         }
         $destination = $source->key === null ? $this->start : ($this->destinations[$source->key] ?? null);
 
-        return $destination === null ? null : '/Dest '.$destination;
+        return $destination === null ? null : '/Dest '.$destination->output();
     }
 
     public function write(array &$objects, array &$parentTree): void
