@@ -119,6 +119,9 @@ final class BookmarkCounterStyles
         foreach (self::ADDITIVE as $name => [$maximum, $symbols]) {
             $styles[$name] = CounterSymbols::create('additive', $symbols, ranges: [[1, $maximum]]);
         }
+        foreach (ComplexCounterStyle::cases() as $style) {
+            $styles[$style->value] = CounterSymbols::complex($style);
+        }
         $styles['upper-armenian'] = new CounterExtension('armenian', null, null, null, null, []);
         $styles['khmer'] = new CounterExtension('cambodian', null, null, null, null, []);
 

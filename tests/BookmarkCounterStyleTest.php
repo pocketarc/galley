@@ -333,6 +333,161 @@ final class BookmarkCounterStyleTest extends TestCase
         self::assertSame(Pdf::html($expected.$body)->output(), Pdf::html($actual.$body)->output());
     }
 
+    public function testAllPredefinedNamesAndAliasesFromWebPlatformTests(): void
+    {
+        $file = file_get_contents(__DIR__.'/../proof/wpt/css/css-counter-styles/predefined-counter-style-names-parsing.html');
+        self::assertIsString($file);
+        self::assertSame(1, preg_match('/const predefined = \[(.*?)\];/s', $file, $list));
+        preg_match_all("/'([^']+)'/", $list[1], $names);
+        self::assertCount(55, $names[1]);
+        $labels = [];
+        foreach ($names[1] as $name) {
+            $html = '<h2 style="counter-set:n 12;bookmark-label:counter(n,'.strtoupper($name).')">Orders</h2>';
+            $labels[$name] = self::labels($html);
+            self::assertCount(1, $labels[$name], $name);
+        }
+
+        preg_match_all("/'([^']+)': '([^']+)'/", $file, $aliases, PREG_SET_ORDER);
+        self::assertCount(6, $aliases);
+        foreach ($aliases as [, $alias, $canonical]) {
+            $html = '<h2 style="counter-set:n 12;bookmark-label:counter(n,'.strtoupper($alias).')">Orders</h2>';
+            self::assertSame($labels[$canonical], self::labels($html), $alias);
+        }
+    }
+
+    #[TestWith(['japanese', 'マイナス十二', '〇', '百一', '六千一'])]
+    #[TestWith(['japanese-formal', 'マイナス壱拾弐', '零', '壱百壱', '六阡壱'])]
+    #[TestWith(['korean-hangul', '마이너스 일십이', '영', '일백일', '육천일'])]
+    #[TestWith(['korean-hanja', '마이너스 十二', '零', '百一', '六千一'])]
+    #[TestWith(['korean-hanja-formal', '마이너스 壹拾貳', '零', '壹百壹', '六仟壹'])]
+    #[TestWith(['simp-chinese', '负十二', '零', '一百零一', '六千零一'])]
+    #[TestWith(['simp-chinese-formal', '负壹拾贰', '零', '壹佰零壹', '陆仟零壹'])]
+    #[TestWith(['trad-chinese', '負十二', '零', '一百零一', '六千零一'])]
+    #[TestWith(['trad-chinese-formal', '負壹拾貳', '零', '壹佰零壹', '陸仟零壹'])]
+    public function testEastAsianBookmarksUseLonghandNumbers(
+        string $style, string $negative, string $zero, string $hundreds, string $thousands,
+    ): void {
+        $html = '<style>h2{bookmark-label:counter(n,'.$style.')}</style>';
+        foreach ([-12, 0, 101, 6001] as $number) {
+            $html .= '<h2 style="counter-set:n '.$number.'">Orders</h2>';
+        }
+        self::assertSame([$negative, $zero, $hundreds, $thousands], self::labels($html));
+    }
+
+    public function testChineseLabelsCollapseInternalZeros(): void
+    {
+        $html = '<style>h1{bookmark-label:counter(n,cjk-ideographic)}</style>';
+        foreach ([10, 19, 20, 110, 1000, 1001, 1010, 1111] as $number) {
+            $html .= '<h1 style="counter-set:n '.$number.'">Part</h1>';
+        }
+        self::assertSame(['十', '十九', '二十', '一百一十', '一千', '一千零一', '一千零一十', '一千一百一十一'],
+            self::labels($html));
+    }
+
+    public function testLonghandNumbersRespectRangeAndFallback(): void
+    {
+        $html = '<style>h2{bookmark-label:counter(n,japanese)}</style>';
+        foreach ([-10000, -9999, 9999, 10000] as $number) {
+            $html .= '<h2 style="counter-set:n '.$number.'">Orders</h2>';
+        }
+        self::assertSame(['-10000', 'マイナス九千九百九十九', '九千九百九十九', '一〇〇〇〇'], self::labels($html));
+        $override = '<style>@counter-style cjk-decimal {system:cyclic;symbols:X}</style>';
+        self::assertSame(['X', 'マイナス九千九百九十九', '九千九百九十九', 'X'], self::labels($override.$html));
+    }
+
+    public function testCustomStylesCanReplaceLegacyAliases(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @counter-style CJK-Ideographic {system:extends upper-roman}
+              h2 {bookmark-label:counter(page,trad-chinese) "/" counter(page,trad-chinese-informal)}
+            </style>
+            <h2>Orders</h2>
+            HTML;
+        self::assertSame(['I/I'], self::labels($html));
+    }
+
+    public function testExtendedStylesApplySignsAndPaddingOnce(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @counter-style Code {system:extends japanese-informal;negative:"(" ")"}
+              @counter-style Part {system:extends Code;pad:5 "0";range:-20 20;fallback:ethiopic-numeric}
+              h1 {bookmark-label:counter(n,Part)}
+            </style>
+            <h1 style="counter-set:n -12">Orders</h1>
+            <h1 style="counter-set:n 21">Fees</h1>
+            HTML;
+        self::assertSame(['(0十二)', '፳፩'], self::labels($html));
+    }
+
+    public function testEthiopicGroupsKeepTheirSeparators(): void
+    {
+        $html = '<style>h1{bookmark-label:counter(n,ethiopic-numeric)}</style>';
+        foreach ([-1, 0, 1, 10, 99, 100, 101, 10000, 10100, 78010092, 100000000] as $number) {
+            $html .= '<h1 style="counter-set:n '.$number.'">Part</h1>';
+        }
+        self::assertSame(['-1', '0', '፩', '፲', '፺፱', '፻', '፻፩', '፼', '፼፻', '፸፰፻፩፼፺፪', '፼፼'], self::labels($html));
+    }
+
+    public function testNkoOrdinalsMarkTheLastDigit(): void
+    {
+        $html = '<style>h1{bookmark-label:counter(n,nko-ordinal)}</style>';
+        foreach ([-21, 0, 1, 11, 12, 1234567890] as $number) {
+            $html .= '<h1 style="counter-set:n '.$number.'">Part</h1>';
+        }
+        self::assertSame(["-߂߁\u{0307}", "߀\u{0323}", "߁\u{0307}", "߁߁\u{0307}", "߁߂\u{0323}", "߁߂߃߄߅߆߇߈߉߀\u{0323}"],
+            self::labels($html));
+    }
+
+    public function testComplexBookmarkStylesWorkInCrossReferences(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              body {counter-reset:n 12}
+              h1 {bookmark-label:target-counters("#fees",n,"/",japanese) " " target-counter("#fees",page,korean-hangul)}
+              h2 {counter-reset:n 101;break-before:page;bookmark-label:counters(n,".",simp-chinese)}
+            </style>
+            <h1>Index</h1><h2 id="fees">Fees</h2>
+            HTML;
+        self::assertSame(['十二/百一 이', '十二.一百零一'], self::labels($html));
+    }
+
+    public function testComplexStylesLeavePrintedNumbersUnchanged(): void
+    {
+        $body = '<h1>Orders</h1><h2>Fees</h2>';
+        $css = '<style>@counter-style Code {system:extends japanese} h2{break-before:page}'
+            .'@page{@top-left{content:counter(page,Code)}}</style>';
+        $actual = $css.'<style>h2{bookmark-label:counter(page,Code)}</style>';
+        $literal = str_replace('extends japanese', 'extends decimal', $css).'<style>h2{bookmark-label:"二"}</style>';
+        self::assertSame(Pdf::html($literal.$body)->output(), Pdf::html($actual.$body)->output());
+    }
+
+    public function testNkoPaddingCountsTheMarkedDigitOnce(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @counter-style Part {system:extends nko-ordinal;pad:3 "0"}
+              h1 {bookmark-label:counter(n,Part)}
+            </style>
+            <h1 style="counter-set:n 1">Orders</h1>
+            <h1 style="counter-set:n -2">Fees</h1>
+            HTML;
+        self::assertSame(["00߁\u{0307}", "-0߂\u{0323}"], self::labels($html));
+    }
+
+    #[TestWith(['auto'])]
+    #[TestWith(['-20000 20000'])]
+    public function testComplexStylesKeepTheDefaultRangeWhenExtended(string $range): void
+    {
+        $html = '<style>@counter-style Part {system:extends trad-chinese;range:'.$range.';fallback:circle}'
+            .'h1 {bookmark-label:counter(n,Part)}</style>';
+        foreach ([-10000, -10, 10000] as $value) {
+            $html .= '<h1 style="counter-set:n '.$value.'">Part</h1>';
+        }
+        self::assertSame(['◦', '負十', '◦'], self::labels($html));
+    }
+
     public function testNestedCountersUseBookmarkDigits(): void
     {
         $html = <<<'HTML'

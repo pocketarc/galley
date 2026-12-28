@@ -12,7 +12,7 @@ final readonly class CounterSymbols
     private const int LIMIT = 60;
 
     private function __construct(
-        private string $system,
+        private string|ComplexCounterStyle $system,
         private array $symbols,
         private int $first = 1,
         private array $pad = [0, ''],
@@ -33,6 +33,11 @@ final readonly class CounterSymbols
             CounterStyle::LeadingZero => new self('numeric', str_split('0123456789'), pad: [2, '0']),
             default => new self('numeric', str_split('0123456789')),
         };
+    }
+
+    public static function complex(ComplexCounterStyle $style): self
+    {
+        return new self($style, [], negative: [$style->negative(), ''], fallback: $style->fallback());
     }
 
     public function extend(CounterExtension $rule): self
@@ -185,6 +190,9 @@ final readonly class CounterSymbols
 
     private function initial(int $number): ?string
     {
+        if ($this->system instanceof ComplexCounterStyle) {
+            return $this->system->initial($number);
+        }
         if ($this->system === 'additive') {
             return $this->additive($number);
         }
