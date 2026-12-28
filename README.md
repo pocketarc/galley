@@ -493,6 +493,19 @@ section > p {
 
 In `@page`, `box-sizing: inherit` takes its value from the root `html` element. In a margin box, it takes its value from the selected page.
 
+Use this reset to include padding and borders in the specified `width` of each block and its `::before` and `::after` boxes.
+
+```css
+html { box-sizing: border-box }
+*, *::before, *::after { box-sizing: inherit }
+```
+
+The width of inline text stays the same.
+
+For an open `<details>` element, add `details::details-content { box-sizing: inherit }`. The `::details-content` pseudo-element and its descendants then use the same `box-sizing` value as `<details>`.
+
+To exclude padding and borders from the specified `width` of every `<section>` and its descendants, add `section { box-sizing: content-box }`.
+
 `padding-inline: calc(10% + 4px)` resolves to 16 pixels per side in a 120-pixel column and 24 pixels per side in a 200-pixel column on the next sheet.
 
 When you use `padding-inline: clamp(8px, 5%, 10px)`, each side is 8 pixels in a 120-pixel column and 10 pixels in a 240-pixel column. You can use `min()` and `max()` for `margin` and `padding`.

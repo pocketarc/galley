@@ -2227,6 +2227,7 @@ final class Stylesheet
             $bookmarks = $media === MediaMatch::None ? $allBookmarks : $this->bookmarkStyles;
             if (is_string($blocks)) {
                 $declarations = $generated = $contentRules = null;
+                $sizingOnly = false;
                 $deferred = [];
                 foreach (Selector::listFromTokens($list, $strings) as $selector) {
                     $side = $selector->pseudoElement;
@@ -2253,6 +2254,8 @@ final class Stylesheet
                         $generated = Declarations::parse($blocks, strings: $strings, styles: $styles,
                             pseudo: true, bookmarks: $bookmarks);
                         $deferred = $this->validate($generated, null, $media !== MediaMatch::None);
+                        $sizingOnly = array_all($generated, static fn (array $entry) =>
+                            $entry[0] === 'box-sizing' || str_starts_with($entry[0], '--'));
                     }
                     foreach ($generated as [, $value]) {
                         if ($value instanceof GeneratedText && $value->leader !== null) {
@@ -2271,7 +2274,7 @@ final class Stylesheet
                     foreach ($selector->elements($this->document) as $element) {
                         $tag = $element->localName;
                         if ($tag !== 'body' && !Markup::isContentBlock($tag) && !Markup::isInlineText($tag)) {
-                            if ($marker) {
+                            if ($marker || $sizingOnly) {
                                 continue;
                             }
                             throw new InvalidArgumentException("Galley cannot generate text on <{$tag}>.");
@@ -2402,7 +2405,7 @@ final class Stylesheet
 
     public static function rootBoxProperty(string $property): bool
     {
-        return in_array($property, ['box-sizing', 'width', 'min-width', 'max-width', 'height', 'min-height', 'max-height'], true)
+        return in_array($property, ['width', 'min-width', 'max-width', 'height', 'min-height', 'max-height'], true)
             || str_starts_with($property, 'margin-') || str_starts_with($property, 'padding-')
             || str_starts_with($property, 'border-') || $property === 'outline' || str_starts_with($property, 'outline-');
     }
@@ -2432,7 +2435,7 @@ final class Stylesheet
                     || $value === 'none' || $value === $display
                     || (($content || $tag === 'html') && in_array($value, self::BLOCK_DISPLAYS, true))
                     || ($content && in_array($value, self::LIST_DISPLAYS, true))),
-                'color-scheme', 'print-color-adjust', 'forced-color-adjust',
+                'box-sizing', 'color-scheme', 'print-color-adjust', 'forced-color-adjust',
                 'writing-mode', 'direction', 'white-space-collapse', 'text-wrap-mode', 'text-wrap-style', 'widows', 'orphans',
                 'overflow-wrap', 'word-break', 'hyphens', 'hyphenate-character', 'text-transform', 'tab-size', 'color' => $display !== null,
                 'text-decoration-line', 'text-decoration-color', 'text-decoration-style',

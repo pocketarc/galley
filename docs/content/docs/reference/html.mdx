@@ -155,6 +155,7 @@ sources:
   - tests/BorderStyleTest.php
   - tests/BorderWidthTest.php
   - tests/BoxSizingTest.php
+  - tests/UniversalBoxSizingTest.php
   - tests/CharacterWidthTest.php
   - tests/ColorTest.php
   - tests/ContrastColorTest.php
@@ -2067,7 +2068,7 @@ The [feature query](#feature-queries) `@supports selector(a:hover)` succeeds bec
 
 ### Generated text
 
-Use [`::before` and `::after`](https://www.w3.org/TR/css-pseudo-4/#generated-content) to print text at the start or end of `body`, a [content block](#content-blocks) or an [inline text element](#inline-fonts). Galley also accepts `:before` and `:after`. Place the pseudo-element outside any function. Only [`::marker`](#list-markers) can follow it. A bare `::before` or `::after` matches `html`, which cannot take generated text. The same restriction applies to metadata, `br` and `wbr`.
+Use [`::before` and `::after`](https://www.w3.org/TR/css-pseudo-4/#generated-content) to print text at the start or end of `body`, a [content block](#content-blocks) or an [inline text element](#inline-fonts). Galley also accepts `:before` and `:after`. Place the pseudo-element outside any function. Only [`::marker`](#list-markers) can follow it. A bare `::before` or `::after` matches `html`. Galley rejects `content` on either side of `html`, metadata, `br` and `wbr`. A [box sizing reset](#box-sizing) can match those elements because `box-sizing` alone generates no text.
 
 ```html
 <style>
@@ -2728,7 +2729,7 @@ The universal selector `*` matches any element. In `.order > * > p`, the paragra
 
 A standalone `*` matches every element, including the `<head>` that the HTML parser adds when you omit it. For example, `* { color: navy }` sets the color on every element. With `* { display: none }` the sheet has no body content. To hide only the direct child elements of `body` and keep its own text, use `body > * { display: none }`.
 
-Galley checks each declaration on every matching element. For properties that only some children support, name the types you want to style. For example, `body > p, body > div { width: 120px }` works even when `body` also contains a `span`. The broader rule `body > * { width: 120px }` fails on that `span`.
+Galley checks each declaration on every matching element. All supported elements accept [`box-sizing`](#box-sizing). For properties that only some children support, name the types you want to style. For example, `body > p, body > div { width: 120px }` works even when `body` also contains a `span`. The broader rule `body > * { width: 120px }` fails on that `span`.
 
 ### Sibling positions
 
@@ -3288,7 +3289,7 @@ p { -\2d ink: green; color: var(\2d -ink) }
 
 The first paragraph prints in white on navy. The second prints in black on lime. Both have a navy left border because the root resolves `var(--accent)` in `--rule` before the paragraphs inherit it.
 
-Use `var()` in [`font`](#font-shorthand), `color`, `background`, `border`, `outline`, `text-decoration` and their supported longhands and side shorthands. On blocks, it also works in `box-sizing`, `width`, `height`, their minimum and maximum sizes, `margin`, `padding` and their [logical equivalents](#logical-sizes-margins-and-padding). The usual [cascade](#css-rules) selects each longhand separately. For example, `border: var(--rule)` followed by `border-left-color: white` keeps the width and style on the left and changes only its color.
+Use `var()` in `box-sizing`, [`font`](#font-shorthand), `color`, `background`, `border`, `outline`, `text-decoration` and their supported longhands and side shorthands. On blocks, it also works in `width`, `height`, their minimum and maximum sizes, `margin`, `padding` and their [logical equivalents](#logical-sizes-margins-and-padding). The usual [cascade](#css-rules) selects each longhand separately. For example, `border: var(--rule)` followed by `border-left-color: white` keeps the width and style on the left and changes only its color.
 
 Use `var()` in [`quotes`](#inline-quotations) to select the marks at each nesting level.
 
@@ -5002,7 +5003,7 @@ Use these properties on `body` and [content blocks](/reference/html/#content-blo
 
 | Property | Values | Effect |
 | --- | --- | --- |
-| `box-sizing` | `content-box` (default) or `border-box` | Determines what the specified dimensions and their limits include. |
+| [`box-sizing`](#box-sizing) | `content-box` (default), `border-box` or `inherit` | Determines what the specified dimensions and their limits include. |
 | `width` | `auto` (default), a length, a percentage or a calculation | Sets the width before limits apply. With `auto`, the content takes the width left after margins, borders and padding. |
 | `min-width` | `auto` (default), a length, a percentage or a calculation | Sets a lower limit. `auto` removes the explicit minimum. |
 | `max-width` | `none` (default), a length, a percentage or a calculation | Sets an upper limit. `none` removes the maximum. |
@@ -5296,6 +5297,15 @@ Each block defaults to `content-box`, even inside a parent with `box-sizing: bor
 | --- | --- | --- |
 | `content-box` | Content only | Content only |
 | `border-box` | Content, left and right padding, and side borders | Content, top and bottom padding, and top and bottom borders |
+
+The following reset gives blocks and their `::before` and `::after` boxes the `border-box` sizing model. Inline elements pass the value to children that specify `inherit`. The width of inline text stays the same. Setting only `box-sizing` on `html` leaves margins at page breaks unchanged.
+
+```css
+html { box-sizing: border-box }
+*, *::before, *::after { box-sizing: inherit }
+```
+
+With this reset, `section { box-sizing: content-box }` switches each section and its descendants back to `content-box`. The [disclosure content](#disclosure-content) inside `details` has a separate box. Add `details::details-content { box-sizing: inherit }` to pass the sizing model from `details` through that box to its children.
 
 For example, this paragraph fills a 120-pixel parent. Each side takes 10 pixels of padding and a 2-pixel border, leaving 96 pixels for text. Setting `box-sizing: border-box` on the `div` and `box-sizing: inherit` on the paragraph gives the same result. With `content-box`, the same paragraph would need 144 pixels and Galley would reject it.
 
