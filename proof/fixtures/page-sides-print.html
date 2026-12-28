@@ -1,0 +1,10 @@
+<!doctype html>
+<link rel="match" href="page-sides-ref.html">
+<style>
+  @page { size: 180px 100px; margin: 20px 10px; @bottom-center { content: counter(page) "/" counter(pages) } }
+  @page :left { background: #def; size: 160px 100px }
+  @page Chapter:right { margin-left: 20px }
+  section { page: Chapter; break-before: recto }
+  p { break-before: verso }
+</style>
+<nav>A</nav><section>B</section><p>C</p>

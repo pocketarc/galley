@@ -19,6 +19,7 @@ sources:
   - tests/BorderWidthTest.php
   - tests/CssTest.php
   - tests/NamedPageTest.php
+  - tests/PageSideBreakTest.php
   - tests/PageBreakAliasTest.php
   - tests/TextLayoutTest.php
   - tests/VerticalPaddingTest.php
@@ -58,6 +59,25 @@ If your template generates several orders, put the rule in a single `<style>` el
 ```
 
 Check for four pages, one per block. The break after the last form does not add a fifth page.
+
+## Start the form on a right-hand page
+
+For double-sided printing, set `break-before: right` on the form. Put the page number at the outside edge of each sheet so you can check the result.
+
+```html
+<style>
+  @page { margin: 48px }
+  @page :left { @bottom-left { content: counter(page) } }
+  @page :right { @bottom-right { content: counter(page) } }
+  .returns { break-before: right }
+</style>
+<p>Order 1042</p>
+<section class="returns">Returns</section>
+```
+
+The order prints on page 1. Page 2 has just the number at the bottom left. The form starts on page 3, with its number at the bottom right. If the order fills two pages, the form still starts on page 3.
+
+To put the form on the left instead, change `right` to `left` in the `.returns` rule. With a one-page order, the form now starts on page 2.
 
 ## Keep the heading with the first field
 

@@ -143,7 +143,7 @@ final class NamedPageCssTest extends TestCase
         self::assertSame($general, $styles->paperFor('Report', 2));
     }
 
-    public function testContradictorySidesAndFirstLeftNeverAffectThePaper(): void
+    public function testTheDefaultFirstPageIgnoresLeftPageRules(): void
     {
         $styles = $this->styles('@page :left:right { height: 20px }'
             .'@page :first:left { margin: 12px } @page Report:left:first { size: 100px }');

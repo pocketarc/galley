@@ -1135,7 +1135,7 @@ final class Declarations
 
         $name = self::physicalDimension($name);
         if (str_starts_with($name, 'page-break-')) {
-            if (!in_array($value, ['auto', 'avoid', 'always', 'initial', 'unset'], true)) {
+            if (!in_array($value, ['auto', 'avoid', 'always', 'left', 'right', 'initial', 'unset'], true)) {
                 return [];
             }
             $name = substr($name, 5);
@@ -1145,10 +1145,12 @@ final class Declarations
                 'initial', 'unset' => PageBreak::Auto,
                 'always', 'all' => PageBreak::Forced,
                 'avoid-page' => PageBreak::Avoid,
+                'recto' => PageBreak::Right,
+                'verso' => PageBreak::Left,
                 default => PageBreak::tryFrom($value),
             };
 
-            return $break === null || ($name === 'break-inside' && $break === PageBreak::Forced)
+            return $break === null || ($name === 'break-inside' && $break->forcesPage())
                 ? [] : [$name => $break];
         }
         if ($name === 'bookmark-level') {

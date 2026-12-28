@@ -613,6 +613,8 @@ Set `:root { --sheet: Notes; --keep: avoid }` and `@page Notes { size: letter la
 
 Use `break-before: page` to start a section on a new page. If your template already uses `page-break-before: always`, you can keep it. Galley treats both declarations as the same property and value in the CSS cascade. You can also use `page-break-after` and `page-break-inside`.
 
+Use `section + section { break-before: right }` to start each new section on a right-hand page. If the previous section ends on the right, Galley inserts a blank left-hand page. The blank page counts toward the page total and can show a page number. Use `left` to start on the left. In Galley, `recto` means `right` and `verso` means `left`.
+
 Use `break-before: p\61 ge` to start a new page. In `@page :\66 irst`, the escape supplies the `f` in `:first`. Keep the colon literal.
 
 To print an appendix in landscape, add `@page appendix { size: landscape }` and `.appendix { page: appendix }` to your stylesheet. Wrap the appendix in `<div class="appendix">`. Galley starts a new sheet when the page name changes. The first paragraph after the appendix uses the surrounding page style again. Page names are case-sensitive.
@@ -760,7 +762,7 @@ Use `:left` and `:right` to put page numbers at the outer edges of facing pages.
 }
 ```
 
-The first page is always on the right. Pages alternate between right and left even if you restart page numbering.
+The first page starts on the right by default. Put `break-before: left` on the first block to start on the left without adding a blank page. Pages alternate sides even if you restart page numbering.
 
 To leave extra space for binding, swap the left and right margins on facing pages. This example sets the inside margin to 72 pixels and the outside margin to 36 pixels.
 
@@ -960,7 +962,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 620 visual comparisons include 357 test/reference pairs from the original Web Platform Tests (WPT).
+The 621 visual comparisons include 357 test/reference pairs from the original Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

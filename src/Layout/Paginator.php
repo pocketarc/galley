@@ -24,6 +24,7 @@ final class Paginator
         ?Closure $resume,
         ?int $coverProgress,
         ?SectionPlan $sections,
+        bool $startsLeft,
     ): Generator {
         if ($coverProgress !== null && $sections?->hasCoverMinimum && ($failure = $sections->failure()) !== null) {
             throw self::sectionError($rows->current()->error ?? $failure);
@@ -34,14 +35,18 @@ final class Paginator
         $plan = null;
         $overLimit = false;
         while (($row = $rows->current()) !== null) {
-            if ($row === PageBreak::Forced) {
+            if ($row instanceof PageBreak) {
                 $page = self::validated($page);
                 if (($failure = $sections?->failureForEnd($side)) !== null) {
                     throw self::sectionError($failure);
                 }
                 yield $page;
                 $sections?->advance($side);
-                $side = 1 - $side;
+                if ($row->parity($startsLeft) === $side) {
+                    yield null;
+                } else {
+                    $side = 1 - $side;
+                }
                 $page = [];
                 $height = null;
                 $plan = null;

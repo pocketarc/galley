@@ -56,6 +56,7 @@ final class Stylesheet
     public readonly TextAlignment $rootAlignment;
     public private(set) bool $needsPageNumbers = false;
     public private(set) bool $needsViewportCheck = false;
+    public private(set) bool $startsLeft = false;
     private readonly ComputedFont $rootFont;
     private readonly TextTransform $rootTransform;
     private readonly LengthCalculation|string $rootUnderlineOffset;
@@ -466,7 +467,7 @@ final class Stylesheet
     public function needsSectionPlan(string $firstPageName = ''): bool
     {
         $sides = $this->hasPaperRule('left') || $this->hasPaperRule('right');
-        $cover = $this->hasPaperRule('first');
+        $cover = $this->hasPaperRule('first') || $this->hasPaperRule($this->startsLeft ? 'first:left' : 'first:right');
         if (!$sides && !$cover) {
             return false;
         }
@@ -477,8 +478,8 @@ final class Stylesheet
             $minimum = $minimum || isset($style['min-height']);
             $name = $style['page'][1] ?? '';
             $names[$name] = $name;
-            $forced = $forced || ($style['break-before'][1] ?? null) === PageBreak::Forced
-                || ($style['break-after'][1] ?? null) === PageBreak::Forced;
+            $forced = $forced || ($style['break-before'][1] ?? PageBreak::Auto)->forcesPage()
+                || ($style['break-after'][1] ?? PageBreak::Auto)->forcesPage();
         }
         if (!$forced && count($names) === 1) {
             return false;
@@ -530,9 +531,9 @@ final class Stylesheet
             || str_starts_with($property, 'margin-') || str_starts_with($property, 'padding-');
     }
 
-    private static function side(int $index): string
+    public function startOn(PageBreak $break): void
     {
-        return $index % 2 === 0 ? 'right' : 'left';
+        $this->startsLeft = $break === PageBreak::Left;
     }
 
     private function computePageVariables(array &$style): bool
@@ -569,8 +570,9 @@ final class Stylesheet
         if (!isset($this->pageRules[$name])) {
             $name = '';
         }
-        $side = self::side($index);
-        $position = $index === 0 ? 'first' : $side;
+        $left = $this->startsLeft ? 0 : 1;
+        $side = $index % 2 === $left ? 'left' : 'right';
+        $position = $index === 0 ? 'first:'.$side : $side;
         if (isset($this->pageStyles[$name][$position])) {
             return $this->pageStyles[$name][$position];
         }
@@ -581,6 +583,7 @@ final class Stylesheet
             $matches[] = $this->pageRules[$key][$side] ?? [];
             if ($index === 0) {
                 $matches[] = $this->pageRules[$key]['first'] ?? [];
+                $matches[] = $this->pageRules[$key][$position] ?? [];
             }
         }
 
@@ -617,7 +620,7 @@ final class Stylesheet
         if ($variablePaper) {
             return $this->pageStyles[$name][$position] = [$name, $position, $style, $font];
         }
-        $variant = $firstOnly ? 'first' : ($bySide ? $side : 'all');
+        $variant = $firstOnly ? $position : ($bySide ? $side : 'all');
         // The same size rule can yield different page dimensions depending on the page font and line height.
         if ($usesFont) {
             $variant .= ':'.$font->face->value.':'.$font->sizePx.':'.$font->lineHeightPx;
@@ -2019,11 +2022,12 @@ final class Stylesheet
                 continue;
             }
 
-            // Galley always starts on a right-hand page.
-            if ($left > 0 && ($first > 0 || $right > 0)) {
+            if ($left > 0 && $right > 0) {
                 continue;
             }
             $kind = match (true) {
+                $first > 0 && $left > 0 => 'first:left',
+                $first > 0 && $right > 0 => 'first:right',
                 $first > 0 => 'first',
                 $left > 0 => 'left',
                 $right > 0 => 'right',
@@ -2079,7 +2083,7 @@ final class Stylesheet
                     || ($tag === 'title' && $element->parentElement?->localName === 'head')
                     || ($tag === 'meta' && $element->matches('head meta'))),
                 'font-family', 'font-weight', 'font-style', 'font-size', 'line-height' => $display === 'block' || $inline,
-                'page', 'text-align-all', 'text-align-last', 'text-justify', 'text-indent',
+                'page', 'break-before', 'break-after', 'text-align-all', 'text-align-last', 'text-justify', 'text-indent',
                 'letter-spacing', 'word-spacing', 'line-break' => $block,
                 default => $tag === 'html' ? self::rootBoxProperty($property) : $block,
             };

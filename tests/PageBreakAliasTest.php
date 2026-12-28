@@ -87,11 +87,15 @@ final class PageBreakAliasTest extends PaginationTestCase
 
     public static function invalidBreaks(): iterable
     {
-        foreach (['page', 'all', 'avoid-page', 'left', 'right', 'column'] as $value) {
+        foreach (['page', 'all', 'avoid-page', 'recto', 'verso', 'column'] as $value) {
             yield ['page-break-before: '.$value];
             yield ['page-break-after: '.$value];
         }
         foreach (['page', 'always', 'all', 'avoid-page'] as $value) {
+            yield ['page-break-inside: '.$value];
+        }
+        foreach (['left', 'right', 'recto', 'verso'] as $value) {
+            yield ['break-inside: '.$value];
             yield ['page-break-inside: '.$value];
         }
         yield ['break-inside: always'];

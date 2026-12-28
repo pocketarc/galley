@@ -381,7 +381,7 @@ final class MarginBoxCssTest extends TestCase
 
     public function testMutuallyExclusivePseudoClassesNeverMatch(): void
     {
-        $styles = $this->styles('@page :left:right, :first:left, Report:left:first, :right:left:right, auto:right {'
+        $styles = $this->styles('@page :left:right, :first:left:right, Report:left:first:right, :right:left:right, auto:right {'
             .'counter-set: page 7; @top-left { content: "Hidden" } }');
 
         self::assertFalse($styles->needsPageNumbers);
