@@ -1042,7 +1042,7 @@ Facing pages can have different printable heights. For example, increasing the t
 
 Galley can rewrap text when the printable width changes at an automatic page break after the second sheet. Any line must be able to start a new sheet.
 
-- Use one continuous flow without forced or named page breaks.
+- Keep the text in one continuous flow. You can use the same page name throughout. To choose the starting side, set `break-before: left` or `break-before: right` on the first block. Galley uses the section planner for any later forced break or change of page name.
 - Set `widows` and `orphans` to 1. Omit break avoidance.
 - Use automatic block heights with no minimum height.
 - Omit padding and borders at the top and bottom of each block. Vertical margins can collapse between blocks. Use `margin-break: keep` to keep a top margin at an automatic page break.

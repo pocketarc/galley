@@ -306,7 +306,10 @@ final class PageCapacityTest extends TestCase
 
     #[TestWith([''])]
     #[TestWith(['@page :first { width:10px }'])]
-    public function testLookaheadStaysBoundedWhenWidthChangesAfterTheSecondSheet(string $rules): void
+    #[TestWith(['body {page:N}'])]
+    #[TestWith(['body {break-before:left}'])]
+    #[TestWith(['body {page:N;break-before:right}'])]
+    public function testLookaheadIsBoundedWithAPageNameOrStartingSideOnTheFirstSheet(string $rules): void
     {
         $pages = TextLayout::pages($this->measuredFlow('@page :right { width:20px }'.$rules));
         self::assertSame(['A', 'B'], array_column($pages->current(), 'text'));
