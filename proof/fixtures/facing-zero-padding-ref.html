@@ -1,0 +1,19 @@
+<!doctype html>
+<style>
+  html { font: 20px/24px Courier }
+  @page { size: 180px 96px; margin: 0 }
+  section { padding: 24px 0 0 24px; width: 96px }
+  section + section { break-before: page }
+  .narrow { padding-top: 36px }
+  .wide { padding-top: 30px; width: 120px }
+  div { background: yellow; height: 18px }
+  p { background: lime }
+</style>
+<section>A<br>B</section>
+<section>C</section>
+<section class="narrow"><p>Atlas</p></section>
+<section class="wide">
+  <div></div>
+  <p>Bays</p>
+</section>
+<section class="narrow"><p>Cedar</p></section>

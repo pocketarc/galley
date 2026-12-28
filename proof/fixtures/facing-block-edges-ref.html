@@ -1,0 +1,28 @@
+<!doctype html>
+<style>
+  html { font: 20px/24px Courier }
+  @page { size: 180px 116px; margin: 0 }
+  section { padding: 24px 0 0 24px; width: 96px }
+  section + section { break-before: page }
+  .wide { width: 120px }
+  header { height: 4px; background: navy }
+  footer { height: 5px; background: green }
+  p { background: yellow }
+  .first { padding-top: 12px }
+  .last { padding-bottom: 15px }
+</style>
+<section>
+  <header></header>
+  <p class="first">ABCDEFGH<br>IJKLMNOP</p>
+</section>
+<section class="wide">
+  <p>QRSTUVWXYZ<br>abcdefghij</p>
+</section>
+<section>
+  <p>klmnopqr<br>stuvwxyz</p>
+</section>
+<section class="wide">
+  <p class="last">1234</p>
+  <footer></footer>
+  Z
+</section>
