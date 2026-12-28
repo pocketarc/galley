@@ -516,6 +516,8 @@ sources:
   - proof/fixtures/percentage-block-padding-ref.html
   - proof/fixtures/ellipsis-print.html
   - proof/fixtures/ellipsis-ref.html
+  - proof/fixtures/overflow-string-print.html
+  - proof/fixtures/overflow-string-ref.html
   - proof/fixtures/clipped-labels-print.html
   - proof/fixtures/clipped-labels-ref.html
   - proof/fixtures/scroll-containers-print.html
@@ -1516,6 +1518,7 @@ sources:
   - src/Layout/InlineText.php
   - src/Layout/Leader.php
   - src/Layout/Ellipsis.php
+  - src/Css/OverflowMarker.php
   - src/Layout/LineBreaker.php
   - src/Layout/LineMetrics.php
   - src/Layout/MarginDimension.php
@@ -1635,6 +1638,7 @@ sources:
   - tests/LinearSrgbTest.php
   - tests/InkClippingTest.php
   - tests/TextOverflowTest.php
+  - tests/OverflowStringTest.php
   - tests/ClippedTextTest.php
   - tests/ScrollContainerTest.php
   - tests/OverflowClipMarginTest.php
@@ -2234,6 +2238,14 @@ The third section sets `--axes: clip` and `--cut: calc(-.5em)`. With a 16-pixel 
 In `ellipsis-print.html`, the six-character column holds five letters and an [ellipsis](/reference/html/#text-overflow) in 20-pixel Courier. The reference uses a literal `…`. The short line below the first label catches a PDF text rendering mode that stays invisible after the hidden suffix.
 
 The second paragraph raises its maroon letters and halves their font size. Ten of them now fit before the ellipsis. The mark still sits on the paragraph’s baseline in 20-pixel navy type. The last paragraph puts a yellow highlight on the letters and an underline on the block. The underline continues under the ellipsis and the yellow stops after the fifth letter.
+
+## How a quoted marker changes the cut
+
+The first three lines in `overflow-string-print.html` adapt the [WPT ellipsis example](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-overflow/text-overflow-ellipsis-001.html) to Courier and a literal `"X"` marker. A four-character column prints `ppp`, `pppp` and `pppX`. The exact fit catches a renderer that reserves room for the marker before checking whether the line overflows.
+
+The next column ends halfway through the fourth character. An empty marker hides that character completely. The following line still reads `OK`. The last two labels check where highlighting ends and how much room to reserve for a marker with its own spaces. The reference spells out the visible text.
+
+The PHP tests also exercise the [five valid](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-overflow/parsing/text-overflow-valid.html) and [three invalid](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-overflow/parsing/text-overflow-invalid.html) WPT values directly and through `var()`.
 
 ## Why the short label moves to the right
 
@@ -3465,7 +3477,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 626 comparisons. In 357 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 46 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 627 comparisons. In 357 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 46 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

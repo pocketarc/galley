@@ -1324,7 +1324,7 @@ final class TextLayout
                 $offset = $next;
                 $available = ($width - $indent) * 1000 - $advance;
                 $free = $available / 1000 - $lineWidth;
-                $ellipsis = $free < 0 && $parent?->constraint->ellipsize && $styles !== null
+                $ellipsis = $free < 0 && $parent !== null && $styles !== null
                     ? $breaker->ellipsis($line, $source, $styles[7], $tabs, $available, $parent) : null;
                 $gaps = [];
                 $leaderShift = $leaderBytes = 0;

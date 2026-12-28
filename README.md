@@ -461,6 +461,8 @@ For a label that may be too wide, use `<p style="width: 6ch; font-size: 20px; wh
 
 Add `text-overflow: ellipsis` to that paragraph to render `BOX-1…`. The ellipsis marks the cut after the visible prefix and uses the paragraph's font and color. Line breaks and the text stored in the PDF remain unchanged. Use `text-overflow: clip` to restore the default.
 
+To print `BOX-..` in the same space, set `text-overflow` to `".."`. Use `""` to hide a partial character at the end without adding a marker. The first character remains in place even when the edge cuts through it.
+
 Use `overflow: clip; overflow-clip-margin: content-box 3px` to let ink extend 3 pixels beyond the content edge. The default edge is `padding-box`. You can also use `border-box`. A negative length moves the edge inward, as described in the [CSS Overflow editor's draft](https://drafts.csswg.org/css-overflow-3/#overflow-clip-margin). A child cannot paint past an ancestor's clip.
 
 Set `--axes: clip visible` and `--cut: -0.5em` on a parent. For a block with `overflow: var(--axes); overflow-clip-margin: var(--cut)`, 8 pixels are clipped from the left and right edges when the block's font size is 16 pixels. `em` clip margins use the font size of the block that applies them. Vertical overflow remains visible.
@@ -986,7 +988,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of the 626 visual comparisons, 357 are test/reference pairs from the original Web Platform Tests (WPT).
+Of the 627 visual comparisons, 357 are test/reference pairs from the original Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

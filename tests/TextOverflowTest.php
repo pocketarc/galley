@@ -143,7 +143,7 @@ final class TextOverflowTest extends PaginationTestCase
     }
 
     #[TestWith(['p{text-overflow:clip ellipsis}'])]
-    #[TestWith(['p{text-overflow:"..."}'])]
+    #[TestWith(['p{text-overflow:"..." clip}'])]
     #[TestWith(['@media screen{p{text-overflow:fade}}'])]
     #[TestWith(['span{text-overflow:ellipsis}'])]
     #[TestWith(['body{text-overflow:ellipsis}'])]

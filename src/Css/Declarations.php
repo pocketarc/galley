@@ -165,6 +165,13 @@ final class Declarations
                 $properties = [$name => self::counters($value, $name, $page, $strings)];
             } elseif (!$page && ($name === 'list-style' || str_starts_with($name, 'list-style-'))) {
                 $properties = ListStyle::parse($name, $value, $strings, $styles);
+            } elseif (!$page && $name === 'text-overflow') {
+                $overflow = match ($value) {
+                    'clip', 'initial', 'unset' => 'clip',
+                    'inherit' => 'inherit',
+                    default => OverflowMarker::parse($value, $strings),
+                };
+                $properties = $overflow === null ? [] : [$name => $overflow];
             } elseif (!$page && $name === 'hyphenate-character') {
                 $properties = self::hyphenateCharacter($value, $strings);
             } elseif (!$page && $name === 'quotes') {
@@ -1180,14 +1187,6 @@ final class Declarations
                 default => [],
             };
         }
-        if ($name === 'text-overflow') {
-            return match ($value) {
-                'clip', 'initial', 'unset' => [$name => 'clip'],
-                'ellipsis', 'inherit' => [$name => $value],
-                default => [],
-            };
-        }
-
         if ($name === 'overflow-clip-margin') {
             if ($value === 'initial' || $value === 'unset') {
                 return [$name => ['padding-box', null]];

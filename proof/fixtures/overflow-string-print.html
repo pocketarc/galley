@@ -1,0 +1,14 @@
+<!doctype html>
+<link rel="match" href="overflow-string-ref.html">
+<style>
+  @page { size: 200px 220px; margin: 12px }
+  p { font-size: 20px; width: 4ch; overflow: hidden; white-space: nowrap; text-overflow: "X" }
+  .empty { width: 42px; text-overflow: "" }
+  .dots { width: 6ch; text-overflow: ".."; text-decoration: underline }
+  .spaced { width: 66px; word-spacing: 2px; letter-spacing: 1px; text-overflow: "x y" }
+  span { font-size: 10px }
+</style>
+<p>ppp<br>pppp<br>ppppp</p>
+<p class="empty">ABCDEFG<br>OK</p>
+<p class="dots"><mark>BOX-123456</mark></p>
+<p class="spaced"><span>ABCDEFGHIJKLM</span></p>

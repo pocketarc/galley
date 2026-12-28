@@ -208,7 +208,15 @@ final readonly class LineBreaker
     public function ellipsis(
         string $line, ?string $source, array $boxes, array $tabs, int $available, BlockBox $block,
     ): ?Ellipsis {
-        $width = $this->base->sizePx * GlyphWidths::advance($this->base->face, Ellipsis::GLYPH);
+        $marker = $block->constraint->overflowMarker;
+        if ($marker === null) {
+            return null;
+        }
+        $trailing = $this->letterSpacingPx * 1000;
+        $width = $marker === '' ? 0 : -$trailing;
+        for ($i = 0; $i < strlen($marker); ++$i) {
+            $width += $this->advance($marker[$i], $this->base);
+        }
         $font = $this->base;
         $previous = null;
         $used = $offset = $prefix = $advance = 0;
@@ -223,17 +231,19 @@ final readonly class LineBreaker
             if (($source[$i + 1] ?? null) === TextRun::CONTINUATION) {
                 continue;
             }
-            $next = $used + $this->gapAdjustment($previous, $this->base);
+            // No gap follows the last visible letter when the string is empty.
+            $next = $marker === '' ? $used - $trailing : $used + $this->gapAdjustment($previous, $this->base);
             if ($next + $width > $available && $offset > 0) {
                 break;
             }
             $offset = $i + 1;
-            $prefix = $used - $this->letterSpacingPx * 1000;
+            $prefix = $used - $trailing;
             $advance = $next;
         }
 
         return $offset === 0 ? null
-            : new Ellipsis($offset, $prefix, $advance, $width, $this->base, $block->color, $block->decorations);
+            : new Ellipsis($marker, $offset, $prefix, $advance, $width, $this->base,
+                $this->wordSpacingPx, $this->letterSpacingPx, $block->color, $block->decorations);
     }
 
     public function suffixStarts(string $text, int $width, array $breaks = []): Generator
