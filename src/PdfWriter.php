@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley;
 
 use InvalidArgumentException;
+use OutOfBoundsException;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Css\ListSymbol;
 use PocketArc\Galley\Html\ElementStrings;
@@ -51,12 +52,13 @@ final class PdfWriter
         }
     }
 
-    public static function write(iterable $pages, Flow $flow, bool $compress = false): array
-    {
-        return (new self($compress))->document($pages, $flow);
+    public static function write(
+        iterable $pages, Flow $flow, bool $compress = false, ?InitialView $initialView = null,
+    ): array {
+        return (new self($compress))->document($pages, $flow, $initialView);
     }
 
-    private function document(iterable $pages, Flow $flow): array
+    private function document(iterable $pages, Flow $flow, ?InitialView $initialView): array
     {
         $font = $flow->font;
         $defaultLanguage = $flow->language ?? '';
@@ -313,12 +315,32 @@ final class PdfWriter
         $ranges = $labels->ranges();
         $labelEntry = $ranges === [] ? '' : ' /PageLabels '.self::indexTree($objects, $ranges, 'Nums');
         $outlineEntry = $bookmarks->write($objects);
-        $objects[1] = "<< /Type /Catalog /Pages 2 0 R{$lang}{$preferences}{$outlineEntry}{$labelEntry}{$names}"
+        $view = $initialView === null ? '' : self::initialView($initialView, $kids, $outlineEntry !== '');
+        $objects[1] = "<< /Type /Catalog /Pages 2 0 R{$lang}{$preferences}{$outlineEntry}{$labelEntry}{$names}{$view}"
             .' /MarkInfo << /Marked true >> /StructTreeRoot 4 0 R >>';
 
         unset($parts, $parentTree, $kids, $paragraphIds, $labels, $ranges, $bookmarks, $strings);
 
         return [$this->serialize($objects, $infoId), $papers];
+    }
+
+    private static function initialView(InitialView $view, array $pages, bool $hasBookmarks): string
+    {
+        $entries = '';
+        if ($view->page !== null) {
+            // Page labels can repeat, and blank sheets count toward physical page references.
+            $page = $pages[$view->page - 1]
+                ?? throw new OutOfBoundsException('The opening page must not exceed the number of sheets in the PDF.');
+            $entries .= " /OpenAction [{$page} /Fit]";
+        }
+        if ($view->panel !== null && ($view->panel !== NavigationPanel::Bookmarks || $hasBookmarks)) {
+            $entries .= ' /PageMode /'.$view->panel->value;
+        }
+        if ($view->layout !== null) {
+            $entries .= ' /PageLayout /'.$view->layout->name;
+        }
+
+        return $entries;
     }
 
     private function drawMarginBox(array $items, Paper $paper, array &$fontIds, array &$mapped): string
