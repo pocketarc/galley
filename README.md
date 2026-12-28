@@ -1040,7 +1040,16 @@ To leave extra space for binding, swap the left and right margins on facing page
 
 Facing pages can have different printable heights. For example, increasing the top margin on left-hand pages to make room for a taller header leaves less room for lines of text.
 
-The printable width can change at an automatic page break between the first and second sheets. To change it after the second sheet, force a page break or change the page name.
+Galley can rewrap text when the printable width changes at an automatic page break after the second sheet. Any line must be able to start a new sheet.
+
+- Use one continuous flow without forced or named page breaks.
+- Set `widows` and `orphans` to 1. Omit break avoidance.
+- Use automatic block heights with no minimum height.
+- Omit vertical padding, vertical margins and top and bottom borders.
+- Omit list markers and leaders.
+- Keep the line height uniform within each run, even when inline styles change. Line heights can differ between paragraphs.
+
+For other layouts, Galley uses the regular break planner. The printable width can change automatically between the first and second sheets. To change it after the second sheet, force a page break or change the page name.
 
 Use `counter(page, lower-roman)` for lowercase Roman numerals (i, ii, iii) or `counter(page, upper-alpha)` for uppercase letters (A, B, C).
 

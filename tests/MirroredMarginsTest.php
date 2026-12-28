@@ -315,13 +315,13 @@ final class MirroredMarginsTest extends TestCase
     }
 
     #[DataProvider('alternatingSizes')]
-    public function testAutomaticBreakAfterSecondSheetRejectsAChangeOfPrintableWidth(string $size): void
+    public function testGalleyWrapsTextAcrossAlternatingSheetWidthsAndHeights(string $size): void
     {
         $html = '<style>@page { margin:0; size:96px 40px } @page :right { size:'.$size.' }</style>';
         self::assertCount(2, Pdf::html($html.'A<br>B<br>C')->papers);
-        $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('automatic page break');
-        Pdf::html($html.'A<br>B<br>C<br>D<br>E');
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html.'A<br>B<br>C<br>D<br>E', new Paper())));
+        self::assertSame($size === '48px 40px' ? [['A', 'B'], ['C', 'D'], ['E']] : [['A'], ['B', 'C'], ['D'], ['E']],
+            array_map(static fn (array $page) => array_column($page, 'text'), $pages));
     }
 
     public static function alternatingSizes(): iterable

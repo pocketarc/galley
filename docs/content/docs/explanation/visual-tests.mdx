@@ -2455,7 +2455,7 @@ The second sheet holds 15 characters per line. The rest of the paragraph, `17 pa
 
 The next paragraph uses `20% hanging each-line`. Only `Ink` wraps. It moves right by 36 pixels, a fifth of the 180 pixels available on the second sheet. `Paid` follows a `<br>` and starts at the margin. The reference uses separate paragraphs, a page break and 36 pixels of left padding on `Order` and `Ink`.
 
-In `absolute-values-print.html`, the three columns are 100, 200 and 400 pixels wide. The expression inside `abs(10% - 20px)` gives −10, 0 and 20 pixels. Taking the absolute value puts the paragraphs 10, 0 and 20 pixels from the left margin. The reference sets those distances as fixed margins. Both files force a page break before each new width because automatic pagination can change the printable width only once, after the first sheet.
+In `absolute-values-print.html`, the three columns are 100, 200 and 400 pixels wide. The expression inside `abs(10% - 20px)` gives −10, 0 and 20 pixels. Taking the absolute value puts the paragraphs 10, 0 and 20 pixels from the left margin. The reference sets those distances as fixed margins. Both files force each paragraph onto its own sheet so the test compares indentation at three known widths, independently of where the text would wrap.
 
 In `length-signs-print.html`, `sign(1turn - 350deg)` and `sign(1s - 999ms)` both give 1. That sets the font size to 20 pixels and the line height to 30 pixels. A media query compares `1kHz` with `999Hz` and `1x` with `96dpi` to select navy text.
 
