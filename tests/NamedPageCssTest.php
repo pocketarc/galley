@@ -222,10 +222,21 @@ final class NamedPageCssTest extends TestCase
         yield ['@page :right { size: 20px; margin: 12px } @page :first { size: 200px 300px; margin: 0 }', 2];
     }
 
+    public function testGalleySelectsTheSheetBeforeResolvingPercentagesOnNamedPages(): void
+    {
+        $styles = $this->styles('@page { margin: .1%; padding: 10% }'
+            .'@page Report { size: 205px 105px } @page Report:first { size: 105px 205px }');
+
+        self::assertEquals(new Paper(105, 205, 0, paddingTopPx: 21, paddingRightPx: 11,
+            paddingBottomPx: 21, paddingLeftPx: 11), $styles->paperFor('Report', 0));
+        self::assertEquals(new Paper(205, 105, 0, paddingTopPx: 11, paddingRightPx: 21,
+            paddingBottomPx: 11, paddingLeftPx: 21), $styles->paperFor('Report', 1));
+    }
+
     public function testOnlyTheRequestedNameAndSheetResolveLengths(): void
     {
         $styles = $this->styles('@page { margin: 60% } @page Report { margin: 1em }'
-            .'@page Report:first { margin: 0.1% } @page Cover:first { margin: 0 }'
+            .'@page Report:first { margin: 50.1% } @page Cover:first { margin: 0 }'
             .'@page Unused { size: 1px } html { font-size: 12px }');
 
         self::assertEquals(new Paper(200, 300, 12), $styles->paperFor('Report', 1));

@@ -43,7 +43,7 @@ final readonly class ComputedFraction implements ComputedLength
     public function pixels(?int $basis, int $denominator = 1): int
     {
         // Parent expressions may keep fractional results until layout finishes, when whole-pixel values are required.
-        $value = $this->evaluate($basis, $denominator);
+        $value = $this->evaluate($basis === null ? null : new LengthScale($basis, $denominator));
         if ($value->denominator !== 1) {
             throw new InvalidArgumentException(Length::PIXEL_ERROR);
         }
@@ -51,15 +51,15 @@ final readonly class ComputedFraction implements ComputedLength
         return $value->sign * $value->numerator;
     }
 
-    public function evaluate(?int $basis, int $denominator): LengthScale
+    public function evaluate(?LengthScale $basis = null): LengthScale
     {
         $values = [];
         $sum = new LengthScale(0);
         foreach ($this->terms as [$sign, $term]) {
             $value = match (true) {
                 $term instanceof LengthScale => $term,
-                $term instanceof Length => $term->fractionOf($basis ?? 0, 100 * $denominator),
-                default => $term->evaluate($basis, $denominator),
+                $term instanceof Length => $term->percentageFraction($basis ?? new LengthScale(0)),
+                default => $term->evaluate($basis),
             };
             if ($this->operator === 'sum') {
                 $sum = $sum->plus($value, $sign) ?? throw new InvalidArgumentException(Length::PIXEL_ERROR);

@@ -329,12 +329,13 @@ final class FirstPageTest extends TestCase
         Pdf::html($style.$empty);
     }
 
-    public function testOnlyUsedSheetsNeedWholePixelMargins(): void
+    public function testGalleyRoundsPercentageMarginsSeparatelyForEachSheet(): void
     {
         $style = '<style>@page { margin: 10% } @page:first { size: 100px }</style>';
-        self::assertEquals([new Paper(100, 100, 10)], Pdf::html($style.'A')->papers);
-        $this->expectException(InvalidArgumentException::class);
-        Pdf::html($style.'A<p style="break-before:page">B</p>');
+        $first = new Paper(100, 100, 10);
+        self::assertEquals([$first], Pdf::html($style.'A')->papers);
+        self::assertEquals([$first, new Paper(816, 1056, 0, 106, 82, 106, 82)],
+            Pdf::html($style.'A<p style="break-before:page">B</p>')->papers);
     }
 
     public function testViewportUnitsStayRelativeToTheFirstSheetOnLaterPages(): void

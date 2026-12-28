@@ -243,13 +243,16 @@ final class NamedPaperSizeTest extends TestCase
         Pdf::html('<style>@page{margin:0;'.$rule.'}</style>X');
     }
 
-    #[TestWith(['@page{size:200px 100px;margin:.1%}'])]
-    #[TestWith(['@page{size:200px 100px;padding:.1%}'])]
+    #[TestWith(['@page{size:200px 100px;margin:0;max-width:50.1%}'])]
+    #[TestWith(['@page{size:200px 100px;margin:0;min-height:50.1%}'])]
+    #[TestWith(['@page{size:200px 100px;margin:0}p{padding:.1%}'])]
+    #[TestWith(['@page{size:200px 100px;margin:0}p{margin:.1%}'])]
+    #[TestWith(['@page{size:200px 100px;margin:10px;@top-left{content:"X";padding:.1%}}'])]
     #[TestWith(['p{margin:.1em}'])]
     #[TestWith(['p{padding:.1in}'])]
     #[TestWith(['p{width:100.5px}'])]
     #[TestWith(['@page{@top-left{content:"X";margin:.1em}}'])]
-    public function testFractionalPageLengthsDoNotRelaxBlockAndPercentageRules(string $css): void
+    public function testWholePixelsAreStillRequiredElsewhereWithFractionalPageSpacing(string $css): void
     {
         $this->expectException(InvalidArgumentException::class);
         Pdf::html('<style>'.$css.'</style><p>A</p>');
@@ -361,13 +364,65 @@ final class NamedPaperSizeTest extends TestCase
         Pdf::html('<style>@page{size:A4;margin:calc(-.01mm)}</style>X');
     }
 
-    #[TestWith(['padding:calc(1px + 0.1%)'])]
-    #[TestWith(['margin:calc(5% - 10mm)'])]
-    public function testPageSpacingWithPercentagesStillRequiresWholePixels(string $rule): void
+    public function testPercentageAndMetricPageSpacingMatchInBothA4Orientations(): void
+    {
+        $css = '@page{size:A4;margin:10%;padding:25%}@page:left{size:A4 landscape}';
+        $fixed = '@page{size:A4;margin:29.7mm 21mm;padding:74.25mm 52.5mm}'
+            .'@page:left{size:A4 landscape;margin:21mm 29.7mm;padding:52.5mm 74.25mm}';
+        $render = static fn (string $rules) => Pdf::html('<style>'.$rules.'p+p{break-before:page}</style><p>A</p><p>B</p>');
+        $pdf = $render($css);
+        self::assertSame([79, 112], array_column($pdf->papers, 'marginLeftPx'));
+        self::assertSame([112, 79], array_column($pdf->papers, 'marginBottomPx'));
+        self::assertSame([198, 281], array_column($pdf->papers, 'paddingRightPx'));
+        self::assertSame([281, 198], array_column($pdf->papers, 'paddingTopPx'));
+        self::assertSame($render($fixed)->output(), $pdf->output());
+    }
+
+    public function testGalleyRoundsPageSpacingAfterCombiningPercentagesAndViewportUnits(): void
+    {
+        $input = Pdf::html('<style>@page{size:199.75px 200.25px;margin:0}</style>X')->paper;
+        $css = '@page{size:landscape;margin:calc(10% + 10vw + .5px);padding:calc(10% - 10vw + .46px)}';
+        $paper = Pdf::html('<style>'.$css.'</style>X', $input)->paper;
+        self::assertSame([40, 41, 0, 1], [$paper->marginTopPx, $paper->marginLeftPx,
+            $paper->paddingBottomPx, $paper->paddingRightPx]);
+    }
+
+    #[TestWith(['41.99999999999999999px', '25%', 10])]
+    #[TestWith(['42px', '25%', 11])]
+    #[TestWith(['42.00000000000000001px', 'calc(25%)', 11])]
+    #[TestWith(['200px', '1e-18%', 0])]
+    #[TestWith(['200px', 'calc(1e-18% + .5px)', 1])]
+    public function testGalleyPreservesPrecisionNearHalfAPixelForPagePercentages(string $width, string $margin, int $expected): void
+    {
+        $css = '@page{size:'.$width.' 100px;margin:0;margin-left:'.$margin.'}';
+        self::assertSame($expected, Pdf::html('<style>'.$css.'</style>X')->paper->marginLeftPx);
+    }
+
+    public function testGalleyUsesStartingSheetDimensionsForInheritedPagePercentages(): void
+    {
+        $css = 'html{margin-left:10%;padding-top:10%}'
+            .'@page{size:205px 105px;margin:0;margin-left:inherit;padding-top:inherit;padding-right:4px}';
+        $paper = Pdf::html('<style>'.$css.'</style>X')->paper;
+        self::assertSame([21, 11, 180], [$paper->marginLeftPx, $paper->paddingTopPx, $paper->printableWidthPx]);
+    }
+
+    #[TestWith(['200px 100px', '.1%', '.1%', 0, 0])]
+    #[TestWith(['400px 201px', '10% 0', 'calc(1px + 0.1%)', 20, 1])]
+    #[TestWith(['200px 100px', 'calc(.25% + .25px)', 'calc(5% - 10mm)', 1, 0])]
+    public function testGalleyRoundsPageSpacingOnceForSmallPercentages(string $size, string $margin, string $padding, int $top, int $inside): void
+    {
+        $css = '@page{size:'.$size.';margin:'.$margin.';padding:'.$padding.'}';
+        $paper = Pdf::html('<style>'.$css.'</style>X')->paper;
+        self::assertSame([$top, $inside], [$paper->marginTopPx, $paper->paddingTopPx]);
+    }
+
+    #[TestWith(['calc(10% - 20px)'])]
+    #[TestWith(['calc(5% - 10mm)'])]
+    public function testGalleyRejectsNegativePercentageMarginsBeforeRounding(string $margin): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('Each CSS length must resolve to a whole number of pixels');
-        Pdf::html('<style>@page{size:200px 100px;margin:0;'.$rule.'}</style>X');
+        $this->expectExceptionMessage('Negative margins are allowed only in page margin boxes.');
+        Pdf::html('<style>@page{size:199.75px 100px;margin:0;margin-left:'.$margin.'}</style>X');
     }
 
     public function testUpstreamPageSizeDescriptors(): void

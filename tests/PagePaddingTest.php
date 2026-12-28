@@ -219,15 +219,21 @@ final class PagePaddingTest extends TestCase
             paddingBottomPx: $bottom, paddingLeftPx: $left);
     }
 
-    #[TestWith(['padding-inline:min(10px, .1%)'])]
+    public function testGalleyRoundsPagePaddingAfterEvaluatingPercentages(): void
+    {
+        $css = '@page{size:200px 100px;margin:10px;padding-inline:min(10px, .1%);'
+            .'padding-top:calc(1px + 0.1%);padding-bottom:0.1%}';
+        $paper = Pdf::html('<style>'.$css.'</style>X')->paper;
+        self::assertSame([1, 0, 0, 0], [$paper->paddingTopPx, $paper->paddingRightPx,
+            $paper->paddingBottomPx, $paper->paddingLeftPx]);
+    }
+
     #[TestWith(['padding-inline:calc(1px/**/+ 1px)'])]
-    #[TestWith(['padding-top:calc(1px + 0.1%)'])]
     #[TestWith(['padding:auto'])]
     #[TestWith(['padding:0 -1px'])]
     #[TestWith(['padding-left:0 1px'])]
     #[TestWith(['padding:0 1px 2px 3px 4px'])]
     #[TestWith(['padding:50%'])]
-    #[TestWith(['padding-top:0.1%'])]
     #[TestWith(['padding-bottom:81px'])]
     #[TestWith(['width:19180px; padding-left:1px'])]
     #[TestWith(['padding-inline:10px 0 1px'])]

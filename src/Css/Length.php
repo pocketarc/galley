@@ -291,6 +291,15 @@ final class Length
         return $this->cachedPixels = $this->sign * $pixels;
     }
 
+    public function percentageFraction(LengthScale $basis): LengthScale
+    {
+        $percentage = $this->scale ?? (new LengthScale())->by(
+            $this->whole.'.'.$this->fraction, negative: $this->sign < 0, divide: false,
+        );
+
+        return $percentage?->percentageOf($basis) ?? throw new InvalidArgumentException(self::PIXEL_ERROR);
+    }
+
     public function percentageOf(int $numerator, int $denominator): int
     {
         return $numerator === 0 ? 0 : $this->sign * $this->scaled(

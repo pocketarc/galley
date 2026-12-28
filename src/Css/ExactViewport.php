@@ -19,9 +19,7 @@ final readonly class ExactViewport
             'vmax' => LengthScale::choose('max', [$this->width, $this->height]),
             default => throw new LogicException($unit),
         };
-        // Dividing by 100 first can overflow the denominator of a tiny length.
-        // Multiplying first can overflow the numerator of a precise sheet dimension.
-        return $scale->multiply(1, 100)?->multiply($basis->numerator, $basis->denominator)
-            ?? $scale->multiply($basis->numerator, $basis->denominator)?->multiply(1, 100);
+
+        return $scale->percentageOf($basis);
     }
 }

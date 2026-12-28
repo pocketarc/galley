@@ -1080,7 +1080,7 @@ Use pixels (`px`), inches (`in`), centimeters (`cm`), millimeters (`mm`), quarte
 
 Set the document's default text size with `font-size` on `:root`. When you size a block, `1em` equals the block's font size and `1rem` equals the root element's font size. Use `@page { margin: 10px 20px 30px 40px }` to set the top, right, bottom and left margins in that order. If you specify page margins as percentages, Galley uses the sheet width for the left and right margins and the sheet height for the top and bottom margins.
 
-Use `@page { margin: 24px; padding: 8px 12px }` to leave space between the page margins and the text. The text starts 36 pixels from the left edge of the sheet. A header in `@top-left` still starts 24 pixels from that edge. Galley uses the same sheet dimensions to calculate percentages for page padding and margins.
+Use `@page { margin: 24px; padding: 8px 12px }` to leave space between the page margins and the text. The text starts 36 pixels from the left edge of the sheet. A header in `@top-left` still starts 24 pixels from that edge. In `@page`, Galley calculates percentage margins and padding from the exact starting dimensions of the selected sheet. For each side, Galley evaluates the full expression and rounds the result once to the nearest pixel. With `@page { size: A4; margin: 10% }`, the left and right margins are 79 pixels each. The top and bottom margins are 112 pixels each.
 
 Use `@page { margin: 24px; border: 2px solid navy; padding: 8px }` to draw a navy border on every sheet. The outer edge of the border is 24 pixels from the edge of the sheet. With a 2-pixel border and 8 pixels of padding, the text starts 34 pixels from the sheet edge. On a fixed-size sheet, thicker borders leave less room for text. A border on `body` extends across page breaks. Its top edge appears only on the first sheet and its bottom edge only on the last.
 
@@ -1124,7 +1124,7 @@ Galley has no size containers. Container units are relative to the same dimensio
 
 In `@page` and its margin boxes, viewport units are relative to the full default paper size you pass to Galley, before any CSS changes to the sheet size. The CSS Working Group is [discussing this tentative rule](https://github.com/w3c/csswg-drafts/issues/5437).
 
-When you pass an A4 `Paper` to `Pdf::html()` and use `@page { size: 100vw 100vh }`, the PDF page measures 210 by 297 mm. In `@page`, Galley resolves viewport units in `size` and `bleed` against the exact input dimensions. For margins and padding, Galley uses those dimensions when the value contains no percentages. Galley still uses whole pixels for text and layout. On A4 paper, the layout measures 794 by 1,123 pixels.
+In `@page`, Galley calculates viewport units from the exact dimensions of the input paper before applying any CSS. This applies to `size`, `bleed`, margins and padding, even in expressions that also contain percentages. If you pass an A4 `Paper` to `Pdf::html()` and use `@page { size: 100vw 100vh }`, the PDF page measures 210 by 297 mm. Galley still uses whole pixels for text and layout. On A4 paper, the layout measures 794 by 1,123 pixels.
 
 With `new Paper(480, 288, 48)` and `@page { size: 200vh 100vw; margin: 10vw }`, Galley produces a sheet 576 pixels wide and 480 pixels tall with 48-pixel margins.
 
