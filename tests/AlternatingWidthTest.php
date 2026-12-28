@@ -16,6 +16,9 @@ final class AlternatingWidthTest extends PaginationTestCase
 {
     private const string PAGES = '@page {size:40px 20px;margin:0} @page:right {width:20px}';
 
+    private const string FIFTY = self::PAGES.'@page {height:50px}';
+    private const string BOTTOM = 'p {padding-bottom:25%; border-bottom:2px solid navy; background:red}';
+    private const string LAST_CHILD = 'A<br>B<br>C<br>D<section><p>E</p></section>F';
     private const string TWO_LINES = self::PAGES.'@page {height:40px}';
     private const string NESTED = 'A<br>B<br>C<section><p>ABCDEFGHIJKLMN</p></section>';
     private const string KEPT = 'section {margin-top:3px; margin-break:keep; background:red}'
@@ -474,13 +477,152 @@ final class AlternatingWidthTest extends PaginationTestCase
         self::assertSame([[['E', 0, 14]], [['F', 0, 14]]], $this->lines(array_slice($pages, 2)));
     }
 
+    public function testBottomPaddingAndBorderAppearOnlyOnTheLastSheetOfTheBlock(): void
+    {
+        $pages = $this->pages('<p>ABCDEFGHIJKLMN</p>', self::BOTTOM, self::FIFTY);
+        self::assertSame([
+            [['AB', 0, 14], ['CD', 0, 34]], [['EFGH', 0, 14], ['IJKL', 0, 34]], [['MN', 0, 14]],
+        ], $this->lines($pages));
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 20, 40), $pages[0][0]);
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 40, 40), $pages[1][0]);
+        self::assertEquals(new Rectangle('000080', 0, 25, 20, 2), $pages[2][0]);
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 20, 25), $pages[2][1]);
+    }
+
+    public function testGalleyCalculatesBottomPaddingFromTheContainingBlockWidthOnTheLastSheet(): void
+    {
+        $pages = $this->pages('<p>ABCDEFGHIJKLMNOPQ</p>', self::BOTTOM, self::FIFTY);
+        self::assertEquals(new Rectangle('000080', 0, 30, 40, 2), $pages[3][0]);
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 40, 30), $pages[3][1]);
+    }
+
+    public function testGalleyCalculatesTopAndBottomPaddingFromDifferentContainingBlockWidths(): void
+    {
+        $css = 'p {padding-block:10% 25%; background:red}';
+        $pages = $this->pages('<p>ABCDEFGHIJKLMNOPQ</p>', $css, self::FIFTY);
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 20, 42), $pages[0][0]);
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 40, 40), $pages[1][0]);
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 20, 40), $pages[2][0]);
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 40, 30), $pages[3][0]);
+    }
+
+    public function testTheNextBlockStartsBelowTheBottomBorder(): void
+    {
+        $pages = $this->pages('<p>ABCDEFGHIJKLMN</p>Z', self::BOTTOM, self::FIFTY);
+        self::assertSame([['MN', 0, 14], ['Z', 0, 41]], $this->lines($pages)[2]);
+    }
+
+    public function testTheLastChildsBottomMarginStaysInsideTheBackgroundWhenTheParentHasBottomPadding(): void
+    {
+        $css = 'section {background:red; padding-bottom:5px} p {margin-bottom:3px}';
+        $pages = $this->pages(self::LAST_CHILD, $css, self::FIFTY);
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 20, 28), $pages[2][0]);
+        self::assertSame([['E', 0, 14], ['F', 0, 42]], $this->lines($pages)[2]);
+    }
+
+    public function testTheLastChildsBottomMarginCanCollapseWhenBottomPaddingIsZero(): void
+    {
+        $css = 'section {background:red; padding-bottom:calc(25% - 5px)} p {margin-bottom:7px}';
+        $pages = $this->pages(self::LAST_CHILD, $css, self::FIFTY);
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 20, 20), $pages[2][0]);
+        self::assertSame([['E', 0, 14], ['F', 0, 41]], $this->lines($pages)[2]);
+    }
+
+    public function testNestedBottomEdgesMustFitTogetherOnTheLastSheet(): void
+    {
+        $css = 'section {border-bottom:3px solid; padding-bottom:2px}';
+        $pages = $this->pages(self::LAST_CHILD, $css.'p {padding-bottom:25px}', self::FIFTY);
+        self::assertEquals(new Rectangle('000000', 0, 47, 20, 3), $pages[2][0]);
+        self::assertSame([[['E', 0, 14]], [['F', 0, 14]]], $this->lines(array_slice($pages, 2)));
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('automatic page break');
+        $this->pages(self::LAST_CHILD, $css.'p {padding-bottom:26px}', self::FIFTY);
+    }
+
+    public function testTheBottomBorderFitsExactlyBelowTheLastLine(): void
+    {
+        $pages = $this->pages('<p>ABCDEFGHIJKLMNOP</p>', 'p {border-bottom:10px solid navy}', self::FIFTY);
+        self::assertEquals(new Rectangle('000080', 0, 40, 20, 10), $pages[2][0]);
+        self::assertSame([['MN', 0, 14], ['OP', 0, 34]], $this->lines($pages)[2]);
+    }
+
+    #[TestWith(['border-bottom:11px solid'])]
+    #[TestWith(['padding-bottom:11px'])]
+    #[TestWith(['padding-block-end:10px; border-bottom:1px solid'])]
+    public function testGalleyRejectsTheLayoutIfTheBottomEdgeWouldMoveTheLastLineToAnotherSheet(string $rule): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('automatic page break');
+        $this->pages('<p>ABCDEFGHIJKLMNOP</p>', 'p {'.$rule.'}', self::FIFTY);
+    }
+
+    #[TestWith(['border-bottom:1px solid'])]
+    #[TestWith(['padding-bottom:1px'])]
+    public function testAnEmptyBlockCannotOccupyARowForItsBottomEdgeAlone(string $rule): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('automatic page break');
+        $this->pages('ABCDEFGHIJKLMN<p></p>', 'p {'.$rule.'}', self::FIFTY);
+    }
+
+    public function testGalleySkipsTheWholePixelCheckForBottomPaddingOnEarlierSheets(): void
+    {
+        $css = '@page :left {width:42px} p {padding-bottom:25%}';
+        $pages = $this->pages('<p>ABCDEFGHIJKLMN</p>Z', $css, self::FIFTY);
+        self::assertSame([['MN', 0, 14], ['Z', 0, 39]], $this->lines($pages)[2]);
+    }
+
+    public function testGalleyChecksBottomPaddingForWholePixelsUsingTheContentWidthOnTheLastSheet(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('whole number of pixels');
+        $this->pages('<p>ABCDEFGHIJKLMN</p>', '@page :right {width:22px} p {padding-bottom:25%}', self::FIFTY);
+    }
+
+    public function testTheBackgroundCanEndAboveTheBottomPadding(): void
+    {
+        $css = 'p {padding-bottom:25%; background:red content-box}';
+        $pages = $this->pages('<p>ABCDEFGHIJKLMN</p>Z', $css, self::FIFTY);
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 20, 20), $pages[2][0]);
+        self::assertSame([['MN', 0, 14], ['Z', 0, 39]], $this->lines($pages)[2]);
+    }
+
+    public function testGalleyCalculatesPercentageBottomPaddingFromTheParentsContentWidth(): void
+    {
+        $css = 'section {width:50%} p {padding-bottom:50%; background:red}';
+        $pages = $this->pages(self::LAST_CHILD, $css, self::FIFTY);
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 10, 25), $pages[2][0]);
+        self::assertSame([['E', 0, 14], ['F', 0, 39]], $this->lines($pages)[2]);
+    }
+
+    public function testTopAndBottomPaddingAndBordersMustFitWithASingleLine(): void
+    {
+        $css = 'p {padding-block:30% 10%; border-block:1px solid}';
+        $pages = $this->pages('A<br>B<br>C<br>D<p>E</p>F', $css, self::FIFTY);
+        self::assertEquals(new Rectangle('000000', 0, 0, 20, 1), $pages[2][0]);
+        self::assertEquals(new Rectangle('000000', 0, 29, 20, 1), $pages[2][1]);
+        self::assertSame([['E', 0, 21], ['F', 0, 44]], $this->lines($pages)[2]);
+    }
+
+    public function testTheNextBlockCanStartOnTheSameSheetAsTheBottomPadding(): void
+    {
+        $pages = $this->pages('<p>ABCDEFGHIJKLMNOPQ</p>Z', 'p {padding-bottom:25%}', self::FIFTY);
+        self::assertSame([['Q', 0, 14], ['Z', 0, 44]], $this->lines($pages)[3]);
+    }
+
+    public function testTheNextParagraphStartsOnANarrowerSheetWhenItCannotFitBelowTheBottomEdge(): void
+    {
+        $css = 'p {padding-bottom:25%; border-bottom:1px solid}';
+        $pages = $this->pages('<p>ABCDEFGHIJKLMNOPQ</p>Z', $css, self::FIFTY);
+        self::assertSame([[['Q', 0, 14]], [['Z', 0, 14]]], $this->lines(array_slice($pages, 3)));
+    }
+
     #[TestWith(['widows:2'])]
     #[TestWith(['orphans:2'])]
     #[TestWith(['break-inside:avoid'])]
     #[TestWith(['break-after:avoid'])]
     #[TestWith(['min-height:10px'])]
-    #[TestWith(['border-bottom:1px solid'])]
-    #[TestWith(['padding-bottom:1px'])]
     public function testGalleyRejectsLaterWidthChangesForRowsThatRequireBreakPlanning(string $rule): void
     {
         $this->expectException(InvalidArgumentException::class);

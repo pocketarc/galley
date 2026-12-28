@@ -1008,7 +1008,6 @@ final class TextLayout
     private function block(Block $block, ?BlockBox $parent): Generator
     {
         if ($this->wrapPerSheet && ($block->height !== null || $block->minimumHeight > 0 || $block->intrinsicHeight > 0
-            || $block->paddingBottom !== 0 || $block->borderBottom > 0
             || $block->breakBefore === PageBreak::Avoid || $block->breakAfter === PageBreak::Avoid
             || $block->breakInside === PageBreak::Avoid)) {
             throw new InvalidArgumentException(Paginator::WIDTH_CHANGE);
@@ -1267,12 +1266,6 @@ final class TextLayout
         $this->marginError ??= $box->bottomError;
         if ($block->flowRoot || $box->bottomInset > 0 || ($block->height !== null && ($started || $box->topInset > 0))) {
             $this->applyMargins(leading: false);
-            // Moving the last line to the next sheet to fit an enclosed bottom margin could change where the line
-            // wraps.
-            if ($this->sheetBottom !== null && $this->cursor > $this->sheetBottom && $last !== null
-                && $this->cursor > $last->bottom) {
-                throw new InvalidArgumentException(Paginator::WIDTH_CHANGE);
-            }
             if ($block->height !== null && $this->cursor > $minimumBottom) {
                 if ($last === null) {
                     throw new InvalidArgumentException("The content exceeds the block's fixed height.");
@@ -1292,6 +1285,11 @@ final class TextLayout
             $this->cursor = max($this->cursor, $minimumBottom);
         }
         $this->cursor += $box->bottomInset;
+        // Moving the last line to a sheet with a different printable width can change where the text wraps.
+        if ($this->sheetBottom !== null && $last !== null && $this->cursor > $this->sheetBottom
+            && $this->cursor > $last->bottom) {
+            throw new InvalidArgumentException(Paginator::WIDTH_CHANGE);
+        }
         if ($last === null && $this->cursor > $box->top) {
             if (!$selected) {
                 yield from $this->selectPage($block->pageName, $this->pendingBefore);
