@@ -16,7 +16,7 @@ final class CustomProperties
 
     private function __construct(private array $values) {}
 
-    public static function compute(array &$style, array $inherited, Closure $parse): array
+    public static function compute(array &$style, array $inherited, Closure $parse, array &$reverted = []): array
     {
         $scope = new self($inherited);
         foreach ($style as $name => $entry) {
@@ -52,6 +52,10 @@ final class CustomProperties
                     if ($value === Rollback::Layer) {
                         continue;
                     }
+                }
+                if ($value === Rollback::Origin) {
+                    $reverted[$name] = true;
+                    break;
                 }
                 $style[$name] = [$rank, $value];
                 continue 2;
@@ -98,8 +102,11 @@ final class CustomProperties
 
             $cyclic = isset($value->references[$name]) || array_key_last($this->stack) !== $name;
             $substitution = $cyclic ? null : $value->substitute($this->values);
-            if (strcasecmp(trim($substitution ?? ''), 'revert-layer') !== 0) {
-                $result = $substitution;
+            $rollback = Rollback::tryFrom(strtolower(trim($substitution ?? '')));
+            if ($rollback !== Rollback::Layer) {
+                if ($rollback === null) {
+                    $result = $substitution;
+                }
                 break;
             }
         }

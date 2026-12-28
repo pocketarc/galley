@@ -152,7 +152,6 @@ final class TextDefaultsTest extends PaginationTestCase
     #[TestWith(['span {letter-spacing:initial}'])]
     #[TestWith(['br {text-align:unset}'])]
     #[TestWith(['p {white-space:inherit wrap}'])]
-    #[TestWith(['p {text-align:revert}'])]
     #[TestWith(['p {color:unset red}'])]
     #[TestWith(['@page {text-align:inherit right}'])]
     #[TestWith(['@page {line-break:unset}'])]

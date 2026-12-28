@@ -22,7 +22,8 @@ final class WhiteSpaceTest extends TestCase
     #[TestWith(['white-space-collapse', 9, [
         'collapse' => ['A B C'], 'preserve-breaks' => ['A B', 'C'],
         'preserve' => ['A   B', '  C'], 'break-spaces' => ['A   B', '  C'],
-        'initial' => ['A B C'], 'inherit' => ['A B', 'C'], 'unset' => ['A B', 'C'], 'revert-layer' => ['A B', 'C'],
+        'initial' => ['A B C'], 'inherit' => ['A B', 'C'], 'unset' => ['A B', 'C'],
+        'revert' => ['A B', 'C'], 'revert-layer' => ['A B', 'C'],
     ]])]
     public function testUpstreamWhiteSpaceValues(string $property, int $validCount, array $supported): void
     {

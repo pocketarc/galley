@@ -247,6 +247,7 @@ sources:
   - tests/MediaConditionTest.php
   - tests/CascadeLayerTest.php
   - tests/LayerRollbackTest.php
+  - tests/RevertTest.php
   - tests/SupportsTest.php
   - tests/MediaFeatureTest.php
   - tests/NoscriptTest.php
@@ -1589,6 +1590,28 @@ Galley resolves each longhand separately. For example, `margin: revert-layer` ca
 
 The same rules apply to pseudo-elements, pages and margin boxes. The property must be valid in that context. Galley does not support the `all` shorthand.
 
+#### Restoring the default style
+
+Use [`revert`](https://www.w3.org/TR/css-cascade-5/#revert) to discard the author’s declarations for one property across every layer on the selected element. Galley applies the element’s default style and the usual inheritance rules. Use `revert-layer` when you want to keep a value from an earlier layer.
+
+```html
+<style>
+  @layer base { strong { font-weight: normal; color: navy } }
+  @layer print {
+    strong { color: red }
+    .due { color: revert-layer }
+  }
+</style>
+<p><strong class="due">Due</strong></p>
+<p><strong style="color: revert; font-weight: revert">Paid</strong></p>
+```
+
+`Due` prints in regular navy type. Its color and weight come from `base`. `Paid` prints in bold and inherits the paragraph’s color. The `<strong>` element supplies its usual bold weight even though the paragraph has regular weight.
+
+The same distinction applies to [HTML list attributes](https://html.spec.whatwg.org/multipage/rendering.html#lists). On `<ol type="I" start="4">`, `list-style-type: revert` changes the first marker from `IV.` to `4.`. Add `counter-reset: revert` to start at `1.` and ignore `reversed`. On an item, `counter-set: revert` ignores its `value` attribute. With no earlier CSS declarations, `revert-layer` preserves these attributes.
+
+You can also use `revert` in shorthands, on custom properties and in a `var()` fallback. For example, `margin: var(--space, revert)` restores the default margins when `--space` is unavailable.
+
 ### Element namespaces
 
 Galley accepts [wildcard and empty namespace prefixes](https://www.w3.org/TR/selectors-4/#typenmsp) on type and universal selectors. A prefix adds no specificity.
@@ -2014,7 +2037,7 @@ Galley uses the element counter while it's in scope. Otherwise it looks for a [p
 
 ### Text resets and inheritance
 
-The [CSS-wide keywords](https://www.w3.org/TR/css-cascade-5/#defaulting-keywords) `initial`, `inherit`, `unset` and [`revert-layer`](#restoring-a-value-from-an-earlier-layer) each take the place of the entire value. They compete with other declarations under the usual cascade rules. Galley rejects `revert` and combinations such as `white-space: inherit wrap`.
+The [CSS-wide keywords](https://www.w3.org/TR/css-cascade-5/#defaulting-keywords) `initial`, `inherit`, `unset`, [`revert`](#restoring-the-default-style) and [`revert-layer`](#restoring-a-value-from-an-earlier-layer) each take the place of the entire value. They compete with other declarations under the usual cascade rules. Galley rejects combinations such as `white-space: inherit wrap`.
 
 | Property | Value with `initial` |
 | --- | --- |
@@ -2468,7 +2491,7 @@ h2.note { font: inherit; font-weight: initial }
 
 The `note` heading prints in 20-pixel Times Italic on 30-pixel lines. The first declaration restores the body's font and the second drops the bold weight. With `font: initial` instead of both declarations, the heading would use the caller's family at 16 pixels, upright and regular, on 20-pixel lines.
 
-Galley rejects mixed values such as `font: inherit 16px serif` and `font: 16px/initial serif`. Use [`font: revert-layer`](#restoring-a-value-from-an-earlier-layer) to restore earlier values for all five font properties. Galley rejects `revert`.
+Galley rejects mixed values such as `font: inherit 16px serif` and `font: 16px/initial serif`. Use [`font: revert-layer`](#restoring-a-value-from-an-earlier-layer) to restore earlier values for all five font properties. [`font: revert`](#restoring-the-default-style) restores the element’s usual font.
 
 ## Root font family
 
@@ -5539,7 +5562,7 @@ Galley skips rules inside a [feature query](#feature-queries) that fails. It che
 
 Galley rejects transparent text. Partially transparent [colors](/reference/html/#color) such as `#639E`, `#663399FE` and `rgb(0 0 0 / 50%)` work on [backgrounds](#partially-transparent-backgrounds), [borders](#block-borders), [outlines](#page-outlines) and [text decorations](#partially-transparent-lines). Galley accepts calculations in [RGB channels](#rgb-functions), [hue and opacity](#calculated-hue-and-opacity), [HSL](#hsl-functions), [HWB](#hwb-colors), [color coordinates](#calculated-color-coordinates) and [color mix percentages](#mixing-colors). It rejects color spaces outside the [supported set](#color). The same limits apply in `@page` and its margin boxes.
 
-Page selectors reject the names `initial`, `inherit`, `unset`, `revert`, `revert-layer` and `default` regardless of case. In a `page` declaration, `initial` and `unset` select `auto`. Use [`page: revert-layer`](#restoring-a-value-from-an-earlier-layer) to restore the earlier page selection. Galley rejects `inherit`, `revert` and `default` as values of `page`. Quoted names, names starting with a digit and lists such as `page: Report, Notes` are invalid. The `page` property is invalid inside an `@page` rule.
+Page selectors reject the names `initial`, `inherit`, `unset`, `revert`, `revert-layer` and `default` regardless of case. In a `page` declaration, `initial` and `unset` select `auto`. Use [`page: revert-layer`](#restoring-a-value-from-an-earlier-layer) to restore the earlier page selection. Use `page: revert` to discard the author’s page selection on this element. Galley rejects `inherit` and `default` as values of `page`. Quoted names, names starting with a digit and lists such as `page: Report, Notes` are invalid. The `page` property is invalid inside an `@page` rule.
 
 Whitespace separates `@page` from a page name. The name and any pseudo-classes must stay together, as in `@page Report:first:right`. Galley rejects `@pageReport`, `@page Report :first`, `@page Report:right :first`, unsupported pseudo-classes such as `:empty` and empty entries in a selector list.
 

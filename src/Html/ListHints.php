@@ -13,14 +13,14 @@ final class ListHints
 {
     private const array LISTS = ['ol', 'ul', 'menu'];
 
-    public static function forElement(Element $element, array $styles): array
+    public static function forElement(Element $element, array $styles, array $reverted = []): array
     {
         $item = $element->localName === 'li';
         if ($item && !in_array($element->parentElement?->localName, self::LISTS, true)) {
             throw new InvalidArgumentException('Put each <li> directly inside an <ol>, <ul> or <menu>.');
         }
 
-        $type = $element->getAttribute('type') ?? '';
+        $type = isset($reverted['list-style-type']) ? '' : ($element->getAttribute('type') ?? '');
         if (!$item && $element->localName !== 'ol') {
             $style = ListSymbol::tryFrom(strtolower($type)) ?? self::bullet($element);
 
@@ -37,9 +37,11 @@ final class ListHints
         $hints = $style === null ? [] : ['list-style-type' => [[], $style]];
         $value = self::integer($element->getAttribute($item ? 'value' : 'start'));
         if ($item) {
-            if ($value !== null) {
+            if ($value !== null && !isset($reverted['counter-set'])) {
                 $hints['counter-set'] = [[], [['list-item', $value]]];
             }
+        } elseif (isset($reverted['counter-reset'])) {
+            $hints['counter-reset'] = [[], [['list-item', 0]]];
         } elseif ($element->hasAttribute('reversed')) {
             $hints['counter-reset'] = [[], [['list-item', $value === null ? null : $value + 1, true]]];
         } else {

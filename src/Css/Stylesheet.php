@@ -129,8 +129,9 @@ final class Stylesheet
             $declarations = Declarations::parse($css, strings: $strings, styles: $this->counterStyles);
             $this->apply($element, $declarations, [1, 0, 0, 0]);
         }
+        $reverted = null;
         if ($this->hasVariables) {
-            $this->computeVariables($pseudo, $strings);
+            $reverted = $this->computeVariables($pseudo, $strings);
             if ($this->hasPageVariables) {
                 $this->pageStrings = $strings;
             }
@@ -150,7 +151,7 @@ final class Stylesheet
         $this->blockProperties = [];
         foreach ($document->querySelectorAll('ol, ul, menu, li') as $element) {
             $properties = $this->styles[$element] ?? [];
-            $properties += ListHints::forElement($element, $this->counterStyles);
+            $properties += ListHints::forElement($element, $this->counterStyles, $reverted[$element] ?? []);
             $this->styles[$element] = $properties;
             $this->checkCounterReset($properties);
         }
@@ -1374,13 +1375,14 @@ final class Stylesheet
         return !($this->styles[$element]['text-wrap-mode'][1] ?? $inheritedNoWrap);
     }
 
-    private function computeVariables(SplObjectStorage $pseudo, array $strings): void
+    private function computeVariables(SplObjectStorage $pseudo, array $strings): SplObjectStorage
     {
         // Substitution results are inherited by child elements. If a child dependency changes, the inherited
         // value remains the parent's value.
         $parse = fn (string $css) => Declarations::parse($css, strings: $strings, styles: $this->counterStyles);
         $parsePseudo = fn (string $css) => Declarations::parse($css, strings: $strings,
             styles: $this->counterStyles, pseudo: true);
+        $reverted = new SplObjectStorage();
         $inherited = new SplObjectStorage();
         foreach ($this->document->querySelectorAll('*') as $element) {
             $parent = $element->parentElement;
@@ -1392,7 +1394,11 @@ final class Stylesheet
                 $style = $this->styles[$element];
                 $display = $style['display'][1] ?? null;
                 $variableDisplay = $display instanceof VariableValue || $display instanceof Rollback;
-                $values = $this->computeSubstitutions($style, $values, $parse);
+                $ignored = [];
+                $values = $this->computeSubstitutions($style, $values, $parse, $ignored);
+                if ($ignored !== [] && in_array($element->localName, ['ol', 'ul', 'menu', 'li'], true)) {
+                    $reverted[$element] = $ignored;
+                }
                 if ($variableDisplay && isset($style['display'])) {
                     self::validate([['display', $style['display'][1]]], $element, true);
                 }
@@ -1420,11 +1426,13 @@ final class Stylesheet
             }
             $pseudo[$element] = $sides;
         }
+
+        return $reverted;
     }
 
-    private function computeSubstitutions(array &$style, array $inherited, Closure $parse): array
+    private function computeSubstitutions(array &$style, array $inherited, Closure $parse, array &$reverted = []): array
     {
-        $values = CustomProperties::compute($style, $inherited, $parse);
+        $values = CustomProperties::compute($style, $inherited, $parse, $reverted);
         $this->checkCounterReset($style);
         $this->hasFontRelativeColors = $this->hasFontRelativeColors
             || array_any($style, static fn (array $entry) => $entry[1] instanceof FontRelativeColor);

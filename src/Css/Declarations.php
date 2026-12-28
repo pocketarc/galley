@@ -252,23 +252,22 @@ final class Declarations
         string $name, string $value, string $declaration, array $strings,
         bool $page, bool $marginBox = false, bool $pseudo = false,
     ): ?array {
+        $rollback = Rollback::tryFrom(strtolower($value));
         if (str_starts_with($name, '--')) {
             if ($name === '--') {
                 throw Tokenizer::unsupportedDeclaration($declaration, $strings);
             }
 
-            return [$name => match (strtolower($value)) {
+            return [$name => $rollback ?? match (strtolower($value)) {
                 'initial' => 'initial',
-                'inherit', 'unset', 'revert' => 'inherit',
-                'revert-layer' => Rollback::Layer,
+                'inherit', 'unset' => 'inherit',
                 default => VariableValue::parse($name, $value, $strings, declaration: $declaration),
             }];
         }
-        $rollback = strcasecmp($value, 'revert-layer') === 0;
-        if (!$rollback && stripos($value, 'var(') === false) {
+        if ($rollback === null && stripos($value, 'var(') === false) {
             return null;
         }
-        $pending = $rollback ? Rollback::Layer : VariableValue::parse($name, $value, $strings, declaration: $declaration);
+        $pending = $rollback ?? VariableValue::parse($name, $value, $strings, declaration: $declaration);
         if ($name === 'content' && ($pseudo || $marginBox)) {
             return [$name => $pending];
         }
