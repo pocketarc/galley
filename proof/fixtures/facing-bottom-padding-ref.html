@@ -1,0 +1,17 @@
+<!doctype html>
+<style>
+  html { font: 20px/24px Courier }
+  @page { size: 144px 108px; margin: 24px }
+  p { background: yellow }
+  p + p, section { break-before: page }
+  .narrow { width: 48px }
+  .padding { height: 24px; background: yellow }
+  .border { height: 2px; background: navy }
+</style>
+<p class="narrow">ABCD<br>EFGH</p>
+<p>IJKLMNOP<br>QRSTUVWX</p>
+<p class="narrow">YZab</p>
+<p>cdef</p>
+<div class="padding"></div>
+<div class="border"></div>
+<section>Z</section>
