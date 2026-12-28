@@ -357,9 +357,22 @@ final class Stylesheet
         return $this->layoutTargets[$element] ?? null;
     }
 
-    public function finishLayoutTargets(bool $internalLinks = false): void
+    private function requireTarget(Element $element): LayoutTarget
+    {
+        $this->layoutTargets ??= new SplObjectStorage();
+
+        return $this->layoutTargets[$element] ??= new LayoutTarget($this->targetKey($element));
+    }
+
+    public function finishLayoutTargets(bool $internalLinks = false, array $namedDestinations = []): void
     {
         $this->layoutTargets = null;
+        foreach ($namedDestinations as $name) {
+            $element = $this->fragmentTarget($name);
+            if ($element !== null && $this->visibleTarget($element)) {
+                $this->requireTarget($element)->names[$name] = $name;
+            }
+        }
         if (!$internalLinks) {
             return;
         }
@@ -378,9 +391,7 @@ final class Stylesheet
                 if (!$this->visibleTarget($target)) {
                     continue;
                 }
-                $this->layoutTargets ??= new SplObjectStorage();
-                $destination = $this->layoutTargets[$target] ??= new LayoutTarget($this->targetKey($target));
-                $key = $destination->key;
+                $key = $this->requireTarget($target)->key;
             }
             $this->links ??= new SplObjectStorage();
             $this->links[$anchor] = new InternalLink($key, $names->forAnchor($anchor));
@@ -989,8 +1000,7 @@ final class Stylesheet
                 continue;
             }
             if ($reference->source === TextSource::FirstLetter || $reference->counter?->name === 'page') {
-                $this->layoutTargets ??= new SplObjectStorage();
-                $request = $this->layoutTargets[$target] ??= new LayoutTarget($this->targetKey($target));
+                $request = $this->requireTarget($target);
                 if ($reference->source === TextSource::FirstLetter) {
                     $request->initial = true;
                 } else {

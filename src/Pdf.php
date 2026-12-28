@@ -18,8 +18,17 @@ final readonly class Pdf
         Paper $paper = new Paper(),
         Font $font = Font::Courier,
         bool $internalLinks = false,
+        array $namedDestinations = [],
     ): self {
-        $flow = Flow::read($html, $paper, $font, $internalLinks);
+        if (!array_is_list($namedDestinations)) {
+            throw new InvalidArgumentException('Pass namedDestinations as a list of names.');
+        }
+        foreach ($namedDestinations as $name) {
+            if (!is_string($name) || $name === '' || str_contains($name, "\0") || preg_match('//u', $name) !== 1) {
+                throw new InvalidArgumentException('Use nonempty UTF-8 strings without null bytes for named destinations.');
+            }
+        }
+        $flow = Flow::read($html, $paper, $font, $internalLinks, $namedDestinations);
         try {
             return self::render($flow);
         } catch (PageLimitExceeded $limit) {

@@ -115,6 +115,8 @@ With `internalLinks: true`, add an `aria-label` to a link to give screen reader 
 
 With internal links enabled, use `<a id="more" href="#fees" aria-labelledby="more fees">Read more</a>` and `<h2 id="fees">About fees</h2>`. The link prints as `Read more` and its accessible name is `Read more About fees`. The IDs are processed in the order you list them. The PDF includes text from a hidden element when you reference it directly.
 
+To link to a section from outside the PDF, use `Pdf::html($html, namedDestinations: ['fees'])` with `<h2 id="fees">Fees</h2>`. In viewers that support named destinations, `guide.pdf#nameddest=fees` opens at that heading even if it moves to a different page. Galley adds only the names you list to the PDF. You can use this option with or without `internalLinks`.
+
 Galley parses `:hover`, `:active`, `:focus`, `:focus-visible`, `:focus-within` and `:target` selectors. Print output does not match any of these selectors. In print, `a:not(:hover)` matches every anchor. In print, a heading with `id="fees"` does not match `:target` merely because an internal link points to `#fees`.
 
 Use `a:local-link` to select links with an empty `href` or a fragment such as `#fees`. Fragment-only links still match when the destination is missing. To print addresses for links outside the document, add `a:link:not(:local-link)::after { content: " (" attr(href) ")" }`.

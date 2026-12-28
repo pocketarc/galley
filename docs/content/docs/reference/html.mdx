@@ -125,6 +125,7 @@ sources:
   - tests/NamedAnchorTest.php
   - tests/AbsoluteLengthTest.php
   - tests/AnPlusBTest.php
+  - tests/NamedDestinationTest.php
   - tests/ReferencedLinkNameTest.php
   - tests/AccessibleLinkTest.php
   - tests/AttributeSelectorTest.php
@@ -891,6 +892,20 @@ With [`internalLinks: true`](/reference/php/#pdf), a reader can click the text o
 In the example above, the whole `Fees / 2` label takes the reader to the second sheet. The link still goes to that sheet if a page counter reset changes the printed number. `Guide (/guide#fees)` stays plain text.
 
 Each visible line of a wrapped link has its own clickable area. The areas follow the text across page breaks and stop at [clipping edges](#clipping-text-and-decorations).
+
+#### Named PDF destinations
+
+A named destination lets readers follow a link from another document to a specific place in the PDF. Give the element an ID and pass that ID to [`namedDestinations`](/reference/php/#pdf).
+
+```html
+<h2 id="fees">Fees</h2>
+```
+
+With `namedDestinations: ['fees']`, a viewer that supports the [`nameddest` fragment](https://www.rfc-editor.org/rfc/rfc8118.html#section-3) opens `guide.pdf#nameddest=fees` at the heading. The address stays the same when a page break moves the heading. [Viewer support varies](https://pdfa.org/pdf-fragment-identifiers/).
+
+Galley looks for the first element with the exact ID, then the first [anchor with that name](#named-anchors) if no ID matches. Names are case-sensitive. A hidden match prevents a later match from taking its place. Galley omits missing and hidden destinations. The name `top` requires an actual ID or anchor name.
+
+This option adds no clickable areas. To make links **inside** the PDF clickable too, enable [`internalLinks`](#clickable-links-in-the-pdf).
 
 #### Links to the start of the document
 
