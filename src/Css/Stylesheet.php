@@ -1512,7 +1512,10 @@ final class Stylesheet
 
     private static function usedContainment(array $style): ?Containment
     {
-        return ($style['content-visibility'][1] ?? null) === 'auto' ? Containment::content() : ($style['contain'][1] ?? null);
+        $contain = $style['contain'][1] ?? null;
+
+        return ($style['content-visibility'][1] ?? null) === 'auto'
+            ? Containment::content($contain->inlineSize ?? false) : $contain;
     }
 
     public function hasContainment(Element $element): bool
