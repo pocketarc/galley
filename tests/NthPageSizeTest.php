@@ -17,6 +17,7 @@ final class NthPageSizeTest extends PaginationTestCase
     private const string PAGES = '@page {size:40px 20px; margin:0}';
     private const string NARROW = self::PAGES.'@page:nth(4) {width:20px}';
     private const string TALL = self::PAGES.'@page:nth(4) {height:40px}';
+    private const string THREE = 'A<br>B<br>C';
     private const string TEXT = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
     private const array BREAKS = ['ABCD', 'EFGH', 'IJKL', 'MN', 'OPQR', 'STUV', 'WXYZ'];
     private const string SIZE_ERROR = 'A :nth() rule changes the printable width or height';
@@ -170,11 +171,208 @@ final class NthPageSizeTest extends PaginationTestCase
         Pdf::html('<style>'.self::TALL.'p {'.$style.'}</style><p>A</p>'.self::TEXT);
     }
 
-    public function testSizesMustRepeatBySideAfterAnEarlierForcedBreak(): void
+    public function testAForcedBreakCanPrecedeANarrowerFourthSheet(): void
+    {
+        $this->assertPdfPages(self::NARROW.'p {break-before:page}', 'A<p>'.self::TEXT.'</p>',
+            ['A', 'ABCD', 'EFGH', 'IJ', 'KLMN', 'OPQR', 'STUV', 'WXYZ']);
+    }
+
+    public function testAForcedBreakCanFollowANarrowerFourthSheet(): void
+    {
+        $this->assertPdfPages(self::NARROW.'div {break-after:page}', '<div>ABCDEFGHIJKLMN</div>Z',
+            ['ABCD', 'EFGH', 'IJKL', 'MN', 'Z']);
+    }
+
+    public function testContentAfterAForcedBreakStartsOnTheResizedSheet(): void
+    {
+        $this->assertPdfPages(self::NARROW.'p {break-before:page}', self::THREE.'<p>DEFGHI</p>',
+            ['A', 'B', 'C', 'DE', 'FGHI']);
+    }
+
+    public function testABlankSheetAfterARightBreakCountsTowardThePositionOfTheNarrowerSheet(): void
+    {
+        $this->assertPdfPages(self::NARROW.'p {break-before:right}', 'A<p>ABCDEFGHIJ</p>',
+            ['A', '', 'ABCD', 'EF', 'GHIJ']);
+    }
+
+    public function testABlankSheetAfterALeftBreakCountsWhenTheFirstSheetIsOnTheLeft(): void
+    {
+        $rules = self::NARROW.'body {break-before:left} p {break-before:left}';
+        $this->assertPdfPages($rules, 'A<p>ABCDEFGHIJ</p>', ['A', '', 'ABCD', 'EF', 'GHIJ']);
+    }
+
+    public function testNoBlankSheetIsInsertedWhenTheNextSheetIsOnTheRequestedSide(): void
+    {
+        $this->assertPdfPages(self::NARROW.'p {break-before:left}', 'A<p>ABCDEFGHIJ</p>', ['A', 'ABCD', 'EFGH', 'IJ']);
+    }
+
+    public function testTheFirstTopMarginAfterAForcedBreakCountsTowardTheSheetHeight(): void
+    {
+        $css = '@page:nth(4) {height:40px} p {break-before:page; margin-top:1px}';
+        $pages = $this->pages(self::THREE.'<p>DEFGHI</p>', $css, self::NARROW);
+        self::assertSame([[['DE', 0, 15]], [['FGHI', 0, 14]]], $this->lines(array_slice($pages, 3)));
+    }
+
+    public function testTheFirstTopMarginAfterAForcedBreakCanBeDiscarded(): void
+    {
+        $css = '@page:nth(4) {height:40px} p {break-before:page; margin-top:1px; margin-break:discard}';
+        $pages = $this->pages(self::THREE.'<p>DEFGHI</p>', $css, self::NARROW);
+        self::assertSame([[['DE', 0, 14], ['FG', 0, 34]], [['HI', 0, 14]]], $this->lines(array_slice($pages, 3)));
+    }
+
+    public function testTheFirstRowAfterAForcedBreakCanBeEmpty(): void
+    {
+        $css = 'div {height:20px; background:lime; break-before:page}';
+        $pages = $this->pages(self::THREE.'<div></div>DE', $css, self::NARROW);
+        self::assertEquals([new Rectangle('00ff00', 0, 0, 20, 20)], $pages[3]);
+        self::assertSame([['DE', 0, 14]], $this->lines($pages)[4]);
+    }
+
+    public function testThePageNameAndFootersStayTheSameAfterAForcedBreak(): void
+    {
+        $rules = self::NARROW.'@page {size:40px 40px; margin:0 0 20px} @page Report {@bottom-center {content:counter(page)}}'
+            .'body {page:Report} p {break-before:page}';
+        $this->assertPdfPages($rules, self::THREE.'<p>DEFGHI</p>', ['A1', 'B2', 'C3', 'DE4', 'FGHI5']);
+    }
+
+    public function testRestartingThePageCounterAfterAForcedBreakDoesNotChangeSheetPositions(): void
+    {
+        $rules = self::NARROW.'@page {size:40px 40px; margin:0 0 20px; @bottom-center {content:counter(page)}}'
+            .'@page:nth(4) {counter-set:page 1} p {break-before:page}';
+        $this->assertPdfPages($rules, self::THREE.'<p>DEFGHI</p>', ['A1', 'B2', 'C3', 'DE1', 'FGHI2']);
+    }
+
+    public function testThePageNameMustStayTheSameEvenBeforeTheSheetSizeChanges(): void
     {
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage(self::SIZE_ERROR);
-        Pdf::html('<style>'.self::NARROW.'p {break-before:page}</style>A<p>'.self::TEXT.'</p>');
+        Pdf::html('<style>'.self::NARROW.'p {break-before:page; page:Notes}</style>A<p>'.self::TEXT.'</p>');
+    }
+
+    public function testTextMustBeSplittableWhenTheSheetSizeChangesAfterAForcedBreak(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(self::SIZE_ERROR);
+        Pdf::html('<style>'.self::NARROW.'p {break-before:page; orphans:2}</style>A<p>'.self::TEXT.'</p>');
+    }
+
+    public function testTheSheetAfterABlankSheetKeepsItsOwnWidth(): void
+    {
+        $rules = self::PAGES.'@page:blank {width:10px} @page:nth(5) {width:20px} p {break-before:right}';
+        $body = 'A<p>ABCDEFGHIJKL</p>';
+        $this->assertPdfPages($rules, $body, ['A', '', 'ABCD', 'EFGH', 'IJ', 'KL']);
+        $pdf = Pdf::html('<style>'.$rules.'</style>'.$body);
+        self::assertSame([40, 10, 40, 40, 20, 40], array_column($pdf->papers, 'printableWidthPx'));
+    }
+
+    public function testTheSheetAfterALaterBreakCanHaveADifferentHeight(): void
+    {
+        $rules = self::NARROW.'@page:nth(5) {height:40px} p {break-before:page}';
+        $this->assertPdfPages($rules, 'ABCDEFGHIJKLMN<p>ABCDEFGH</p>', ['ABCD', 'EFGH', 'IJKL', 'MN', 'ABCDEFGH']);
+    }
+
+    public function testANestedBlockCanSpanSheetsOfDifferentWidthsAtAForcedBreak(): void
+    {
+        $css = 'p {break-before:page} section {background:yellow}';
+        $pages = $this->pages('<section>'.self::THREE.'<p>DEFGHI</p></section>', $css, self::NARROW);
+        self::assertEquals(new Rectangle('ffff00', 0, 0, 20, 20), $pages[3][0]);
+        self::assertEquals(new Rectangle('ffff00', 0, 0, 40, 20), $pages[4][0]);
+    }
+
+    public function testAnEmptyBlockGainsPercentagePaddingAfterAForcedPageBreak(): void
+    {
+        $css = 'div {padding-top:calc(10px - 25%); background:lime; break-before:page}';
+        $pages = $this->pages(self::THREE.'<div></div>DE', $css, self::NARROW);
+        self::assertEquals([new Rectangle('00ff00', 0, 0, 20, 5)], $pages[3]);
+        self::assertSame([['DE', 0, 14]], $this->lines($pages)[4]);
+    }
+
+    public function testAnEmptyBlockLosesPercentagePaddingAfterAForcedPageBreak(): void
+    {
+        $rules = self::NARROW.'div {padding-top:calc(25% - 5px); break-before:page}';
+        $this->assertPdfPages($rules, self::THREE.'<div></div>DE', ['A', 'B', 'C', 'DE']);
+    }
+
+    public function testAnEmptyFlowRootLosesItsOnlyInnerMarginAfterAForcedPageBreak(): void
+    {
+        $rules = self::NARROW.'div {display:flow-root; break-before:page} p {margin-top:calc(25% - 5px)}';
+        $this->assertPdfPages($rules, self::THREE.'<div><p></p></div>DE', ['A', 'B', 'C', 'DE']);
+    }
+
+    public function testPercentageMarginsUseTheNewSheetWidthAfterAForcedPageBreak(): void
+    {
+        $css = '@page:nth(4) {height:40px} p {break-before:page; margin-top:10%}';
+        $pages = $this->pages(self::THREE.'<p>DEFGHI</p>', $css, self::NARROW);
+        self::assertSame([[['DE', 0, 16]], [['FGHI', 0, 14]]], $this->lines(array_slice($pages, 3)));
+    }
+
+    public function testAForcedPageBreakBeforeTheLastBlockShiftsTheParentBorder(): void
+    {
+        $css = '@page:nth(3) {height:40px} section {border-bottom:2px solid red}'
+            .'div {padding-top:calc(10px - 25%); background:lime; break-before:page}';
+        $pages = $this->pages('A<br>B<section>C<br>D<div></div></section>DE', $css, self::NARROW);
+        self::assertSame([['C', 0, 14], ['D', 0, 34]], $this->lines($pages)[2]);
+        self::assertEquals([new Rectangle('ff0000', 0, 5, 20, 2), new Rectangle('00ff00', 0, 0, 20, 5)], $pages[3]);
+    }
+
+    public function testAnEmptyBlockAfterABlankSheetUsesItsOwnSheetWidthForPercentageLengths(): void
+    {
+        $css = 'div {padding-top:calc(10px - 25%); background:lime; break-before:left}';
+        $pages = $this->pages('A<br>B<div></div>DE', $css, self::NARROW);
+        self::assertSame([], $pages[2]);
+        self::assertEquals([new Rectangle('00ff00', 0, 0, 20, 5)], $pages[3]);
+    }
+
+    public function testAnEmptyBlockGainsPaddingWithBreakAfterOnThePreviousBlock(): void
+    {
+        $css = 'p {break-after:page} div {padding-top:calc(10px - 25%); background:lime}';
+        $pages = $this->pages('<p>'.self::THREE.'</p><div></div>DE', $css, self::NARROW);
+        self::assertEquals([new Rectangle('00ff00', 0, 0, 20, 5)], $pages[3]);
+    }
+
+    public function testAnEmptyFlowRootGainsAnInnerMarginAfterAForcedPageBreak(): void
+    {
+        $css = 'div {display:flow-root; background:lime; break-before:page} p {margin-top:calc(10px - 25%)}';
+        $pages = $this->pages(self::THREE.'<div><p></p></div>DE', $css, self::NARROW);
+        self::assertEquals([new Rectangle('00ff00', 0, 0, 20, 5)], $pages[3]);
+    }
+
+    public function testNoSheetIsAddedWhenTheLastBlocksPaddingResolvesToZeroOnTheNextSheet(): void
+    {
+        $rules = self::NARROW.'div {padding-top:calc(25% - 5px); break-before:page}';
+        $this->assertPdfPages($rules, self::THREE.'<div></div>', ['A', 'B', 'C']);
+    }
+
+    public function testTheParentBorderFitsWithTheLastLineWhenPaddingResolvesToZeroAfterAForcedBreak(): void
+    {
+        $css = '@page:nth(3) {height:22px} section {border-bottom:2px solid red}'
+            .'div {padding-top:calc(25% - 5px); break-before:page}';
+        $pages = $this->pages('A<br>B<section>C<div></div></section>DE', $css, self::NARROW);
+        self::assertEquals(new Rectangle('ff0000', 0, 20, 40, 2), $pages[2][0]);
+        self::assertSame([['DE', 0, 14]], $this->lines($pages)[3]);
+    }
+
+    public function testTheLastLineFitsBeforeAnEmptyBlockWhenThePrecedingParagraphForcesABreak(): void
+    {
+        $rules = self::NARROW.'@page:nth(3) {height:40px} section {border-bottom:2px solid red}'
+            .'p {break-after:page} div {padding-top:calc(10px - 25%)}';
+        $this->assertPdfPages($rules, 'A<br>B<section>C<p>D</p><div></div></section>DE', ['A', 'B', 'CD', '', 'DE']);
+    }
+
+    public function testTheParentBorderFollowsAnEmptyFlowRootWhoseMarginChangesAfterAForcedBreak(): void
+    {
+        $css = '@page:nth(3) {height:40px} section {border-bottom:2px solid red}'
+            .'div {break-before:page; display:flow-root} p {margin-top:calc(10px - 25%)}';
+        $pages = $this->pages('A<br>B<section>C<br>D<div><p></p></div></section>DE', $css, self::NARROW);
+        self::assertSame([['C', 0, 14], ['D', 0, 34]], $this->lines($pages)[2]);
+        self::assertEquals([new Rectangle('ff0000', 0, 5, 20, 2)], $pages[3]);
+    }
+
+    public function testTheFirstBlockOnTheFourthSheetCanFollowAForcedBreakInsideItsParent(): void
+    {
+        $rules = self::NARROW.'@page:nth(3) {height:40px} section {border-bottom:2px solid red}'
+            .'div {padding-top:calc(10px - 25%)} p {break-before:page}';
+        $this->assertPdfPages($rules, 'A<br>B<section>C<br>D<div><p></p></div></section>DE', ['A', 'B', 'CD', '', 'DE']);
     }
 
     public function testGalleyRejectsAPageNameChangeAfterASizeChange(): void

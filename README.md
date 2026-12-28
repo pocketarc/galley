@@ -864,7 +864,7 @@ See the [CSS draft](https://www.w3.org/TR/css-gcpm-3/#document-page-selectors) f
 
 You can select pages by position only within the whole document. Galley rejects `@page Notes:nth(2)` and `@page :nth(2 of Notes)`.
 
-In a continuous flow, you can vary the printable width and height by physical sheet position. For example, use `@page :nth(4) { width: 240px }` to narrow only the fourth sheet. The same conditions apply as for automatic page breaks between facing pages of different widths.
+Use `@page :nth(4) { width: 240px }` to narrow only the fourth sheet. Galley uses per-sheet layout when you use `@page :nth()` to give the fourth sheet or any later sheet a different printable width or height than usual for its side. In per-sheet layout, you can force page breaks, including `left` and `right` breaks. If widths simply alternate between left and right sheets, Galley uses the regular break planner and its restrictions on forced breaks still apply. Both layouts have the same restrictions on page name changes, `avoid`, `widows` and `orphans`.
 
 The regular break planner checks the printable width and height of each sheet after sheet 3. Even sheets must match sheet 2 and odd sheets must match sheet 3. Galley calculates both reference sizes using the current sheet's page name, even if sheets 2 and 3 had different names. Inserted blank sheets can have their own dimensions.
 
@@ -1044,7 +1044,7 @@ Facing pages can have different printable heights. For example, increasing the t
 
 Galley can rewrap text when the printable width changes at an automatic page break after the second sheet. Any line must be able to start a new sheet.
 
-- Keep the text in one continuous flow. You can use the same page name throughout. To choose the starting side, set `break-before: left` or `break-before: right` on the first block. Galley uses the section planner for any later forced break or change of page name.
+- Use the same page name throughout or leave all sheets unnamed. To choose the starting side, set `break-before: left` or `break-before: right` on the first block. In layouts that use the regular break planner, Galley uses the section planner for subsequent forced breaks.
 - Set `widows` and `orphans` to 1. Omit break avoidance.
 - Blocks with text or child rows must have automatic height and no minimum height.
 - The first line must fit with the top padding, top border and any retained top margin. The last row must fit with the bottom padding, borders and enclosed margins of every block that ends there. Galley ignores trailing collapsed whitespace and metadata when identifying the last row. In a continuous flow, the printable width can change at an automatic page break after sheet two. If there isn't enough room for the bottom edges, Galley rewraps the last child's final line of text or moves its final empty row to the next sheet. Galley calculates percentage margins and padding from the containing block's content width on the sheet where they appear.
