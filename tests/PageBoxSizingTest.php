@@ -51,6 +51,31 @@ final class PageBoxSizingTest extends TestCase
             [$paper->printableWidthPx, $paper->printableHeightPx, $paper->widthPx, $paper->heightPx]);
     }
 
+    #[TestWith(['', 'inherit', 160])]
+    #[TestWith(['html{box-sizing:border-box}', 'inherit', 140])]
+    #[TestWith(['html{box-sizing:border-box}', 'var(--box, inherit)', 140])]
+    #[TestWith(['html{box-sizing:border-box}', 'unset', 160])]
+    #[TestWith(['body{box-sizing:border-box}', 'inherit', 160])]
+    #[TestWith(['html{--box:border-box;box-sizing:var(--box)}', 'inherit', 140])]
+    public function testPagesInheritBoxSizingFromTheRootElement(string $rules, string $sizing, int $width): void
+    {
+        $html = '<style>'.$rules.'@page{size:240px 140px;margin:0;padding:8px;border:2px solid;'
+            .'width:160px;box-sizing:'.$sizing.'}</style>X';
+        $paper = Pdf::html($html)->paper;
+        self::assertSame([$width, $width + 20], [$paper->printableWidthPx, $paper->widthPx]);
+    }
+
+    public function testInheritedBoxSizingMatchesExplicitBoxSizingAcrossTheDocument(): void
+    {
+        $html = '<style>html{box-sizing:border-box}body,p{box-sizing:inherit;width:100%;padding:4px}'
+            .'@page{size:320px 200px;margin:40px;padding:8px;border:2px solid;width:200px;box-sizing:inherit;'
+            .'@top-left{content:"Orders";box-sizing:inherit;width:80px;padding:4px;background:navy}}'
+            .'p+p{break-before:page}</style><p>A</p><p>B</p>';
+        $pdf = Pdf::html($html);
+        self::assertSame([180, 180], array_column($pdf->papers, 'printableWidthPx'));
+        self::assertSame(Pdf::html(str_replace('inherit', 'border-box', $html))->output(), $pdf->output());
+    }
+
     public function testEachPageSelectsItsOwnSizingModel(): void
     {
         $html = '<style>@page {size:400px 200px; margin:10%; padding:5%; border:solid 2px; width:50%; height:50%}'

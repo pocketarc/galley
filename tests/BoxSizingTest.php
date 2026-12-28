@@ -82,6 +82,67 @@ final class BoxSizingTest extends TestCase
         self::assertSame(Pdf::html($reference, $paper)->output(), Pdf::html($html, $paper)->output());
     }
 
+    #[TestWith(['inherit'])]
+    #[TestWith(['INHERIT'])]
+    #[TestWith(['\69 nherit'])]
+    #[TestWith(['var(--sizing, inherit)'])]
+    #[TestWith(['inherit !important; box-sizing: content-box'])]
+    public function testBlocksInheritBoxSizingFromTheirParent(string $value): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/box-sizing-print.html');
+        self::assertIsString($html);
+        $child = str_replace('box-sizing: border-box', 'box-sizing: '.$value, $html, $count);
+        self::assertSame(1, $count);
+        $actual = str_replace('<style>', '<style>@supports (box-sizing:inherit) { body { box-sizing: border-box } }', $child);
+        self::assertSame(Pdf::html($html)->output(), Pdf::html($actual)->output());
+    }
+
+    public function testBoxSizingInheritsFromTheImmediateParentAndDefaultsToContentBox(): void
+    {
+        $html = '<style>html{box-sizing:inherit}body{box-sizing:border-box}div{box-sizing:inherit}'
+            .'b,p{display:block;box-sizing:inherit;width:60px;padding:0 8px;background:navy}</style>'
+            .'<div><p>A</p><section><p>B</p></section><span><b>C</b></span></div>';
+        [$page] = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        $boxes = array_filter($page, static fn ($item) => $item instanceof Rectangle);
+        self::assertEquals([60, 76, 76], array_column($boxes, 'widthPx'));
+    }
+
+    #[TestWith(['initial'])]
+    #[TestWith(['unset'])]
+    #[TestWith(['var(--missing)'])]
+    public function testInheritedBoxSizingCanBeReset(string $value): void
+    {
+        $html = '<style>section{box-sizing:border-box}p{width:60px;padding:4px;background:red;'
+            .'box-sizing:inherit;box-sizing:'.$value.'}</style><section><p>X</p></section>';
+        self::assertSame(Pdf::html(str_replace($value, 'content-box', $html))->output(), Pdf::html($html)->output());
+    }
+
+    public function testGeneratedBlocksInheritBoxSizingFromTheirOriginatingElement(): void
+    {
+        $html = '<style>p{box-sizing:border-box}p::before,p::after{content:"X";display:block;box-sizing:inherit;'
+            .'width:100%;padding:0 8px;border:2px solid}</style><p>Y</p>';
+        self::assertSame(Pdf::html(str_replace('inherit', 'border-box', $html))->output(), Pdf::html($html)->output());
+    }
+
+    public function testGalleyAppliesInheritedBoxSizingBeforeResolvingPercentageHeights(): void
+    {
+        $html = '<style>html{height:100%;box-sizing:border-box}body,section,p{box-sizing:inherit;height:100%;padding:4px;'
+            .'border:1px solid}p{background:navy}</style><section><p>A</p></section>';
+        $paper = new Paper(140, 90, 0);
+        [$page] = iterator_to_array(TextLayout::pages(Flow::read($html, $paper)));
+        self::assertContainsEquals(new Rectangle('000080', 11, 11, 118, 68), $page);
+        $reference = str_replace('inherit', 'border-box', $html);
+        self::assertSame(Pdf::html($reference, $paper)->output(), Pdf::html($html, $paper)->output());
+    }
+
+    public function testInheritedBoxSizingAppliesToHiddenContentAndDisclosures(): void
+    {
+        $html = '<style>details{box-sizing:border-box}details::details-content,p{width:100%;box-sizing:inherit;'
+            .'padding:4px;border:2px solid}p{content-visibility:hidden;height:32px}</style>'
+            .'<details open><summary>A</summary><p>B</p></details>C';
+        self::assertSame(Pdf::html(str_replace('inherit', 'border-box', $html))->output(), Pdf::html($html)->output());
+    }
+
     public function testAutoDimensionsStillUseTheAvailableSpaceAndContentHeight(): void
     {
         $body = '<p style="margin:0 8px; padding:0 3px; border:2px solid; width:auto; height:auto">12345678901</p>';

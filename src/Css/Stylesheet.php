@@ -52,7 +52,7 @@ final class Stylesheet
 
     private const array BOX_KEYWORD_DEFAULTS = [
         'break-before' => PageBreak::Auto, 'break-after' => PageBreak::Auto, 'break-inside' => PageBreak::Auto,
-        'margin-break' => 'auto', 'page' => null, 'contain' => 'none',
+        'margin-break' => 'auto', 'page' => null, 'contain' => 'none', 'box-sizing' => 'content-box',
     ];
     private const array OVERFLOW_DEFAULTS = [
         'overflow-x' => 'visible', 'overflow-y' => 'visible',
@@ -70,6 +70,7 @@ final class Stylesheet
     public private(set) bool $needsViewportCheck = false;
     public private(set) bool $startsLeft = false;
     private readonly ComputedFont $rootFont;
+    private readonly string $rootBoxSizing;
     private readonly TextTransform $rootTransform;
     private readonly LengthCalculation|string $rootUnderlineOffset;
     private readonly string $rootUnderlinePosition;
@@ -219,6 +220,7 @@ final class Stylesheet
         $this->font = $this->rootFont->face;
         $this->fontSizePx = $this->rootFont->sizePx;
         $this->lineHeightPx = $this->rootFont->lineHeightPx;
+        $this->rootBoxSizing = $style['box-sizing'][1] ?? 'content-box';
         $this->rootColor = Color::resolve($style['color'][1] ?? null, Color::BLACK);
         $this->rootTransform = $style['text-transform'][1] ?? TextTransform::None;
         $this->rootUnderlineOffset = $style['text-underline-offset'][1] ?? 'auto';
@@ -745,6 +747,9 @@ final class Stylesheet
         }
 
         $variablePaper = $this->hasPageVariables && $this->computePageVariables($style);
+        if (($style['box-sizing'][1] ?? null) === 'inherit') {
+            $style['box-sizing'][1] = $this->rootBoxSizing;
+        }
         self::inheritBackground($style, []);
         $named = false;
         $byPosition = false;
@@ -798,6 +803,9 @@ final class Stylesheet
             $boxFont = $font->child($rules, $this->rootFont, $prefix);
             $this->computeColors($rules, $boxFont, $prefix);
             $color = Color::resolve($rules[$prefix.'color'][1] ?? null, $pageColor);
+            if (($rules[$prefix.'box-sizing'][1] ?? null) === 'inherit') {
+                $rules[$prefix.'box-sizing'][1] = $rules['box-sizing'][1] ?? 'content-box';
+            }
             self::inheritBackground($rules, $rules, $prefix);
             $background = $rules[$prefix.'background-color'][1] ?? null;
             $boxAlignment = $this->pageAlignment($alignment, $rules, $boxFont, $prefix, $horizontal);

@@ -282,6 +282,7 @@ sources:
   - tests/PageBackgroundTest.php
   - tests/PageBleedTest.php
   - tests/PageBorderTest.php
+  - tests/PageBoxSizingTest.php
   - tests/PaginationVariablesTest.php
   - tests/NamedPageProofTest.php
   - tests/BlankPageTest.php
@@ -3991,7 +3992,7 @@ With `margin: auto` alone, the printable area fills the space inside the padding
 
 With `border-box`, each side uses 10 pixels of the specified width for padding and border. A hidden border takes no space. Galley throws `InvalidArgumentException` if the final dimensions leave no room for content.
 
-The page's sizing model has no effect on the sizing model of [margin boxes](/reference/html/#margin-box-size-limits) or [blocks](/reference/html/#box-sizing).
+In `@page`, `box-sizing: inherit` copies the sizing model of the root `html` element. For example, with `html { box-sizing: border-box }`, replacing `border-box` with `inherit` in the page rule above still leaves 280 pixels for text. [Blocks](/reference/html/#box-sizing) take their sizing model from the document tree. [Margin boxes](/reference/html/#margin-box-size-limits) can inherit from the page.
 
 ### Printable dimensions at page breaks
 
@@ -4567,7 +4568,9 @@ Use `min-width`, `max-width`, `min-height` and `max-height` to limit the size of
 
 The row is 200 pixels wide. The 60% limit gives the header 120 pixels including its padding and border. That leaves 100 pixels for the text. The height limit leaves 24 pixels for one line. With the default `content-box`, the same limits would allow 120 by 28 pixels for the text alone.
 
-Each box has its own `box-sizing`. Margins sit outside either box. With `border-box`, padding and borders keep their full sizes even if they exceed the specified dimensions. The content area can shrink to zero for an empty label. Galley throws `InvalidArgumentException` if the text or the box no longer fits.
+Each margin box defaults to `content-box`. With `box-sizing: inherit`, it uses the sizing model of the selected page. For example, if only `@page :left` sets `box-sizing: border-box`, a header with `box-sizing: inherit` includes padding and borders in its width only on left-hand pages.
+
+Both sizing models leave margins outside the box. With `border-box`, padding and borders keep their full sizes even if they exceed the specified dimensions. The content area can shrink to zero for an empty label. Galley throws `InvalidArgumentException` if the text or the box no longer fits.
 
 When a box reaches a limit, Galley [divides the space](/reference/html/#alignment-and-overflow) again. For example, two equal labels would each get 100 pixels in a 200-pixel row. If the left label has a maximum width of 70 pixels, the right label gets the other 130. If the right label also has a minimum width of 150 pixels, the left gets 50. This example assumes no margins, padding or borders.
 
@@ -5287,14 +5290,14 @@ With `height: auto`, a maximum leaves shorter content at its natural height. The
 
 ### Box sizing
 
-Each block defaults to `content-box`, even inside a parent with `box-sizing: border-box`. Both keywords are case-insensitive. Margins always sit outside the box. Galley calculates automatic dimensions the same way for both keywords, then applies any limits using the chosen box.
+Each block defaults to `content-box`, even inside a parent with `box-sizing: border-box`. Use `box-sizing: inherit` to copy the immediate parent's sizing model. On `html`, `inherit` gives `content-box`. The keywords are case-insensitive. Margins always sit outside the box. Galley calculates automatic dimensions the same way for both keywords, then applies any limits using the chosen box.
 
 | Value | Specified width and width limits | Specified height and height limits |
 | --- | --- | --- |
 | `content-box` | Content only | Content only |
 | `border-box` | Content, left and right padding, and side borders | Content, top and bottom padding, and top and bottom borders |
 
-For example, this paragraph fills a 120-pixel parent. Each side takes 10 pixels of padding and a 2-pixel border, leaving 96 pixels for text. With `content-box`, the same paragraph would need 144 pixels and Galley would reject it.
+For example, this paragraph fills a 120-pixel parent. Each side takes 10 pixels of padding and a 2-pixel border, leaving 96 pixels for text. Setting `box-sizing: border-box` on the `div` and `box-sizing: inherit` on the paragraph gives the same result. With `content-box`, the same paragraph would need 144 pixels and Galley would reject it.
 
 ```html
 <div style="width: 120px">
