@@ -1007,9 +1007,8 @@ final class TextLayout
 
     private function block(Block $block, ?BlockBox $parent): Generator
     {
-        if ($this->wrapPerSheet && ($block->height !== null || $block->minimumHeight > 0 || $block->intrinsicHeight > 0
-            || $block->breakBefore === PageBreak::Avoid || $block->breakAfter === PageBreak::Avoid
-            || $block->breakInside === PageBreak::Avoid)) {
+        if ($this->wrapPerSheet && ($block->breakBefore === PageBreak::Avoid
+            || $block->breakAfter === PageBreak::Avoid || $block->breakInside === PageBreak::Avoid)) {
             throw new InvalidArgumentException(Paginator::WIDTH_CHANGE);
         }
         $breaker = $this->breakerFor($block->alignment->font);
@@ -1205,6 +1204,11 @@ final class TextLayout
                 $beforeBreak = null;
             }
             if (!$started) {
+                // A height limit on a block with text or child rows may require an earlier page break.
+                if ($this->wrapPerSheet
+                    && ($block->height !== null || $block->minimumHeight > 0 || $block->intrinsicHeight > 0)) {
+                    throw new InvalidArgumentException(Paginator::WIDTH_CHANGE);
+                }
                 $started = true;
                 $row->error ??= $box->topError;
                 $maximum = $block->height === null ? $box->maximumHeight : null;
@@ -1240,11 +1244,8 @@ final class TextLayout
                 || ($block->flowRoot && $this->hasInnerMargin($block->pageName))) {
                 yield from $this->selectPage($block->pageName, $this->pendingBefore);
                 $selected = true;
-                // When only the top edge takes up space, the last child's bottom margin can still collapse with
-                // the next block's top margin.
-                $includeInner = $block->flowRoot || $box->bottomInset > 0;
                 if ($this->sheetBottom !== null && ($this->cursor >= $this->sheetBottom
-                    || $this->cursor + $this->gapBeforeRow($includeInner) + $box->bottomInset > $this->sheetBottom)) {
+                    || $this->emptyBottom($block, $box) > $this->sheetBottom)) {
                     yield from $this->nextTextSheet();
                 }
                 $box->top = $this->startRow($box);
@@ -1267,7 +1268,7 @@ final class TextLayout
             $box->measureBottomPadding($this->paper);
         }
         $this->marginError ??= $box->bottomError;
-        if ($block->flowRoot || $box->bottomInset > 0 || ($block->height !== null && ($started || $box->topInset > 0))) {
+        if (self::enclosesBottomMargin($block, $box, $started)) {
             $this->applyMargins(leading: false);
             if ($block->height !== null && $this->cursor > $minimumBottom) {
                 if ($last === null) {
@@ -1353,7 +1354,7 @@ final class TextLayout
                 throw new InvalidArgumentException(Paginator::WIDTH_CHANGE);
             }
             // If the line and the gap above it don't fit, the line must wrap at the next sheet's width.
-            if ($this->sheetBottom !== null && $this->cursor + $this->gapBeforeRow()
+            if ($this->sheetBottom !== null && $this->cursor + $this->gapBeforeLine()
                 + $this->lineHeight($parent->breaker ?? $this->breaker) > $this->sheetBottom) {
                 yield from $this->nextTextSheet();
             }
@@ -1441,12 +1442,39 @@ final class TextLayout
         return $top;
     }
 
-    private function gapBeforeRow(bool $includeInner = true): int
+    private static function enclosesBottomMargin(Block $block, BlockBox $box, bool $started): bool
     {
-        if ($this->percentageMargins === [] && $this->pendingOpenings === []) {
-            return $includeInner ? $this->pendingMargin : 0;
+        // If only the top edge takes up space, the last child's bottom margin can still collapse with
+        // the next block's top margin.
+        return $block->flowRoot || $box->bottomInset > 0 || ($block->height !== null && ($started || $box->topInset > 0));
+    }
+
+    private function emptyBottom(Block $block, BlockBox $box): int
+    {
+        $probe = $this->beforeRow();
+        if ($box->topInset === 0 && !$block->flowRoot) {
+            $probe->applyMargins();
+        }
+        // Enclosed margins can account for part or all of a block's minimum height.
+        $minimum = $probe->cursor + $box->minimumHeight;
+        if (self::enclosesBottomMargin($block, $box, false)) {
+            $probe->applyMargins(leading: false);
         }
 
+        return max($minimum, $probe->cursor) + $box->bottomInset;
+    }
+
+    private function gapBeforeLine(): int
+    {
+        if ($this->percentageMargins === [] && $this->pendingOpenings === []) {
+            return $this->pendingMargin;
+        }
+
+        return $this->beforeRow()->applyMargins() - $this->cursor;
+    }
+
+    private function beforeRow(): self
+    {
         // The same percentage margin can resolve to a fractional pixel on this sheet and a whole number of pixels on
         // the next.
         $probe = clone $this;
@@ -1454,7 +1482,7 @@ final class TextLayout
             $probe->openBlocks(trial: true);
         }
 
-        return ($includeInner ? $probe->applyMargins() : $probe->cursor) - $this->cursor;
+        return $probe;
     }
 
     private function nextTextSheet(): Generator
@@ -1605,7 +1633,7 @@ final class TextLayout
                 $trial = $this->sheetBottom !== null && ($inline->variableHeight || $hyphen !== null);
                 $candidate = $trial ? clone $inline : $inline;
                 $styles = $line === '' && $wraps ? null : $candidate->takeStyles($lineStart, $length, !$wraps, $hyphen);
-                if ($trial && $styles !== null && $this->cursor + $this->gapBeforeRow()
+                if ($trial && $styles !== null && $this->cursor + $this->gapBeforeLine()
                     + $this->lineHeight($breaker, $styles) > $this->sheetBottom) {
                     $lines = null;
                     continue;
