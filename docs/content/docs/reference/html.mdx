@@ -5385,7 +5385,7 @@ The block itself must still fit its parent. [Height limits](#height-limits), [li
 
 ### Text overflow
 
-[`text-overflow`](https://www.w3.org/TR/css-overflow-4/#text-overflow) controls how a [content block](#content-blocks) marks the end of a line that is too wide. It applies to the block’s own lines when the block clips horizontal overflow. It has no effect with `overflow: visible` or vertical clipping alone.
+[`text-overflow`](https://www.w3.org/TR/css-overflow-4/#text-overflow) controls how a [content block](#content-blocks) marks the end of a line that is too wide. It applies to the block’s own lines when the block clips them horizontally. [Paint containment](#paint-containment) supplies that clip even with `overflow: visible`. Vertical clipping alone has no effect.
 
 ```html
 <p style="font-size: 20px; width: 6ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis">BOX-123456</p>
@@ -5394,21 +5394,23 @@ The block itself must still fit its parent. [Height limits](#height-limits), [li
 | Value | Printed label in Courier |
 | --- | --- |
 | `clip` (initial), `initial`, `unset` | `BOX-12` |
-| `ellipsis` or `"…"` | `BOX-1…` |
-| `".."` | `BOX-..` |
+| `ellipsis`, `"…"` or `clip ellipsis` | `BOX-1…` |
+| `".."` or `"LEFT" ".."` | `BOX-..` |
 | `""` | `BOX-12` |
+
+One value sets the right marker. With two values, the first sets the left marker and the second sets the right marker. Each accepts `clip`, `ellipsis` or a quoted string. Galley checks both values. Only the right marker appears because Galley prints [left-to-right lines](#writing-mode-and-direction) without scrolling. A negative [indent](#text-indentation) moves the start of the line to the left.
 
 Galley wraps the text first. A line that fits has no marker. For an overflowing line, Galley measures how many characters fit beside the marker, accounting for indentation, inside list markers, font changes, spacing and tab stops. The first character stays in place even when the edge cuts through it or the marker. Galley keeps both letters of an uppercase `ß` together.
 
 At a width of 66 pixels, the same column holds five and a half characters. With `clip`, part of the `2` appears. With `""`, the label ends after the `1`.
 
-A quoted marker accepts up to 256 supported characters after Galley decodes CSS escapes and normalizes whitespace. Quoted keywords such as `"clip"` print literally. A sequence of forced line breaks and adjacent spaces or tabs becomes one space, even with `white-space: pre`. A break next to a zero-width space disappears.
+Each quoted marker accepts up to 256 supported characters after Galley decodes CSS escapes and normalizes whitespace. Quoted keywords such as `"clip"` print literally. A sequence of forced line breaks and adjacent spaces or tabs becomes one space, even with `white-space: pre`. A break next to a zero-width space disappears.
 
 The marker uses the block’s font, color, baseline, word spacing, letter spacing and decorations. Inline backgrounds and decorations end with the last visible character. The PDF retains the full label, including the hidden suffix. The marker contributes no replacement text when copied. Link rectangles, bookmarks and page breaks follow the original text.
 
 `text-overflow` also accepts `inherit`, `revert`, `revert-layer` and [variables](#custom-properties). Child blocks default to `clip`. Use `inherit` on a child with its own horizontal clip to reuse the parent’s setting. With `overflow: clip`, setting `text-overflow` to `ellipsis` or a string lets unbreakable text exceed the line width. The default `text-overflow: clip` keeps the usual [layout limits](#block-layout).
 
-Galley rejects two-value forms, `fade` and `fade()`. The property is unavailable on `html`, `body`, inline boxes, pages and margin boxes.
+Use `initial`, `unset`, `inherit`, `revert` or `revert-layer` only as the entire value. Galley rejects `fade`, `fade()` and lists of three or more markers. The property is unavailable on `html`, `body`, inline boxes, pages and margin boxes.
 
 ### Overflow clip margin
 

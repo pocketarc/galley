@@ -142,8 +142,11 @@ final class TextOverflowTest extends PaginationTestCase
         self::assertSame($visible, $line->ellipsis !== null);
     }
 
-    #[TestWith(['p{text-overflow:clip ellipsis}'])]
-    #[TestWith(['p{text-overflow:"..." clip}'])]
+    #[TestWith(['p{text-overflow:clip inherit}'])]
+    #[TestWith(['p{text-overflow:initial clip}'])]
+    #[TestWith(['p{text-overflow:clipellipsis}'])]
+    #[TestWith(['p{text-overflow:fade ellipsis}'])]
+    #[TestWith(['p{text-overflow:clip fade(2px)}'])]
     #[TestWith(['@media screen{p{text-overflow:fade}}'])]
     #[TestWith(['span{text-overflow:ellipsis}'])]
     #[TestWith(['body{text-overflow:ellipsis}'])]

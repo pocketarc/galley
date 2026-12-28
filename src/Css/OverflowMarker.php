@@ -10,16 +10,30 @@ final readonly class OverflowMarker
 {
     private function __construct(public string $text) {}
 
-    public static function parse(string $value, array $strings): ?self
+    public static function parse(string $value, array $strings): string|self|null
     {
-        if ($value === 'ellipsis') {
-            return new self("\x85");
-        }
-        if (!preg_match('/\A\x1f(\d+)\x1f\z/', $value, $token) || !isset($strings[$token[1]])) {
-            return null;
+        $offset = 0;
+        for ($side = 0; $side < 2; ++$side) {
+            if (!preg_match('/(clip\b|ellipsis\b|\x1f(\d++)\x1f)\s*+/A', $value, $token, 0, $offset)) {
+                return null;
+            }
+            $marker = match ($token[1]) {
+                'clip' => 'clip',
+                'ellipsis' => new self("\x85"),
+                default => isset($strings[$token[2]]) ? self::fromString($strings[$token[2]]) : null,
+            };
+            $offset += strlen($token[0]);
+            // Galley supports only horizontal left-to-right layout without scrolling.
+            if ($marker === null || $offset === strlen($value)) {
+                return $marker;
+            }
         }
 
-        $text = $strings[$token[1]];
+        return null;
+    }
+
+    private static function fromString(string $text): ?self
+    {
         if (strpbrk($text, "\r\n\f") !== false) {
             // A break next to a zero-width space disappears. Other breaks become a single space, even with white-space: pre.
             $text = preg_replace_callback('/[ \t\r\n\f]++/', static fn (array $run) =>
