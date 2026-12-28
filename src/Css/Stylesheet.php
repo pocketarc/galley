@@ -1133,9 +1133,40 @@ final class Stylesheet
         return true;
     }
 
-    private function registerTargets(Element $source, GeneratedText $text): void
+    private function hasGeneratedSource(Element $element, array $sides, string $side): bool
     {
-        foreach ($text->targets($source) as $reference) {
+        // Hidden boxes can supply running titles, so source visibility matters only for generated text.
+        if ($this->skipsContent($element) || !$this->visibleTarget($element)) {
+            return false;
+        }
+        if ($side === 'marker') {
+            return $this->isListItem($element);
+        }
+
+        $owner = explode('::', $side, 2)[0];
+        $rules = $sides[$owner] ?? [];
+        $display = $rules['display'][1] ?? null;
+        if ($display === 'none' || ($rules['content-visibility'][1] ?? null) === 'hidden') {
+            return false;
+        }
+        if ($side === $owner) {
+            return true;
+        }
+        if (!in_array($display, self::LIST_DISPLAYS, true)) {
+            return false;
+        }
+        if (!isset($rules['content'])) {
+            // Quotations have both a prefix and a suffix by default.
+            return $element->localName === 'q';
+        }
+        $content = $rules['content'][1];
+
+        return $content instanceof GeneratedText && $content->generatesBox($element);
+    }
+
+    private function registerTargets(Element $source, array $references): void
+    {
+        foreach ($references as $reference) {
             $target = $reference->element($source, $this);
             if ($target === null || !$this->visibleTarget($target)) {
                 continue;
@@ -1164,9 +1195,9 @@ final class Stylesheet
                 $content = $rules['content'][1] ?? null;
                 if ($content instanceof GeneratedText) {
                     $content->validateLeader($side);
-                    $owner = explode('::', $side, 2)[0];
-                    if (($sides[$owner]['content-visibility'][1] ?? null) !== 'hidden') {
-                        $this->registerTargets($element, $content);
+                    $references = $content->targets($element);
+                    if ($references !== [] && $this->hasGeneratedSource($element, $sides, $side)) {
+                        $this->registerTargets($element, $references);
                     }
                 }
             }
@@ -1181,10 +1212,10 @@ final class Stylesheet
                 }
             }
             if (isset($properties['bookmark-label'])) {
-                $this->registerTargets($element, $properties['bookmark-label'][1]);
+                $this->registerTargets($element, $properties['bookmark-label'][1]->targets($element));
             }
             foreach ($properties['string-set'][1] ?? [] as [, $text]) {
-                $this->registerTargets($element, $text);
+                $this->registerTargets($element, $text->targets($element));
             }
         }
         $root = $this->document->documentElement;
