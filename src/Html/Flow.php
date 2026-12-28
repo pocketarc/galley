@@ -406,7 +406,7 @@ final readonly class Flow implements IteratorAggregate
                         transform: $style['text-transform'] ?? $transform,
                         decoration: TextDecoration::forElement($tag, $style, $alignment->font->sizePx, null),
                         wrapping: $childWrapping, tabSize: $childTabSize, containingHeight: $height);
-                    if (array_any(array_keys($style), Stylesheet::rootBoxProperty(...))) {
+                    if (Block::containsPaint($style) || array_any(array_keys($style), Stylesheet::rootBoxProperty(...))) {
                         yield new Block($style, $children, $pageName, $alignment, TextRole::P,
                             containingHeight: $this->paper->printableHeightPx, root: true);
                     } else {

@@ -76,7 +76,8 @@ final readonly class Block
     ) {
         $this->scrollContainer = Declarations::scrollContainer($style);
         $this->textOverflow = $style['text-overflow'] ?? 'clip';
-        $this->flowRoot = $root || $this->scrollContainer
+        $paint = self::containsPaint($style);
+        $this->flowRoot = $root || $paint || $this->scrollContainer
             || in_array($style['display'] ?? null, ['flow-root', 'flow-root list-item'], true);
         $this->marginTop = $style['margin-top'] ?? 0;
         $this->marginBottom = $style['margin-bottom'] ?? 0;
@@ -97,8 +98,10 @@ final readonly class Block
         $this->color = $style['color'] ?? Color::BLACK;
         $this->background = $style['background-color'] ?? null;
         $this->backgroundClip = $style['background-clip'] ?? 'border-box';
-        $this->clipX = $this->scrollContainer || ($style['overflow-x'] ?? 'visible') === 'clip';
-        $this->clipY = $this->scrollContainer || ($style['overflow-y'] ?? 'visible') === 'clip';
+        // Paint containment clips during painting. Scroll-container behavior comes from the block's `overflow` value,
+        // which this declaration leaves unchanged.
+        $this->clipX = $paint || $this->scrollContainer || ($style['overflow-x'] ?? 'visible') === 'clip';
+        $this->clipY = $paint || $this->scrollContainer || ($style['overflow-y'] ?? 'visible') === 'clip';
         [$edge, $margin] = $style['overflow-clip-margin'] ?? ['padding-box', 0];
         [$this->clipEdge, $this->clipMargin] = $this->scrollContainer && $edge === 'border-box'
             ? ['padding-box', 0] : [$edge, $margin];
@@ -122,6 +125,11 @@ final readonly class Block
         $this->bookmark = Bookmark::forBlock($role, $style);
         $this->strings = $style['string-set'] ?? [];
         $this->marker = $style['marker'] ?? null;
+    }
+
+    public static function containsPaint(array $style): bool
+    {
+        return in_array($style['contain'] ?? null, ['paint', 'style paint'], true);
     }
 
     public static function heightLimits(array $style, ?int $containingHeight): array

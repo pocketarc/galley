@@ -505,6 +505,8 @@ To print `BOX-..` in the same space, set `text-overflow` to `".."`. Use `""` to 
 
 Use `overflow: clip; overflow-clip-margin: content-box 3px` to let ink extend 3 pixels beyond the content edge. The default edge is `padding-box`. You can also use `border-box`. A negative length moves the edge inward, as described in the [CSS Overflow editor's draft](https://drafts.csswg.org/css-overflow-3/#overflow-clip-margin). A child cannot paint past an ancestor's clip.
 
+Use `section { contain: paint }` to clip the section's contents at the padding edge and keep child margins separate from the section's margins. Set `overflow-clip-margin: 4px` to allow up to four pixels of extra ink beyond the padding edge. The ink reaches that allowance when content paints there. Clipped text remains in the PDF and can be copied. Use `contain: style paint` to isolate counter changes and quote nesting.
+
 Set `--axes: clip visible` and `--cut: -0.5em` on a parent. For a block with `overflow: var(--axes); overflow-clip-margin: var(--cut)`, 8 pixels are clipped from the left and right edges when the block's font size is 16 pixels. `em` clip margins use the font size of the block that applies them. Vertical overflow remains visible.
 
 Use `overflow-clip-margin: content-box calc(4px - 0.5em)` to move the clip inside the content edge by 6 pixels when the block font size is 20 pixels. The block's clip can expand or shrink on each page without changing text layout or page breaks.
@@ -1042,7 +1044,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of the 641 visual comparisons, 357 are test/reference pairs from the original Web Platform Tests (WPT).
+The 642 visual comparisons include 357 test/reference pairs from the original Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
