@@ -151,17 +151,162 @@ final class InitialViewTest extends TestCase
         self::assertOpeningPage($bytes, 2);
     }
 
+    #[TestWith(['', 1, '30.000000'])]
+    #[TestWith(['page', 2, '45.000000'])]
+    #[TestWith(['right', 3, '45.000000'])]
+    public function testTheOpeningViewFollowsTheTargetAcrossPageBreaks(string $break, int $page, string $top): void
+    {
+        $rule = $break === '' ? '' : 'h2 {break-before:'.$break.'}';
+        $html = '<style>@page {size:120px 60px;margin:0;counter-reset:page 1}'.$rule.'</style>'
+            .'<p>Intro</p><h2 id="fees">Fees</h2>';
+        $bytes = Pdf::html($html, initialView: new InitialView(target: 'fees'))->output();
+        self::assertOpeningPage($bytes, $page, '/XYZ 0.000000 '.$top.' null');
+    }
+
+    public function testTheOpeningTargetDoesNotExportItsNameOrEnableLinks(): void
+    {
+        $html = '<a href="#private">Go</a><p id="private">Rates</p>';
+        $plain = Pdf::html($html)->output();
+        $bytes = Pdf::html($html, initialView: new InitialView(target: 'private'))->output();
+        self::assertSame(self::afterCatalog($plain), self::afterCatalog($bytes));
+        foreach (['/Names', '/Annots', '/URI', '/JavaScript', 'private', bin2hex('private')] as $entry) {
+            self::assertStringNotContainsString($entry, $bytes);
+        }
+        self::assertStringContainsString('/OpenAction [', $bytes);
+    }
+
+    #[TestWith(['rotate-left', '90.000000 45.000000'])]
+    #[TestWith(['rotate-right', '0.000000 30.000000'])]
+    public function testTheOpeningViewMatchesLinksAndNamedDestinationsOnRotatedSheets(string $orientation, string $position): void
+    {
+        $html = '<style>@page {size:120px 60px;margin:0} p {page:N} @page N {page-orientation:'.$orientation.'}'
+            .'a::after {content:leader(dotted) target-counter(attr(href),page)}</style>'
+            .'<a href="#t">A</a><p id="t">Fees</p>';
+        $bytes = Pdf::html($html, internalLinks: true, namedDestinations: ['t'], initialView: new InitialView(target: 't'))->output();
+        self::assertOpeningPage($bytes, 2, '/XYZ '.$position.' null');
+        self::assertSame(1, preg_match('~/OpenAction (\[[^\]]+\])~', $bytes, $open));
+        self::assertStringContainsString('/Dest '.$open[1], $bytes);
+        self::assertSame(1, preg_match('~/Names \[<74> (\d+) 0 R\]~', $bytes, $names));
+        self::assertStringContainsString("\n".$names[1]." 0 obj\n".$open[1]."\nendobj", $bytes);
+        self::assertStringContainsString('/Contents <'.bin2hex('A..........2').'>', $bytes);
+    }
+
+    public function testAnIdTakesPrecedenceOverAnEarlierNamedAnchor(): void
+    {
+        $html = '<style>@page {size:120px 60px;margin:0}</style>'
+            .'<a name="fees">Link</a><p id="fees">First</p><p id="fees">Second</p>';
+        $bytes = Pdf::html($html, initialView: new InitialView(target: 'fees'))->output();
+        self::assertOpeningPage($bytes, 1, '/XYZ 0.000000 30.000000 null');
+    }
+
+    #[TestWith(['0'])]
+    #[TestWith(['%41'])]
+    #[TestWith(['#fees'])]
+    #[TestWith(['top'])]
+    #[TestWith(['café'])]
+    #[TestWith(['東京'])]
+    public function testTheOpeningTargetUsesLiteralNames(string $name): void
+    {
+        $html = '<style>@page {size:120px 60px;margin:0}</style><p id="A">Title</p><a name="'.$name.'">Fees</a>';
+        $bytes = Pdf::html($html, initialView: new InitialView(target: $name))->output();
+        self::assertOpeningPage($bytes, 1, '/XYZ 0.000000 30.000000 null');
+        self::assertStringNotContainsString('/Dests', $bytes);
+    }
+
+    #[TestWith([''])]
+    #[TestWith(['<h2 id="Fees">Fees</h2>'])]
+    #[TestWith(['<title id="fees">Title</title>'])]
+    #[TestWith(['<h2 hidden id="fees">Fees</h2>'])]
+    #[TestWith(['<div style="display:none"><p id="fees">Hidden</p></div><p id="fees">Visible</p>'])]
+    #[TestWith(['<a name="fees">Link</a><p hidden id="fees">Fees</p>'])]
+    public function testAHiddenOrMissingTargetHasNoOpeningPosition(string $html): void
+    {
+        $this->expectException(OutOfBoundsException::class);
+        $this->expectExceptionMessage('The opening target must match an HTML ID or anchor name that has a position in the PDF.');
+        Pdf::html($html, initialView: new InitialView(target: 'fees'));
+    }
+
+    #[TestWith([''])]
+    #[TestWith(["a\0b"])]
+    #[TestWith(["\xff"])]
+    public function testInvalidOpeningTargetsAreRejected(string $target): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The opening target must be a nonempty UTF-8 string without null bytes.');
+        new InitialView(target: $target);
+    }
+
+    public function testTheOpeningPageAndTargetAreMutuallyExclusive(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Choose either an opening page or an opening target.');
+        new InitialView(page: 1, target: 'fees');
+    }
+
+    public function testTheOpeningViewFollowsWrappedInlineText(): void
+    {
+        $html = '<style>@page {size:48px 20px;margin:0}</style>ABC <span id="fees">DEF</span>';
+        $bytes = Pdf::html($html, initialView: new InitialView(target: 'fees'))->output();
+        self::assertOpeningPage($bytes, 2, '/XYZ 0.000000 15.000000 null');
+    }
+
+    #[RunInSeparateProcess]
+    public function testTheOpeningTargetSurvivesPaginationRetry(): void
+    {
+        $html = '<style>@page {size:96px 40px;margin:0} @page Notes {size:10px 20px}</style>'
+            .'A<p style="break-after:avoid">H</p>B<br>C<div style="page:Notes">'.str_repeat('Z', 8188)
+            .'<span id="last">Z</span></div>';
+        $pdf = Pdf::html($html, initialView: new InitialView(target: 'last'));
+        self::assertCount(8191, $pdf->papers);
+        self::assertOpeningPage($pdf->output(), 8191, '/XYZ 0.000000 15.000000 null');
+    }
+
+    public function testAnOpeningTargetCanShareTheViewWithAPanelAndLayout(): void
+    {
+        $view = new InitialView(panel: NavigationPanel::Bookmarks, layout: PageLayout::OneColumn, target: 'fees');
+        $bytes = Pdf::html(self::GUIDE, initialView: $view)->output();
+        self::assertStringContainsString('/PageMode /UseOutlines /PageLayout /OneColumn', $bytes);
+        self::assertOpeningPage($bytes, 2, '/XYZ 0.000000 756.000000 null');
+    }
+
+    public function testAnUnpublishedTargetDoesNotNeedPdfStringEncoding(): void
+    {
+        $name = str_repeat('x', 65536);
+        $pdf = Pdf::html('<p id="'.$name.'">Fees</p>', initialView: new InitialView(target: $name));
+        self::assertStringNotContainsString('/Dests', $pdf->output());
+        self::assertOpeningPage($pdf->output(), 1, '/XYZ 0.000000 756.000000 null');
+    }
+
+    #[RequiresFunction('gzcompress')]
+    public function testOpeningAtATargetKeepsTheCompressedPageContent(): void
+    {
+        $html = self::GUIDE.str_repeat('Rates ', 60);
+        $plain = Pdf::html($html, compress: true)->output();
+        $bytes = Pdf::html($html, compress: true, initialView: new InitialView(target: 'fees'))->output();
+        self::assertStringContainsString('/FlateDecode', $bytes);
+        self::assertSame(self::afterCatalog($plain), self::afterCatalog($bytes));
+        self::assertOpeningPage($bytes, 2, '/XYZ 0.000000 756.000000 null');
+    }
+
+    public function testTheOpeningViewUsesTheFirstFragmentOfALongBlock(): void
+    {
+        $html = '<style>@page {size:48px 20px;margin:0}</style><p id="fees">123456789ABC</p>';
+        $pdf = Pdf::html($html, initialView: new InitialView(target: 'fees'));
+        self::assertCount(3, $pdf->papers);
+        self::assertOpeningPage($pdf->output(), 1, '/XYZ 0.000000 15.000000 null');
+    }
+
     private static function afterCatalog(string $bytes): string
     {
         return explode("\nxref\n", explode("endobj\n", $bytes, 2)[1], 2)[0];
     }
 
-    private static function assertOpeningPage(string $bytes, int $page): void
+    private static function assertOpeningPage(string $bytes, int $page, string $view = '/Fit'): void
     {
         preg_match_all('~^(\d+) 0 obj\n<< /Type /Page /Parent~m', $bytes, $pages);
         $object = $pages[1][$page - 1];
         $catalog = explode('endobj', $bytes, 2)[0];
         self::assertSame(1, substr_count($catalog, '/OpenAction'));
-        self::assertStringContainsString("/OpenAction [{$object} 0 R /Fit]", $catalog);
+        self::assertStringContainsString("/OpenAction [{$object} 0 R {$view}]", $catalog);
     }
 }

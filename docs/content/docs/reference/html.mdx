@@ -124,6 +124,7 @@ sources:
   - src/PdfOutline.php
   - src/PdfPageLabels.php
   - src/PdfLinks.php
+  - src/InitialView.php
   - src/PdfWriter.php
   - tests/AbbreviationTest.php
   - tests/AnchorTest.php
@@ -131,6 +132,7 @@ sources:
   - tests/AbsoluteLengthTest.php
   - tests/AnPlusBTest.php
   - tests/NamedDestinationTest.php
+  - tests/InitialViewTest.php
   - tests/ReferencedLinkNameTest.php
   - tests/AccessibleLinkTest.php
   - tests/AttributeSelectorTest.php
@@ -967,6 +969,8 @@ With `namedDestinations: ['fees']`, a viewer that supports the [`nameddest` frag
 Galley looks for the first element with the exact ID, then the first [anchor with that name](#named-anchors) if no ID matches. Names are case-sensitive. A hidden match prevents a later match from taking its place. Galley omits missing and hidden destinations. The name `top` requires an actual ID or anchor name.
 
 This option adds no clickable areas. To make links **inside** the PDF clickable too, enable [`internalLinks`](#clickable-links-in-the-pdf).
+
+To open the PDF at the heading by default, use [`new InitialView(target: 'fees')`](/reference/php/#opening-at-an-element). This works without exporting the name. Galley requires the opening target to have a position in the PDF.
 
 #### Links to the start of the document
 

@@ -235,6 +235,8 @@ Galley adds a PDF bookmark for each HTML heading with visible text. For example,
 
 Pass `initialView: new InitialView(page: 2, panel: NavigationPanel::Bookmarks)` to `Pdf::html()` to add PDF 1.4 viewer hints for the second sheet and a visible bookmarks panel. Import `InitialView` and `NavigationPanel` from `PocketArc\Galley`. The `initialView` argument is optional. Sheet numbers start at 1 and include inserted blank sheets. The panel request is omitted when the document has no bookmarks. PDF viewers may ignore these hints.
 
+Use `initialView: new InitialView(target: 'fees')` to open the PDF at `<h2 id="fees">Fees</h2>`. The PDF uses the heading's final position when pagination moves it to a later page. Use either `page` or `target`. You can leave both out.
+
 Use CSS to control PDF bookmarks for headings and paragraphs without changing the printed page or PDF structure tags. With `h2 { bookmark-state: closed }`, bookmarks for level 2 headings start collapsed when you open the PDF. Expand a bookmark in the bookmarks panel to see its children. Set `bookmark-level: none` to omit a bookmark. Use `p.total { bookmark-level: 2; bookmark-label: "Total" }` to add a level 2 bookmark labeled "Total" for each paragraph with the `total` class.
 
 Use `h2 { bookmark-label: attr(data-short, content()) }` to set a short bookmark label for a heading. For `<h2 data-short="Rates">Shipping rates by region</h2>`, Galley displays `Rates` in the bookmarks panel and prints `Shipping rates by region`. If `data-short` is missing, Galley uses the heading text as the bookmark label.

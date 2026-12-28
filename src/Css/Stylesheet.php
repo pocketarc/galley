@@ -373,14 +373,21 @@ final class Stylesheet
         return $this->layoutTargets[$element] ??= new LayoutTarget($this->targetKey($element));
     }
 
+    public function trackTarget(string $name): ?LayoutTarget
+    {
+        $element = $this->fragmentTarget($name);
+
+        return $element !== null && $this->visibleTarget($element) ? $this->requireTarget($element) : null;
+    }
+
     public function finishLayoutTargets(
         bool $internalLinks = false, array $namedDestinations = [], bool $externalLinks = false,
     ): void {
         $this->layoutTargets = null;
         foreach ($namedDestinations as $name) {
-            $element = $this->fragmentTarget($name);
-            if ($element !== null && $this->visibleTarget($element)) {
-                $this->requireTarget($element)->names[$name] = $name;
+            $target = $this->trackTarget($name);
+            if ($target !== null) {
+                $target->names[$name] = $name;
             }
         }
         if (!$internalLinks && !$externalLinks) {

@@ -159,7 +159,7 @@ Galley applies the PDF `FlateDecode` filter to page content, character maps and 
 
 Compression preserves the text, including any text hidden by [clipping](/reference/html/#clipping-text-and-decorations). Document properties, bookmarks and link addresses remain outside the compressed streams.
 
-Pass an [InitialView](#initialview) to request an opening page, navigation panel or layout. By default, Galley leaves these choices to the reader.
+Pass an [InitialView](#initialview) to request an opening page or section, a navigation panel or a layout. By default, Galley leaves these choices to the reader.
 
 `$pdf->paper` is the [Paper](/reference/php/#paper) for the first sheet after Galley applies the [page rules](/reference/html/#page-size-and-margins). The `Paper` passed to `Pdf::html()` stays unchanged.
 
@@ -202,7 +202,7 @@ Galley marks the printed margin text as a pagination artifact in the PDF. It add
 
 ## InitialView
 
-`new InitialView(?int $page = null, ?NavigationPanel $panel = null, ?PageLayout $layout = null)` sets the opening view for readers that honor [PDF 1.4 document catalog settings](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/pdfreference1.4.pdf). Each parameter is optional. A `null` value omits that setting. The settings leave printed pages and line breaks unchanged.
+`new InitialView(?int $page = null, ?NavigationPanel $panel = null, ?PageLayout $layout = null, ?string $target = null)` sets the opening view for readers that honor [PDF 1.4 document catalog settings](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/pdfreference1.4.pdf). Each parameter is optional. A `null` value omits that setting. The settings leave printed pages and line breaks unchanged.
 
 ```php
 use PocketArc\Galley\InitialView;
@@ -219,6 +219,24 @@ $pdf = Pdf::html($html, initialView: new InitialView(
 ```
 
 The example asks the reader to show the whole second sheet with the bookmarks panel open. Sheet numbers start at 1 and include [inserted blank sheets](/reference/html/#blank-pages). Changing the [page counter](/reference/html/#page-counters) or a printed label has no effect on this number. The last valid number is `count($pdf->papers)`.
+
+### Opening at an element
+
+Use `target` to start at a section whose page number can change. Set at most one of `page` and `target`. Either can accompany a navigation panel and layout.
+
+```php
+use PocketArc\Galley\InitialView;
+use PocketArc\Galley\Pdf;
+
+$html = '<h1>Guide</h1><h2 id="fees" style="break-before: page">Fees</h2>';
+$pdf = Pdf::html($html, initialView: new InitialView(target: 'fees'));
+```
+
+The reader gets the position of the heading on the second sheet at the current zoom. If earlier content pushes the heading onto a third sheet, the opening view follows it. When an element spans several lines or sheets, Galley uses its first position. An inline element that wraps onto the next sheet starts there.
+
+Pass a nonempty UTF-8 string without null bytes. Use the exact HTML ID or anchor name. Galley treats `#` and percent escapes literally. It uses the same [matching rules as named destinations](/reference/html/#named-pdf-destinations). A missing or hidden target raises `OutOfBoundsException`.
+
+Only the coordinates and page reference go into the opening view. This option works without `internalLinks`, `namedDestinations` or `ext-mbstring`. To let other documents link to the section by name, include the name in [`namedDestinations`](#pdf) as well.
 
 ### NavigationPanel
 
@@ -442,7 +460,8 @@ Here `$paper->printableWidthPx` is 180. The right margin becomes 20 pixels, or 1
 | `Pdf::html(...)` | `InvalidArgumentException` | An [encoded PDF property or language tag](/reference/html/#document-metadata) or a [link name supplied by `aria-label` or `aria-labelledby`](/reference/html/#accessible-link-names) exceeds 65,535 bytes. |
 | `Pdf::html(...)` | `InvalidArgumentException` | The document exceeds 8,191 pages or a single page contains more than 8,191 [paragraph and heading tags](/reference/html/#text). |
 | `new InitialView(page: ...)` | `InvalidArgumentException` | The opening page number is less than 1. |
-| `Pdf::html(..., initialView: ...)` | `OutOfBoundsException` | The opening page number exceeds the number of sheets in the finished document. |
+| `new InitialView(target: ...)` | `InvalidArgumentException` | The target is empty, contains a null byte or has invalid UTF-8, or the view specifies both a page and a target. |
+| `Pdf::html(..., initialView: ...)` | `OutOfBoundsException` | The opening page number exceeds the number of sheets in the finished document or the opening target has no position in the PDF. |
 | `Pdf::html(..., namedDestinations: ...)` | `InvalidArgumentException` | The argument is not a list of nonempty UTF-8 strings, a string contains a null byte, or an encoded destination name exceeds 65,535 bytes. |
 | `Pdf::html(...)` with `internalLinks` or `externalLinks` enabled | `InvalidArgumentException` | An array of link annotations or tagged text fragments exceeds 8,191 entries. Each linked line contributes a text reference and an annotation reference to its link tag. |
 | `Pdf::html(...)` | `RuntimeException` | A document property, a destination name or a link name supplied by `aria-label` or `aria-labelledby` contains a character outside printable ASCII and `mb_convert_encoding` is unavailable. |

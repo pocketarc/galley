@@ -35,6 +35,11 @@ final class PdfLinks
         }
     }
 
+    public function positionFor(LayoutTarget $target): ?string
+    {
+        return $this->destinations[$target->key] ?? null;
+    }
+
     public function namedDestinations(array &$objects): array
     {
         // Sort the encoded bytes before adding the angle brackets. Shorter names then come before names that extend them.
