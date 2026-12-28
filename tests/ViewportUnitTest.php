@@ -13,6 +13,7 @@ use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Css\LengthCalculation;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Layout\MarginLayout;
 use PocketArc\Galley\Layout\Rectangle;
 use PocketArc\Galley\Layout\TextLayout;
 use PocketArc\Galley\Paper;
@@ -388,5 +389,119 @@ final class ViewportUnitTest extends TestCase
         $render = static fn (string $rule) => Pdf::html('<style>@page {size:300px; margin:50px;'
             .'@top-center {content:""; background:navy;'.$rule.'}}</style>A', new Paper(400, 200, 20))->output();
         self::assertSame($render($reference), $render($css));
+    }
+
+    #[TestWith(['word-spacing:1vw', '', 4, 0])]
+    #[TestWith(['letter-spacing:min(1vw, 1em)', '', 0, 4])]
+    #[TestWith(['word-spacing:calc(5vw + 1px)', 'letter-spacing:1vh', 21, 2])]
+    #[TestWith(['--a:2vw; word-spacing:var(--a)', 'letter-spacing:1dvb', 8, 2])]
+    #[TestWith(['letter-spacing:calc(10% + 1cqi)', 'word-spacing:calc(2vh + 10%)', 6, 6])]
+    #[TestWith(['word-spacing:10vi', 'word-spacing:1cqmin;letter-spacing:1svmax', 2, 4])]
+    public function testPageLabelSpacingIsRelativeToTheFullDefaultPaperSize(string $page, string $box, int $word, int $letter): void
+    {
+        $html = '<style>@page {size:300px 200px; margin:50px;'.$page.';'
+            .'@top-left {content:"A B";font-size:20px;'.$box.'}}</style>A';
+        $label = Flow::read($html, new Paper(400, 200, 20))->marginsFor('', 0)['boxes']['top-left'];
+        self::assertSame([$word, $letter], [$label['word-spacing'], $label['letter-spacing']]);
+    }
+
+    public function testEachLabelPropertyUsesTheViewportWhereItWasDeclared(): void
+    {
+        $html = '<style>html {--space:1vw; word-spacing:var(--space); letter-spacing:var(--space);'
+            .'text-indent:5vw; text-underline-offset:1vw}'
+            .'@page {size:300px 200px; margin:50px; word-spacing:var(--space);'
+            .'@top-left {content:"A B";letter-spacing:inherit; text-decoration:underline 1vw}'
+            .'@bottom-left {content:"A B";word-spacing:initial; letter-spacing:var(--space);'
+            .'text-indent:5vw; text-decoration:underline 1vw; text-underline-offset:1vw}}</style>A';
+        $flow = Flow::read($html, new Paper(400, 200, 20));
+        $boxes = $flow->marginsFor('', 0)['boxes'];
+        self::assertSame([4, 0], array_column($boxes, 'word-spacing'));
+        self::assertSame([2, 4], array_column($boxes, 'letter-spacing'));
+        self::assertSame(10, $boxes['top-left']['text-indent']->pixels(200));
+        self::assertSame(20, $boxes['bottom-left']['text-indent']->pixels(200));
+        $reference = '<style>html {word-spacing:2px; letter-spacing:2px; text-indent:10px; text-underline-offset:2px}'
+            .'@page {size:300px 200px; margin:50px; word-spacing:4px;'
+            .'@top-left {content:"A B"; text-decoration:underline 4px}'
+            .'@bottom-left {content:"A B"; word-spacing:0; letter-spacing:4px;'
+            .'text-indent:20px; text-decoration:underline 4px; text-underline-offset:4px}}</style>A';
+        $sheet = new Paper(400, 200, 20);
+        self::assertSame(Pdf::html($reference, $sheet)->output(), Pdf::html($html, $sheet)->output());
+    }
+
+    #[TestWith(['', '', 'calc(20% + 1vw)', 6])]
+    #[TestWith(['text-underline-offset:1vi', 'inherit', '1vw', 4])]
+    #[TestWith(['text-underline-offset:1vw', 'calc(20% + 5vi)', '1vw', 24])]
+    #[TestWith(['text-underline-offset:inherit', 'unset', '1vw', 2])]
+    #[TestWith(['text-underline-offset:1vh', '1vh', '1vw', 2])]
+    public function testPageLabelDecorationsAreRelativeToTheDefaultPaperSize(string $page, string $box, string $root, int $offset): void
+    {
+        $label = $box === '' ? '' : 'text-underline-offset:'.$box;
+        $html = '<style>html {text-underline-offset:'.$root.'} @page {size:300px 200px; margin:50px;'.$page.';'
+            .'@top-left {font:20px/24px Courier;content:"A";text-decoration:underline navy 1vw;'.$label.'}}</style>A';
+        $flow = Flow::read($html, new Paper(400, 200, 20));
+        $boxes = $flow->marginsFor('', 0)['boxes'];
+        [$line] = iterator_to_array((new MarginLayout(null))->lines($flow->paper, $boxes, 1, 1));
+        self::assertEquals([new Rectangle('000080', 50, $line->baselinePx + $offset, 12, 4)],
+            $line->decorations()['underline']);
+    }
+
+    #[TestWith(['', '', 60])]
+    #[TestWith(['text-indent:5vw', '', 70])]
+    #[TestWith(['text-indent:5vw', 'text-indent:inherit', 70])]
+    #[TestWith(['text-indent:5vw', 'text-indent:initial', 50])]
+    #[TestWith(['text-indent:2vw', 'text-indent:max(1vh, 3px)', 53])]
+    #[TestWith(['text-indent:calc(1em + 1vw + 10%)', 'font-size:10px', 90])]
+    #[TestWith(['', '--a:1vw;text-indent:var(--a)', 54])]
+    public function testPageLabelIndentationIsRelativeToTheDefaultPaperSize(string $page, string $box, int $expected): void
+    {
+        $html = '<style>html {text-indent:5vw} @page {size:300px 200px; margin:50px;'.$page.';'
+            .'@top-left {content:"A";width:200px;'.$box.'}}</style>B';
+        $flow = Flow::read($html, new Paper(400, 200, 20));
+        [$line] = iterator_to_array((new MarginLayout(null))->lines($flow->paper, $flow->marginsFor('', 0)['boxes'], 1, 1));
+        self::assertEquals($expected, $line->leftPx);
+    }
+
+    public function testPageLabelLengthsStayFixedWhenTheSheetSizeChanges(): void
+    {
+        $html = '<style>html {letter-spacing:1vw} @page {size:400px 300px; margin:50px;'
+            .'word-spacing:1vw; @top-left {content:"A B";text-indent:5vw}}'
+            .'@page:first {size:300px 200px} p + p {break-before:page}</style><p>A</p><p>B</p>';
+        $paper = new Paper(500, 400, 20);
+        $pdf = Pdf::html($html, $paper);
+        self::assertEquals([new Paper(300, 200, 50), new Paper(400, 300, 50)], $pdf->papers);
+        $flow = Flow::read($html, $paper);
+        foreach ($pdf->papers as $index => $sheet) {
+            $boxes = $flow->marginsFor('', $index)['boxes'];
+            [$line] = iterator_to_array((new MarginLayout(null))->lines($sheet, $boxes, $index + 1, 2));
+            self::assertEquals([75, 5, 2], [$line->leftPx, $line->wordSpacingPx, $line->letterSpacingPx]);
+        }
+    }
+
+    #[TestWith(['text-decoration:underline min(1vw, 3px)', 'text-decoration:underline 3px'])]
+    #[TestWith(['text-decoration:underline calc(5vw - 2px)', 'text-decoration:underline 18px'])]
+    #[TestWith(['text-decoration:underline; text-decoration-thickness:calc(1vh + 1px)', 'text-decoration:underline 3px'])]
+    #[TestWith(['text-underline-offset:calc(1vh + 10%)', 'text-underline-offset:4px'])]
+    #[TestWith(['word-spacing:1vi; letter-spacing:1vb', 'word-spacing:4px; letter-spacing:2px'])]
+    #[TestWith(['letter-spacing:calc(1vw - 10%)', 'letter-spacing:2px'])]
+    #[TestWith(['text-indent:calc(1vi + 10%)', 'text-indent:24px'])]
+    #[TestWith(['text-indent:2vh', 'text-indent:4px'])]
+    public function testPageLabelsMatchWithViewportUnitsAndEquivalentFixedLengths(string $rule, string $fixed): void
+    {
+        $render = static fn (string $css) => Pdf::html('<style>@page {size:300px 200px; margin:50px;'
+            .'@top-left {content:"A B"; font:20px/24px Courier; width:200px;'
+            .'text-decoration:underline;'.$css.'}}</style>B', new Paper(400, 200, 20))->output();
+        self::assertSame($render($fixed), $render($rule));
+    }
+
+    #[TestWith(['text-indent:1vw'])]
+    #[TestWith(['word-spacing:1vw'])]
+    #[TestWith(['letter-spacing:1vw'])]
+    #[TestWith(['text-underline-offset:1vw'])]
+    #[TestWith(['text-decoration-thickness:1vw'])]
+    public function testPageLabelsRejectFractionalLengths(string $css): void
+    {
+        $html = '<style>@page {size:300px; margin:50px; @top-left {content:"A B";text-decoration:underline;'.$css.'}}</style>A';
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html($html, new Paper(401, 200, 10));
     }
 }

@@ -168,12 +168,7 @@ final class MarginBoxDecorationTest extends TestCase
         self::assertSame([], $line->decorations());
     }
 
-    #[TestWith(['text-decoration:underline 1vw'])]
-    #[TestWith(['text-decoration-thickness:calc(1vh + 1px)'])]
-    #[TestWith(['text-decoration:underline calc(5vw - 2px)'])]
-    #[TestWith(['text-underline-offset:calc(20% + 5vi)'])]
     #[TestWith(['text-decoration-style:striped'])]
-    #[TestWith(['text-underline-offset:1vh'])]
     #[TestWith(['text-underline-position:under from-font'])]
     public function testInvalidDecorationsFailInInactiveRules(string $css): void
     {

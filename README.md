@@ -945,6 +945,14 @@ A page label occupies a single line. With `text-align: justify` alone, that line
 
 Use `@page { @top-left { content: "Orders"; text-indent: 12px } }` to indent the top-left header by 12 pixels. Set `text-indent` on `@page` to indent every label. Galley calculates percentage indents from the width of each margin box's content area, excluding padding and borders.
 
+In `@page` and its margin boxes, you can use viewport units for `text-indent`, `word-spacing`, `letter-spacing` and `text-underline-offset`. In margin boxes, you can also use them for `text-decoration-thickness`.
+
+Galley calculates viewport lengths in `@page` and its margin boxes from the full default paper dimensions. On HTML elements, Galley uses the first page's printable area.
+
+For example, suppose the default paper width is 400 pixels and you set `@page { size: 300px; margin: 50px }`. The printable width is 200 pixels.
+
+If you set `text-indent: 5vw` in the header's margin box, the indent is 20 pixels (5% of 400 pixels). If you set it on `html` and the header inherits it, the indent is 10 pixels (5% of 200 pixels).
+
 To give a title a double underline, use `@page { @top-center { content: "Orders"; text-decoration: underline double 1px navy; text-underline-offset: 3px } }`. Both lines end at the last letter. To draw a rule across the full width of the box, use `border-bottom`.
 
 To frame a running header without changing its size, set `outline` on the `@top-center` margin box.

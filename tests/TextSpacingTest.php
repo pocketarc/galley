@@ -259,9 +259,8 @@ final class TextSpacingTest extends TestCase
     #[TestWith(['<span style="word-spacing:1px">A B</span>'])]
     #[TestWith(['<br style="letter-spacing:1px">'])]
     #[TestWith(['<wbr style="letter-spacing:1px">'])]
-    #[TestWith(['<style>@page {word-spacing:1vw}</style>'])]
     #[TestWith(['<style>@page {@top-left {letter-spacing:10%%}}</style>'])]
-    #[TestWith(['<style media="screen">@page {@top-left {letter-spacing:1vh}}</style>'])]
+    #[TestWith(['<style media="screen">@page {@top-left {letter-spacing:1vvh}}</style>'])]
     #[TestWith(['<style>@page {word-spacing:1.5px;@top-left {content:"A B"}}</style>'])]
     #[TestWith(['<style>@page {letter-spacing:-4px;@top-left {content:"AB";font-family:Times}}</style>'])]
     #[TestWith(['<style>@page {letter-spacing:-1px;@top-left {content:"A B";word-spacing:-9px}}</style>'])]
@@ -477,9 +476,6 @@ final class TextSpacingTest extends TestCase
     #[TestWith(['p {text-decoration:underline min(2px, max(1px, 5%)) 3px}'])]
     #[TestWith(['p {text-decoration-thickness:max(10%, 1px/**/+ 1px)}'])]
     #[TestWith(['p {text-underline-offset:clamp(1px, none, 4px)}'])]
-    #[TestWith(['@page {letter-spacing:min(1vw, 1em)}'])]
-    #[TestWith(['@page {@top-left {text-indent:max(1vh, 3px)}}'])]
-    #[TestWith(['@page {@top-left {text-decoration:underline min(1vw, 3px)}}'])]
     public function testInvalidTextComparisons(string $rule): void
     {
         $this->expectException(InvalidArgumentException::class);
@@ -566,8 +562,6 @@ final class TextSpacingTest extends TestCase
         foreach ([0, 1] as $index) {
             self::assertSame(5, $flow->marginsFor('', $index)['boxes']['top-left']['letter-spacing']);
         }
-        $this->expectException(InvalidArgumentException::class);
-        Pdf::html('<style>@page {word-spacing:calc(5vw + 1px)}</style>X');
     }
 
     #[TestWith(['calc()'])]

@@ -219,13 +219,13 @@ final class Declarations
                     continue;
                 }
             } elseif ($name === 'text-indent') {
-                $indent = TextIndent::parse($value, viewport: !$page);
+                $indent = TextIndent::parse($value);
                 $properties = $indent === null ? [] : [$name => $indent];
             } elseif ($name === 'word-spacing' || $name === 'letter-spacing') {
-                $spacing = TextSpacing::parse($value, viewport: !$page);
+                $spacing = TextSpacing::parse($value, viewport: true);
                 $properties = $spacing === null ? [] : [$name => $spacing];
             } elseif ($name === 'text-underline-offset') {
-                $properties = self::underlineOffset($value, viewport: !$page);
+                $properties = self::underlineOffset($value);
             } elseif ($name === 'text-underline-position') {
                 $properties = self::underlinePosition($value);
             } elseif ($name === 'text-transform') {
@@ -442,12 +442,12 @@ final class Declarations
         return ['text-underline-position' => trim($position.' '.$side)];
     }
 
-    private static function underlineOffset(string $value, bool $viewport): array
+    private static function underlineOffset(string $value): array
     {
         $offset = match ($value) {
             'initial', 'auto' => 'auto',
             'inherit', 'unset' => 'inherit',
-            default => LengthComparison::parse($value, $viewport),
+            default => LengthComparison::parse($value, viewport: true),
         };
 
         return $offset === null ? [] : ['text-underline-offset' => $offset];
@@ -864,11 +864,11 @@ final class Declarations
             } elseif (preg_match('/\A(margin|padding)(?:-(.+))?\z/', $name, $parts)) {
                 $properties = self::spacing($parts[1], $parts[2] ?? null, strtolower($value), marginBox: true);
             } elseif ($name === 'text-underline-offset') {
-                $properties = self::underlineOffset(strtolower($value), viewport: false);
+                $properties = self::underlineOffset(strtolower($value));
             } elseif ($name === 'text-underline-position') {
                 $properties = self::underlinePosition(strtolower($value));
             } elseif ($name === 'text-decoration' || str_starts_with($name, 'text-decoration-')) {
-                $properties = TextDecoration::parse($name, strtolower($value), viewport: false);
+                $properties = TextDecoration::parse($name, strtolower($value));
             } elseif ($name === 'box-sizing' || in_array($name, self::ALIGNMENT_PROPERTIES, true)) {
                 $properties = self::element($name, strtolower($value));
             } elseif (preg_match('/\A(?:(?:min|max)-)?(?:width|height)\z/', $name)) {
@@ -890,8 +890,8 @@ final class Declarations
                 $value = match ($name) {
                     'color' => Color::paintToken($value, partial: false),
                     'text-transform' => TextTransform::tryFrom($value),
-                    'text-indent' => TextIndent::parse($value, viewport: false),
-                    'letter-spacing', 'word-spacing' => TextSpacing::parse($value, viewport: false),
+                    'text-indent' => TextIndent::parse($value),
+                    'letter-spacing', 'word-spacing' => TextSpacing::parse($value, viewport: true),
                     'vertical-align' => in_array($value, ['top', 'middle', 'bottom'], true) ? $value : null,
                     'z-index' => self::stackLevel($value),
                     default => null,
