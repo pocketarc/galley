@@ -12,6 +12,7 @@ use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\InitialView;
 use PocketArc\Galley\NavigationPanel;
+use PocketArc\Galley\PageFit;
 use PocketArc\Galley\PageLayout;
 use PocketArc\Galley\Pdf;
 
@@ -114,13 +115,15 @@ final class InitialViewTest extends TestCase
     }
 
     #[RunInSeparateProcess]
-    public function testTheOpeningPageSurvivesPaginationRetry(): void
+    #[TestWith([null, '/Fit'])]
+    #[TestWith([PageFit::PrintableArea, '/FitR 0.000000 0.000000 7.500000 15.000000'])]
+    public function testTheOpeningPageSurvivesPaginationRetry(?PageFit $fit, string $expected): void
     {
         $html = '<style>@page{size:96px 40px;margin:0}@page Notes{size:10px 20px}</style>'
             .'A<p style="break-after:avoid">H</p>B<br>C<div style="page:Notes">'.str_repeat('Z', 8189).'</div>';
-        $pdf = Pdf::html($html, initialView: new InitialView(page: 8191));
+        $pdf = Pdf::html($html, initialView: new InitialView(page: 8191, fit: $fit));
         self::assertCount(8191, $pdf->papers);
-        self::assertOpeningPage($pdf->output(), 8191);
+        self::assertOpeningPage($pdf->output(), 8191, $expected);
     }
 
     public function testAnEmptyDocumentStillHasOneSheet(): void
@@ -431,6 +434,136 @@ final class InitialViewTest extends TestCase
         $html = '<style>@page{size:A4}</style>Fees';
         $pdf = Pdf::html($html, initialView: new InitialView(zoomPercent: 101));
         self::assertOpeningPage($pdf->output(), 1, '/XYZ 0.000000 841.889764 1.01');
+    }
+
+    #[TestWith([PageFit::Sheet, '/Fit'])]
+    #[TestWith([PageFit::Width, '/FitH 792.000000'])]
+    #[TestWith([PageFit::Height, '/FitV 0.000000'])]
+    #[TestWith([PageFit::Trim, '/FitR 0 0 612.000000 792.000000'])]
+    #[TestWith([PageFit::PrintableArea, '/FitR 36.000000 36.000000 576.000000 756.000000'])]
+    public function testFitAloneUsesTheFirstSheet(PageFit $fit, string $expected): void
+    {
+        $bytes = Pdf::html('', initialView: new InitialView(fit: $fit))->output();
+        self::assertOpeningPage($bytes, 1, $expected);
+        self::assertSame($bytes, Pdf::html('', initialView: new InitialView(page: 1, fit: $fit))->output());
+    }
+
+    public function testFittingTheWholeSheetPreservesTheOriginalPageView(): void
+    {
+        $plain = Pdf::html(self::GUIDE, initialView: new InitialView(page: 2))->output();
+        $view = new InitialView(page: 2, fit: PageFit::Sheet);
+        self::assertSame($plain, Pdf::html(self::GUIDE, initialView: $view)->output());
+    }
+
+    #[TestWith([PageFit::Width, '/FitH 66.000000'])]
+    #[TestWith([PageFit::Height, '/FitV -21.000000'])]
+    #[TestWith([PageFit::Trim, '/FitR 0 0 90.000000 45.000000'])]
+    public function testWidthAndHeightIncludeBleedAndMarks(PageFit $fit, string $expected): void
+    {
+        $html = '<style>@page{size:120px 60px;margin:0;marks:crop;bleed:4px}</style>Fees';
+        $bytes = Pdf::html($html, initialView: new InitialView(fit: $fit))->output();
+        self::assertStringContainsString('/MediaBox [-21.00 -21.00 111.00 66.00]', $bytes);
+        self::assertOpeningPage($bytes, 1, $expected);
+    }
+
+    public function testTrimUsesTheExactSheetDimensions(): void
+    {
+        $html = '<style>@page{size:A4;margin:0;marks:crop}</style>Fees';
+        $bytes = Pdf::html($html, initialView: new InitialView(fit: PageFit::Trim))->output();
+        self::assertOpeningPage($bytes, 1, '/FitR 0 0 595.275591 841.889764');
+    }
+
+    public function testThePrintableAreaExcludesMarginsBordersAndPadding(): void
+    {
+        $html = '<style>@page{size:150px 90px;margin:6px 7px 8px 9px;padding:2px 4px 6px 8px;border:2px solid}</style>Fees';
+        $bytes = Pdf::html($html, initialView: new InitialView(fit: PageFit::PrintableArea))->output();
+        self::assertOpeningPage($bytes, 1, '/FitR 14.250000 12.000000 102.750000 60.000000');
+    }
+
+    #[TestWith(['upright'])]
+    #[TestWith(['rotate-left'])]
+    #[TestWith(['rotate-right'])]
+    public function testFitUsesUnrotatedCoordinates(string $orientation): void
+    {
+        $html = '<style>@page {size:120px 60px;margin:0}@page N{size:160px 80px;margin:5px 6px 7px 8px;'
+            .'page-orientation:'.$orientation.'}</style>A<p style="page:N">B</p>';
+        $view = new InitialView(page: 2, fit: PageFit::PrintableArea);
+        self::assertOpeningPage(Pdf::html($html, initialView: $view)->output(), 2, '/FitR 6.000000 5.250000 115.500000 56.250000');
+    }
+
+    public function testThePrintableAreaStaysWithinFractionalTrimEdges(): void
+    {
+        $html = '<style>@page{size:100.25pt 200.125pt;margin:0}</style>Fees';
+        $bytes = Pdf::html($html, initialView: new InitialView(fit: PageFit::PrintableArea))->output();
+        self::assertOpeningPage($bytes, 1, '/FitR 0.000000 0.000000 100.250000 200.125000');
+    }
+
+    public function testThePrintableAreaStartsAtThePhysicalTopEdge(): void
+    {
+        $html = '<style>@page{size:100.7pt 200.5pt;margin:4px 5px 6px 7px}</style>Fees';
+        $bytes = Pdf::html($html, initialView: new InitialView(fit: PageFit::PrintableArea))->output();
+        self::assertOpeningPage($bytes, 1, '/FitR 5.250000 4.750000 96.750000 197.500000');
+    }
+
+    public function testTheOpeningFitUsesTheInsertedBlankSheet(): void
+    {
+        $html = '<style>@page{size:120px 60px;margin:0}@page :blank{size:192px 144px;margin:12px}'
+            .'h2{break-before:right}</style>A<h2>Fees</h2>';
+        $pdf = Pdf::html($html, initialView: new InitialView(page: 2, fit: PageFit::PrintableArea));
+        self::assertCount(3, $pdf->papers);
+        self::assertOpeningPage($pdf->output(), 2, '/FitR 9.000000 9.000000 135.000000 99.000000');
+    }
+
+    public function testTheOpeningFitRequiresAnExistingSheet(): void
+    {
+        $this->expectException(OutOfBoundsException::class);
+        Pdf::html(self::GUIDE, initialView: new InitialView(page: 3, fit: PageFit::Width));
+    }
+
+    public function testFitAndZoomAreMutuallyExclusive(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Set either an opening fit or a zoom percentage.');
+        new InitialView(zoomPercent: 125, fit: PageFit::Trim);
+    }
+
+    public function testAnOpeningFitCannotUseAnElementTarget(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Fit cannot be combined with target.');
+        new InitialView(target: 'fees', fit: PageFit::Height);
+    }
+
+    public function testFitKeepsThePanelLayoutAndLinks(): void
+    {
+        $args = ['internalLinks' => true, 'namedDestinations' => ['fees']];
+        $plain = Pdf::html(self::GUIDE, ...$args);
+        foreach (PageFit::cases() as $fit) {
+            $view = new InitialView(page: 2, panel: NavigationPanel::Bookmarks, layout: PageLayout::OneColumn, fit: $fit);
+            $pdf = Pdf::html(self::GUIDE, ...$args, initialView: $view);
+            self::assertStringContainsString('/PageMode /UseOutlines /PageLayout /OneColumn', $pdf->output());
+            self::assertSame(self::afterCatalog($plain->output()), self::afterCatalog($pdf->output()));
+            self::assertEquals($plain->papers, $pdf->papers);
+        }
+    }
+
+    #[RequiresFunction('gzcompress')]
+    public function testFitPreservesCompressedPageContent(): void
+    {
+        $html = self::GUIDE.str_repeat('Rates ', 60);
+        $plain = Pdf::html($html, compress: true)->output();
+        $view = new InitialView(page: 2, fit: PageFit::Width);
+        $bytes = Pdf::html($html, compress: true, initialView: $view)->output();
+        self::assertStringContainsString('/FlateDecode', $bytes);
+        self::assertSame(self::afterCatalog($plain), self::afterCatalog($bytes));
+        self::assertOpeningPage($bytes, 2, '/FitH 792.000000');
+    }
+
+    public function testNegativeBleedCannotEnlargeTheOpeningView(): void
+    {
+        $html = '<style>@page{size:120px 60px;margin:0;bleed:-4px}</style>Fees';
+        $bytes = Pdf::html($html, initialView: new InitialView(fit: PageFit::Width))->output();
+        self::assertOpeningPage($bytes, 1, '/FitH 45.000000');
     }
 
     private static function afterCatalog(string $bytes): string
