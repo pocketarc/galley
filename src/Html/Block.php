@@ -9,6 +9,7 @@ use PocketArc\Galley\Css\ComputedLength;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Css\Declarations;
 use PocketArc\Galley\Css\Length;
+use PocketArc\Galley\Css\OverflowMarker;
 use PocketArc\Galley\Css\PageBreak;
 use PocketArc\Galley\Css\TextAlignment;
 use PocketArc\Galley\Layout\LayoutTarget;
@@ -34,7 +35,7 @@ final readonly class Block
     public bool $paints;
     public ?array $outline;
     public bool $scrollContainer;
-    public string $textOverflow;
+    public string|OverflowMarker $textOverflow;
     public bool $clipX;
     public bool $clipY;
     public string $clipEdge;

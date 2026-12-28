@@ -94,6 +94,7 @@ sources:
   - src/Layout/InlineText.php
   - src/Layout/Leader.php
   - src/Layout/Ellipsis.php
+  - src/Css/OverflowMarker.php
   - src/Layout/LineBreaker.php
   - src/Layout/LineMetrics.php
   - src/Layout/MarginDimension.php
@@ -201,6 +202,7 @@ sources:
   - tests/HwbColorTest.php
   - tests/InkClippingTest.php
   - tests/TextOverflowTest.php
+  - tests/OverflowStringTest.php
   - tests/ClippedTextTest.php
   - tests/ScrollContainerTest.php
   - tests/OverflowClipMarginTest.php
@@ -596,7 +598,7 @@ Galley rejects `word-break` in `@page` and margin boxes. It also rejects `keep-h
 
 | Value | When a word is wider than a line |
 | --- | --- |
-| `normal` (CSS initial value) | If no allowed break fits, Galley throws `InvalidArgumentException` unless a [scroll container](#scroll-containers-in-print) clips the word or the block shows an [ellipsis](#text-overflow). |
+| `normal` (CSS initial value) | If no allowed break fits, Galley throws `InvalidArgumentException` unless a [scroll container](#scroll-containers-in-print) clips the word or the block clips the line with a [text overflow marker](#text-overflow). |
 | `break-word` (Galley default), `anywhere` | Galley splits the word after the last character that fits. It adds no space or hyphen. |
 
 ```html
@@ -661,7 +663,7 @@ Both `preserve` and `break-spaces` keep spaces, tabs and line feeds. The differe
 
 - With `pre-wrap`, Galley can wrap after a run of spaces and tabs. Those characters hang past the end of a wrapped line and do not affect its alignment. Before a forced break or the end of a block, they count toward alignment up to the available width.
 - With `break-spaces`, each space or tab takes up room on the line. Galley can wrap after each one, even within a run.
-- With `pre`, the whole line must fit, including trailing spaces, unless a [scroll container](#scroll-containers-in-print) clips it or the block shows an [ellipsis](#text-overflow).
+- With `pre`, the whole line must fit, including trailing spaces, unless a [scroll container](#scroll-containers-in-print) clips it or the block clips the line with a [text overflow marker](#text-overflow).
 
 Use [`tab-size`](/reference/html/#tab-stops) to set the distance between stops for preserved tabs.
 
@@ -673,7 +675,7 @@ The `white-space` shorthand accepts `collapse`, `discard`, `preserve-breaks`, `p
 
 In Courier, the first line has room for `Go to Gate`. The span keeps `Gate 12` together, so both words move to the next line. The space before the span belongs to the paragraph and allows a break.
 
-Inside `nowrap`, Galley skips optional breaks such as `<wbr>` and suppresses splits inside words, even with `line-break: anywhere`. A child can restore wrapping with `text-wrap: wrap`. If the text still cannot fit, Galley throws `InvalidArgumentException` unless a [scroll container](#scroll-containers-in-print) clips it or the block shows an [ellipsis](#text-overflow).
+Inside `nowrap`, Galley skips optional breaks such as `<wbr>` and suppresses splits inside words, even with `line-break: anywhere`. A child can restore wrapping with `text-wrap: wrap`. If the text still cannot fit, Galley throws `InvalidArgumentException` unless a [scroll container](#scroll-containers-in-print) clips it or the block clips the line with a [text overflow marker](#text-overflow).
 
 Galley accepts only `wrap` and `nowrap` for `text-wrap` and `text-wrap-mode` apart from [CSS-wide keywords](/reference/html/#text-resets-and-inheritance). None of these properties is available in `@page` or its margin boxes.
 
@@ -4777,7 +4779,7 @@ For example, this paragraph fills a 120-pixel parent. Each side takes 10 pixels 
 </div>
 ```
 
-The block’s width, margins, borders and padding must fit within the parent’s content width. The following minimums apply outside [scroll containers](#scroll-containers-in-print) and blocks that clip text with an [ellipsis](#text-overflow). Even an empty block needs enough content width for its own font’s narrowest character. At the default size, the minimum is 10 pixels for all Courier faces, 3 pixels for Times-Roman and 4 pixels for all other faces. Each character in the text must also fit on a line by itself. A `W` in 16-pixel Times-Roman needs at least 16 pixels.
+The block’s width, margins, borders and padding must fit within the parent’s content width. The following minimums apply outside [scroll containers](#scroll-containers-in-print) and blocks that clip text with a [text overflow marker](#text-overflow). Even an empty block needs enough content width for its own font’s narrowest character. At the default size, the minimum is 10 pixels for all Courier faces, 3 pixels for Times-Roman and 4 pixels for all other faces. Each character in the text must also fit on a line by itself. A `W` in 16-pixel Times-Roman needs at least 16 pixels.
 
 A fixed-height block must fit on one sheet with its padding and borders. With `border-box`, a height smaller than the combined vertical padding and borders leaves zero content height. The padding and borders keep their full size. Galley rejects content that exceeds the fixed height or forces a page break between rows of the block.
 
@@ -4839,7 +4841,7 @@ The block itself must still fit its parent. [Height limits](#height-limits), [li
 
 ### Text overflow
 
-[`text-overflow`](https://www.w3.org/TR/css-overflow-3/#text-overflow) controls how a [content block](#content-blocks) marks the end of a line that is too wide. It applies to the block’s own lines when the block clips horizontal overflow. It has no effect with `overflow: visible` or vertical clipping alone.
+[`text-overflow`](https://www.w3.org/TR/css-overflow-4/#text-overflow) controls how a [content block](#content-blocks) marks the end of a line that is too wide. It applies to the block’s own lines when the block clips horizontal overflow. It has no effect with `overflow: visible` or vertical clipping alone.
 
 ```html
 <p style="font-size: 20px; width: 6ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis">BOX-123456</p>
@@ -4848,15 +4850,21 @@ The block itself must still fit its parent. [Height limits](#height-limits), [li
 | Value | Printed label in Courier |
 | --- | --- |
 | `clip` (initial), `initial`, `unset` | `BOX-12` |
-| `ellipsis` | `BOX-1…` |
+| `ellipsis` or `"…"` | `BOX-1…` |
+| `".."` | `BOX-..` |
+| `""` | `BOX-12` |
 
-Galley wraps the text first. An exact fit needs no ellipsis. If the line overflows, Galley measures the characters that fit alongside `…` (U+2026), accounting for indentation, inside list markers, font changes, spacing and tab stops. The first character stays in place even when the clipping edge cuts through it or the ellipsis. Galley keeps both letters of an uppercase `ß` together.
+Galley wraps the text first. A line that fits has no marker. For an overflowing line, Galley measures how many characters fit beside the marker, accounting for indentation, inside list markers, font changes, spacing and tab stops. The first character stays in place even when the edge cuts through it or the marker. Galley keeps both letters of an uppercase `ß` together.
 
-The ellipsis uses the block’s font, color, baseline and decorations. Inline backgrounds and decorations end with the last visible character. The PDF retains the full label, including the hidden suffix. The ellipsis contributes no replacement text when copied. Link rectangles, bookmarks and page breaks follow the original text.
+At a width of 66 pixels, the same column holds five and a half characters. With `clip`, part of the `2` appears. With `""`, the label ends after the `1`.
 
-`text-overflow` also accepts `inherit`, `revert`, `revert-layer` and [variables](#custom-properties). Child blocks default to `clip`. Use `inherit` on a child with its own horizontal clip to reuse the parent’s setting. With `overflow: clip`, specifying `text-overflow: ellipsis` lets unbreakable text exceed the line width. The default `text-overflow: clip` keeps the usual [layout limits](#block-layout).
+A quoted marker accepts up to 256 supported characters after Galley decodes CSS escapes and normalizes whitespace. Quoted keywords such as `"clip"` print literally. A sequence of forced line breaks and adjacent spaces or tabs becomes one space, even with `white-space: pre`. A break next to a zero-width space disappears.
 
-Galley rejects two-value forms, strings, `fade` and `fade()`. The property is unavailable on `html`, `body`, inline boxes, pages and margin boxes.
+The marker uses the block’s font, color, baseline, word spacing, letter spacing and decorations. Inline backgrounds and decorations end with the last visible character. The PDF retains the full label, including the hidden suffix. The marker contributes no replacement text when copied. Link rectangles, bookmarks and page breaks follow the original text.
+
+`text-overflow` also accepts `inherit`, `revert`, `revert-layer` and [variables](#custom-properties). Child blocks default to `clip`. Use `inherit` on a child with its own horizontal clip to reuse the parent’s setting. With `overflow: clip`, setting `text-overflow` to `ellipsis` or a string lets unbreakable text exceed the line width. The default `text-overflow: clip` keeps the usual [layout limits](#block-layout).
+
+Galley rejects two-value forms, `fade` and `fade()`. The property is unavailable on `html`, `body`, inline boxes, pages and margin boxes.
 
 ### Overflow clip margin
 

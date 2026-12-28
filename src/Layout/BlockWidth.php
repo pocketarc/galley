@@ -7,13 +7,14 @@ namespace PocketArc\Galley\Layout;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\ComputedLength;
 use PocketArc\Galley\Css\Length;
+use PocketArc\Galley\Css\OverflowMarker;
 use PocketArc\Galley\Html\Block;
 
 final class BlockWidth
 {
     public readonly bool $allowsTextOverflow;
-    public readonly bool $ellipsize;
-    private readonly string $textOverflow;
+    public readonly ?string $overflowMarker;
+    private readonly ?string $textOverflow;
     public private(set) int $content;
     public private(set) int $outerWidth;
     public private(set) int|float $borderOffset;
@@ -33,9 +34,14 @@ final class BlockWidth
 
     public function __construct(Block $block, private readonly ?self $parent, private readonly LineBreaker $breaker)
     {
-        $this->textOverflow = $block->textOverflow === 'inherit' ? ($parent->textOverflow ?? 'clip') : $block->textOverflow;
-        $this->ellipsize = $block->clipX && $this->textOverflow === 'ellipsis';
-        $this->allowsTextOverflow = $block->scrollContainer || $this->ellipsize || ($parent->allowsTextOverflow ?? false);
+        $this->textOverflow = match (true) {
+            $block->textOverflow instanceof OverflowMarker => $block->textOverflow->text,
+            $block->textOverflow === 'inherit' => $parent?->textOverflow,
+            default => null,
+        };
+        $this->overflowMarker = $block->clipX ? $this->textOverflow : null;
+        $this->allowsTextOverflow = $block->scrollContainer || $this->overflowMarker !== null
+            || ($parent->allowsTextOverflow ?? false);
         $this->width = $block->width;
         $this->minimumWidth = $block->minimumWidth;
         $this->maximumWidth = $block->maximumWidth;

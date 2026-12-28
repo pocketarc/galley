@@ -15,7 +15,6 @@ use PocketArc\Galley\Layout\BorderGroup;
 use PocketArc\Galley\Layout\BorderSide;
 use PocketArc\Galley\Layout\Bullet;
 use PocketArc\Galley\Layout\Clip;
-use PocketArc\Galley\Layout\Ellipsis;
 use PocketArc\Galley\Layout\MarginLayout;
 use PocketArc\Galley\Layout\Outline;
 use PocketArc\Galley\Layout\PageCounters;
@@ -978,11 +977,14 @@ final class PdfWriter
         }
         $ellipsis = $line->ellipsis;
         if ($ellipsis !== null) {
-            // Keep the full label available for copying, with only the clipped suffix represented as invisible text.
-            // Exclude the ellipsis from copied text when replacement text is empty.
-            $mark = new TextLine(Ellipsis::GLYPH, $line->leftPx + $ellipsis->advance / 1000, $line->baselinePx,
-                $ellipsis->font->sizePx, color: $ellipsis->color, font: $ellipsis->font->face);
-            $stream .= "0 Tr\n/Span << /ActualText () >> BDC\n".self::drawLine($mark, $paper, $fontIds, $mapped)."EMC\n";
+            // Keep the full label available for copying.
+            $stream .= "0 Tr\n";
+            if ($ellipsis->text !== '') {
+                $mark = new TextLine($ellipsis->text, $line->leftPx + $ellipsis->advance / 1000, $line->baselinePx,
+                    $ellipsis->font->sizePx, color: $ellipsis->color, wordSpacingPx: $ellipsis->wordSpacingPx,
+                    letterSpacingPx: $ellipsis->letterSpacingPx, font: $ellipsis->font->face);
+                $stream .= "/Span << /ActualText () >> BDC\n".self::drawLine($mark, $paper, $fontIds, $mapped)."EMC\n";
+            }
         }
 
         return $stream;
