@@ -110,7 +110,8 @@ final class Stylesheet
     private array $inactiveStyles = [];
     private array $pageRules = [];
     private array $nthPageSelectors = [];
-    public readonly bool $nthAffectsPaper;
+    private readonly bool $nthAffectsPaper;
+    public readonly bool $mayVaryByPosition;
     // Sheets with the same size and margins can have different backgrounds and margin labels.
     private array $pageStyles = [];
     private array $papers = [];
@@ -170,8 +171,14 @@ final class Stylesheet
             array_any($rules, static fn (array $style) => isset($style['all']) || array_any(Declarations::BORDER_STYLES,
                 static fn (string $name) => ($style[$name][1] ?? null) === 'inherit'
                     || self::reservesBorderWidth($style[$name][1] ?? null))));
-        $this->nthAffectsPaper = array_any($this->nthPageSelectors,
-            fn (array $selector, string $key) => !str_starts_with($selector[0], 'blank') && $this->hasPaperRule($key));
+        $paperSelectors = array_filter($this->nthPageSelectors, fn (array $selector, string $key) =>
+            !str_starts_with($selector[0], 'blank') && $this->hasPaperProperty($this->pageRules[''][$key]),
+            ARRAY_FILTER_USE_BOTH);
+        $this->nthAffectsPaper = $paperSelectors !== [];
+        // The regular planner uses sheets 2 and 3 as the size references for each side. The cover can have a different size.
+        $this->mayVaryByPosition = array_any($paperSelectors, static fn (array $selector) =>
+            !str_starts_with($selector[0], 'first')
+            && array_any($selector[1], static fn (AnPlusB $formula) => !$formula->repeatsBySideAfterCover()));
         foreach ($document->querySelectorAll('[style]') as $element) {
             $css = Tokenizer::prepare($element->getAttribute('style') ?? '', $strings);
             $declarations = Declarations::parse($css, strings: $strings, styles: $this->counterStyles,
@@ -295,7 +302,7 @@ final class Stylesheet
         $variant .= ':'.$orientation->value;
 
         $paper = $this->papers[$key][$variant] ??= $this->resolvePaper($rules, $font, $orientation);
-        if (!$perSheet && $this->nthAffectsPaper && $index >= 3 && $name !== null) {
+        if (!$perSheet && $this->mayVaryByPosition && $index >= 3 && $name !== null) {
             // For each page name, the break planner repeats the layouts that sheets 2 and 3 would have with that name.
             $reference = $this->paperFor($name, $index % 2 === 1 ? 1 : 2);
             if ($paper->printableWidthPx !== $reference->printableWidthPx
@@ -709,15 +716,15 @@ final class Stylesheet
 
     private function hasPaperRule(string $kind): bool
     {
-        foreach ($this->pageRules as $rules) {
-            if (isset($rules[$kind]) && array_any(array_keys($rules[$kind]), fn (string $property) =>
-                $property === 'all' || $this->affectsPaper($property) || $property === 'line-height' || str_starts_with($property, 'font-')
-                || str_starts_with($property, '--'))) {
-                return true;
-            }
-        }
+        return array_any($this->pageRules, fn (array $rules) =>
+            isset($rules[$kind]) && $this->hasPaperProperty($rules[$kind]));
+    }
 
-        return false;
+    private function hasPaperProperty(array $style): bool
+    {
+        return array_any(array_keys($style), fn (string $property) =>
+            $property === 'all' || $this->affectsPaper($property) || $property === 'line-height'
+            || str_starts_with($property, 'font-') || str_starts_with($property, '--'));
     }
 
     private function affectsPaper(string $property): bool

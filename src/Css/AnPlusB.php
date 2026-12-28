@@ -58,6 +58,16 @@ final readonly class AnPlusB
         return new self($step, $offset);
     }
 
+    public function repeatsBySideAfterCover(): bool
+    {
+        // For every n >= 2, the formula must match both sheets n and n + 2 or neither.
+        return match ($this->step) {
+            1 => $this->offset <= 2,
+            2 => $this->offset <= 3,
+            default => $this->step <= 0 && $this->offset <= 1,
+        };
+    }
+
     public function matches(int $position): bool
     {
         if ($this->step === 0) {

@@ -323,9 +323,9 @@ final readonly class Flow implements IteratorAggregate
         return $this->firstPageName !== '' || $this->styles->openingBreak->forcesPage();
     }
 
-    public function hasPositionalSizes(): bool
+    public function sizeMayVaryByPosition(): bool
     {
-        return $this->styles->nthAffectsPaper;
+        return $this->styles->mayVaryByPosition;
     }
 
     public function needsSectionPlan(): bool

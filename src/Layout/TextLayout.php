@@ -132,7 +132,7 @@ final class TextLayout
 
     private static function forFlow(Flow $flow): self
     {
-        if (!$flow->hasPositionalSizes()) {
+        if (!$flow->sizeMayVaryByPosition()) {
             return new self($flow);
         }
         // Even if the first three sheets fit an alternating pattern, a later sheet in this flow can change
