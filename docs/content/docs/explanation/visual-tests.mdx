@@ -147,6 +147,8 @@ sources:
   - proof/fixtures/automatic-outlines-ref.html
   - proof/fixtures/blank-pages-print.html
   - proof/fixtures/blank-pages-ref.html
+  - proof/fixtures/nth-page-print.html
+  - proof/fixtures/nth-page-ref.html
   - proof/fixtures/page-sides-print.html
   - proof/fixtures/page-sides-ref.html
   - proof/fixtures/fractional-card-print.html
@@ -360,6 +362,8 @@ sources:
   - proof/fixtures/page-font-size-ref.html
   - proof/fixtures/page-label-indentation-print.html
   - proof/fixtures/page-label-indentation-ref.html
+  - proof/fixtures/page-label-viewport-print.html
+  - proof/fixtures/page-label-viewport-ref.html
   - proof/fixtures/page-text-alignment-print.html
   - proof/fixtures/page-text-alignment-ref.html
   - proof/fixtures/page-text-transform-print.html
@@ -2471,6 +2475,12 @@ The footer centers the page number in 100 pixels of space. On the first sheet a 
 
 The reference uses fixed padding. `PageLabelIndentationTest.php` checks the positions of the text and colored backgrounds on both sheets. It also checks all 21 WPT indentation examples on pages and in individual margin boxes.
 
+## Why two 5vw indents differ by 14 pixels
+
+In `page-label-viewport-print.html`, the header and footer both have a `5vw` indent. The header sets it in a [page margin box](/reference/html/#viewport-units-in-page-rules), where 5% of the 480-pixel input width gives 24 pixels. The footer inherits its indent from `html`, where 5% of the first sheet’s 200-pixel printable width gives 10 pixels. With a 20-pixel left margin, `A` starts 44 pixels from the edge and `C` starts 30 pixels from it.
+
+The first sheet measures 240 by 120 pixels and the second measures 300 by 140. Both letters keep the same distance from the left edge. The reference uses ordinary paragraphs with fixed padding, font sizes and spacing. It also draws a two-pixel underline three pixels below the header’s baseline. Recalculating those lengths from the larger sheet would change the image.
+
 ## Why the header and footer line up
 
 In `page-text-alignment-print.html`, the header inherits [`text-align: justify-all`](/reference/html/#text-alignment) from the page. Its 160-pixel box has 20 pixels of padding on each side, leaving 120 pixels for `A B C`. The five characters take 60 pixels. Each space gains 30 pixels.
@@ -3700,9 +3710,9 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 668 comparisons. In 372 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 61 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 670 comparisons. In 372 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 61 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
-Seventeen more comparisons pair unchanged WPT inputs with local references. Two check [which margin boxes appear](#why-an-empty-footer-is-yellow) and [quotation marks in page margins](#why-the-footer-uses-brackets-and-braces). Two check [page backgrounds](#why-the-blue-sheet-looks-violet) and [page selectors](#why-the-first-border-is-orange). Two check [automatic page margins](#where-the-extra-space-goes). Nine check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining 279 comparisons use [local fixtures](/how-to/visual-test/) and local references.
+Seventeen more comparisons pair unchanged WPT inputs with local references. Two check [which margin boxes appear](#why-an-empty-footer-is-yellow) and [quotation marks in page margins](#why-the-footer-uses-brackets-and-braces). Two check [page backgrounds](#why-the-blue-sheet-looks-violet) and [page selectors](#why-the-first-border-is-orange). Two check [automatic page margins](#where-the-extra-space-goes). Nine check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining 281 comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
 Of the 61 CSS Page pairs, 17 check named pages, five check pagination, eleven check page sizing, three check orientation after the first page and five check [page rotation](#how-the-rotation-test-distinguishes-left-from-right). Four tentative pairs check [viewport units in page rules](#why-the-header-matches-the-cyan-block). Seven check margins, including four that use the root font size and one that uses a custom property. One checks [a hidden page border](#why-the-hidden-border-still-takes-up-space). The remaining eight check [facing pages](#why-the-yellow-squares-change-corners), a print media query, [a background across body margins](#why-yellow-reaches-the-edges), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [page padding](/explanation/visual-tests/#why-the-pink-strips-have-four-different-widths), [page outlines](/explanation/visual-tests/#why-the-green-line-reaches-the-sheet-edge) and [a page border with `display: none`](/explanation/visual-tests/#why-the-page-stays-visible).
 
@@ -3778,6 +3788,14 @@ The reference puts a one-pixel empty block on a separate page and supplies the t
 In `blank-pages-print.html`, B starts on the right and D starts on the left. Galley inserts a sheet before each of them. The [blank page selector](/reference/html/#blank-pages) clears both headers, even though the rules that supply the letters L and R come later. The footers still read `2/6` and `5/6`.
 
 Page two is pale blue and 160 pixels wide. Page five is pale orange and 200 pixels wide. The other four pages are 180 pixels wide. The reference gives the two inserted pages separate names and puts a one-pixel empty block on each. If Galley reuses the paper size of either blank page for the next page on that side, the image widths differ.
+
+### Why the fourth sheet says 9
+
+In `nth-page-print.html`, A, B and C each start on the right. Galley inserts blank sheets at positions two and four. The second sheet sets the page counter to 7, so the five footers read 1, 7, 8, 9 and 10.
+
+The [page selector](/reference/html/#selecting-sheets-by-position) `:nth(3n + 1)` puts an N on sheets one and four. Counting only sheets with body text would drop the second N. Using the footer numbers would put an N on both 7 and 10 instead of 9.
+
+The reference spells out the headers and footers in five separate sections. Only the fourth has a named page that gives it a pale blue background and a width of 200 pixels. That checks whether `:blank:nth(4)` picks the right blank sheet.
 
 ### Why one card produces two image heights
 
