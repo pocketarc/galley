@@ -272,7 +272,7 @@ final readonly class CounterSymbols
 
     private static function fits(string $symbol, int $copies = 1): bool
     {
-        return strlen($symbol) <= 3 * self::LIMIT
+        return strlen($symbol) <= 4 * self::LIMIT
             && self::length($symbol, graphemes: false) <= intdiv(self::LIMIT, $copies);
     }
 }
