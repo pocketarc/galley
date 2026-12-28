@@ -83,6 +83,7 @@ sources:
   - tests/MarginBoxTest.php
   - tests/MediaRangeTest.php
   - tests/MetadataTest.php
+  - tests/PdfTextStringTest.php
   - tests/MirroredMarginsTest.php
   - tests/NamedPaperSizeTest.php
   - tests/PageBleedTest.php
@@ -109,7 +110,7 @@ sources:
 
 ## Runtime requirements
 
-Galley requires PHP `^8.4` and `ext-dom`. [Document properties](/reference/html/#document-metadata), [destination names](/reference/html/#named-pdf-destinations) and [link names supplied by `aria-label` or `aria-labelledby`](/reference/html/#accessible-link-names) with characters outside printable ASCII also require `ext-mbstring`. [PDF stream compression](#pdf) uses `ext-zlib` when enabled. Only the [visual test runner](/how-to/visual-test/) uses Poppler or Ghostscript.
+Galley requires PHP `^8.4` and `ext-dom`. [Document properties](/reference/html/#document-metadata), [destination names](/reference/html/#named-pdf-destinations) and [link names supplied by `aria-label` or `aria-labelledby`](/reference/html/#accessible-link-names) can contain Unicode characters without `ext-mbstring`. [PDF stream compression](#pdf) uses `ext-zlib` when enabled. Only the [visual test runner](/how-to/visual-test/) uses Poppler or Ghostscript.
 
 ## Pdf
 
@@ -238,7 +239,7 @@ With `zoomPercent` omitted, the reader gets the position of the heading on the s
 
 Pass a nonempty UTF-8 string without null bytes. Use the exact HTML ID or anchor name. Galley treats `#` and percent escapes literally. It uses the same [matching rules as named destinations](/reference/html/#named-pdf-destinations). A missing or hidden target raises `OutOfBoundsException`.
 
-Galley leaves the target name out of the opening view. This option works without `internalLinks`, `namedDestinations` or `ext-mbstring`. To let other documents link to the section by name, include the name in [`namedDestinations`](#pdf) as well.
+Galley leaves the target name out of the opening view. This option works without `internalLinks` or `namedDestinations`. To let other documents link to the section by name, include the name in [`namedDestinations`](#pdf) as well.
 
 ### PageFit
 
@@ -515,6 +516,5 @@ Here `$paper->printableWidthPx` is 180. The right margin becomes 20 pixels, or 1
 | `Pdf::html(..., initialView: ...)` | `OutOfBoundsException` | The opening page number exceeds the number of sheets in the finished document or the opening target has no position in the PDF. |
 | `Pdf::html(..., namedDestinations: ...)` | `InvalidArgumentException` | The argument is not a list of nonempty UTF-8 strings, a string contains a null byte, or an encoded destination name exceeds 65,535 bytes. |
 | `Pdf::html(...)` with `internalLinks` or `externalLinks` enabled | `InvalidArgumentException` | An array of link annotations or tagged text fragments exceeds 8,191 entries. Each linked line contributes a text reference and an annotation reference to its link tag. |
-| `Pdf::html(...)` | `RuntimeException` | A document property, a destination name or a link name supplied by `aria-label` or `aria-labelledby` contains a character outside printable ASCII and `mb_convert_encoding` is unavailable. |
 | `Pdf::html(..., compress: true)` | `RuntimeException` | PHP lacks `ext-zlib`, `gzcompress()` is disabled or compression fails. |
 | `$pdf->save(...)` | `RuntimeException` | The write returns `false` or a byte count smaller than the PDF. PHP may also emit a warning. |
