@@ -2879,10 +2879,10 @@ The table shows how Galley resolves relative units where you set a length. Galle
 | [Margin box dimensions](/reference/html/#margin-box-dimensions), [padding](/reference/html/#margin-box-padding) and [margins](/reference/html/#spacing-between-margin-boxes) | Box font size | Box line height | [Viewport units](#viewport-units) use the full input sheet. Percentages use the margin's width or height between the corners, or the dimensions of the corner itself. |
 | `@page` margins, padding, width, height and size limits | Page font size | Page line height | [Viewport units](#viewport-units) use the full input sheet. Percentages use the [sheet dimensions](#page-size-and-margins) set by `size`. |
 | Block dimensions, spacing, borders and [outlines](#block-outlines) | Local font size | Local line height | [Viewport units](/reference/html/#viewport-units) use the first sheet's printable area. [Widths and their limits](/reference/html/#width-limits) and [margins and padding on all four sides](/reference/html/#block-margins-and-padding) accept `%` of the parent's content width on the current sheet. [Percentage heights](#percentage-heights) use the containing block's content height. |
-| [Text indentation](/reference/html/#text-indentation) | Local font size | Local line height | Viewport units on HTML elements use the first sheet's printable area. Percentages use the block's or [margin box's](/reference/html/#margin-label-indentation) own content width on the current sheet. |
+| [Text indentation](/reference/html/#text-indentation) | Local font size | Local line height | [Viewport units](#viewport-units-in-page-rules) use the first printable area on HTML elements and the full input sheet in page rules. Percentages use the block's or [margin box's](/reference/html/#margin-label-indentation) own content width on the current sheet. |
 | [Letter and word spacing](/reference/html/#letter-and-word-spacing) on elements | Local font size | Local line height | Percentages use the font size of the text. Viewport units use the first sheet's printable area. |
-| Letter and word spacing in `@page` or a margin box | Local font size | Local line height | None |
-| [Margin label decorations](/reference/html/#margin-label-decorations) | Font size where declared | Line height where declared | `%` of the label’s font size |
+| Letter and word spacing in `@page` or a margin box | Local font size | Local line height | [Viewport units](#viewport-units-in-page-rules) use the full input sheet. Percentages use the label's font size. |
+| [Margin label decorations](/reference/html/#margin-label-decorations) | Font size where declared | Line height where declared | [Viewport units](#viewport-units-in-page-rules) in page rules use the full input sheet. Percentages use the label's font size. |
 
 ### Character width units
 
@@ -2939,6 +2939,8 @@ In a parent 120 pixels wide on that first sheet, `width: 50%` gives 60 pixels an
 In `@page` and its [margin boxes](#margin-boxes), Galley uses the full width and height in CSS pixels of the [`Paper`](/reference/php/#paper) passed to `Pdf::html()`. Without an explicit paper size, the dimensions are 816 by 1,056 pixels. Margins, padding, borders and CSS changes to the sheet size leave this calculation unchanged. Galley follows the [tentative Web Platform Tests](/explanation/visual-tests/#why-the-header-matches-the-cyan-block) while the [CSS Working Group discusses the rule](https://github.com/w3c/csswg-drafts/issues/5437).
 
 Use viewport units for `size` and `bleed` in `@page`. On pages and margin boxes, you can also use them for width, height, size limits, margins, padding, border widths, outline width and outline offset. A margin box can inherit these lengths from its page. Galley rejects viewport lengths inherited from `html` for these properties.
+
+For [label indentation](#margin-label-indentation), [letter and word spacing](#letter-and-word-spacing) and [underline offsets](#margin-label-decorations), a value set on `html` keeps the first sheet's printable dimensions when a page or margin box inherits it. Values set in `@page` or a margin box use the full input sheet. A margin box also accepts viewport units for `text-decoration-thickness`.
 
 ```css
 @page { size: 200vh 100vw; margin: 10vw }
@@ -4664,7 +4666,19 @@ For example, `text-indent: calc(6px + 30%)` adds 6 pixels to the width the label
 
 With `text-indent: max(6px, min(30%, 24px))`, the same label contributes 6 pixels of indent when Galley divides the row. Once the label has a third of the row, 30% gives 20 pixels. Galley compares all the arguments again and moves the label 20 pixels.
 
-A negative indent can move a label past the left edge of its box. The text must stay on the sheet and fit on one line. Each label has only a first line, so `hanging` leaves it unindented and `each-line` makes no difference. Galley rejects viewport units in `text-indent` declarations on pages and margin boxes.
+A negative indent can move a label past the left edge of its box. The text must stay on the sheet and fit on one line. Each label has only a first line, so `hanging` leaves it unindented and `each-line` makes no difference. For [viewport units](#viewport-units-in-page-rules), the indent depends on where you set it.
+
+```css
+html { text-indent: 5vw }
+@page {
+  size: 300px;
+  margin: 50px;
+  @top-left { content: "A"; text-indent: 5vw }
+  @bottom-left { content: "B" }
+}
+```
+
+With `new Paper(400, 200, 20)`, the header uses the 400-pixel input width. Its 20-pixel indent puts `A` 70 pixels from the left edge. The footer inherits its indent from `html` through the page. The printable width is 200 pixels, so the 10-pixel indent puts `B` 60 pixels from the left edge.
 
 ### Margin label decorations
 
@@ -4689,7 +4703,7 @@ The first stroke of the double underline starts 3 pixels below the baseline. The
 
 The label gets its own line settings. A decoration on `html` or `body` stays in the document. Galley rejects `text-decoration` and its longhands directly in `@page`.
 
-Both [`text-underline-position`](#underline-position) and [`text-underline-offset`](#line-thickness-and-underline-offset) inherit from `html` through `@page` to each margin box. Adding `text-underline-position: under` to the page in this example moves the first stroke from 3 to 8 pixels below the baseline. A length uses the font where you set it. A percentage uses the label's font size. For example, `text-underline-offset: calc(20% - 0.1em)` on a 20-pixel page gives a 30-pixel label a 4-pixel offset. Set `text-underline-offset: initial` on one label to restore the automatic offset. Galley rejects viewport units for line thickness and offset in margin boxes and for the offset in `@page`.
+Both [`text-underline-position`](#underline-position) and [`text-underline-offset`](#line-thickness-and-underline-offset) inherit from `html` through `@page` to each margin box. Adding `text-underline-position: under` to the page in this example moves the first stroke from 3 to 8 pixels below the baseline. A length uses the font where you set it. A percentage uses the label's font size. For example, `text-underline-offset: calc(20% - 0.1em)` on a 20-pixel page gives a 30-pixel label a 4-pixel offset. Set `text-underline-offset: initial` on one label to restore the automatic offset. For a 400-pixel input width, `text-decoration: underline 1vw` in a margin box gives a four-pixel line. With `text-underline-offset: 1vw` on the page, the line starts four pixels below the baseline. An offset inherited from `html` uses the [first printable width](#viewport-units).
 
 ### Margin box dimensions
 
@@ -6055,7 +6069,7 @@ A page inherits both adjustments from `html`. Each margin box inherits them from
 
 The left label inherits 12 pixels of extra space from the page. The right label uses its own 10-pixel font to calculate `1ch` and adds 6 pixels. Galley includes both adjustments when it [aligns labels and checks for overlap](/reference/html/#alignment-and-overflow).
 
-You can set spacing in [viewport units](/reference/html/#viewport-units) on `html`. Labels then inherit the value calculated from the first sheet's printable area. Galley rejects viewport units in `letter-spacing` and `word-spacing` set directly in `@page` or a margin box.
+In a page label, `letter-spacing` and `word-spacing` can use different [viewport dimensions](#viewport-units-in-page-rules). With a 400-pixel input width and a 200-pixel printable width on the first sheet, `letter-spacing: 1vw` inherited from `html` adds two pixels between letters. Setting `word-spacing: 1vw` on `@page` adds four more pixels at each space. Both lengths stay the same on later sheets.
 
 Negative values tighten the text. Galley checks the block font and each font used by the inline text. Adding `letter-spacing` to the narrowest character in the font must leave a positive width. Adding both adjustments to the width of a space must leave zero or more pixels. At a font size of 20 pixels, `letter-spacing: -4px` works in Courier. The narrowest character measures 3.6 pixels in Times-Roman and 3.82 pixels in Helvetica and Helvetica-Oblique. All three accept `-3px` and reject `-4px`. At the same size, Times-Italic, Times-Bold, Times-BoldItalic and both bold Helvetica faces accept `-4px` and reject `-5px`.
 

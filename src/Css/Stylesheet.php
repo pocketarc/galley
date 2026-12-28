@@ -851,10 +851,15 @@ final class Stylesheet
                 'line-height' => $boxFont->lineHeightPx,
                 'content' => $content->withQuotes($rules[$prefix.'quotes'][1] ?? $quotes),
                 'text-align' => $boxAlignment,
-                'word-spacing' => $boxAlignment->wordSpacing?->pixels($this->rootFont, $boxFont->sizePx, $viewport) ?? 0,
-                'letter-spacing' => $boxAlignment->letterSpacing?->pixels($this->rootFont, $boxFont->sizePx, $viewport) ?? 0,
+                'word-spacing' => $boxAlignment->wordSpacing?->pixels(
+                    $this->rootFont, $boxFont->sizePx, $this->labelViewport($rules, $prefix, 'word-spacing', $viewport),
+                ) ?? 0,
+                'letter-spacing' => $boxAlignment->letterSpacing?->pixels(
+                    $this->rootFont, $boxFont->sizePx, $this->labelViewport($rules, $prefix, 'letter-spacing', $viewport),
+                ) ?? 0,
                 'text-indent' => $indent?->length->compute(
-                    $boxAlignment->indentFont ?? $this->rootFont, $this->rootFont, $viewport,
+                    $boxAlignment->indentFont ?? $this->rootFont, $this->rootFont,
+                    $this->labelViewport($rules, $prefix, 'text-indent', $viewport),
                 ) ?? 0,
                 'text-transform' => $rules[$prefix.'text-transform'][1] ?? $transform,
                 'vertical-align' => $rules[$prefix.'vertical-align'][1] ?? $vertical,
@@ -900,6 +905,13 @@ final class Stylesheet
         ];
     }
 
+    private function labelViewport(array $rules, string $prefix, string $property, ?Paper $first): ?Paper
+    {
+        // A single label can combine lengths inherited from html (the first page's printable area)
+        // with lengths set in @page or a margin box (the full default paper dimensions).
+        return isset($rules[$prefix.$property][1]) || isset($rules[$property][1]) ? $this->pageViewport : $first;
+    }
+
     private function pageAlignment(
         TextAlignment $parent, array $rules, ComputedFont $font, string $prefix = '', ?TextAlign $default = null,
     ): TextAlignment {
@@ -929,13 +941,14 @@ final class Stylesheet
         foreach (['text-decoration-color', 'text-decoration-style', 'text-decoration-thickness'] as $property) {
             $value = $rules[$prefix.$property][1] ?? null;
             $style[$property] = $value instanceof LengthCalculation
-                ? $value->compute($font, $this->rootFont, $viewport) : $value;
+                ? $value->compute($font, $this->rootFont, $this->pageViewport) : $value;
         }
         if (in_array('underline', $lines, true)) {
             $style['text-underline-position'] = $rules[$prefix.'text-underline-position'][1]
                 ?? $rules['text-underline-position'][1] ?? $this->rootUnderlinePosition;
             $offset = $rules[$prefix.'text-underline-offset'][1] ?? 'inherit';
             $source = $font;
+            $basis = $this->pageViewport;
             if ($offset === 'inherit') {
                 $offset = $rules['text-underline-offset'][1] ?? 'inherit';
                 $source = $page;
@@ -943,9 +956,10 @@ final class Stylesheet
             if ($offset === 'inherit') {
                 $offset = $this->rootUnderlineOffset;
                 $source = $this->rootFont;
+                $basis = $viewport;
             }
             $style['text-underline-offset'] = $offset instanceof LengthCalculation
-                ? $offset->compute($source, $this->rootFont, $viewport) : $offset;
+                ? $offset->compute($source, $this->rootFont, $basis) : $offset;
         }
 
         return TextDecoration::forElement($prefix, $style, $font->sizePx, null)->active ?? [];

@@ -100,7 +100,7 @@ final class TextVariablesTest extends TestCase
     #[TestWith(['p{--gap:2px;word-spacing:calc(1px +var(--gap))}'])]
     #[TestWith(['p{--a:42px;text-align:var(--a)}'])]
     #[TestWith(['p{--a:preserve;white-space:var(--a) preserve}'])]
-    #[TestWith(['@page{--a:2vw;word-spacing:var(--a)}'])]
+    #[TestWith(['@page{--a:2vvw;word-spacing:var(--a)}'])]
     #[TestWith(['@page{@top-left{content:"A";--a:1vw;text-indent:var(--a)}}'])]
     #[TestWith(['p{--mode:all;hyphens:var(--mode)}'])]
     #[TestWith(['@page{--a:pre;white-space:var(--a)}'])]

@@ -6,6 +6,8 @@ namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Paper;
@@ -339,6 +341,8 @@ final class MarginBoxTest extends TestCase
     }
 
     #[DataProvider('labelFonts')]
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
     public function testLabelsBeyondThe32BitAdvanceRangeRaiseALayoutError(Font $font): void
     {
         $html = '<style>@page { @top-left { content:"'.str_repeat('A', 3_600_000).'" } }</style>Body';
