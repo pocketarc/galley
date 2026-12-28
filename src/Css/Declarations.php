@@ -173,7 +173,7 @@ final class Declarations
                 $properties = ListStyle::parse($name, $value, $strings, $styles);
             } elseif (!$page && $name === 'text-overflow') {
                 $overflow = match ($value) {
-                    'clip', 'initial', 'unset' => 'clip',
+                    'initial', 'unset' => 'clip',
                     'inherit' => 'inherit',
                     default => OverflowMarker::parse($value, $strings),
                 };

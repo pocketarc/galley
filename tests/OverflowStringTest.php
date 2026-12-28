@@ -163,8 +163,11 @@ final class OverflowStringTest extends PaginationTestCase
     }
 
     #[TestWith(['"漢"'])]
-    #[TestWith(['"a" "b"'])]
-    #[TestWith(['"-" ellipsis'])]
+    #[TestWith(['"漢" clip'])]
+    #[TestWith(['clip "漢"'])]
+    #[TestWith(['"LEFT""RIGHT"clip'])]
+    #[TestWith(['".." unset'])]
+    #[TestWith(['revert "X"'])]
     public function testUnsupportedStringsFail(string $value): void
     {
         $this->expectException(InvalidArgumentException::class);
@@ -208,5 +211,85 @@ final class OverflowStringTest extends PaginationTestCase
     {
         [[$line]] = $this->pages(self::BODY, self::LABEL.$rule, self::SHEET);
         self::assertSame($marker, $line->ellipsis?->text);
+    }
+
+    #[TestWith(['clip ellipsis', 'ellipsis'])]
+    #[TestWith(['ellipsis clip', 'clip'])]
+    #[TestWith(['"LEFT" "MiX"', '"MiX"'])]
+    #[TestWith(['"LEFT"""', '""'])]
+    #[TestWith(['ellipsis"A B"', '"A B"'])]
+    #[TestWith(['".."CLIP', 'clip'])]
+    #[TestWith(['CLIP/**/ElLiPsIs', 'ellipsis'])]
+    #[TestWith(['\63 lip \65 llipsis', 'ellipsis'])]
+    #[TestWith(['"clip" "ellipsis"', '"ellipsis"'])]
+    public function testRightMarkerMatchesSingleValueOutputInPrint(string $pair, string $right): void
+    {
+        $html = '<style>'.self::SHEET.self::LABEL.'p{text-overflow:%s}</style><p><mark>BOX-123456</mark><br>OK</p>';
+        $expected = Pdf::html(sprintf($html, $right))->output();
+        self::assertSame($expected, Pdf::html(sprintf($html, $pair))->output());
+        self::assertSame($expected, Pdf::html(sprintf($html, 'var(--pair);--pair:'.$pair))->output());
+    }
+
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testCharacterLimitAppliesToEachMarker(bool $left): void
+    {
+        $limit = str_repeat('\2026 ', 256);
+        $css = self::LABEL.'p{text-overflow:"'.$limit.'" "'.$limit.'"}';
+        [[$line]] = $this->pages(self::BODY, $css, self::SHEET);
+        self::assertSame(str_repeat("\x85", 256), $line->ellipsis->text);
+        $this->expectException(InvalidArgumentException::class);
+        $pair = $left ? '"'.$limit.'X" clip' : 'clip "'.$limit.'X"';
+        $this->pages(self::BODY, self::LABEL.'p{text-overflow:'.$pair.'}', self::SHEET);
+    }
+
+    public function testRightMarkerMatchesTheCascadedValue(): void
+    {
+        $css = self::LABEL.'div{--left:"LEFT";--right:"..";text-overflow:var(--left) var(--right)}'
+            .'@supports (text-overflow:clip ".."){p{text-overflow:inherit}}'
+            .'@supports (text-overflow:initial ".."){p{text-overflow:clip}}';
+        [[$line]] = $this->pages('<div>'.self::BODY.'</div>', $css, self::SHEET);
+        self::assertSame('..', $line->ellipsis->text);
+    }
+
+    #[TestWith(['contain:paint;overflow:visible', true])]
+    #[TestWith(['overflow:clip visible', true])]
+    #[TestWith(['overflow:visible clip', false])]
+    #[TestWith(['overflow:visible', false])]
+    public function testRightMarkerAppearsOnlyWithHorizontalClipping(string $overflow, bool $expected): void
+    {
+        $css = 'div{overflow:hidden}'.self::LABEL.'p{'.$overflow.';text-overflow:"LEFT" ellipsis}';
+        [[$line]] = $this->pages('<div>'.self::BODY.'</div>', $css, self::SHEET);
+        self::assertSame($expected ? "\x85" : null, $line->ellipsis?->text);
+    }
+
+    public function testLinksAndBookmarksRemainIntactWithTheRightMarker(): void
+    {
+        $html = '<style>'.self::SHEET.'h2{font-size:20px;width:6ch;white-space:nowrap;overflow:hidden;text-overflow:%s}</style>'
+            .'<h2><a href="#fees">BOX-123456</a></h2><p id=fees>Fees</p>';
+        $expected = Pdf::html(sprintf($html, '".."'), internalLinks: true)->output();
+        $pdf = Pdf::html(sprintf($html, '"LEFT" ".."'), internalLinks: true)->output();
+        self::assertSame($expected, $pdf);
+        self::assertStringContainsString('/Title <'.bin2hex('BOX-123456').'>', $pdf);
+        self::assertStringContainsString('/Contents <'.bin2hex('BOX-123456').'>', $pdf);
+    }
+
+    public function testLineStartsFartherLeftWithANegativeIndent(): void
+    {
+        $css = self::LABEL.'p{margin-left:2ch;text-indent:-1ch;text-overflow:"LEFT" ".."}';
+        [[$line]] = $this->pages(self::BODY, $css, self::SHEET);
+        self::assertSame(22, $line->leftPx);
+        self::assertSame(5, $line->ellipsis->offset);
+        self::assertSame('..', $line->ellipsis->text);
+    }
+
+    public function testRightMarkerPositionVariesWithPageWidth(): void
+    {
+        $rules = '@page{size:48px 50px;margin:0}@page:first{size:96px 25px}';
+        $css = 'p{font-size:20px;overflow:hidden;white-space:nowrap;text-overflow:clip ".."}';
+        $pages = $this->pages('<p>ABCDEF<br>ABCDEF<br>OK</p>', $css, $rules);
+        self::assertNull($pages[0][0]->ellipsis);
+        self::assertSame(2, $pages[1][0]->ellipsis->offset);
+        self::assertNull($pages[1][1]->ellipsis);
     }
 }

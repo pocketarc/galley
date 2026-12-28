@@ -521,6 +521,8 @@ Add `text-overflow: ellipsis` to that paragraph to render `BOX-1…`. The ellips
 
 To print `BOX-..` in the same space, set `text-overflow` to `".."`. Use `""` to hide a partial character at the end without adding a marker. The first character remains in place even when the edge cuts through it.
 
+When you specify two values for `text-overflow`, put the left marker first and the right marker second. Galley prints horizontal lines from left to right without scrolling. Only the right marker can appear. For example, Galley prints `BOX-..` with either `text-overflow: ".."` or `text-overflow: clip ".."`.
+
 Use `overflow: clip; overflow-clip-margin: content-box 3px` to let ink extend 3 pixels beyond the content edge. The default edge is `padding-box`. You can also use `border-box`. A negative length moves the edge inward, as described in the [CSS Overflow editor's draft](https://drafts.csswg.org/css-overflow-3/#overflow-clip-margin). A child cannot paint past an ancestor's clip.
 
 Use `section { contain: paint }` to clip the section's contents at the padding edge and keep child margins separate from the section's margins. Set `overflow-clip-margin: 4px` to allow up to four pixels of extra ink beyond the padding edge. The ink reaches that allowance when content paints there. Clipped text remains in the PDF and can be copied. Use `contain: style paint` to isolate counter changes and quote nesting.
