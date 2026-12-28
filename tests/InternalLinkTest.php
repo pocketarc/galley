@@ -7,6 +7,7 @@ namespace PocketArc\Galley\Tests;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Html\InternalLink;
 use PocketArc\Galley\Layout\Clip;
 use PocketArc\Galley\Layout\LayoutTarget;
 use PocketArc\Galley\Layout\TextLine;
@@ -92,7 +93,7 @@ final class InternalLinkTest extends TestCase
         $links = new PdfLinks();
         $target = new LayoutTarget('id:t');
         $links->destination($target, $paper, 1);
-        $line = new TextLine('ABC', 0, 14, 16, baselineOffsetPx: 14, belowBaselinePx: 6, linkChanges: [$target]);
+        $line = new TextLine('ABC', 0, 14, 16, baselineOffsetPx: 14, belowBaselinePx: 6, linkChanges: [new InternalLink($target->key)]);
         $objects = [1 => '<< /Type /Page >>', 2 => ''];
         $parents = $fragments = $tree = [];
         foreach ([new Clip(4, 2, 20, 18), new Clip(30, 2, 50, 18)] as $clip) {
@@ -168,7 +169,7 @@ final class InternalLinkTest extends TestCase
         $paper = new Paper();
         $links = new PdfLinks();
         $line = new TextLine('A', 0, 14, 16, baselineOffsetPx: 14, belowBaselinePx: 6,
-            linkChanges: [new LayoutTarget('id:t')]);
+            linkChanges: [new InternalLink('id:t')]);
         $objects = [1 => '<< /Type /Page >>', 2 => ''];
         $parents = array_fill(0, PdfWriter::MAX_ARRAY_ITEMS - 1, '2 0 R');
         $fragments = [];

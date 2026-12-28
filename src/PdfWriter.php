@@ -475,17 +475,21 @@ final class PdfWriter
         $entries = [];
         foreach ($fields as $name => $field) {
             if ($metadata[$name] !== '') {
-                $entries[] = '/'.$field.' <'.self::encodeMetadata($field, $metadata[$name]).'>';
+                $entries[] = '/'.$field.' <'.self::encodeTextString($field, $metadata[$name]).'>';
             }
         }
 
         return $entries === [] ? null : '<< '.implode(' ', $entries).' >>';
     }
 
-    private static function encodeMetadata(string $field, string $value): string
+    public static function encodeTextString(string $field, string $value): string
     {
         if (preg_match('/[^\x20-\x7e]/', $value)) {
             if (!function_exists('mb_convert_encoding')) {
+                if ($field === 'Alt') {
+                    throw new RuntimeException("PHP's mbstring extension is required to encode PDF link labels"
+                        ." that contain characters outside the printable ASCII range.");
+                }
                 throw new RuntimeException("Enable PHP's mbstring extension to encode PDF metadata"
                     ." that contains characters outside the printable ASCII range.");
             }

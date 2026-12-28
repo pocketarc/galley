@@ -109,6 +109,8 @@ Use `vertical-align: top`, `center` or `bottom` to position a span within its li
 
 To print a link destination after its text, use `a:link::after { content: " (" attr(href) ")" }`. For `<a href="/guide">Guide</a>`, the printed text is `Guide (/guide)`. Every hyperlink matches `:link`, and none matches `:visited`. Galley does not fetch link destinations. Links print as text by default. Pass `internalLinks: true` to `Pdf::html()` to create a link from `<a href="#fees">Fees</a>` to `<h2 id="fees">Fees</h2>` in the PDF output. You can also use `<a name="fees">` as a target. External URLs and links to hidden or missing targets remain inactive.
 
+With `internalLinks: true`, add an `aria-label` to a link to give screen reader users a more descriptive name. For example, use `<a href="#fees" aria-label="Details about fees">Details</a>`. The visible text in the PDF remains `Details`. Start the label with the visible link text.
+
 Galley parses `:hover`, `:active`, `:focus`, `:focus-visible`, `:focus-within` and `:target` selectors. Print output does not match any of these selectors. In print, `a:not(:hover)` matches every anchor. In print, a heading with `id="fees"` does not match `:target` merely because an internal link points to `#fees`.
 
 Use `a:local-link` to select links with an empty `href` or a fragment such as `#fees`. Fragment-only links still match when the destination is missing. To print addresses for links outside the document, add `a:link:not(:local-link)::after { content: " (" attr(href) ")" }`.

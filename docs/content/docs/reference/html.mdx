@@ -76,6 +76,7 @@ sources:
   - src/Html/Language.php
   - src/Html/ListHints.php
   - src/Html/ListMarker.php
+  - src/Html/InternalLink.php
   - src/Html/Markup.php
   - src/Html/Flow.php
   - src/Html/ElementStrings.php
@@ -123,6 +124,7 @@ sources:
   - tests/NamedAnchorTest.php
   - tests/AbsoluteLengthTest.php
   - tests/AnPlusBTest.php
+  - tests/AccessibleLinkTest.php
   - tests/AttributeSelectorTest.php
   - tests/BlockBackgroundClipTest.php
   - tests/BlockOutlineTest.php
@@ -886,6 +888,23 @@ With [`internalLinks: true`](/reference/php/#pdf), a reader can click the text o
 In the example above, the whole `Fees / 2` label takes the reader to the second sheet. The link still goes to that sheet if a page counter reset changes the printed number. `Guide (/guide#fees)` stays plain text.
 
 Each visible line of a wrapped link has its own clickable area. The areas follow the text across page breaks and stop at [clipping edges](#clipping-text-and-decorations).
+
+#### Accessible link names
+
+The text inside a clickable link normally gives it a name. When several links print the same text, use [`aria-label`](https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA8) on each `<a>` to distinguish them. Start each name with the words readers see on the page.
+
+```html
+<p>Orders <a href="#fees" aria-label="Details about fees">Details</a></p>
+<p>Shipping <a href="#returns" aria-label="Details about returns">Details</a></p>
+<h2 id="fees">Fees</h2>
+<h2 id="returns">Returns</h2>
+```
+
+Both links print as `Details`. With `internalLinks: true`, the first link has the name `Details about fees` and the second has the name `Details about returns`. Galley puts the name in the [PDF link tag’s `/Alt` entry](https://www.w3.org/WAI/WCAG22/Techniques/pdf/PDF13) and in the `/Contents` entry of each annotation for that link.
+
+Galley trims leading and trailing HTML whitespace and replaces each run of spaces, tabs and line breaks with one space. An empty or whitespace-only label leaves the link text as the name. The label can contain characters outside the page font. It has the same [encoding and byte limit](#document-metadata) as a document property.
+
+Inactive links have no PDF link tag. You can still match `[aria-label]` or print `attr(aria-label)` in [generated text](#generated-text).
 
 #### Named anchors
 
