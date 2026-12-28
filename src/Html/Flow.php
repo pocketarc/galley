@@ -246,27 +246,27 @@ final readonly class Flow implements IteratorAggregate
         ];
     }
 
-    public function paperFor(string $name, int $index): Paper
+    public function paperFor(?string $name, int $index): Paper
     {
         return $this->styles->paperFor($name, $index);
     }
 
-    public function pageBackgroundFor(string $name, int $index): ?string
+    public function pageBackgroundFor(?string $name, int $index): ?string
     {
         return $this->styles->pageBackgroundFor($name, $index);
     }
 
-    public function pageBorderColorsFor(string $name, int $index): array
+    public function pageBorderColorsFor(?string $name, int $index): array
     {
         return $this->styles->pageBorderColorsFor($name, $index);
     }
 
-    public function pageBorderStylesFor(string $name, int $index): array
+    public function pageBorderStylesFor(?string $name, int $index): array
     {
         return $this->styles->pageBorderStylesFor($name, $index);
     }
 
-    public function pageOutlineFor(string $name, int $index): ?array
+    public function pageOutlineFor(?string $name, int $index): ?array
     {
         return $this->styles->pageOutlineFor($name, $index);
     }
@@ -286,7 +286,7 @@ final readonly class Flow implements IteratorAggregate
             $this->languages, $this->title, $this->background, ignoreAvoidance: true);
     }
 
-    public function marginsFor(string $name, int $index): array
+    public function marginsFor(?string $name, int $index): array
     {
         return $this->styles->marginsFor($name, $index, $this->paper);
     }

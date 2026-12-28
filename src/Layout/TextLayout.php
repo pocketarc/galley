@@ -96,7 +96,8 @@ final class TextLayout
         $used = 0;
         foreach ($layout->groups($sections) as $rows) {
             if ($rows === null) {
-                yield [$flow->paperFor('', $layout->sheetIndex), [], ''];
+                // An inserted sheet has no page name. Ordinary unnamed pages use the empty string.
+                yield [$flow->paperFor(null, $layout->sheetIndex), [], null];
                 continue;
             }
             if ($rows !== []) {

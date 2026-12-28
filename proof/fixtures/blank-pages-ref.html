@@ -1,0 +1,16 @@
+<!doctype html>
+<style>
+  @page {
+    size: 180px 100px;
+    margin: 24px 10px;
+    @bottom-center { content: counter(page) "/6" }
+  }
+  @page Blue { size: 160px 100px; background: #def }
+  @page Peach { size: 200px 100px; background: #fed }
+  @page R { @top-center { content: "R" } }
+  @page L { @top-center { content: "L" } }
+  div { height: 1px }
+  p { page: R }
+  section { page: L; break-before: page }
+</style>
+<p>A</p><div style="page: Blue"></div><p>B</p><section>C</section><div style="page: Peach"></div><section>D</section>

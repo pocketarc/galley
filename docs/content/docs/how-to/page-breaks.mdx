@@ -19,6 +19,7 @@ sources:
   - tests/BorderWidthTest.php
   - tests/CssTest.php
   - tests/NamedPageTest.php
+  - tests/BlankPageTest.php
   - tests/PageSideBreakTest.php
   - tests/PageBreakAliasTest.php
   - tests/TextLayoutTest.php
@@ -78,6 +79,26 @@ For double-sided printing, set `break-before: right` on the form. Put the page n
 The order prints on page 1. Page 2 has just the number at the bottom left. The form starts on page 3, with its number at the bottom right. If the order fills two pages, the form still starts on page 3.
 
 To put the form on the left instead, change `right` to `left` in the `.returns` rule. With a one-page order, the form now starts on page 2.
+
+## Hide the header on the blank page
+
+To keep the order number off the back of the order, put the header in `@top-center` and clear that box in [`@page :blank`](/reference/html/#blank-pages). Leave the page number in a separate box.
+
+```html
+<style>
+  @page {
+    margin: 48px;
+    @top-center { content: "Order 1042" }
+    @bottom-center { content: counter(page) " / " counter(pages) }
+  }
+  @page :blank { @top-center { content: none } }
+  .returns { break-before: right }
+</style>
+<p>The Tempest</p>
+<section class="returns">Returns</section>
+```
+
+Check the second page. The footer reads `2 / 3` and the header is empty. The order number appears on pages 1 and 3.
 
 ## Keep the heading with the first field
 
