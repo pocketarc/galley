@@ -23,6 +23,28 @@ final class PageOrientationTest extends PaginationTestCase
         return $matches[1];
     }
 
+    #[TestWith(['002', PageOrientation::RotateLeft])]
+    #[TestWith(['003', PageOrientation::RotateRight])]
+    public function testRotatedBorderMismatchesAffectOnlyTheSecondSheet(string $number, PageOrientation $rotation): void
+    {
+        $base = __DIR__.'/../proof/wpt/css/css-page/page-orientation-on-portrait-'.$number;
+        $test = file_get_contents($base.'-print.html');
+        $reference = file_get_contents($base.'-notref.html');
+        self::assertIsString($test);
+        self::assertIsString($reference);
+        $pdf = Pdf::html($test);
+        $control = Pdf::html($reference);
+        self::assertEquals($control->papers, $pdf->papers);
+        self::assertSame([PageOrientation::Upright, $rotation], array_column($pdf->papers, 'orientation'));
+        [$first, $second] = self::streams($pdf);
+        [$firstControl, $secondControl] = self::streams($control);
+        self::assertSame($firstControl, $first);
+        self::assertNotSame($secondControl, $second);
+        self::assertStringContainsString('0.000000 1.000000 1.000000 rg', $second);
+        self::assertStringNotContainsString('0.000000 1.000000 1.000000 rg', $secondControl);
+        self::assertSame(self::streams($control), self::streams(Pdf::html(str_replace('cyan', 'black', $test))));
+    }
+
     public function testBothSheetsHaveIdenticalLayoutBeforeTheViewerTurnsThem(): void
     {
         $html = file_get_contents(__DIR__.'/../proof/fixtures/page-orientation-print.html');

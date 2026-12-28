@@ -48,6 +48,25 @@ final class AutomaticPageMarginTest extends TestCase
         }
     }
 
+    #[TestWith(['auto', [
+        [64, 32, 192, 48], [64, 0, 192, 48], [64, 64, 192, 48],
+        [0, 0, 192, 48], [128, 0, 192, 48], [128, 64, 192, 48],
+    ]])]
+    #[TestWith(['auto-and-non-zero', [
+        [33, 33, 254, 46], [33, 3, 254, 76], [33, 33, 254, 76],
+        [3, 3, 284, 76], [33, 3, 284, 76], [33, 33, 284, 76],
+    ]])]
+    public function testAutomaticPageMarginsPositionThePrintableArea(string $name, array $areas): void
+    {
+        $path = __DIR__.'/../proof/wpt/with-local-references/page-margins/page-margin-'.$name.'-print.html';
+        $html = file_get_contents($path);
+        self::assertIsString($html);
+        $pdf = Pdf::html($html);
+        self::assertSame($areas, array_map(static fn (Paper $sheet) => [
+            $sheet->printableLeftPx, $sheet->printableTopPx, $sheet->printableWidthPx, $sheet->printableHeightPx,
+        ], $pdf->papers));
+    }
+
     public function testThePageFontChangesTheSpaceLeftForAutomaticMargins(): void
     {
         $html = '<style>@page {size:300px 180px; width:160px; margin:0 calc(.5em + 10px) 0 auto}'
