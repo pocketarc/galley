@@ -268,6 +268,9 @@ final class Declarations
             return null;
         }
         $pending = $rollback ?? VariableValue::parse($name, $value, $strings, declaration: $declaration);
+        if ($name === 'all') {
+            return $page && !$marginBox ? ['all' => $pending, 'size' => $pending] : ['all' => $pending];
+        }
         if ($name === 'content' && ($pseudo || $marginBox)) {
             return [$name => $pending];
         }

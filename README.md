@@ -863,6 +863,8 @@ Use `revert-layer` to restore one property's value from an earlier cascade layer
 
 Use `revert` to ignore all author declarations for a property on one element. For example, `strong { font-weight: normal }` makes `<strong>` text regular. Add `style="font-weight: revert"` to a `<strong>` element to restore its default bold weight.
 
+To undo a group of declarations, use `all: revert-layer` for one layer or `all: revert` for all author styles. Custom properties and `direction` remain unchanged. A property's value can still come from a later declaration such as `color: navy`.
+
 Use `@supports (display: grid)` to keep grid rules in a shared stylesheet. Galley skips that group. Put the print fallback in `@supports not (display: grid)`. Use `@supports selector(p:has(> strong))` to test a selector. Galley checks whether it can parse the selector, even when no paragraph matches it.
 
 In `@supports s\65 lector(p) \61 nd (color: navy)`, the escaped names stand for `selector` and `and`. The query matches when both the selector and the color declaration are supported by Galley.
