@@ -17,6 +17,7 @@ use PocketArc\Galley\Html\Block;
 use PocketArc\Galley\Html\BreakType;
 use PocketArc\Galley\Html\ElementStrings;
 use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Html\SpaceMode;
 use PocketArc\Galley\Html\TextRole;
 use PocketArc\Galley\Html\TextRun;
 use PocketArc\Galley\Html\WrapMode;
@@ -871,6 +872,39 @@ final class TextLayout
         return $break;
     }
 
+    private static function markLastBoundary(iterable $flow): Generator
+    {
+        // A block or a forced line break can end the parent's last row. Trailing collapsed whitespace and hidden
+        // elements add no rows, but running headers and link targets depend on source order.
+        $boundary = null;
+        $trailing = [];
+        foreach ($flow as $part) {
+            if ($boundary !== null) {
+                if ($part instanceof ElementStrings || $part instanceof InlineBox || $part === BreakType::Opportunity
+                    || (is_string($part) && trim($part) === '')
+                    || ($part instanceof TextRun && ($part->text === TextRun::SOFT_HYPHEN
+                        || ($part->spaces === SpaceMode::Collapse && trim($part->text) === '')))) {
+                    $trailing[] = $part;
+                    continue;
+                }
+                yield $boundary;
+                yield from $trailing;
+                $boundary = null;
+                $trailing = [];
+            }
+
+            if ($part instanceof Block || $part === BreakType::Line) {
+                $boundary = $part;
+            } else {
+                yield $part;
+            }
+        }
+        if ($boundary !== null) {
+            yield 'last' => $boundary;
+            yield from $trailing;
+        }
+    }
+
     private function contents(iterable $flow, ?BlockBox $parent, string $name): Generator
     {
         $start = $this->rowCount;
@@ -879,7 +913,10 @@ final class TextLayout
         $language = $parent->language->tag ?? $this->flow->language;
         $base = ($parent->breaker ?? $this->breaker)->base;
         $inline = new InlineText($color, $language, $base);
-        foreach ($flow as $part) {
+        if ($this->wrapPerSheet && $parent?->needsLastChild) {
+            $flow = self::markLastBoundary($flow);
+        }
+        foreach ($flow as $position => $part) {
             if (is_string($part) || $part instanceof TextRun || $part instanceof InlineBox) {
                 $inline->append($part);
                 continue;
@@ -902,13 +939,15 @@ final class TextLayout
                 continue;
             }
 
-            yield from $this->lines($inline, $parent, $part === BreakType::Line, $name, $firstInBlock);
+            $last = $position === 'last';
+            yield from $this->lines($inline, $parent, $part === BreakType::Line, $name, $firstInBlock,
+                endsBlock: $last && $part === BreakType::Line);
             $firstInBlock = false;
             $inline = new InlineText($color, $language, $base);
 
             if ($part instanceof Block) {
                 $this->blockBoundary($part);
-                yield from $this->block($part, $parent);
+                yield from $this->block($part, $parent, $last);
                 // An empty child has no row of its own, so its width depends on the sheet its parent places it on.
                 if ($this->rowCount > $start && $this->empty !== []) {
                     $this->previousRow->error ??= $this->measureEmpty($this->empty, $this->previousRow->paper);
@@ -1041,14 +1080,14 @@ final class TextLayout
         return $this->cursor;
     }
 
-    private function block(Block $block, ?BlockBox $parent): Generator
+    private function block(Block $block, ?BlockBox $parent, bool $last): Generator
     {
         if ($this->wrapPerSheet && ($block->breakBefore === PageBreak::Avoid
             || $block->breakAfter === PageBreak::Avoid || $block->breakInside === PageBreak::Avoid)) {
             throw new InvalidArgumentException($this->sizeError);
         }
         $breaker = $this->breakerFor($block->alignment->font);
-        $box = new BlockBox($block, $parent, $breaker);
+        $box = new BlockBox($block, $parent, $breaker, $last);
         // An empty block can occupy its own sheet. For a block with children, top padding uses the width of
         // the sheet containing the first row.
         if ($box->variablePadding) {
@@ -1140,7 +1179,7 @@ final class TextLayout
             $this->percentageMargins[] = [$box->constraint, $block->marginBottom, null];
         } else {
             try {
-                $bottom = $box->constraint->verticalMargin($block->marginBottom, $this->paper->printableWidthPx);
+                $bottom = $box->bottomMargin($this->paper);
                 $this->pendingMargin = max($this->pendingMargin, $bottom);
             } catch (InvalidArgumentException $error) {
                 $this->previousRow->error ??= $error->getMessage();
@@ -1329,7 +1368,8 @@ final class TextLayout
         if ($selected && $this->wrapPerSheet && $this->cursor === $box->top && $this->marginError === null) {
             throw new InvalidArgumentException($this->sizeError);
         }
-        // Moving the last line to a sheet with a different printable width can change where the text wraps.
+        // A block can add a margin after the last line without adding a row. The space reserved for that line
+        // may exclude the margin.
         if ($this->sheetBottom !== null && $last !== null && $this->cursor > $this->sheetBottom
             && $this->cursor > $last->bottom) {
             throw new InvalidArgumentException($this->sizeError);
@@ -1496,11 +1536,15 @@ final class TextLayout
         }
         // Enclosed margins can account for part or all of a block's minimum height.
         $minimum = $probe->cursor + $box->minimumHeight;
+        // A child's bottom margin can collapse through an empty block's bottom edge and take up space inside an
+        // ancestor.
+        $bottom = $probe->cursor;
+        $withMargin = $probe->applyMargins(leading: false);
         if (self::enclosesBottomMargin($block, $box, false)) {
-            $probe->applyMargins(leading: false);
+            $bottom = $withMargin;
         }
 
-        return max($minimum, $probe->cursor) + $box->bottomInset;
+        return max($minimum, $bottom) + $box->closingSpace($this->paper, $withMargin - $bottom);
     }
 
     private function gapBeforeLine(): int
@@ -1673,8 +1717,7 @@ final class TextLayout
                 // If the last line wraps onto several lines on a narrower sheet, reserve space for the bottom
                 // padding and border only on the final line.
                 if ($this->sheetBottom !== null && $endsBlock && !$wraps && $parent !== null) {
-                    $parent->measureBottomPadding($paper);
-                    $bottomInset = $parent->bottomInset;
+                    $bottomInset = $parent->closingSpace($paper);
                 }
                 // Each trial must start at the same style positions because different spans may fit at the next width.
                 $trial = $this->sheetBottom !== null && ($inline->variableHeight || $hyphen !== null || $bottomInset > 0);

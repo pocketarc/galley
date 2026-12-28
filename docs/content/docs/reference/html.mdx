@@ -191,6 +191,7 @@ sources:
   - tests/DocumentSelectorTest.php
   - tests/FilteredSiblingTest.php
   - tests/AlternatingWidthTest.php
+  - tests/FacingPageBottomTest.php
   - tests/FacingPageHeightTest.php
   - tests/FirstPageTest.php
   - tests/FlowRootTest.php
@@ -4341,7 +4342,20 @@ Z
 
 The first two sheets hold `A` through `L`. On sheet three, the lines `MN` and `OP` would take 40 pixels. The padding adds 10 pixels and the border adds one, exceeding the sheet height by one pixel. Galley moves `OP` to sheet four, where the padding grows to 20 pixels. The line, padding and border take 41 pixels, so `Z` starts sheet five.
 
-If a block ends with a child block, Galley checks the child's own bottom padding and border when it wraps the child's text. The parent's bottom padding, border and any enclosed margin must fit in the space left below the child's last row. Galley rejects the layout if the parent's bottom edge would push that row onto another sheet. This limit also applies to an empty child block.
+Several blocks can end on the same row. Galley includes each block's bottom padding and border, along with any [bottom margins](#block-margins-and-padding) that stay inside those blocks. If the row doesn't fit, Galley rewraps the child's last line or moves an empty row, such as a horizontal rule, to the next sheet.
+
+```html
+<style>
+  @page { size: 40px 50px; margin: 0 }
+  @page :right { width: 20px }
+  section { padding-bottom: 50%; background: yellow }
+</style>
+<section><p>ABCDEFGHIJKL</p></section>
+```
+
+Sheet one holds `AB` and `CD`. On sheet two, `EFGH` leaves 30 pixels. The line `IJKL` needs 20 pixels and the section's padding needs another 20. On the narrower third sheet, the text wraps into `IJ` and `KL`. The two lines and 10 pixels of padding fill the sheet exactly.
+
+Trailing collapsed spaces and hidden elements take up no rows. A final `<br>` ends the line before it. If an empty child adds a margin without taking up a row, Galley can reject the layout when that margin pushes the preceding row past the printable area.
 
 A [horizontal rule](#horizontal-rules) can start a sheet. An empty block also takes up a row if it has a positive height, top or bottom padding, a top or bottom border, or child margins held inside a separate formatting context.
 
