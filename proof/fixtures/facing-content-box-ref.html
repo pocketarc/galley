@@ -1,0 +1,24 @@
+<!doctype html>
+<style>
+  html { font: 20px/24px Courier }
+  @page { size: 180px 96px; margin: 24px }
+  section + section { break-before: page }
+  div { width: 96px; height: 2px; background: navy }
+  p { width: 96px; height: 8px; margin-block: 6px; background: lime }
+  .wide div { width: 128px }
+  .wide p { width: 128px; margin-block: 8px }
+</style>
+<section>A<br>B</section>
+<section>C</section>
+<section>
+  <div></div>
+  <p></p>
+  <div></div>
+  ABCDEFGH
+</section>
+<section class="wide">
+  <div></div>
+  <p></p>
+  <div></div>
+</section>
+<section>IJKLMNOP<br>QR</section>
