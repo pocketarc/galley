@@ -1180,6 +1180,14 @@ final class Declarations
                 default => [],
             };
         }
+        if ($name === 'text-overflow') {
+            return match ($value) {
+                'clip', 'initial', 'unset' => [$name => 'clip'],
+                'ellipsis', 'inherit' => [$name => $value],
+                default => [],
+            };
+        }
+
         if ($name === 'overflow-clip-margin') {
             if ($value === 'initial' || $value === 'unset') {
                 return [$name => ['padding-box', null]];

@@ -6,6 +6,8 @@ namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Font;
@@ -226,6 +228,8 @@ final class PdfTest extends TestCase
         }
     }
 
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
     public function testLargeDocumentsGroupParagraphsAndKeepPageReferencesInOrder(): void
     {
         $html = '<style>:root { font-size: 1px }</style>'.str_repeat('<p>X</p>', 8190).'<p>A<br>B</p><p>C</p>';
@@ -245,6 +249,8 @@ final class PdfTest extends TestCase
         self::assertStringContainsString("\n{$last} 0 obj\n<< /Type /StructElem /S /P /P {$secondGroup} 0 R ", $pdf);
     }
 
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
     public function testTooManyParagraphTagsOnOnePageAreRejected(): void
     {
         $this->expectException(InvalidArgumentException::class);

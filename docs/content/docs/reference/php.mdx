@@ -33,6 +33,7 @@ sources:
   - src/Html/Flow.php
   - src/Layout/LayoutTarget.php
   - src/Layout/BlockWidth.php
+  - src/Layout/Ellipsis.php
   - src/Layout/LineBreaker.php
   - src/Layout/MarginLayout.php
   - src/Layout/TextLine.php
@@ -89,6 +90,7 @@ sources:
   - tests/PrintMediaTest.php
   - tests/SupportsTest.php
   - tests/RootLineHeightTest.php
+  - tests/TextOverflowTest.php
   - tests/ClippedTextTest.php
   - tests/TextLayoutTest.php
   - tests/VariablePageHeightTest.php
@@ -358,7 +360,7 @@ Here `$paper->printableWidthPx` is 180. The right margin becomes 20 pixels, or 1
 | `Pdf::html(...)` | `InvalidArgumentException` | Two opposite [automatic page margins](/reference/html/#automatic-page-margins) would have to split an odd number of CSS pixels. |
 | `Pdf::html(...)` | `InvalidArgumentException` | A sheet used by the document has too little printable space for one [root line](/reference/html/#root-line-height) and the root font's narrowest character. Each line of body text must fit the available height after Galley accounts for the [block and its inline text](/reference/html/#inline-font-size-and-line-height). At a font size of 16 pixels, the minimum width is 10 pixels for all Courier faces, 3 for Times-Roman and 4 for all other faces. |
 | `Pdf::html(...)` | `InvalidArgumentException` | An [automatic break](/reference/html/#printable-dimensions-at-page-breaks) onto the third or a later sheet changes `printableWidthPx`. Width can change between sheets one and two or at any forced break, including a change of page name. |
-| `Pdf::html(...)` | `InvalidArgumentException` | A block violates the [layout limits](/reference/html/#block-layout), a character or unbreakable phrase is wider than a block outside a [scroll container](/reference/html/#scroll-containers-in-print), or content overflows a fixed height or forces a break inside it. |
+| `Pdf::html(...)` | `InvalidArgumentException` | A block violates the [layout limits](/reference/html/#block-layout), a character or unbreakable phrase is too wide without a [scroll container](/reference/html/#scroll-containers-in-print) or [ellipsis](/reference/html/#text-overflow), or content overflows a fixed height or forces a break inside it. |
 | `Pdf::html(...)` | `InvalidArgumentException` | A [margin box](/reference/html/#margin-boxes) uses an unsupported position, declaration, character, counter name or style. |
 | `Pdf::html(...)` | `InvalidArgumentException` | A counter declaration has an invalid name, a malformed list or an amount outside the signed 32-bit range (`-2147483648` through `2147483647`). |
 | `Pdf::html(...)` | `InvalidArgumentException` | Adding an increment would take a counter below `PHP_INT_MIN` or above `PHP_INT_MAX`. Galley checks this before applying `counter-set`, even on sheets without labels. |

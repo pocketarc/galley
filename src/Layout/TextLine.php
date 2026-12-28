@@ -47,6 +47,7 @@ final readonly class TextLine
         public int $hyphenLength = 0,
         public array $spacingChanges = [],
         public array $linkChanges = [],
+        public ?Ellipsis $ellipsis = null,
     ) {}
 
     public function at(
@@ -63,7 +64,7 @@ final readonly class TextLine
             $this->role, $this->bookmark, $this->language, $this->font, $this->baselineOffsetPx,
             $this->colorChanges, $this->languageChanges, $this->fontChanges, $this->decorationChanges,
             $this->sizeChanges, $this->riseChanges, $this->belowBaselinePx, $this->tabAdjustments, $this->stringBlocks, $markers,
-            $this->structure, $clip, $this->hyphenLength, $this->spacingChanges, $this->linkChanges);
+            $this->structure, $clip, $this->hyphenLength, $this->spacingChanges, $this->linkChanges, $this->ellipsis);
     }
 
     public function sourceText(): string
@@ -121,6 +122,28 @@ final readonly class TextLine
         }
     }
 
+    private function decorationPositions(): iterable
+    {
+        $ellipsis = $this->ellipsis;
+        if ($ellipsis === null) {
+            yield from $this->positions($this->decorationChanges + [strlen($this->text) => []]);
+            return;
+        }
+
+        // Block decorations cover the ellipsis.
+        // Inline backgrounds and decorations end at the last visible character.
+        $changes = [];
+        foreach ($this->decorationChanges as $at => $active) {
+            if ($at >= $ellipsis->offset) {
+                break;
+            }
+            $changes[$at] = $active;
+        }
+        yield from $this->positions($changes);
+        yield [$ellipsis->decorations, $this->leftPx + $ellipsis->prefixWidth / 1000, 0];
+        yield [[], $this->leftPx + ($ellipsis->advance + $ellipsis->width) / 1000, 0];
+    }
+
     public function decorations(): array
     {
         if ($this->decorationChanges === []) {
@@ -128,7 +151,7 @@ final readonly class TextLine
         }
 
         $starts = $layers = [];
-        foreach ($this->positions($this->decorationChanges + [strlen($this->text) => []]) as [$active, $x, $gap]) {
+        foreach ($this->decorationPositions() as [$active, $x, $gap]) {
             foreach ($starts as $depth => [$start, $decoration]) {
                 if ($decoration->matches($active[$depth] ?? null)) {
                     continue;

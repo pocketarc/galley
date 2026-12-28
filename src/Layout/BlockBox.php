@@ -40,6 +40,7 @@ final class BlockBox
     public readonly BlockWidth $constraint;
     public readonly ?Language $language;
     public string $color { get => $this->block->color; }
+    public array $decorations { get => $this->block->decorations; }
     public TextAlignment $alignment { get => $this->block->alignment; }
     public ?ListMarker $insideMarker { get => $this->block->marker?->inside ? $this->block->marker : null; }
     public WrapMode $wrapping { get => $this->block->wrapping; }

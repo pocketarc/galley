@@ -205,6 +205,37 @@ final readonly class LineBreaker
         }
     }
 
+    public function ellipsis(
+        string $line, ?string $source, array $boxes, array $tabs, int $available, BlockBox $block,
+    ): ?Ellipsis {
+        $width = $this->base->sizePx * GlyphWidths::advance($this->base->face, Ellipsis::GLYPH);
+        $font = $this->base;
+        $previous = null;
+        $used = $offset = $prefix = $advance = 0;
+        // Keep the first character visible when only a narrow space remains for the ellipsis.
+        // Keep both letters of an expanded sharp s together.
+        for ($i = 0; $i < strlen($line) - 1; ++$i) {
+            $font = $boxes[$i] ?? $font;
+            $glyph = $line[$i];
+            $used += $this->gapAdjustment($previous, $font) + $this->advance($glyph === "\t" ? ' ' : $glyph, $font)
+                + ($tabs[$i] ?? 0);
+            $previous = $glyph === "\t" ? null : $font;
+            if (($source[$i + 1] ?? null) === TextRun::CONTINUATION) {
+                continue;
+            }
+            $next = $used + $this->gapAdjustment($previous, $this->base);
+            if ($next + $width > $available && $offset > 0) {
+                break;
+            }
+            $offset = $i + 1;
+            $prefix = $used - $this->letterSpacingPx * 1000;
+            $advance = $next;
+        }
+
+        return $offset === 0 ? null
+            : new Ellipsis($offset, $prefix, $advance, $width, $this->base, $block->color, $block->decorations);
+    }
+
     public function suffixStarts(string $text, int $width, array $breaks = []): Generator
     {
         // With greedy wrapping, starting later never increases the line count.

@@ -463,7 +463,7 @@ final readonly class Flow implements IteratorAggregate
                 }
                 yield new Block($style, $children, $pageName, $childAlignment, $role ?? TextRole::P,
                     $continues ? null : $language, $childWrapping->mode ?? WrapMode::AllowSplits, $continues,
-                    $containingHeight, target: $target, openingPage: $openingPage);
+                    $containingHeight, target: $target, openingPage: $openingPage, decorations: $childDecoration->active ?? []);
             } elseif ($tag === 'br') {
                 $empty = false;
                 if ($inline !== null) {
