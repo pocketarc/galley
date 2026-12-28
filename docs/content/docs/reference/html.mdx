@@ -4,6 +4,7 @@ description: Supported elements, attributes, selectors and CSS properties for pa
 docType: reference
 audience: developers checking whether a template will render
 sources:
+  - README.md
   - proof/Reftest.php
   - proof/fixtures/variable-height-print.html
   - src/Css/AnPlusB.php
@@ -5071,7 +5072,9 @@ The margins of `html` and `body` stay separate. In other blocks, a first child's
 
 For example, `h2 { margin-top: 12px; margin-break: keep }` leaves 12 pixels above the heading even when it moves to the next sheet. Those pixels count toward the space needed to fit the heading on the sheet. A block that spans several pages gets this margin only on its first page.
 
-Only margins adjoining the page break follow this rule. If a parent's top padding separates a child's margin from the break, the child keeps its margin. When several top margins collapse at the break, Galley uses the largest one that survives. Children default to `auto`. Use `inherit` to copy the parent's value. `initial` and `unset` both select `auto`.
+Only margins adjoining the page break follow this rule. If a parent's top padding separates a child's margin from the break, the child keeps its margin. When several top margins collapse at the break, Galley uses the largest one that survives.
+
+Children default to `auto`. `initial` and `unset` both select `auto`. After the cascade, `margin-break: inherit` copies the immediate parent's value, even if that parent is inline. For example, in `<div>A<span><b>B</b></span></div>`, a `b` with `display: block; margin-break: inherit` gets the inline `span`'s default `auto`, even when the `div` sets `margin-break: keep`.
 
 Margins and padding accept [comparison functions](#size-comparisons). For example, `padding-inline: clamp(8px, 5%, 10px)` sets 8 pixels on each side in a 120-pixel column, 9 pixels in a 180-pixel column and 10 pixels in a 240-pixel column. In `margin-inline: auto min(10%, 18px)`, the right margin takes at most 18 pixels. The left margin gets any space left after sizing.
 
@@ -5465,6 +5468,15 @@ A block's own background and border stay visible. The clip applies to its conten
 ### Block breaks
 
 All three break properties default to `auto`. Each legacy alias and its modern name count as one property in the [cascade](/reference/html/#css-rules). At equal importance and specificity, the last declaration wins under either name.
+
+`break-before`, `break-after` and `break-inside` accept `inherit`. Their legacy aliases `page-break-before`, `page-break-after` and `page-break-inside` accept it too. If `inherit` wins the cascade, Galley copies the immediate parent's computed value. The same rules for page sides and break avoidance apply to inherited values.
+
+```css
+section { break-before: right }
+section > article { break-before: inherit }
+```
+
+Each `section` starts on a right-hand page, as does each `article` directly inside it. If the section starts with an article, they share a single break. Galley may insert a blank left-hand page before a later article.
 
 On `break-before` and `break-after`, `page`, `always` and `all` each force a page break. The legacy properties `page-break-before` and `page-break-after` accept `always` for the same effect. Neither `break-inside` nor `page-break-inside` can force a break. Galley supports no column or region breaks.
 

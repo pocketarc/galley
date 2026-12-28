@@ -1009,17 +1009,17 @@ final class TextLayout
         $outerKeptTop = $this->pendingKeptTop;
         $top = null;
         if (is_int($block->marginTop)) {
-            if ($box->marginBreak !== 'discard') {
+            if ($block->marginBreak !== 'discard') {
                 $this->pendingTop = max($outerTop, $block->marginTop);
-                if ($box->marginBreak === 'keep') {
+                if ($block->marginBreak === 'keep') {
                     $this->pendingKeptTop = max($outerKeptTop, $block->marginTop);
                 }
             }
-            if ($start > 0 || $this->leadingMargin !== null || $box->marginBreak !== 'discard') {
+            if ($start > 0 || $this->leadingMargin !== null || $block->marginBreak !== 'discard') {
                 $this->pendingMargin = max($this->pendingMargin, $block->marginTop);
             }
         } else {
-            $this->percentageMargins[] = [$box->constraint, $block->marginTop, $box->marginBreak];
+            $this->percentageMargins[] = [$box->constraint, $block->marginTop, $block->marginBreak];
             $top = array_key_last($this->percentageMargins);
         }
         $capture = false;
@@ -1065,7 +1065,7 @@ final class TextLayout
             }
             $this->pendingTop = $outerTop;
             $this->pendingKeptTop = $outerKeptTop;
-            if ($top !== null && isset($this->percentageMargins[$top]) && $box->marginBreak !== 'discard') {
+            if ($top !== null && isset($this->percentageMargins[$top]) && $block->marginBreak !== 'discard') {
                 $this->percentageMargins[$top][2] = null;
             }
         }
