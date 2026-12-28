@@ -262,6 +262,77 @@ final class BookmarkCounterStyleTest extends TestCase
         self::assertSame(['は/ב', 'Orders'], self::labels($html));
     }
 
+    #[TestWith(['disc', "\x80"])]
+    #[TestWith(['circle', '◦'])]
+    #[TestWith(['square', '▪'])]
+    #[TestWith(['disclosure-open', '▾'])]
+    #[TestWith(['disclosure-closed', '▸'])]
+    public function testSymbolicBookmarksUseOneSymbolForEveryValue(string $style, string $expected): void
+    {
+        $html = '<style>body{direction:ltr;writing-mode:horizontal-tb}h1{bookmark-label:counter(n,'
+            .strtoupper($style).')}</style>';
+        foreach ([-2147483648, -1, 0, 1, 2147483647] as $value) {
+            $html .= '<h1 style="counter-set:n '.$value.'">Orders</h1>';
+        }
+        self::assertSame(array_fill(0, 5, $expected), self::labels($html));
+    }
+
+    public function testNestedCountersKeepTheirSeparator(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              body {counter-reset:n 3}
+              h1 {bookmark-label:target-counters("#fees",n,"/",circle)}
+              h2 {counter-reset:n 1;bookmark-label:counters(n,"-",square)}
+            </style>
+            <h1>Index</h1><h2 id="fees">Fees</h2>
+            HTML;
+        self::assertSame(['◦/◦', '▪-▪'], self::labels($html));
+    }
+
+    #[TestWith(['closed', 'disclosure-open', '▾', -1])]
+    #[TestWith(['open', 'disclosure-closed', '▸', 1])]
+    public function testDisclosureTrianglesAreIndependentOfBookmarkState(
+        string $state, string $style, string $symbol, int $count,
+    ): void {
+        $css = '<style>h1{bookmark-state:'.$state.';bookmark-label:counter(page,'.$style.') " " content()}</style>';
+        $html = $css.'<h1>Orders</h1><h2>Fees</h2>';
+        self::assertSame([$symbol.' Orders', 'Fees'], self::labels($html));
+        self::assertMatchesRegularExpression('~/Title <[0-9a-f]+> .* /Count '.$count.' ~', Pdf::html($html)->output());
+    }
+
+    public function testNamedStylesCanExtendOrFallBackToASymbol(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @counter-style Badge {system:extends square;range:1 1;fallback:circle}
+              h1 {bookmark-label:counter(page,Badge) "/" counter(pages,Badge)}
+              h2 {break-before:page}
+            </style>
+            <h1>Orders</h1><h2>Fees</h2>
+            HTML;
+        self::assertSame(['▪/◦', 'Fees'], self::labels($html));
+    }
+
+    #[TestWith(['disc'])]
+    #[TestWith(['circle'])]
+    #[TestWith(['square'])]
+    #[TestWith(['disclosure-open'])]
+    #[TestWith(['disclosure-closed'])]
+    public function testSymbolicStylesCannotBeRedefined(string $name): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>@counter-style '.$name.'{symbols:X}h1{bookmark-label:counter(page,'.$name.')}</style><h1>A</h1>');
+    }
+
+    public function testBookmarkSymbolsLeavePrintedListMarkersUnchanged(): void
+    {
+        $body = '<h1>Orders</h1><ul style="list-style:square inside"><li>Fees</li></ul>';
+        $actual = '<style>h1{bookmark-label:counter(page,disc) counter(page,circle) counter(page,square)}</style>';
+        $expected = '<style>h1{bookmark-label:"•◦▪"}</style>';
+        self::assertSame(Pdf::html($expected.$body)->output(), Pdf::html($actual.$body)->output());
+    }
+
     public function testNestedCountersUseBookmarkDigits(): void
     {
         $html = <<<'HTML'
