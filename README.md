@@ -113,6 +113,8 @@ With internal links enabled, add `<a href="#">Back to top</a>` to your HTML. In 
 
 With `internalLinks: true`, add an `aria-label` to a link to give screen reader users a more descriptive name. For example, use `<a href="#fees" aria-label="Details about fees">Details</a>`. The visible text in the PDF remains `Details`. Start the label with the visible link text.
 
+With internal links enabled, use `<a id="more" href="#fees" aria-labelledby="more fees">Read more</a>` and `<h2 id="fees">About fees</h2>`. The link prints as `Read more` and its accessible name is `Read more About fees`. The IDs are processed in the order you list them. The PDF includes text from a hidden element when you reference it directly.
+
 Galley parses `:hover`, `:active`, `:focus`, `:focus-visible`, `:focus-within` and `:target` selectors. Print output does not match any of these selectors. In print, `a:not(:hover)` matches every anchor. In print, a heading with `id="fees"` does not match `:target` merely because an internal link points to `#fees`.
 
 Use `a:local-link` to select links with an empty `href` or a fragment such as `#fees`. Fragment-only links still match when the destination is missing. To print addresses for links outside the document, add `a:link:not(:local-link)::after { content: " (" attr(href) ")" }`.

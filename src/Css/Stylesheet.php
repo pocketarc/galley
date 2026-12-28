@@ -14,6 +14,7 @@ use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Block;
 use PocketArc\Galley\Html\ElementStrings;
 use PocketArc\Galley\Html\InternalLink;
+use PocketArc\Galley\Html\LinkNames;
 use PocketArc\Galley\Html\ListHints;
 use PocketArc\Galley\Html\ListMarker;
 use PocketArc\Galley\Html\Markup;
@@ -362,6 +363,7 @@ final class Stylesheet
         if (!$internalLinks) {
             return;
         }
+        $names = new LinkNames($this->document, $this);
         foreach ($this->document->querySelectorAll('a[href]') as $anchor) {
             $url = $anchor->getAttribute('href') ?? '';
             $target = LocalLink::target($url, $this);
@@ -381,7 +383,7 @@ final class Stylesheet
                 $key = $destination->key;
             }
             $this->links ??= new SplObjectStorage();
-            $this->links[$anchor] = new InternalLink($key, $anchor->getAttribute('aria-label') ?? '');
+            $this->links[$anchor] = new InternalLink($key, $names->forAnchor($anchor));
         }
     }
 
@@ -968,7 +970,7 @@ final class Stylesheet
         return [max($required, $size), $start ?? $free, $end ?? $free];
     }
 
-    private function visibleTarget(Element $target): bool
+    public function visibleTarget(Element $target): bool
     {
         for ($ancestor = $target; $ancestor !== null; $ancestor = $ancestor->parentElement) {
             if ($this->hidesSubtree($ancestor) || Markup::isMetadata($ancestor->localName)) {
@@ -1497,6 +1499,17 @@ final class Stylesheet
                 'baseline-shift' => [[], $element->localName === 'sub' ? 'sub' : 'super'],
             ],
             default => [],
+        };
+    }
+
+    public function markerLabel(Element $element): string
+    {
+        $content = $this->styles[$element]['marker'][1][0] ?? null;
+
+        return match (true) {
+            is_string($content) => WinAnsi::decode($content),
+            is_array($content) => $this->labelText($content),
+            default => '',
         };
     }
 
