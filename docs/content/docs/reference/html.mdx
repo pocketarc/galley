@@ -199,6 +199,7 @@ sources:
   - tests/LinearSrgbTest.php
   - tests/HwbColorTest.php
   - tests/InkClippingTest.php
+  - tests/ClippedTextTest.php
   - tests/ScrollContainerTest.php
   - tests/OverflowClipMarginTest.php
   - tests/InheritedBackgroundTest.php
@@ -593,7 +594,7 @@ Galley rejects `word-break` in `@page` and margin boxes. It also rejects `keep-h
 
 | Value | When a word is wider than a line |
 | --- | --- |
-| `normal` (CSS initial value) | Galley throws `InvalidArgumentException` if no allowed break fits. |
+| `normal` (CSS initial value) | Galley throws `InvalidArgumentException` if no allowed break fits, except in a [scroll container](#scroll-containers-in-print). |
 | `break-word` (Galley default), `anywhere` | Galley splits the word after the last character that fits. It adds no space or hyphen. |
 
 ```html
@@ -658,7 +659,7 @@ Both `preserve` and `break-spaces` keep spaces, tabs and line feeds. The differe
 
 - With `pre-wrap`, Galley can wrap after a run of spaces and tabs. Those characters hang past the end of a wrapped line and do not affect its alignment. Before a forced break or the end of a block, they count toward alignment up to the available width.
 - With `break-spaces`, each space or tab takes up room on the line. Galley can wrap after each one, even within a run.
-- With `pre`, the whole line must fit, including trailing spaces.
+- With `pre`, the whole line must fit, including trailing spaces, unless a [scroll container](#scroll-containers-in-print) clips it.
 
 Use [`tab-size`](/reference/html/#tab-stops) to set the distance between stops for preserved tabs.
 
@@ -670,7 +671,7 @@ The `white-space` shorthand accepts `collapse`, `discard`, `preserve-breaks`, `p
 
 In Courier, the first line has room for `Go to Gate`. The span keeps `Gate 12` together, so both words move to the next line. The space before the span belongs to the paragraph and allows a break.
 
-Inside `nowrap`, Galley skips optional breaks such as `<wbr>` and suppresses splits inside words, even with `line-break: anywhere`. A child can restore wrapping with `text-wrap: wrap`. If the text still cannot fit, Galley throws `InvalidArgumentException`.
+Inside `nowrap`, Galley skips optional breaks such as `<wbr>` and suppresses splits inside words, even with `line-break: anywhere`. A child can restore wrapping with `text-wrap: wrap`. If the text still cannot fit, Galley throws `InvalidArgumentException` unless a [scroll container](#scroll-containers-in-print) clips it.
 
 Galley accepts only `wrap` and `nowrap` for `text-wrap` and `text-wrap-mode` apart from [CSS-wide keywords](/reference/html/#text-resets-and-inheritance). None of these properties is available in `@page` or its margin boxes.
 
@@ -4731,7 +4732,7 @@ Border and outline widths, outline offsets and clipping offsets accept lengths o
 
 `width`, `min-width` and `max-width` [cascade](/reference/html/#css-rules) independently. Children inherit none of them. Galley applies the maximum first, then the minimum, even when `width` is `auto`. If the minimum exceeds the maximum, the minimum wins.
 
-All three accept [calculations](#calculations-for-text) that mix lengths and percentages. With a 20-pixel font in a 160-pixel column, `width: calc(100% - 2em)` gives 120 pixels. Adding `min-inline-size: calc(50% + 48px)` raises that to 128 pixels. A negative result becomes zero before Galley applies the limits. The final content area must still fit at least one character.
+All three accept [calculations](#calculations-for-text) that mix lengths and percentages. With a 20-pixel font in a 160-pixel column, `width: calc(100% - 2em)` gives 120 pixels. Adding `min-inline-size: calc(50% + 48px)` raises that to 128 pixels. A negative result becomes zero before Galley applies the limits. Outside [scroll containers](#scroll-containers-in-print), the final content area must still fit at least one character.
 
 For all three properties, Galley calculates percentages from the parent's content width on the current sheet. The root uses the sheet's printable width. The body uses the root's content width. When a [nested block spans pages](/explanation/pagination/#when-the-next-sheet-is-wider), Galley recalculates the parent and child widths on each sheet. Each property must resolve to a whole number of pixels, even if another property determines the final width.
 
@@ -4774,7 +4775,7 @@ For example, this paragraph fills a 120-pixel parent. Each side takes 10 pixels 
 </div>
 ```
 
-The content, margins, borders and padding must fit within the parent's content width. Even an empty block needs enough content width for its own font's narrowest character. At the default size, the minimum is 10 pixels for all Courier faces, 3 pixels for Times-Roman and 4 pixels for all other faces. Each character in the text must also fit on a line by itself. A `W` in 16-pixel Times-Roman needs at least 16 pixels.
+The block’s width, margins, borders and padding must fit within the parent’s content width. The following minimums apply outside [scroll containers](#scroll-containers-in-print). Even an empty block needs enough content width for its own font’s narrowest character. At the default size, the minimum is 10 pixels for all Courier faces, 3 pixels for Times-Roman and 4 pixels for all other faces. Each character in the text must also fit on a line by itself. A `W` in 16-pixel Times-Roman needs at least 16 pixels.
 
 A fixed-height block must fit on one sheet with its padding and borders. With `border-box`, a height smaller than the combined vertical padding and borders leaves zero content height. The padding and borders keep their full size. Galley rejects content that exceeds the fixed height or forces a page break between rows of the block.
 
@@ -4822,7 +4823,17 @@ The light blue section is 36 pixels high. Its height includes the 20-pixel line 
 
 When one axis is scrollable, `visible` on the other axis computes to `auto`. For example, `overflow-x: hidden` with the default vertical value gives `hidden auto`. An explicit `clip` stays `clip`. Use `overflow: clip visible` for horizontal clipping alone.
 
-Scroll containers have the same layout limits as other blocks. For example, `overflow: hidden` cannot make an unbreakable line fit a narrower block.
+A scroll container clips unbreakable text in its own lines and in descendant blocks. Galley still uses the available [line breaks](#long-words) first. Use [`white-space: nowrap`](#white-space) to keep a label on one line.
+
+```html
+<p style="width: 6ch; font-size: 20px; white-space: nowrap; overflow: hidden">BOX-123456</p>
+```
+
+In 20-pixel Courier, each character takes 12 pixels. The first six characters, `BOX-12`, fill the 72-pixel block. The PDF still contains `BOX-123456`. If a link crosses the clipping edge, only its visible part is clickable.
+
+[Overlong lines](https://www.w3.org/TR/css-text-3/#text-align-property) start at the left after indentation, even with `text-align: right` or `center`. Galley keeps the specified word and letter spacing. Shorter lines still use the requested alignment. A block can be narrower than one character, including zero pixels wide.
+
+The block itself must still fit its parent. [Height limits](#height-limits), [list marker widths](#list-marker-position) and [leader](#leaders-in-a-table-of-contents) requirements still apply. With `overflow: clip` alone, Galley still rejects an unbreakable line wider than the block.
 
 ### Overflow clip margin
 

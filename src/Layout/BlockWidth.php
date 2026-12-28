@@ -11,6 +11,7 @@ use PocketArc\Galley\Html\Block;
 
 final class BlockWidth
 {
+    public readonly bool $allowsTextOverflow;
     public private(set) int $content;
     public private(set) int $outerWidth;
     public private(set) int|float $borderOffset;
@@ -30,6 +31,7 @@ final class BlockWidth
 
     public function __construct(Block $block, private readonly ?self $parent, private readonly LineBreaker $breaker)
     {
+        $this->allowsTextOverflow = $block->scrollContainer || ($parent->allowsTextOverflow ?? false);
         $this->width = $block->width;
         $this->minimumWidth = $block->minimumWidth;
         $this->maximumWidth = $block->maximumWidth;
@@ -57,7 +59,7 @@ final class BlockWidth
         $parent = $this->parent === null ? 0 : spl_object_id($this->parent);
         // Font choice can affect minimum width even for empty siblings of the same size.
         $key = $parent.':'.spl_object_id($this->breaker).':'.$this->borderLeft.':'.$this->borderRight
-            .':'.($this->borderBox ? 'b' : 'c');
+            .':'.($this->borderBox ? 'b' : 'c').($this->allowsTextOverflow ? 's' : '');
         $group = &$pending;
         foreach ([$this->minimumWidth, $this->maximumWidth, $this->width,
             $this->marginLeft, $this->marginRight, $this->paddingLeft, $this->paddingRight] as $size) {
@@ -132,7 +134,7 @@ final class BlockWidth
             $this->width === null ? null : self::pixels($this->width, $basis),
             $this->minimumWidth === null ? null : self::pixels($this->minimumWidth, $basis),
             $this->maximumWidth === null ? null : self::pixels($this->maximumWidth, $basis));
-        if ($this->content > $available || !$this->breaker->fitsCharacter($this->content)) {
+        if ($this->content > $available || (!$this->allowsTextOverflow && !$this->breaker->fitsCharacter($this->content))) {
             $this->error ??= 'The block must fit within the available width and be wide enough for at least one character.';
         }
         if ($this->marginLeft === null) {

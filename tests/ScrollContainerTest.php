@@ -111,8 +111,8 @@ final class ScrollContainerTest extends PaginationTestCase
 
     #[TestWith(['overflow:hidden;height:19px'])]
     #[TestWith(['overflow:auto;max-height:19px'])]
-    #[TestWith(['overflow:scroll;white-space:nowrap;width:20px'])]
-    public function testScrollContainersRespectTheExistingLayoutLimits(string $style): void
+    #[TestWith(['overflow:scroll;width:100%;padding:2px'])]
+    public function testScrollContainersRespectBlockDimensions(string $style): void
     {
         $this->expectException(InvalidArgumentException::class);
         Pdf::html('<div style="'.$style.'">Total 42</div>');

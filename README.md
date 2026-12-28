@@ -279,9 +279,9 @@ Use `tab-size: calc(5 / 2)` to place tab stops two and a half spaces apart. With
 
 Use `white-space: pre-line` to print a mailing address with the line breaks from your HTML. Galley collapses each run of spaces and tabs to a single space and wraps long lines to fit. To treat line breaks inside a nested `<span>` as spaces, set `white-space: normal` on that span.
 
-To keep a gate number on one line, use `<span style="white-space: nowrap">Gate 12</span>`. Galley can put the entire phrase on the next line. If the phrase is too wide for an empty line, Galley throws `InvalidArgumentException`. Galley still starts a new line at `<br>`.
+To keep a gate number on one line, use `<span style="white-space: nowrap">Gate 12</span>`. Galley can put the entire phrase on the next line. By default, `InvalidArgumentException` is raised when a phrase is too wide for an empty line. Galley still starts a new line at `<br>`.
 
-Write `12&nbsp;kg` to keep the number and unit on the same line. If there is too little space left, Galley puts both on the next line if they fit there. Galley can split a pair wider than a full line. To prevent this, use `<span style="white-space: nowrap">12&nbsp;kg</span>`. With `nowrap`, Galley rejects the line if the pair is too wide.
+Write `12&nbsp;kg` to keep the number and unit on the same line. If there is too little space left, Galley puts both on the next line if they fit there. Galley can split a pair wider than a full line. To prevent this, use `<span style="white-space: nowrap">12&nbsp;kg</span>`. With `nowrap`, `InvalidArgumentException` is raised for an oversized pair unless a scroll container clips the overflow.
 
 Use `<wbr>` to mark where Galley can wrap a long code without adding a space or hyphen. If `BOX-<wbr>123456` fits on one line, Galley prints `BOX-123456`. In a column six characters wide, Galley prints `BOX-` on the first line and `123456` on the second.
 
@@ -293,7 +293,7 @@ To print `book=` above `shop` when `book&shy;shop` breaks across lines, set `hyp
 
 Use `word-break: break-all` to fill the remaining space on a line with part of a word, even if the whole word fits on the next line. In a column six Courier characters wide, Galley splits `ID ABCDEF` into `ID ABC` and `DEF`. With `word-break: normal`, Galley puts `ID` on the first line and `ABCDEF` on the second.
 
-By default, Galley splits words that are too wide for one line. To print a code in one piece, set `overflow-wrap: normal` on the block that contains it. Galley rejects the document if the code is too wide for one line. With `overflow-wrap: anywhere` or `overflow-wrap: break-word`, Galley can split the code if necessary.
+By default, Galley splits words that are too wide for one line. To print a code in one piece, set `overflow-wrap: normal` on the block that contains it. If the code is too wide, `InvalidArgumentException` is raised unless a scroll container clips the overflow. With `overflow-wrap: anywhere` or `overflow-wrap: break-word`, Galley can split the code if necessary.
 
 Set `line-break: anywhere` on a block to fill each line before wrapping. Galley can break a line between any two characters. In a Courier column six characters wide, Galley splits `ID ABCDEF` into `ID ABC` and `DEF`. With the default setting, `line-break: auto`, Galley prints `ID` on the first line and keeps `ABCDEF` together on the second.
 
@@ -455,7 +455,9 @@ For example, `<p style="box-sizing: border-box; width: 100%; padding: 0 10px; bo
 
 Use `overflow: clip` on a block inside `body` to clip parts of letters, decorations, and list markers that extend past the padding edge. Use `overflow: clip visible` for horizontal-only clipping. The first value controls horizontal clipping and the second controls vertical clipping. Clipping keeps the text in the PDF and preserves page breaks. Galley rejects content that does not fit the block.
 
-Use `overflow: hidden`, `auto` or `scroll` to clip a block and keep its children's margins inside it. Printed output contains no scrollbars. `overflow-clip-margin` may shrink the visible area. The visible area ends at or inside the padding edge. Text must fit the block. It remains in the PDF when clipping hides it.
+Use `overflow: hidden`, `auto` or `scroll` to clip a block and keep its children's margins inside it. Printed output contains no scrollbars. `overflow-clip-margin` can shrink the visible area. The visible area ends at or inside the padding edge.
+
+For a label that may be too wide, use `<p style="width: 6ch; font-size: 20px; white-space: nowrap; overflow: hidden">BOX-123456</p>`. In Courier, the reader sees `BOX-12`. The full label remains in the PDF. Clipping cannot redact text. Height limits still apply.
 
 Use `overflow: clip; overflow-clip-margin: content-box 3px` to let ink extend 3 pixels beyond the content edge. The default edge is `padding-box`. You can also use `border-box`. A negative length moves the edge inward, as described in the [CSS Overflow editor's draft](https://drafts.csswg.org/css-overflow-3/#overflow-clip-margin). A child cannot paint past an ancestor's clip.
 
@@ -982,7 +984,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of the 624 visual comparisons, 357 are test/reference pairs from the original Web Platform Tests (WPT).
+Of the 625 visual comparisons, 357 are test/reference pairs from the original Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
