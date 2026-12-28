@@ -4234,7 +4234,7 @@ For an automatic width change onto sheet three or later, the document must meet 
 
 - The text flows continuously. All sheets use the same [page name](#named-pages) or all are unnamed. The first block can [select the starting side](#block-breaks). There are no later forced page breaks or `avoid` rules for page breaks.
 - `widows` and `orphans` are both 1.
-- Blocks have automatic height and no minimum height. Top and bottom padding and borders are zero. These limits apply to content blocks. The sheet can have its own margins, padding and borders.
+- Content blocks have automatic height, no minimum height, no bottom padding and no bottom border. An empty block cannot take up a row for its top padding or border alone. The sheet can have its own margins, padding and borders.
 - In a separate block formatting context such as [`display: flow-root`](#display), any enclosed bottom margin must fit on the same sheet as the last line. Galley rejects an empty formatting context that needs a row just for its children's margins.
 - Inline styles leave the line height unchanged. Paragraphs can have different line heights. For a [leader](#leaders-in-a-table-of-contents), at least one complete copy of the pattern and the following label must fit on the same line.
 
@@ -4264,6 +4264,22 @@ The first sheet starts on the left without a blank sheet before it. All four she
 ```
 
 Each paragraph occupies one sheet. The top margin is 5 pixels above `A` and `C` and 10 pixels above `B` and `D`. With the default `margin-break: auto`, only `A` keeps its top margin.
+
+The [top border](#block-borders) and [top padding](#block-margins-and-padding) appear only on the sheet where the block starts. Both must fit with the first line and any top margin kept at the break. Galley calculates percentage padding from the containing block's content width on that sheet.
+
+```html
+<style>
+  @page { size: 40px 40px; margin: 0 }
+  @page :right { width: 20px }
+  p { border-top: 2px solid navy; padding-top: 25% }
+</style>
+A<br>B<br>C
+<p>DEFGHIJK</p>
+```
+
+After `C`, the second sheet has 20 pixels left. The paragraph needs 32 pixels for its border, padding and first line at that width. On the third sheet the padding shrinks from 10 to 5 pixels. The border and padding take up 7 pixels above `DE`. The fourth sheet holds `FGHI` and `JK` on two full lines.
+
+When a calculation makes the top padding zero, the parent's and first child's top margins can collapse. A top border or a separate formatting context keeps them apart.
 
 Galley measures [list markers](#list-markers) with the first line of each item. An inside marker takes up space on that line. An outside marker leaves the full line width for text. Either marker can increase the line height.
 
