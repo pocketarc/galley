@@ -1,0 +1,28 @@
+<!doctype html>
+<style>
+  html { font: 20px/24px Courier }
+  @page { size: 180px 96px; margin: 0 }
+  div { padding-top: 24px; color: navy }
+  div + div { break-before: page }
+  p { background: yellow; padding-left: 12px }
+  .narrow { margin-left: 48px; width: 72px }
+  .wide { margin-left: 60px; width: 108px }
+  .first { padding-left: 0; color: black }
+  span { color: black }
+</style>
+<div class="narrow">
+  <p class="first">ABCDEF</p>
+  <p>GHIJK</p>
+</div>
+<div class="wide">
+  <p>LMNOPQRS</p>
+  <p>TUVWXYZa</p>
+</div>
+<div class="narrow">
+  <p>bcdef</p>
+  <p>ghijk</p>
+</div>
+<div class="wide">
+  <p>lmnopqrs</p>
+  <p>tuv<span>wxyz</span></p>
+</div>
