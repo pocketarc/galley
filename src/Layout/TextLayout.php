@@ -984,7 +984,8 @@ final class TextLayout
             $this->leadingMargin = $this->pendingTop;
             $this->keptMargin = $this->pendingKeptTop;
         }
-        if ($opening !== null && ($opening->variablePadding || $this->percentageMargins !== [] || $this->openingMargins !== [])) {
+        if ($opening !== null && ($this->wrapPerSheet || $opening->variablePadding
+            || $this->percentageMargins !== [] || $this->openingMargins !== [])) {
             $this->openingMargins[] = [$opening, $this->pendingMargin, $this->percentageMargins, $first];
         } elseif ($this->percentageMargins !== []) {
             $this->pendingMargin = max($this->pendingMargin, $this->resolveMargins($this->percentageMargins, $first));
@@ -998,11 +999,9 @@ final class TextLayout
 
     private function block(Block $block, ?BlockBox $parent): Generator
     {
-        // Galley can break before wrapping the next line only if any line can start a sheet
-        // and the block adds no height beyond its lines.
         if ($this->wrapPerSheet && ($block->height !== null || $block->minimumHeight > 0 || $block->intrinsicHeight > 0
             || $block->paddingTop !== 0 || $block->paddingBottom !== 0 || $block->borderTop > 0 || $block->borderBottom > 0
-            || $block->marginTop !== 0 || $block->marginBottom !== 0 || $block->marker !== null
+            || $block->marker !== null
             || $block->breakBefore === PageBreak::Avoid || $block->breakAfter === PageBreak::Avoid
             || $block->breakInside === PageBreak::Avoid)) {
             throw new InvalidArgumentException(Paginator::WIDTH_CHANGE);
@@ -1227,6 +1226,9 @@ final class TextLayout
             // no text.
             if ($box->reservesSpace()
                 || ($block->flowRoot && $this->hasInnerMargin($block->pageName))) {
+                if ($this->wrapPerSheet) {
+                    throw new InvalidArgumentException(Paginator::WIDTH_CHANGE);
+                }
                 yield from $this->selectPage($block->pageName, $this->pendingBefore);
                 $selected = true;
                 $this->resolveOpeningMargins();
@@ -1246,6 +1248,12 @@ final class TextLayout
         $this->marginError ??= $box->bottomError;
         if ($block->flowRoot || $box->bottomInset > 0 || ($block->height !== null && ($started || $box->topInset > 0))) {
             $this->applyMargins(leading: false);
+            // Moving the last line to the next sheet to fit an enclosed bottom margin could change where the line
+            // wraps.
+            if ($this->sheetBottom !== null && $this->cursor > $this->sheetBottom && $last !== null
+                && $this->cursor > $last->bottom) {
+                throw new InvalidArgumentException(Paginator::WIDTH_CHANGE);
+            }
             if ($block->height !== null && $this->cursor > $minimumBottom) {
                 if ($last === null) {
                     throw new InvalidArgumentException("The content exceeds the block's fixed height.");
@@ -1320,22 +1328,37 @@ final class TextLayout
             if ($inline->variableHeight || $inline->leader !== null || $alignment->widows > 1 || $alignment->orphans > 1) {
                 throw new InvalidArgumentException(Paginator::WIDTH_CHANGE);
             }
-            if ($this->rowCount >= $this->resumeAfter) {
-                if ($this->sheetBottom === null) {
-                    $this->sheetBottom = $this->cursor + $this->paper->printableHeightPx;
-                } elseif ($this->cursor + $alignment->font->lineHeightPx > $this->sheetBottom) {
-                    yield from $this->nextTextSheet();
-                }
+            // If the line and the gap above it don't fit, the line must wrap at the next sheet's width.
+            if ($this->sheetBottom !== null && $this->cursor + $this->gapBeforeLine() + $alignment->font->lineHeightPx
+                > $this->sheetBottom) {
+                yield from $this->nextTextSheet();
             }
         }
         yield from $this->wrapLines($text, $parent, $keepEmpty, $name, $inline, $firstInBlock, $start, $continuation);
+    }
+
+    private function gapBeforeLine(): int
+    {
+        if ($this->percentageMargins === [] && $this->openingMargins === []) {
+            return $this->pendingMargin;
+        }
+
+        // The same percentage margin can resolve to a fractional pixel on this sheet and a whole number of pixels on
+        // the next.
+        $probe = clone $this;
+        $gap = max($this->pendingMargin, $probe->resolveMargins($this->percentageMargins, false));
+        foreach ($this->openingMargins as [, $fixed, $margins]) {
+            $gap += max(0, $probe->resolveMargins($margins, false) - $fixed);
+        }
+
+        return $gap;
     }
 
     private function nextTextSheet(): Generator
     {
         yield PageBreak::Forced;
         $this->paper = $this->paperFor($this->pageName, $this->sheetIndex);
-        $this->sheetBottom = $this->cursor + $this->paper->printableHeightPx;
+        $this->sheetBottom = null;
     }
 
     private function indents(TextAlignment $alignment, int $width, bool $firstInBlock, bool $continuation): array
@@ -1591,8 +1614,14 @@ final class TextLayout
         array $gaps = [],
         ?Ellipsis $ellipsis = null,
     ): Row {
+        $opening = $this->openingMargins[0][0] ?? null;
         $this->resolveOpeningMargins();
         $top = $this->applyMargins();
+        if ($this->wrapPerSheet && $this->sheetBottom === null && $this->rowCount >= $this->resumeAfter) {
+            // The first child's top margin can fall inside the new formatting context. Measure from the block's
+            // outer edge and include any top margin kept at the break.
+            $this->sheetBottom = ($opening->top ?? $top) - $this->keptMargin + $this->paper->printableHeightPx;
+        }
         $breaker = $parent->breaker ?? $this->breaker;
         $base = $breaker->base;
         [$color, $colors, $languages, $font, $faces, $decorations, $sizes, $boxes, $struts, $links] = $styles

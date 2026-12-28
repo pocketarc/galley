@@ -42,6 +42,7 @@ sources:
   - tests/LineBreakTest.php
   - tests/MarginBoxCssTest.php
   - tests/MarginBoxTest.php
+  - tests/MarginBreakTest.php
   - tests/MaximumHeightTest.php
   - tests/MirroredMarginsTest.php
   - tests/NamedPageCssTest.php
@@ -150,6 +151,8 @@ With the same printable width, Galley can reuse the wrapped lines and check how 
 When the width changes, a word that fit on one line may need two. In the [example with alternating widths](/reference/html/#alternating-printable-widths), the first sheet holds `AB`. The second fits `CDEF`. Reusing the second sheet's line breaks would put `GHIJ` on the third sheet, where only `GH` fits.
 
 Galley knows how much room the next line needs when the inline text leaves the line height unchanged. If that line would run past the bottom of the sheet, Galley picks up at the next character and wraps it at the new width. It keeps track of where each style starts, so a color or font change stays with the same letters.
+
+A [top margin kept at a page break](/reference/html/#block-margins-and-padding) can change which letters fit on the sheet. Suppose a paragraph starts on the 40-pixel-wide left sheet, with 40 pixels of printable height. Two 20-pixel lines would fit. Keeping 8 pixels above the paragraph leaves 32 pixels, enough for just one line. The next line wraps at the narrower width on the right. The margin belongs to the start of the paragraph, so the continuation gets the full height of the sheet.
 
 A rule such as `break-inside: avoid` can move lines that already fit. Galley then needs to consider earlier breaks. It can try different ways to split the text between the first two sheets, but later automatic breaks in that layout require equal printable widths. A forced break or a change of page name always gives Galley a definite place to start measuring at the new width.
 

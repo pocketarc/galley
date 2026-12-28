@@ -101,6 +101,137 @@ final class AlternatingWidthTest extends PaginationTestCase
         $this->assertPdfPages(self::PAGES.'@page:nth(4) {height:1px}', 'ABCDEFGH', ['AB', 'CDEF', 'GH']);
     }
 
+    public function testTheGapBetweenParagraphsEqualsTheLargerMarginOnEachSheet(): void
+    {
+        $css = '@page {height:47px} p {margin-bottom:7px} p+p {margin-top:5px}';
+        $pages = $this->pages('<p>A</p><p>B</p><p>C</p><p>D</p><p>E</p><p>F</p>', $css, self::PAGES);
+        self::assertSame([
+            [['A', 0, 14], ['B', 0, 41]], [['C', 0, 14], ['D', 0, 41]], [['E', 0, 14], ['F', 0, 41]],
+        ], $this->lines($pages));
+    }
+
+    public function testKeptPercentageMarginsAreCalculatedUsingTheWidthOfEachNewSheet(): void
+    {
+        $css = '@page {height:30px} p {margin-top:25%;margin-break:keep;background:red}';
+        $pages = $this->pages('<p>A</p><p>B</p><p>C</p><p>D</p>', $css, self::PAGES);
+        self::assertSame([
+            [['A', 0, 19]], [['B', 0, 24]], [['C', 0, 19]], [['D', 0, 24]],
+        ], $this->lines($pages));
+        self::assertEquals(new Rectangle('ff0000', 0, 5, 20, 20), $pages[2][0]);
+        self::assertEquals(new Rectangle('ff0000', 0, 10, 40, 20), $pages[3][0]);
+    }
+
+    public function testAParagraphHasATopMarginOnlyOnItsFirstSheet(): void
+    {
+        $css = '@page {height:40px} p {margin-top:8px;margin-break:keep}';
+        $pages = $this->pages('A<br>B<p>ABCDEFGHIJKLMN</p>', $css, self::PAGES);
+        self::assertSame([
+            [['A', 0, 14], ['B', 0, 34]], [['ABCD', 0, 22]],
+            [['EF', 0, 14], ['GH', 0, 34]], [['IJKL', 0, 14], ['MN', 0, 34]],
+        ], $this->lines($pages));
+    }
+
+    public function testAnEmptySiblingCanShiftTheNextLineWithoutCarryingAMarginAcrossTheBreak(): void
+    {
+        $css = '@page {height:40px} div {margin-top:10px;margin-break:keep}';
+        $pages = $this->pages('A<br>B<br>C<div></div>D<br>E<div></div>F', $css, self::PAGES);
+        self::assertSame([
+            [['A', 0, 14], ['B', 0, 34]], [['C', 0, 14]], [['D', 0, 14], ['E', 0, 34]], [['F', 0, 14]],
+        ], $this->lines($pages));
+    }
+
+    public function testTheFirstChildsTopMarginIsInsideTheFlowRootBackground(): void
+    {
+        $css = '@page {height:45px} section {display:flow-root;background:red;margin-top:10%;margin-break:keep}'
+            .'p {margin-top:20%}';
+        $pages = $this->pages('A<br>B<br>C<section><p>ABCDEFGHIJKLMN</p></section>', $css, self::PAGES);
+        self::assertSame([
+            [['A', 0, 14], ['B', 0, 34]], [['C', 0, 14]], [['AB', 0, 20]],
+            [['CDEF', 0, 14], ['GHIJ', 0, 34]], [['KL', 0, 14], ['MN', 0, 34]],
+        ], $this->lines($pages));
+        self::assertEquals(new Rectangle('ff0000', 0, 2, 20, 24), $pages[2][0]);
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 40, 40), $pages[3][0]);
+    }
+
+    public function testAFractionalMarginOnThePreviousSheetDoesNotInvalidateTheNewSheet(): void
+    {
+        $css = '@page {height:30px} @page:left {width:42px} p {margin-top:25%;margin-break:keep}';
+        $pages = $this->pages('ABCDEF<p>G</p>', $css, self::PAGES);
+        self::assertSame([[['AB', 0, 14]], [['CDEF', 0, 14]], [['G', 0, 19]]], $this->lines($pages));
+    }
+
+    public function testGalleyRejectsAFractionalMarginOnTheDestinationSheet(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('whole number of pixels');
+        $css = '@page {height:30px} @page:right {width:22px} p {margin-top:25%;margin-break:keep}';
+        $this->pages('ABCDEF<p>G</p>', $css, self::PAGES);
+    }
+
+    public function testGalleyCannotMoveTheLastLineOfAFlowRootToFitAnEnclosedBottomMargin(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('automatic page break');
+        $css = '@page {height:40px} section {display:flow-root} p {margin-bottom:1px}';
+        $this->pages('ABCDEFGHIJKL<section><p>ABCD</p></section>', $css, self::PAGES);
+    }
+
+    public function testMarginsAloneCannotOccupyARowInAnEmptyFlowRoot(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('automatic page break');
+        $css = '@page {height:40px} section {display:flow-root} p {margin-bottom:1px}';
+        $this->pages('ABCDEFGHIJKL<section><p></p></section>', $css, self::PAGES);
+    }
+
+    public function testTheNextLineMustFitBelowTheKeptMargin(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('does not fit in the printable area');
+        $css = '@page {height:30px} p {margin-top:11px;margin-break:keep}';
+        $this->pages('ABCDEF<p>G</p>', $css, self::PAGES);
+    }
+
+    public function testPercentageMarginsAreRelativeToTheWidthOfTheContainingBlock(): void
+    {
+        $css = '@page {height:30px} section {width:50%} p {margin-top:50%;margin-break:keep}';
+        $pages = $this->pages('ABCDEF<section><p>G</p><p>H</p></section>', $css, self::PAGES);
+        self::assertSame([
+            [['AB', 0, 14]], [['CDEF', 0, 14]], [['G', 0, 19]], [['H', 0, 24]],
+        ], $this->lines($pages));
+    }
+
+    #[TestWith(['margin-top:3px;margin-bottom:7px'])]
+    #[TestWith(['margin-top:7px;margin-bottom:3px;margin-break:keep'])]
+    #[TestWith(['margin-block:5px;margin-break:discard'])]
+    public function testTheSameMarginsGiveTheSameLinePositionsAtBothWidths(string $rule): void
+    {
+        $body = str_repeat('<p>A</p><p>B</p><p>C</p>', 8);
+        $css = '@page {height:48px} @page:left {height:75px} p {'.$rule.'}';
+        $same = $this->pages($body, $css, '@page {width:40px;margin:0}');
+        self::assertSame($this->lines($same), $this->lines($this->pages($body, $css, self::PAGES)));
+    }
+
+    #[TestWith(['auto', 18, 14])]
+    #[TestWith(['discard', 14, 14])]
+    #[TestWith(['keep', 18, 18])]
+    public function testGalleyAppliesTheMarginBreakRuleAtLaterWidthChanges(string $rule, int $first, int $next): void
+    {
+        $css = '@page {height:30px} p {margin-top:4px;margin-break:'.$rule.'}';
+        $pages = $this->pages('<p>A</p><p>B</p><p>C</p><p>D</p>', $css, self::PAGES);
+        self::assertSame([
+            [['A', 0, $first]], [['B', 0, $next]], [['C', 0, $next]], [['D', 0, $next]],
+        ], $this->lines($pages));
+    }
+
+    public function testTheLastChildsBottomMarginStaysInsideTheFlowRootWhenItFits(): void
+    {
+        $css = '@page {height:40px} section {display:flow-root;background:red} p {margin-bottom:7px}';
+        $pages = $this->pages('ABCDEFGHIJKL<section><p>AB</p></section>CD', $css, self::PAGES);
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 20, 27), $pages[2][0]);
+        self::assertSame([[['AB', 0, 14]], [['CD', 0, 14]]], $this->lines(array_slice($pages, 2)));
+    }
+
     #[TestWith(['widows:2'])]
     #[TestWith(['orphans:2'])]
     #[TestWith(['break-inside:avoid'])]
@@ -108,7 +239,6 @@ final class AlternatingWidthTest extends PaginationTestCase
     #[TestWith(['min-height:10px'])]
     #[TestWith(['border-top:1px solid'])]
     #[TestWith(['padding-bottom:1px'])]
-    #[TestWith(['margin-bottom:1px'])]
     public function testGalleyRejectsLaterWidthChangesForRowsThatRequireBreakPlanning(string $rule): void
     {
         $this->expectException(InvalidArgumentException::class);
