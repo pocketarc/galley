@@ -289,6 +289,24 @@ Use `h2 { bookmark-label: content() " / p. " counter(page) }` to include the des
 
 Use `h2 { bookmark-label: counter(page, devanagari) ". " content() }` for a `Returns` heading on page 3. The bookmarks panel shows `३. Returns`. Printed output shows `Returns`.
 
+To number PDF bookmarks for unnumbered headings, use a named counter style in `bookmark-label`.
+
+```css
+@counter-style Part {
+  system: fixed;
+  symbols: 甲 乙;
+}
+
+h2 {
+  counter-increment: part;
+  bookmark-label: counter(part, Part) " " content();
+}
+```
+
+Galley prints the headings `Orders` and `Returns` on the page and labels the bookmarks `甲 Orders` and `乙 Returns`.
+
+Galley checks its built-in fonts only for characters in the printed counter text.
+
 Use `h2 { counter-increment: part; bookmark-label: counter(part, lower-greek) ". " content() }` to label successive bookmarks `α. Orders` and `β. Returns`. The sequence continues with `αα` after `ω`.
 
 With `h2 { bookmark-label: counter(page, japanese) ". " content() }`, the `Returns` heading on page 12 appears as `十二. Returns` in the bookmarks panel. Use `cjk-decimal` to produce `一二. Returns`.

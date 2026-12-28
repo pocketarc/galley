@@ -97,7 +97,6 @@ final class CssStringSpaceTest extends PaginationTestCase
     #[TestWith(['li {list-style-type:"東京"}'])]
     #[TestWith(['li::marker {content:"東京"}'])]
     #[TestWith(['q {quotes:"東" "京"}'])]
-    #[TestWith(['@counter-style 章 {symbols:"東京"}'])]
     #[TestWith(['@page { @top-center {content:"\6771\4eac"} }'])]
     public function testGeneratedTextRequiresPrintableCharacters(string $css): void
     {

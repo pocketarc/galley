@@ -203,6 +203,7 @@ final readonly class GeneratedText
 
     public static function expand(
         array $parts, ElementCounters $counters, int $depth, array $quotes, int &$quoteDepth,
+        bool &$unprintablePage,
     ): string|array {
         $text = '';
         $deferred = [];
@@ -219,7 +220,7 @@ final readonly class GeneratedText
             }
             $fragments = match (true) {
                 $part instanceof CounterReference => $counters->read($part, $depth)->fragments(),
-                $part instanceof CounterValue => $part->fragments(),
+                $part instanceof CounterValue => $part->printedFragments($unprintablePage),
                 $part instanceof QuoteMark => [$part->insert($quotes, $quoteDepth)],
                 default => [$part],
             };

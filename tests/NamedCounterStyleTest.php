@@ -112,14 +112,8 @@ final class NamedCounterStyleTest extends TestCase
     #[TestWith(['@counter-style A {system:extends \69 nherit}'])]
     #[TestWith(['@counter-style A {fallback:\6e one;symbols:X}'])]
     #[TestWith(['@counter-style A {symbols:\69 nitial}'])]
-    #[TestWith(['@counter-style A {symbols:\7ae0}'])]
-    #[TestWith(['@counter-style A {symbols:X;pad:2 \7ae0}'])]
-    #[TestWith(['@counter-style A {symbols:X;prefix:\0}'])]
-    #[TestWith(['@counter-style A {symbols:X;negative:\1f}'])]
     #[TestWith(['@counter-style \53 ide {symbols:X} @page {@top-left {content:counter(page,side)}}'])]
     #[TestWith(['@page {@top-left {content:counter(page,symbols\(cyclic\))}}'])]
-    #[TestWith(['@counter-style 章 { symbols:東京 }'])]
-    #[TestWith(['@counter-style 章 { system:extends decimal; prefix:字 }'])]
     #[TestWith(['@counter-style É { symbols:A } @page { @top-left { content:counter(page, é) } }'])]
     #[TestWith(['@page { @bottom-left { content:ſtring(章) } }'])]
     #[TestWith(['@page { @bottom-left { content:string(章, firſt) } }'])]
@@ -129,7 +123,7 @@ final class NamedCounterStyleTest extends TestCase
     #[TestWith(["p { counter-increment:章\u{a0}1 }"])]
     #[TestWith(["p { string-set:a\u{202e} content() }"])]
     #[TestWith(["p::before { content:counter(章\u{2003}) }"])]
-    public function testInvalidNamesAndUnsupportedSymbolsAreRejected(string $rule): void
+    public function testGalleyRejectsInvalidCounterNames(string $rule): void
     {
         $this->expectException(InvalidArgumentException::class);
         Pdf::html('<style media="screen">'.$rule.'</style><p>X</p>');

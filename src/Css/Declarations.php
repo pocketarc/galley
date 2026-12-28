@@ -77,7 +77,7 @@ final class Declarations
         'ledger' => ['11in', '17in'],
     ];
 
-    private static function split(string $css, array $strings): iterable
+    private static function split(string $css, array $strings, bool $counterStyle = false): iterable
     {
         $offset = 0;
         while ($offset < strlen($css)) {
@@ -116,8 +116,8 @@ final class Declarations
                     static fn (array $token) => Tokenizer::keyword($token[0], $strings), $value)
                     ?? throw Tokenizer::unsupportedDeclaration($declaration, $strings);
             }
-            // Bookmark labels do not require glyphs from the page fonts. Only text rendered on the page does.
-            if (!$custom && !in_array($name, ['font', 'font-family', 'bookmark-label'], true)) {
+            // PDF viewers supply the fonts for bookmarks, so only printed counter symbols need glyphs in the page fonts.
+            if (!$custom && !$counterStyle && !in_array($name, ['font', 'font-family', 'bookmark-label'], true)) {
                 $references = ($name === 'content' || $name === 'string-set') && stripos($value, 'target-') !== false;
                 Tokenizer::checkStrings($references ? TargetReference::withoutUrls($value) : $value, $strings);
             }
@@ -699,7 +699,7 @@ final class Declarations
         $ranges = null;
         $fallback = null;
         $affixes = [];
-        foreach (self::split($css, $strings) as [$descriptor, $value, $important]) {
+        foreach (self::split($css, $strings, counterStyle: true) as [$descriptor, $value, $important]) {
             if ($important) {
                 throw new InvalidArgumentException($error);
             }

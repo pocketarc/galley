@@ -500,4 +500,123 @@ final class BookmarkCounterStyleTest extends TestCase
             HTML;
         self::assertSame(['১২.৩', '١٢.٣'], self::labels($html));
     }
+
+    #[TestWith(['system:fixed;symbols:甲 乙', 1, '甲'])]
+    #[TestWith(['system:cyclic;symbols:"🌱"', 1, '🌱'])]
+    #[TestWith(['symbols:\7ae0', 2, '章章'])]
+    #[TestWith(['system:extends decimal;pad:3 "〇";negative:負', -2, '負〇2'])]
+    #[TestWith(['system:extends decimal;pad:\7ae0  2;prefix:第;suffix:"節"', 1, '章1'])]
+    #[TestWith(['system:fixed;symbols:A;fallback:Base', 2, '日本'])]
+    #[TestWith(['system:extends Base;pad:4 "🌱"', 2, '🌱🌱日本'])]
+    #[TestWith(['system:cyclic;symbols:"\0"', 1, '�'])]
+    public function testNamedCounterStylesSupportUnicodeInBookmarks(string $rule, int $value, string $expected): void
+    {
+        $html = '<style>@counter-style Part {'.$rule.'} @counter-style Base {system:cyclic;symbols:日本}'
+            .'h2{counter-set:n '.$value.';--label:counter(n,Part);bookmark-label:var(--label) " " content()}</style>'
+            .'<h2>Orders</h2>';
+        self::assertSame([$expected.' Orders'], self::labels($html));
+    }
+
+    public function testBookmarkAdditiveSymbolsMatchWebPlatformTests(): void
+    {
+        $path = __DIR__.'/../proof/wpt/css/css-counter-styles/counter-style-at-rule/system-additive';
+        $source = file_get_contents($path.'.html');
+        $reference = file_get_contents($path.'-ref.html');
+        self::assertIsString($source);
+        self::assertIsString($reference);
+        self::assertSame(1, preg_match('~<style[^>]*>(.*?)</style>~s', $source, $css));
+        $html = '<style>'.$css[1].'</style>';
+        foreach (['a' => [...range(-2, 7), 10, 11, 12, 13, 360], 'b' => range(-2, 2), 'd' => [60]] as $name => $values) {
+            foreach ($values as $value) {
+                $html .= '<h1 style="counter-set:n '.$value.';bookmark-label:counter(n,'.$name.')">X</h1>';
+            }
+        }
+        preg_match_all('~<div>([&;#x0-9-]+)</div>~', $reference, $matches);
+        self::assertCount(19, $matches[1]);
+        $expected = array_map(html_entity_decode(...), $matches[1]);
+        array_splice($expected, 14, 0, [str_repeat('⚅', 60)]);
+        $expected[] = str_repeat('𐌀', 60);
+        self::assertSame($expected, self::labels($html));
+    }
+
+    public function testBookmarkPaddingCountsEachLetterAndItsCombiningMarksAsOneCharacter(): void
+    {
+        $path = __DIR__.'/../proof/wpt/css/css-counter-styles/counter-style-at-rule/descriptor-pad';
+        $source = file_get_contents($path.'.html');
+        $reference = file_get_contents($path.'-ref.html');
+        self::assertIsString($source);
+        self::assertIsString($reference);
+        self::assertSame(1, preg_match('/@counter-style c \{[^}]+\}/', $source, $rule));
+        self::assertSame(1, preg_match('/<!-- list-style-type: c -->(.*?)<!--/s', $reference, $section));
+        preg_match_all('~<div>(.*?)</div>~', $section[1], $labels);
+        self::assertCount(6, $labels[1]);
+        $html = '<style>'.$rule[0].' h1{bookmark-label:counter(n,c)}</style>';
+        $literal = '';
+        foreach ([1, 2, 6, 16, 27, 70] as $i => $value) {
+            $html .= '<h1 style="counter-set:n '.$value.'">X</h1>';
+            $literal .= '<h1 style="bookmark-label:attr(data-label)" data-label="'.$labels[1][$i].'">X</h1>';
+        }
+        self::assertSame(Pdf::html($literal)->output(), Pdf::html($html)->output());
+    }
+
+    public function testNamedCounterStylesWorkInCrossReferencesAndNestedCounters(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @counter-style Part {system:fixed;symbols:甲 "乙"}
+              body {counter-reset:n 1}
+              h1 {bookmark-label:target-counters("#fees",n,"/",Part) " " target-counter("#fees",page,Part)}
+              h2 {counter-reset:n 2;break-before:page;bookmark-label:counters(n,".",Part)}
+            </style>
+            <h1>Index</h1><h2 id="fees">Fees</h2>
+            HTML;
+        self::assertSame(['甲/乙 乙', '甲.乙'], self::labels($html));
+    }
+
+    public function testGalleyChecksPageFontsOnlyForPrintedCounterValues(): void
+    {
+        $css = '<style>@counter-style Part {system:fixed;symbols:A 乙;prefix:第;suffix:章}'
+            .'@page{@top-left{content:counter(page,Part)}}'
+            .'h2{counter-set:n 2;bookmark-label:counter(n,Part)}'
+            .'h2::before{content:counter(n,Part);counter-set:n 1}</style><h2>Orders</h2>';
+        $literal = '<style>@counter-style Part {system:fixed;symbols:A}'
+            .'@page{@top-left{content:counter(page,Part)}}'
+            .'h2{bookmark-label:"乙"}h2::before{content:"A"}</style><h2>Orders</h2>';
+        self::assertSame(Pdf::html($literal)->output(), Pdf::html($css)->output());
+    }
+
+    #[TestWith(['甲 B C'])]
+    #[TestWith(['A 乙 C'])]
+    #[TestWith(['甲 乙 C'])]
+    public function testGalleyChecksOnlyTheFinalPageNumberForUnsupportedGlyphs(string $symbols): void
+    {
+        $css = '@page{size:60px 50px;margin:0}body{font:20px/25px Courier}nav{break-before:page}'
+            .'@counter-style Base {system:fixed;symbols:A BBB CCC}'
+            .'nav::after{content:" " target-counter("#fees",page,Base)}';
+        $body = '<p>A</p><nav>AAA</nav><h2 id=fees>Fees</h2>';
+        $input = '@counter-style Part {system:fixed;symbols:'.$symbols.'}'
+            .'p::after{content:" " target-counter("#fees",page,Part)}';
+        $literal = '<style>'.$css.'p::after{content:" C"}</style>'.$body;
+        $expected = Pdf::html($literal);
+        self::assertCount(3, $expected->papers);
+        self::assertSame($expected->output(), Pdf::html('<style>'.$css.$input.'</style>'.$body)->output());
+    }
+
+    #[TestWith(['symbols:甲', 'h2::before{content:target-counter("#x",page,Part)}'])]
+    #[TestWith(['symbols:甲', 'h2{display:list-item;list-style-position:inside}h2::marker{content:target-counter("#x",page,Part)}'])]
+    #[TestWith(['symbols:東京', '@page{@top-center{content:counter(page,Part)}}'])]
+    #[TestWith(['symbols:"🌱"', 'h2::after{content:counter(n,Part)}'])]
+    #[TestWith(['symbols:\7ae0', 'h2::before{content:target-counter("#x",n,Part)}'])]
+    #[TestWith(['symbols:甲', 'h2{string-set:Label counter(n,Part)}@page{@top-left{content:string(Label)}}'])]
+    #[TestWith(['symbols:甲', 'h2{display:list-item;list-style:Part inside}'])]
+    #[TestWith(['symbols:X;prefix:\0', 'h2{display:list-item;list-style:Part inside}'])]
+    #[TestWith(['system:extends decimal;pad:2 \7ae0', '@page{@top-left{content:counter(page,Part)}}'])]
+    #[TestWith(['system:extends decimal;negative:\1f', 'h2{counter-set:n -1}h2::after{content:counter(n,Part)}'])]
+    #[TestWith(['system:fixed 2;symbols:A;fallback:Base', '@page{@top-left{content:counter(page,Part)}}'])]
+    public function testGalleyRejectsUnsupportedCharactersInPrintedCounters(string $rule, string $css): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>@counter-style Base {symbols:甲}@counter-style Part {'.$rule.'}'
+            .'h2{counter-set:n 1}'.$css.'</style><h2 id="x">Orders</h2>');
+    }
 }

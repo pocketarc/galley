@@ -68,6 +68,9 @@ final class MarginLayout
             $original = $box['content']->text($page, $pages, $counters, $this->strings,
                 $breaker->maxCharactersPerLine($paper->widthPx) + 2)
                 ?? throw new InvalidArgumentException(self::WIDTH_ERROR);
+            if (preg_match(WinAnsi::NONPRINTING, $original) !== 0) {
+                throw new InvalidArgumentException("The page margin text contains a character that Galley's built-in fonts cannot display.");
+            }
             $original = WinAnsi::encode($original);
             $run = new TextRun($original, $box['text-transform'], $box['color'] ?? Color::BLACK);
             $text = $run->display('', $this->language);
