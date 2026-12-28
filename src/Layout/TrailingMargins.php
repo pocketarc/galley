@@ -4,39 +4,128 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Layout;
 
+use Closure;
+use Generator;
 use InvalidArgumentException;
 use PocketArc\Galley\Html\Block;
+use PocketArc\Galley\Html\BreakType;
+use PocketArc\Galley\Html\ElementStrings;
+use PocketArc\Galley\Html\SpaceMode;
+use PocketArc\Galley\Html\TextRun;
 use PocketArc\Galley\Paper;
 
 final class TrailingMargins
 {
-    private int $fixed = 0;
-    private array $percentages = [];
+    public int $from = 0;
+    private ?Generator $ahead = null;
+    private ?int $width = null;
+    private ?int $start = null;
+    private ?int $margin = null;
 
-    public function add(Block $block, BlockWidth $parent): void
+    public function __construct(
+        private readonly Closure $children,
+        private readonly ?int $height,
+        private readonly BlockWidth $parent,
+        private readonly Closure $breakerFor,
+    ) {}
+
+    private static function siblings(Closure $children, ?int $height): Generator
     {
-        foreach ([$block->marginTop, $block->marginBottom] as $margin) {
-            if (is_int($margin)) {
-                $this->fixed = max($this->fixed, $margin);
-            } else {
-                // The width of each containing block can change on the next sheet.
-                $this->percentages[] = [$parent, $margin];
-            }
+        // A separate iterator over the same children keeps lookahead from consuming link targets or running
+        // headers. Evaluating width-dependent lengths immediately avoids retaining thousands of calculated
+        // lengths.
+        foreach ($children($height) as $part) {
+            yield $part;
         }
     }
 
-    public function pixels(Paper $paper): int
+    public function pixels(Paper $paper): ?int
     {
-        $margin = $this->fixed;
-        foreach ($this->percentages as [$parent, $length]) {
+        $width = $paper->printableWidthPx;
+        if ($this->width === $width && $this->start === $this->from) {
+            return $this->margin;
+        }
+        // The iterator is reusable for later siblings unless it's exhausted or a change in printable width could
+        // give a skipped sibling a row.
+        if ($this->ahead === null || !$this->ahead->valid()
+            || ($this->width !== $width && $this->ahead->key() > $this->from)) {
+            $this->ahead = self::siblings($this->children, $this->height);
+        }
+        $this->width = $width;
+        $this->start = $this->from;
+        $this->margin = null;
+        while ($this->ahead->valid() && $this->ahead->key() < $this->from) {
+            $this->ahead->next();
+        }
+        // The first later sibling with a row rules out the current row as the last. Only the last row needs space
+        // for the parent's bottom edge and any margins from trailing blocks without rows.
+        $margin = 0;
+        while ($this->ahead->valid()) {
+            $part = $this->ahead->current();
+            if ($part instanceof Block) {
+                $gap = $this->measure($part, $this->parent, $width);
+                if ($gap === null) {
+                    return null;
+                }
+                $margin = max($margin, $gap);
+            } elseif (!self::ignorableAfterBreak($part)) {
+                return null;
+            }
+            $this->ahead->next();
+        }
+
+        return $this->margin = $margin;
+    }
+
+    private function measure(Block $block, BlockWidth $parent, int $width): ?int
+    {
+        if ($block->marker !== null || $block->minimumHeight > 0 || $block->intrinsicHeight > 0
+            || $block->borderTop > 0 || $block->borderBottom > 0 || !$block->children instanceof Closure) {
+            return null;
+        }
+        foreach ([$block->paddingTop, $block->paddingBottom] as $padding) {
             try {
-                $margin = max($margin, $parent->childMargin($length, $paper->printableWidthPx));
+                if ((is_int($padding) ? $padding : $parent->childLength($padding, $width)) > 0) {
+                    return null;
+                }
             } catch (InvalidArgumentException) {
-                // Percentage margins resolve to whole pixels using the parent's width on the sheet that contains
-                // the row.
+                return null;
+            }
+        }
+        $margin = 0;
+        foreach ([$block->marginTop, $block->marginBottom] as $length) {
+            try {
+                $margin = max($margin, is_int($length) ? $length : $parent->childLength($length, $width));
+            } catch (InvalidArgumentException) {
+                // Only the sheet that contains the block should report invalid lengths.
+            }
+        }
+        $constraint = null;
+        foreach (($block->children)($block->height) as $child) {
+            if ($child instanceof Block) {
+                $constraint ??= new BlockWidth($block, $parent, ($this->breakerFor)($block->alignment->font));
+                $gap = $this->measure($child, $constraint, $width);
+                // Even an empty child's positive margin gives the enclosing flow root a row.
+                if ($gap === null || ($block->flowRoot && $gap > 0)) {
+                    return null;
+                }
+                $margin = max($margin, $gap);
+            } elseif (!self::ignorableAfterBreak($child)) {
+                return null;
             }
         }
 
         return $margin;
+    }
+
+    private static function ignorableAfterBreak(Block|BreakType|ElementStrings|InlineBox|TextRun|string $part): bool
+    {
+        if ($part instanceof TextRun) {
+            return $part->text === TextRun::SOFT_HYPHEN
+                || ($part->spaces === SpaceMode::Collapse && trim($part->text) === '');
+        }
+
+        return $part instanceof ElementStrings || $part instanceof InlineBox || $part === BreakType::Opportunity
+            || (is_string($part) && trim($part) === '');
     }
 }

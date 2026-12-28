@@ -17,7 +17,6 @@ use PocketArc\Galley\Html\Block;
 use PocketArc\Galley\Html\BreakType;
 use PocketArc\Galley\Html\ElementStrings;
 use PocketArc\Galley\Html\Flow;
-use PocketArc\Galley\Html\SpaceMode;
 use PocketArc\Galley\Html\TextRole;
 use PocketArc\Galley\Html\TextRun;
 use PocketArc\Galley\Html\WrapMode;
@@ -872,101 +871,6 @@ final class TextLayout
         return $break;
     }
 
-    private static function indexedChildren(BlockBox $parent): Generator
-    {
-        foreach ($parent->children() as $part) {
-            yield $part;
-        }
-    }
-
-    private function markLastBoundary(iterable $flow, BlockBox $parent): Generator
-    {
-        // Link targets and running headers require the layout iterator to visit every child in source order.
-        // A second iterator lets us check margins ahead without buffering thousands of empty siblings.
-        $ahead = null;
-        $index = -1;
-        foreach ($flow as $part) {
-            ++$index;
-            if ((!$part instanceof Block && $part !== BreakType::Line)
-                || ($ahead !== null && (!$ahead->valid() || $index < $ahead->key()))) {
-                yield $part;
-                continue;
-            }
-            $ahead ??= self::indexedChildren($parent);
-            while ($ahead->valid() && $ahead->key() <= $index) {
-                $ahead->next();
-            }
-
-            $margins = new TrailingMargins();
-            while ($ahead->valid()) {
-                $next = $ahead->current();
-                if ($next instanceof Block) {
-                    if (!$this->collectMargins($next, $parent->constraint, $margins)) {
-                        break;
-                    }
-                } elseif (!self::ignorableAfterBreak($next)) {
-                    break;
-                }
-                $ahead->next();
-            }
-
-            if ($ahead->valid()) {
-                yield $part;
-                continue;
-            }
-            // If a later child contains text or generated content, none of this branch's margins count toward the space
-            // needed for the preceding line.
-            if ($part instanceof Block) {
-                $trial = clone $margins;
-                if ($this->collectMargins($part, $parent->constraint, $trial)) {
-                    $parent->trailingMargins = $trial;
-                    yield 'trailing' => $part;
-                    continue;
-                }
-            }
-            $parent->trailingMargins = $margins;
-            yield 'last' => $part;
-        }
-    }
-
-    private static function ignorableAfterBreak(Block|BreakType|ElementStrings|InlineBox|TextRun|string $part): bool
-    {
-        if ($part instanceof TextRun) {
-            return $part->text === TextRun::SOFT_HYPHEN
-                || ($part->spaces === SpaceMode::Collapse && trim($part->text) === '');
-        }
-
-        return $part instanceof ElementStrings || $part instanceof InlineBox || $part === BreakType::Opportunity
-            || (is_string($part) && trim($part) === '');
-    }
-
-    private function collectMargins(Block $block, BlockWidth $parent, TrailingMargins $margins): bool
-    {
-        // An element with no text can still have generated text or a list marker. Galley must be able to read the
-        // child again during layout.
-        if ($block->marker !== null || $block->minimumHeight > 0 || $block->intrinsicHeight > 0
-            || $block->paddingTop !== 0 || $block->paddingBottom !== 0
-            || $block->borderTop > 0 || $block->borderBottom > 0 || !$block->children instanceof Closure) {
-            return false;
-        }
-        $width = null;
-        foreach (($block->children)($block->height) as $child) {
-            // An empty child's margins can collapse through an ordinary wrapper that adds no rows. Child
-            // margins stay inside a flow root.
-            if ($child instanceof Block && !$block->flowRoot) {
-                $width ??= new BlockWidth($block, $parent, $this->breakerFor($block->alignment->font));
-                if (!$this->collectMargins($child, $width, $margins)) {
-                    return false;
-                }
-            } elseif (!self::ignorableAfterBreak($child)) {
-                return false;
-            }
-        }
-        $margins->add($block, $parent);
-
-        return true;
-    }
-
     private function contents(iterable $flow, ?BlockBox $parent, string $name): Generator
     {
         $start = $this->rowCount;
@@ -975,10 +879,10 @@ final class TextLayout
         $language = $parent->language->tag ?? $this->flow->language;
         $base = ($parent->breaker ?? $this->breaker)->base;
         $inline = new InlineText($color, $language, $base);
-        if ($this->wrapPerSheet && $parent?->needsLastChild) {
-            $flow = $this->markLastBoundary($flow, $parent);
-        }
-        foreach ($flow as $position => $part) {
+        $margins = $this->wrapPerSheet ? $parent?->watchTrailingMargins($this->breakerFor(...)) : null;
+        $index = -1;
+        foreach ($flow as $part) {
+            ++$index;
             if (is_string($part) || $part instanceof TextRun || $part instanceof InlineBox) {
                 $inline->append($part);
                 continue;
@@ -1001,15 +905,22 @@ final class TextLayout
                 continue;
             }
 
-            $last = $position === 'last';
+            if ($margins !== null) {
+                // A following block's margin can still apply to the line that ends at the final line break.
+                $margins->from = $part === BreakType::Line ? $index + 1 : $index;
+            }
             yield from $this->lines($inline, $parent, $part === BreakType::Line, $name, $firstInBlock,
-                endsBlock: $position === 'trailing' || ($last && $part === BreakType::Line));
+                endsBlock: $margins !== null);
             $firstInBlock = false;
             $inline = new InlineText($color, $language, $base);
 
             if ($part instanceof Block) {
+                if ($margins !== null) {
+                    // Only later siblings contribute to the trailing margins of this block's last row.
+                    $margins->from = $index + 1;
+                }
                 $this->blockBoundary($part);
-                yield from $this->block($part, $parent, $last);
+                yield from $this->block($part, $parent, $margins !== null);
                 // An empty child has no row of its own, so its width depends on the sheet its parent places it on.
                 if ($this->rowCount > $start && $this->empty !== []) {
                     $this->previousRow->error ??= $this->measureEmpty($this->empty, $this->previousRow->paper);
@@ -1019,6 +930,9 @@ final class TextLayout
             }
         }
 
+        if ($margins !== null) {
+            $parent->trailingMargins = null;
+        }
         yield from $this->lines($inline, $parent, false, $name, $firstInBlock, endsBlock: true);
         if ($this->pendingMarkers !== [] && $parent !== null && isset($this->pendingMarkers[spl_object_id($parent)])) {
             yield from $this->lines(new InlineText($color, $language, $base), $parent, true, $name, $firstInBlock,
@@ -1142,14 +1056,14 @@ final class TextLayout
         return $this->cursor;
     }
 
-    private function block(Block $block, ?BlockBox $parent, bool $last): Generator
+    private function block(Block $block, ?BlockBox $parent, bool $checkParentEdge): Generator
     {
         if ($this->wrapPerSheet && ($block->breakBefore === PageBreak::Avoid
             || $block->breakAfter === PageBreak::Avoid || $block->breakInside === PageBreak::Avoid)) {
             throw new InvalidArgumentException($this->sizeError);
         }
         $breaker = $this->breakerFor($block->alignment->font);
-        $box = new BlockBox($block, $parent, $breaker, $last);
+        $box = new BlockBox($block, $parent, $breaker, $checkParentEdge);
         // An empty block can occupy its own sheet. For a block with children, top padding uses the width of
         // the sheet containing the first row.
         if ($box->variablePadding) {

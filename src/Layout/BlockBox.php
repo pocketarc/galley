@@ -61,18 +61,25 @@ final class BlockBox
     private int $width;
     private readonly ?self $closingParent;
     public ?TrailingMargins $trailingMargins = null;
-    public bool $needsLastChild {
-        get => $this->block->children instanceof Closure && ($this->closingParent !== null || $this->block->flowRoot
-            || $this->block->borderBottom > 0 || $this->block->paddingBottom !== 0);
+
+    public function watchTrailingMargins(Closure $breakerFor): ?TrailingMargins
+    {
+        if (!$this->block->children instanceof Closure || ($this->closingParent === null && !$this->block->flowRoot
+            && $this->block->borderBottom === 0 && $this->block->paddingBottom === 0)) {
+            return null;
+        }
+
+        return $this->trailingMargins = new TrailingMargins($this->block->children,
+            $this->block->height === null ? null : $this->minimumHeight, $this->constraint, $breakerFor);
     }
 
     public function __construct(
         private readonly Block $block,
         ?self $parent,
         public readonly LineBreaker $breaker,
-        bool $lastChild = false,
+        bool $checkParentEdge = false,
     ) {
-        $this->closingParent = $lastChild ? $parent : null;
+        $this->closingParent = $checkParentEdge ? $parent : null;
         $this->constraint = new BlockWidth($block, $parent?->constraint, $breaker);
         $this->topInset = $block->borderTop + (is_int($block->paddingTop) ? $block->paddingTop : 0);
         $this->bottomInset = $block->borderBottom + (is_int($block->paddingBottom) ? $block->paddingBottom : 0);
@@ -140,7 +147,12 @@ final class BlockBox
         // For text, the last line must fit with the collapsed trailing margins. Galley has already counted the
         // child margins for a preceding empty row.
         if ($margin === null) {
-            $margin = $this->trailingMargins?->pixels($paper) ?? 0;
+            $margin = $this->trailingMargins === null ? 0 : $this->trailingMargins->pixels($paper);
+            if ($margin === null) {
+                // A positive length gives the empty block its own row, so the preceding row ends above the
+                // parent's bottom edge.
+                return 0;
+            }
             if ($this->bottomInset > 0 || $this->block->flowRoot) {
                 $space += $margin;
                 $margin = 0;
@@ -156,7 +168,13 @@ final class BlockBox
                 // A percentage margin can resolve to a fraction of a pixel on one sheet and a whole number of
                 // pixels on the next.
             }
-            $margin = max($margin, $parent->trailingMargins?->pixels($paper) ?? 0);
+            if ($parent->trailingMargins !== null) {
+                $trailing = $parent->trailingMargins->pixels($paper);
+                if ($trailing === null) {
+                    break;
+                }
+                $margin = max($margin, $trailing);
+            }
             $parent->measureBottomPadding($paper);
             if ($parent->bottomInset > 0 || $parent->block->flowRoot) {
                 $space += $margin + $parent->bottomInset;
