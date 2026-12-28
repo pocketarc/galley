@@ -514,6 +514,8 @@ sources:
   - proof/wpt/css/CSS2/normal-flow/containing-block-percent-padding-bottom.html
   - proof/fixtures/percentage-block-padding-print.html
   - proof/fixtures/percentage-block-padding-ref.html
+  - proof/fixtures/scroll-containers-print.html
+  - proof/fixtures/scroll-containers-ref.html
   - proof/fixtures/overflow-variables-print.html
   - proof/fixtures/overflow-variables-ref.html
   - proof/fixtures/clip-margin-print.html
@@ -1627,6 +1629,7 @@ sources:
   - tests/PredefinedColorTest.php
   - tests/LinearSrgbTest.php
   - tests/InkClippingTest.php
+  - tests/ScrollContainerTest.php
   - tests/OverflowClipMarginTest.php
   - tests/InheritedBackgroundTest.php
   - tests/InlineBackgroundTest.php
@@ -2218,6 +2221,12 @@ In `overflow-variables-print.html`, each navy bar starts at 136 by 40 pixels. Th
 The third section sets `--axes: clip` and `--cut: calc(-.5em)`. With a 16-pixel font the inset is 8 pixels on all four sides. The reference uses light blue borders around a 120 by 24 pixel bar. It would show a difference if the second section's axis setting carried over.
 
 `OverflowClipMarginTest.php` also reads [29 parsing cases and 25 computed values](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-overflow/parsing) from WPT. It runs each case once with a literal value and once through a variable. It checks the box and pixel offset for all 48 supported values, including 14 calculations, and verifies that Galley rejects all six invalid values.
+
+## Why the three navy bars have different sizes
+
+In `scroll-containers-print.html`, each light blue section measures 136 by 40 pixels. The first uses [`overflow: hidden`](/reference/html/#scroll-containers-in-print). Its child has a height of 24 pixels and vertical margins of 8 pixels. Both margins stay inside the section, so light blue shows above and below the navy bar.
+
+The second section uses `overflow: visible auto`. The horizontal value becomes `auto` and the 6-pixel inset applies on all four sides. The visible navy rectangle measures 124 by 28 pixels. The last section uses `scroll clip` with `border-box -8px`. A scroll container ignores that offset, so navy fills the section. The reference uses solid borders to draw the same three shapes.
 
 ## Why one underline and one bullet disappear
 
@@ -3437,7 +3446,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 623 comparisons. In 357 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 46 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 624 comparisons. In 357 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 46 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

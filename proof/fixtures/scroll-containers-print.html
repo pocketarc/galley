@@ -1,0 +1,13 @@
+<!doctype html>
+<link rel="match" href="scroll-containers-ref.html">
+<style>
+  @page { size: 160px 144px; margin: 12px }
+  section { background: lightblue; overflow: hidden }
+  div { height: 40px; background: navy }
+  section:first-child div { height: 24px; margin: 8px 0 }
+  section + section { overflow: visible auto; overflow-clip-margin: -6px }
+  section:last-child { overflow: scroll clip; overflow-clip-margin: border-box -8px }
+</style>
+<section><div></div></section>
+<section><div></div></section>
+<section><div></div></section>

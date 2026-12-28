@@ -1813,6 +1813,13 @@ final class Stylesheet
             }
             $properties[$name] = $value;
         }
+        if (Declarations::scrollContainer($properties)) {
+            foreach (['overflow-x', 'overflow-y'] as $axis) {
+                if (($properties[$axis] ?? 'visible') === 'visible') {
+                    $properties[$axis] = 'auto';
+                }
+            }
+        }
         if (isset($properties['string-set']) || (isset($this->generated[$element])
             && (isset($properties['bookmark-level']) || isset(TextRole::HEADING_LEVELS[$element->localName])))) {
             $this->useOriginalText($element, $properties, $this->whiteSpaceCollapse($element, $collapse));

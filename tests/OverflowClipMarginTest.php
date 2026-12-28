@@ -89,7 +89,7 @@ final class OverflowClipMarginTest extends PaginationTestCase
     #[TestWith(['overflow:var(--bad);overflow:var(--both)', [10, 10, 150, 30]])]
     public function testVariablesRespectOverflowPriorityAndLogicalAxes(string $properties, array $expected): void
     {
-        $css = 'p {--both:clip;--bad:hidden;'.$properties.'}';
+        $css = 'p {--both:clip;--bad:invalid;'.$properties.'}';
         [[$line]] = $this->pages('<p>A</p>', $css, self::SHEET);
         self::assertEquals(new Clip(...$expected), $line->clip);
     }
@@ -126,9 +126,6 @@ final class OverflowClipMarginTest extends PaginationTestCase
         self::assertNull($line->clip);
     }
 
-    #[TestWith(['p {--mode:hidden;overflow:var(--mode,clip)}'])]
-    #[TestWith(['p {overflow-x:var(--mode,scroll)}'])]
-    #[TestWith(['p {overflow-block:var(--mode,auto)}'])]
     #[TestWith(['p {overflow-inline:var(--mode,clip visible)}'])]
     #[TestWith(['p {--cut:2;overflow-clip-margin:var(--cut)px}'])]
     #[TestWith(['p {overflow-clip-margin:var(--cut,10%)}'])]

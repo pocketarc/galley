@@ -455,6 +455,8 @@ For example, `<p style="box-sizing: border-box; width: 100%; padding: 0 10px; bo
 
 Use `overflow: clip` on a block inside `body` to clip parts of letters, decorations, and list markers that extend past the padding edge. Use `overflow: clip visible` for horizontal-only clipping. The first value controls horizontal clipping and the second controls vertical clipping. Clipping keeps the text in the PDF and preserves page breaks. Galley rejects content that does not fit the block.
 
+Use `overflow: hidden`, `auto` or `scroll` to clip a block and keep its children's margins inside it. Printed output contains no scrollbars. `overflow-clip-margin` may shrink the visible area. The visible area ends at or inside the padding edge. Text must fit the block. It remains in the PDF when clipping hides it.
+
 Use `overflow: clip; overflow-clip-margin: content-box 3px` to let ink extend 3 pixels beyond the content edge. The default edge is `padding-box`. You can also use `border-box`. A negative length moves the edge inward, as described in the [CSS Overflow editor's draft](https://drafts.csswg.org/css-overflow-3/#overflow-clip-margin). A child cannot paint past an ancestor's clip.
 
 Set `--axes: clip visible` and `--cut: -0.5em` on a parent. For a block with `overflow: var(--axes); overflow-clip-margin: var(--cut)`, 8 pixels are clipped from the left and right edges when the block's font size is 16 pixels. `em` clip margins use the font size of the block that applies them. Vertical overflow remains visible.
@@ -980,7 +982,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 623 visual comparisons include 357 test/reference pairs from the original Web Platform Tests (WPT).
+Of the 624 visual comparisons, 357 are test/reference pairs from the original Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
