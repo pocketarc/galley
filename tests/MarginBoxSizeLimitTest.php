@@ -50,7 +50,7 @@ final class MarginBoxSizeLimitTest extends TestCase
         $checked = 0;
         foreach ($cases as $case) {
             $value = $case[1];
-            if (str_contains($value, 'content')) {
+            if (str_contains($value, 'content') && $value !== 'max-content') {
                 continue;
             }
             $expected = match ($case[2] ?? $value) {
@@ -58,7 +58,7 @@ final class MarginBoxSizeLimitTest extends TestCase
                 '10px' => 10,
                 '20%' => $width ? 40 : 20,
                 'calc(10% + 40px)' => $width ? 60 : 50,
-                '0px' => 0,
+                '0px', 'max-content' => 0,
                 '30px' => 30,
                 default => self::fail($value),
             };
@@ -68,7 +68,7 @@ final class MarginBoxSizeLimitTest extends TestCase
             self::assertSame($expected === 0 ? [] : [$bounds], $this->bounds($box), $box);
             ++$checked;
         }
-        self::assertSame($count - 6, $checked);
+        self::assertSame($count - 5, $checked);
     }
 
     public function testCalculatedLimitsShareTheFullRowBetweenLabels(): void

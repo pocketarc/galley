@@ -270,6 +270,7 @@ sources:
   - tests/MarginBoxDecorationTest.php
   - tests/MarginBoxDimensionTest.php
   - tests/MarginBoxMarginTest.php
+  - tests/MarginBoxMaxContentTest.php
   - tests/MarginBoxNegativeMarginTest.php
   - tests/MarginBoxOutlineTest.php
   - tests/MarginBoxPaddingTest.php
@@ -4653,7 +4654,27 @@ Both [`text-underline-position`](#underline-position) and [`text-underline-offse
 
 ### Margin box dimensions
 
-By default, `width` and `height` set the size of the content area. Galley adds padding and borders on the outside. Use [`box-sizing: border-box`](/reference/html/#margin-box-size-limits) to include both in the dimensions. Each dimension accepts `auto`, a nonnegative length, a percentage, a [calculation](#calculations-for-text), a [comparison](#size-comparisons) or `inherit`. Galley rejects viewport units, fractional pixel lengths and sizing keywords such as `fit-content`.
+By default, `width` and `height` set the size of the content area. Galley adds padding and borders on the outside. Use [`box-sizing: border-box`](/reference/html/#margin-box-size-limits) to include both in numeric dimensions. Each dimension accepts `auto`, `max-content`, a nonnegative length, a percentage, a [calculation](#calculations-for-text), a [comparison](#size-comparisons) or `inherit`. Galley rejects viewport units, fractional pixel lengths, `min-content` and `fit-content` in margin box dimensions.
+
+With `width: max-content`, Galley measures the label on each page after applying case conversion, letter spacing and word spacing. The width includes the fixed part of the first-line indent and can include a fraction of a pixel. With `height: max-content`, the label takes one line height. An empty string gives zero for both dimensions. Padding and borders add to these sizes even with `box-sizing: border-box`.
+
+```css
+@page {
+  size: 240px 160px;
+  margin: 50px 20px;
+  @bottom-right {
+    content: "P" counter(page);
+    font: 20px/24px Courier;
+    width: max-content;
+    height: max-content;
+    background: yellow;
+  }
+}
+@page :first { counter-set: page 9; }
+p + p { break-before: page; }
+```
+
+With two consecutive paragraphs, the first sheet shows `P9` on a yellow background 24 pixels wide. The second shows `P10` on a background 36 pixels wide. Both backgrounds are 24 pixels high. The label must still fit on one line alongside any other boxes in the row. Galley throws `InvalidArgumentException` if it runs out of room.
 
 With `inherit`, a margin box takes the dimension or limit from the selected page. If the page has `width: auto`, the box gets `auto` even when `size` fixes the sheet width. Local units such as `em`, `ch` and `lh` use the box's font and line height when set directly on the box. Inherited lengths keep the font and line height of the page or root where the value was set. Percentages always use the same [dimensions as padding](/reference/html/#margin-box-padding) in the current row, column or corner.
 
@@ -4708,7 +4729,7 @@ The border box must stay on the sheet. Text must fit the content area on one lin
 
 ### Margin box size limits
 
-Use `min-width`, `max-width`, `min-height` and `max-height` to limit the size of a page label. Each limit accepts the same values for lengths, percentages and calculations as its corresponding [width or height](/reference/html/#margin-box-dimensions). Set a minimum to `auto` or a maximum to `none` to remove that limit. When the minimum exceeds the maximum, the minimum wins.
+Use `min-width`, `max-width`, `min-height` and `max-height` to limit the size of a page label. Each limit accepts `max-content` and the same lengths, percentages and calculations as its corresponding [width or height](/reference/html/#margin-box-dimensions). The logical properties `min-inline-size`, `max-inline-size`, `min-block-size` and `max-block-size` accept the same values. Set a minimum to `auto` or a maximum to `none` to remove that limit. When the minimum exceeds the maximum, the minimum wins.
 
 ```css
 @page {

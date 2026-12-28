@@ -850,7 +850,8 @@ final class Stylesheet
                 'decorations' => $this->marginDecorations($rules, $prefix, $color, $boxFont, $font, $viewport),
             ];
             foreach (['width', 'height', 'min-width', 'max-width', 'min-height', 'max-height'] as $property) {
-                $boxes[$box][$property] = $this->boxLength($boxFont, $rules[$prefix.$property][1] ?? null);
+                $size = $rules[$prefix.$property][1] ?? null;
+                $boxes[$box][$property] = $size === 'max-content' ? $size : $this->boxLength($boxFont, $size);
             }
             foreach (['top', 'right', 'bottom', 'left'] as $i => $side) {
                 foreach (['padding', 'margin'] as $property) {
