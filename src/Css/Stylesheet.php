@@ -52,6 +52,9 @@ final class Stylesheet
 
     private const array BOX_DEFAULTS = [
         ...Declarations::BACKGROUND_DEFAULTS,
+        'border-top-width' => Declarations::MEDIUM_LINE_WIDTH_PX, 'border-right-width' => Declarations::MEDIUM_LINE_WIDTH_PX,
+        'border-bottom-width' => Declarations::MEDIUM_LINE_WIDTH_PX, 'border-left-width' => Declarations::MEDIUM_LINE_WIDTH_PX,
+        'outline-width' => Declarations::MEDIUM_LINE_WIDTH_PX,
         'break-before' => PageBreak::Auto, 'break-after' => PageBreak::Auto, 'break-inside' => PageBreak::Auto,
         'margin-break' => 'auto', 'page' => null, 'contain' => 'none', 'box-sizing' => 'content-box',
         'border-top-style' => 'none', 'border-right-style' => 'none', 'border-bottom-style' => 'none',
@@ -203,8 +206,7 @@ final class Stylesheet
                 if (!self::inheritsBoxProperties($style)) {
                     continue;
                 }
-                $parent = $this->styleParent($element);
-                self::inheritBoxProperties($style, $parent === null ? null : $this->inheritableStyle($parent));
+                $this->inheritBoxProperties($style, $this->styleParent($element));
                 $this->styles[$element] = $style;
             }
         }
@@ -755,7 +757,7 @@ final class Stylesheet
         }
 
         $variablePaper = $this->hasPageVariables && $this->computePageVariables($style);
-        self::inheritBoxProperties($style, $this->rootBox);
+        $this->inheritBoxProperties($style, $this->rootFont);
         $named = false;
         $byPosition = false;
         $bySide = false;
@@ -808,7 +810,7 @@ final class Stylesheet
             $boxFont = $font->child($rules, $this->rootFont, $prefix);
             $this->computeColors($rules, $boxFont, $prefix);
             $color = Color::resolve($rules[$prefix.'color'][1] ?? null, $pageColor);
-            self::inheritBoxProperties($rules, $rules, $prefix, $this->defaults->hasBorder());
+            $this->inheritBoxProperties($rules, $font, $prefix);
             $background = $rules[$prefix.'background-color'][1] ?? null;
             $boxAlignment = $this->pageAlignment($alignment, $rules, $boxFont, $prefix, $horizontal);
             $indent = $boxAlignment->indent;
@@ -928,9 +930,19 @@ final class Stylesheet
         return $length === null ? null : $font->pixels($length, $this->rootFont, $percentOf, $viewport);
     }
 
-    private function lineWidth(ComputedFont $font, Length|LengthCalculation|null $width, ?Paper $viewport = null): int
-    {
-        return $width === null ? Declarations::MEDIUM_LINE_WIDTH_PX : max(0, $this->linePixels($font, $width, $viewport));
+    private function lineWidth(
+        ComputedFont $font, Length|LengthCalculation|InheritedLineWidth|int|null $width, ?Paper $viewport = null,
+    ): int {
+        if ($width instanceof InheritedLineWidth) {
+            $font = $width->font;
+            $width = $width->length;
+        }
+
+        return match (true) {
+            $width === null => Declarations::MEDIUM_LINE_WIDTH_PX,
+            is_int($width) => $width,
+            default => max(0, $this->linePixels($font, $width, $viewport)),
+        };
     }
 
     private function linePixels(ComputedFont $font, Length|LengthCalculation $length, ?Paper $viewport): int
@@ -952,14 +964,19 @@ final class Stylesheet
             || in_array($style, Declarations::VISIBLE_LINE_STYLES, true);
     }
 
-    private function pageBorderWidths(array $page, ComputedFont $font): array
+    private function defaultBorderWidths(): array
     {
         $paper = $this->defaults;
-        $hasDefaults = $paper->hasBorder();
-        $defaultStyle = $hasDefaults ? 'solid' : 'none';
-        $widths = $hasDefaults
+
+        return $paper->hasBorder()
             ? [$paper->borderTopPx, $paper->borderRightPx, $paper->borderBottomPx, $paper->borderLeftPx]
             : array_fill(0, 4, Declarations::MEDIUM_LINE_WIDTH_PX);
+    }
+
+    private function pageBorderWidths(array $page, ComputedFont $font): array
+    {
+        $defaultStyle = $this->defaults->hasBorder() ? 'solid' : 'none';
+        $widths = $this->defaultBorderWidths();
         foreach (Declarations::BORDER_WIDTHS as $index => $name) {
             if (!self::reservesBorderWidth($page[Declarations::BORDER_STYLES[$index]] ?? $defaultStyle)) {
                 $widths[$index] = 0;
@@ -1373,7 +1390,7 @@ final class Stylesheet
             unset($rules['display']);
         }
         if (self::inheritsBoxProperties($rules)) {
-            self::inheritBoxProperties($rules, $this->inheritableStyle($element));
+            $this->inheritBoxProperties($rules, $element);
         }
 
         return is_array($text) ? [$text, $rules] : $this->makeSide($text, $rules);
@@ -1672,19 +1689,44 @@ final class Stylesheet
         return false;
     }
 
-    private static function inheritBoxProperties(
-        array &$style, ?array $parent, string $prefix = '', bool $paperBorder = false,
-    ): void {
+    private function inheritBoxProperties(array &$style, Element|ComputedFont|null $source, string $prefix = ''): void
+    {
+        $parent = match (true) {
+            $source === null => null,
+            $source instanceof Element => $this->inheritableStyle($source),
+            $prefix === '' => $this->rootBox,
+            default => $style,
+        };
+        $page = $source instanceof ComputedFont;
+        $paperDefaults = [];
+        if ($prefix !== '' && $this->defaults->hasBorder()) {
+            $paperDefaults = array_combine(Declarations::BORDER_WIDTHS, $this->defaultBorderWidths())
+                + array_fill_keys(Declarations::BORDER_STYLES, 'solid');
+        }
         foreach (self::BOX_DEFAULTS as $name => $initial) {
             if (($style[$prefix.$name][1] ?? null) !== 'inherit') {
                 continue;
             }
-            $style[$prefix.$name][1] = match (true) {
+            $value = match (true) {
                 $parent === null => $initial,
                 $name === 'outline-color' => self::outlineColor($parent),
-                $paperBorder && in_array($name, Declarations::BORDER_STYLES, true) => $parent[$name][1] ?? 'solid',
-                default => $parent[$name][1] ?? $initial,
+                default => $parent[$name][1] ?? $paperDefaults[$name] ?? $initial,
             };
+            if ($source !== null && ($value instanceof Length || $value instanceof LengthCalculation)) {
+                if ($page && $value->usesViewport()) {
+                    throw new InvalidArgumentException(
+                        'Page borders and outlines cannot inherit widths in viewport units. Set an absolute or font-relative width instead.'
+                    );
+                }
+                if ($value->usesPageFont()) {
+                    // Galley cannot resolve viewport units until it selects the first sheet.
+                    if ($source instanceof Element) {
+                        $source = $this->elementFont($source);
+                    }
+                    $value = new InheritedLineWidth($value, $source);
+                }
+            }
+            $style[$prefix.$name][1] = $value;
         }
     }
 
@@ -1937,9 +1979,15 @@ final class Stylesheet
     }
 
     private function reservesInset(
-        Length|LengthCalculation $length, ComputedFont $font, string $pageName, ?Element $element = null,
-    ): bool
-    {
+        Length|LengthCalculation|InheritedLineWidth|int $length, ComputedFont $font, string $pageName, ?Element $element = null,
+    ): bool {
+        if (is_int($length)) {
+            return $length > 0;
+        }
+        if ($length instanceof InheritedLineWidth) {
+            $font = $length->font;
+            $length = $length->length;
+        }
         if ($length instanceof Length) {
             return !$length->isZero();
         }

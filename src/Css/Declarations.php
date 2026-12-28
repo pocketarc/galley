@@ -1551,10 +1551,10 @@ final class Declarations
             $property = $parts[2];
             $declarations = [];
             foreach (self::edgeValues($edges, $value, $property === 'color') as $edge => $token) {
-                $parsed = match ($property) {
+                $parsed = $value === 'inherit' ? $value : match ($property) {
                     'width' => self::lineWidth($token, $viewport),
-                    'style' => $value === 'inherit' || in_array($token, self::LINE_STYLES, true) ? $token : null,
-                    'color' => $value === 'inherit' ? $value : Color::paintToken($token),
+                    'style' => in_array($token, self::LINE_STYLES, true) ? $token : null,
+                    'color' => Color::paintToken($token),
                 };
                 if ($parsed === null) {
                     return [];
@@ -1568,7 +1568,7 @@ final class Declarations
             $parsed = match ($name) {
                 'outline-style' => in_array($value, ['auto', 'inherit', ...self::OUTLINE_STYLES], true) ? $value : null,
                 'outline-color' => in_array($value, ['auto', 'inherit'], true) ? $value : Color::paintToken($value),
-                'outline-width' => self::lineWidth($value, $viewport),
+                'outline-width' => $value === 'inherit' ? $value : self::lineWidth($value, $viewport),
                 default => null,
             };
 
