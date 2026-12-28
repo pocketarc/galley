@@ -3157,7 +3157,7 @@ All ten [named paper sizes](https://www.w3.org/TR/css-page-3/#typedef-page-size-
 
 Size keywords are case-insensitive. In `@page letter { size: legal }`, `letter` is a case-sensitive [page selector](/reference/html/#page-selectors). The rule sets the paper size to Legal only for sheets named `letter`.
 
-For `size`, page margins and page padding, Galley rounds `mm`, `cm`, `Q`, `pt` and `pc` lengths to the nearest CSS pixel for layout. In a calculation without percentages, Galley rounds the result once, with half a pixel rounding up. Other [lengths](#lengths) written directly, including `px` and `in`, must give whole pixels. So must percentages and calculations that use them. [Page margin boxes](#margin-boxes) and [content blocks](#content-blocks) have separate length rules.
+For `size`, page margins and page padding, Galley rounds absolute and font-relative [lengths](#lengths) to the nearest CSS pixel for layout. Half a pixel rounds up. Direct lengths and calculations without percentages round once, after Galley resolves the page and root fonts. Percentage margins, percentage padding and calculations that include percentages must give whole pixels. [Page margin boxes](#margin-boxes) and [content blocks](#content-blocks) have separate length rules.
 
 ```html
 <style>
@@ -3185,6 +3185,17 @@ Galley writes the physical sheet dimensions to the [PDF in points](/reference/ph
 ```
 
 This calculation gives the same A4 sheet as `size: 210mm 297mm`. Each margin takes 38 pixels and each side adds 19 pixels of padding. The printable width is 794 − 2 × (38 + 19) = 680 pixels. The PDF sheet still measures 595.275591 by 841.889764 points. To specify the physical size directly in points, use a value such as `size: 299pt 200pt`. This gives a layout of 399 by 267 pixels.
+
+Fractional inches and pixels work directly in `size`. For example, `size: 3.35in 2.15in` and `size: 321.6px 206.4px` give identical cards.
+
+```html
+<style>
+  @page { size: 3.35in 2.15in; margin: 0.1in; padding: 4.5px }
+</style>
+<p>Order 17</p>
+```
+
+The PDF card measures 241.2 by 154.8 points. Galley lays out the card at 322 by 206 pixels. The margin takes 10 pixels and the padding takes 5 pixels on each edge, leaving 292 by 176 pixels for the text.
 
 The `margin` and `padding` shorthands expand to four values in the same order.
 

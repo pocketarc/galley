@@ -161,6 +161,110 @@ final class NamedPaperSizeTest extends TestCase
         self::assertStringContainsString('/XYZ 595.28 841.89 null', $output);
     }
 
+    #[TestWith(['99.4999999px', 99, 74.624999])]
+    #[TestWith(['99.5px', 100, 74.625])]
+    #[TestWith(['99.5000001px', 100, 74.625])]
+    #[TestWith(['8.27in', 794, 595.44])]
+    #[TestWith(['11.69in', 1122, 841.68])]
+    #[TestWith(['3.35e0in', 322, 241.2])]
+    #[TestWith(['36ch', 320, 240.192])]
+    #[TestWith(['36rch', 346, 259.2])]
+    #[TestWith(['5.1em', 82, 61.2])]
+    #[TestWith(['10.23lh', 205, 153.45])]
+    #[TestWith(['5.1rem', 82, 61.2])]
+    #[TestWith(['10.23rlh', 205, 153.45])]
+    public function testDirectPageLengthsMatchCalculations(string $length, int $pixels, float $points): void
+    {
+        $render = static fn (string $size) => Pdf::html('<style>@page{size:'.$size.';margin:0;font:16px/20px Helvetica}</style>A');
+        $direct = $render($length);
+        $calculated = $render('calc('.$length.')');
+        self::assertSame([$pixels, $pixels], [$direct->paper->widthPx, $direct->paper->heightPx]);
+        self::assertSame([$points, $points], [$direct->paper->widthPt, $direct->paper->heightPt]);
+        self::assertEquals($calculated->paper, $direct->paper);
+        self::assertSame($calculated->output(), $direct->output());
+    }
+
+    public function testFractionalPageLengthsMatchTheCardReference(): void
+    {
+        $path = __DIR__.'/../proof/fixtures/fractional-card-';
+        $html = file_get_contents($path.'print.html');
+        $reference = file_get_contents($path.'ref.html');
+        self::assertIsString($html);
+        self::assertIsString($reference);
+        $pdf = Pdf::html($html);
+        self::assertSame(Pdf::html($reference)->output(), $pdf->output());
+        self::assertSame([322, 320], array_column($pdf->papers, 'widthPx'));
+        self::assertSame([206, 160], array_column($pdf->papers, 'heightPx'));
+        self::assertSame([292, 286], array_column($pdf->papers, 'printableWidthPx'));
+        self::assertSame([10, 9], array_column($pdf->papers, 'marginPx'));
+        self::assertSame([5, 8], array_column($pdf->papers, 'paddingLeftPx'));
+        self::assertStringContainsString('/MediaBox [0 0 241.20 154.80]', $pdf->output());
+        self::assertStringContainsString('/MediaBox [0 0 240.192000 120.00]', $pdf->output());
+    }
+
+    public function testPageSpacingRoundsAfterResolvingThePageFont(): void
+    {
+        $css = '@page{margin:.1em;padding:.125lh;font:12px/20px Courier}@page:left{font:16px/25px Courier}';
+        $html = '<style>'.$css.'p+p{break-before:page}</style><p>A</p><p>B</p>';
+        $pdf = Pdf::html($html);
+        self::assertSame([1, 2], array_column($pdf->papers, 'marginPx'));
+        self::assertSame([3, 3], array_column($pdf->papers, 'paddingBottomPx'));
+        $calculated = str_replace(['.1em', '.125lh'], ['calc(.1em)', 'calc(.125lh)'], $html);
+        self::assertSame(Pdf::html($calculated)->output(), $pdf->output());
+
+        foreach (['1.00000000000000001lh' => 20, '1.02499999999999999lh' => 20, '1.025lh' => 21] as $length => $expected) {
+            $direct = Pdf::html('<style>@page{margin:'.$length.'}</style>X');
+            self::assertSame($expected, $direct->paper->marginPx);
+            self::assertSame(Pdf::html('<style>@page{margin:calc('.$length.')}</style>X')->output(), $direct->output());
+        }
+    }
+
+    public function testFractionalInchesRemainDistinctInMediaQueries(): void
+    {
+        $paper = Pdf::html('<style>@page{size:8.5000000000000001in 11in;margin:0}</style>X')->paper;
+        self::assertSame([816, 612.0], [$paper->widthPx, $paper->widthPt]);
+        $html = '<style>@media (width:8.5000000000000001in){@page{margin:10px}}'
+            .'@media (width > 8.5in){@page{padding:4px}}@media (width:8.5in){@page{margin:20px}}</style>A';
+        $reused = Pdf::html($html, $paper)->paper;
+        self::assertSame(10, $reused->marginPx);
+        self::assertSame(4, $reused->paddingLeftPx);
+        self::assertEquals($paper->exactWidthPx, $reused->exactWidthPx);
+    }
+
+    #[TestWith(['size:3.99999px'])]
+    #[TestWith(['size:19200.00001px'])]
+    #[TestWith(['size:200.000000001in'])]
+    #[TestWith(['size:1200.00001em'])]
+    #[TestWith(['margin:-.1px'])]
+    #[TestWith(['padding:-.01in'])]
+    public function testPageLengthsOutsideTheSupportedRangeAreRejected(string $rule): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>@page{margin:0;'.$rule.'}</style>X');
+    }
+
+    #[TestWith(['@page{size:200px 100px;margin:.1%}'])]
+    #[TestWith(['@page{size:200px 100px;padding:.1%}'])]
+    #[TestWith(['p{margin:.1em}'])]
+    #[TestWith(['p{padding:.1in}'])]
+    #[TestWith(['p{width:100.5px}'])]
+    #[TestWith(['@page{@top-left{content:"X";margin:.1em}}'])]
+    public function testFractionalPageLengthsDoNotRelaxBlockAndPercentageRules(string $css): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>'.$css.'</style><p>A</p>');
+    }
+
+    public function testDirectPageSizesUseTheWinningFontMetrics(): void
+    {
+        $css = '@page{font:16px/20px Helvetica;size:36ch 8lh;margin:1ch;padding:1ex}@page:left{font-family:Courier}';
+        $pdf = Pdf::html('<style>'.$css.'p+p{break-before:page}</style><p>A</p><p>B</p>');
+        self::assertSame([320, 346], array_column($pdf->papers, 'widthPx'));
+        self::assertSame([240.192, 259.2], array_column($pdf->papers, 'widthPt'));
+        self::assertSame([9, 10], array_column($pdf->papers, 'marginPx'));
+        self::assertSame([8, 7], array_column($pdf->papers, 'paddingLeftPx'));
+    }
+
     public function testCalculatedSheetSizesMatchTheOrderAndSlipReference(): void
     {
         $base = __DIR__.'/../proof/fixtures/sheet-calculations-';

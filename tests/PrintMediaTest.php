@@ -248,7 +248,7 @@ final class PrintMediaTest extends TestCase
         yield ['<style media="(height: .01/**/in)"></style>'];
         yield ['<style>@media (width: 5/**/in) { }</style>'];
         yield ['<style>@page { size: 200.03125in }</style>'];
-        yield ['<style>@page { size: 8.5000000000000001in }</style>'];
+        yield ['<style>@page { size: 200.00000000000001in }</style>'];
         yield ['<p style="margin-left: 0.1in"></p>'];
         yield ['<p style="margin-left: 1/**/.5in"></p>'];
         yield ['<p style="margin-left: ./**/5in"></p>'];

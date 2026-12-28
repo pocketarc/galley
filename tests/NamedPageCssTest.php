@@ -211,7 +211,7 @@ final class NamedPageCssTest extends TestCase
     public function testOnlyTheRequestedNameAndSheetResolveLengths(): void
     {
         $styles = $this->styles('@page { margin: 60% } @page Report { margin: 1em }'
-            .'@page Report:first { margin: 0.1em } @page Cover:first { margin: 0 }'
+            .'@page Report:first { margin: 0.1% } @page Cover:first { margin: 0 }'
             .'@page Unused { size: 1px } html { font-size: 12px }');
 
         self::assertEquals(new Paper(200, 300, 12), $styles->paperFor('Report', 1));
