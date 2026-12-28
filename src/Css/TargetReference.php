@@ -8,7 +8,8 @@ use Dom\Element;
 
 final readonly class TargetReference
 {
-    private const string PATTERN = '~(*UTF)target-(?<kind>text|counters?)\(\s*(?:'
+    private const string FUNCTION_START = 'target-(?<kind>text|counters?)\(\s*';
+    private const string PATTERN = '~(*UTF)'.self::FUNCTION_START.'(?:'
         .'attr\(\s*\|?(?<attribute>'.Tokenizer::ESCAPABLE_IDENTIFIER.')(?:\s+url)?\s*\)'
         .'|\x1f(?<string>\d++)\x1f'
         .'|url\(\s*(?:\x1f(?<quoted>\d++)\x1f|(?<url>[^"\'\s()\\\\\x00-\x1f\x7f]++))\s*\)'
@@ -20,6 +21,23 @@ final readonly class TargetReference
         public ?CounterReference $counter,
         public ?TextSource $source,
     ) {}
+
+    public static function withoutUrls(string $value): string
+    {
+        $offset = 0;
+        $text = '';
+        while (preg_match('~(*UTF)'.self::FUNCTION_START.'~ir', $value, $match, PREG_OFFSET_CAPTURE, $offset)) {
+            [$function, $start] = $match[0];
+            $end = Tokenizer::declarationBoundary($value, ',)', $start + strlen($function));
+            if ($end === null) {
+                return $value;
+            }
+            $text .= substr($value, $offset, $start - $offset).' ';
+            $offset = $end;
+        }
+
+        return $text.substr($value, $offset);
+    }
 
     public static function read(string $value, int &$offset, array $strings, array $styles): ?self
     {

@@ -125,6 +125,8 @@ Use `a:local-link` to select links with an empty `href` or a fragment such as `#
 
 To print a heading's text beside a link, use `a::after { content: " - " target-text(attr(href)) }`. With `<a href="#terms">See</a>` and `<h2 id="terms">Payment terms</h2>`, the rendered link text is `See - Payment terms`. Galley resolves IDs in the current document. Generated text and hidden descendants are excluded.
 
+For the heading `<h2 id="東京">Tokyo</h2>`, use `nav::after { content: target-text("#東京") }` to print `Tokyo`. The page font can lack glyphs for `東京` because only the heading text is printed.
+
 Use `target-text(attr(href), before)` to copy the `::before` text from the destination. If the rendered heading is `Part 2. Fees`, a link can reuse the `Part 2.` prefix without repeating the counter rules. Use `after` to copy the `::after` text.
 
 To print a heading's initial beside a link, use `a::before { content: target-text(attr(href), first-letter) " / " }`. A link to `(A)ppendix` starts with `(A) / `. A generated prefix can provide the initial.

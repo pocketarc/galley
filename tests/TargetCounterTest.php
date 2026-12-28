@@ -45,6 +45,21 @@ final class TargetCounterTest extends PaginationTestCase
             Pdf::html($css.$input.$link.'</a>'.$body)->output());
     }
 
+    #[TestWith(['target-counter("#東京", Part)', '3'])]
+    #[TestWith(['target-counters(url("#東京"), Part, ".")', '2.3'])]
+    #[TestWith(['target-counter("#東京", Part, symbols(cyclic "A" "B"))', 'A'])]
+    #[TestWith(['target-counter("#東京", page)', '2'])]
+    #[TestWith(['target-counter(var(--id), page, upper-roman)', 'II'])]
+    #[TestWith(['target-counter("#東京", page) " " target-text("#東京")', '2 Tokyo'])]
+    public function testTargetCountersResolveUnicodeIds(string $value, string $expected): void
+    {
+        $base = '<style>body{counter-reset:Part 2}div{counter-reset:Part 3;break-before:page}</style>';
+        $style = '<style>nav::before{--id:"#東京";content:'.$value.'}</style>';
+        $body = '<div><p id="東京">Tokyo</p></div>';
+        self::assertSame(Pdf::html($base.'<nav>'.$expected.'</nav>'.$body)->output(),
+            Pdf::html($base.$style.'<nav></nav>'.$body)->output());
+    }
+
     public function testCounterNamesWorkInListsAndCrossReferences(): void
     {
         $html = '<style>@counter-style Étape {system:extends upper-alpha}'

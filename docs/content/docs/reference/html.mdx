@@ -1915,6 +1915,20 @@ The link reads `See - Payment terms`. The heading reads `1. PAYMENT TERMS`. The 
 | `target-text(attr(data-ref))` | Another attribute containing a fragment such as `#terms` |
 | `target-text("#terms")`, `target-text(url(#terms))` or `target-text(url("#terms"), content)` | A fragment specified in the stylesheet |
 
+A quoted fragment can contain Unicode characters outside the [page fonts](#text). In this example, the navigation text and the bookmark for `Index` both read `Tokyo`.
+
+```html
+<style>
+  nav::after { content: target-text("#東京") }
+  h1 { bookmark-label: target-text(url("#東京")) }
+</style>
+<h1>Index</h1>
+<nav></nav>
+<h2 id="東京">Tokyo</h2>
+```
+
+The same rule applies to the destination in `target-counter()` and `target-counters()`. The page font must support any text you print, including counter separators.
+
 Galley follows [HTML fragment lookup](https://html.spec.whatwg.org/multipage/browsing-the-web.html#the-indicated-part-of-the-document) for local destinations. It uses the first matching ID in document order. If no ID matches, it checks [anchor names](#named-anchors) in document order. Both comparisons are case-sensitive. Only when neither matches does Galley percent-decode the fragment once and repeat both checks. A hidden match contributes no text and ends the search. An empty fragment, a missing destination or a URL outside the document also contributes an empty string. Galley reads no external resources.
 
 The text includes visible descendants. Spaces, line breaks and block boundaries collapse to a single space. Galley trims both ends and omits hidden elements and document metadata.
