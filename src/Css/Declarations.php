@@ -259,18 +259,20 @@ final class Declarations
 
             return [$name => match (strtolower($value)) {
                 'initial' => 'initial',
-                'inherit', 'unset', 'revert', 'revert-layer' => 'inherit',
+                'inherit', 'unset', 'revert' => 'inherit',
+                'revert-layer' => Rollback::Layer,
                 default => VariableValue::parse($name, $value, $strings, declaration: $declaration),
             }];
         }
-        if (stripos($value, 'var(') === false) {
+        $rollback = strcasecmp($value, 'revert-layer') === 0;
+        if (!$rollback && stripos($value, 'var(') === false) {
             return null;
         }
+        $pending = $rollback ? Rollback::Layer : VariableValue::parse($name, $value, $strings, declaration: $declaration);
         if ($name === 'content' && ($pseudo || $marginBox)) {
-            return [$name => VariableValue::parse($name, $value, $strings, declaration: $declaration)];
+            return [$name => $pending];
         }
 
-        $pending = VariableValue::parse($name, $value, $strings, declaration: $declaration);
         if ($marginBox) {
             $defaults = self::marginBox(null, $name.':initial', []);
         } else {

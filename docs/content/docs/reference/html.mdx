@@ -16,6 +16,7 @@ sources:
   - src/Css/SelectorParser.php
   - src/Css/LocalLink.php
   - src/Css/CascadeLayer.php
+  - src/Css/Rollback.php
   - src/Css/Stylesheet.php
   - src/Css/Supports.php
   - src/Css/Tokenizer.php
@@ -245,6 +246,7 @@ sources:
   - tests/MaximumHeightTest.php
   - tests/MediaConditionTest.php
   - tests/CascadeLayerTest.php
+  - tests/LayerRollbackTest.php
   - tests/SupportsTest.php
   - tests/MediaFeatureTest.php
   - tests/NoscriptTest.php
@@ -1561,6 +1563,32 @@ The first appearance of a name sets its position, even in an empty block. Anothe
 
 Only matching [media queries](#media-queries) and [feature queries](#feature-queries) establish layer order. Layer order also applies to [generated text](#generated-text), [page rules](#page-selectors), [margin boxes](#margin-boxes) and [named counter styles](#named-counter-styles).
 
+#### Restoring a value from an earlier layer
+
+Use [`revert-layer`](https://www.w3.org/TR/css-cascade-5/#revert-layer) as the entire value of a property. When it wins, Galley ignores every declaration for that property in the current layer on the same element.
+
+```html
+<style>
+  @layer base {
+    p { color: navy }
+  }
+  @layer print {
+    p { color: red; font-weight: bold }
+    .note { color: revert-layer }
+  }
+</style>
+<p>Balance due</p>
+<p class="note">Pay by Friday</p>
+```
+
+Both paragraphs print in bold. The first prints in red. The second takes its navy color from `base`. If no earlier layer sets the property, the element keeps its usual default or inherited value. For example, `font-weight: revert-layer` can restore the bold weight of a `<strong>` element.
+
+In an unlayered rule, `revert-layer` skips the other unlayered rules. In a stylesheet, `revert-layer !important` also skips normal and important declarations in later layers. In a `style` attribute, it skips only the inline declarations for that property. Important stylesheet declarations still apply.
+
+Galley resolves each longhand separately. For example, `margin: revert-layer` can restore four margins from different layers. Logical and physical names that refer to the same side share a value. A [custom property](#custom-properties) can also roll back, and a fallback such as `color: var(--ink, revert-layer)` requests the earlier color when `--ink` is unavailable.
+
+The same rules apply to pseudo-elements, pages and margin boxes. The property must be valid in that context. Galley does not support the `all` shorthand.
+
 ### Element namespaces
 
 Galley accepts [wildcard and empty namespace prefixes](https://www.w3.org/TR/selectors-4/#typenmsp) on type and universal selectors. A prefix adds no specificity.
@@ -1986,7 +2014,7 @@ Galley uses the element counter while it's in scope. Otherwise it looks for a [p
 
 ### Text resets and inheritance
 
-The [CSS-wide keywords](https://www.w3.org/TR/css-cascade-5/#defaulting-keywords) `initial`, `inherit` and `unset` each take the place of the entire value. They compete with other declarations under the usual cascade rules. Galley rejects `revert`, `revert-layer` and combinations such as `white-space: inherit wrap`.
+The [CSS-wide keywords](https://www.w3.org/TR/css-cascade-5/#defaulting-keywords) `initial`, `inherit`, `unset` and [`revert-layer`](#restoring-a-value-from-an-earlier-layer) each take the place of the entire value. They compete with other declarations under the usual cascade rules. Galley rejects `revert` and combinations such as `white-space: inherit wrap`.
 
 | Property | Value with `initial` |
 | --- | --- |
@@ -2440,7 +2468,7 @@ h2.note { font: inherit; font-weight: initial }
 
 The `note` heading prints in 20-pixel Times Italic on 30-pixel lines. The first declaration restores the body's font and the second drops the bold weight. With `font: initial` instead of both declarations, the heading would use the caller's family at 16 pixels, upright and regular, on 20-pixel lines.
 
-Galley rejects mixed values such as `font: inherit 16px serif` and `font: 16px/initial serif`. It also rejects `revert` and `revert-layer`.
+Galley rejects mixed values such as `font: inherit 16px serif` and `font: 16px/initial serif`. Use [`font: revert-layer`](#restoring-a-value-from-an-earlier-layer) to restore earlier values for all five font properties. Galley rejects `revert`.
 
 ## Root font family
 
@@ -5511,7 +5539,7 @@ Galley skips rules inside a [feature query](#feature-queries) that fails. It che
 
 Galley rejects transparent text. Partially transparent [colors](/reference/html/#color) such as `#639E`, `#663399FE` and `rgb(0 0 0 / 50%)` work on [backgrounds](#partially-transparent-backgrounds), [borders](#block-borders), [outlines](#page-outlines) and [text decorations](#partially-transparent-lines). Galley accepts calculations in [RGB channels](#rgb-functions), [hue and opacity](#calculated-hue-and-opacity), [HSL](#hsl-functions), [HWB](#hwb-colors), [color coordinates](#calculated-color-coordinates) and [color mix percentages](#mixing-colors). It rejects color spaces outside the [supported set](#color). The same limits apply in `@page` and its margin boxes.
 
-Page selectors reject the names `initial`, `inherit`, `unset`, `revert`, `revert-layer` and `default` regardless of case. In a `page` declaration, `initial` and `unset` select `auto`. Galley rejects the other four keywords. Quoted names, names starting with a digit and lists such as `page: Report, Notes` are invalid. The `page` property is invalid inside an `@page` rule.
+Page selectors reject the names `initial`, `inherit`, `unset`, `revert`, `revert-layer` and `default` regardless of case. In a `page` declaration, `initial` and `unset` select `auto`. Use [`page: revert-layer`](#restoring-a-value-from-an-earlier-layer) to restore the earlier page selection. Galley rejects `inherit`, `revert` and `default` as values of `page`. Quoted names, names starting with a digit and lists such as `page: Report, Notes` are invalid. The `page` property is invalid inside an `@page` rule.
 
 Whitespace separates `@page` from a page name. The name and any pseudo-classes must stay together, as in `@page Report:first:right`. Galley rejects `@pageReport`, `@page Report :first`, `@page Report:right :first`, unsupported pseudo-classes such as `:empty` and empty entries in a selector list.
 

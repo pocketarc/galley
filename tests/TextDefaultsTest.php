@@ -158,7 +158,6 @@ final class TextDefaultsTest extends PaginationTestCase
     #[TestWith(['@page {line-break:unset}'])]
     #[TestWith(['@page {@top-left {text-align-last:inherit auto}}'])]
     #[TestWith(['@page {@top-left {white-space:initial}}'])]
-    #[TestWith(['@page {@top-left {text-transform:revert-layer}}'])]
     public function testKeywordsDoNotExpandTheSupportedContexts(string $css): void
     {
         $this->expectException(InvalidArgumentException::class);
