@@ -290,6 +290,34 @@ final class BookmarkLabelTest extends TestCase
         self::assertSame(["\xfe\xff".mb_convert_encoding($expected, 'UTF-16BE', 'UTF-8')], self::labels(Pdf::html($html)));
     }
 
+    #[TestWith([45, 0])]
+    #[TestWith([46, 0])]
+    #[TestWith([60, 0])]
+    #[TestWith([61, 0])]
+    #[TestWith([1, 59])]
+    #[TestWith([1, 60])]
+    public function testPageCounterSymbolsUseTheFullUnicodeLimit(int $emoji, int $letters): void
+    {
+        $symbol = str_repeat('🌱', $emoji).str_repeat('東', $letters);
+        $html = '<style>h2{bookmark-label:counter(page,symbols(cyclic "'.$symbol.'"))}</style><h2>Orders</h2>';
+        $expected = $emoji + $letters > 60 ? '1' : "\xfe\xff".mb_convert_encoding($symbol, 'UTF-16BE', 'UTF-8');
+        self::assertSame([$expected], self::labels(Pdf::html($html)));
+    }
+
+    #[TestWith(['🌱', 60, true])]
+    #[TestWith(['🌱', 61, false])]
+    #[TestWith(['🌱東', 30, true])]
+    #[TestWith(['🌱東', 31, false])]
+    #[TestWith(['🇯🇵', 30, true])]
+    #[TestWith(['🇯🇵', 31, false])]
+    public function testRepeatedSymbolsFallBackAfterSixtyCodePoints(string $symbol, int $count, bool $fits): void
+    {
+        $html = '<style>h2{counter-reset:n '.$count.';bookmark-label:counter(n,symbols("'.$symbol.'"))}</style>'
+            .'<h2>Orders</h2>';
+        $expected = $fits ? "\xfe\xff".mb_convert_encoding(str_repeat($symbol, $count), 'UTF-16BE', 'UTF-8') : strval($count);
+        self::assertSame([$expected], self::labels(Pdf::html($html)));
+    }
+
     public function testTheWholeLabelUsesOneEncoding(): void
     {
         $css = '<style>h1 {text-transform:uppercase; bookmark-label:content(first-letter) " / " content() " " attr(title) " €"}</style>';
