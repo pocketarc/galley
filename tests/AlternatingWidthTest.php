@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\TestWith;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Layout\LineBreaker;
@@ -1127,6 +1129,8 @@ final class AlternatingWidthTest extends PaginationTestCase
         ], $this->lines($pages));
     }
 
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
     #[TestWith(['', 'AB'])]
     #[TestWith(['body {page:Report;break-before:left}', 'ABCD'])]
     #[TestWith(['body {page:Report;break-before:right}', 'AB'])]
