@@ -16,6 +16,11 @@ final class AlternatingWidthTest extends PaginationTestCase
 {
     private const string PAGES = '@page {size:40px 20px;margin:0} @page:right {width:20px}';
 
+    private const string TWO_LINES = self::PAGES.'@page {height:40px}';
+    private const string NESTED = 'A<br>B<br>C<section><p>ABCDEFGHIJKLMN</p></section>';
+    private const string KEPT = 'section {margin-top:3px; margin-break:keep; background:red}'
+        .'p {margin-top:7px; margin-break:keep}';
+
     public function testGalleyRewrapsASingleParagraphAtEachWidthChange(): void
     {
         $this->assertPdfPages(self::PAGES.'@page:right {height:40px}', '<p>ABCDEFGHIJKLMNOPQRSTUVWXYZ</p>',
@@ -305,12 +310,176 @@ final class AlternatingWidthTest extends PaginationTestCase
         self::assertSame([[['AB', 0, 14]], [['CD', 0, 14]]], $this->lines(array_slice($pages, 2)));
     }
 
+    public function testTopBorderAndPaddingAppearOnlyOnTheBlocksFirstSheet(): void
+    {
+        $css = 'p {border-top:2px solid navy; padding-top:3px; background:red}';
+        $pages = $this->pages('<p>ABCDEFGHIJKLMN</p>', $css, self::TWO_LINES);
+        self::assertSame([
+            [['AB', 0, 19]], [['CDEF', 0, 14], ['GHIJ', 0, 34]], [['KL', 0, 14], ['MN', 0, 34]],
+        ], $this->lines($pages));
+        self::assertEquals(new Rectangle('000080', 0, 0, 20, 2), $pages[0][0]);
+        self::assertEquals(new Rectangle('ff0000', 0, 2, 20, 23), $pages[0][1]);
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 40, 40), $pages[1][0]);
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 20, 40), $pages[2][0]);
+    }
+
+    public function testFirstLineCanStartOnANarrowerSheetWithTopPadding(): void
+    {
+        $pages = $this->pages('A<br>B<br>C<p>ABCDEFGHIJKLMN</p>', 'p {padding-top:3px}', self::TWO_LINES);
+        self::assertSame([
+            [['A', 0, 14], ['B', 0, 34]], [['C', 0, 14]], [['AB', 0, 17]],
+            [['CDEF', 0, 14], ['GHIJ', 0, 34]], [['KL', 0, 14], ['MN', 0, 34]],
+        ], $this->lines($pages));
+    }
+
+    #[TestWith(['padding-top:50%'])]
+    #[TestWith(['padding-block-start:calc(25% + 25%)'])]
+    public function testPercentageTopPaddingUsesTheContainingBlocksWidthOnTheDestinationSheet(string $padding): void
+    {
+        $css = 'section {width:50%} p {'.$padding.'}';
+        $pages = $this->pages('A<br>B<br>C<section><p>G</p><p>H</p></section>', $css, self::TWO_LINES);
+        self::assertSame([[['G', 0, 19]], [['H', 0, 24]]], $this->lines(array_slice($pages, 2)));
+    }
+
+    public function testTopPaddingCanSeparateMarginsOnTheDestinationSheet(): void
+    {
+        $css = self::KEPT.'section {padding-top:calc(10px - 25%)}';
+        $pages = $this->pages(self::NESTED, $css, self::TWO_LINES);
+        self::assertEquals(new Rectangle('ff0000', 0, 3, 20, 32), $pages[2][0]);
+        self::assertSame([['AB', 0, 29]], $this->lines($pages)[2]);
+    }
+
+    public function testMarginsCollapseWhenTopPaddingResolvesToZero(): void
+    {
+        $css = self::KEPT.'section {padding-top:calc(25% - 5px)}';
+        $pages = $this->pages(self::NESTED, $css, self::TWO_LINES);
+        self::assertEquals(new Rectangle('ff0000', 0, 7, 20, 20), $pages[2][0]);
+        self::assertSame([['AB', 0, 21]], $this->lines($pages)[2]);
+    }
+
+    public function testTopBorderRemainsWhenTopPaddingResolvesToZero(): void
+    {
+        $css = self::KEPT.'section {padding-top:calc(25% - 5px); border-top:2px solid navy}';
+        $pages = $this->pages(self::NESTED, $css, self::TWO_LINES);
+        self::assertEquals(new Rectangle('000080', 0, 3, 20, 2), $pages[2][0]);
+        self::assertEquals(new Rectangle('ff0000', 0, 5, 20, 27), $pages[2][1]);
+        self::assertSame([['AB', 0, 26]], $this->lines($pages)[2]);
+    }
+
+    public function testChildMarginStaysInsideAFlowRootWithoutPadding(): void
+    {
+        $css = self::KEPT.'section {padding-top:calc(25% - 5px); display:flow-root}';
+        $pages = $this->pages(self::NESTED, $css, self::TWO_LINES);
+        self::assertEquals(new Rectangle('ff0000', 0, 3, 20, 27), $pages[2][0]);
+        self::assertSame([['AB', 0, 24]], $this->lines($pages)[2]);
+    }
+
+    public function testFractionalTopPaddingOnThePreviousSheetDoesNotInvalidateTheFirstLine(): void
+    {
+        $css = '@page {height:30px} @page :left {width:42px} p {padding-top:25%}';
+        $pages = $this->pages('ABCDEF<p>G</p>', $css, self::PAGES);
+        self::assertSame([[['AB', 0, 14]], [['CDEF', 0, 14]], [['G', 0, 19]]], $this->lines($pages));
+    }
+
+    public function testGalleyRejectsFractionalTopPaddingOnTheDestinationSheet(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('whole number of pixels');
+        $css = '@page {height:30px} @page :right {width:22px} p {padding-top:25%}';
+        $this->pages('ABCDEF<p>G</p>', $css, self::PAGES);
+    }
+
+    public function testTopBorderAndPaddingMustFitWithTheFirstLine(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('does not fit in the printable area');
+        $this->pages('A<br>B<br>C<p>D</p>', 'p {padding-top:19px; border-top:2px solid}', self::TWO_LINES);
+    }
+
+    #[TestWith(['padding-top:3px'])]
+    #[TestWith(['border-top:1px solid'])]
+    #[TestWith(['padding-top:25%'])]
+    public function testAnEmptyBlockCannotOccupyARowForItsTopEdgeAlone(string $rule): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('automatic page break');
+        $this->pages('ABCDEFGHIJKL<p></p>', 'p {'.$rule.'}', self::TWO_LINES);
+    }
+
+    public function testSpaceForTheFirstLineIncludesTheKeptMarginAndBothTopEdges(): void
+    {
+        $css = 'section {padding-top:10%; margin-top:4px; margin-break:keep}'
+            .'p {padding-top:20%; border-top:1px solid; margin-top:3px}';
+        $pages = $this->pages(self::NESTED, $css, self::TWO_LINES);
+        self::assertEquals(new Rectangle('000000', 0, 9, 20, 1), $pages[2][0]);
+        self::assertSame([['AB', 0, 28]], $this->lines($pages)[2]);
+    }
+
+    #[TestWith(['display:flow-root; margin:5px 0 6px', 40])]
+    #[TestWith(['margin:8px 0 7px; padding-top:calc(10% - 4px)', 42])]
+    public function testCollapsedGapIncludesBothMarginsOfAnEmptyChildWithZeroPadding(string $rule, int $baseline): void
+    {
+        $css = '@page {height:50px} div {'.$rule.'} p {margin-top:4px}';
+        $pages = $this->pages('A<br>B<br>C<br>D<br>E<div></div><p>F</p>', $css, self::PAGES);
+        self::assertSame([['E', 0, 14], ['F', 0, $baseline]], $this->lines($pages)[2]);
+    }
+
+    public function testNestedPercentagePaddingMatchesFixedPaddingAtTheSameWidths(): void
+    {
+        $body = 'A<br>B<br>C<section><p>G</p><p>H</p></section>';
+        $css = 'section {padding-top:10%; width:50%} p {padding-top:20%}';
+        $fixed = 'section {padding-top:2px; width:50%} p {padding-top:2px} p+p {padding-top:4px}';
+        self::assertSame($this->lines($this->pages($body, $fixed, self::TWO_LINES)),
+            $this->lines($this->pages($body, $css, self::TWO_LINES)));
+    }
+
+    public function testFirstChildsMarginStaysInsideABlockWithATopBorder(): void
+    {
+        $css = 'section {border-top:2px solid navy; background:red} p {margin-top:5px}';
+        $pages = $this->pages(self::NESTED, $css, self::TWO_LINES);
+        self::assertEquals(new Rectangle('ff0000', 0, 2, 20, 25), $pages[2][1]);
+        self::assertSame([['AB', 0, 21]], $this->lines($pages)[2]);
+    }
+
+    public function testTopPaddingAndTheMarkerMustFitTogether(): void
+    {
+        $css = '@page {size:120px 58px} @page :right {width:80px}'
+            .'ol {padding-left:36px; padding-top:5px} li::marker {line-height:36px}';
+        $pages = $this->pages('A<br>B<br>C<ol><li>D</li></ol>', $css, self::PAGES);
+        self::assertSame([[['A', 0, 14], ['B', 0, 34]], [['C', 0, 14]], [['D', 36, 27]]], $this->lines($pages));
+        self::assertSame('1.', $pages[2][0]->markers[0]->text);
+    }
+
+    public function testGalleyIncludesTheTopEdgeWhenTwoBlocksShareASheet(): void
+    {
+        $css = '@page {height:50px} p {padding-top:10%; border-top:2px solid}';
+        $pages = $this->pages('<p>A</p><p>B</p><p>C</p><p>D</p><p>E</p><p>F</p>', $css, self::PAGES);
+        self::assertSame([
+            [['A', 0, 18], ['B', 0, 42]], [['C', 0, 20]], [['D', 0, 18], ['E', 0, 42]], [['F', 0, 20]],
+        ], $this->lines($pages));
+    }
+
+    public function testContentBackgroundStartsBelowTheTopPadding(): void
+    {
+        $pages = $this->pages(self::NESTED, 'p {padding-top:5px; background:red content-box}', self::TWO_LINES);
+        self::assertEquals(new Rectangle('ff0000', 0, 5, 20, 20), $pages[2][0]);
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 40, 40), $pages[3][0]);
+    }
+
+    public function testAnEmptyBlockWithZeroPaddingLosesItsMarginAtAPageBreak(): void
+    {
+        $css = '@page {height:50px} div {padding-top:calc(25% - 10px); margin-top:75%; margin-break:keep}'
+            .'section {margin-top:5%}';
+        $pages = $this->pages('A<br>B<br>C<br>D<br>E<div><section></section></div>F', $css, self::PAGES);
+        self::assertSame([[['E', 0, 14]], [['F', 0, 14]]], $this->lines(array_slice($pages, 2)));
+    }
+
     #[TestWith(['widows:2'])]
     #[TestWith(['orphans:2'])]
     #[TestWith(['break-inside:avoid'])]
     #[TestWith(['break-after:avoid'])]
     #[TestWith(['min-height:10px'])]
-    #[TestWith(['border-top:1px solid'])]
+    #[TestWith(['border-bottom:1px solid'])]
     #[TestWith(['padding-bottom:1px'])]
     public function testGalleyRejectsLaterWidthChangesForRowsThatRequireBreakPlanning(string $rule): void
     {

@@ -38,6 +38,7 @@ final class TextLayout
     private bool $forcedBreak = false;
     private array $percentageMargins = [];
     private array $openingMargins = [];
+    private array $pendingOpenings = [];
     private ?string $marginError = null;
     private int $paragraph = 0;
     private int $paragraphLines = 0;
@@ -991,7 +992,7 @@ final class TextLayout
             $this->leadingMargin = $this->pendingTop;
             $this->keptMargin = $this->pendingKeptTop;
         }
-        if ($opening !== null && ($this->wrapPerSheet || $opening->variablePadding
+        if ($opening !== null && ($opening->variablePadding
             || $this->percentageMargins !== [] || $this->openingMargins !== [])) {
             $this->openingMargins[] = [$opening, $this->pendingMargin, $this->percentageMargins, $first];
         } elseif ($this->percentageMargins !== []) {
@@ -1007,7 +1008,7 @@ final class TextLayout
     private function block(Block $block, ?BlockBox $parent): Generator
     {
         if ($this->wrapPerSheet && ($block->height !== null || $block->minimumHeight > 0 || $block->intrinsicHeight > 0
-            || $block->paddingTop !== 0 || $block->paddingBottom !== 0 || $block->borderTop > 0 || $block->borderBottom > 0
+            || $block->paddingBottom !== 0 || $block->borderBottom > 0
             || $block->breakBefore === PageBreak::Avoid || $block->breakAfter === PageBreak::Avoid
             || $block->breakInside === PageBreak::Avoid)) {
             throw new InvalidArgumentException(Paginator::WIDTH_CHANGE);
@@ -1155,10 +1156,16 @@ final class TextLayout
     {
         $first = $this->measuringCover ? max(0, $this->rowCount - $this->resumeAfter) : null;
         // A first child's margin can move the parent's top edge until a border, padding, or new formatting context separates them.
-        if ($box->topInset > 0 || $block->flowRoot) {
+        $deferred = $this->wrapPerSheet && $this->rowCount >= $this->resumeAfter
+            && ($box->variablePadding || $box->topInset > 0 || $block->flowRoot);
+        if ($deferred) {
+            // If percentage top padding resolves to zero on the next sheet, the parent's and first child's top margins
+            // can collapse unless a top border or another barrier separates them.
+            $this->pendingOpenings[] = [$box, $block->flowRoot, $this->takeMargins()];
+        } elseif ($box->topInset > 0 || $block->flowRoot) {
             $box->top = $this->applyMargins(opening: $box);
+            $this->cursor += $box->topInset;
         }
-        $this->cursor += $box->topInset;
         $minimumBottom = $this->cursor + $box->minimumHeight;
         $maximum = null;
         if ($block->paints) {
@@ -1241,6 +1248,12 @@ final class TextLayout
                 $box->top ??= $this->applyMargins();
             } elseif ($block->flowRoot) {
                 $this->percentageMargins = [];
+            }
+            if ($deferred) {
+                [, , $margins] = array_pop($this->pendingOpenings);
+                if (!$block->flowRoot) {
+                    $this->collapseMargins($margins);
+                }
             }
             $maximum = $block->height === null ? $box->maximumHeight : null;
             $box->top ??= $this->cursor;
@@ -1364,21 +1377,62 @@ final class TextLayout
         return $metrics;
     }
 
+    private function takeMargins(): array
+    {
+        $margins = [$this->pendingMargin, $this->pendingTop, $this->pendingKeptTop, $this->percentageMargins];
+        $this->pendingMargin = $this->pendingTop = $this->pendingKeptTop = 0;
+        $this->percentageMargins = [];
+
+        return $margins;
+    }
+
+    private function collapseMargins(array $margins): void
+    {
+        [$fixed, $top, $kept, $percentages] = $margins;
+        $this->pendingMargin = max($this->pendingMargin, $fixed);
+        $this->pendingTop = max($this->pendingTop, $top);
+        $this->pendingKeptTop = max($this->pendingKeptTop, $kept);
+        $this->percentageMargins = [...$percentages, ...$this->percentageMargins];
+    }
+
+    private function openBlocks(bool $trial = false): ?int
+    {
+        $outer = null;
+        $inner = $this->takeMargins();
+        foreach ($this->pendingOpenings as [$box, $flowRoot, $margins]) {
+            $this->collapseMargins($margins);
+            if (!$trial && $box->variablePadding) {
+                $box->measurePadding($this->paper);
+            }
+            if ($box->topInset > 0 || $flowRoot) {
+                $top = $this->applyMargins();
+                if (!$trial) {
+                    $box->top = $top;
+                }
+                $outer ??= $top;
+                $this->cursor += $box->topInset;
+            }
+        }
+        $this->collapseMargins($inner);
+        $this->pendingOpenings = [];
+
+        return $outer;
+    }
+
     private function gapBeforeLine(): int
     {
-        if ($this->percentageMargins === [] && $this->openingMargins === []) {
+        if ($this->percentageMargins === [] && $this->pendingOpenings === []) {
             return $this->pendingMargin;
         }
 
         // The same percentage margin can resolve to a fractional pixel on this sheet and a whole number of pixels on
         // the next.
         $probe = clone $this;
-        $gap = max($this->pendingMargin, $probe->resolveMargins($this->percentageMargins, false));
-        foreach ($this->openingMargins as [, $fixed, $margins]) {
-            $gap += max(0, $probe->resolveMargins($margins, false) - $fixed);
+        if ($probe->pendingOpenings !== []) {
+            $probe->openBlocks(trial: true);
         }
 
-        return $gap;
+        return $probe->applyMargins() - $this->cursor;
     }
 
     private function nextTextSheet(): Generator
@@ -1642,13 +1696,13 @@ final class TextLayout
         array $gaps = [],
         ?Ellipsis $ellipsis = null,
     ): Row {
-        $opening = $this->openingMargins[0][0] ?? null;
         $this->resolveOpeningMargins();
+        $outer = $this->pendingOpenings === [] ? null : $this->openBlocks();
         $top = $this->applyMargins();
         if ($this->wrapPerSheet && $this->sheetBottom === null && $this->rowCount >= $this->resumeAfter) {
             // The first child's top margin can fall inside the new formatting context. Measure from the block's
             // outer edge and include any top margin kept at the break.
-            $this->sheetBottom = ($opening->top ?? $top) - $this->keptMargin + $this->paper->printableHeightPx;
+            $this->sheetBottom = ($outer ?? $top) - $this->keptMargin + $this->paper->printableHeightPx;
         }
         $breaker = $parent->breaker ?? $this->breaker;
         $base = $breaker->base;
