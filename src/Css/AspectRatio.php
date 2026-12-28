@@ -4,17 +4,14 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
-use PocketArc\Galley\Font;
-use PocketArc\Galley\Paper;
-
 final class AspectRatio
 {
-    public static function compare(Paper $paper, string $value, Font $font): ?int
+    public static function compare(MediaValues $media, string $value): ?int
     {
         // A slash separates ratio components only when it is outside a function.
         $parts = [];
         foreach (Tokenizer::splitList($value, '/') as $part) {
-            if (count($parts) === 2 || ($component = self::component($part, $font)) === null) {
+            if (count($parts) === 2 || ($component = self::component($part, $media)) === null) {
                 return null;
             }
             $parts[] = $component;
@@ -30,8 +27,8 @@ final class AspectRatio
         }
 
         // The paper's aspect ratio and a nearby decimal limit can round to the same float.
-        $width = $paper->exactWidthPx;
-        $height = $paper->exactHeightPx;
+        $width = $media->paper->exactWidthPx;
+        $height = $media->paper->exactHeightPx;
         $left = self::product(self::product($bottom, $width->numerator), $height->denominator);
         $right = self::product(self::product($top, $height->numerator), $width->denominator);
         $left = self::product($left, $topDivisor);
@@ -42,10 +39,10 @@ final class AspectRatio
             ?: strcmp(rtrim($left, '0'), rtrim($right, '0'));
     }
 
-    private static function component(string $number, Font $font): ?array
+    private static function component(string $number, MediaValues $media): ?array
     {
         if (str_contains($number, '(')) {
-            $value = CalculationParser::media($number, $font);
+            $value = CalculationParser::media($number, $media);
             if (!$value instanceof LengthScale) {
                 return null;
             }

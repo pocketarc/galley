@@ -22,7 +22,7 @@ final class CalculationParser
     private function __construct(
         private readonly string $value,
         private readonly bool $viewport,
-        private readonly ?Font $mediaFont = null,
+        private readonly ?MediaValues $media = null,
         private readonly bool $independentPercentages = false,
     ) {}
 
@@ -110,9 +110,9 @@ final class CalculationParser
             && in_array($result->unit, ['deg', 'rad'], true) ? $result->value : null;
     }
 
-    public static function integer(string $value, ?Font $mediaFont = null): ?int
+    public static function integer(string $value, ?MediaValues $media = null): ?int
     {
-        $result = $mediaFont === null ? self::parse($value, false) : self::media($value, $mediaFont);
+        $result = $media === null ? self::parse($value, false) : self::media($value, $media);
         if (!$result instanceof LengthScale) {
             return null;
         }
@@ -123,12 +123,12 @@ final class CalculationParser
         return $rounded === null ? null : $rounded->sign * $rounded->numerator;
     }
 
-    public static function media(string $value, Font $font): LengthCalculation|LengthScale|CalculatedDimension|null
+    public static function media(string $value, MediaValues $media): LengthCalculation|LengthScale|CalculatedDimension|null
     {
         if (str_contains($value, '%')) {
             return null;
         }
-        $parser = new self($value, false, $font);
+        $parser = new self($value, true, $media);
         $result = $parser->group(1);
 
         if ($parser->offset !== strlen($value) || ($result instanceof CalculatedDimension && $result->unit !== 'dpi')) {
@@ -138,17 +138,17 @@ final class CalculationParser
         return $result;
     }
 
-    public static function mediaLength(string $value, Font $font): ?LengthScale
+    public static function mediaLength(string $value, MediaValues $media): ?LengthScale
     {
-        $length = self::physicalLength($value, $font);
+        $length = self::physicalLength($value, $media);
 
-        return $length === null ? null : self::pixels($length, $font);
+        return $length === null ? null : self::pixels($length, $media->font);
     }
 
-    public static function physicalLength(string $value, ?Font $font = null, bool $viewport = false): ?LengthCalculation
+    public static function physicalLength(string $value, ?MediaValues $media = null, bool $viewport = false): ?LengthCalculation
     {
         if (strpbrk($value, '*/(%') === false) {
-            $parser = new self($value, $viewport, $font);
+            $parser = new self($value, $viewport || $media !== null, $media);
             $length = $parser->product(1);
             if ($parser->offset !== strlen($value)) {
                 return null;
@@ -159,7 +159,7 @@ final class CalculationParser
         } elseif (str_contains($value, '%')) {
             return null;
         } else {
-            $length = $font === null ? self::parse($value, $viewport, fractional: true) : self::media($value, $font);
+            $length = $media === null ? self::parse($value, $viewport, fractional: true) : self::media($value, $media);
         }
 
         return $length instanceof LengthCalculation ? $length : null;
@@ -178,8 +178,8 @@ final class CalculationParser
             return $argument;
         }
         // Resolve media-query lengths against the initial font before comparing their pixel values.
-        if ($this->mediaFont !== null) {
-            return new CalculatedDimension(self::pixels($argument, $this->mediaFont), 'px');
+        if ($this->media !== null) {
+            return new CalculatedDimension(self::pixels($argument, $this->media->font), 'px');
         }
         $unit = $argument->calculationUnit();
         if ($unit === null || $unit === '%') {
@@ -444,6 +444,11 @@ final class CalculationParser
             return new CalculatedDimension($scale, '%');
         }
         $length = Length::product($scale, $unit, $this->viewport);
+        if ($this->media !== null && $length?->usesViewport()) {
+            $length = $this->media->viewportLength($scale, $length->calculationUnit());
+
+            return $length === null ? null : LengthSum::single($length);
+        }
 
         return $length === null ? CalculatedDimension::from($scale, $unit) : LengthSum::single($length);
     }

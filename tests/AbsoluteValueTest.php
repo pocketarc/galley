@@ -13,6 +13,7 @@ use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Css\LengthCalculation;
 use PocketArc\Galley\Css\LengthComparison;
 use PocketArc\Galley\Css\LengthScale;
+use PocketArc\Galley\Css\MediaValues;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\TextLayout;
@@ -137,7 +138,7 @@ final class AbsoluteValueTest extends TestCase
         $value = 'sign('.$argument.')';
         $sign = new LengthScale(abs($expected), 1, $expected < 0 ? -1 : 1);
         self::assertEquals($sign, CalculationParser::parse($value, false));
-        self::assertEquals($sign, CalculationParser::media($value, Font::Courier));
+        self::assertEquals($sign, CalculationParser::media($value, new MediaValues(new Paper(), Font::Courier)));
     }
 
     public function testUpstreamZeroSignsEvaluateToZero(): void

@@ -278,7 +278,7 @@ final class MediaFeatureTest extends TestCase
     #[TestWith(['grid: calc(1px)'])]
     #[TestWith(['color: calc(8%)'])]
     #[TestWith(['color-index: sign(0%)'])]
-    #[TestWith(['monochrome: sign(1vw)'])]
+    #[TestWith(['monochrome: sign(1vvw)'])]
     #[TestWith(['aspect-ratio: calc(1x)'])]
     #[TestWith(['height: calc(1dpcm)'])]
     #[TestWith(['resolution: sign(1x)'])]

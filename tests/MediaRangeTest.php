@@ -300,6 +300,114 @@ final class MediaRangeTest extends TestCase
         $this->assertMatchesPaper($query, new Paper(480, 288, 48), $matches);
     }
 
+    #[TestWith(['(width:100vw)', true])]
+    #[TestWith(['(width:100vi)', true])]
+    #[TestWith(['(width:100vmax)', true])]
+    #[TestWith(['(width:100svw)', true])]
+    #[TestWith(['(width:100svi)', true])]
+    #[TestWith(['(width:100svmax)', true])]
+    #[TestWith(['(width:100lvw)', true])]
+    #[TestWith(['(width:100lvi)', true])]
+    #[TestWith(['(width:100lvmax)', true])]
+    #[TestWith(['(width:100dvw)', true])]
+    #[TestWith(['(width:100dvi)', true])]
+    #[TestWith(['(width:100dvmax)', true])]
+    #[TestWith(['(height:100vh)', true])]
+    #[TestWith(['(height:100vb)', true])]
+    #[TestWith(['(height:100vmin)', true])]
+    #[TestWith(['(height:100svh)', true])]
+    #[TestWith(['(height:100svb)', true])]
+    #[TestWith(['(height:100svmin)', true])]
+    #[TestWith(['(height:100lvh)', true])]
+    #[TestWith(['(height:100lvb)', true])]
+    #[TestWith(['(height:100lvmin)', true])]
+    #[TestWith(['(height:100dvh)', true])]
+    #[TestWith(['(height:100dvb)', true])]
+    #[TestWith(['(height:100dvmin)', true])]
+    #[TestWith(['(width:90vw)', false])]
+    #[TestWith(['(height:90vh)', false])]
+    #[TestWith(['(width:100cqw)', true])]
+    #[TestWith(['(width:100cqi)', true])]
+    #[TestWith(['(width:100cqmax)', true])]
+    #[TestWith(['(height:100cqh)', true])]
+    #[TestWith(['(height:100cqb)', true])]
+    #[TestWith(['(height:100cqmin)', true])]
+    #[TestWith(['(width:90cqw)', false])]
+    #[TestWith(['(height:90cqh)', false])]
+    public function testViewportAndContainerUnitQueriesMatchWptResults(string $query, bool $matches): void
+    {
+        $this->assertMatchesPaper($query, new Paper(200, 100, 0), $matches);
+    }
+
+    #[TestWith(['(width:100vw)', false])]
+    #[TestWith(['(height:100cqb)', false])]
+    #[TestWith(['(width:calc(100vw + 96px))', true])]
+    #[TestWith(['(125cqi = device-width)', true])]
+    #[TestWith(['(device-width > 50vw)', true])]
+    #[TestWith(['(height > 1vw)', true])]
+    #[TestWith(['(min-height:150dvb) and (width <= 250svmin)', true])]
+    #[TestWith(['(height:min(1em, 1vw))', false])]
+    #[TestWith(['(calc(99.9999vi + 96px) < width < calc(100.0001vi + 96px))', true])]
+    #[TestWith(['(height:clamp(100vh, 75vmax, 100vw))', true])]
+    #[TestWith(['(width:calc(100cqw + 50cqh))', true])]
+    #[TestWith(['(height:calc(1e2V\42  + 6em))', true])]
+    #[TestWith(['(aspect-ratio:calc(1vw / 1vh))', false])]
+    #[TestWith(['(aspect-ratio:calc((100vw + 96px) / (100vh + 96px)))', true])]
+    public function testViewportUnitsUseThePrintableAreaOfTheInputPaper(string $query, bool $matches): void
+    {
+        $this->assertMatchesPaper($query, new Paper(480, 288, 48), $matches);
+    }
+
+    public function testMediaQueriesPreserveFractionalViewportDimensions(): void
+    {
+        $paper = new Paper(100, 100, 5, paddingLeftPx: 2, borderTopPx: 2,
+            exactWidthPx: new LengthScale(401, 4), exactHeightPx: new LengthScale(399, 4));
+        $this->assertMatchesPaper('(width:calc(100vmax + 12px)) and (height:calc(100vmin + 12px))', $paper, true);
+        $this->assertMatchesPaper('(width:calc(100cqmin + 12px)) or (height:calc(100cqmax + 12px))', $paper, false);
+        $this->assertMatchesPaper('(100vh < width < 114vw) and (height < calc(100vw + 12px))', $paper, true);
+        $a4 = Pdf::html('<style>@page {size:A4;margin:0}</style>X')->paper;
+        $this->assertMatchesPaper('(width:100vw) and (height:100vh) and (aspect-ratio:calc(1vi / 1vb))', $a4, true);
+        $precise = new Paper(50, 50, 0, exactWidthPx: new LengthScale(5_000_000_000_000_000_001, 100_000_000_000_000_000));
+        $this->assertMatchesPaper('(50px < width <= 100vw) and (height < 100vw)', $precise, true);
+        $this->assertMatchesPaper('(width > 1e-18vw) and (height > 1e-17vh)', new Paper(200, 100, 0), true);
+    }
+
+    #[TestWith(['(color:calc(4 * 1vw / 1vh))'])]
+    #[TestWith(['(monochrome:sign(100cqi - 384px))'])]
+    #[TestWith(['(grid:sign(50vw - 100vh))'])]
+    #[TestWith(['(resolution > calc(1dpi * (1vi / 1vb)))'])]
+    #[TestWith(['(color-index:sign(min(10rem, 25vmax) - 1in))'])]
+    #[TestWith(['not (monochrome:sign(1vw))'])]
+    public function testQueriesWithViewportUnitsInCalculationsDependOnPaperSize(string $query): void
+    {
+        $paper = new Paper(480, 288, 48);
+        self::assertSame(MediaMatch::BySize, MediaMatch::evaluate($query, $paper));
+        $html = '<style media="'.$query.'">@page {size:4in !important;margin:12px}</style>X';
+        self::assertEquals(new Paper(480, 288, 12), Pdf::html($html, $paper)->paper);
+    }
+
+    public function testViewportCalculationsUseTheInitialFontAndPaperDimensions(): void
+    {
+        $input = '<style>html {font:40px/50px Helvetica} @page {size:240px 120px;margin:0}'
+            .'@media (width:calc(100vw + 6em)) and (height:calc(100vh + 4lh + 1rem)) {'
+            .'@page {margin:12px} p {color:navy} }</style><p>A</p>';
+        $fixed = '<style>html {font:40px/50px Helvetica} @page {size:240px 120px;margin:12px}'
+            .'p {color:navy}</style><p>A</p>';
+        $paper = new Paper(480, 288, 48);
+        self::assertSame(Pdf::html($fixed, $paper)->output(), Pdf::html($input, $paper)->output());
+    }
+
+    public function testGalleyIgnoresPageSizeInGroupedQueriesWithViewportUnits(): void
+    {
+        $paper = new Paper(480, 288, 48);
+        $query = '(color) or (grid:sign(1vw))';
+        $rule = '@page {size:4in;margin:12px}';
+        $group = '<style>@media '.$query.' {@media print {'.$rule.'}}</style>X';
+        self::assertEquals(new Paper(480, 288, 12), Pdf::html($group, $paper)->paper);
+        $list = '<style>@media '.$query.', print {'.$rule.'}</style>X';
+        self::assertEquals(new Paper(384, 384, 12), Pdf::html($list, $paper)->paper);
+    }
+
     public function testCalculatedMediaLengthsUseTheOriginalSheet(): void
     {
         $html = file_get_contents(__DIR__.'/../proof/fixtures/media-calculations-print.html');
@@ -360,7 +468,10 @@ final class MediaRangeTest extends TestCase
     #[TestWith(['1e+px'])]
     #[TestWith(['1e2'])]
     #[TestWith(['calc(1px + 0%)'])]
-    #[TestWith(['min(1em, 1vw)'])]
+    #[TestWith(['min(1em, 1vvw)'])]
+    #[TestWith(['calc(100vh + 1%)'])]
+    #[TestWith(['calc(1vw / (1vh - 1vh) * 1px)'])]
+    #[TestWith(['calc(99999cqmax)'])]
     #[TestWith(['calc(1px + 1)'])]
     #[TestWith(['calc(0)'])]
     #[TestWith(['(480px)'])]
@@ -616,7 +727,7 @@ final class MediaRangeTest extends TestCase
     #[TestWith(['device-orientation: landscape'])]
     #[TestWith(['device-color: 8'])]
     #[TestWith(['device-height: 20%'])]
-    #[TestWith(['device-width > 50vw'])]
+    #[TestWith(['device-width > 50sv'])]
     #[TestWith(['device-aspect-ratio: 5px/3px'])]
     #[TestWith(['device-min-width: 5in'])]
     #[TestWith(['min-device-height > 0'])]
@@ -644,7 +755,7 @@ final class MediaRangeTest extends TestCase
     #[TestWith(['1000px < width < 5%'])]
     #[TestWith(['3 < aspect-ratio <= x'])]
     #[TestWith(['height: + 0'])]
-    #[TestWith(['height > 1vw'])]
+    #[TestWith(['height > 1vwpx'])]
     #[TestWith(['height > .01 in'])]
     public function testBadComparisonsFailEvenInAnInactiveQuery(string $expression): void
     {

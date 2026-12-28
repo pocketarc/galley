@@ -121,7 +121,7 @@ final class ViewportUnitTest extends TestCase
     #[TestWith(['<p style="font-size:10cqi">X</p>'])]
     #[TestWith(['<p style="line-height:calc(1cqb + 20px)">X</p>'])]
     #[TestWith(['<p style="container-type:inline-size">X</p>'])]
-    #[TestWith(['<style>@media (width:100cqw) {p {color:navy}}</style>'])]
+    #[TestWith(['<style>@media (width:100scqw) {p {color:navy}}</style>'])]
     public function testContainerUnitsFollowViewportRestrictions(string $html): void
     {
         $this->expectException(InvalidArgumentException::class);
@@ -238,7 +238,7 @@ final class ViewportUnitTest extends TestCase
     #[TestWith(['<p style="width:10v">X</p>'])]
     #[TestWith(['<p style="width:10sv">X</p>'])]
     #[TestWith(['<style>html {font-size:10vi}</style>'])]
-    #[TestWith(['<style>@media (width:100lvw) {p {color:navy}}</style>'])]
+    #[TestWith(['<style>@media (width:100llvw) {p {color:navy}}</style>'])]
     public function testInvalidUnitsContextsAndNonIntegralLengthsFail(string $html): void
     {
         $this->expectException(InvalidArgumentException::class);
