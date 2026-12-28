@@ -116,7 +116,7 @@ final class PdfLinks
             $dest = $source->key === null ? $this->start : ($this->destinations[$source->key] ?? null);
             $alt = '';
             if ($dest !== null && $source->label !== '') {
-                $key = spl_object_id($source);
+                $key = $source->label;
                 if (!isset($labels[$key])) {
                     $objects[] = '<'.PdfWriter::encodeTextString('Alt', $source->label).'>';
                     $labels[$key] = count($objects).' 0 R';

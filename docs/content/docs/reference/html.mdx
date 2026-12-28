@@ -76,6 +76,7 @@ sources:
   - src/Html/Language.php
   - src/Html/ListHints.php
   - src/Html/ListMarker.php
+  - src/Html/LinkNames.php
   - src/Html/InternalLink.php
   - src/Html/Markup.php
   - src/Html/Flow.php
@@ -124,6 +125,7 @@ sources:
   - tests/NamedAnchorTest.php
   - tests/AbsoluteLengthTest.php
   - tests/AnPlusBTest.php
+  - tests/ReferencedLinkNameTest.php
   - tests/AccessibleLinkTest.php
   - tests/AttributeSelectorTest.php
   - tests/BlockBackgroundClipTest.php
@@ -925,6 +927,21 @@ Both links print as `Details`. With `internalLinks: true`, the first link has th
 Galley trims leading and trailing HTML whitespace and replaces each run of spaces, tabs and line breaks with one space. An empty or whitespace-only label leaves the link text as the name. The label can contain characters outside the page font. It has the same [encoding and byte limit](#document-metadata) as a document property.
 
 Inactive links have no PDF link tag. You can still match `[aria-label]` or print `attr(aria-label)` in [generated text](#generated-text).
+
+To reuse words from the document, set [`aria-labelledby`](https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA7) on the link. List the link’s own ID first to include its printed text.
+
+```html
+<a id="more" href="#fees" aria-labelledby="more fees">Read more</a>
+<h2 id="fees">About fees</h2>
+```
+
+The link prints as `Read more`. Its accessible name is `Read more About fees`. Editing the heading also updates the link name.
+
+Galley reads the space-separated IDs in order. Each ID matches the first element with that exact `id`, including case. A [named anchor](#named-anchors) without an ID does not match. Galley skips missing IDs, repeated elements and document metadata. It joins the results with a single space. A nonempty result takes precedence over the link’s `aria-label`. If both are empty, the printed text supplies the name.
+
+A referenced element contributes its own `aria-label` if present and nonempty. Otherwise Galley reads its text, including generated prefixes, suffixes and text markers. A line break or block boundary separates words. An empty element can supply its `title`. Galley does not follow another `aria-labelledby` on a referenced element.
+
+**Hidden text can appear in the PDF.** A [direct reference to a hidden element](https://www.w3.org/TR/accname-1.2/#computation-steps) includes text from its hidden descendants. A reference to a visible element skips hidden descendants. The combined name has the same encoding and byte limit as `aria-label`.
 
 #### Named anchors
 
