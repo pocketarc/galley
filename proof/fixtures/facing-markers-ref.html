@@ -1,0 +1,16 @@
+<!doctype html>
+<style>
+  html { font: 20px/24px Courier }
+  @page { size: 180px 96px; margin: 0 }
+  p { padding: 24px 0 0 24px }
+  p + p { break-before: page }
+  .left { padding-left: 36px }
+  .numbered { padding-top: 30px }
+  .continued { padding-left: 72px }
+  span { color: navy }
+</style>
+<p>A<br>B</p>
+<p class="left">C</p>
+<p class="numbered"><span>1. </span>ABC</p>
+<p class="continued">DEFGHIJ<br>KL</p>
+<p class="numbered"><span>2. </span>End</p>
