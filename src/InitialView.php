@@ -14,6 +14,7 @@ final readonly class InitialView
         public ?PageLayout $layout = null,
         public ?string $target = null,
         public ?int $zoomPercent = null,
+        public ?PageFit $fit = null,
     ) {
         if ($page !== null && $target !== null) {
             throw new InvalidArgumentException('Choose either an opening page or an opening target.');
@@ -25,6 +26,12 @@ final readonly class InitialView
         // PDF readers may support a narrower range.
         if ($zoomPercent !== null && ($zoomPercent < 8 || $zoomPercent > 3200)) {
             throw new InvalidArgumentException('The opening zoom must be between 8% and 3200%.');
+        }
+        if ($fit !== null && $zoomPercent !== null) {
+            throw new InvalidArgumentException('Set either an opening fit or a zoom percentage.');
+        }
+        if ($fit !== null && $target !== null) {
+            throw new InvalidArgumentException('Fit cannot be combined with target.');
         }
         if ($page !== null && $page < 1) {
             throw new InvalidArgumentException('The opening page must be at least 1.');

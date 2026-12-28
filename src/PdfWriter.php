@@ -331,19 +331,19 @@ final class PdfWriter
         InitialView $view, array $pages, array $papers, bool $hasBookmarks, ?string $position,
     ): string {
         $entries = '';
-        if ($view->page !== null || ($view->zoomPercent !== null && $view->target === null)) {
+        if ($view->target !== null) {
+            if ($position === null) {
+                throw new OutOfBoundsException('The opening target must match an HTML ID or anchor name that has a position in the PDF.');
+            }
+            $entries .= ' /OpenAction '.$position;
+        } elseif ($view->page !== null || $view->zoomPercent !== null || $view->fit !== null) {
             // Page labels can repeat, and blank sheets count toward physical page references.
             $index = ($view->page ?? 1) - 1;
             $page = $pages[$index]
                 ?? throw new OutOfBoundsException('The opening page must not exceed the number of sheets in the PDF.');
             $entries .= ' /OpenAction '.($view->zoomPercent === null
-                ? "[{$page} /Fit]"
+                ? self::fittedPage($page, $papers[$index], $view->fit ?? PageFit::Sheet)
                 : (new PdfDestination($page, $papers[$index]))->output($view->zoomPercent));
-        } elseif ($view->target !== null) {
-            if ($position === null) {
-                throw new OutOfBoundsException('The opening target must match an HTML ID or anchor name that has a position in the PDF.');
-            }
-            $entries .= ' /OpenAction '.$position;
         }
         if ($view->panel !== null && ($view->panel !== NavigationPanel::Bookmarks || $hasBookmarks)) {
             $entries .= ' /PageMode /'.$view->panel->value;
@@ -353,6 +353,26 @@ final class PdfWriter
         }
 
         return $entries;
+    }
+
+    private static function fittedPage(string $page, Paper $paper, PageFit $fit): string
+    {
+        // The PDF viewer interprets the destination in the sheet's original coordinates before applying rotation.
+        // The sheet includes bleed and printer's marks. The trim box starts at the origin.
+        $extension = $paper->mediaExtensionPt;
+        $view = match ($fit) {
+            PageFit::Sheet => '/Fit',
+            PageFit::Width => sprintf('/FitH %.6F', $paper->heightPt + $extension),
+            PageFit::Height => sprintf('/FitV %.6F', -$extension),
+            PageFit::Trim => sprintf('/FitR 0 0 %.6F %.6F', $paper->widthPt, $paper->heightPt),
+            PageFit::PrintableArea => sprintf('/FitR %.6F %.6F %.6F %.6F',
+                $paper->printableLeftPx * self::POINTS_PER_PX,
+                max(0, $paper->heightPt - ($paper->printableTopPx + $paper->printableHeightPx) * self::POINTS_PER_PX),
+                min($paper->widthPt, ($paper->printableLeftPx + $paper->printableWidthPx) * self::POINTS_PER_PX),
+                $paper->heightPt - $paper->printableTopPx * self::POINTS_PER_PX),
+        };
+
+        return "[{$page} {$view}]";
     }
 
     private function drawMarginBox(array $items, Paper $paper, array &$fontIds, array &$mapped): string

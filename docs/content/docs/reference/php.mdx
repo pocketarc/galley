@@ -14,6 +14,7 @@ sources:
   - src/InitialView.php
   - src/NavigationPanel.php
   - src/PageLayout.php
+  - src/PageFit.php
   - src/PageMarks.php
   - src/PageOrientation.php
   - src/Paper.php
@@ -203,7 +204,7 @@ Galley marks the printed margin text as a pagination artifact in the PDF. It add
 
 ## InitialView
 
-`new InitialView(?int $page = null, ?NavigationPanel $panel = null, ?PageLayout $layout = null, ?string $target = null, ?int $zoomPercent = null)` sets the opening view for readers that honor [PDF 1.4 document catalog settings](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/pdfreference1.4.pdf). Each parameter is optional. A `null` value omits that setting. The settings leave printed pages and line breaks unchanged.
+`new InitialView(?int $page = null, ?NavigationPanel $panel = null, ?PageLayout $layout = null, ?string $target = null, ?int $zoomPercent = null, ?PageFit $fit = null)` sets the opening view for readers that honor [PDF 1.4 document catalog settings](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/pdfreference1.4.pdf). Each parameter is optional. A `null` value omits that setting. The settings leave printed pages and line breaks unchanged.
 
 ```php
 use PocketArc\Galley\InitialView;
@@ -239,6 +240,31 @@ Pass a nonempty UTF-8 string without null bytes. Use the exact HTML ID or anchor
 
 Galley leaves the target name out of the opening view. This option works without `internalLinks`, `namedDestinations` or `ext-mbstring`. To let other documents link to the section by name, include the name in [`namedDestinations`](#pdf) as well.
 
+### PageFit
+
+`fit` asks the reader to scale part or all of the opening sheet to the window. Choose a physical sheet with `page` or omit it to use the first sheet. You can also request a [navigation panel](#navigationpanel) and a [page layout](#pagelayout). A fit applies to a sheet and leaves the magnification up to the reader, so it cannot accompany `target` or `zoomPercent`.
+
+```php
+use PocketArc\Galley\InitialView;
+use PocketArc\Galley\PageFit;
+use PocketArc\Galley\Pdf;
+
+$html = '<style>@page { size: A4; marks: crop; bleed: 3mm }</style><p>Guide</p>';
+$pdf = Pdf::html($html, initialView: new InitialView(fit: PageFit::Trim));
+```
+
+The example asks for the trimmed A4 page to fit in the window. The PDF still includes the crop marks and bleed. Depending on the window's shape, the reader may show part of the surrounding sheet.
+
+| Case | Area to fit |
+| --- | --- |
+| `PageFit::Sheet` | The entire sheet, including bleed and space for printer's marks. This is the default when you supply only a page number. |
+| `PageFit::Width` | The width of the full sheet. The height can extend beyond the window. |
+| `PageFit::Height` | The height of the full sheet. The width can extend beyond the window. |
+| `PageFit::Trim` | The page inside the trim edges. |
+| `PageFit::PrintableArea` | The [printable area](#paper) inside the page margins, borders and padding, even on a blank sheet. |
+
+Galley uses the selected sheet's dimensions after pagination, including [named pages](/reference/html/#named-pages) and [inserted blank sheets](/reference/html/#blank-pages). It measures the printable area from the top left of the trimmed page in whole CSS pixels and limits the rectangle to the exact trim edges. The [PDF destination](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/pdfreference1.4.pdf) uses coordinates before rotation. The reader controls how it displays that view.
+
 ### Opening zoom
 
 `zoomPercent` accepts whole percentages from `8` to `3200`. Use `100` for actual size or `125` for 125% magnification.
@@ -251,7 +277,7 @@ $html = '<h1>Guide</h1><h2 id="fees" style="break-before: page">Fees</h2>';
 $pdf = Pdf::html($html, initialView: new InitialView(target: 'fees', zoomPercent: 125));
 ```
 
-| Destination | Without `zoomPercent` | With `zoomPercent` |
+| Destination | Without `zoomPercent` or `fit` | With `zoomPercent` |
 | --- | --- | --- |
 | Neither `page` nor `target` | The reader chooses the opening view. | Open the first sheet at the requested zoom. |
 | `page` | Fit the whole sheet in the window. | Open the selected sheet at the requested zoom. |
@@ -483,6 +509,7 @@ Here `$paper->printableWidthPx` is 180. The right margin becomes 20 pixels, or 1
 | `Pdf::html(...)` | `InvalidArgumentException` | An [encoded PDF property or language tag](/reference/html/#document-metadata) or a [link name supplied by `aria-label` or `aria-labelledby`](/reference/html/#accessible-link-names) exceeds 65,535 bytes. |
 | `Pdf::html(...)` | `InvalidArgumentException` | The document exceeds 8,191 pages or a single page contains more than 8,191 [paragraph and heading tags](/reference/html/#text). |
 | `new InitialView(page: ...)` | `InvalidArgumentException` | The opening page number is less than 1. |
+| `new InitialView(fit: ...)` | `InvalidArgumentException` | The view also specifies `target` or `zoomPercent`. |
 | `new InitialView(zoomPercent: ...)` | `InvalidArgumentException` | The opening zoom is below 8% or above 3200%. |
 | `new InitialView(target: ...)` | `InvalidArgumentException` | The target is empty, contains a null byte or has invalid UTF-8, or the view specifies both a page and a target. |
 | `Pdf::html(..., initialView: ...)` | `OutOfBoundsException` | The opening page number exceeds the number of sheets in the finished document or the opening target has no position in the PDF. |
