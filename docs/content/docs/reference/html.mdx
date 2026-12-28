@@ -1606,6 +1606,44 @@ For negative values, `cjk-decimal` falls back to `decimal`. For example, `-12`, 
 
 A [named counter style](#named-counter-styles) can override any of these names. By default, `khmer` extends `cambodian`, so redefining `cambodian` also changes `khmer`. Galley resolves [extensions](#extending-a-counter-style) and [fallbacks](#counter-ranges-and-fallbacks) separately for bookmarks and printed text. For example, a style that extends `thai` uses Thai digits in a bookmark and decimal digits in a footer unless you define `thai` for the page.
 
+#### Letters and traditional numerals in bookmark labels
+
+In `bookmark-label`, use these styles with `counter()`, `counters()`, `target-counter()` or `target-counters()`. For example, this rule gives the first two headings the bookmarks `α. Orders` and `β. Returns`.
+
+```html
+<style>
+  h2 { counter-increment: part; bookmark-label: counter(part, lower-greek) ". " content() }
+</style>
+<h2>Orders</h2>
+<h2>Returns</h2>
+```
+
+The [alphabetic styles](https://www.w3.org/TR/css-counter-styles-3/#alphabetic-styles) use one letter for each positive value until the last letter in the sequence. They then use two letters, three letters and so on. Zero and negative values use `decimal`.
+
+| Style | First two labels | Last single letter | Next label |
+| --- | --- | --- | --- |
+| `lower-greek` | `α`, `β` | 24 → `ω` | `αα` |
+| `hiragana` | `あ`, `い` | 48 → `ん` | `ああ` |
+| `katakana` | `ア`, `イ` | 48 → `ン` | `アア` |
+| `hiragana-iroha` | `い`, `ろ` | 47 → `す` | `いい` |
+| `katakana-iroha` | `イ`, `ロ` | 47 → `ス` | `イイ` |
+
+The two fixed sequences use [`cjk-decimal`](#digits-in-bookmark-labels) outside their ranges, following the [CSS Counter Styles editor's draft](https://drafts.csswg.org/css-counter-styles-3/#predefined-counters). For example, the eleventh label with `cjk-heavenly-stem` is `一一`. A custom definition of `cjk-decimal` also changes this fallback.
+
+| Style | Range | Labels in order |
+| --- | --- | --- |
+| `cjk-heavenly-stem` | 1–10 | `甲乙丙丁戊己庚辛壬癸` |
+| `cjk-earthly-branch` | 1–12 | `子丑寅卯辰巳午未申酉戌亥` |
+
+The [additive styles](#additive-counter-styles) below use `decimal` outside their ranges. By default, `upper-armenian` extends `armenian`. The Hebrew forms for 15 and 16 are `טו` and `טז`, including when they follow hundreds or thousands.
+
+| Style | Range | 1 | 12 | 2026 |
+| --- | --- | --- | --- | --- |
+| `armenian`, `upper-armenian` | 1–9999 | `Ա` | `ԺԲ` | `ՍԻԶ` |
+| `lower-armenian` | 1–9999 | `ա` | `ժբ` | `սիզ` |
+| `georgian` | 1–19999 | `ა` | `იბ` | `ცკვ` |
+| `hebrew` | 1–10999 | `א` | `יב` | `ב׳כו` |
+
 #### Bookmark labels from attributes
 
 Use [`attr()`](https://drafts.csswg.org/css-values-5/#attr-notation) to read a value from the heading or paragraph that creates the bookmark.
@@ -4444,7 +4482,7 @@ The optional second argument of `counter()` and third argument of `counters()` a
 | `lower-alpha`, `upper-alpha` | Letters for positive values. After `z` or `Z` comes `aa` or `AA`. Zero and negative values print in decimal. |
 | `lower-latin`, `upper-latin` | Aliases for `lower-alpha` and `upper-alpha`, respectively. |
 
-In `bookmark-label`, Galley also supports [additional digit sets](#digits-in-bookmark-labels). An unknown style raises `InvalidArgumentException`.
+In `bookmark-label`, Galley also supports [additional digit sets](#digits-in-bookmark-labels) and [letters and traditional numerals](#letters-and-traditional-numerals-in-bookmark-labels). An unknown style raises `InvalidArgumentException`.
 
 ### Inline counter styles
 
@@ -4522,7 +4560,7 @@ Both parentheses count toward the minimum length. With `pad: 4 "0"`, the same nu
 
 With repeated descriptors, the last value wins. For repeated definitions of the same name, Galley selects the [layer](#cascade-layers) with the highest priority for normal declarations. The last matching rule in that layer supplies the whole definition. Galley rejects `!important`, images, other descriptors and other systems.
 
-Custom style names use [CSS identifiers](#css-rules) and keep their case. The same escapes work in `@counter-style`, `system: extends`, `fallback`, list markers and counter functions. For example, `counter(page, \53 ide)` selects `Side`. The same [reserved words](#custom-page-counters) apply. For example, `Side` and `side` are different styles. The [predefined names](https://www.w3.org/TR/css-counter-styles-3/#predefined-counters) ignore case. You can redefine a predefined name except `decimal`, `disc`, `square`, `circle`, `disclosure-open` and `disclosure-closed`. A name outside the [built-in table](#counter-styles) needs a matching definition unless it selects a [digit set in a bookmark](#digits-in-bookmark-labels).
+Custom style names use [CSS identifiers](#css-rules) and keep their case. The same escapes work in `@counter-style`, `system: extends`, `fallback`, list markers and counter functions. For example, `counter(page, \53 ide)` selects `Side`. The same [reserved words](#custom-page-counters) apply. For example, `Side` and `side` are different styles. The [predefined names](https://www.w3.org/TR/css-counter-styles-3/#predefined-counters) ignore case. You can redefine a predefined name except `decimal`, `disc`, `square`, `circle`, `disclosure-open` and `disclosure-closed`. A name outside the [built-in styles](#counter-styles) for the current use needs a matching definition.
 
 ### Extending a counter style
 
