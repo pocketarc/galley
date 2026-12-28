@@ -27,6 +27,8 @@ sources:
   - proof/fixtures/length-exponents-ref.html
   - proof/fixtures/automatic-page-margins-print.html
   - proof/fixtures/automatic-page-margins-ref.html
+  - proof/fixtures/centered-page-box-print.html
+  - proof/fixtures/centered-page-box-ref.html
   - proof/fixtures/at-rule-queries-print.html
   - proof/fixtures/at-rule-queries-ref.html
   - proof/fixtures/attribute-selectors-print.html
@@ -327,6 +329,8 @@ sources:
   - proof/fixtures/media-math-ref.html
   - proof/fixtures/a4/a4-order-print.html
   - proof/fixtures/a4/a4-order-ref.html
+  - proof/fixtures/a4/a4-page-box-print.html
+  - proof/fixtures/a4/a4-page-box-ref.html
   - proof/fixtures/media-ranges-print.html
   - proof/fixtures/media-ranges-ref.html
   - proof/fixtures/page-bleed-print.html
@@ -3177,6 +3181,22 @@ On the second sheet, the top margin takes 32 pixels and the right margin takes 2
 
 The reference sets all four margins directly on each sheet. `AutomaticPageMarginTest.php` checks the printable area and the positions of the header, body text and page number on both sheets.
 
+## Why the A4 sheet keeps its width
+
+Proof gives `a4-page-box-print.html` a portrait A4 sheet with zero margins. Its [media query](/reference/html/#viewport-units-in-media-queries) checks that `100vw` and `100vh` match the input width and height. A match paints the document background navy. The page rule uses those same lengths for the sheet and adds `1vw` of [bleed](/reference/html/#page-bleed). The orange background extends 2.1 mm past each edge.
+
+The [page box](/reference/html/#page-box-sizing) takes 80% of the width and height. Two 10% margins fill the rest of each axis. Rounding the width and side margins separately would give 635 + 79 + 79 = 793 pixels. Galley checks the fit first and keeps the full 794 pixels. That leaves 636 pixels between the side margins.
+
+The reference sets the sheet and bleed in millimeters. An ordinary navy block starts 79 pixels from the left and 112 from the top. Its padding places the yellow strip 119 pixels from the left and 168 from the top. The strip spans 556 pixels, so a change to either side of the padding shows up in the comparison.
+
+## Why the landscape box is 198 pixels tall
+
+In `centered-page-box-print.html`, [automatic margins](/reference/html/#automatic-page-margins) center a 635 by 898 pixel box on the portrait sheet. That leaves 159 pixels across and 225 down. The left and top margins take the extra pixel on each axis, putting the blue block 80 pixels from the left and 113 from the top.
+
+On the landscape sheet, `max-block-size: 25%` limits the height to a quarter of 210 mm. That gives about 198.43 pixels and rounds to 198. Starting with a rounded height of 794 pixels would give 198.5 and round up to 199.
+
+The reference places two blocks at fixed positions. The second starts 113 pixels from the left and 298 pixels from the top. The blue background shows where the block ends vertically. The white C sits at the right edge of the 898-pixel navy strip.
+
 ## Why the header moves 20 pixels to the right
 
 In `logical-page-print.html`, the [page margins](/reference/html/#page-size-and-margins) swap from 20 pixels on the left and 40 on the right to 40 on the left and 20 on the right. Both sheets have 180 pixels between the corners. The header, body and footer keep their widths and move 20 pixels to the right on the second sheet.
@@ -3710,9 +3730,9 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 670 comparisons. In 372 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 61 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 672 comparisons. In 372 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 61 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
-Seventeen more comparisons pair unchanged WPT inputs with local references. Two check [which margin boxes appear](#why-an-empty-footer-is-yellow) and [quotation marks in page margins](#why-the-footer-uses-brackets-and-braces). Two check [page backgrounds](#why-the-blue-sheet-looks-violet) and [page selectors](#why-the-first-border-is-orange). Two check [automatic page margins](#where-the-extra-space-goes). Nine check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining 281 comparisons use [local fixtures](/how-to/visual-test/) and local references.
+Seventeen more comparisons pair unchanged WPT inputs with local references. Two check [which margin boxes appear](#why-an-empty-footer-is-yellow) and [quotation marks in page margins](#why-the-footer-uses-brackets-and-braces). Two check [page backgrounds](#why-the-blue-sheet-looks-violet) and [page selectors](#why-the-first-border-is-orange). Two check [automatic page margins](#where-the-extra-space-goes). Nine check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining 283 comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
 Of the 61 CSS Page pairs, 17 check named pages, five check pagination, eleven check page sizing, three check orientation after the first page and five check [page rotation](#how-the-rotation-test-distinguishes-left-from-right). Four tentative pairs check [viewport units in page rules](#why-the-header-matches-the-cyan-block). Seven check margins, including four that use the root font size and one that uses a custom property. One checks [a hidden page border](#why-the-hidden-border-still-takes-up-space). The remaining eight check [facing pages](#why-the-yellow-squares-change-corners), a print media query, [a background across body margins](#why-yellow-reaches-the-edges), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [page padding](/explanation/visual-tests/#why-the-pink-strips-have-four-different-widths), [page outlines](/explanation/visual-tests/#why-the-green-line-reaches-the-sheet-edge) and [a page border with `display: none`](/explanation/visual-tests/#why-the-page-stays-visible).
 
