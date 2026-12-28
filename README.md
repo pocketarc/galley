@@ -969,6 +969,8 @@ Pdf::html('<p>First page</p><p style="break-before: page">Second page</p>')
     ->save('example.pdf');
 ```
 
+Pass `compress: true` to `Pdf::html()` to reduce PDF size for documents with repeated text or drawings. Enable PHP's optional `ext-zlib` extension and ensure `gzcompress()` is available. A stream remains uncompressed when compression would make it larger. Compression is off by default.
+
 ## Checks
 
 | Command | Runs |

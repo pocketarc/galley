@@ -20,6 +20,7 @@ final readonly class Pdf
         bool $internalLinks = false,
         array $namedDestinations = [],
         bool $externalLinks = false,
+        bool $compress = false,
     ): self {
         if (!array_is_list($namedDestinations)) {
             throw new InvalidArgumentException('Pass namedDestinations as a list of names.');
@@ -31,7 +32,7 @@ final readonly class Pdf
         }
         $flow = Flow::read($html, $paper, $font, $internalLinks, $namedDestinations, $externalLinks);
         try {
-            return self::render($flow);
+            return self::render($flow, $compress);
         } catch (PageLimitExceeded $limit) {
             // The number of extra sheets from automatic breaks is known only after layout.
             $relaxed = $flow->withoutAvoidance();
@@ -39,7 +40,7 @@ final readonly class Pdf
                 throw $limit;
             }
             try {
-                return self::render($relaxed);
+                return self::render($relaxed, $compress);
             } catch (InvalidArgumentException) {
                 // A layout retry can move the start of a named section to the opposite side of the sheet.
                 throw $limit;
@@ -47,9 +48,9 @@ final readonly class Pdf
         }
     }
 
-    private static function render(Flow $flow): self
+    private static function render(Flow $flow, bool $compress): self
     {
-        [$bytes, $papers] = PdfWriter::write(TextLayout::sheets($flow), $flow);
+        [$bytes, $papers] = PdfWriter::write(TextLayout::sheets($flow), $flow, $compress);
 
         return new self($bytes, $flow->paper, $papers);
     }
