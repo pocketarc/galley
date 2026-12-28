@@ -455,6 +455,19 @@ Border widths, outline widths and outline offsets are snapped to a 96-pixel-per-
 
 Use `border-style: solid none` to draw only the top and bottom borders. To hide just the left border, set `border-left-style: none`. Borders with a style of `none` or `hidden` take up no space. You can also set these styles in `@page`.
 
+Use `border: inherit` to copy the parent's border widths, styles and colors on all four sides. You can then override individual sides.
+
+```css
+section { border: 2px dashed navy }
+section > p { border: inherit; border-bottom-style: solid }
+```
+
+Each paragraph directly inside the section has a solid bottom border and dashed borders on the other three sides. All four borders are navy and 2 pixels wide.
+
+In Galley's horizontal left-to-right layout, `border-inline: inherit` copies only the left and right borders.
+
+Use `outline: inherit` to copy the parent's outline without changing the child's `outline-offset`.
+
 Use `border-width: inherit` to inherit the parent's border widths, even when the parent's border style is `none`.
 
 ```css

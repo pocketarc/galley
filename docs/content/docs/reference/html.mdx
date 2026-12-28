@@ -157,6 +157,7 @@ sources:
   - tests/BorderShorthandTest.php
   - tests/BorderStyleTest.php
   - tests/InheritedBorderColorTest.php
+  - tests/InheritedBorderShorthandTest.php
   - tests/InheritedBorderStyleTest.php
   - tests/InheritedBorderWidthTest.php
   - tests/BorderWidthTest.php
@@ -4113,7 +4114,9 @@ Page borders accept [physical](/reference/html/#block-borders) and [logical](/re
 
 With the default paper, a width alone draws nothing. Use `border-style: solid` for a 3-pixel line or specify the width in `border`. A [Paper with border widths](/reference/php/#css-overrides) supplies its own defaults. Setting `border-style: none` removes all four borders and frees the space they occupied.
 
-In `@page`, `border-style: inherit` takes the four styles from the root `html` element. The page keeps its own widths and colors. For example, with `html { border-style: none dashed; border-width: 0 }` and `@page :left { border-style: inherit; border-width: 5px }`, each left page has a 5-pixel dashed border on the left and right. The root element draws no border.
+In `@page`, `border: inherit` copies the width, style and color of each border from the root `html` element. Use `border-bottom: inherit` to copy just the bottom border.
+
+`border-style: inherit` copies only the styles. The page keeps its own widths and colors. For example, with `html { border-style: none dashed; border-width: 0 }` and `@page :left { border-style: inherit; border-width: 5px }`, each left page has a 5-pixel dashed border on the left and right. The root element draws no border.
 
 With `border-width: inherit`, a page takes its four widths from `html`, even when a [Paper](/reference/php/#css-overrides) supplies other widths. A font-relative width uses the root font. Galley rejects inherited border and outline widths that use [viewport units](#viewport-units) in `@page`.
 
@@ -4144,7 +4147,7 @@ These properties apply to `@page`, individual [margin boxes](#margin-box-outline
 | `outline-color` | `auto`, `inherit` or one [color](/reference/html/#color) | `auto` |
 | `outline-offset` | A signed length, a calculation, a [comparison](#size-comparisons) or `inset` | `0` |
 
-`outline-width: inherit`, `outline-style: inherit` and `outline-color: inherit` each copy one property. A page inherits from `html` and a margin box inherits from the selected page. All three leave `outline-offset` unchanged. Galley rejects `outline: inherit`.
+`outline: inherit` copies the width, style and color together. A page inherits from `html` and a margin box inherits from the selected page. Use `outline-width: inherit`, `outline-style: inherit` or `outline-color: inherit` to copy just one property. The [outline shorthand](https://www.w3.org/TR/css-ui-4/#outline) leaves `outline-offset` unchanged, even with `inherit`.
 
 The `outline` shorthand takes a width, style or color, or any combination of the three in any order. It resets omitted values to their defaults and leaves `outline-offset` unchanged. `outline-style: none` or `outline-color: transparent` hides the outline. A zero width hides it for every style except `auto`. Galley rejects percentages for both width and offset. It accepts viewport units on blocks only.
 
@@ -4655,7 +4658,9 @@ Use a border on the bottom of a header or the top of a footer to separate it fro
 
 Margin boxes accept the same physical and logical properties and width units as [page borders](/reference/html/#page-borders). In `border-block-end: double calc(.5ch) green`, the width is half the advance of a zero in the margin box's font. With 20-pixel Courier the border takes up 6 pixels, even if the page uses a different font. A box starts with no visible border, even on a sheet with a page border. If you specify only `border-style: solid`, Galley draws a 3-pixel border in the box's text color.
 
-With `border-style: inherit`, the box takes its styles from the selected page. For example, a header with `border-bottom-style: inherit` and `border-bottom-width: 1px` draws a one-pixel line when the page has a solid bottom border. A page with `border-bottom-style: none` leaves the header's bottom edge bare.
+With `border: inherit`, the box takes all four borders from the selected page. A header with `border-bottom: inherit` copies only the bottom border, including any differences between left and right pages.
+
+`border-style: inherit` copies only the styles. For example, a header with `border-bottom-style: inherit` and `border-bottom-width: 1px` draws a one-pixel line when the page has a solid bottom border. A page with `border-bottom-style: none` leaves the header's bottom edge bare.
 
 `border-width: inherit` copies the selected page's border widths. A width set in `@page` uses the page's font. A width that the page inherited from `html` keeps the value calculated with the root font. If the page uses the widths from [Paper](/reference/php/#css-overrides), the box inherits those widths, including any zeroes. A page with `border-style: none` can still supply widths to a box that draws a border.
 
@@ -5144,7 +5149,7 @@ In a 200-pixel parent the paragraph fills the width. In a 300-pixel parent it st
 
 ### Block outlines
 
-Use [`outline`](https://www.w3.org/TR/css-ui-4/#outline-props) on `html`, `body` and [content blocks](#content-blocks). For [outline properties](#page-outlines) set directly on a block, Galley uses the block's text color, font size and line height. Widths and offsets can also use [viewport units](#viewport-units). Outlines do not inherit by default. A block can inherit the width, style and color separately from its immediate parent. On `html`, `outline-width: inherit` gives `medium`, `outline-style: inherit` gives `none` and `outline-color: inherit` gives `auto`.
+Use [`outline`](https://www.w3.org/TR/css-ui-4/#outline-props) on `html`, `body` and [content blocks](#content-blocks). For [outline properties](#page-outlines) set directly on a block, Galley uses the block's text color, font size and line height. Widths and offsets can also use [viewport units](#viewport-units). Outlines do not inherit by default. With `outline: inherit`, a block takes the width, style and color from its immediate parent and keeps its own offset. It can also inherit each property separately. On `html`, `outline-width: inherit` gives `medium`, `outline-style: inherit` gives `none` and `outline-color: inherit` gives `auto`.
 
 ```css
 section { border: 2px solid maroon; outline: 2px solid navy; outline-offset: 4px }
@@ -5168,7 +5173,7 @@ On `html`, `body` and each [content block](/reference/html/#content-blocks), you
 | `border-top-color`, `border-right-color`, `border-bottom-color`, `border-left-color` | One color, including `transparent`, or `inherit` | Changes the color of one border without changing its width or style. |
 | `border-width` | One to four widths or `inherit` on its own | Sets all four widths in the same order as [padding](/reference/html/#block-margins-and-padding). |
 | `border-top-width`, `border-right-width`, `border-bottom-width`, `border-left-width` | One width or `inherit` | Sets the width of one side. Each side [cascades](/reference/html/#css-rules) independently. |
-| `border` | A width, style or color, or any combination of the three in any order | Sets all four sides and resets omitted values to their defaults. |
+| `border` | A width, style or color in any combination and order, or `inherit` on its own | Sets all four sides. With `inherit`, each side takes the corresponding border from the parent. Otherwise, omitted values reset to their defaults. |
 | `border-top`, `border-right`, `border-bottom`, `border-left` | The same values as `border` | Sets one side and resets omitted values on that side alone. |
 
 A width can be a [length](/reference/html/#lengths), a [calculation](#calculations-for-text) or [comparison](#size-comparisons) with lengths, `thin` (1 pixel), `medium` (3 pixels, the default) or `thick` (5 pixels). Galley rejects percentages and negative literal widths.
@@ -5192,6 +5197,17 @@ section.note { border-left-style: solid }
 
 Every section has a navy line at the top and bottom. A section with the `note` class also has a two-pixel line on the left. The width from `border` still applies when the left edge becomes visible again.
 
+With `border: inherit`, a block takes the width, style and color of each border from its immediate parent. A later declaration can change one component on one side.
+
+```css
+section { border: 2px dashed navy; border-left: 4px solid teal }
+section > p { border: inherit; border-bottom-style: solid }
+```
+
+Each paragraph directly inside the section has a 4-pixel solid teal border on the left. Its other borders are 2 pixels wide and navy. The bottom border is solid and the top and right borders are dashed. Use `border-left: inherit` to copy only the left border.
+
+Use [`inherit` on its own](https://www.w3.org/TR/css-cascade-5/#shorthand). Galley rejects combinations such as `border: inherit red` and `outline: auto inherit`.
+
 With `border-width: inherit`, each side takes the [computed width](https://drafts.csswg.org/css-backgrounds-3/#border-width) of the same side on the immediate parent. A parent with `border-style: none` or `hidden` reserves no space for the border, but its children can still inherit the width. On `html`, each side gets `medium`. A generated block inherits from the element that generates it.
 
 ```css
@@ -5208,7 +5224,7 @@ section { border: 4px dashed navy }
 section > p { border-style: inherit; border-width: 1px; border-color: green }
 ```
 
-Each paragraph directly inside the section has a one-pixel dashed green border. To copy only the left and right styles, replace `border-style: inherit` with `border-inline-style: inherit`. Use `border-left-style: inherit` for the left side alone. Galley rejects `border: inherit`, `border-left: inherit` and combinations such as `border-style: inherit solid`.
+Each paragraph directly inside the section has a one-pixel dashed green border. To copy only the left and right styles, replace `border-style: inherit` with `border-inline-style: inherit`. Use `border-left-style: inherit` for the left side alone. Galley rejects combinations such as `border-style: inherit solid`.
 
 With `border-color: inherit`, each side takes its color from the same side on the immediate parent. The parent can supply a color without drawing a border. On `html`, each side gets `currentColor`. Generated blocks inherit from the element that generates them.
 
@@ -5287,7 +5303,7 @@ p {
 
 Logical and physical properties for the same edge share a [cascade](/reference/html/#css-rules). The last declaration changes the left border to 6 pixels. The right border stays at 1 pixel.
 
-The shorthands `border-inline` and `border-block` take one combination of width, style and color and apply it to both ends of the axis. For example, `border-block: 2px solid navy` draws a navy line above and below the block. A later `border-block-start: none` removes the top line. The other single-edge shorthands are `border-block-end`, `border-inline-start` and `border-inline-end`.
+`border-inline: inherit` copies the parent's left and right borders separately. `border-block: inherit` does the same for the top and bottom. With an explicit width, style or color, `border-inline` and `border-block` apply the same values to both ends of the axis. For example, `border-block: 2px solid navy` draws a navy line above and below the block. A later `border-block-start: none` removes the top line. The other single-edge shorthands are `border-block-end`, `border-inline-start` and `border-inline-end`.
 
 ### Rounding and remainders
 
@@ -5837,12 +5853,12 @@ Text defaults to black. After the [cascade](/reference/html/#css-rules), an elem
 | `background`, `background-color` | [Margin boxes](/reference/html/#margin-box-backgrounds) | One color. Fills the whole box behind its label by default. |
 | `background-clip` | [Margin boxes](/reference/html/#margin-box-backgrounds) | `border-box` covers the entire box. `padding-box` excludes the border. `content-box` excludes the padding and border. |
 | `background-clip` | `@page` | `border-box`, `padding-box` or `content-box`. The page background covers the bleed area with all three values. |
-| `outline-color`, [`outline`](/reference/html/#page-outlines) | `@page`, [margin boxes](#margin-box-outlines) and [blocks](#block-outlines) | One color or `auto`. `outline-color` also accepts `inherit`. Omitting the color in `outline` resets it to `auto`. |
+| `outline-color`, [`outline`](/reference/html/#page-outlines) | `@page`, [margin boxes](#margin-box-outlines) and [blocks](#block-outlines) | One color or `auto`. Both `outline-color` and `outline` accept `inherit` on its own. Omitting the color in `outline` resets it to `auto`. |
 | `background`, `background-color` | `body` | One color. Covers the area inside the page margins, including page padding, even on a page without text. Galley draws the page border over this background. |
 | `background`, `background-color` | [Content blocks](/reference/html/#content-blocks) | One color. Fills the content and padding by default. The underlying background shows through the margins and any block without a background. |
 | [`background-clip`](/reference/html/#background-clipping) | `body`, [content blocks](/reference/html/#content-blocks) and [inline text elements](/reference/html/#inline-fonts) | `border-box`, `padding-box` or `content-box`. Only a content block with padding shows a difference. |
 | `background`, `background-color` | [Inline text elements](/reference/html/#inline-fonts) | One color. Fills the area behind each [part of the text](/reference/html/#inline-backgrounds). |
-| `border-color`, [`border`](/reference/html/#block-borders) | [`@page`](/reference/html/#page-borders), [margin boxes](/reference/html/#margin-box-borders), `html`, `body` and [content blocks](/reference/html/#content-blocks) | `border-color` takes one to four colors or `inherit`. `border` sets one color for all sides and resets it to `currentColor` if omitted. |
+| `border-color`, [`border`](/reference/html/#block-borders) | [`@page`](/reference/html/#page-borders), [margin boxes](/reference/html/#margin-box-borders), `html`, `body` and [content blocks](/reference/html/#content-blocks) | `border-color` takes one to four colors or `inherit`. `border: inherit` copies each side's color. Otherwise, `border` sets one color for all sides and resets it to `currentColor` if omitted. |
 | [`print-color-adjust`](#color-adjustment-hints), `color-adjust`, `-webkit-print-color-adjust` | Elements and generated text in `::before` and `::after` | `economy` (default) or `exact` |
 | [`forced-color-adjust`](#color-adjustment-hints) | Elements and generated text in `::before` and `::after` | `auto` (default), `none` or `preserve-parent-color` |
 

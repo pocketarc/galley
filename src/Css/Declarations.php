@@ -1584,15 +1584,30 @@ final class Declarations
             $prefixes = array_map(static fn (string $edge) => 'border-'.$edge, $edges);
         }
 
+        $components = $value === 'inherit'
+            ? array_fill_keys(['width', 'style', 'color'], $value)
+            : self::lineComponents($value, $viewport, $name === 'outline');
+        $declarations = [];
+        foreach ($components as $property => $component) {
+            foreach ($prefixes as $prefix) {
+                $declarations[$prefix.'-'.$property] = $component;
+            }
+        }
+
+        return $declarations;
+    }
+
+    private static function lineComponents(string $value, bool $viewport, bool $outline): array
+    {
         $parts = Tokenizer::components($value, 3, paint: true);
         if (!$parts) {
             return [];
         }
-        $allowed = $name === 'outline' ? self::OUTLINE_STYLES : self::LINE_STYLES;
+        $allowed = $outline ? self::OUTLINE_STYLES : self::LINE_STYLES;
         $width = $style = $color = null;
         $automatic = 0;
         foreach ($parts as $part) {
-            if ($name === 'outline' && $part === 'auto') {
+            if ($outline && $part === 'auto') {
                 ++$automatic;
             } elseif ($style === null && in_array($part, $allowed, true)) {
                 $style = $part;
@@ -1616,19 +1631,12 @@ final class Declarations
             }
             $style ??= 'auto';
         }
-        $components = [
+
+        return [
             'width' => $width ?? self::lineWidth('medium', $viewport),
             'style' => $style ?? 'none',
-            'color' => $color ?? ($name === 'outline' ? 'auto' : Color::CURRENT),
+            'color' => $color ?? ($outline ? 'auto' : Color::CURRENT),
         ];
-        $declarations = [];
-        foreach ($components as $property => $component) {
-            foreach ($prefixes as $prefix) {
-                $declarations[$prefix.'-'.$property] = $component;
-            }
-        }
-
-        return $declarations;
     }
 
     private static function alignment(string $name, string $value): array
