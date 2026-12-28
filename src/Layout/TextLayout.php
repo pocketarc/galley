@@ -1342,34 +1342,37 @@ final class TextLayout
 
         if ($this->wrapPerSheet) {
             $alignment = $parent->alignment ?? $this->flow->rootAlignment;
-            if ($inline->variableHeight || $alignment->widows > 1 || $alignment->orphans > 1) {
+            if ($alignment->widows > 1 || $alignment->orphans > 1) {
                 throw new InvalidArgumentException(Paginator::WIDTH_CHANGE);
             }
             // If the line and the gap above it don't fit, the line must wrap at the next sheet's width.
             if ($this->sheetBottom !== null && $this->cursor + $this->gapBeforeLine()
-                + $this->firstLineHeight($parent->breaker ?? $this->breaker) > $this->sheetBottom) {
+                + $this->lineHeight($parent->breaker ?? $this->breaker) > $this->sheetBottom) {
                 yield from $this->nextTextSheet();
             }
         }
         yield from $this->wrapLines($text, $parent, $keepEmpty, $name, $inline, $firstInBlock, $start, $continuation);
     }
 
-    private function firstLineHeight(LineBreaker $breaker): int
+    private function lineHeight(LineBreaker $breaker, ?array $styles = null): int
     {
-        if ($this->pendingMarkers === []) {
+        if ($styles === null && $this->pendingMarkers === []) {
             return $breaker->lineHeight;
         }
 
-        [$above, $below] = $this->lineMetrics($breaker->base)->place([], []);
+        [$above, $below] = $this->lineMetrics($breaker->base, $styles[8] ?? [])->place($styles[7] ?? [], []);
 
         return $above + $below;
     }
 
-    private function lineMetrics(InlineBox $base): LineMetrics
+    private function lineMetrics(InlineBox $base, array $struts): LineMetrics
     {
         $metrics = new LineMetrics($base);
         foreach ($this->pendingMarkers as [, $markerBreaker]) {
             $metrics->include($markerBreaker->base);
+        }
+        foreach ($struts as $strut) {
+            $metrics->include($strut);
         }
 
         return $metrics;
@@ -1539,21 +1542,55 @@ final class TextLayout
                 $breaks, $wrapModes, $spaceModes, $firstIndent, $restIndent, $markerAdvance, $breakAfterMarker, $leader,
                 $allowOverflow, $alignment->wrapStyle);
             $firstLine = true;
-            while ($lines->valid()) {
+            $positions = null;
+            while (true) {
+                if ($lines === null) {
+                    yield from $this->nextTextSheet();
+                    if ($firstLine) {
+                        yield from $this->wrapLines($text, $parent, $keepEmpty, $name, $inline, $firstInBlock, $start,
+                            $continuation);
+                        return;
+                    }
+                    $paper = $this->paper;
+                    $error = $parent?->measure($paper);
+                    $left = $parent->contentLeft ?? $paper->printableLeftPx;
+                    $width = $parent->contentWidth ?? $paper->printableWidthPx;
+                    if ($alignment->indent !== null) {
+                        [, $restIndent] = $this->indents($alignment, $width, false, true);
+                    }
+                    // A fixed origin for text offsets avoids rescanning all remaining spans when the printable width changes.
+                    $positions ??= [array_keys($faces), array_keys($wrapModes), array_keys($spaceModes)];
+                    // The leader position and wrap offset are both relative to the start of the run's original text.
+                    $lines = $breaker->wrap($text, $width - $restIndent, $keepEmpty, null, $breaks, $wrapModes,
+                        $spaceModes, $restIndent, $restIndent, leader: $leader, allowOverflow: $allowOverflow,
+                        wrapStyle: $alignment->wrapStyle, offset: $offset, positions: $positions);
+                }
+                if (!$lines->valid()) {
+                    return;
+                }
                 $result = $lines->current();
                 [$line, $spaceAfter, $lineWidth] = $result;
                 $tabs = $result[3] ?? [];
                 $hung = $result[4] ?? 0;
                 $indent = $firstLine ? $firstIndent : $restIndent;
                 $advance = $firstLine ? $markerAdvance : 0;
-                $firstLine = false;
                 $lineStart = $start + $offset;
                 $source = $inline->original === null ? null : substr($inline->original, $lineStart, strlen($line));
                 $next = $offset + strlen($line) + ($spaceAfter ? 1 : 0);
                 $wraps = $next < strlen($text);
                 $hyphen = $result[5] ?? null;
                 $length = strlen($line);
-                $styles = $line === '' && $wraps ? null : $inline->takeStyles($lineStart, $length, !$wraps, $hyphen);
+                // Each trial must start at the same style positions because different spans may fit at the next width.
+                $trial = $this->sheetBottom !== null && ($inline->variableHeight || $hyphen !== null);
+                $candidate = $trial ? clone $inline : $inline;
+                $styles = $line === '' && $wraps ? null : $candidate->takeStyles($lineStart, $length, !$wraps, $hyphen);
+                if ($trial && $styles !== null && $this->cursor + $this->gapBeforeLine()
+                    + $this->lineHeight($breaker, $styles) > $this->sheetBottom) {
+                    $lines = null;
+                    continue;
+                }
+                $inline = $candidate;
+                $firstLine = false;
                 $suffix = $hyphen?->hyphen() ?? '';
                 if ($suffix !== '') {
                     $line .= $suffix;
@@ -1633,20 +1670,7 @@ final class TextLayout
                     $lines->next();
                     continue;
                 }
-                yield from $this->nextTextSheet();
-                $paper = $this->paper;
-                $error = $parent?->measure($paper);
-                $left = $parent->contentLeft ?? $paper->printableLeftPx;
-                $width = $parent->contentWidth ?? $paper->printableWidthPx;
-                if ($alignment->indent !== null) {
-                    [, $restIndent] = $this->indents($alignment, $width, false, true);
-                }
-                // A fixed origin for text offsets avoids rescanning all remaining spans when the printable width changes.
-                $positions ??= [array_keys($faces), array_keys($wrapModes), array_keys($spaceModes)];
-                // The leader position and wrap offset are both relative to the start of the run's original text.
-                $lines = $breaker->wrap($text, $width - $restIndent, $keepEmpty, null, $breaks, $wrapModes,
-                    $spaceModes, $restIndent, $restIndent, leader: $leader, allowOverflow: $allowOverflow,
-                    wrapStyle: $alignment->wrapStyle, offset: $offset, positions: $positions);
+                $lines = null;
             }
         } catch (InvalidArgumentException $failure) {
             $row = $this->line(substr($text, $offset), $left, $keepEmpty, $error ?? $failure->getMessage(),
@@ -1706,10 +1730,7 @@ final class TextLayout
         $base = $breaker->base;
         [$color, $colors, $languages, $font, $faces, $decorations, $sizes, $boxes, $struts, $links] = $styles
             ?? [$parent->color ?? Color::BLACK, [], [], $base, [], [], [], [], [], []];
-        $metrics = $this->lineMetrics($base);
-        foreach ($struts as $strut) {
-            $metrics->include($strut);
-        }
+        $metrics = $this->lineMetrics($base, $struts);
         [$above, $below, $rises, $decorations] = $metrics->place($boxes, $decorations);
         $this->cursor += $above + $below;
         $changes = self::spacingChanges($font->sizePx, $sizes, $deltas);

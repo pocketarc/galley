@@ -4236,9 +4236,22 @@ For an automatic width change onto sheet three or later, the document must meet 
 - `widows` and `orphans` are both 1.
 - Content blocks have automatic height and no minimum height. An empty block cannot take up a row just for padding, borders or margins. The sheet can have its own margins, padding and borders.
 - The bottom padding and border must fit on the same sheet as the block's last line. Include any bottom margin that stays inside the block, as it does with [`display: flow-root`](#display).
-- Inline styles leave the line height unchanged. Paragraphs can have different line heights. For a [leader](#leaders-in-a-table-of-contents), at least one complete copy of the pattern and the following label must fit on the same line.
+- Each line must fit the printable height of the sheet where it starts. For a [leader](#leaders-in-a-table-of-contents), at least one complete copy of the pattern and the following label must fit on the same line.
 
 Galley recalculates percentage block widths, horizontal spacing and indentation on each sheet. The [limits on sheet sizes selected by position](#selecting-sheets-by-position) still apply.
+
+Inline font sizes, line heights and vertical alignment can change the height of individual lines in a paragraph. When a line is too tall for the remaining space, Galley wraps it again at the next sheet's width and measures the spans that fit there.
+
+```html
+<style>
+  @page { size: 40px 40px; margin: 0 }
+  @page :right { width: 20px }
+  span { line-height: 32px; color: red }
+</style>
+<p>ABCDEFGHIJ<span>K</span>LMN</p>
+```
+
+The first sheet holds `AB` and `CD`. On the second sheet, `EFGH` leaves 20 pixels. The next line, `IJKL`, would need 32 pixels because of the red `K`. Only `IJ` fits across the narrower third sheet, so that line is 20 pixels tall. The fourth sheet holds `KLMN` on a 32-pixel line.
 
 ```html
 <style>

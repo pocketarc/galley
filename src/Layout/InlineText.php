@@ -38,6 +38,14 @@ final class InlineText
     private InlineBox $activeFont;
     private array $struts = [];
     private array $strings = [];
+    // Advancing a copied array's internal pointer would make PHP duplicate all remaining styles.
+    private ?array $fontOffsets = null;
+    private int $fontIndex = 0;
+    private ?array $styleOffsets = null;
+    private int $styleIndex = 0;
+    private ?array $strutOffsets = null;
+    private int $strutIndex = 0;
+    private int $stringIndex = 0;
     public private(set) bool $variableHeight = false;
 
     public function __construct(
@@ -56,7 +64,7 @@ final class InlineText
 
     public function placeStrings(Row $row, int $start, int $end, bool $last): void
     {
-        while (($entry = current($this->strings)) !== false) {
+        while (($entry = $this->strings[$this->stringIndex] ?? null) !== null) {
             [$at, $strings] = $entry;
             // The space before an inline element can stay on the previous sheet when its first word wraps.
             if (!$last && ($strings->inline ? $at >= $end : $at > $end + ($row->line->spaceAfter ? 1 : 0))) {
@@ -68,7 +76,7 @@ final class InlineText
             } else {
                 $row->stringsAfter[] = $strings;
             }
-            next($this->strings);
+            ++$this->stringIndex;
         }
     }
 
@@ -274,15 +282,19 @@ final class InlineText
 
     public function takeStyles(int $offset, int $length, bool $last, ?TextRun $hyphen = null): array
     {
+        $this->fontOffsets ??= array_keys($this->fonts);
+        $this->styleOffsets ??= array_keys($this->styles);
+        $this->strutOffsets ??= array_keys($this->struts);
+
         // A change in sheet width can force rewrapping mid-span.
-        while (($at = key($this->fonts)) !== null && $at <= $offset) {
+        while (($at = $this->fontOffsets[$this->fontIndex] ?? null) !== null && $at <= $offset) {
             $this->activeFont = $this->fonts[$at];
-            next($this->fonts);
+            ++$this->fontIndex;
         }
         $firstFont = $this->activeFont;
         $boxes = [$firstFont];
         $fonts = $sizes = [];
-        while (($at = key($this->fonts)) !== null && $at < $offset + $length) {
+        while (($at = $this->fontOffsets[$this->fontIndex] ?? null) !== null && $at < $offset + $length) {
             $next = $this->fonts[$at];
             $boxes[$at - $offset] = $next;
             if ($next->face !== $this->activeFont->face) {
@@ -292,23 +304,24 @@ final class InlineText
                 $sizes[$at - $offset] = $next->sizePx;
             }
             $this->activeFont = $next;
-            next($this->fonts);
+            ++$this->fontIndex;
         }
         $struts = [];
-        while (($at = key($this->struts)) !== null && ($last || $at <= $offset + $length)) {
+        while (($at = $this->strutOffsets[$this->strutIndex] ?? null) !== null
+            && ($last || $at <= $offset + $length)) {
             array_push($struts, ...$this->struts[$at]);
-            next($this->struts);
+            ++$this->strutIndex;
         }
-        while (($at = key($this->styles)) !== null && $at <= $offset) {
+        while (($at = $this->styleOffsets[$this->styleIndex] ?? null) !== null && $at <= $offset) {
             [$this->activeColor, $this->activeLanguage, $this->activeDecorations, $this->activeLink] = $this->styles[$at];
-            next($this->styles);
+            ++$this->styleIndex;
         }
         $first = $this->activeColor;
         $colors = [];
         $languages = $this->activeLanguage === null ? [] : [0 => $this->activeLanguage];
         $links = $this->activeLink === null ? [] : [0 => $this->activeLink];
         $decorations = $this->activeDecorations === [] ? [] : [0 => $this->activeDecorations];
-        while (($at = key($this->styles)) !== null && $at < $offset + $length) {
+        while (($at = $this->styleOffsets[$this->styleIndex] ?? null) !== null && $at < $offset + $length) {
             [$color, $language, $active, $link] = $this->styles[$at];
             if ($link !== $this->activeLink) {
                 $links[$at - $offset] = $this->activeLink = $link;
@@ -324,7 +337,7 @@ final class InlineText
             if ($this->activeDecorations !== $active) {
                 $decorations[$at - $offset] = $this->activeDecorations = $active;
             }
-            next($this->styles);
+            ++$this->styleIndex;
         }
 
         if ($hyphen !== null) {
