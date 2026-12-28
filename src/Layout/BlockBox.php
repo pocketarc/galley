@@ -60,8 +60,7 @@ final class BlockBox
     private int|float $left;
     private int $width;
     private readonly ?self $closingParent;
-    private int $trailingMargin = 0;
-    private array $trailingPercentages = [];
+    public ?TrailingMargins $trailingMargins = null;
     public bool $needsLastChild {
         get => $this->block->children instanceof Closure && ($this->closingParent !== null || $this->block->flowRoot
             || $this->block->borderBottom > 0 || $this->block->paddingBottom !== 0);
@@ -134,38 +133,6 @@ final class BlockBox
         return is_int($margin) ? $margin : $this->constraint->verticalMargin($margin, $paper->printableWidthPx);
     }
 
-    public function clearTrailingMargins(): void
-    {
-        $this->trailingMargin = 0;
-        $this->trailingPercentages = [];
-    }
-
-    public function addTrailingMargins(Block $block): void
-    {
-        foreach ([$block->marginTop, $block->marginBottom] as $margin) {
-            if (is_int($margin)) {
-                $this->trailingMargin = max($this->trailingMargin, $margin);
-            } else {
-                $this->trailingPercentages[] = $margin;
-            }
-        }
-    }
-
-    private function trailingMargin(Paper $paper): int
-    {
-        $margin = $this->trailingMargin;
-        foreach ($this->trailingPercentages as $length) {
-            try {
-                $margin = max($margin, $this->constraint->childMargin($length, $paper->printableWidthPx));
-            } catch (InvalidArgumentException) {
-                // Percentage margins resolve to whole pixels using the parent's width on the sheet that contains
-                // the row.
-            }
-        }
-
-        return $margin;
-    }
-
     public function closingSpace(Paper $paper, ?int $margin = null): int
     {
         $this->measureBottomPadding($paper);
@@ -173,7 +140,7 @@ final class BlockBox
         // For text, the last line must fit with the collapsed trailing margins. Galley has already counted the
         // child margins for a preceding empty row.
         if ($margin === null) {
-            $margin = $this->trailingMargin($paper);
+            $margin = $this->trailingMargins?->pixels($paper) ?? 0;
             if ($this->bottomInset > 0 || $this->block->flowRoot) {
                 $space += $margin;
                 $margin = 0;
@@ -189,7 +156,7 @@ final class BlockBox
                 // A percentage margin can resolve to a fraction of a pixel on one sheet and a whole number of
                 // pixels on the next.
             }
-            $margin = max($margin, $parent->trailingMargin($paper));
+            $margin = max($margin, $parent->trailingMargins?->pixels($paper) ?? 0);
             $parent->measureBottomPadding($paper);
             if ($parent->bottomInset > 0 || $parent->block->flowRoot) {
                 $space += $margin + $parent->bottomInset;

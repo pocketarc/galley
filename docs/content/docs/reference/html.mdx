@@ -122,6 +122,7 @@ sources:
   - src/Layout/LayoutTarget.php
   - src/Layout/PageCounters.php
   - src/Layout/BlockWidth.php
+  - src/Layout/TrailingMargins.php
   - src/Layout/BorderGroup.php
   - src/Layout/BorderSide.php
   - src/Layout/PatternedLine.php
@@ -4373,7 +4374,7 @@ A<br>B<br>C<br>D<br>E
 
 The third sheet has 30 pixels left below `E`. The empty paragraph's margins collapse to 11 pixels. The section keeps that margin inside its yellow background, so it needs 31 pixels for `F` and the margin together. The section starts on sheet four. With a 10-pixel top margin on the paragraph, it fits exactly below `E`.
 
-Galley checks trailing empty children with no child blocks of their own. If you wrap the empty paragraph in a `div` that also takes up no row, Galley can reject the layout when the margin forces a break.
+If you wrap the empty paragraph in a `div`, its margins collapse through the wrapper. `F` still starts sheet four. With `div { display: flow-root }`, the wrapper keeps the 11-pixel margin inside it. `F` stays below `E` on sheet three, and the empty `div` takes up 11 pixels on sheet four.
 
 A [horizontal rule](#horizontal-rules) can start a sheet. An empty block also takes up a row if it has a positive height, top or bottom padding, a top or bottom border, or child margins held inside a separate formatting context.
 
