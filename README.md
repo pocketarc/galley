@@ -854,6 +854,14 @@ Use `section + section { break-before: right }` to start each new section on a r
 
 Use `@page :blank { @top-center { content: none } }` to hide the centered header on pages that Galley inserts when a left or right break occurs. The footer is still printed. Use `@page :blank:left` to select only blank left-hand pages. A page containing an empty block with a fixed height does not match `:blank`.
 
+Use `@page :nth(3) { @top-center { content: "Notes" } }` to print a header on the third sheet. To select sheets 1, 4, 7 and so on, use `:nth(3n + 1)`. Galley counts inserted blank sheets. Changing the page name or resetting `counter(page)` does not restart the count.
+
+See the [CSS draft](https://www.w3.org/TR/css-gcpm-3/#document-page-selectors) for the definition of `:nth()` for pages. In Galley, `:nth()` and `:first` have the same specificity. The CSS Working Group has an [open question about page selector specificity](https://github.com/w3c/csswg-drafts/issues/3524).
+
+You can select pages by position only within the whole document. Galley rejects `@page Notes:nth(2)` and `@page :nth(2 of Notes)`.
+
+After sheet 3, the printable width and height of each ordinary sheet must match a reference size. To calculate that size, Galley applies the current page name to sheet 2 for even positions or sheet 3 for odd positions. Galley uses the current name even if the earlier sheet had a different name. Inserted blank sheets can have their own dimensions.
+
 Use `break-before: p\61 ge` to start a new page. In `@page :\66 irst`, the escape supplies the `f` in `:first`. Keep the colon literal.
 
 To print an appendix in landscape, add `@page appendix { size: landscape }` and `.appendix { page: appendix }` to your stylesheet. Wrap the appendix in `<div class="appendix">`. Galley starts a new sheet when the page name changes. The first paragraph after the appendix uses the surrounding page style again. Page names are case-sensitive.
