@@ -54,6 +54,8 @@ final class Stylesheet
         ...Declarations::BACKGROUND_DEFAULTS,
         'margin-top' => 0, 'margin-right' => 0, 'margin-bottom' => 0, 'margin-left' => 0,
         'padding-top' => 0, 'padding-right' => 0, 'padding-bottom' => 0, 'padding-left' => 0,
+        'width' => null, 'height' => null, 'min-width' => null, 'min-height' => null,
+        'max-width' => null, 'max-height' => null,
         'border-top-width' => Declarations::MEDIUM_LINE_WIDTH_PX, 'border-right-width' => Declarations::MEDIUM_LINE_WIDTH_PX,
         'border-bottom-width' => Declarations::MEDIUM_LINE_WIDTH_PX, 'border-left-width' => Declarations::MEDIUM_LINE_WIDTH_PX,
         'outline-width' => Declarations::MEDIUM_LINE_WIDTH_PX, 'outline-offset' => null,
@@ -1728,7 +1730,7 @@ final class Stylesheet
             if ($source !== null && ($value instanceof Length || $value instanceof LengthCalculation)) {
                 if ($page && $value->usesViewport()) {
                     throw new InvalidArgumentException(
-                        'Pages cannot inherit margins, padding, border widths, outline widths or outline offsets in viewport units. Use an absolute or font-relative length instead.'
+                        'Pages cannot inherit dimensions, margins, padding, border widths, outline widths or outline offsets expressed in viewport units. Use an absolute or font-relative length instead.'
                     );
                 }
                 if ($value->usesPageFont()) {

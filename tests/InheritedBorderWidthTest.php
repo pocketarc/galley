@@ -181,7 +181,7 @@ final class InheritedBorderWidthTest extends TestCase
     public function testPagesCannotInheritViewportRelativeWidths(string $name, string $length): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('Pages cannot inherit margins, padding, border widths, outline widths or outline offsets in viewport units. Use an absolute or font-relative length instead.');
+        $this->expectExceptionMessage('Pages cannot inherit dimensions, margins, padding, border widths, outline widths or outline offsets expressed in viewport units. Use an absolute or font-relative length instead.');
         Pdf::html('<style>html{'.$name.':'.$length.'}@page{border:solid;outline:solid;'.$name.':inherit}</style>X');
     }
 
