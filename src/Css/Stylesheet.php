@@ -84,6 +84,7 @@ final class Stylesheet
     private array $papers = [];
     private SplObjectStorage $styles;
     private SplObjectStorage $generated;
+    private ?SplObjectStorage $summaries = null;
     private ?SplObjectStorage $discardingSubtrees = null;
     private bool $mayHideElements;
     private bool $hasInheritedBackground = false;
@@ -162,6 +163,9 @@ final class Stylesheet
             $properties += ListHints::forElement($element, $this->counterStyles, $reverted[$element] ?? []);
             $this->styles[$element] = $properties;
             $this->checkCounterReset($properties);
+        }
+        foreach ($document->querySelectorAll('details') as $details) {
+            $this->prepareSummary($details);
         }
         $root = $document->documentElement;
         $style = $root === null ? [] : ($this->styles[$root] ?? []);
@@ -475,6 +479,35 @@ final class Stylesheet
         return in_array($display, [...self::BLOCK_DISPLAYS, ...self::LIST_DISPLAYS], true);
     }
 
+    private function prepareSummary(Element $details): void
+    {
+        $summary = $details->firstElementChild;
+        while ($summary !== null && $summary->localName !== 'summary') {
+            $summary = $summary->nextElementSibling;
+        }
+        if ($summary === null) {
+            // Author selectors do not match the default summary in the browser's shadow tree.
+            $summary = $this->document->createElement('summary');
+            $summary->textContent = 'Details';
+        }
+        $this->summaries ??= new SplObjectStorage();
+        $this->summaries[$details] = $summary;
+        $open = $details->hasAttribute('open');
+        $this->mayHideElements = $this->mayHideElements || !$open;
+        $this->hasListItems = true;
+
+        $properties = $this->styles[$summary] ?? [];
+        if (!$summary->hasAttribute('hidden')) {
+            $properties['display'] ??= [[], 'list-item'];
+        }
+        $this->styles[$summary] = $properties + [
+            // Summary markers must not advance the surrounding list counter.
+            'counter-increment' => [[], [['list-item', 0]]],
+            'list-style-type' => [[], $open ? ListSymbol::DisclosureOpen : ListSymbol::DisclosureClosed],
+            'list-style-position' => [[], 'inside'],
+        ];
+    }
+
     private function isListItem(Element $element): bool
     {
         $display = $this->styles[$element]['display'][1] ?? null;
@@ -486,6 +519,11 @@ final class Stylesheet
     {
         if (!$this->mayHideElements) {
             return false;
+        }
+
+        if ($this->summaries !== null && $element->parentElement?->localName === 'details'
+            && !$element->parentElement->hasAttribute('open') && $this->summaries[$element->parentElement] !== $element) {
+            return true;
         }
 
         // Authors must be able to override [hidden] with a type selector alone.
@@ -1155,9 +1193,12 @@ final class Stylesheet
                 $counters, $depth + 1, $quotes, $listType, $position);
         }
         $hasGeneratedChild = false;
-        for ($child = $element->firstElementChild; $child !== null; $child = $child->nextElementSibling) {
-            if ($this->generateSubtree($child, $pseudo, $counters, $depth + 1, $quotes, $listType, $position)) {
-                $hasGeneratedChild = true;
+        if ($element->firstElementChild !== null || isset($this->summaries[$element])) {
+            foreach ($this->childNodes($element, generated: false) as $child) {
+                if ($child instanceof Element
+                    && $this->generateSubtree($child, $pseudo, $counters, $depth + 1, $quotes, $listType, $position)) {
+                    $hasGeneratedChild = true;
+                }
             }
         }
         if (isset($rules['after'])) {
@@ -1348,20 +1389,29 @@ final class Stylesheet
         }
     }
 
-    public function childNodes(HTMLDocument|Element $parent): iterable
+    public function childNodes(HTMLDocument|Element $parent, bool $generated = true): iterable
     {
-        $sides = $this->generated[$parent] ?? [];
+        $sides = $generated ? ($this->generated[$parent] ?? []) : [];
+        $summary = $this->summaries[$parent] ?? null;
 
-        return $sides === [] ? $parent->childNodes : $this->withGeneratedText($parent, $sides);
+        return $sides === [] && $summary === null ? $parent->childNodes : $this->renderedNodes($parent, $sides, $summary);
     }
 
-    private function withGeneratedText(HTMLDocument|Element $parent, array $sides): iterable
+    private function renderedNodes(HTMLDocument|Element $parent, array $sides, ?Element $summary): iterable
     {
         if (isset($sides['before'])) {
             yield $this->generatedNode($sides['before']);
         }
-        foreach ($parent->childNodes as $child) {
-            yield $child;
+        // Preserve source order for selector matching and ID lookup.
+        if ($summary !== null) {
+            yield $summary;
+        }
+        if ($summary === null || ($parent instanceof Element && $parent->hasAttribute('open'))) {
+            foreach ($parent->childNodes as $child) {
+                if ($child !== $summary) {
+                    yield $child;
+                }
+            }
         }
         if (isset($sides['after'])) {
             yield $this->generatedNode($sides['after']);

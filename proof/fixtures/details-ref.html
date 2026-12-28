@@ -1,0 +1,15 @@
+<!doctype html>
+<style>
+  @page { size: 256px 160px; margin: 10px; }
+  div { display: list-item; list-style: disclosure-closed inside; }
+  .expanded { list-style-type: disclosure-open; }
+  .nested { margin-left: 20px; }
+  div::marker { color: green; }
+  .default::marker { color: black; }
+</style>
+<div>Orders</div>
+<div class="expanded" style="color: navy">Returns</div>
+<p>Keep the receipt.</p>
+<div class="nested">Fees</div>
+<div class="expanded default">Details</div>
+<p>Total</p>

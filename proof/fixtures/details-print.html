@@ -1,0 +1,19 @@
+<!doctype html>
+<link rel="match" href="details-ref.html">
+<style>
+  @page { size: 256px 160px; margin: 10px; }
+  details:open > summary { color: navy; }
+  details details { padding-left: 20px; }
+  summary::marker { color: green; }
+  [hidden] { display: block; }
+</style>
+<details>
+  <summary>Orders</summary>
+  <h1 hidden>Hidden</h1>
+</details>
+<details open>
+  <summary>Returns</summary>
+  <p>Keep the receipt.</p>
+  <details><summary>Fees</summary>Hidden</details>
+</details>
+<details open><p>Total</p></details>

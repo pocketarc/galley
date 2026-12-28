@@ -20,6 +20,7 @@ final class Markup
         'meta' => ['charset', 'name', 'content'],
         'link' => ['rel', 'href'],
         'body' => self::TEXT_ATTRIBUTES,
+        'details' => [...self::TEXT_ATTRIBUTES, 'open', 'name'],
         'blockquote' => [...self::TEXT_ATTRIBUTES, 'cite'],
         'ol' => [...self::TEXT_ATTRIBUTES, 'start', 'reversed', 'type'],
         'ul' => [...self::TEXT_ATTRIBUTES, 'type'],
@@ -45,7 +46,7 @@ final class Markup
     public static function isContentBlock(string $tag): bool
     {
         return TextRole::tryFrom($tag) !== null || in_array($tag, [
-            'div', 'main', 'article', 'section', 'aside', 'nav', 'header', 'footer', 'hgroup', 'search',
+            'div', 'main', 'article', 'section', 'aside', 'nav', 'header', 'footer', 'hgroup', 'search', 'details', 'summary',
             'address', 'blockquote', 'figure', 'figcaption', 'dl', 'dt', 'dd', 'ol', 'ul', 'menu', 'li', 'pre', 'hr',
         ], true);
     }
@@ -82,6 +83,18 @@ final class Markup
         self::validate($html);
 
         $document = HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8');
+        // Only the first open disclosure in each nonempty name group remains open.
+        $groups = [];
+        foreach ($document->querySelectorAll('details[open][name]') as $details) {
+            $name = $details->getAttribute('name') ?? '';
+            if ($name === '') {
+                continue;
+            }
+            if (isset($groups[$name])) {
+                $details->removeAttribute('open');
+            }
+            $groups[$name] = true;
+        }
         foreach ($document->querySelectorAll('bdi, [dir=auto i]') as $element) {
             if (Direction::of($element, 'ltr') !== 'ltr') {
                 throw new InvalidArgumentException(self::DIRECTION_ERROR);
