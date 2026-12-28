@@ -60,7 +60,7 @@ final class Stylesheet
         'border-bottom-width' => Declarations::MEDIUM_LINE_WIDTH_PX, 'border-left-width' => Declarations::MEDIUM_LINE_WIDTH_PX,
         'outline-width' => Declarations::MEDIUM_LINE_WIDTH_PX, 'outline-offset' => null,
         'break-before' => PageBreak::Auto, 'break-after' => PageBreak::Auto, 'break-inside' => PageBreak::Auto,
-        'margin-break' => 'auto', 'page' => null, 'contain' => 'none', 'box-sizing' => 'content-box',
+        'margin-break' => 'auto', 'page' => null, 'contain' => null, 'box-sizing' => 'content-box',
         'border-top-style' => 'none', 'border-right-style' => 'none', 'border-bottom-style' => 'none',
         'border-left-style' => 'none', 'outline-style' => 'none',
         'border-top-color' => Color::CURRENT, 'border-right-color' => Color::CURRENT,
@@ -1239,7 +1239,7 @@ final class Stylesheet
         if ($hidden || $this->skipsContent($element)) {
             return false;
         }
-        if (in_array($properties['contain'][1] ?? null, ['style', 'style paint'], true)) {
+        if ($properties['contain'][1]->style ?? false) {
             // The element's own counter changes apply in the surrounding scope before
             // descendants and generated content enter the nested scope.
             $counters->containStyle($depth + 1);
@@ -1507,6 +1507,11 @@ final class Stylesheet
         return array_map(static fn (string|Element $side) => MarginContent::normalize(
             is_string($side) ? $side : $side->textContent,
         ), $this->generated[$element] ?? []);
+    }
+
+    public function containsLayout(Element $element): bool
+    {
+        return ($this->styles[$element]['contain'][1]->layout ?? false) && $this->isBlock($element);
     }
 
     public function pageBreak(Element $element, string $property): PageBreak

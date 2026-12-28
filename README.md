@@ -629,6 +629,10 @@ When you specify two values for `text-overflow`, put the left marker first and t
 
 Use `overflow: clip; overflow-clip-margin: content-box 3px` to let ink extend 3 pixels beyond the content edge. The default edge is `padding-box`. You can also use `border-box`. A negative length moves the edge inward, as described in the [CSS Overflow editor's draft](https://drafts.csswg.org/css-overflow-3/#overflow-clip-margin). A child cannot paint past an ancestor's clip.
 
+Use `section { contain: layout }` to keep child margins inside a section without clipping its contents. If you set `break-before: page` on the first child, the child starts on the next page. The section's top border and padding stay on the current page.
+
+Use `contain: content` to combine `layout`, `style` and `paint`. Galley also clips the section's contents. Its descendants have their own scope for counters and quote nesting.
+
 Use `section { contain: paint }` to clip the section's contents at the padding edge and keep child margins separate from the section's margins. Set `overflow-clip-margin: 4px` to allow up to four pixels of extra ink beyond the padding edge. The ink reaches that allowance when content paints there. Clipped text remains in the PDF and can be copied. Use `contain: style paint` to isolate counter changes and quote nesting.
 
 Set `--axes: clip visible` and `--cut: -0.5em` on a parent. For a block with `overflow: var(--axes); overflow-clip-margin: var(--cut)`, 8 pixels are clipped from the left and right edges when the block's font size is 16 pixels. `em` clip margins use the font size of the block that applies them. Vertical overflow remains visible.

@@ -18,6 +18,7 @@ final readonly class Block
 {
     public iterable|Closure $children;
     public bool $flowRoot;
+    public bool $containsLayout;
     public int|Length|ComputedLength $marginTop;
     public int|Length|ComputedLength $marginBottom;
     public int|Length|ComputedLength|null $marginLeft;
@@ -73,11 +74,13 @@ final readonly class Block
         public ?LayoutTarget $target = null,
         public ?Closure $openingPage = null,
         public array $decorations = [],
+        public bool $separateOpening = false,
     ) {
         $this->scrollContainer = Declarations::scrollContainer($style);
         $this->textOverflow = $style['text-overflow'] ?? 'clip';
-        $paint = self::containsPaint($style);
-        $this->flowRoot = $root || $paint || $this->scrollContainer
+        $paint = $style['contain']->paint ?? false;
+        $this->containsLayout = $style['contain']->layout ?? false;
+        $this->flowRoot = $root || $paint || $this->containsLayout || $this->scrollContainer
             || in_array($style['display'] ?? null, ['flow-root', 'flow-root list-item'], true);
         $this->marginTop = $style['margin-top'] ?? 0;
         $this->marginBottom = $style['margin-bottom'] ?? 0;
@@ -125,11 +128,6 @@ final readonly class Block
         $this->bookmark = Bookmark::forBlock($role, $style);
         $this->strings = $style['string-set'] ?? [];
         $this->marker = $style['marker'] ?? null;
-    }
-
-    public static function containsPaint(array $style): bool
-    {
-        return in_array($style['contain'] ?? null, ['paint', 'style paint'], true);
     }
 
     public static function heightLimits(array $style, ?int $containingHeight): array
