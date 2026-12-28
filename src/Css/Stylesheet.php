@@ -63,6 +63,7 @@ final class Stylesheet
     private readonly ComputedFont $rootFont;
     private readonly TextTransform $rootTransform;
     private readonly LengthCalculation|string $rootUnderlineOffset;
+    private readonly string $rootUnderlinePosition;
     private array $pendingRules = [];
     private int $declarationOrder = 0;
     private array $pendingCounters = [];
@@ -190,6 +191,7 @@ final class Stylesheet
         $this->rootColor = Color::resolve($style['color'][1] ?? null, Color::BLACK);
         $this->rootTransform = $style['text-transform'][1] ?? TextTransform::None;
         $this->rootUnderlineOffset = $style['text-underline-offset'][1] ?? 'auto';
+        $this->rootUnderlinePosition = $style['text-underline-position'][1] ?? 'auto';
         // For text-align-last on the root, 'match-parent' resolves to 'start'
         // and 'inherit' to 'auto'.
         $last = $style['text-align-last'][1] ?? TextAlign::Auto;
@@ -807,6 +809,8 @@ final class Stylesheet
                 ? $value->compute($font, $this->rootFont, $viewport) : $value;
         }
         if (in_array('underline', $lines, true)) {
+            $style['text-underline-position'] = $rules[$prefix.'text-underline-position'][1]
+                ?? $rules['text-underline-position'][1] ?? $this->rootUnderlinePosition;
             $offset = $rules[$prefix.'text-underline-offset'][1] ?? 'inherit';
             $source = $font;
             if ($offset === 'inherit') {
@@ -2208,7 +2212,7 @@ final class Stylesheet
                 'writing-mode', 'direction', 'white-space-collapse', 'text-wrap-mode', 'text-wrap-style', 'widows', 'orphans',
                 'overflow-wrap', 'word-break', 'hyphens', 'hyphenate-character', 'text-transform', 'tab-size', 'color' => $display !== null,
                 'text-decoration-line', 'text-decoration-color', 'text-decoration-style',
-                'text-decoration-thickness', 'text-underline-offset' => $display !== null,
+                'text-decoration-thickness', 'text-underline-offset', 'text-underline-position' => $display !== null,
                 'baseline-source', 'alignment-baseline', 'baseline-shift' => $inline,
                 'background-color', 'background-clip' => $content,
                 'overflow-x', 'overflow-y', 'overflow-clip-margin', 'text-overflow'

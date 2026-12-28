@@ -103,6 +103,23 @@ final class MarginBoxDecorationTest extends TestCase
             $line->decorations()['underline']);
     }
 
+    #[TestWith(['', '', 7])]
+    #[TestWith(['inherit', 'unset', 7])]
+    #[TestWith(['initial', '', 2])]
+    #[TestWith(['from-font', 'inherit', 4])]
+    #[TestWith(['from-font', 'right under', 7])]
+    #[TestWith(['under', 'initial', 2])]
+    #[TestWith(['under', 'from-font left', 4])]
+    public function testThePageLabelInheritsTheUnderlinePosition(string $page, string $label, int $distance): void
+    {
+        $page = $page === '' ? '' : 'text-underline-position:'.$page.';';
+        $label = $label === '' ? '' : 'text-underline-position:'.$label.';';
+        $html = '<style>html{text-underline-position:under}@page{margin:40px;text-underline-offset:2px;'
+            .$page.'@top-left{font:20px/32px Courier;content:"g";'.$label.'text-decoration:underline 1px}}</style>X';
+        [$line] = $this->lines($html);
+        self::assertEquals($distance, $line->decorations()['underline'][0]->topPx - $line->baselinePx);
+    }
+
     public function testChangedCounterTextAndSpacingDetermineTheLineLength(): void
     {
         $html = '<style>@page {font:20px/24px Courier; @bottom-right {content:"P " counter(page);'
@@ -157,6 +174,7 @@ final class MarginBoxDecorationTest extends TestCase
     #[TestWith(['text-underline-offset:calc(20% + 5vi)'])]
     #[TestWith(['text-decoration-style:striped'])]
     #[TestWith(['text-underline-offset:1vh'])]
+    #[TestWith(['text-underline-position:under from-font'])]
     public function testInvalidDecorationsFailInInactiveRules(string $css): void
     {
         $this->expectException(InvalidArgumentException::class);

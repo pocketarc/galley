@@ -215,6 +215,8 @@ final class Declarations
                 $properties = $spacing === null ? [] : [$name => $spacing];
             } elseif ($name === 'text-underline-offset') {
                 $properties = self::underlineOffset($value, viewport: !$page);
+            } elseif ($name === 'text-underline-position') {
+                $properties = self::underlinePosition($value);
             } elseif ($name === 'text-transform') {
                 $transform = TextTransform::tryFrom($value);
                 $properties = $transform === null ? [] : [$name => $transform];
@@ -352,6 +354,7 @@ final class Declarations
             'box-sizing' => $value === 'inherit' ? null : [$name => 'content-box'],
             'color' => [$name => $initial ? Color::BLACK : null],
             'text-transform' => [$name => $initial ? TextTransform::None : null],
+            'text-underline-position' => [$name => $initial ? 'auto' : null],
             'text-indent' => [$name => $initial ? TextIndent::parse('0') : null],
             'text-justify' => [$name => $initial ? 'auto' : null],
             'text-align' => [
@@ -386,6 +389,29 @@ final class Declarations
             'direction' => [$name => 'ltr'],
             default => null,
         };
+    }
+
+    private static function underlinePosition(string $value): array
+    {
+        if ($value === 'auto') {
+            return ['text-underline-position' => 'auto'];
+        }
+        $parts = Tokenizer::components($value, 2);
+        if (!$parts) {
+            return [];
+        }
+        $position = $side = null;
+        foreach ($parts as $part) {
+            if ($position === null && ($part === 'under' || $part === 'from-font')) {
+                $position = $part;
+            } elseif ($side === null && ($part === 'left' || $part === 'right')) {
+                $side = $part;
+            } else {
+                return [];
+            }
+        }
+
+        return ['text-underline-position' => trim($position.' '.$side)];
     }
 
     private static function underlineOffset(string $value, bool $viewport): array
@@ -758,6 +784,8 @@ final class Declarations
                 $properties = self::spacing($parts[1], $parts[2] ?? null, strtolower($value), marginBox: true);
             } elseif ($name === 'text-underline-offset') {
                 $properties = self::underlineOffset(strtolower($value), viewport: false);
+            } elseif ($name === 'text-underline-position') {
+                $properties = self::underlinePosition(strtolower($value));
             } elseif ($name === 'text-decoration' || str_starts_with($name, 'text-decoration-')) {
                 $properties = TextDecoration::parse($name, strtolower($value), viewport: false);
             } elseif ($name === 'box-sizing' || in_array($name, self::ALIGNMENT_PROPERTIES, true)) {

@@ -331,6 +331,7 @@ sources:
   - tests/TextAlignTest.php
   - tests/TextColorTest.php
   - tests/TextDecorationTest.php
+  - tests/UnderlinePositionTest.php
   - tests/ErrorDecorationTest.php
   - tests/DecorationOpacityTest.php
   - tests/TextDefaultsTest.php
@@ -853,15 +854,39 @@ Use [`spelling-error` or `grammar-error`](https://drafts.csswg.org/css-text-deco
 <span style="text-decoration-line: grammar-error">jump</span> high.</p>
 ```
 
-Each mark must be the only line value in its declaration. You can supply a color, style and thickness in the shorthand. The mark ignores those settings and `text-underline-offset`, even when the decoration color is `transparent`. A child can still inherit those settings for a separate underline.
+Each mark must be the only line value in its declaration. You can supply a color, style and thickness in the shorthand. The mark ignores those settings, `text-underline-position` and `text-underline-offset`, even when the decoration color is `transparent`. A child can still inherit those settings for a separate underline.
 
 The wave starts one tenth of the font size below the baseline. Its stroke is one twentieth of the font size. At 20 pixels, the stroke is one pixel thick and the peaks are six pixels apart.
+
+### Underline position
+
+[`text-underline-position`](https://drafts.csswg.org/css-text-decor-4/#propdef-text-underline-position) sets the origin for `text-underline-offset`. The element that starts an underline chooses its position. Children inherit the property for their own underlines. The `text-decoration` shorthand leaves both settings in place.
+
+| Position | Where an offset of zero places the top edge | With an automatic offset |
+| --- | --- | --- |
+| `auto` (initial) | At the baseline | One tenth of the font size below the baseline |
+| `from-font` | At the font's preferred position, one tenth of the font size below the baseline for all twelve built-in faces | At the preferred position |
+| `under` | At the bottom of the lowest em box among the letters covered on this line | At the same edge |
+
+```html
+<style>
+  p { font: 20px/32px Courier; text-decoration: underline; text-underline-position: under }
+  sub { font: 12px/12px Courier }
+</style>
+<p>H<sub>2</sub>O</p>
+```
+
+The bottom of each 20-pixel letter's em box sits 5 pixels below the baseline. The subscript has a baseline 4 pixels lower and a 3-pixel descent. One continuous underline runs 7 pixels below the paragraph's baseline. With `text-underline-offset: 2px`, the distance increases to 9 pixels. Some glyphs can extend past the em box.
+
+Galley measures each wrapped line separately. With [an ellipsis](#text-overflow), only the visible letters and the marker count. An empty marker adds no height.
+
+You can use `left` or `right` alone or combine either with `under` or `from-font` in either order. These side preferences apply to vertical writing. Galley lays out horizontal text, so `left` alone acts like `auto` and `right under` acts like `under`. Use `initial` to return to `auto`. Both `inherit` and `unset` take the parent's position.
 
 ### Line thickness and underline offset
 
 With `auto` or `from-font`, the [thickness](https://www.w3.org/TR/css-text-decor-4/#propdef-text-decoration-thickness) is one twentieth of the font size in all twelve built-in faces. A line that starts on an inline element uses that element's size. A line that comes from a block uses the size of the block that contains the text. Changing the size of a word leaves the surrounding underline intact. An explicit thickness sets the same width for all lines that start on the element. The minimum explicit thickness is one CSS pixel. Zero and negative values draw a one-pixel line.
 
-[`text-underline-offset`](https://www.w3.org/TR/css-text-decor-4/#propdef-text-underline-offset) takes `auto`, a length, a percentage of the font size or a [calculation](#calculations-for-text). The initial value `auto` puts the top edge of the underline one tenth of the font size below the baseline. Zero places it at the baseline. Negative values move it above the baseline. The offset affects only underlines and stays in effect when you set the `text-decoration` shorthand.
+[`text-underline-offset`](https://www.w3.org/TR/css-text-decor-4/#propdef-text-underline-offset) takes `auto`, a length, a percentage of the font size or a [calculation](#calculations-for-text). Positive values move the underline down from the [selected position](#underline-position). Negative values move it up. The offset affects only underlines and stays in effect when you set the `text-decoration` shorthand.
 
 ```css
 section { font-size: 20px; text-underline-offset: 20% }
@@ -2979,7 +3004,7 @@ You can also use `var()` with the following text properties wherever Galley supp
 | [Inline vertical alignment](#inline-vertical-alignment) | `vertical-align`, `baseline-source`, `alignment-baseline`, `baseline-shift` |
 | [White space](#white-space), [wrapping](#balanced-lines) and [tabs](#tab-stops) | `white-space`, `white-space-collapse`, `text-wrap`, `text-wrap-mode`, `text-wrap-style`, `tab-size` |
 | [Wrapping](#wrapping-between-characters) and hyphenation | `overflow-wrap`, `word-wrap`, `word-break`, `line-break`, `hyphens`, `hyphenate-character` |
-| Case and [underlining](#text-decorations) | `text-transform`, `text-underline-offset` |
+| Case and [underlining](#text-decorations) | `text-transform`, `text-underline-offset`, `text-underline-position` |
 
 A variable can supply a whole value or part of one. For example, `--channels: 0 51 102` works in `rgb(var(--channels))`. Keep each token intact. Use `--width: 2px` and `border: var(--width) solid`. Writing `--width: 2` and `var(--width)px` leaves two separate tokens.
 
@@ -3863,6 +3888,7 @@ Each box accepts the properties in this table and their [logical equivalents](/r
 | [`text-indent`](/reference/html/#margin-label-indentation) | A signed length, percentage or `calc()` expression with optional `hanging` and `each-line` | Inherited from the page |
 | [`text-justify`](/reference/html/#justification-method) | `auto`, `none`, `inter-word`, `inter-character` or `distribute` | Inherited from the page |
 | [`text-decoration`](/reference/html/#margin-label-decorations) | A [line, style, thickness and color](/reference/html/#text-decorations) in any order, or the individual longhands | `none solid auto currentColor` |
+| [`text-underline-position`](/reference/html/#underline-position) | `auto`, `under`, `from-font`, `left` or `right`. Either side can accompany `under` or `from-font`. | Inherited from the page |
 | [`text-underline-offset`](/reference/html/#margin-label-decorations) | `auto`, a signed length, a percentage or a [calculation](#calculations-for-text) | Inherited from the page |
 | [`text-transform`](/reference/html/#letter-case) | `none`, `uppercase`, `lowercase` or `capitalize` | Inherited from the page |
 | `vertical-align` | `top`, `middle` or `bottom` within the box | See the table above |
@@ -4113,7 +4139,7 @@ The first stroke of the double underline starts 3 pixels below the baseline. The
 
 The label gets its own line settings. A decoration on `html` or `body` stays in the document. Galley rejects `text-decoration` and its longhands directly in `@page`.
 
-[`text-underline-offset`](/reference/html/#line-thickness-and-underline-offset) inherits from `html` through `@page` to each margin box. A length uses the font where you set it. A percentage uses the label's font size. For example, `text-underline-offset: calc(20% - 0.1em)` on a 20-pixel page gives a 30-pixel label a 4-pixel offset. Set `text-underline-offset: initial` on one label to restore the automatic offset. Galley rejects viewport units for line thickness and offset in margin boxes and for the offset in `@page`.
+Both [`text-underline-position`](#underline-position) and [`text-underline-offset`](#line-thickness-and-underline-offset) inherit from `html` through `@page` to each margin box. Adding `text-underline-position: under` to the page in this example moves the first stroke from 3 to 8 pixels below the baseline. A length uses the font where you set it. A percentage uses the label's font size. For example, `text-underline-offset: calc(20% - 0.1em)` on a 20-pixel page gives a 30-pixel label a 4-pixel offset. Set `text-underline-offset: initial` on one label to restore the automatic offset. Galley rejects viewport units for line thickness and offset in margin boxes and for the offset in `@page`.
 
 ### Margin box dimensions
 

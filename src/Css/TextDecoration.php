@@ -24,6 +24,7 @@ final readonly class TextDecoration
         private string $lineStyle,
         private ComputedLength|string $thickness,
         private ComputedLength|string $offset,
+        private string $position,
         public array $active,
     ) {}
 
@@ -103,6 +104,7 @@ final readonly class TextDecoration
         $lineStyle = $style['text-decoration-style'] ?? 'solid';
         $thickness = $style['text-decoration-thickness'] ?? 'auto';
         $offset = $style['text-underline-offset'] ?? 'inherit';
+        $position = $style['text-underline-position'] ?? $parent->position ?? 'auto';
         if ($lines === 'inherit') {
             $lines = $parent->lines ?? [];
         }
@@ -134,7 +136,7 @@ final readonly class TextDecoration
             }
         }
         if ($lines === [] && $color === Color::CURRENT && $lineStyle === 'solid'
-            && $thickness === 'auto' && $offset === 'auto' && $active === []) {
+            && $thickness === 'auto' && $offset === 'auto' && $position === 'auto' && $active === []) {
             return null;
         }
         foreach ($lines as $line) {
@@ -154,9 +156,11 @@ final readonly class TextDecoration
                 continue;
             }
             $active[] = new InlinePaint($line, Color::resolve($color, $style['color']), $size, $box->rise ?? 0,
-                $top, $width, $lineStyle, $box?->subtree);
+                $top, $width, $lineStyle, $box?->subtree,
+                $line === 'underline' && $position !== 'left' && $position !== 'right'
+                    ? explode(' ', $position, 2)[0] : 'auto');
         }
 
-        return new self($lines, $color, $lineStyle, $thickness, $offset, $active);
+        return new self($lines, $color, $lineStyle, $thickness, $offset, $position, $active);
     }
 }
