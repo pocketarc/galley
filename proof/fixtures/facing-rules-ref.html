@@ -1,0 +1,20 @@
+<!doctype html>
+<style>
+  html { font: 20px/24px Courier }
+  @page { size: 180px 96px; margin: 24px }
+  section + section { break-before: page }
+  div { height: 4px; background: navy }
+  .narrow { width: 48px; margin-left: 24px }
+  .wide { width: 60px; margin-left: 30px }
+</style>
+<section>A<br>B</section>
+<section>C<br>D</section>
+<section>
+  <div class="narrow"></div>
+  ABCDEFGH
+</section>
+<section>
+  IJKLMNOP
+  <div class="wide"></div>
+</section>
+<section>QRSTUVWX<br>YZ</section>
