@@ -6,6 +6,7 @@ namespace PocketArc\Galley\Layout;
 
 use InvalidArgumentException;
 use PocketArc\Galley\Html\ElementStrings;
+use PocketArc\Galley\Html\InternalLink;
 use PocketArc\Galley\Html\Language;
 use PocketArc\Galley\Html\SpaceMode;
 use PocketArc\Galley\Html\TextRun;
@@ -32,7 +33,7 @@ final class InlineText
     private string $activeColor;
     private ?Language $activeLanguage = null;
     private array $activeDecorations = [];
-    private ?LayoutTarget $activeLink = null;
+    private ?InternalLink $activeLink = null;
     private InlineBox $activeFont;
     private array $struts = [];
     private array $strings = [];

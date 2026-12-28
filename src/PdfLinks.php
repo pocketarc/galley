@@ -12,7 +12,7 @@ use PocketArc\Galley\Layout\TextLine;
 final class PdfLinks
 {
     private array $destinations = [];
-    private array $ids = [];
+    private array $lastLink = [];
     private array $links = [];
 
     public function destination(LayoutTarget $target, Paper $paper, int $page): void
@@ -43,19 +43,19 @@ final class PdfLinks
                 $fragments[] = $reference;
                 $tags[$offset] = "/Span << /MCID {$mcid} >> BDC\n";
             } else {
-                $key = spl_object_id($link);
-                $id = $this->ids[$paragraph][$key] ?? null;
-                if ($id === null || $fragments[array_key_last($fragments)] !== "{$id} 0 R") {
+                $id = $this->lastLink[$paragraph] ?? null;
+                if ($id === null || $this->links[$id]['source'] !== $link
+                    || $fragments[array_key_last($fragments)] !== "{$id} 0 R") {
                     $objects[] = '';
-                    $id = $this->ids[$paragraph][$key] = count($objects);
+                    $id = $this->lastLink[$paragraph] = count($objects);
                     $fragments[] = "{$id} 0 R";
-                    $this->links[$id] = ['parent' => $paragraph, 'key' => $link->key, 'label' => '', 'items' => []];
+                    $this->links[$id] = ['parent' => $paragraph, 'source' => $link, 'label' => '', 'items' => []];
                 }
                 $parents[] = "{$id} 0 R";
                 $tags[$offset] = "/Link << /MCID {$mcid} >> BDC\n";
                 $this->links[$id]['items'][] = [$reference, $page, $rect];
                 $remaining = PdfWriter::MAX_STRING_BYTES + 1 - strlen($this->links[$id]['label']);
-                if ($remaining > 0) {
+                if ($link->label === '' && $remaining > 0) {
                     $length = max(0, min($end, strlen($line->text) - $line->hyphenLength) - $offset);
                     $source = substr($line->original ?? $line->text, $offset, $length);
                     $source = str_replace(TextRun::CONTINUATION, '', $source);
@@ -97,16 +97,29 @@ final class PdfLinks
     {
         // Resolve link destinations after all page objects have numbers.
         $annotations = [];
+        $labels = [];
         foreach ($this->links as $id => $link) {
-            $dest = $this->destinations[$link['key']] ?? null;
-            $label = rtrim($link['label'], ' ');
-            if (strlen($label) > PdfWriter::MAX_STRING_BYTES) {
-                $label = substr($label, 0, PdfWriter::MAX_STRING_BYTES - 3).'...';
-            }
-            $label = '<'.WinAnsi::labelHex($label).'>';
-            if ($dest !== null && count($link['items']) > 1) {
-                $objects[] = $label;
-                $label = count($objects).' 0 R';
+            $source = $link['source'];
+            $dest = $this->destinations[$source->key] ?? null;
+            $alt = '';
+            if ($dest !== null && $source->label !== '') {
+                $key = spl_object_id($source);
+                if (!isset($labels[$key])) {
+                    $objects[] = '<'.PdfWriter::encodeTextString('Alt', $source->label).'>';
+                    $labels[$key] = count($objects).' 0 R';
+                }
+                $label = $labels[$key];
+                $alt = " /Alt {$label}";
+            } else {
+                $label = rtrim($link['label'], ' ');
+                if (strlen($label) > PdfWriter::MAX_STRING_BYTES) {
+                    $label = substr($label, 0, PdfWriter::MAX_STRING_BYTES - 3).'...';
+                }
+                $label = '<'.WinAnsi::labelHex($label).'>';
+                if ($dest !== null && count($link['items']) > 1) {
+                    $objects[] = $label;
+                    $label = count($objects).' 0 R';
+                }
             }
             $kids = [];
             foreach ($link['items'] as [$reference, $page, $rect]) {
@@ -125,7 +138,7 @@ final class PdfLinks
                 self::checkCount(count($kids));
             }
             $role = $dest === null ? 'Span' : 'Link';
-            $objects[$id] = "<< /Type /StructElem /S /{$role} /P {$link['parent']} 0 R /K [".implode(' ', $kids).'] >>';
+            $objects[$id] = "<< /Type /StructElem /S /{$role} /P {$link['parent']} 0 R{$alt} /K [".implode(' ', $kids).'] >>';
         }
         foreach ($annotations as $page => $refs) {
             self::checkCount(count($refs));

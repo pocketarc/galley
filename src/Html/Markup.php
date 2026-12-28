@@ -24,7 +24,7 @@ final class Markup
         'ol' => [...self::TEXT_ATTRIBUTES, 'start', 'reversed', 'type'],
         'ul' => [...self::TEXT_ATTRIBUTES, 'type'],
         'li' => [...self::TEXT_ATTRIBUTES, 'value', 'type'],
-        'a' => [...self::TEXT_ATTRIBUTES, 'name', 'href', 'target', 'download', 'ping', 'rel', 'hreflang', 'type', 'referrerpolicy'],
+        'a' => [...self::TEXT_ATTRIBUTES, 'name', 'href', 'aria-label', 'target', 'download', 'ping', 'rel', 'hreflang', 'type', 'referrerpolicy'],
         'q' => [...self::TEXT_ATTRIBUTES, 'cite'],
         'time' => [...self::TEXT_ATTRIBUTES, 'datetime'],
         'data' => [...self::TEXT_ATTRIBUTES, 'value'],

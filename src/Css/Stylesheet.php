@@ -13,6 +13,7 @@ use InvalidArgumentException;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Block;
 use PocketArc\Galley\Html\ElementStrings;
+use PocketArc\Galley\Html\InternalLink;
 use PocketArc\Galley\Html\ListHints;
 use PocketArc\Galley\Html\ListMarker;
 use PocketArc\Galley\Html\Markup;
@@ -368,13 +369,12 @@ final class Stylesheet
             }
             $this->layoutTargets ??= new SplObjectStorage();
             $this->links ??= new SplObjectStorage();
-            $link = new LayoutTarget($this->targetKey($target));
-            $this->links[$anchor] = $link;
-            $this->layoutTargets[$target] ??= $link;
+            $destination = $this->layoutTargets[$target] ??= new LayoutTarget($this->targetKey($target));
+            $this->links[$anchor] = new InternalLink($destination->key, $anchor->getAttribute('aria-label') ?? '');
         }
     }
 
-    public function linkFor(Element $anchor): ?LayoutTarget
+    public function linkFor(Element $anchor): ?InternalLink
     {
         return $this->links[$anchor] ?? null;
     }
