@@ -252,6 +252,7 @@ sources:
   - tests/PageBorderTest.php
   - tests/PaginationVariablesTest.php
   - tests/NamedPageProofTest.php
+  - tests/BlankPageTest.php
   - tests/PageSideBreakTest.php
   - tests/PageBreakAliasTest.php
   - tests/PageVariablesTest.php
@@ -3049,6 +3050,8 @@ The [first row](/explanation/pagination/#which-block-names-the-sheet) determines
 | `@page :left` | Left-hand sheets, by default 2, 4, 6 and so on |
 | `@page :first:right` | The first sheet if it starts on the right |
 | `@page :first:left` | The first sheet if it starts on the left |
+| `@page :blank` | Sheets inserted to honor a left or right break |
+| `@page :blank:left` | Inserted sheets on the left |
 | `@page Report` | Every sheet named `Report` |
 | `@page Report:first` | The first sheet of the document if its name is `Report` |
 | `@page Report:left` | Every left-hand sheet named `Report` |
@@ -3067,9 +3070,22 @@ Galley chooses a value for each page property separately, including each margin 
 
 1. An `!important` declaration beats a normal one, even in a general `@page` rule.
 2. A named selector beats an unnamed selector. For example, `Report` outranks `:first:first`.
-3. More occurrences of `:first` win. For example, `Report:first` outranks `Report`.
+3. More occurrences of `:first` or `:blank` win. For example, `Report:first` outranks `Report`, and `:blank` outranks `:left:left`.
 4. More occurrences of `:left` or `:right` win. For example, `Report:right:right` outranks `Report:right`, and `:first:right` outranks `:first`.
 5. The last declaration wins a tie.
+
+### Blank pages
+
+The [`:blank` pseudo-class](https://www.w3.org/TR/css-page-3/#blank-pseudo) matches only sheets inserted for a [block break](#block-breaks) with `left`, `right`, `recto` or `verso`. An empty document and a page with only a fixed-height empty block use ordinary page styles.
+
+An inserted page matches either `:left` or `:right`. It has no page name and cannot be the first printed page, so neither `Report:blank` nor `:first:blank` matches. A header, footer, border or background leaves the page blank for selector matching.
+
+```css
+@page :blank { @top-center { content: none } }
+@page :left { @top-center { content: "Order 1042" } }
+```
+
+On a blank left-hand page, the first rule hides the header even though the second rule comes later. Other margin boxes still use their own rules. A blank page increments the page counter by default. Set `@page :blank { counter-increment: page 0 }` to skip the increment. The physical sheet still counts toward `counter(pages)`.
 
 ### Page variables
 
@@ -5383,7 +5399,7 @@ Galley rejects transparent text. Partially transparent [colors](/reference/html/
 
 Page selectors reject the names `initial`, `inherit`, `unset`, `revert`, `revert-layer` and `default` regardless of case. In a `page` declaration, `initial` and `unset` select `auto`. Galley rejects the other four keywords. Quoted names, names starting with a digit and lists such as `page: Report, Notes` are invalid. The `page` property is invalid inside an `@page` rule.
 
-Whitespace separates `@page` from a page name. The name and any pseudo-classes must stay together, as in `@page Report:first:right`. Galley rejects `@pageReport`, `@page Report :first`, `@page Report:right :first`, unsupported pseudo-classes such as `:blank` and empty entries in a selector list.
+Whitespace separates `@page` from a page name. The name and any pseudo-classes must stay together, as in `@page Report:first:right`. Galley rejects `@pageReport`, `@page Report :first`, `@page Report:right :first`, unsupported pseudo-classes such as `:empty` and empty entries in a selector list.
 
 Galley throws `InvalidArgumentException` if an automatic break onto the third or a later sheet changes the [printable width](/reference/html/#printable-dimensions-at-page-breaks). For example, with a printable width of 200 pixels on the right and 180 on the left, text can flow from the first sheet to the second. An automatic break onto the third sheet fails.
 

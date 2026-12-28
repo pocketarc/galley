@@ -622,8 +622,8 @@ final class MarginBoxCssTest extends TestCase
         yield '@top-left { content: "Outside" }';
         yield 'p { counter-increment: page }';
         yield '@page Report :first { @top-left { content: "Text" } }';
-        yield '@page Report, :blank { @top-left { content: "Text" } }';
-        foreach ([':ri/**/ght', ': left', 'Report :left', 'Report:right :first', ':right:', ':left:blank'] as $selector) {
+        yield '@page Report, :empty { @top-left { content: "Text" } }';
+        foreach ([':ri/**/ght', ': left', 'Report :left', 'Report:right :first', ':right:', ':left:blanked'] as $selector) {
             yield '@page '.$selector.' { counter-increment: page }';
         }
         yield '@page A/**/B { @top-left { content: "Text" } }';

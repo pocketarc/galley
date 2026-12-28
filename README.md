@@ -615,6 +615,8 @@ Use `break-before: page` to start a section on a new page. If your template alre
 
 Use `section + section { break-before: right }` to start each new section on a right-hand page. If the previous section ends on the right, Galley inserts a blank left-hand page. The blank page counts toward the page total and can show a page number. Use `left` to start on the left. In Galley, `recto` means `right` and `verso` means `left`.
 
+Use `@page :blank { @top-center { content: none } }` to hide the centered header on pages that Galley inserts when a left or right break occurs. The footer is still printed. Use `@page :blank:left` to select only blank left-hand pages. A page containing an empty block with a fixed height does not match `:blank`.
+
 Use `break-before: p\61 ge` to start a new page. In `@page :\66 irst`, the escape supplies the `f` in `:first`. Keep the colon literal.
 
 To print an appendix in landscape, add `@page appendix { size: landscape }` and `.appendix { page: appendix }` to your stylesheet. Wrap the appendix in `<div class="appendix">`. Galley starts a new sheet when the page name changes. The first paragraph after the appendix uses the surrounding page style again. Page names are case-sensitive.
@@ -962,7 +964,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 621 visual comparisons include 357 test/reference pairs from the original Web Platform Tests (WPT).
+The 622 visual comparisons include 357 test/reference pairs from the original Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

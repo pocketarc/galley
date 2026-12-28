@@ -214,7 +214,7 @@ final class Stylesheet
             && (in_array($name, ['media', 'supports', 'page', 'counter-style'], true) || isset(self::MARGIN_BOXES[$name]));
     }
 
-    public function paperFor(string $name, int $index): Paper
+    public function paperFor(?string $name, int $index): Paper
     {
         [$key, $variant, $rules, $font] = $this->pageStyle($name, $index);
         $orientation = $rules['page-orientation'][1] ?? $this->defaults->orientation;
@@ -223,7 +223,7 @@ final class Stylesheet
         return $this->papers[$key][$variant] ??= $this->resolvePaper($rules, $font, $orientation);
     }
 
-    public function pageBackgroundFor(string $name, int $index): ?string
+    public function pageBackgroundFor(?string $name, int $index): ?string
     {
         [, , $rules] = $this->pageStyle($name, $index);
         $background = $rules['background-color'][1] ?? null;
@@ -231,7 +231,7 @@ final class Stylesheet
         return $background === null ? null : Color::resolve($background, $this->pageColor($rules));
     }
 
-    public function pageBorderColorsFor(string $name, int $index): array
+    public function pageBorderColorsFor(?string $name, int $index): array
     {
         [, , $rules] = $this->pageStyle($name, $index);
 
@@ -241,7 +241,7 @@ final class Stylesheet
             Declarations::BORDER_COLORS);
     }
 
-    public function pageBorderStylesFor(string $name, int $index): array
+    public function pageBorderStylesFor(?string $name, int $index): array
     {
         [, , $rules] = $this->pageStyle($name, $index);
         $default = $this->defaults->hasBorder() ? 'solid' : 'none';
@@ -249,7 +249,7 @@ final class Stylesheet
         return array_map(static fn (string $name) => $rules[$name][1] ?? $default, Declarations::BORDER_STYLES);
     }
 
-    public function pageOutlineFor(string $name, int $index): ?array
+    public function pageOutlineFor(?string $name, int $index): ?array
     {
         [, , $rules, $font] = $this->pageStyle($name, $index);
 
@@ -565,14 +565,16 @@ final class Stylesheet
         return $variablePaper;
     }
 
-    private function pageStyle(string $name, int $index): array
+    private function pageStyle(?string $name, int $index): array
     {
-        if (!isset($this->pageRules[$name])) {
+        $blank = $name === null;
+        if ($blank || !isset($this->pageRules[$name])) {
             $name = '';
         }
         $left = $this->startsLeft ? 0 : 1;
         $side = $index % 2 === $left ? 'left' : 'right';
-        $position = $index === 0 ? 'first:'.$side : $side;
+        $pseudo = $blank ? 'blank' : ($index === 0 ? 'first' : null);
+        $position = $pseudo === null ? $side : $pseudo.':'.$side;
         if (isset($this->pageStyles[$name][$position])) {
             return $this->pageStyles[$name][$position];
         }
@@ -581,8 +583,8 @@ final class Stylesheet
         foreach ($name === '' ? [''] : ['', $name] as $key) {
             $matches[] = $this->pageRules[$key]['all'] ?? [];
             $matches[] = $this->pageRules[$key][$side] ?? [];
-            if ($index === 0) {
-                $matches[] = $this->pageRules[$key]['first'] ?? [];
+            if ($pseudo !== null) {
+                $matches[] = $this->pageRules[$key][$pseudo] ?? [];
                 $matches[] = $this->pageRules[$key][$position] ?? [];
             }
         }
@@ -599,15 +601,15 @@ final class Stylesheet
         $variablePaper = $this->hasPageVariables && $this->computePageVariables($style);
         self::inheritBackground($style, []);
         $named = false;
-        $firstOnly = false;
+        $byPosition = false;
         $bySide = false;
         $usesFont = false;
-        foreach ($style as $property => [[, $byName, $firstCount, $sideCount], $value]) {
+        foreach ($style as $property => [[, $byName, $positionCount, $sideCount], $value]) {
             if (!$this->affectsPaper($property)) {
                 continue;
             }
             $named = $named || $byName;
-            $firstOnly = $firstOnly || $firstCount > 0;
+            $byPosition = $byPosition || $positionCount > 0;
             $bySide = $bySide || $sideCount > 0;
             $usesFont = $usesFont || (($value instanceof Length || $value instanceof LengthCalculation) && $value->usesPageFont())
                 || ($property === 'size' && is_array($value) && ($value[0]->usesPageFont() || $value[1]->usesPageFont()));
@@ -620,7 +622,7 @@ final class Stylesheet
         if ($variablePaper) {
             return $this->pageStyles[$name][$position] = [$name, $position, $style, $font];
         }
-        $variant = $firstOnly ? $position : ($bySide ? $side : 'all');
+        $variant = $byPosition ? $position : ($bySide ? $side : 'all');
         // The same size rule can yield different page dimensions depending on the page font and line height.
         if ($usesFont) {
             $variant .= ':'.$font->face->value.':'.$font->sizePx.':'.$font->lineHeightPx;
@@ -634,7 +636,7 @@ final class Stylesheet
         return Color::resolve($rules['color'][1] ?? null, $this->rootColor);
     }
 
-    public function marginsFor(string $name, int $index, ?Paper $viewport = null): array
+    public function marginsFor(?string $name, int $index, ?Paper $viewport = null): array
     {
         [, , $rules, $font] = $this->pageStyle($name, $index);
         $pageColor = $this->pageColor($rules);
@@ -2006,7 +2008,7 @@ final class Stylesheet
             $selector = trim($selector);
             $source = Selector::decodePseudoNames($selector, $strings);
             if (($selector === '' && $list !== '')
-                || !preg_match('/\A([^:]*+)(?::(?:first|left|right))*+\z/i', $source, $parts)) {
+                || !preg_match('/\A([^:]*+)(?::(?:first|blank|left|right))*+\z/i', $source, $parts)) {
                 throw Selector::unsupported($selector, $strings);
             }
 
@@ -2016,29 +2018,25 @@ final class Stylesheet
             }
             $pseudo = strtolower(substr($source, strlen($parts[1])));
             $first = substr_count($pseudo, ':first');
+            $blank = substr_count($pseudo, ':blank');
             $left = substr_count($pseudo, ':left');
             $right = substr_count($pseudo, ':right');
             if ($media === MediaMatch::None || $declarations === [] || strtolower($name) === 'auto') {
                 continue;
             }
 
-            if ($left > 0 && $right > 0) {
+            if (($left > 0 && $right > 0) || ($blank > 0 && ($first > 0 || $name !== ''))) {
                 continue;
             }
-            $kind = match (true) {
-                $first > 0 && $left > 0 => 'first:left',
-                $first > 0 && $right > 0 => 'first:right',
-                $first > 0 => 'first',
-                $left > 0 => 'left',
-                $right > 0 => 'right',
-                default => 'all',
-            };
+            $position = $blank > 0 ? 'blank' : ($first > 0 ? 'first' : null);
+            $side = $left > 0 ? 'left' : ($right > 0 ? 'right' : null);
+            $kind = $position !== null && $side !== null ? $position.':'.$side : ($position ?? $side ?? 'all');
             $this->hasPageVariables = $this->hasPageVariables
                 || array_any($declarations, static fn (array $entry) => $entry[1] instanceof VariableValue);
             $this->hasVariableMarginContent = $this->hasVariableMarginContent || $variableContent;
             $this->needsPageNumbers = $this->needsPageNumbers || $needsNumbers;
             $this->pageRules[$name][$kind] ??= [];
-            $this->cascade($this->pageRules[$name][$kind], $declarations, [$name !== '', $first, $left + $right]);
+            $this->cascade($this->pageRules[$name][$kind], $declarations, [$name !== '', $first + $blank, $left + $right]);
         }
     }
 

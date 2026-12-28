@@ -1,0 +1,17 @@
+<!doctype html>
+<link rel="match" href="blank-pages-ref.html">
+<style>
+  @page {
+    size: 180px 100px;
+    margin: 24px 10px;
+    @bottom-center { content: counter(page) "/" counter(pages) }
+  }
+  @page :blank { @top-center { content: none } }
+  @page :blank:left { size: 160px 100px; background: #def }
+  @page :right:blank { size: 200px 100px; background: #fed }
+  @page :left { @top-center { content: "L" } }
+  @page :right { @top-center { content: "R" } }
+  p + p { break-before: right }
+  section { break-before: left; break-after: left }
+</style>
+<p>A</p><p>B</p><section>C</section>D
