@@ -14,6 +14,9 @@ final class NamedPageProofTest extends TestCase
 {
     public static function fixtures(): iterable
     {
+        yield 'page-name-001-print' => ['page-name-001-print', [['Text']]];
+        yield 'page-name-001-ref' => ['page-name-001-ref', [['Text']]];
+
         $breaks = [['AAA'], ['BBB']];
         foreach (['001', '002', '003', '004'] as $number) {
             $name = 'page-name-and-break-'.$number.'-print';
@@ -39,6 +42,7 @@ final class NamedPageProofTest extends TestCase
                 ['7th page', 'Also 7th page'],
                 ['8th page'],
             ],
+            'page-name-display-none-child-print' => [['a'], ['b']],
             'page-name-propagated-001-print' => [['a', 'b']],
             'page-name-propagated-002-print' => [['a', 'b'], ['c'], ['d']],
             'page-name-propagated-007-print' => [['a', 'b'], ['c'], ['d']],

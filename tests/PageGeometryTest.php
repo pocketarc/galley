@@ -15,7 +15,7 @@ use PocketArc\Galley\Pdf;
 final class PageGeometryTest extends TestCase
 {
     #[DataProvider('rootCases')]
-    public function testRootFontControlsThePageAreaOnEverySheet(string $name, string $rectangle): void
+    public function testPageMarginsInheritRootValuesOnEverySheet(string $name, string $rectangle): void
     {
         $pdf = $this->upstream('page-context-inherits-from-root-'.$name);
         self::assertStringContainsString('/MediaBox [0 0 300.00 150.00]', $pdf);
@@ -28,11 +28,27 @@ final class PageGeometryTest extends TestCase
 
     public static function rootCases(): iterable
     {
-        foreach (['em-rem-print', 'rem-print', 'font-size-001-print', '001-print-ref'] as $name) {
+        foreach (['em-rem-print', 'rem-print', 'font-size-001-print', 'custom-property-print', '001-print-ref'] as $name) {
             yield [$name, '30.00 15.00 240.00 120.00'];
         }
         foreach (['font-size-002-print', '002-print-ref'] as $name) {
             yield [$name, '60.00 30.00 180.00 90.00'];
+        }
+    }
+
+    public function testInheritedPageMarginsAndRootMarginsBothInsetTheBody(): void
+    {
+        foreach (['page-margin-006-print', 'page-margin-006-print-ref'] as $file) {
+            $pdf = $this->upstream($file);
+            self::assertStringContainsString('/MediaBox [0 0 432.00 432.00]', $pdf);
+            [$first, $second] = $this->twoPageStreams($pdf);
+            foreach ([$first, $second] as $stream) {
+                self::assertSame(2, substr_count($stream, ' re f'));
+                self::assertStringContainsString("1.000000 1.000000 0.000000 rg\n36.00 36.00 360.00 360.00 re f", $stream);
+            }
+            $cyan = "0.000000 1.000000 1.000000 rg\n";
+            self::assertStringContainsString($cyan.'72.00 315.00 288.00 45.00 re f', $first);
+            self::assertStringContainsString($cyan.'72.00 381.00 288.00 15.00 re f', $second);
         }
     }
 

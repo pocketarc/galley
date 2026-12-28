@@ -40,7 +40,7 @@ final class SupportsTest extends PaginationTestCase
         $this->assertEscapedStylesheets('css-conditional/at-supports-*.html', '/\b(?:selector|and|or|not|unknown)\b/i', 17);
     }
 
-    #[TestWith(['css-page/*-print.html', 29])]
+    #[TestWith(['css-page/*-print.html', 38])]
     #[TestWith(['css-page/margin-boxes/dimensions-00[12]-print.html', 2])]
     #[TestWith(['css-conditional/at-supports-[0-9][0-9][0-9].html', 32])]
     #[TestWith(['css-conditional/at-supports-selector-*[0-9s].html', 5])]
@@ -51,7 +51,7 @@ final class SupportsTest extends PaginationTestCase
         $this->assertEscapedStylesheets($pattern, '/(?<=\d)(px|pt|em|rem|in|mm|cm|vw|vh)\b/i', $expected);
     }
 
-    #[TestWith(['css-page/*-print.html', 27])]
+    #[TestWith(['css-page/*-print.html', 33])]
     #[TestWith(['css-page/margin-boxes/dimensions-00[12]-print.html', 2])]
     #[TestWith(['css-variables/variable-declaration-[0-9][0-9].html', 8])]
     #[TestWith(['css-variables/variable-reference-[0-9][0-9].html', 1])]
@@ -247,7 +247,7 @@ final class SupportsTest extends PaginationTestCase
         }
     }
 
-    #[TestWith(['css-page/*-print.html', 31])]
+    #[TestWith(['css-page/*-print.html', 40])]
     #[TestWith(['css-page/margin-boxes/dimensions-00[12]-print.html', 2])]
     #[TestWith(['css-conditional/at-supports-[0-9][0-9][0-9].html', 32])]
     #[TestWith(['css-conditional/at-supports-selector-*[0-9s].html', 5])]

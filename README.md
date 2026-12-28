@@ -1232,11 +1232,11 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 642 visual comparisons include 357 test/reference pairs from the original Web Platform Tests (WPT).
+Proof runs 654 visual comparisons. In 367 of them, both the test and its reference come unchanged from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
-| [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) | 46 |
+| [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) | 56 |
 | CSS Color | 181 |
 | CSS Custom Properties | 64 |
 | CSS Conditional Rules | 37 |
@@ -1252,11 +1252,14 @@ The 642 visual comparisons include 357 test/reference pairs from the original We
 
 Proof uses its default print settings for the CSS Page tests.
 
-- 15 cover named pages.
+- 17 tests cover named pages, including a block with a page name whose only child is hidden.
 - 5 cover pagination.
 - The suite includes 11 tests that check page sizes. In [case 006](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-size-006-print.html), the top margin of `body` shifts the first label down eight pixels. The next two labels start at the top of the printable area.
 - 3 check which page rules apply after the first page.
 - 4 check how the root font size affects page margins.
+- Two tests check where the page margins end. One has [a different margin on each edge](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-margin-001-print.html). In the other, [the page inherits a half-inch margin from the root](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-margin-006-print.html). The yellow root background starts at the inner edge of the page margin. On the first sheet, the cyan body background starts another half inch in.
+- In one test, [the page inherits a custom property from the root](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-context-inherits-from-root-custom-property-print.html). Its value sets the margins on both sheets.
+- Five cover page rotation. In three, Proof compares the second sheet with a reference that has borders on different edges. In the other two, only the rotated sheet should differ from the reference. A black border is cyan on that sheet.
 - 1 covers print media queries.
 - The [facing pages test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-left-right-001-print.html) uses different margins on its left and right pages. Its WPT reference clips four yellow squares with `overflow: clip` and positions them with block margins.
 - In [another background test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-001-print.html), the sheet stays yellow across the 100-pixel margins of `body`. The test sets the background on `@page`. The reference sets it on `body`.
@@ -1324,7 +1327,7 @@ The PHPUnit tests check how Galley parses heading selectors in all 28 [WPT examp
 
 The PHPUnit tests include 29 parsing examples and 25 computed values from the [WPT overflow tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-overflow/parsing). Galley accepts all 48 valid examples, including 14 calculations, and rejects all six invalid declarations.
 
-The 7 additional comparisons pair WPT test files with local references. The remaining pairs are entirely local. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
+The 9 additional comparisons pair WPT test files with local references. The remaining pairs are entirely local. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
 
 PHPUnit uses the unmodified inputs from [case 001](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-001-print.html) and [case 002](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-002-print.html) to check that the borders and text are in the expected positions along each page edge. Both reference files use Flexbox.
 
@@ -1335,6 +1338,8 @@ PHPUnit checks the position of each of the 16 letters in the WPT [margin box ali
 PHPUnit checks how Galley parses `display` in 163 cases from the [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-display/parsing). These cases and the margin box alignment check run separately from Proof.
 
 The [empty margin box test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-010-print.html) checks how much space each box occupies when it contains only an empty string or a nonbreaking space. In the local reference, block backgrounds and borders reproduce the colored areas of the WPT reference's Grid and Flexbox layout.
+
+The WPT cases for automatic page margins cover [a fixed printable area](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-margin-auto-print.html) and [a mix of automatic and fixed margins](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-margin-auto-and-non-zero-print.html). Each input has six named pages. The WPT references position the yellow blocks with Flexbox. Proof compares the original inputs with local references that position the blocks with fixed pixel margins.
 
 Proof compares five original [page counter inputs](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes) against local references. The upstream references use CSS Grid, which Galley does not support. The local references use fixed-height blocks and literal page numbers.
 

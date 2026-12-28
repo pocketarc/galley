@@ -1073,10 +1073,19 @@ sources:
   - proof/wpt/css/css-page/page-left-right-001-print-ref.html
   - proof/wpt/css/css-page/page-context-inherits-from-root-001-print-ref.html
   - proof/wpt/css/css-page/page-context-inherits-from-root-002-print-ref.html
+  - proof/wpt/css/css-page/page-context-inherits-from-root-custom-property-print.html
   - proof/wpt/css/css-page/page-context-inherits-from-root-em-rem-print.html
   - proof/wpt/css/css-page/page-context-inherits-from-root-font-size-001-print.html
   - proof/wpt/css/css-page/page-context-inherits-from-root-font-size-002-print.html
   - proof/wpt/css/css-page/page-context-inherits-from-root-rem-print.html
+  - proof/wpt/css/css-page/page-margin-001-print-ref.html
+  - proof/wpt/css/css-page/page-margin-001-print.html
+  - proof/wpt/css/css-page/page-margin-006-print-ref.html
+  - proof/wpt/css/css-page/page-margin-006-print.html
+  - proof/wpt/css/css-page/page-name-001-print.html
+  - proof/wpt/css/css-page/page-name-001-ref.html
+  - proof/wpt/css/css-page/page-name-display-none-child-print-ref.html
+  - proof/wpt/css/css-page/page-name-display-none-child-print.html
   - proof/wpt/css/css-page/page-name-002-print.html
   - proof/wpt/css/css-page/page-name-002-print-ref.html
   - proof/wpt/css/css-page/page-name-and-break-001-print.html
@@ -1100,6 +1109,16 @@ sources:
   - proof/wpt/css/css-page/page-name-siblings-004-print.html
   - proof/wpt/css/css-page/page-name-siblings-005-print.html
   - proof/wpt/css/css-page/page-name-siblings-print-ref.html
+  - proof/wpt/css/css-page/page-orientation-landscape-ref.html
+  - proof/wpt/css/css-page/page-orientation-on-landscape-001-print.html
+  - proof/wpt/css/css-page/page-orientation-on-portrait-001-print.html
+  - proof/wpt/css/css-page/page-orientation-on-portrait-002-notref.html
+  - proof/wpt/css/css-page/page-orientation-on-portrait-002-print.html
+  - proof/wpt/css/css-page/page-orientation-on-portrait-003-notref.html
+  - proof/wpt/css/css-page/page-orientation-on-portrait-003-print.html
+  - proof/wpt/css/css-page/page-orientation-on-square-001-print.html
+  - proof/wpt/css/css-page/page-orientation-portrait-ref.html
+  - proof/wpt/css/css-page/page-orientation-square-ref.html
   - proof/wpt/css/css-page/page-rule-specificity-001-print.html
   - proof/wpt/css/css-page/page-rule-specificity-002-print.html
   - proof/wpt/css/css-page/page-rule-specificity-003-print.html
@@ -1457,6 +1476,10 @@ sources:
   - proof/wpt/with-local-references/margin-boxes/content-009-print-ref.html
   - proof/wpt/with-local-references/margin-boxes/dimensions-010-print.html
   - proof/wpt/with-local-references/margin-boxes/dimensions-010-print-ref.html
+  - proof/wpt/with-local-references/page-margins/page-margin-auto-and-non-zero-print-ref.html
+  - proof/wpt/with-local-references/page-margins/page-margin-auto-and-non-zero-print.html
+  - proof/wpt/with-local-references/page-margins/page-margin-auto-print-ref.html
+  - proof/wpt/with-local-references/page-margins/page-margin-auto-print.html
   - proof/wpt/with-local-references/text-align/text-align-007.html
   - proof/wpt/with-local-references/text-align/text-align-007-ref.html
   - src/Css/AnPlusB.php
@@ -3468,7 +3491,7 @@ In `escaped-keywords-print.html`, an [escaped page selector](/reference/html/#pa
 
 Both items print in bold. The first line centers `Apples` alone because `display: none` hides the draft note. The second line aligns `Pears` to the right. The reference omits the note, puts the break after the first item and selects the first sheet with `:right`. This works because the order has only two sheets.
 
-PHPUnit also compares PDFs from 43 Web Platform Tests with copies that use escaped keywords. The originals stay unchanged.
+PHPUnit also compares PDFs from 49 Web Platform Tests with copies that use escaped keywords. The originals stay unchanged.
 
 ## Why Pears starts 32 pixels farther right
 
@@ -3478,7 +3501,7 @@ The first paragraph adds `1.2e1px` to half the 16-pixel font size. Its 20 pixels
 
 A [media query](/reference/html/#media-queries) checks the original sheet width and print resolution. If it matches, a hue of `120deg` turns both lines green. The reference sets the sheet size and padding in pixels and uses the named color `green`.
 
-Outside Proof, PHPUnit compares PDFs from 70 Web Platform Tests with copies that use escaped units. It also tries all 24 viewport units and 44 size comparisons for each of `width`, `height`, `device-width` and `device-height`. Each comparison runs in both `@media` and the `media` attribute of `<style>`.
+Outside Proof, PHPUnit compares PDFs from 79 Web Platform Tests with copies that use escaped units. It also tries all 24 viewport units and 44 size comparisons for each of `width`, `height`, `device-width` and `device-height`. Each comparison runs in both `@media` and the `media` attribute of `<style>`.
 
 ## How escaped functions position the item numbers
 
@@ -3510,7 +3533,7 @@ In `escaped-at-rules-print.html`, a print media query contains a [feature query]
 
 Both sheets measure 220 by 120 pixels and show `Order 17` at the top left. The test defines a cyclic [counter style](/reference/html/#named-counter-styles) called `Side`. The page number selects `Front` on the first sheet and `Back` on the second. The reference sets the footer text directly and uses `@page :left` to change it on the second sheet.
 
-The pixels show the footer text, but a PDF viewer also reads page labels from the document catalog. `SupportsTest.php` checks that the labels there agree with the footers. It also compares PDFs before and after escaping at-rule names in copies of 31 CSS Page tests, two margin box tests and 37 CSS Conditional Rules tests. These 70 checks run outside Proof.
+The pixels show the footer text, but a PDF viewer also reads page labels from the document catalog. `SupportsTest.php` checks that the labels there agree with the footers. It also compares PDFs before and after escaping at-rule names in copies of 40 CSS Page tests, two margin box tests and 37 CSS Conditional Rules tests. These 79 checks run outside Proof.
 
 ## Why both fruit names print in navy
 
@@ -3626,24 +3649,27 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 642 comparisons. In 357 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 46 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 654 comparisons. In 367 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 56 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
-Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
+Nine more comparisons pair unchanged WPT inputs with local references. Two check [automatic page margins](#where-the-extra-space-goes). Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
-Of the 46 CSS Page pairs, 15 check named pages, five check pagination, eleven check page sizing, three check orientation after the first page and four check margins relative to the root font size. The remaining eight check [facing pages](#why-the-yellow-squares-change-corners), a print media query, [a background across body margins](#why-yellow-reaches-the-edges), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [page padding](/explanation/visual-tests/#why-the-pink-strips-have-four-different-widths), [page outlines](/explanation/visual-tests/#why-the-green-line-reaches-the-sheet-edge) and [a page border with `display: none`](/explanation/visual-tests/#why-the-page-stays-visible).
+Of the 56 CSS Page pairs, 17 check named pages, five check pagination, eleven check page sizing, three check orientation after the first page and five check [page rotation](#how-the-rotation-test-distinguishes-left-from-right). Seven check margins, including four that use the root font size and one that uses a custom property. The remaining eight check [facing pages](#why-the-yellow-squares-change-corners), a print media query, [a background across body margins](#why-yellow-reaches-the-edges), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [page padding](/explanation/visual-tests/#why-the-pink-strips-have-four-different-widths), [page outlines](/explanation/visual-tests/#why-the-green-line-reaches-the-sheet-edge) and [a page border with `display: none`](/explanation/visual-tests/#why-the-page-stays-visible).
 
 ### Named pages
 
-All 15 cases use the same paper throughout. That makes it possible to check where a [change of page name](/explanation/pagination/#which-block-names-the-sheet) forces a break even when the sheets look alike.
+A [change of page name](/explanation/pagination/#which-block-names-the-sheet) can force a break even when the two sheets look alike. Sixteen cases use the same paper for every name so a change in size can't explain the break.
 
+- In `page-name-display-none-child`, the block named `c` contains only a hidden child. The page name changes from `a` to `c` to `b`, but the middle block takes no space. The reference puts two forced breaks around an empty block. In both PDFs, `a` and `b` print on consecutive sheets.
 - The four `page-name-and-break` cases put a forced break and a name change between `AAA` and `BBB`. Their shared reference uses just one explicit break. An extra blank sheet would change the page count.
 - The five `page-name-siblings` cases put `a` and `b` together and `c` on the next sheet. In case 005, `b` gets its name from the body through `page: auto`.
 - The five `page-name-propagated` cases vary the names on nested blocks. In case 001 two lines share a sheet because both use the name `a`, even though the second sits inside wrappers named `b` and `c`.
 - In `page-name-002`, the text returns to the enclosing page name after each nested block. The reference puts ten lines on eight sheets, with two lines each on pages three and seven.
 
+The remaining case, `page-name-001`, gives only the named page a size of 2 by 3 inches. The reference sets that size for every page. The root has a five-pixel border and fills the printable height, so choosing the wrong sheet changes the frame around `Text`.
+
 Both sides could lose the same line and still match. `NamedPageProofTest.php` checks the page count and the text on each page of every test and reference against explicit expectations. It also replaces the page names and break values in a copy of each test with [custom properties](/reference/html/#custom-properties). Each copy must produce the same PDF as the original.
 
-None of these cases includes a named `@page` rule. A renderer could pass all 15 while ignoring `@page appendix { size: landscape }`. `NamedPageTest.php` checks the dimensions, margins and text positions of a landscape section between two portrait sheets. `NamedPageCssTest.php` checks which declarations win when named rules, `:first` and `!important` compete.
+`NamedPageTest.php` checks the dimensions, margins and text positions of a landscape section between two portrait sheets. `NamedPageCssTest.php` checks which declarations win when named rules, `:first` and `!important` compete.
 
 ### Page breaks
 
@@ -3738,11 +3764,25 @@ If Galley mistakenly printed both sheets in landscape in case 002, the first ima
 
 ### Margins relative to the root font size
 
-The four `page-context-inherits-from-root` cases contain no text. Two green blocks set to `height: 100vh` fill the printable area of two successive sheets. The white space around the green shows how Galley resolved the margins on a 400 by 200 pixel sheet.
+The five `page-context-inherits-from-root` cases contain no text. Two green blocks set to `height: 100vh` fill the printable area of two successive sheets. The white space around the green shows how Galley resolved the margins on a 400 by 200 pixel sheet.
 
 Three cases use a 10-pixel root font and express the margins in `em`, `rem` or a mixture of both. They share a reference with 20-pixel top and bottom margins and 40-pixel side margins. The fourth doubles the root font size to 20 pixels. Its reference doubles the margins, leaving a green rectangle 240 pixels wide and 120 pixels tall.
 
-Both sides use `100vh`, so a mistake in the block height could affect them equally. A separate PHP test checks the size and position of the green rectangle on both pages.
+The fifth case gets `20px 40px` from `--margin` on the root. It shares the first reference. This checks whether the page can read a custom property even when its value sets two different margins.
+
+Both sides use `100vh`, so a mistake in the block height could affect them equally. `PageGeometryTest.php` checks the size and position of the green rectangle on both pages.
+
+### Where the extra space goes
+
+In `page-margin-001`, each block fills the space between four different page margins. The reference removes the page margins and places the blocks 40 pixels from the left and 10 pixels from the top. It subtracts 60 pixels from the sheet width and 40 from the height. The yellow, cyan and pink blocks must land in the same place on three successive sheets.
+
+In `page-margin-006`, the page inherits a half-inch margin from `html`. The reference sets that margin directly. The yellow [root background](/reference/html/#body-backgrounds) fills the square inside the page margins. On the first sheet, the root's own margin moves the cyan body another half inch down and to the right. The second sheet repeats the page margin. The root continues from page one, so its top margin doesn't repeat.
+
+The two automatic margin tests use six named sheets each. The upstream references use Flexbox. The local references use blocks with fixed pixel margins so that a mistake in the page margin calculation can't affect both sides.
+
+In `page-margin-auto`, a 192-by-48-pixel area sits on a 320-by-112-pixel sheet. When all margins are automatic, each side gets 64 pixels and the top and bottom each get 32. Setting the top and left margins to zero moves all the extra space to the bottom and right.
+
+In `page-margin-auto-and-non-zero`, the area can grow. An automatic margin takes zero pixels and each fixed margin takes 30. The three-pixel border leaves 254 by 46 pixels for text on the first sheet. With automatic top and left margins, the space grows to 284 by 76 pixels. `AutomaticPageMarginTest.php` checks the position and size of the printable area on all twelve sheets.
 
 ## Why the navy border gets narrower
 
@@ -3767,6 +3807,10 @@ In `page-orientation-print.html`, two identical 96-by-64-pixel sheets have a red
 The reference starts with upright 64-by-96-pixel sheets. It places the red rectangle 40 pixels from the left and 12 from the top on the first sheet. On the second, the same rectangle starts 8 pixels from the left and 52 from the top. Proof checks the displayed dimensions and compares the pixels on both sheets.
 
 `PageOrientationTest.php` also checks that the two sheets have identical PDF drawing commands. A separate example combines headings with page numbers and checks the bookmark coordinates for both rotations.
+
+Three WPT cases rotate a landscape, portrait or square sheet clockwise. Proof selects page two. The orange top border should appear on the right and the blue bottom border on the left. The references put the lines on those edges directly. The square case still catches a missing rotation even though the width and height stay the same.
+
+Two more WPT cases require a mismatch. Both documents have a black frame on page one. On page two, the test turns one edge cyan and the reference keeps it black. `PageOrientationTest.php` checks that only the second page differs and that changing the cyan edge back to black makes the drawing commands match.
 
 ## Why the blue boxes change shape
 
