@@ -86,6 +86,7 @@ final class PdfWriter
 
         $bookmarks = new PdfOutline();
         $links = new PdfLinks();
+        $openingTarget = $initialView?->target === null ? null : $flow->trackTarget($initialView->target);
         $strings = new RunningStrings();
         $kids = [];
         $parentTree = [];
@@ -288,6 +289,8 @@ final class PdfWriter
         $links->write($objects, $parentTree);
         $destinations = $links->namedDestinations($objects);
         $names = $destinations === [] ? '' : ' /Names << /Dests '.self::indexTree($objects, $destinations, 'Names').' >>';
+        // Use the final-pass position because pagination retries can move the target.
+        $position = $openingTarget === null ? null : $links->positionFor($openingTarget);
         unset($destinations, $links);
         $fonts = $this->fontResources($objects, $fontIds, $mapped);
         $xObjects = [];
@@ -315,7 +318,7 @@ final class PdfWriter
         $ranges = $labels->ranges();
         $labelEntry = $ranges === [] ? '' : ' /PageLabels '.self::indexTree($objects, $ranges, 'Nums');
         $outlineEntry = $bookmarks->write($objects);
-        $view = $initialView === null ? '' : self::initialView($initialView, $kids, $outlineEntry !== '');
+        $view = $initialView === null ? '' : self::initialView($initialView, $kids, $outlineEntry !== '', $position);
         $objects[1] = "<< /Type /Catalog /Pages 2 0 R{$lang}{$preferences}{$outlineEntry}{$labelEntry}{$names}{$view}"
             .' /MarkInfo << /Marked true >> /StructTreeRoot 4 0 R >>';
 
@@ -324,7 +327,7 @@ final class PdfWriter
         return [$this->serialize($objects, $infoId), $papers];
     }
 
-    private static function initialView(InitialView $view, array $pages, bool $hasBookmarks): string
+    private static function initialView(InitialView $view, array $pages, bool $hasBookmarks, ?string $position): string
     {
         $entries = '';
         if ($view->page !== null) {
@@ -332,6 +335,11 @@ final class PdfWriter
             $page = $pages[$view->page - 1]
                 ?? throw new OutOfBoundsException('The opening page must not exceed the number of sheets in the PDF.');
             $entries .= " /OpenAction [{$page} /Fit]";
+        } elseif ($view->target !== null) {
+            if ($position === null) {
+                throw new OutOfBoundsException('The opening target must match an HTML ID or anchor name that has a position in the PDF.');
+            }
+            $entries .= ' /OpenAction '.$position;
         }
         if ($view->panel !== null && ($view->panel !== NavigationPanel::Bookmarks || $hasBookmarks)) {
             $entries .= ' /PageMode /'.$view->panel->value;

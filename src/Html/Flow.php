@@ -21,6 +21,7 @@ use PocketArc\Galley\Css\TextDecoration;
 use PocketArc\Galley\Css\TextTransform;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Layout\InlineBox;
+use PocketArc\Galley\Layout\LayoutTarget;
 use PocketArc\Galley\Layout\PageCounters;
 use PocketArc\Galley\PageLimitExceeded;
 use PocketArc\Galley\Paper;
@@ -206,6 +207,11 @@ final readonly class Flow implements IteratorAggregate
 
             return $name;
         }
+    }
+
+    public function trackTarget(string $name): ?LayoutTarget
+    {
+        return $this->styles->trackTarget($name);
     }
 
     public function metadataStrings(): iterable
