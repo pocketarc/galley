@@ -872,37 +872,80 @@ final class TextLayout
         return $break;
     }
 
-    private static function markLastBoundary(iterable $flow): Generator
+    private static function indexedChildren(BlockBox $parent): Generator
     {
-        // A block or a forced line break can end the parent's last row. Trailing collapsed whitespace and hidden
-        // elements add no rows, but running headers and link targets depend on source order.
-        $boundary = null;
-        $trailing = [];
+        foreach ($parent->children() as $part) {
+            yield $part;
+        }
+    }
+
+    private static function markLastBoundary(iterable $flow, BlockBox $parent): Generator
+    {
+        // Link targets and running headers require the layout iterator to visit every child in source order.
+        // A second iterator lets us check margins ahead without buffering thousands of empty siblings.
+        $ahead = null;
+        $index = -1;
         foreach ($flow as $part) {
-            if ($boundary !== null) {
-                if ($part instanceof ElementStrings || $part instanceof InlineBox || $part === BreakType::Opportunity
-                    || (is_string($part) && trim($part) === '')
-                    || ($part instanceof TextRun && ($part->text === TextRun::SOFT_HYPHEN
-                        || ($part->spaces === SpaceMode::Collapse && trim($part->text) === '')))) {
-                    $trailing[] = $part;
-                    continue;
-                }
-                yield $boundary;
-                yield from $trailing;
-                $boundary = null;
-                $trailing = [];
+            ++$index;
+            if ((!$part instanceof Block && $part !== BreakType::Line)
+                || ($ahead !== null && (!$ahead->valid() || $index < $ahead->key()))) {
+                yield $part;
+                continue;
+            }
+            $ahead ??= self::indexedChildren($parent);
+            while ($ahead->valid() && $ahead->key() <= $index) {
+                $ahead->next();
             }
 
-            if ($part instanceof Block || $part === BreakType::Line) {
-                $boundary = $part;
-            } else {
+            while ($ahead->valid()) {
+                $next = $ahead->current();
+                if ($next instanceof Block && self::onlyMargins($next)) {
+                    $parent->addTrailingMargins($next);
+                } elseif (!self::ignorableAfterBreak($next)) {
+                    break;
+                }
+                $ahead->next();
+            }
+
+            if ($ahead->valid()) {
+                $parent->clearTrailingMargins();
                 yield $part;
+            } elseif ($part instanceof Block && self::onlyMargins($part)) {
+                $parent->addTrailingMargins($part);
+                yield 'trailing' => $part;
+            } else {
+                yield 'last' => $part;
             }
         }
-        if ($boundary !== null) {
-            yield 'last' => $boundary;
-            yield from $trailing;
+    }
+
+    private static function ignorableAfterBreak(Block|BreakType|ElementStrings|InlineBox|TextRun|string $part): bool
+    {
+        if ($part instanceof TextRun) {
+            return $part->text === TextRun::SOFT_HYPHEN
+                || ($part->spaces === SpaceMode::Collapse && trim($part->text) === '');
         }
+
+        return $part instanceof ElementStrings || $part instanceof InlineBox || $part === BreakType::Opportunity
+            || (is_string($part) && trim($part) === '');
+    }
+
+    private static function onlyMargins(Block $block): bool
+    {
+        // An element with no text can still have generated text or a list marker. Galley must be able to read the
+        // child again during layout.
+        if ($block->marker !== null || $block->minimumHeight > 0 || $block->intrinsicHeight > 0
+            || $block->paddingTop !== 0 || $block->paddingBottom !== 0
+            || $block->borderTop > 0 || $block->borderBottom > 0 || !$block->children instanceof Closure) {
+            return false;
+        }
+        foreach (($block->children)($block->height) as $child) {
+            if (!self::ignorableAfterBreak($child)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private function contents(iterable $flow, ?BlockBox $parent, string $name): Generator
@@ -914,7 +957,7 @@ final class TextLayout
         $base = ($parent->breaker ?? $this->breaker)->base;
         $inline = new InlineText($color, $language, $base);
         if ($this->wrapPerSheet && $parent?->needsLastChild) {
-            $flow = self::markLastBoundary($flow);
+            $flow = self::markLastBoundary($flow, $parent);
         }
         foreach ($flow as $position => $part) {
             if (is_string($part) || $part instanceof TextRun || $part instanceof InlineBox) {
@@ -941,7 +984,7 @@ final class TextLayout
 
             $last = $position === 'last';
             yield from $this->lines($inline, $parent, $part === BreakType::Line, $name, $firstInBlock,
-                endsBlock: $last && $part === BreakType::Line);
+                endsBlock: $position === 'trailing' || ($last && $part === BreakType::Line));
             $firstInBlock = false;
             $inline = new InlineText($color, $language, $base);
 
