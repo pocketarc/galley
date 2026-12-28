@@ -467,9 +467,24 @@ Use `border: 4px inset gray` for a sunken box. Use `outset` for a raised box. Us
 
 By default, solid borders are `3px` wide and match the text color. With `border-color: navy teal`, the top and bottom borders are navy and the left and right borders are teal. Use `border-left-color: red` to change only the color of the left border. You can also set border colors in `@page`.
 
+Use `border-color: inherit` to copy the parent's border colors. In this example, each paragraph directly inside a section has a navy border, even though the section has no visible border.
+
+```css
+section {
+  border-color: navy;
+}
+
+section > p {
+  border: 1px solid;
+  border-color: inherit;
+}
+```
+
+If you set the section's border color to `currentColor`, each paragraph's border matches its own text color. To inherit the parent's outline color, use `outline-color: inherit`.
+
 Use `border: 6px double navy` to draw two 2-pixel navy lines with a 2-pixel gap. The total border width is 6 pixels. By default, the block's background shows through the gap. To show the background behind the block, use `background-clip: padding-box`. You can also use double borders in `@page`.
 
-Use `border-color: initial` to match the border color to the text color. The border width and style stay the same. Use `border: initial` to remove all four borders and reset their widths and colors. Because border properties are not inherited, `unset` has the same effect as `initial`. You can use either keyword on blocks and in `@page` rules.
+Use `border-color: initial` to match the border color to the text color without changing the border width or style. Use `border: initial` to remove all four borders and reset their widths and colors. Since border properties do not inherit by default, `unset` has the same effect as `initial`. Both keywords work on blocks and in `@page` rules.
 
 Use `border: 6px solid rgb(0 0 0 / 40%)` to create a black border with 40% opacity. On a yellow block, the rendered border is dark yellow. Add `background-clip: padding-box` to show the color behind the block through the border.
 
