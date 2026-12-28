@@ -1,0 +1,18 @@
+<!doctype html>
+<style>
+  html { font: 20px/24px Courier }
+  @page { size: 144px 108px; margin: 24px }
+  p + p, section { break-before: page }
+  section { background: yellow }
+  .rule { margin-left: 24px; width: 48px; height: 4px; background: green }
+  .space { height: 30px }
+  .border { height: 3px; background: navy }
+</style>
+<p>A<br>B</p>
+<p>C<br>D</p>
+<p>E</p>
+<section>
+  <div class="rule"></div>
+  <div class="space"></div>
+</section>
+<div class="border"></div>

@@ -1297,7 +1297,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Galley's Proof suite has 690 visual comparisons. Each pairs a test file with a reference file. In 372 pairs, both files are unmodified copies from Web Platform Tests (WPT).
+Galley's Proof suite has 692 visual comparisons, each with a test file and a reference file. In 372 pairs, both files are unmodified copies from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
@@ -1400,7 +1400,7 @@ The PHPUnit tests check how Galley parses heading selectors in all 28 [WPT examp
 
 The PHPUnit tests include 29 parsing examples and 25 computed values from the [WPT overflow tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-overflow/parsing). Galley accepts all 48 valid examples, including 14 calculations, and rejects all six invalid declarations.
 
-Another 17 pairs combine a WPT test file with a local reference file. Both files are local in the remaining 301 pairs. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
+Another 17 pairs have a WPT test file and a local reference file. Both files are local in the remaining 303 pairs. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
 
 PHPUnit uses the unmodified inputs from [case 001](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-001-print.html) and [case 002](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-002-print.html) to check that the borders and text are in the expected positions along each page edge. Both reference files use Flexbox.
 
