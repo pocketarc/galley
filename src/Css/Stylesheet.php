@@ -53,6 +53,8 @@ final class Stylesheet
     private const array BOX_KEYWORD_DEFAULTS = [
         'break-before' => PageBreak::Auto, 'break-after' => PageBreak::Auto, 'break-inside' => PageBreak::Auto,
         'margin-break' => 'auto', 'page' => null, 'contain' => 'none', 'box-sizing' => 'content-box',
+        'border-top-style' => 'none', 'border-right-style' => 'none', 'border-bottom-style' => 'none',
+        'border-left-style' => 'none', 'outline-style' => 'none',
     ];
     private const array OVERFLOW_DEFAULTS = [
         'overflow-x' => 'visible', 'overflow-y' => 'visible',
@@ -70,7 +72,7 @@ final class Stylesheet
     public private(set) bool $needsViewportCheck = false;
     public private(set) bool $startsLeft = false;
     private readonly ComputedFont $rootFont;
-    private readonly string $rootBoxSizing;
+    private readonly array $rootBoxKeywords;
     private readonly TextTransform $rootTransform;
     private readonly LengthCalculation|string $rootUnderlineOffset;
     private readonly string $rootUnderlinePosition;
@@ -146,7 +148,8 @@ final class Stylesheet
         [$pseudo, $pseudoBlockProperties] = $this->applyRules($strings);
         $this->mayHavePageBorder = $defaults->hasBorder() || array_any($this->pageRules, static fn (array $rules) =>
             array_any($rules, static fn (array $style) => isset($style['all']) || array_any(Declarations::BORDER_STYLES,
-                static fn (string $name) => self::reservesBorderWidth($style[$name][1] ?? null))));
+                static fn (string $name) => ($style[$name][1] ?? null) === 'inherit'
+                    || self::reservesBorderWidth($style[$name][1] ?? null))));
         foreach ($document->querySelectorAll('[style]') as $element) {
             $css = Tokenizer::prepare($element->getAttribute('style') ?? '', $strings);
             $declarations = Declarations::parse($css, strings: $strings, styles: $this->counterStyles,
@@ -221,7 +224,7 @@ final class Stylesheet
         $this->font = $this->rootFont->face;
         $this->fontSizePx = $this->rootFont->sizePx;
         $this->lineHeightPx = $this->rootFont->lineHeightPx;
-        $this->rootBoxSizing = $style['box-sizing'][1] ?? 'content-box';
+        $this->rootBoxKeywords = array_intersect_key($style, self::BOX_KEYWORD_DEFAULTS);
         $this->rootColor = Color::resolve($style['color'][1] ?? null, Color::BLACK);
         $this->rootTransform = $style['text-transform'][1] ?? TextTransform::None;
         $this->rootUnderlineOffset = $style['text-underline-offset'][1] ?? 'auto';
@@ -748,9 +751,7 @@ final class Stylesheet
         }
 
         $variablePaper = $this->hasPageVariables && $this->computePageVariables($style);
-        if (($style['box-sizing'][1] ?? null) === 'inherit') {
-            $style['box-sizing'][1] = $this->rootBoxSizing;
-        }
+        self::inheritBoxKeywords($style, $this->rootBoxKeywords);
         self::inheritBackground($style, []);
         $named = false;
         $byPosition = false;
@@ -804,9 +805,7 @@ final class Stylesheet
             $boxFont = $font->child($rules, $this->rootFont, $prefix);
             $this->computeColors($rules, $boxFont, $prefix);
             $color = Color::resolve($rules[$prefix.'color'][1] ?? null, $pageColor);
-            if (($rules[$prefix.'box-sizing'][1] ?? null) === 'inherit') {
-                $rules[$prefix.'box-sizing'][1] = $rules['box-sizing'][1] ?? 'content-box';
-            }
+            self::inheritBoxKeywords($rules, $rules, $prefix, $this->defaults->hasBorder());
             self::inheritBackground($rules, $rules, $prefix);
             $background = $rules[$prefix.'background-color'][1] ?? null;
             $boxAlignment = $this->pageAlignment($alignment, $rules, $boxFont, $prefix, $horizontal);
@@ -1371,7 +1370,7 @@ final class Stylesheet
         if (!$item && !in_array($rules['display'][1] ?? null, self::BLOCK_DISPLAYS, true)) {
             unset($rules['display']);
         }
-        self::inheritBoxKeywords($rules, $this->styles[$element] ?? []);
+        self::inheritBoxKeywords($rules, $this->elementStyle($element));
         if (self::inheritsBackground($rules)) {
             self::inheritBackground($rules, $this->inheritableStyle($element));
         }
@@ -1666,11 +1665,13 @@ final class Stylesheet
         return $style;
     }
 
-    private static function inheritBoxKeywords(array &$style, array $parent): void
-    {
+    private static function inheritBoxKeywords(
+        array &$style, array $parent, string $prefix = '', bool $paperBorder = false,
+    ): void {
         foreach (self::BOX_KEYWORD_DEFAULTS as $name => $initial) {
-            if (($style[$name][1] ?? null) === 'inherit') {
-                $style[$name][1] = $parent[$name][1] ?? $initial;
+            if (($style[$prefix.$name][1] ?? null) === 'inherit') {
+                $style[$prefix.$name][1] = $parent[$name][1]
+                    ?? ($paperBorder && in_array($name, Declarations::BORDER_STYLES, true) ? 'solid' : $initial);
             }
         }
     }

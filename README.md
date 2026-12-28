@@ -455,6 +455,12 @@ Border widths, outline widths and outline offsets are snapped to a 96-pixel-per-
 
 Use `border-style: solid none` to draw only the top and bottom borders. To hide just the left border, set `border-left-style: none`. Borders with a style of `none` or `hidden` take up no space. You can also set these styles in `@page`.
 
+Use `border-style: inherit` to inherit the parent's border style for each side. You can set the width and color separately.
+
+Suppose a section has a 4-pixel dashed navy border. With `section > p { border-style: inherit; border-width: 1px; border-color: green }`, each paragraph directly inside the section has a 1-pixel dashed green border.
+
+In Galley's horizontal, left-to-right layout, `border-inline-style: inherit` inherits only the left and right border styles. Use `outline-style: inherit` to inherit the parent's outline style.
+
 Use `border-bottom: 2px dashed navy` for a row of short lines or `outline: 2px dotted navy` for a frame of round dots. Apply either style to blocks, pages and page margin boxes. Background is visible through the gaps. Borders affect layout. Outlines do not affect layout.
 
 Use `border: 4px inset gray` for a sunken box. Use `outset` for a raised box. Use `groove` for a narrow channel and `ridge` for a raised rim. The `groove` and `ridge` styles each draw two bands within the specified width. All four styles work on outlines.
