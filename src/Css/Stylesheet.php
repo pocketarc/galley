@@ -164,14 +164,15 @@ final class Stylesheet
         unset($this->bookmarkStyles);
         foreach ($pseudoBlockProperties as [$element, $side, $property]) {
             $rules = $pseudo[$element][$side];
-            if (isset($rules[$property])
+            if (isset($rules[$property]) && !self::zeroSpacing($property, $rules[$property][1])
                 && !in_array($rules['display'][1] ?? null, [...self::BLOCK_DISPLAYS, ...self::LIST_DISPLAYS], true)) {
                 throw new InvalidArgumentException("Galley does not support {$property} on ::before or ::after.");
             }
         }
 
         foreach ($this->blockProperties as [$element, $property]) {
-            if (isset($this->styles[$element][$property]) && !$this->isBlock($element)) {
+            if (isset($this->styles[$element][$property]) && !$this->isBlock($element)
+                && !self::zeroSpacing($property, $this->styles[$element][$property][1])) {
                 throw new InvalidArgumentException("Unsupported CSS property on <{$element->localName}>: {$property}.");
             }
         }
@@ -2227,7 +2228,7 @@ final class Stylesheet
             $bookmarks = $media === MediaMatch::None ? $allBookmarks : $this->bookmarkStyles;
             if (is_string($blocks)) {
                 $declarations = $generated = $contentRules = null;
-                $sizingOnly = false;
+                $resetOnly = false;
                 $deferred = [];
                 foreach (Selector::listFromTokens($list, $strings) as $selector) {
                     $side = $selector->pseudoElement;
@@ -2254,8 +2255,10 @@ final class Stylesheet
                         $generated = Declarations::parse($blocks, strings: $strings, styles: $styles,
                             pseudo: true, bookmarks: $bookmarks);
                         $deferred = $this->validate($generated, null, $media !== MediaMatch::None);
-                        $sizingOnly = array_all($generated, static fn (array $entry) =>
-                            $entry[0] === 'box-sizing' || str_starts_with($entry[0], '--'));
+                        $resetOnly = array_all($generated, static fn (array $entry) =>
+                            $entry[0] === 'box-sizing' || str_starts_with($entry[0], '--')
+                            || self::zeroSpacing($entry[0], $entry[1])
+                            || ($entry[1] instanceof VariableValue && self::isSpacing($entry[0])));
                     }
                     foreach ($generated as [, $value]) {
                         if ($value instanceof GeneratedText && $value->leader !== null) {
@@ -2274,10 +2277,12 @@ final class Stylesheet
                     foreach ($selector->elements($this->document) as $element) {
                         $tag = $element->localName;
                         if ($tag !== 'body' && !Markup::isContentBlock($tag) && !Markup::isInlineText($tag)) {
-                            if ($marker || $sizingOnly) {
+                            if ($marker) {
                                 continue;
                             }
-                            throw new InvalidArgumentException("Galley cannot generate text on <{$tag}>.");
+                            if (!$resetOnly) {
+                                throw new InvalidArgumentException("Galley cannot generate text on <{$tag}>.");
+                            }
                         }
                         if ($media !== MediaMatch::None) {
                             $sides = $pseudo[$element] ?? [];
@@ -2403,10 +2408,21 @@ final class Stylesheet
         }
     }
 
-    public static function rootBoxProperty(string $property): bool
+    private static function isSpacing(string $property): bool
+    {
+        return str_starts_with($property, 'padding-')
+            || ($property !== 'margin-break' && str_starts_with($property, 'margin-'));
+    }
+
+    private static function zeroSpacing(string $property, mixed $value): bool
+    {
+        return $value instanceof Length && $value->isZero() && self::isSpacing($property);
+    }
+
+    public static function rootBoxProperty(string $property, mixed $value = null): bool
     {
         return in_array($property, ['width', 'min-width', 'max-width', 'height', 'min-height', 'max-height'], true)
-            || str_starts_with($property, 'margin-') || str_starts_with($property, 'padding-')
+            || $property === 'margin-break' || ($value !== 0 && self::isSpacing($property))
             || str_starts_with($property, 'border-') || $property === 'outline' || str_starts_with($property, 'outline-');
     }
 
@@ -2421,7 +2437,11 @@ final class Stylesheet
         // Inspect block properties after the cascade.
         $block = $active && $inline ? null : $display === 'block';
         foreach ($declarations as [$property, $value]) {
-            if ($property === 'all' || str_starts_with($property, '--')) {
+            if ($property === 'all' || str_starts_with($property, '--') || self::zeroSpacing($property, $value)) {
+                continue;
+            }
+            if ($active && $display !== 'block' && $value instanceof VariableValue && self::isSpacing($property)) {
+                $deferred[] = $property;
                 continue;
             }
             $supported = match ($property) {

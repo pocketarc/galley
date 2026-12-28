@@ -506,6 +506,12 @@ For an open `<details>` element, add `details::details-content { box-sizing: inh
 
 To exclude padding and borders from the specified `width` of every `<section>` and its descendants, add `section { box-sizing: content-box }`.
 
+Use `*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box }` to set all margins and padding to zero. With `border-box`, each block's specified width and height include its padding and borders.
+
+The reset removes the default indentation from lists and descriptions. Galley rejects the layout if an outside list marker extends past the edge of the sheet. To restore list indentation, add `ol, ul, menu { padding-left: 40px }` after the reset.
+
+Galley rejects nonzero margins or padding on inline text.
+
 `padding-inline: calc(10% + 4px)` resolves to 16 pixels per side in a 120-pixel column and 24 pixels per side in a 200-pixel column on the next sheet.
 
 When you use `padding-inline: clamp(8px, 5%, 10px)`, each side is 8 pixels in a 120-pixel column and 10 pixels in a 240-pixel column. You can use `min()` and `max()` for `margin` and `padding`.
