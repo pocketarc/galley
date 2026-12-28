@@ -232,7 +232,7 @@ final class Declarations
                 $transform = TextTransform::tryFrom($value);
                 $properties = $transform === null ? [] : [$name => $transform];
             } elseif (self::isFont($name)) {
-                $properties = self::fontDeclarations($name, $value, $strings);
+                $properties = self::fontDeclarations($name, $value, $strings, viewport: $page);
             } elseif (!$page && $name === 'page') {
                 $keyword = strtolower(Tokenizer::keyword($value, $strings));
                 if ($keyword === 'inherit') {
@@ -854,7 +854,7 @@ final class Declarations
             if ($defaults !== null) {
                 $properties = $defaults;
             } elseif (self::isFont($name)) {
-                $properties = self::fontDeclarations($name, strtolower($value), $strings);
+                $properties = self::fontDeclarations($name, strtolower($value), $strings, viewport: true);
             } elseif (in_array($name, self::BACKGROUND_PROPERTIES, true)) {
                 $properties = self::background($name, strtolower($value));
             } elseif ($name === 'border' || str_starts_with($name, 'border-')) {
@@ -951,7 +951,7 @@ final class Declarations
         return $name === 'font' || in_array($name, self::FONT_LONGHANDS, true);
     }
 
-    private static function fontDeclarations(string $name, string $value, array $strings): array
+    private static function fontDeclarations(string $name, string $value, array $strings, bool $viewport): array
     {
         $keyword = $value;
         if (($name === 'font' || $name === 'font-family') && str_contains($value, "\x1e")
@@ -965,9 +965,9 @@ final class Declarations
                 $keyword === 'unset' ? 'inherit' : $keyword);
         }
         if ($name === 'font') {
-            return self::fontShorthand($value, $strings);
+            return self::fontShorthand($value, $strings, $viewport);
         }
-        $property = self::fontProperty($name, $value, $strings);
+        $property = self::fontProperty($name, $value, $strings, $viewport);
 
         return $property === null ? [] : [$name => $property];
     }
@@ -990,7 +990,7 @@ final class Declarations
         return $part;
     }
 
-    private static function fontShorthand(string $value, array $strings): array
+    private static function fontShorthand(string $value, array $strings, bool $viewport): array
     {
         $style = $weight = null;
         $offset = 0;
@@ -1021,7 +1021,7 @@ final class Declarations
                 $weight = $number;
                 continue;
             }
-            $size = self::fontProperty('font-size', $part, $strings);
+            $size = self::fontProperty('font-size', $part, $strings, $viewport);
             if ($size === null) {
                 break;
             }
@@ -1033,7 +1033,7 @@ final class Declarations
                 if ($part === null) {
                     break;
                 }
-                $height = self::fontProperty('line-height', $part, $strings);
+                $height = self::fontProperty('line-height', $part, $strings, $viewport);
                 if ($height === null) {
                     break;
                 }
@@ -1051,8 +1051,9 @@ final class Declarations
         throw new InvalidArgumentException('Unsupported CSS font shorthand.');
     }
 
-    private static function fontProperty(string $name, string $value, array $strings): Font|FontSizeKeyword|string|Length|LengthCalculation|LengthScale|null
-    {
+    private static function fontProperty(
+        string $name, string $value, array $strings, bool $viewport = false,
+    ): Font|FontSizeKeyword|string|Length|LengthCalculation|LengthScale|null {
         if ($name === 'font-size' || $name === 'line-height') {
             if ($name === 'font-size' && ($keyword = FontSizeKeyword::tryFrom($value)) !== null) {
                 return $keyword;
@@ -1062,10 +1063,10 @@ final class Declarations
             }
             if (str_contains($value, '(')) {
                 return $name === 'line-height'
-                    ? LengthComparison::lengthOrNumber($value, viewport: false, percentage: true)
-                    : LengthComparison::parse($value, viewport: false);
+                    ? LengthComparison::lengthOrNumber($value, $viewport, percentage: true)
+                    : LengthComparison::parse($value, $viewport);
             }
-            $length = Length::parse($value, percentage: true, unitless: $name === 'line-height');
+            $length = Length::parse($value, percentage: true, viewport: $viewport, unitless: $name === 'line-height');
 
             return $length === null || $length->isZero() ? null : $length;
         }

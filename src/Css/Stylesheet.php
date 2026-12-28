@@ -796,7 +796,7 @@ final class Stylesheet
                 || ($property === 'size' && is_array($value) && ($value[0]->usesPageFont() || $value[1]->usesPageFont()));
         }
 
-        $font = $this->rootFont->child($style, $this->rootFont);
+        $font = $this->rootFont->child($style, $this->rootFont, viewport: $this->pageViewport);
         $this->computeColors($style, $font);
         // A named page or page selector can set a different variable value without changing the declaration
         // that uses it. Keep separate paper sizes when a variable sets a page dimension.
@@ -831,7 +831,7 @@ final class Stylesheet
             if ($content === null) {
                 continue;
             }
-            $boxFont = $font->child($rules, $this->rootFont, $prefix);
+            $boxFont = $font->child($rules, $this->rootFont, $prefix, $this->pageViewport);
             $this->computeColors($rules, $boxFont, $prefix);
             $color = Color::resolve($rules[$prefix.'color'][1] ?? null, $pageColor);
             $this->inheritBoxProperties($rules, $font, $prefix);

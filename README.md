@@ -1100,6 +1100,14 @@ Set `:root { line-height: 1.5 }` to adjust line spacing for body text and page l
 
 With a 20-pixel parent font size, the computed values for `font: clamp(12px, 80%, 18px)/max(1em + 4px, 18px) Courier` are a 16-pixel child font size and a 20-pixel line height. In `@page`, the computed sheet width for `size: min(12em, 240px) 160px` has an upper bound of 240px. The width reaches 240px only when the page font is at least 20px.
 
+In `@page` and its margin boxes, you can use viewport units for `font-size` and `line-height`. Galley calculates these lengths from the full width and height of the default paper, even if you set a different page size in CSS.
+
+With `new Paper(400, 200, 20)` and `@page { size: 300px; font: 5vw/12vh Courier }`, the page labels have a 20-pixel font and a 24-pixel line height.
+
+A header with `font-size: 3vw` has a 12-pixel font and inherits the 24-pixel line height. If you set `line-height: 1.5` on the page instead, the header inherits the multiplier. Its line height is 1.5 times its own font size, or 18 pixels.
+
+On HTML elements, Galley calculates viewport lengths from the printable area. Viewport units are invalid for `font-size` and `line-height` on these elements.
+
 With a parent font size of 20 pixels, `font: calc(50% + 2px)/calc(100% + 4px) Courier` sets a 12-pixel font size and a 16-pixel line height. Children inherit the 16-pixel line height. To scale line height with each child's font size, use a unitless number such as `line-height: calc(3 / 2)`.
 
 Use `lh` and `rlh` to specify block sizes and page margins in lines of text. One `lh` is the element's line height. One `rlh` is the root element's line height. When both are 24 pixels, `min-height: 3lh` gives the block a minimum height of 72 pixels. With `@page { margin: 1rlh }`, each page has a 24-pixel margin on every side. In media queries, Galley uses the initial line height of 20 pixels for both units. Galley uses the same value for both units in the root element's `font-size` and `line-height` properties.
