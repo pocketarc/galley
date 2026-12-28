@@ -12,6 +12,7 @@ final class FacingPageTrailingMarginTest extends PaginationTestCase
     private const string PAGES = '@page {size:40px 50px; margin:0} @page:right {width:20px}';
     private const string FIRST = 'A<br>B<br>C<br>D<br>E';
     private const string LINE = self::FIRST.'<section>F<p></p></section>';
+    private const string NESTED = self::FIRST.'<section>F<div><p></p></div></section>';
     private const string ROOT = 'section {display:flow-root; background:red}';
     private const string BORDER = 'section {border-bottom:1px solid navy; background:red}';
     private const string MARGIN = self::ROOT.'p {margin-bottom:11px}';
@@ -172,6 +173,103 @@ final class FacingPageTrailingMarginTest extends PaginationTestCase
     public function testTheTopAndBottomMarginsOfATrailingEmptyBlockCanCollapseTogether(): void
     {
         $pages = $this->pages(self::LINE, self::ROOT.'p {margin-block:11px 6px}', self::PAGES);
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 40, 31), $pages[3][0]);
+    }
+
+    public function testGalleyIncludesTheLastChildMarginWhenFittingTheLineBeforeAnEmptyWrapper(): void
+    {
+        $pages = $this->pages(self::NESTED, self::MARGIN, self::PAGES);
+        self::assertSame([[['E', 0, 14]], [['F', 0, 14]]], $this->lines(array_slice($pages, 2)));
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 40, 31), $pages[3][0]);
+    }
+
+    public function testMarginsCollapseThroughSeveralLevelsOfEmptyBlocks(): void
+    {
+        $css = self::BORDER.'p {margin-block:2px 9px} div {margin-block:8px 4px}';
+        $body = self::FIRST.'<section>F<div><div><p></p></div></div></section>';
+        $pages = $this->pages($body, $css, self::PAGES);
+        self::assertCount(3, $pages);
+        self::assertEquals(new Rectangle('000080', 0, 49, 20, 1), $pages[2][1]);
+    }
+
+    public function testEachNestedPercentageMarginUsesItsContainingBlockWidth(): void
+    {
+        $css = self::BORDER.'div {width:50%} p {margin-top:100%}';
+        $pages = $this->pages(self::NESTED, $css, self::PAGES);
+        self::assertEquals(new Rectangle('000080', 0, 40, 40, 1), $pages[3][0]);
+    }
+
+    public function testGalleyRecalculatesNestedEmptyBlockWidthsAfterAPageBreak(): void
+    {
+        $css = self::ROOT.'div {width:50%} p {margin-top:60%}';
+        $pages = $this->pages('A<br>B<br>C<section>ABCD<div><p></p></div></section>', $css, self::PAGES);
+        self::assertSame([[['C', 0, 14]], [['AB', 0, 14], ['CD', 0, 34]]], $this->lines(array_slice($pages, 1)));
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 20, 46), $pages[2][0]);
+    }
+
+    public function testOnlyTheLargestMarginCountsAcrossEmptySiblings(): void
+    {
+        $css = self::ROOT.'div {margin-bottom:4px} div p {margin-bottom:11px} section > p {margin-top:7px}';
+        $body = self::FIRST.'<section>F<div><p></p><p></p></div><p></p></section>';
+        $pages = $this->pages($body, $css, self::PAGES);
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 40, 31), $pages[3][0]);
+    }
+
+    public function testAFlowRootWithAChildMarginCanHaveItsOwnRow(): void
+    {
+        $css = self::MARGIN.'div {display:flow-root; background:lime}';
+        $pages = $this->pages(self::NESTED, $css, self::PAGES);
+        self::assertSame([['E', 0, 14], ['F', 0, 34]], $this->lines($pages)[2]);
+        self::assertEquals([
+            new Rectangle('ff0000', 0, 0, 40, 11), new Rectangle('00ff00', 0, 0, 40, 11),
+        ], $pages[3]);
+    }
+
+    public function testGalleyExcludesEmptyBlockMarginsBeforeTextWhenFittingTheLastLine(): void
+    {
+        $css = self::ROOT.'p {margin-bottom:10px}';
+        $pages = $this->pages(self::FIRST.'<section><div><p></p>F</div></section>', $css, self::PAGES);
+        self::assertCount(3, $pages);
+        self::assertSame([['E', 0, 14], ['F', 0, 44]], $this->lines($pages)[2]);
+    }
+
+    public function testGalleyCanMoveAHorizontalRuleToTheNextSheetWhenEmptyWrappersFollow(): void
+    {
+        $css = self::BORDER.'p {margin-bottom:28px}';
+        $pages = $this->pages(self::FIRST.'<section><hr><div><p></p></div></section>', $css, self::PAGES);
+        self::assertCount(1, $pages[2]);
+        self::assertEquals(new Rectangle('000080', 0, 30, 40, 1), $pages[3][0]);
+        self::assertEquals(new Rectangle('808080', 0, 1, 40, 1), $pages[3][3]);
+    }
+
+    public function testGalleyKeepsMarginsOfBlocksWithTextSeparateFromLaterEmptySiblings(): void
+    {
+        $css = self::ROOT.'div p {margin-bottom:9px} section > p {margin-bottom:2px}';
+        $body = self::FIRST.'<section><div><p></p>F</div><p></p></section>';
+        $pages = $this->pages($body, $css, self::PAGES);
+        self::assertSame([[['E', 0, 14]], [['F', 0, 23]]], $this->lines(array_slice($pages, 2)));
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 40, 31), $pages[3][0]);
+    }
+
+    public function testAWrapperWithGeneratedTextHasItsOwnRow(): void
+    {
+        $pages = $this->pages(self::NESTED, self::MARGIN.'div::before {content:"G"}', self::PAGES);
+        self::assertSame([[['E', 0, 14], ['F', 0, 34]], [['G', 0, 14]]], $this->lines(array_slice($pages, 2)));
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 40, 31), $pages[3][0]);
+    }
+
+    public function testTheCollapsedMarginMustFitOnTheNewSheet(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('automatic page break');
+        $this->pages(self::NESTED, self::ROOT.'p {margin-bottom:31px}', self::PAGES);
+    }
+
+    public function testGalleyCanMoveTheLastLineOfALongParagraphToTheNextSheetForNestedMargins(): void
+    {
+        $body = '<section><p>ABCDEFGHIJKLMNOP</p><div><div></div></div></section>';
+        $pages = $this->pages($body, self::ROOT.'div div {margin-top:11px}', self::PAGES);
+        self::assertSame([[['MN', 0, 14]], [['OP', 0, 14]]], $this->lines(array_slice($pages, 2)));
         self::assertEquals(new Rectangle('ff0000', 0, 0, 40, 31), $pages[3][0]);
     }
 }

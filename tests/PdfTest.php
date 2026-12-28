@@ -281,6 +281,8 @@ final class PdfTest extends TestCase
         Pdf::html(str_repeat('X', 8192), new Paper(10, 20, 0));
     }
 
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
     #[TestWith(['@page Notes:right { height:21px }', 8189, ['AH', 'BC']])]
     #[TestWith(['', 8189, ['AH', 'BC']])]
     #[TestWith(['@page Notes:right { height:21px }', 2, ['A', 'HB', 'C']])]

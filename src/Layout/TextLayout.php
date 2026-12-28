@@ -879,7 +879,7 @@ final class TextLayout
         }
     }
 
-    private static function markLastBoundary(iterable $flow, BlockBox $parent): Generator
+    private function markLastBoundary(iterable $flow, BlockBox $parent): Generator
     {
         // Link targets and running headers require the layout iterator to visit every child in source order.
         // A second iterator lets us check margins ahead without buffering thousands of empty siblings.
@@ -897,10 +897,13 @@ final class TextLayout
                 $ahead->next();
             }
 
+            $margins = new TrailingMargins();
             while ($ahead->valid()) {
                 $next = $ahead->current();
-                if ($next instanceof Block && self::onlyMargins($next)) {
-                    $parent->addTrailingMargins($next);
+                if ($next instanceof Block) {
+                    if (!$this->collectMargins($next, $parent->constraint, $margins)) {
+                        break;
+                    }
                 } elseif (!self::ignorableAfterBreak($next)) {
                     break;
                 }
@@ -908,14 +911,21 @@ final class TextLayout
             }
 
             if ($ahead->valid()) {
-                $parent->clearTrailingMargins();
                 yield $part;
-            } elseif ($part instanceof Block && self::onlyMargins($part)) {
-                $parent->addTrailingMargins($part);
-                yield 'trailing' => $part;
-            } else {
-                yield 'last' => $part;
+                continue;
             }
+            // If a later child contains text or generated content, none of this branch's margins count toward the space
+            // needed for the preceding line.
+            if ($part instanceof Block) {
+                $trial = clone $margins;
+                if ($this->collectMargins($part, $parent->constraint, $trial)) {
+                    $parent->trailingMargins = $trial;
+                    yield 'trailing' => $part;
+                    continue;
+                }
+            }
+            $parent->trailingMargins = $margins;
+            yield 'last' => $part;
         }
     }
 
@@ -930,7 +940,7 @@ final class TextLayout
             || (is_string($part) && trim($part) === '');
     }
 
-    private static function onlyMargins(Block $block): bool
+    private function collectMargins(Block $block, BlockWidth $parent, TrailingMargins $margins): bool
     {
         // An element with no text can still have generated text or a list marker. Galley must be able to read the
         // child again during layout.
@@ -939,11 +949,20 @@ final class TextLayout
             || $block->borderTop > 0 || $block->borderBottom > 0 || !$block->children instanceof Closure) {
             return false;
         }
+        $width = null;
         foreach (($block->children)($block->height) as $child) {
-            if (!self::ignorableAfterBreak($child)) {
+            // An empty child's margins can collapse through an ordinary wrapper that adds no rows. Child
+            // margins stay inside a flow root.
+            if ($child instanceof Block && !$block->flowRoot) {
+                $width ??= new BlockWidth($block, $parent, $this->breakerFor($block->alignment->font));
+                if (!$this->collectMargins($child, $width, $margins)) {
+                    return false;
+                }
+            } elseif (!self::ignorableAfterBreak($child)) {
                 return false;
             }
         }
+        $margins->add($block, $parent);
 
         return true;
     }
@@ -957,7 +976,7 @@ final class TextLayout
         $base = ($parent->breaker ?? $this->breaker)->base;
         $inline = new InlineText($color, $language, $base);
         if ($this->wrapPerSheet && $parent?->needsLastChild) {
-            $flow = self::markLastBoundary($flow, $parent);
+            $flow = $this->markLastBoundary($flow, $parent);
         }
         foreach ($flow as $position => $part) {
             if (is_string($part) || $part instanceof TextRun || $part instanceof InlineBox) {
