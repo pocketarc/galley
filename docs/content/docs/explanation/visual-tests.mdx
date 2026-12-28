@@ -485,6 +485,8 @@ sources:
   - proof/fixtures/text-wrap-ref.html
   - proof/fixtures/text-wrap-balance-print.html
   - proof/fixtures/text-wrap-balance-ref.html
+  - proof/fixtures/balanced-spaces-print.html
+  - proof/fixtures/balanced-spaces-ref.html
   - proof/fixtures/double-borders-print.html
   - proof/fixtures/double-borders-ref.html
   - proof/fixtures/border-opacity-print.html
@@ -2514,6 +2516,14 @@ The heading in `text-wrap-balance-print.html` fits 14 Courier characters per lin
 
 The paragraph below the heading fits three letters and the spaces between them. Seven letters would normally split into groups of three, three and one. Narrowing every line to two letters would add a fourth line. Galley moves one letter from the second line to the third, so both end up with two. The reference sets all three breaks with `<br>` and uses the same widths and alignment.
 
+## How spaces and tabs change the balance
+
+In `balanced-spaces-print.html`, the first paragraph uses [balanced wrapping](/reference/html/#balanced-lines) with `pre-wrap`. Two spaces separate `Next` from `stop`, and two more follow `stop`. The last two hang outside the measured text when the line wraps. Right alignment places the ten visible columns against the right edge of a 16-column line. That leaves six columns, or 72 pixels, on the left.
+
+The second paragraph uses `break-spaces`. Four spaces separate `BB` and `CC`. The break falls halfway through those spaces, giving each line ten columns of text and spaces. The second line starts with two spaces, so `CC` appears 24 pixels farther right than `AA`.
+
+A tab separates `Main` and `St` in the last paragraph. Balancing moves both words onto the second line. After the four letters of `Main`, the next [tab stop](/reference/html/#tab-stops) is at column eight. The reference uses a single space with 36 pixels of extra word spacing to make the same 48-pixel gap.
+
 ## Why the second sheet starts with a blank line
 
 In `pre-line-print.html`, a mailing address inherits [`white-space: pre-line`](/reference/html/#white-space) and [`text-align-last: end`](/reference/html/#text-alignment). Each sheet has room for three lines of 12 Courier characters. The first line ends at the newline after `Ada Reed`, so the name sits against the right margin.
@@ -3496,7 +3506,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 629 comparisons. In 357 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 46 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 630 comparisons. In 357 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 46 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

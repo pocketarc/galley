@@ -702,7 +702,9 @@ With `auto`, the first line reads `Next stop Main` and the second reads `St`. Wi
 
 The block's style controls line breaks. Galley balances each group of up to ten lines between forced breaks separately. It keeps the original line count and changes breaks only when they make the unused space more even before justification. The calculation includes indentation and inside list markers. Alignment still uses the full line width.
 
-Galley keeps the ordinary breaks for longer groups, preserved runs of spaces or tabs, lines with `leader()` and groups with overflowing text or a marker on a line by itself. Balancing alone cannot split a word that fits on a line. The [white space](#white-space) and wrapping properties are unavailable in `@page` and its margin boxes.
+Balancing preserves the spaces and tabs that the [white space rules](#white-space) keep. With `pre-wrap` and `preserve-spaces`, trailing spaces at a soft break hang outside the measured text. Before a forced break or at the end of the block, they count up to the full line width. With `break-spaces`, every preserved space and tab counts, and Galley can split a run of spaces across two lines. [Tab stops](#tab-stops) depend on the position of the tab on its new line.
+
+Galley keeps the ordinary breaks for groups longer than ten lines, lines with `leader()` and groups with overflowing text or a marker on a line by itself. Balancing alone cannot split a word that fits on a line. The [white space](#white-space) and wrapping properties are unavailable in `@page` and its margin boxes.
 
 ### Tab stops
 

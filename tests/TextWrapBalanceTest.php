@@ -166,8 +166,8 @@ final class TextWrapBalanceTest extends PaginationTestCase
 
     #[TestWith(['white-space:nowrap;overflow:hidden;text-overflow:ellipsis'])]
     #[TestWith(['text-wrap-mode:nowrap;overflow:hidden'])]
-    #[TestWith(['white-space:pre-wrap'])]
-    #[TestWith(['white-space:break-spaces'])]
+    #[TestWith(['white-space:pre;overflow:hidden'])]
+    #[TestWith(['white-space:preserve-spaces nowrap;overflow:hidden'])]
     public function testBalancingPreservesOverflowHandling(string $rule): void
     {
         $css = '<style>'.self::CSS.'p {'.$rule.';text-wrap-style:';
@@ -180,6 +180,83 @@ final class TextWrapBalanceTest extends PaginationTestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('nowrap');
         Pdf::html('<style>'.self::CSS.'p {text-wrap:nowrap balance}</style>'.self::TEXT);
+    }
+
+    #[TestWith(['pre-wrap'])]
+    #[TestWith(['preserve-spaces'])]
+    public function testBalancingPreservesEverySpaceAtASoftBreak(string $mode): void
+    {
+        $css = self::CSS.'p {width:16ch;white-space:'.$mode.';text-align:center}';
+        [$lines] = $this->pages('<p>Next  stop  Main St</p>', $css, '@page {margin:0}');
+        self::assertSame(['Next  stop  ', 'Main St'], array_column($lines, 'text'));
+        self::assertSame([36, 54], array_column($lines, 'leftPx'));
+        self::assertSame([false, false], array_column($lines, 'spaceAfter'));
+    }
+
+    #[TestWith(['<br>'])]
+    #[TestWith(['&#10;'])]
+    public function testSpacesBeforeAForcedBreakUseTheFullLineWidth(string $break): void
+    {
+        $css = self::CSS.'p {white-space:pre-wrap;text-align:right}';
+        $pages = $this->pages('<p>Next stop Main St    '.$break.'X</p>', $css, '@page {margin:0}');
+        self::assertSame([[['Next stop ', 60, 18], ['Main St    ', 36, 42], ['X', 156, 66]]], $this->lines($pages));
+    }
+
+    public function testTheBalancedLinesMatchTheReference(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/balanced-spaces-print.html');
+        self::assertIsString($html);
+        $pages = $this->pages($html, '', '');
+        self::assertSame([[
+            ['Next  stop  ', 72, 18], ['Main St', 108, 42],
+            ['AA    BB  ', 48, 66], ['  CC    DD', 48, 90],
+            ['Next stop ', 72, 114], ['Main St', 60, 138],
+        ]], $this->lines($pages));
+        self::assertSame([4 => 36], $pages[0][5]->tabAdjustments);
+        preg_match_all('/<([0-9a-f]*)> Tj/', Pdf::html($html)->output(), $text);
+        self::assertSame('Next  stop  Main StAA    BB    CC    DDNext stop Main St', hex2bin(implode('', $text[1])));
+    }
+
+    #[TestWith(['<p>Go&#9;to Gate 12</p>', 'text-indent:2ch', 24, 36])]
+    #[TestWith(['<ol><li>Go&#9;to Gate 12</ol>', 'list-style:decimal inside', 36, 24])]
+    public function testTabsIncludeTheIndentAndTheListMarker(string $body, string $rule, int $left, int $extra): void
+    {
+        $css = self::CSS.'ol {padding:0} p,li {text-wrap:balance;white-space:pre-wrap;tab-size:4;width:15ch;'.$rule.'}';
+        $pages = $this->pages($body, $css, '@page {margin:0}');
+        self::assertSame([[['Go to ', $left, 18], ['Gate 12', 0, 42]]], $this->lines($pages));
+        self::assertSame([2 => $extra], $pages[0][0]->tabAdjustments);
+    }
+
+    public function testTabStopsMoveWithThePageWidth(): void
+    {
+        $paper = '@page {size:156px 72px;margin:0} @page :first {size:180px 24px}';
+        $css = self::CSS.'p {width:auto;white-space:pre-wrap;text-align:right;tab-size:4}';
+        $pages = $this->pages('<p>Next stop Main&#9;St</p>', $css, $paper);
+        self::assertSame([[['Next stop ', 72, 18]], [['Main St', 36, 18]]], $this->lines($pages));
+        self::assertSame([], $pages[0][0]->tabAdjustments);
+        self::assertSame([4 => 36], $pages[1][0]->tabAdjustments);
+    }
+
+    public function testTabsFollowTheStopsOnTheNewLine(): void
+    {
+        $css = self::CSS.'p {width:15ch;white-space:pre-wrap;text-align:right;tab-size:4;text-indent:2ch hanging}';
+        $pages = $this->pages('<p>Next stop Main&#9;St</p>', $css, '@page {margin:0}');
+        self::assertSame([[['Next stop ', 72, 18], ['Main St', 84, 42]]], $this->lines($pages));
+        self::assertSame([4 => 12], $pages[0][1]->tabAdjustments);
+    }
+
+    public function testBalancingRespectsPreservedAndCollapsedSpacesInTheSameBlock(): void
+    {
+        $css = self::CSS.'p {width:15ch;text-align:right} span {white-space:pre-wrap}';
+        $pages = $this->pages('<p>Next   <span>stop  Main </span>St</p>', $css, '@page {margin:0}');
+        self::assertSame([[['Next stop  ', 72, 18], ['Main St', 96, 42]]], $this->lines($pages));
+    }
+
+    public function testTheFirstLineCanContainOnlyHangingSpaces(): void
+    {
+        $css = self::CSS.'p {width:10ch;letter-spacing:1px;text-align:right;white-space:pre-wrap}';
+        $pages = $this->pages('<p>          AAA BBB CCC D</p>', $css, '@page {margin:0}');
+        self::assertSame([[['          ', 120, 18], ['AAA BBB ', 30, 42], ['CCC D', 56, 66]]], $this->lines($pages));
     }
 
     public function testLongParagraphsStillStream(): void
