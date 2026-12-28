@@ -292,6 +292,11 @@ final readonly class Flow implements IteratorAggregate
         return $this->styles->paperFor($name, $index);
     }
 
+    public function pageVisible(?string $name, int $index): bool
+    {
+        return $this->styles->pageVisible($name, $index);
+    }
+
     public function pageBackgroundFor(?string $name, int $index): ?string
     {
         return $this->styles->pageBackgroundFor($name, $index);

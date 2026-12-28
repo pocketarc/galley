@@ -307,6 +307,7 @@ sources:
   - tests/PageBreakAliasTest.php
   - tests/WidowsOrphansTest.php
   - tests/PageVariablesTest.php
+  - tests/PageVisibilityTest.php
   - tests/PageFontTest.php
   - tests/PageFontSizeTest.php
   - tests/PageGeometryTest.php
@@ -3889,7 +3890,7 @@ A page inherits [custom properties](#custom-properties) from the root element. E
 
 The first sheet is 220 pixels wide with a navy header. The second is 200 pixels wide with a green header. The page numbers stay maroon and both paragraphs stay navy.
 
-Use `var()` in page and margin box fonts, colors, backgrounds, borders, outlines, dimensions, `box-sizing`, margins and padding. Page rules and margin boxes also accept variables for indentation, word and letter spacing, alignment, case and underline offsets. Use variables in `size`, `page-orientation` and [counter declarations](#counter-declarations) on the page and in `text-decoration` in a margin box. A margin box can also take its [content from a variable](#variables-in-generated-text).
+Use `var()` in page and margin box fonts, colors, backgrounds, borders, outlines, [`visibility`](#page-visibility), dimensions, `box-sizing`, margins and padding. Page rules and margin boxes also accept variables for indentation, word and letter spacing, alignment, case and underline offsets. Use variables in `size`, `page-orientation` and [counter declarations](#counter-declarations) on the page and in `text-decoration` in a margin box. A margin box can also take its [content from a variable](#variables-in-generated-text).
 
 A missing variable without a fallback has the same effect as `unset`. For example, `size: var(--paper)` uses the supplied paper size when `--paper` is missing. In that case `margin: var(--paper)` sets all four margins to zero.
 
@@ -3910,6 +3911,7 @@ From the trim line inward, each side has a margin, a [page border](/reference/ht
 | `size` | One or two positive lengths or [calculations](#calculations-for-text) | One value gives a square. Two give width then height. |
 | [`marks`](#printer-marks) | `none`, `crop`, `cross` or both kinds of mark | Adds trim guides or registration crosses outside the page. |
 | [`bleed`](#page-bleed) | `auto` or one length | Sets the distance from the trim line to the edge of the printed area. |
+| [`visibility`](#page-visibility) | `visible` (default), `hidden` or `collapse` | Controls whether the page background, border and outline print. Margin boxes inherit this value. |
 | [`page-orientation`](/reference/html/#page-rotation) | `upright`, `rotate-left` or `rotate-right` | Turns the entire sheet after layout. |
 | `margin` | One to four lengths, percentages, calculations or `auto` values, or [`inherit`](#inherited-margins-and-padding) alone | Sets all four page margins. |
 | `margin-top`, `margin-right`, `margin-bottom`, `margin-left` | A length, percentage, calculation, `auto` or `inherit` | Sets the margin on that edge. |
@@ -4154,6 +4156,28 @@ Galley reserves 18 points along each edge for the marks, beyond any positive [bl
 
 The front has both kinds of mark. Each edge gains 6 points of automatic bleed and 18 points for marks. The back has crosses only, so each edge gains 18 points. Use `bleed: 0` on the front to give both sheets the same dimensions.
 
+### Page visibility
+
+Galley accepts `visibility` in `@page` and [margin boxes](#margin-boxes). On a page, `hidden` and `collapse` hide the page background, border and outline. The border still takes up space. Document text, [document backgrounds](#body-backgrounds) and [printer marks](#printer-marks) stay visible.
+
+```css
+@page {
+  border: 4px solid navy;
+  @top-left { content: "Report" }
+  @bottom-right { content: counter(page) }
+}
+@page :first {
+  visibility: hidden;
+  @bottom-right { visibility: visible }
+}
+```
+
+The first sheet shows the page number without the navy border or the header. Later sheets show all three. The border reserves four pixels on every side of every sheet.
+
+A hidden margin box still shares space with its neighbors and its text must fit. Use `content: none` to remove the box. Hiding a page number leaves the [page counter](#page-counters) running. Only visible margin boxes contribute to [PDF page labels](#pdf-page-labels).
+
+`initial` sets `visibility` to `visible`. In a margin box, `inherit` and `unset` take the page's value. On the page itself, both give `visible`. Galley rejects `visibility` on HTML elements.
+
 ### Page rotation
 
 The [`page-orientation` descriptor](https://www.w3.org/TR/css-page-3/#page-orientation-prop) applies directly inside `@page`. Galley lays out the sheet first. The PDF viewer then rotates the whole page, including its borders, outline and margin labels, for display and printing.
@@ -4371,6 +4395,7 @@ Each box accepts the properties in this table and their [logical equivalents](/r
 | [`text-underline-offset`](/reference/html/#margin-label-decorations) | `auto`, a signed length, a percentage or a [calculation](#calculations-for-text) | Inherited from the page |
 | [`text-transform`](/reference/html/#letter-case) | `none`, `uppercase`, `lowercase` or `capitalize` | Inherited from the page |
 | `vertical-align` | `top`, `middle` or `bottom` within the box | See the table above |
+| [`visibility`](#page-visibility) | `visible`, `hidden`, `collapse`, `initial`, `inherit` or `unset` | Inherited from the page |
 | [`z-index`](/reference/html/#margin-box-paint-order) | `auto`, a signed integer from `-2147483648` through `2147483647` or an [integer calculation](#integer-calculations) | `auto` |
 | [`word-spacing`](/reference/html/#letter-and-word-spacing) | `normal`, a signed length, a signed percentage or a [calculation](#calculations-for-text) | Inherited from the page |
 
@@ -5063,7 +5088,7 @@ When you omit an amount, `counter-reset` and `counter-set` use zero and `counter
 
 ### PDF page labels
 
-Galley uses the running number from `counter(page)` or `counters(page, ".")` in the sheet's margin boxes to set the page label for PDF viewers. A viewer that supports labels can show `ii` for the second sheet of a preface and `1` for the chapter on the third sheet. The sheet order, [bookmarks](/reference/html/#pdf-bookmarks) and [`$pdf->papers` indexes](/reference/php/#pdf) stay the same.
+Galley uses the running number from `counter(page)` or `counters(page, ".")` in the sheet's visible margin boxes to set the page label for PDF viewers. A viewer that supports labels can show `ii` for the second sheet of a preface and `1` for the chapter on the third sheet. The sheet order, [bookmarks](/reference/html/#pdf-bookmarks) and [`$pdf->papers` indexes](/reference/php/#pdf) stay the same.
 
 | Printed margin content | Viewer label |
 | --- | --- |

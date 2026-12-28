@@ -247,7 +247,7 @@ final class SupportsTest extends PaginationTestCase
         }
     }
 
-    #[TestWith(['css-page/*-print.html', 40])]
+    #[TestWith(['css-page/*-print.html', 41])]
     #[TestWith(['css-page/margin-boxes/dimensions-00[12]-print.html', 2])]
     #[TestWith(['css-conditional/at-supports-[0-9][0-9][0-9].html', 32])]
     #[TestWith(['css-conditional/at-supports-selector-*[0-9s].html', 5])]

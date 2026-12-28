@@ -280,6 +280,13 @@ final class Stylesheet
         return $this->papers[$key][$variant] ??= $this->resolvePaper($rules, $font, $orientation);
     }
 
+    public function pageVisible(?string $name, int $index): bool
+    {
+        [, , $rules] = $this->pageStyle($name, $index);
+
+        return ($rules['visibility'][1] ?? 'visible') === 'visible';
+    }
+
     public function pageBackgroundFor(?string $name, int $index): ?string
     {
         [, , $rules] = $this->pageStyle($name, $index);
@@ -837,6 +844,7 @@ final class Stylesheet
                 'background-color' => $background === null ? null : Color::resolve($background, $color),
                 'background-clip' => $rules[$prefix.'background-clip'][1] ?? 'border-box',
                 'box-sizing' => $rules[$prefix.'box-sizing'][1] ?? 'content-box',
+                'visible' => ($rules[$prefix.'visibility'][1] ?? $rules['visibility'][1] ?? 'visible') === 'visible',
                 'z-index' => $rules[$prefix.'z-index'][1] ?? 0,
                 'outline' => $this->outline($rules, $boxFont, $color, $prefix),
                 'decorations' => $this->marginDecorations($rules, $prefix, $color, $boxFont, $font, $viewport),
