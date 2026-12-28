@@ -1,0 +1,13 @@
+<!doctype html>
+<style>
+  html { font: 20px/24px Courier }
+  @page { size: 144px 108px; margin: 24px }
+  p + p, section { break-before: page }
+  section { background: yellow }
+  .row { width: 48px; height: 6px; background: green }
+  .space { height: 13px }
+</style>
+<p>A<br>B</p>
+<p>C<br>D</p>
+<p>E</p>
+<section>F<div class="row"></div><div class="space"></div></section>
