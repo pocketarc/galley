@@ -1238,17 +1238,20 @@ final class TextLayout
             // no text.
             if ($box->reservesSpace()
                 || ($block->flowRoot && $this->hasInnerMargin($block->pageName))) {
-                if ($this->wrapPerSheet) {
-                    throw new InvalidArgumentException(Paginator::WIDTH_CHANGE);
-                }
                 yield from $this->selectPage($block->pageName, $this->pendingBefore);
                 $selected = true;
-                $this->resolveOpeningMargins();
-                $box->top ??= $this->applyMargins();
+                // When only the top edge takes up space, the last child's bottom margin can still collapse with
+                // the next block's top margin.
+                $includeInner = $block->flowRoot || $box->bottomInset > 0;
+                if ($this->sheetBottom !== null && ($this->cursor >= $this->sheetBottom
+                    || $this->cursor + $this->gapBeforeRow($includeInner) + $box->bottomInset > $this->sheetBottom)) {
+                    yield from $this->nextTextSheet();
+                }
+                $box->top = $this->startRow($box);
             } elseif ($block->flowRoot) {
                 $this->percentageMargins = [];
             }
-            if ($deferred) {
+            if ($deferred && !$selected) {
                 [, , $margins] = array_pop($this->pendingOpenings);
                 if (!$block->flowRoot) {
                     $this->collapseMargins($margins);
@@ -1285,6 +1288,10 @@ final class TextLayout
             $this->cursor = max($this->cursor, $minimumBottom);
         }
         $this->cursor += $box->bottomInset;
+        // At the new width, an empty block can shrink to zero height and leave no row to start the sheet.
+        if ($selected && $this->wrapPerSheet && $this->cursor === $box->top && $this->marginError === null) {
+            throw new InvalidArgumentException(Paginator::WIDTH_CHANGE);
+        }
         // Moving the last line to a sheet with a different printable width can change where the text wraps.
         if ($this->sheetBottom !== null && $last !== null && $this->cursor > $this->sheetBottom
             && $this->cursor > $last->bottom) {
@@ -1346,7 +1353,7 @@ final class TextLayout
                 throw new InvalidArgumentException(Paginator::WIDTH_CHANGE);
             }
             // If the line and the gap above it don't fit, the line must wrap at the next sheet's width.
-            if ($this->sheetBottom !== null && $this->cursor + $this->gapBeforeLine()
+            if ($this->sheetBottom !== null && $this->cursor + $this->gapBeforeRow()
                 + $this->lineHeight($parent->breaker ?? $this->breaker) > $this->sheetBottom) {
                 yield from $this->nextTextSheet();
             }
@@ -1420,10 +1427,24 @@ final class TextLayout
         return $outer;
     }
 
-    private function gapBeforeLine(): int
+    private function startRow(?BlockBox $empty = null): int
+    {
+        $this->resolveOpeningMargins();
+        $outer = $this->pendingOpenings === [] ? null : $this->openBlocks();
+        $top = $empty->top ?? $this->applyMargins();
+        if ($this->wrapPerSheet && $this->sheetBottom === null && $this->rowCount >= $this->resumeAfter) {
+            // The first child's top margin can fall inside the new formatting context. Measure from the block's
+            // outer edge and include any top margin kept at the break.
+            $this->sheetBottom = ($outer ?? $top) - $this->keptMargin + $this->paper->printableHeightPx;
+        }
+
+        return $top;
+    }
+
+    private function gapBeforeRow(bool $includeInner = true): int
     {
         if ($this->percentageMargins === [] && $this->pendingOpenings === []) {
-            return $this->pendingMargin;
+            return $includeInner ? $this->pendingMargin : 0;
         }
 
         // The same percentage margin can resolve to a fractional pixel on this sheet and a whole number of pixels on
@@ -1433,7 +1454,7 @@ final class TextLayout
             $probe->openBlocks(trial: true);
         }
 
-        return $probe->applyMargins() - $this->cursor;
+        return ($includeInner ? $probe->applyMargins() : $probe->cursor) - $this->cursor;
     }
 
     private function nextTextSheet(): Generator
@@ -1584,7 +1605,7 @@ final class TextLayout
                 $trial = $this->sheetBottom !== null && ($inline->variableHeight || $hyphen !== null);
                 $candidate = $trial ? clone $inline : $inline;
                 $styles = $line === '' && $wraps ? null : $candidate->takeStyles($lineStart, $length, !$wraps, $hyphen);
-                if ($trial && $styles !== null && $this->cursor + $this->gapBeforeLine()
+                if ($trial && $styles !== null && $this->cursor + $this->gapBeforeRow()
                     + $this->lineHeight($breaker, $styles) > $this->sheetBottom) {
                     $lines = null;
                     continue;
@@ -1718,14 +1739,7 @@ final class TextLayout
         array $gaps = [],
         ?Ellipsis $ellipsis = null,
     ): Row {
-        $this->resolveOpeningMargins();
-        $outer = $this->pendingOpenings === [] ? null : $this->openBlocks();
-        $top = $this->applyMargins();
-        if ($this->wrapPerSheet && $this->sheetBottom === null && $this->rowCount >= $this->resumeAfter) {
-            // The first child's top margin can fall inside the new formatting context. Measure from the block's
-            // outer edge and include any top margin kept at the break.
-            $this->sheetBottom = ($outer ?? $top) - $this->keptMargin + $this->paper->printableHeightPx;
-        }
+        $top = $this->startRow();
         $breaker = $parent->breaker ?? $this->breaker;
         $base = $breaker->base;
         [$color, $colors, $languages, $font, $faces, $decorations, $sizes, $boxes, $struts, $links] = $styles

@@ -4234,8 +4234,8 @@ For an automatic width change onto sheet three or later, the document must meet 
 
 - The text flows continuously. All sheets use the same [page name](#named-pages) or all are unnamed. The first block can [select the starting side](#block-breaks). There are no later forced page breaks or `avoid` rules for page breaks.
 - `widows` and `orphans` are both 1.
-- Content blocks have automatic height and no minimum height. An empty block cannot take up a row just for padding, borders or margins. The sheet can have its own margins, padding and borders.
-- The bottom padding and border must fit on the same sheet as the block's last line. Include any bottom margin that stays inside the block, as it does with [`display: flow-root`](#display).
+- Content blocks have automatic height and no minimum height. The sheet can have its own margins, padding and borders.
+- The bottom padding and border must fit on the same sheet as the block's last row. Include any bottom margin that stays inside the block, as it does with [`display: flow-root`](#display).
 - Each line must fit the printable height of the sheet where it starts. For a [leader](#leaders-in-a-table-of-contents), at least one complete copy of the pattern and the following label must fit on the same line.
 
 Galley recalculates percentage block widths, horizontal spacing and indentation on each sheet. The [limits on sheet sizes selected by position](#selecting-sheets-by-position) still apply.
@@ -4308,7 +4308,24 @@ Z
 
 The paragraph starts on a 20-pixel-wide sheet with 2 pixels of top padding. It ends on the fourth sheet, where the width is 40 pixels. The line with `Q`, the 10 pixels of bottom padding and the line with `Z` fill all 50 pixels. Adding `border-bottom: 1px solid` to the paragraph moves `Z` to sheet five.
 
-Galley rejects a layout if the bottom padding, border or enclosed margins would push the block's last line onto another sheet. In the example, changing the bottom padding to `80%` would leave only 18 pixels for the 20-pixel line with `Q`.
+Galley rejects a layout if the bottom padding, border or enclosed margins would push the block's last row onto another sheet. This limit also applies when the last row holds an empty child block. In the example, changing the bottom padding to `80%` would leave only 18 pixels for the 20-pixel line with `Q`.
+
+A [horizontal rule](#horizontal-rules) can start a sheet. An empty block also takes up a row if it has top or bottom padding, a top or bottom border, or child margins held inside a separate formatting context.
+
+```html
+<style>
+  @page { size: 40px 40px; margin: 0 }
+  @page :right { width: 20px }
+  hr { width: 50%; border: 0; border-top: 2px solid navy }
+</style>
+A<br>B<br>C<br>D
+<hr>
+EFGHIJ
+```
+
+The first two sheets hold two lines each. The rule starts the third sheet, where the printable width is 20 pixels. It spans 10 pixels and leaves 5 pixels on each side. The line with `EF` fits below the rule. The fourth sheet holds `GHIJ`.
+
+If an empty block needs more space than remains on a sheet, Galley moves the whole row and recalculates percentage padding and margins at the new width. The row must still take up space and fit on that sheet. For example, `padding-top: calc(25% - 5px)` gives an empty block 5 pixels of padding at a width of 40 pixels and none at 20 pixels. If that padding is all that gives the row height, moving it from the wider sheet to the narrower one raises `InvalidArgumentException`.
 
 Galley measures [list markers](#list-markers) with the first line of each item. An inside marker takes up space on that line. An outside marker leaves the full line width for text. Either marker can increase the line height.
 

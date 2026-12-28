@@ -258,12 +258,28 @@ final class AlternatingWidthTest extends PaginationTestCase
         $this->pages('ABCDEFGHIJKL<section><p>ABCD</p></section>', $css, self::PAGES);
     }
 
-    public function testMarginsAloneCannotOccupyARowInAnEmptyFlowRoot(): void
+    public function testChildMarginsStayInsideAnEmptyFlowRoot(): void
+    {
+        $css = 'section {display:flow-root; background:lime} p {margin-block:5px 7px}';
+        $pages = $this->pages('ABCDEFGHIJKL<section><p></p></section>MNOPQ', $css, self::TWO_LINES);
+        self::assertEquals(new Rectangle('00ff00', 0, 0, 20, 7), $pages[2][0]);
+        self::assertSame([[['MN', 0, 21]], [['OPQ', 0, 14]]], $this->lines(array_slice($pages, 2)));
+    }
+
+    public function testTheChildMarginStaysInsideTheFlowRootOnTheNewSheet(): void
+    {
+        $css = 'section {display:flow-root; background:lime} p {margin-bottom:25%}';
+        $pages = $this->pages('A<br>B<br>C<br>D<section><p></p></section>EFGHIJ', $css, self::TWO_LINES);
+        self::assertEquals(new Rectangle('00ff00', 0, 0, 20, 5), $pages[2][0]);
+        self::assertSame([['EF', 0, 19]], $this->lines($pages)[2]);
+    }
+
+    public function testAnEmptyBlockWithAPercentageMarginMustHavePositiveHeightOnTheNewSheet(): void
     {
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('automatic page break');
-        $css = '@page {height:40px} section {display:flow-root} p {margin-bottom:1px}';
-        $this->pages('ABCDEFGHIJKL<section><p></p></section>', $css, self::PAGES);
+        $css = 'section {display:flow-root} p {margin-bottom:calc(25% - 5px)}';
+        $this->pages('A<br>B<br>C<br>D<section><p></p></section>EFGHIJ', $css, self::TWO_LINES);
     }
 
     public function testTheNextLineMustFitBelowTheKeptMargin(): void
@@ -400,14 +416,14 @@ final class AlternatingWidthTest extends PaginationTestCase
         $this->pages('A<br>B<br>C<p>D</p>', 'p {padding-top:19px; border-top:2px solid}', self::TWO_LINES);
     }
 
-    #[TestWith(['padding-top:3px'])]
-    #[TestWith(['border-top:1px solid'])]
-    #[TestWith(['padding-top:25%'])]
-    public function testAnEmptyBlockCannotOccupyARowForItsTopEdgeAlone(string $rule): void
+    #[TestWith(['padding-top:3px', 3])]
+    #[TestWith(['border-top:1px solid', 1])]
+    #[TestWith(['padding-top:25%', 5])]
+    public function testAnEmptyBlockCanStartASheetWithOnlyItsTopEdge(string $rule, int $height): void
     {
-        $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('automatic page break');
-        $this->pages('ABCDEFGHIJKL<p></p>', 'p {'.$rule.'}', self::TWO_LINES);
+        $pages = $this->pages('ABCDEFGHIJKL<p></p>MNOP', 'p {background:red;'.$rule.'}', self::TWO_LINES);
+        self::assertEquals($height, $pages[2][0]->heightPx);
+        self::assertSame([[['MN', 0, 14 + $height]], [['OP', 0, 14]]], $this->lines(array_slice($pages, 2)));
     }
 
     public function testSpaceForTheFirstLineIncludesTheKeptMarginAndBothTopEdges(): void
@@ -558,13 +574,154 @@ final class AlternatingWidthTest extends PaginationTestCase
         $this->pages('<p>ABCDEFGHIJKLMNOP</p>', 'p {'.$rule.'}', self::FIFTY);
     }
 
-    #[TestWith(['border-bottom:1px solid'])]
-    #[TestWith(['padding-bottom:1px'])]
-    public function testAnEmptyBlockCannotOccupyARowForItsBottomEdgeAlone(string $rule): void
+    #[TestWith(['border-bottom:1px solid', 1])]
+    #[TestWith(['padding-bottom:1px', 1])]
+    #[TestWith(['padding-bottom:25%', 5])]
+    public function testAnEmptyBlockCanStartASheetWithOnlyItsBottomEdge(string $rule, int $height): void
+    {
+        $pages = $this->pages('ABCDEFGHIJKL<p></p>MNOP', 'p {background:red;'.$rule.'}', self::TWO_LINES);
+        self::assertEquals($height, $pages[2][0]->heightPx);
+        self::assertSame([[['MN', 0, 14 + $height]], [['OP', 0, 14]]], $this->lines(array_slice($pages, 2)));
+    }
+
+    public function testGalleyCentersARuleAtTheNewSheetsWidth(): void
+    {
+        $css = 'hr {width:50%; border:0; border-top:2px solid navy}';
+        $pages = $this->pages('A<br>B<br>C<br>D<hr>EFGHIJ', $css, self::TWO_LINES);
+        self::assertEquals(new Rectangle('000080', 5, 0, 10, 2), $pages[2][0]);
+        self::assertSame([[['EF', 0, 16]], [['GHIJ', 0, 14]]], $this->lines(array_slice($pages, 2)));
+    }
+
+    public function testARuleFitsAboveTheFirstLineOnTheNextSheet(): void
+    {
+        $pages = $this->pages('A<br>B<br>C<hr>DEFGHIJ', '@page:right {height:22px}', self::TWO_LINES);
+        self::assertContainsEquals(new Rectangle('808080', 0, 0, 20, 1), $pages[2]);
+        self::assertContainsEquals(new Rectangle('808080', 0, 1, 20, 1), $pages[2]);
+        self::assertSame([['DE', 0, 16]], $this->lines($pages)[2]);
+    }
+
+    public function testARuleOnTheFirstSheetDoesNotChangeLaterLineBreaks(): void
+    {
+        $pages = $this->pages('<hr>ABCDEFGHIJKLMNOP', '', self::TWO_LINES);
+        self::assertSame([
+            [['AB', 0, 16]], [['CDEF', 0, 14], ['GHIJ', 0, 34]], [['KL', 0, 14], ['MN', 0, 34]], [['OP', 0, 14]],
+        ], $this->lines($pages));
+    }
+
+    public function testGalleyDoesNotAddAParagraphTagForAHorizontalRule(): void
+    {
+        $pdf = Pdf::html('<style>'.self::TWO_LINES.'</style><p>ABCDEFGHIJKL</p><hr><p>MNOP</p>');
+        self::assertCount(4, $pdf->papers);
+        self::assertSame(2, substr_count($pdf->output(), '/S /P '));
+    }
+
+    public function testPaddingOnAnEmptyBlockCanFillTheRestOfASheet(): void
+    {
+        $css = 'p {padding-block:25%; background:red}';
+        $pages = $this->pages('A<br>B<br>C<p></p>DEFGHIJ', $css, self::TWO_LINES);
+        self::assertContainsEquals(new Rectangle('ff0000', 0, 20, 40, 20), $pages[1]);
+        self::assertSame([['DE', 0, 14], ['FG', 0, 34]], $this->lines($pages)[2]);
+    }
+
+    public function testGalleyMovesTheEntireBlockAndRecalculatesItsPaddingWhenItIsOnePixelTooTall(): void
+    {
+        $css = 'p {padding-block:25%; background:red; border-bottom:1px solid navy}';
+        $pages = $this->pages('A<br>B<br>C<p></p>DEFGHIJ', $css, self::TWO_LINES);
+        self::assertCount(1, $pages[1]);
+        self::assertContainsEquals(new Rectangle('000080', 0, 10, 20, 1), $pages[2]);
+        self::assertContainsEquals(new Rectangle('ff0000', 0, 0, 20, 10), $pages[2]);
+        self::assertSame([['DE', 0, 25]], $this->lines($pages)[2]);
+    }
+
+    #[TestWith(['auto', 0])]
+    #[TestWith(['keep', 5])]
+    #[TestWith(['discard', 0])]
+    public function testGalleyRetainsOnlyTheRequestedTopMarginOnAnEmptyBlock(string $rule, int $top): void
+    {
+        $css = 'p {padding-block:25%; background:red; margin-top:25%; margin-break:'.$rule.'}';
+        $pages = $this->pages('A<br>B<br>C<p></p>DEFGHIJ', $css, self::TWO_LINES);
+        self::assertEquals(new Rectangle('ff0000', 0, $top, 20, 10), $pages[2][0]);
+        self::assertSame([['DE', 0, 24 + $top]], $this->lines($pages)[2]);
+    }
+
+    public function testAnEmptyBlockAndItsParentStartOnTheSameSheet(): void
+    {
+        $css = 'p {padding-block:25%; background:red} section {padding-top:5px; background:lime}';
+        $pages = $this->pages('A<br>B<br>C<section><p></p>DEFGHIJ</section>', $css, self::TWO_LINES);
+        self::assertEquals(new Rectangle('00ff00', 0, 0, 20, 35), $pages[2][0]);
+        self::assertEquals(new Rectangle('ff0000', 0, 5, 20, 10), $pages[2][1]);
+        self::assertSame([['DE', 0, 29]], $this->lines($pages)[2]);
+    }
+
+    public function testATopBorderDoesNotPreventTheLastChildsBottomMarginFromCollapsingWithTheNextBlocksTopMargin(): void
+    {
+        $css = 'section {border-top:1px solid navy} p {margin-bottom:24px} div {margin-top:4px}';
+        $body = 'A<br>B<br>C<section><p></p></section><div>DEFGHIJ</div>';
+        $pages = $this->pages($body, $css, self::TWO_LINES);
+        self::assertContainsEquals(new Rectangle('000080', 0, 20, 40, 1), $pages[1]);
+        self::assertSame([['DE', 0, 14], ['FG', 0, 34]], $this->lines($pages)[2]);
+    }
+
+    public function testGalleyCanMoveAnEmptyBlockToAWiderSheet(): void
+    {
+        $css = 'p {padding-block:25%; background:red}';
+        $pages = $this->pages('A<br>B<br>C<br>D<br>E<br>F<p></p>GHIJKL', $css, self::TWO_LINES);
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 40, 20), $pages[3][0]);
+        self::assertSame([[['GHIJ', 0, 34]], [['KL', 0, 14]]], $this->lines(array_slice($pages, 3)));
+    }
+
+    public function testGalleyUsesTheParentsContentWidthForEmptyBlocks(): void
+    {
+        $css = 'section {width:50%} p {padding-top:50%; background:red}';
+        $pages = $this->pages('A<br>B<br>C<br>D<section><p></p></section>EFGHIJ', $css, self::TWO_LINES);
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 10, 5), $pages[2][0]);
+    }
+
+    public function testTheBackgroundOfAnEmptyBlockCoversItsPadding(): void
+    {
+        $css = '@page:left {width:42px} p {padding-top:25%; background:red}';
+        $pages = $this->pages('A<br>B<br>C<br>D<p></p>EFGHIJ', $css, self::TWO_LINES);
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 20, 5), $pages[2][0]);
+    }
+
+    public function testPaddingAtTheNewWidthMustBeAWholeNumberOfPixels(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('whole number of pixels');
+        $this->pages('A<br>B<br>C<br>D<p></p>EFGHIJ', '@page:right {width:22px} p {padding-top:25%}', self::TWO_LINES);
+    }
+
+    public function testAnEmptyBlockMustFitOnTheNewSheet(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('does not fit in the printable area');
+        $this->pages('A<br>B<br>C<br>D<p></p>EFGHIJ', 'p {padding-top:41px}', self::TWO_LINES);
+    }
+
+    public function testAnEmptyBlockMustHavePositiveHeightOnTheNewSheet(): void
     {
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('automatic page break');
-        $this->pages('ABCDEFGHIJKLMN<p></p>', 'p {'.$rule.'}', self::FIFTY);
+        $this->pages('A<br>B<br>C<br>D<p></p>EFGHIJ', 'p {padding-top:calc(25% - 5px)}', self::TWO_LINES);
+    }
+
+    public function testAdjacentEmptyBlocksCanFillAnEntireSheet(): void
+    {
+        $body = 'A<br>B<br>C<br>D'.str_repeat('<p></p>', 9).'EFGHIJKLMN';
+        $pages = $this->pages($body, 'p {padding-top:25%; background:red}', self::TWO_LINES);
+        self::assertCount(8, $pages[2]);
+        foreach ($pages[2] as $index => $band) {
+            self::assertEquals(new Rectangle('ff0000', 0, $index * 5, 20, 5), $band);
+        }
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 40, 10), $pages[3][0]);
+        self::assertSame([['EFGH', 0, 24]], $this->lines($pages)[3]);
+    }
+
+    public function testAnEmptyBlockCanEndTheDocument(): void
+    {
+        $pages = $this->pages('A<br>B<br>C<br>D<p></p>', 'p {padding-top:25%; background:red}', self::TWO_LINES);
+        self::assertCount(3, $pages);
+        self::assertEquals([new Rectangle('ff0000', 0, 0, 20, 5)], $pages[2]);
     }
 
     public function testGalleySkipsTheWholePixelCheckForBottomPaddingOnEarlierSheets(): void
