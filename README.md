@@ -269,6 +269,8 @@ Set `:root { --label: "Orders" }` and use `h2::before { content: var(--label) " 
 
 To number `h2` headings, reset the counter with `body { counter-reset: chapter }`. Increment it with `h2 { counter-increment: chapter }`. Print the number before each heading with `h2::before { content: counter(chapter) ". " }`. Galley skips hidden headings and continues numbering across page breaks. For nested numbers such as `2.1`, use `counters(chapter, ".")`.
 
+Use `aside { contain: style }` to create a local counter scope for headings in an aside. With `body { counter-reset: chapter }` and `h2 { counter-increment: chapter }`, the heading before the aside, the two headings inside it and the heading after it are numbered `1`, `1`, `2` and `2`. Use `h2::before { content: counters(chapter, ".") " " }` to print `1`, `1.1`, `1.2` and `2`. The quote depth inside the aside starts at the surrounding depth. The outer quote depth resumes after the aside.
+
 Use `counter-set: part\ 8 9` to set the `part 8` counter to 9. Read it with `counter(part\ 8)`.
 
 You can use calculations in counter declarations, `bookmark-level`, and the `z-index` of a page margin box. For example, `counter-increment: chapter calc(3 / 2)` adds 2 to the chapter number. A step of `calc(-3 / 2)` subtracts 1. The final result is rounded to the nearest integer. Halfway values round toward positive infinity.
@@ -1040,7 +1042,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 640 visual comparisons include 357 test/reference pairs from the original Web Platform Tests (WPT).
+Of the 641 visual comparisons, 357 are test/reference pairs from the original Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

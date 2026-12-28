@@ -10,6 +10,7 @@ final class ElementCounters
     private array $created = [];
     private array $reversed = [];
     private array $listDirections = [];
+    private array $scopes = [];
     private int $next = 0;
 
     public function __construct(public private(set) bool $counting = false) {}
@@ -18,6 +19,11 @@ final class ElementCounters
     {
         $this->leave(0);
         $this->counting = false;
+    }
+
+    public function containStyle(int $depth): void
+    {
+        $this->scopes[$depth] = true;
     }
 
     public function apply(array $rules, int $depth, bool $listItem = false): void
@@ -38,27 +44,29 @@ final class ElementCounters
             }
             $this->create($name, $depth, $value);
         }
+        $scope = array_key_last($this->scopes) ?? 0;
         // Only an explicit increment for list-item replaces its automatic increment.
         if ($listItem && !in_array('list-item', array_column($rules['counter-increment'][1] ?? [], 0), true)) {
-            $step = $this->listDirections === [] ? 1 : $this->listDirections[array_key_last($this->listDirections)];
+            $direction = array_key_last($this->listDirections);
+            $step = $direction === null || $direction < $scope ? 1 : $this->listDirections[$direction];
             $rules['counter-increment'][1][] = ['list-item', $step];
         }
         if ($this->counting) {
-            $this->countSteps($rules);
+            $this->countSteps($rules, $scope);
             return;
         }
         foreach ($rules['counter-increment'][1] ?? [] as [$name, $step]) {
-            $level = $this->innermost($name, $depth);
+            $level = $this->innermost($name, $depth, $scope);
             $value = $this->values[$name][$level] + $step;
             $this->values[$name][$level] = min(2147483647, max(-2147483648, $value));
         }
         foreach ($rules['counter-set'][1] ?? [] as [$name, $value]) {
-            $level = $this->innermost($name, $depth);
+            $level = $this->innermost($name, $depth, $scope);
             $this->values[$name][$level] = $value;
         }
     }
 
-    private function countSteps(array $rules): void
+    private function countSteps(array $rules, int $scope): void
     {
         $steps = [];
         foreach ($rules['counter-increment'][1] ?? [] as [$name, $amount]) {
@@ -71,7 +79,12 @@ final class ElementCounters
                 continue;
             }
             $levels = $this->values[$name];
-            $counter = $levels[array_key_last($levels)];
+            $level = array_key_last($levels);
+            // The prepass skips steps inside a style boundary when computing an outer reversed counter's starting value.
+            if ($level < $scope) {
+                continue;
+            }
+            $counter = $levels[$level];
             if ($counter instanceof ReversedCounter) {
                 $counter->visit($steps[$name] ?? 0, $sets[$name] ?? null);
             }
@@ -86,9 +99,10 @@ final class ElementCounters
         $this->created[$depth][$name] = true;
     }
 
-    private function innermost(string $name, int $depth): int
+    private function innermost(string $name, int $depth, int $scope = 0): int
     {
-        if (!isset($this->values[$name])) {
+        // Reads resolve the surrounding counter. The first write creates a nested counter for the scope.
+        if (!isset($this->values[$name]) || array_key_last($this->values[$name]) < $scope) {
             $this->create($name, $depth, 0);
         }
 
@@ -103,7 +117,7 @@ final class ElementCounters
                 unset($this->values[$name]);
             }
         }
-        unset($this->created[$depth], $this->listDirections[$depth]);
+        unset($this->created[$depth], $this->listDirections[$depth], $this->scopes[$depth]);
     }
 
     public function levels(string $name): array

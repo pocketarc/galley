@@ -1158,6 +1158,7 @@ final class Stylesheet
     private function generateSubtree(
         Element $element, SplObjectStorage $pseudo, ElementCounters $counters, int $depth, array $quotes,
         CounterStyle|CounterSymbols|ListSymbol|string $listType = ListSymbol::Disc, string $position = 'outside',
+        bool $parentContained = false,
     ): bool {
         $hidden = $this->hidesSubtree($element);
         $properties = $this->styles[$element] ?? [];
@@ -1187,6 +1188,17 @@ final class Stylesheet
         if ($hidden || $this->skipsContent($element)) {
             return false;
         }
+        $contained = match ($properties['contain'][1] ?? null) {
+            'style' => true,
+            'inherit' => $parentContained,
+            default => false,
+        };
+        if ($contained) {
+            // The element's own counter changes apply in the surrounding scope before
+            // descendants and generated content enter the nested scope.
+            $counters->containStyle($depth + 1);
+            $outerQuotes = $this->quoteDepth;
+        }
         $quotes = $properties['quotes'][1] ?? $quotes;
         $listType = $properties['list-style-type'][1] ?? $listType;
         $position = $properties['list-style-position'][1] ?? $position;
@@ -1210,7 +1222,7 @@ final class Stylesheet
         if ($element->firstElementChild !== null || isset($this->disclosures[$element])) {
             foreach ($this->childNodes($element, generated: false) as $child) {
                 if ($child instanceof Element
-                    && $this->generateSubtree($child, $pseudo, $counters, $depth + 1, $quotes, $listType, $position)) {
+                    && $this->generateSubtree($child, $pseudo, $counters, $depth + 1, $quotes, $listType, $position, $contained)) {
                     $hasGeneratedChild = true;
                 }
             }
@@ -1220,6 +1232,9 @@ final class Stylesheet
                 $counters, $depth + 1, $quotes, $listType, $position);
         }
         $counters->leave($depth + 1);
+        if (isset($outerQuotes)) {
+            $this->quoteDepth = $outerQuotes;
+        }
 
         foreach ($sides as $name => $side) {
             if (is_array($side)) {
@@ -2371,6 +2386,7 @@ final class Stylesheet
             }
             $supported = match ($property) {
                 'content' => $element === null,
+                'contain' => $element !== null && ($display === 'block' || $display === 'inline'),
                 'content-visibility', 'contain-intrinsic-height', 'contain-intrinsic-width'
                     => $element !== null && Markup::isContentBlock($tag),
                 'quotes', 'counter-reset', 'counter-increment', 'counter-set' => $display === 'block' || $display === 'inline',
