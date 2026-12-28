@@ -148,6 +148,7 @@ sources:
   - tests/BlockLanguageTest.php
   - tests/BlockListItemTest.php
   - tests/BlockSpacingTest.php
+  - tests/UniversalZeroSpacingTest.php
   - tests/BlockWidthTest.php
   - tests/BorderColorTest.php
   - tests/BorderResetTest.php
@@ -2068,7 +2069,7 @@ The [feature query](#feature-queries) `@supports selector(a:hover)` succeeds bec
 
 ### Generated text
 
-Use [`::before` and `::after`](https://www.w3.org/TR/css-pseudo-4/#generated-content) to print text at the start or end of `body`, a [content block](#content-blocks) or an [inline text element](#inline-fonts). Galley also accepts `:before` and `:after`. Place the pseudo-element outside any function. Only [`::marker`](#list-markers) can follow it. A bare `::before` or `::after` matches `html`. Galley rejects `content` on either side of `html`, metadata, `br` and `wbr`. A [box sizing reset](#box-sizing) can match those elements because `box-sizing` alone generates no text.
+Use [`::before` and `::after`](https://www.w3.org/TR/css-pseudo-4/#generated-content) to print text at the start or end of `body`, a [content block](#content-blocks) or an [inline text element](#inline-fonts). Galley also accepts `:before` and `:after`. Place the pseudo-element outside any function. Only [`::marker`](#list-markers) can follow it. A bare `::before` or `::after` matches `html`. Galley rejects `content` on either side of `html`, metadata, `br` and `wbr`. Rules that set only [`box-sizing`](#box-sizing), [zero margins and padding](#block-margins-and-padding) or custom properties can match those elements without generating text.
 
 ```html
 <style>
@@ -2729,7 +2730,7 @@ The universal selector `*` matches any element. In `.order > * > p`, the paragra
 
 A standalone `*` matches every element, including the `<head>` that the HTML parser adds when you omit it. For example, `* { color: navy }` sets the color on every element. With `* { display: none }` the sheet has no body content. To hide only the direct child elements of `body` and keep its own text, use `body > * { display: none }`.
 
-Galley checks each declaration on every matching element. All supported elements accept [`box-sizing`](#box-sizing). For properties that only some children support, name the types you want to style. For example, `body > p, body > div { width: 120px }` works even when `body` also contains a `span`. The broader rule `body > * { width: 120px }` fails on that `span`.
+Galley checks each declaration on every matching element. All supported elements accept [`box-sizing`](#box-sizing) and [zero margins and padding](#block-margins-and-padding). For properties that only some children support, name the types you want to style. For example, `body > p, body > div { width: 120px }` works even when `body` also contains a `span`. The broader rule `body > * { width: 120px }` fails on that `span`.
 
 ### Sibling positions
 
@@ -5061,6 +5062,20 @@ The logical and physical names for each dimension or side share a [cascade](/ref
 ### Block margins and padding
 
 Each side [cascades](/reference/html/#css-rules) independently. Margins and padding default to zero with three exceptions. [Ordered lists](/reference/html/#ordered-lists) and [bulleted lists](#bulleted-lists) have 40 pixels of left padding. [Descriptions](/reference/html/#description-lists) have a 40-pixel left margin. [Horizontal rules](/reference/html/#horizontal-rules) have automatic left and right margins. Children inherit neither margins nor padding. The `margin` and `padding` shorthands use the same order as [page margins](/reference/html/#page-size-and-margins). One value sets all sides. Two set top and bottom, then left and right. Three set top, both sides and bottom. Four set top, right, bottom and left.
+
+A universal reset can clear margins and padding on every element, including inline text. The following rule also resets `::before` and `::after` and includes padding and borders in each block's [specified dimensions](#box-sizing).
+
+```css
+*, *::before, *::after {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+```
+
+This removes the default indentation from lists and descriptions. Galley rejects the layout if an [outside marker](#list-markers) extends past the left edge of the sheet. To restore the default list padding, add `ol, ul, menu { padding-left: 40px }`. To restore the indentation of descriptions, add `dd { margin-left: 40px }`.
+
+On inline text, each margin and padding value must be zero. Galley accepts `0`, zero lengths such as `0px`, `0%`, `initial` and `unset`. In rules that apply to the printed document, a variable can supply the zero, as in `padding: var(--gap, 0)`. Galley rejects `auto` and calculations such as `calc(0px)` on inline text. Setting only zero margins or padding on `html` leaves page breaks and text positions unchanged.
 
 A [custom property](#custom-properties) can supply several sides at once. With `--spacing: 4px 8px`, `padding: var(--spacing)` gives a block 4 pixels above and below its content and 8 pixels on each side. A later `padding-inline-start: 12px` changes only the left side. A percentage uses the width of the containing block where the value applies. For example, `padding-inline: var(--gutter, 5%)` gives 6 pixels per side in a 120-pixel column when `--gutter` is missing.
 
