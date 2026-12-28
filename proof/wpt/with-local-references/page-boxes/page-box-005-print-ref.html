@@ -1,0 +1,23 @@
+<!doctype html>
+<style>
+  @page { size: 400px; margin: 0; }
+  body { margin: 0; }
+  .sheet { box-sizing: border-box; height: 400px; padding: 50px; }
+  .sheet + .sheet { break-before: page; }
+  .area { box-sizing: border-box; height: 300px; padding: 20px; border: 10px dotted; }
+</style>
+<div class="sheet" style="background: white">
+  <div class="area" style="border-color: orange">
+    White background (including page margins). Orange dotted border. Black text.
+  </div>
+</div>
+<div class="sheet" style="background: yellow">
+  <div class="area" style="border-color: hotpink">
+    Yellow background (including page margins). Hotpink dotted border. Black text.
+  </div>
+</div>
+<div class="sheet" style="background: cyan">
+  <div class="area" style="border-color: black">
+    Cyan background (including page margins). Black dotted border. Black text.
+  </div>
+</div>

@@ -19,6 +19,48 @@ final class PageBackgroundTest extends TestCase
     private const string RED = '1.000000 0.000000 0.000000';
     private const string YELLOW = '1.000000 1.000000 0.000000';
 
+    public function testTranslucentRedCoversTheEntireBluePage(): void
+    {
+        $file = dirname(__DIR__).'/proof/wpt/with-local-references/page-boxes/page-box-002-print.html';
+        $html = file_get_contents($file);
+        self::assertIsString($html);
+        $pdf = Pdf::html($html, new Paper(480, 288, 48), Font::TimesRoman);
+        self::assertEquals([new Paper(480, 288, 0)], $pdf->papers);
+        self::assertStringContainsString('/A88 << /CA 0.533333 /ca 0.533333 >>', $pdf->output());
+        [$stream] = $this->streams($pdf);
+        $sheet = '0.00 0.00 360.00 216.00';
+        self::assertStringStartsWith(
+            $this->fill(self::BLUE, $sheet)."q\n/A88 gs\n".$this->fill(self::RED, $sheet)."Q\n/P << /MCID 0 >> BDC\nBT\n",
+            $stream,
+        );
+        self::assertSame(2, substr_count($stream, ' re f'));
+        self::assertSame(1, substr_count($stream, ' Tj'));
+    }
+
+    public function testFirstPageStylesTakePrecedenceOverRightPageStylesAndTextStaysBlack(): void
+    {
+        $file = dirname(__DIR__).'/proof/wpt/with-local-references/page-boxes/page-box-005-print.html';
+        $html = file_get_contents($file);
+        self::assertIsString($html);
+        $pdf = Pdf::html($html, new Paper(480, 288, 48), Font::TimesRoman);
+        $paper = new Paper(400, 400, 50, paddingTopPx: 20, paddingRightPx: 20, paddingBottomPx: 20, paddingLeftPx: 20,
+            borderTopPx: 10, borderRightPx: 10, borderBottomPx: 10, borderLeftPx: 10);
+        self::assertEquals([$paper, $paper, $paper], $pdf->papers);
+        $streams = $this->streams($pdf);
+        foreach ([
+            [self::WHITE, '1.000000 0.647059 0.000000'],
+            [self::YELLOW, '1.000000 0.411765 0.705882'],
+            ['0.000000 1.000000 1.000000', '0.000000 0.000000 0.000000'],
+        ] as $index => [$background, $border]) {
+            $stream = $streams[$index];
+            self::assertStringStartsWith($this->fill($background, '0.00 0.00 300.00 300.00'), $stream);
+            self::assertSame(4, substr_count($stream, $border." RG\n7.50 w 1 J [0 "));
+            self::assertSame(1, substr_count($stream, ' rg'));
+            self::assertSame(3, substr_count($stream, ' Tj'));
+            self::assertStringContainsString("BT\n/F1 12.00 Tf 1 0 0 1 60.00 229.50 Tm ", $stream);
+        }
+    }
+
     public function testUpstreamPageBackgroundShowsThroughTheMarginsOnBothSheets(): void
     {
         $file = dirname(__DIR__).'/proof/wpt/css/css-page/page-box-006-print.html';
