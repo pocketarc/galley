@@ -600,7 +600,7 @@ final class MarginBoxCssTest extends TestCase
         }
 
         foreach (['counter-reset', 'counter-set'] as $property) {
-            foreach (['revert', 'custom 2.5', 'page 1.5', 'page 1 page 2.0', 'page -2147483649', 'pages 2147483648'] as $value) {
+            foreach (['custom 2.5', 'page 1.5', 'page 1 page 2.0', 'page -2147483649', 'pages 2147483648'] as $value) {
                 yield '@page { '.$property.': '.$value.' }';
             }
             yield 'p { '.$property.': page 1 }';

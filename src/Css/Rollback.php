@@ -6,9 +6,10 @@ namespace PocketArc\Galley\Css;
 
 use ArrayObject;
 
-enum Rollback
+enum Rollback: string
 {
-    case Layer;
+    case Layer = 'revert-layer';
+    case Origin = 'revert';
 
     private static function layer(array $rank): int
     {

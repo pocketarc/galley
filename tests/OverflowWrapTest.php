@@ -114,7 +114,6 @@ final class OverflowWrapTest extends PaginationTestCase
     #[TestWith(['span {word-wrap:break-all}'])]
     #[TestWith(['p {overflow-wrap:break-/**/word}'])]
     #[TestWith(['p {overflow-wrap:anywhere normal}'])]
-    #[TestWith(['p {word-wrap:revert}'])]
     #[TestWith(['@page {overflow-wrap:normal}'])]
     #[TestWith(['@page {@top-left {word-wrap:initial}}'])]
     public function testUnsupportedRulesFailBeforeMediaMatching(string $rule): void

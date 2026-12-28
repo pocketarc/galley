@@ -234,7 +234,6 @@ final class InlineQuoteTest extends TestCase
     #[TestWith(['q {quotes:"a" "b" "c"}'])]
     #[TestWith(['q {quotes:"a" "b", "c" "d"}'])]
     #[TestWith(['q {quotes:none "a" "b"}'])]
-    #[TestWith(['q {quotes:revert}'])]
     #[TestWith(['q::before {content:open-quoteX}'])]
     #[TestWith(['q::after {content:close-quote()}'])]
     #[TestWith(['@page {quotes:"a" "b"}'])]

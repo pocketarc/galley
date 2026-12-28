@@ -861,6 +861,8 @@ Put `@layer base, print;` before your rules. With `@layer base { #total { color:
 
 Use `revert-layer` to restore one property's value from an earlier cascade layer. With `@layer base { p { color: navy } }` and `@layer print { p { color: red; font-weight: bold } .note { color: revert-layer } }`, `<p class="note">Note</p>` prints in bold navy. Other paragraphs print in bold red.
 
+Use `revert` to ignore all author declarations for a property on one element. For example, `strong { font-weight: normal }` makes `<strong>` text regular. Add `style="font-weight: revert"` to a `<strong>` element to restore its default bold weight.
+
 Use `@supports (display: grid)` to keep grid rules in a shared stylesheet. Galley skips that group. Put the print fallback in `@supports not (display: grid)`. Use `@supports selector(p:has(> strong))` to test a selector. Galley checks whether it can parse the selector, even when no paragraph matches it.
 
 In `@supports s\65 lector(p) \61 nd (color: navy)`, the escaped names stand for `selector` and `and`. The query matches when both the selector and the color declaration are supported by Galley.
@@ -1042,7 +1044,7 @@ The PHPUnit tests cover 12 WPT parsing examples for `hyphenate-character`. Four 
 
 PHPUnit checks how Galley parses `line-break` in ten [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing). Galley supports `auto` and `anywhere` on blocks. Its parser rejects `loose`, `normal`, `strict` and the values in all five invalid examples. PHPUnit also checks the text and line breaks in nine [WPT wrapping examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/line-break).
 
-The PHPUnit suite covers 27 cases from Web Platform Tests (WPT) for `white-space` and `white-space-collapse`. Galley accepts 14 of the 15 valid cases, including all six `white-space` values. It rejects `revert` and all 12 invalid cases. PHPUnit also checks how Galley lays out the [two spans in the WPT pre-line test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/white-space/pre-line-051.html). After the newline at the end of the first span, Galley starts the second span on a new line and discards its leading space.
+The PHPUnit suite covers 27 cases from Web Platform Tests (WPT) for `white-space` and `white-space-collapse`. Galley accepts all 15 valid cases, including all six `white-space` values. It rejects all 12 invalid cases. PHPUnit also checks how Galley lays out the [two spans in the WPT pre-line test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/white-space/pre-line-051.html). After the newline at the end of the first span, Galley starts the second span on a new line and discards its leading space.
 
 PHPUnit checks all nine WPT parsing examples for `tab-size`. All nine tests pass. Galley accepts the five valid declarations and rejects the four invalid declarations. Three more examples cover tab stops set with a number, a length and a CSS rule on a span.
 
