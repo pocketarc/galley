@@ -3696,7 +3696,11 @@ The properties do not inherit by default. Both `initial` and `unset` restore `no
 
 The `page` property applies to `html`, `body` and [content blocks](/reference/html/#content-blocks). It takes one name or the keyword `auto` (the default). With `auto`, the element uses the nearest ancestor's explicit page name. If no ancestor supplies a name, the page is unnamed.
 
-A [custom property](#custom-properties) can select a page by name. The selector in `@page` still needs a literal name. For `page`, both `initial` and `unset` mean `auto`. A missing variable without a fallback also selects `auto`, so a child can still use its ancestor's page name.
+`page: inherit` copies the immediate parent's computed `page` value. If the parent has `auto`, the child gets `auto` too. Galley then looks up the nearest ancestor with a page name. On `html`, `inherit` gives `auto`.
+
+For example, suppose `p { page: Report }` normally puts paragraphs on report sheets. With `.appendix { page: appendix }` and `@page appendix { size: landscape }`, use `.appendix p { page: inherit }` to keep paragraphs on landscape sheets. This also works for a paragraph inside a `div` with `page: auto`.
+
+A [custom property](#custom-properties) can select a page by name. With `page: var(--sheet, inherit)`, a missing `--sheet` gives the parent's value. Without a fallback, a missing variable selects `auto`, as do `initial` and `unset`. The selector in `@page` still needs a literal name. Galley rejects `@page inherit`.
 
 ```html
 <style>

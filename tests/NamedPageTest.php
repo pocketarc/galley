@@ -37,6 +37,49 @@ final class NamedPageTest extends TestCase
         self::assertSame(Pdf::html(sprintf($format, 'Report', 'Report'))->output(), $pdf->output());
     }
 
+    #[TestWith(['p{page:Notes;page:inherit}', [160]])]
+    #[TestWith(['p{page:inherit;page:Notes}', [160, 200, 160]])]
+    #[TestWith(['p{page:inherit!important;page:Notes}', [160]])]
+    #[TestWith(['@layer a{p{page:inherit}}p{page:Notes;page:revert-layer}', [160]])]
+    #[TestWith(['p{page:Notes}@supports (page:inherit){p{page:inherit}}', [160]])]
+    public function testInheritedPageNameComesFromTheWinningDeclaration(string $rules, array $widths): void
+    {
+        $html = '<style>@page{margin:0}@page Report{size:160px 80px}@page Notes{size:200px 80px}'
+            .'section{page:Report}'.$rules.'</style><section>A<p>B</p>C</section>';
+        self::assertSame($widths, array_column(Pdf::html($html)->papers, 'widthPx'));
+    }
+
+    #[TestWith(['Report'])]
+    #[TestWith(['Été'])]
+    #[TestWith(['章'])]
+    #[TestWith(['Report\:Notes'])]
+    public function testFirstAndSubsequentSheetsUseTheInheritedPageName(string $name): void
+    {
+        $format = '<style>@page{size:120px 60px;margin:0}@page %1$s:first{size:160px 60px}'
+            .'@page %1$s:left{size:200px 60px}section{page:%1$s}article,p{page:Notes;page:%2$s}'
+            .'p+p{break-before:page}</style><section><article><p>A</p><p>B</p></article></section>C';
+        $pdf = Pdf::html(sprintf($format, $name, 'inherit'));
+        self::assertSame([160, 200, 120], array_column($pdf->papers, 'widthPx'));
+        self::assertSame(Pdf::html(sprintf($format, $name, $name))->output(), $pdf->output());
+    }
+
+    public function testGeneratedBlocksInheritThePageNameFromTheirOriginatingElement(): void
+    {
+        $html = '<style>@page{size:120px 80px;margin:0}@page Notes{size:160px 80px}p{page:Notes}'
+            .'p::before,p::after{display:block;content:"X";page:Cover;page:inherit}</style><p>Y</p>A';
+        $pdf = Pdf::html($html);
+        self::assertSame([160, 120], array_column($pdf->papers, 'widthPx'));
+        self::assertSame(Pdf::html(str_replace('page:inherit', 'page:Notes', $html))->output(), $pdf->output());
+    }
+
+    public function testDisclosureChildrenInheritThePageNameFromTheContentBox(): void
+    {
+        $html = '<style>@page{size:120px 80px;margin:0}@page Notes{size:160px 80px}'
+            .'details::details-content{page:Notes}p{page:Cover;page:inherit}summary{list-style:none}</style>'
+            .'<details open><summary>A</summary><p>B</p></details>C';
+        self::assertSame([120, 160, 120], array_column(Pdf::html($html)->papers, 'widthPx'));
+    }
+
     public function testLandscapeSectionReturnsToTheSurroundingPaper(): void
     {
         $html = '<style>@page { size:portrait; margin:8px } @page appendix { size:landscape; margin:4px 12px }'

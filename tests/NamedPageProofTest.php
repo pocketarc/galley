@@ -50,6 +50,17 @@ final class NamedPageProofTest extends TestCase
         }
     }
 
+    public function testPageSequenceWithInheritedNamesMatchesUpstream(): void
+    {
+        foreach (['004', '005'] as $number) {
+            $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-page/page-name-siblings-'.$number.'-print.html');
+            self::assertIsString($html);
+            $inherited = str_replace('page:auto', 'page:inherit', $html, $count);
+            self::assertSame(1, $count);
+            self::assertSame(Pdf::html($html)->output(), Pdf::html($inherited)->output());
+        }
+    }
+
     #[DataProvider('fixtures')]
     public function testTextOnEachSheet(string $name, array $expected): void
     {

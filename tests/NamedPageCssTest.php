@@ -46,6 +46,20 @@ final class NamedPageCssTest extends TestCase
         self::assertNull($styles->pageName($document->querySelector('head')));
     }
 
+    public function testPageInheritsTheComputedValueFromTheImmediateParent(): void
+    {
+        $document = HTMLDocument::createFromString('<!doctype html><style>'
+            .'html{page:inherit}body{page:Report}section{page:\49 nherit}div{page:auto}p{page:INHERIT}'
+            .'</style><section><p id="direct">A</p><div><p id="nested">B</p></div></section>');
+        $styles = new Stylesheet($document, new Paper());
+
+        foreach (['html' => null, 'section' => 'Report', '#direct' => 'Report', '#nested' => null] as $selector => $name) {
+            $element = $document->querySelector($selector);
+            self::assertSame($name, $styles->pageName($element));
+            self::assertSame($name, $styles->properties($element, new Paper())['page']);
+        }
+    }
+
     public function testImportanceThenNameThenFirstCountThenSourceOrderDecideEachProperty(): void
     {
         $styles = $this->styles('@PAGE/**/Report { size: 240px 360px; margin: 8px }'
@@ -293,12 +307,12 @@ final class NamedPageCssTest extends TestCase
 
     public static function invalidRules(): iterable
     {
-        foreach (['1Page', '-1', '-', 'A.B', 'A B', 'A/**/B', "é\u{a0}B", "A\u{202e}", '"Report"', 'inherit',
-            'Default', '\49 nherit', '\64 efault', 'a\ b c'] as $name) {
+        foreach (['1Page', '-1', '-', 'A.B', 'A B', 'A/**/B', "é\u{a0}B", "A\u{202e}", '"Report"',
+            'Default', '\64 efault', 'a\ b c'] as $name) {
             yield ['@page '.$name.' { margin: 0 }'];
             yield ['p { page: '.$name.' }'];
         }
-        foreach (['INITIAL', 'unset', 'in\69 tial', 'revert', 'Revert-layer'] as $keyword) {
+        foreach (['INITIAL', 'inherit', '\49 nherit', 'unset', 'in\69 tial', 'revert', 'Revert-layer'] as $keyword) {
             yield ['@page '.$keyword.' { margin: 0 }'];
         }
         foreach (['@pageReport', '@page-Report', '@page Report :first', '@page :first :first',

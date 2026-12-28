@@ -47,6 +47,14 @@ final class PaginationVariablesTest extends PaginationTestCase
         self::assertEquals([new Paper(150, 60, 0)], Pdf::html($html, new Paper(120, 60, 0))->papers);
     }
 
+    public function testVarFallsBackToTheParentPageName(): void
+    {
+        $html = '<style>@page{size:120px 80px;margin:0}@page Notes{size:160px 80px}'
+            .'section{--name:Notes;page:var(--name)}p{page:var(--sheet,inherit)}p+p{--sheet:Report}</style>'
+            .'<section>A<p>B</p><p>C</p>D</section>';
+        self::assertSame([160, 120, 160], array_column(Pdf::html($html)->papers, 'widthPx'));
+    }
+
     public function testBreakAliasesShareCascadeOrderAndImportance(): void
     {
         $body = '<p>A</p><p>B</p><p>C</p>';
@@ -85,7 +93,6 @@ final class PaginationVariablesTest extends PaginationTestCase
     }
 
     #[TestWith(['p{page:var(--x,foo bar)}'])]
-    #[TestWith(['p{page:var(--x,inherit)}'])]
     #[TestWith(['p{page:var(--x,"Notes")}'])]
     #[TestWith(['p{page-break-inside:var(--x,always)}'])]
     #[TestWith(['p{break-inside:var(--x,page)}'])]

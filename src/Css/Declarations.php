@@ -240,7 +240,10 @@ final class Declarations
             } elseif (self::isFont($name)) {
                 $properties = self::fontDeclarations($name, $value, $strings);
             } elseif (!$page && $name === 'page') {
-                if (in_array(strtolower(Tokenizer::keyword($value, $strings)), ['auto', 'initial', 'unset'], true)) {
+                $keyword = strtolower(Tokenizer::keyword($value, $strings));
+                if ($keyword === 'inherit') {
+                    $properties = [$name => 'inherit'];
+                } elseif (in_array($keyword, ['auto', 'initial', 'unset'], true)) {
                     $properties = [$name => null];
                 } else {
                     $pageName = self::customIdentifier($value, $strings);
