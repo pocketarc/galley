@@ -112,7 +112,7 @@ The outer block has no row before the cover. Galley follows the nested blocks to
 
 For `Books`, `page: auto` picks up `Report` from the enclosing block. The name changes, so Galley starts a new sheet. The report begins on page two, where `:first` has already stopped matching. Another `Report` block could follow on that sheet. Even if the author added `break-after: page` to the cover, there would still be just one break between the two names.
 
-Galley uses the first sheet's printable dimensions for [viewport units](/reference/html/#lengths) throughout the document. The yellow block therefore measures 100 by 40 pixels on the 210 by 80 pixel sheet. With `width: 100%`, it would fill all 210 pixels of its parent's width.
+On HTML elements, Galley uses the first sheet's printable dimensions for [viewport units](/reference/html/#viewport-units) throughout the document. The yellow block therefore measures 100 by 40 pixels on the 210 by 80 pixel sheet. With `width: 100%`, it would fill all 210 pixels of its parent's width.
 
 ## When the next sheet is wider
 

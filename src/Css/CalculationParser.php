@@ -145,10 +145,10 @@ final class CalculationParser
         return $length === null ? null : self::pixels($length, $font);
     }
 
-    public static function physicalLength(string $value, ?Font $font = null): ?LengthCalculation
+    public static function physicalLength(string $value, ?Font $font = null, bool $viewport = false): ?LengthCalculation
     {
         if (strpbrk($value, '*/(%') === false) {
-            $parser = new self($value, false, $font);
+            $parser = new self($value, $viewport, $font);
             $length = $parser->product(1);
             if ($parser->offset !== strlen($value)) {
                 return null;
@@ -159,7 +159,7 @@ final class CalculationParser
         } elseif (str_contains($value, '%')) {
             return null;
         } else {
-            $length = $font === null ? self::parse($value, false, fractional: true) : self::media($value, $font);
+            $length = $font === null ? self::parse($value, $viewport, fractional: true) : self::media($value, $font);
         }
 
         return $length instanceof LengthCalculation ? $length : null;

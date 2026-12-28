@@ -48,7 +48,7 @@ final class PageOutlineTest extends TestCase
 
     #[TestWith(['width', 'valid', 7, 7])]
     #[TestWith(['width', 'invalid', 3, 0])]
-    #[TestWith(['offset', 'valid', 5, 4])]
+    #[TestWith(['offset', 'valid', 5, 5])]
     #[TestWith(['offset', 'invalid', 5, 0])]
     public function testUpstreamWidthsAndOffsets(string $part, string $kind, int $total, int $supported): void
     {
@@ -61,7 +61,7 @@ final class PageOutlineTest extends TestCase
 
         $pixels = [
             '0' => 0, '1px' => 1, '2em' => 40, 'thin' => 1, 'medium' => 3, 'thick' => 5,
-            'calc(2em + 3ex)' => 67, 'inset' => -3,
+            'calc(2em + 3ex)' => 67, 'calc(3rem + 4vw)' => 80, 'inset' => -3,
         ];
         $accepted = 0;
         foreach ($matches[1] as $value) {
@@ -345,21 +345,14 @@ final class PageOutlineTest extends TestCase
     #[TestWith(['@page {outline:none solid}'])]
     #[TestWith(['@page {outline:solid thick thin}'])]
     #[TestWith(['@page {outline:solid red blue}'])]
-    #[TestWith(['@page {outline:1vw solid}'])]
     #[TestWith(['@page {outline:max(2px, 0%) solid}'])]
-    #[TestWith(['@page {outline-offset:min(1vw, 2px)}'])]
-    #[TestWith(['@page {outline:solid clamp(3px, .5vh, 4px)}'])]
     #[TestWith(['@page {outline:calc(0% + 1px) solid}'])]
-    #[TestWith(['@page {outline-width:calc(2em + 1vw)}'])]
-    #[TestWith(['@page {outline-offset:calc(1vh - 2px)}'])]
     #[TestWith(['@page {outline-offset:calc(2px - 1%)}'])]
     #[TestWith(['@page {outline-offset:inset 3px}'])]
     #[TestWith(['@page {outline-width:-1px}'])]
-    #[TestWith(['@page {outline-width:1vh}'])]
     #[TestWith(['@page {outline-width:1px 2px}'])]
     #[TestWith(['@page {outline-offset:-19200.5px}'])]
     #[TestWith(['@page {outline-offset:--2px}'])]
-    #[TestWith(['@page {outline-offset:1vw}'])]
     #[TestWith(['@page {outline-offset:- 2px}'])]
     #[TestWith(['@page {outline-color:#0001g}'])]
     #[TestWith(['@page {outline-style:auto solid}'])]

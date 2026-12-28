@@ -1096,7 +1096,13 @@ With a parent font size of 20 pixels, `font: calc(50% + 2px)/calc(100% + 4px) Co
 
 Use `lh` and `rlh` to specify block sizes and page margins in lines of text. One `lh` is the element's line height. One `rlh` is the root element's line height. When both are 24 pixels, `min-height: 3lh` gives the block a minimum height of 72 pixels. With `@page { margin: 1rlh }`, each page has a 24-pixel margin on every side. In media queries, Galley uses the initial line height of 20 pixels for both units. Galley uses the same value for both units in the root element's `font-size` and `line-height` properties.
 
-Galley uses the first sheet's printable area as the fallback for container units because it has no size containers. In a 120-pixel column on a sheet with a 200-pixel printable width, `width: 50cqw` gives 100 pixels. `width: 50%` gives 60 pixels.
+Galley has no size containers. Container units are relative to the same dimensions as viewport units. On HTML elements, Galley uses the first sheet's printable area. In `@page` and its margin boxes, Galley uses the full default paper size. In a 120-pixel column on a sheet with a 200-pixel printable width, `width: 50cqw` gives 100 pixels. `width: 50%` gives 60 pixels.
+
+In `@page` and its margin boxes, viewport units are relative to the full default paper size you pass to Galley, before any CSS changes to the sheet size. The CSS Working Group is [discussing this tentative rule](https://github.com/w3c/csswg-drafts/issues/5437).
+
+With `new Paper(480, 288, 48)` and `@page { size: 200vh 100vw; margin: 10vw }`, Galley produces a sheet 576 pixels wide and 480 pixels tall with 48-pixel margins.
+
+On HTML elements, viewport units are relative to the first sheet's printable area. In this example, `100vw` in a paragraph is 480 pixels (576 pixels minus 48 pixels on each side).
 
 For block dimensions, `100vw` and `100vi` equal the first sheet's printable width. `100vh` and `100vb` equal its printable height. Use `50vmin` for half the shorter side of the printable area and `50vmax` for half the longer side. These lengths stay the same even if a later sheet has a different size. In print, the small, large and dynamic variants of each viewport unit equal the base unit. For example, `svh`, `lvh` and `dvh` all equal `vh`.
 
@@ -1246,11 +1252,11 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of the 664 visual comparisons in the proof suite, 368 use unmodified tests and references from Web Platform Tests (WPT).
+The proof suite includes 668 visual comparisons. In 372 of them, both the test and its reference come unmodified from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
-| [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) | 57 |
+| [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) | 61 |
 | CSS Color | 181 |
 | CSS Custom Properties | 64 |
 | CSS Conditional Rules | 37 |
@@ -1268,6 +1274,7 @@ Proof uses its default print settings for the CSS Page tests.
 
 - 17 tests cover named pages, including a block with a page name whose only child is hidden.
 - 5 cover pagination.
+- For four tentative [CSS Page tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page), the default sheet is 5 inches wide and 3 inches tall. In `page-size-015` through `page-size-017`, the page dimensions, margins and sheet size are in viewport units. In `margin-boxes/dimensions-015`, the cyan header must match a rectangle in the body that is 1 inch wide and 1.5 inches tall. In all four references, the lengths are in inches.
 - The suite includes 11 tests that check page sizes. In [case 006](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-size-006-print.html), the top margin of `body` shifts the first label down eight pixels. The next two labels start at the top of the printable area.
 - 3 check which page rules apply after the first page.
 - 4 check how the root font size affects page margins.

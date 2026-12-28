@@ -219,16 +219,13 @@ final class PagePaddingTest extends TestCase
             paddingBottomPx: $bottom, paddingLeftPx: $left);
     }
 
-    #[TestWith(['padding:min(1vh, 1em)'])]
     #[TestWith(['padding-inline:min(10px, .1%)'])]
-    #[TestWith(['padding:calc(1vh + 2px)'])]
     #[TestWith(['padding-inline:calc(1px/**/+ 1px)'])]
     #[TestWith(['padding-top:calc(1px + 0.1%)'])]
     #[TestWith(['padding:auto'])]
     #[TestWith(['padding:0 -1px'])]
     #[TestWith(['padding-left:0 1px'])]
     #[TestWith(['padding:0 1px 2px 3px 4px'])]
-    #[TestWith(['padding:1vh'])]
     #[TestWith(['padding:50%'])]
     #[TestWith(['padding-top:0.1%'])]
     #[TestWith(['padding-bottom:81px'])]

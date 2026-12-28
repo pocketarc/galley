@@ -113,7 +113,6 @@ final class PageBleedTest extends TestCase
     #[TestWith(['@page{bleed:1%}'])]
     #[TestWith(['@page{bleed:calc(1px + 0%)}'])]
     #[TestWith(['@page{bleed:2}'])]
-    #[TestWith(['@page{bleed:2vw}'])]
     #[TestWith(['@page{bleed:4px 2px}'])]
     #[TestWith(['@page{bleed:1px * 2}'])]
     #[TestWith(['@page{size:100px;margin:0;bleed:calc(0px - 50px)}'])]

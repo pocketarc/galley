@@ -202,14 +202,7 @@ final class LogicalPageTest extends TestCase
         self::assertSame([0, -10, 0, 0], $box['margin']);
     }
 
-    #[TestWith(['@page {min-inline-size:20vw}'])]
-    #[TestWith(['@page {max-block-size:40vh}'])]
     #[TestWith(['@page {margin-block:-1px}'])]
-    #[TestWith(['@page {padding-inline:1vw}'])]
-    #[TestWith(['@page {block-size:1vh}'])]
-    #[TestWith(['@page {@bottom-center {padding-block-start:1vw}}'])]
-    #[TestWith(['@page {@bottom-center {border-inline-end:solid 1vh}}'])]
-    #[TestWith(['@page {@top-left {min-block-size:1vw}}'])]
     #[TestWith(['@page {@top-left {max-inline-size:auto}}'])]
     public function testInactiveRulesRetainTheRestrictionsOfThePhysicalProperties(string $rule): void
     {

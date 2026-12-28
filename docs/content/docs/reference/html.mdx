@@ -2874,10 +2874,10 @@ The table shows how Galley resolves relative units where you set a length. Galle
 | Media query width or height | 16 pixels | 20 pixels | None |
 | Block, inline text element, `@page` or margin box `font-size` | Parent font size | Parent line height | `%` of the parent font size |
 | Block, inline text element, `@page` or margin box `line-height` | Local font size | Parent line height | `%` of the local font size |
-| `@page` size, border widths, outline width and outline offset | Page font size | Page line height | None |
-| [Margin box borders](/reference/html/#margin-box-borders), [outline width and offset](/reference/html/#margin-box-outlines) | Box font size | Box line height | None |
-| [Margin box dimensions](/reference/html/#margin-box-dimensions), [padding](/reference/html/#margin-box-padding) and [margins](/reference/html/#spacing-between-margin-boxes) | Box font size | Box line height | `%` of the margin's width or height between the corners, or of the corner itself |
-| `@page` margins, padding, width, height and size limits | Page font size | Page line height | `%` of the [sheet dimension](/reference/html/#page-size-and-margins) |
+| `@page` size, bleed, border widths, outline width and outline offset | Page font size | Page line height | [Viewport units](#viewport-units) use the full input sheet. |
+| [Margin box borders](/reference/html/#margin-box-borders), [outline width and offset](/reference/html/#margin-box-outlines) | Box font size | Box line height | [Viewport units](#viewport-units) use the full input sheet. |
+| [Margin box dimensions](/reference/html/#margin-box-dimensions), [padding](/reference/html/#margin-box-padding) and [margins](/reference/html/#spacing-between-margin-boxes) | Box font size | Box line height | [Viewport units](#viewport-units) use the full input sheet. Percentages use the margin's width or height between the corners, or the dimensions of the corner itself. |
+| `@page` margins, padding, width, height and size limits | Page font size | Page line height | [Viewport units](#viewport-units) use the full input sheet. Percentages use the [sheet dimensions](#page-size-and-margins) set by `size`. |
 | Block dimensions, spacing, borders and [outlines](#block-outlines) | Local font size | Local line height | [Viewport units](/reference/html/#viewport-units) use the first sheet's printable area. [Widths and their limits](/reference/html/#width-limits) and [margins and padding on all four sides](/reference/html/#block-margins-and-padding) accept `%` of the parent's content width on the current sheet. [Percentage heights](#percentage-heights) use the containing block's content height. |
 | [Text indentation](/reference/html/#text-indentation) | Local font size | Local line height | Viewport units on HTML elements use the first sheet's printable area. Percentages use the block's or [margin box's](/reference/html/#margin-label-indentation) own content width on the current sheet. |
 | [Letter and word spacing](/reference/html/#letter-and-word-spacing) on elements | Local font size | Local line height | Percentages use the font size of the text. Viewport units use the first sheet's printable area. |
@@ -2921,7 +2921,7 @@ With `line-height: normal` and a font size of `17px`, one line is 22 pixels high
 
 ### Viewport units
 
-One viewport unit equals 1% of a dimension of the first sheet's printable area, after Galley applies the page size, margins, borders and padding. The same dimensions apply throughout the document, even if a later sheet has a different size or orientation.
+One viewport unit equals 1% of a width or height. On HTML elements, Galley uses the first sheet's printable area after applying the page size, margins, borders and padding. These dimensions stay the same on later sheets, even when the paper size or orientation changes.
 
 | Dimension | Units | Example for a 200 by 100 pixel printable area |
 | --- | --- | --- |
@@ -2932,7 +2932,20 @@ One viewport unit equals 1% of a dimension of the first sheet's printable area, 
 
 Galley lays out text horizontally, so the inline axis (`vi`) runs across the page and the block axis (`vb`) runs down it. Each unit also accepts the [small, large and dynamic prefixes](https://www.w3.org/TR/css-values-4/#viewport-relative-lengths) `s`, `l` and `d`. All four forms of a unit give the same length in print. For example, `40vmin`, `40svmin`, `40lvmin` and `40dvmin` are equal.
 
-In a parent 120 pixels wide on that first sheet, `width: 50%` gives 60 pixels and `width: 50vi` gives 100 pixels. Both lengths must resolve to whole pixels. Galley rejects viewport units in `font-size`, `line-height`, media queries and `@page` declarations.
+In a parent 120 pixels wide on that first sheet, `width: 50%` gives 60 pixels and `width: 50vi` gives 100 pixels. Both lengths must resolve to whole pixels. Galley rejects viewport units in `font-size`, `line-height` and media queries.
+
+#### Viewport units in page rules
+
+In `@page` and its [margin boxes](#margin-boxes), Galley uses the full width and height in CSS pixels of the [`Paper`](/reference/php/#paper) passed to `Pdf::html()`. Without an explicit paper size, the dimensions are 816 by 1,056 pixels. Margins, padding, borders and CSS changes to the sheet size leave this calculation unchanged. Galley follows the [tentative Web Platform Tests](/explanation/visual-tests/#why-the-header-matches-the-cyan-block) while the [CSS Working Group discusses the rule](https://github.com/w3c/csswg-drafts/issues/5437).
+
+Use viewport units for `size` and `bleed` in `@page`. On pages and margin boxes, you can also use them for width, height, size limits, margins, padding, border widths, outline width and outline offset. A margin box can inherit these lengths from its page. Galley rejects viewport lengths inherited from `html` for these properties.
+
+```css
+@page { size: 200vh 100vw; margin: 10vw }
+p { width: 100vw; height: 50vh }
+```
+
+With `new Paper(480, 288, 48)`, the sheet measures 576 by 480 pixels. Each margin takes 48 pixels. The printable area measures 480 by 384 pixels, so the paragraph measures 480 by 192 pixels.
 
 ### Container units
 
@@ -3933,7 +3946,7 @@ From the trim line inward, each side has a margin, a [page border](/reference/ht
 | `min-width`, `min-height` | `auto` (default), a nonnegative length, a nonnegative percentage, a calculation or `inherit` | Sets a lower limit on the selected dimension. `auto` removes the limit. |
 | `max-width`, `max-height` | `none` (default), a nonnegative length, a nonnegative percentage, a calculation or `inherit` | Sets an upper limit on the selected dimension. `none` removes the limit. |
 
-Use `size` to set the starting sheet dimensions. For example, `size: min(12em, 240px) 160px` makes the sheet 192 pixels wide with a 16-pixel page font. The width stops growing at 240 pixels when the page font reaches 20 pixels. A [calculation](https://www.w3.org/TR/css-page-3/#page-size-prop) may combine absolute lengths with units based on the page or root font. Galley rejects percentages and viewport units in `size`. Each dimension must be positive. Galley calculates margins from the sheet dimensions in whole CSS pixels.
+Use `size` to set the starting sheet dimensions. For example, `size: min(12em, 240px) 160px` makes the sheet 192 pixels wide with a 16-pixel page font. The width stops growing at 240 pixels when the page font reaches 20 pixels. A [calculation](https://www.w3.org/TR/css-page-3/#page-size-prop) can combine absolute lengths, [viewport units](#viewport-units-in-page-rules) and units based on the page or root font. Galley rejects percentages in `size`. Each dimension must be positive. Galley calculates margins from the sheet dimensions in whole CSS pixels.
 
 ```css
 @page {
@@ -4023,11 +4036,11 @@ The paper size and the choice of portrait or landscape cascade together as one `
 
 Page margins and padding accept [calculations](#calculations-for-text) and [comparisons](#size-comparisons) with lengths and percentages. In `margin: min(10%, 24px)`, the top and bottom use 10% of the sheet height and the sides use 10% of the width. Each margin stops at 24 pixels. On a 200 by 100 pixel sheet, `padding: calc(10% - 6px)` leaves 4 pixels above and below the content and 14 pixels on each side. On the same size sheet with no padding or borders, `margin: calc(10% + 4px) auto` and `width: 120px` give top and bottom margins of 14 pixels each. The side margins split the remaining 80 pixels equally.
 
-For page margins and padding, `em` uses the page font size when set in `@page` and the root font size when inherited from `html`. Galley throws `InvalidArgumentException` for [viewport units](#viewport-units) in page margins or padding, including calculations inherited from `html`. A negative padding result becomes zero. A negative page margin raises an `InvalidArgumentException`.
+For page margins and padding, `em` uses the page font size when set in `@page` and the root font size when inherited from `html`. [Viewport units](#viewport-units-in-page-rules) use the full input sheet. Inheriting a margin or padding in viewport units from `html` raises `InvalidArgumentException`. A negative padding result becomes zero. A negative page margin raises an `InvalidArgumentException`.
 
 Both page dimensions and all four size limits accept `calc()` and [comparison functions](#size-comparisons). On a 400-pixel sheet with a 20-pixel page font, `width: calc(80% - 2em)` gives 280 pixels before limits apply. Adding `max-width: calc(50% + 2em)` limits that width to 240 pixels. With `margin: 20px auto`, the side margins take 80 pixels each. On a 200-pixel-tall sheet, `height: calc(80% - 20px)` sets the height to 140 pixels. Without padding or borders, `margin-block: auto` leaves 30 pixels at each end.
 
-In `@page`, each dimension or limit set to `inherit` takes its value from `html`. Inherited percentages use the starting sheet width or height. Inherited lengths keep the root font and line height. Galley throws `InvalidArgumentException` for [viewport units](#viewport-units) in page dimensions and limits, including calculations inherited from `html`. The `size` descriptor does not accept `inherit`.
+In `@page`, each dimension or limit set to `inherit` takes its value from `html`. Inherited percentages use the starting sheet width or height. Inherited lengths keep the root font and line height. Galley throws `InvalidArgumentException` if a page inherits a dimension or limit in [viewport units](#viewport-units-in-page-rules) from `html`. The `size` descriptor does not accept `inherit`.
 
 By default, the printable area takes the space left after subtracting margins, borders and padding. With `content-box`, an explicit `width` or `height` sets that printable dimension. Galley then applies the maximum followed by the minimum. If the minimum exceeds the maximum, the minimum wins. Galley adds the space outside the selected box to get the final sheet dimension.
 
@@ -4139,7 +4152,7 @@ The PDF sheet measures 216 by 303 mm. After a printer cuts 3 mm from each edge, 
 
 A negative length clips the whole page, including margin labels, inside the trim lines. It leaves the sheet size unchanged. The clipped area must have positive width and height. Each dimension of the full sheet must fit within 14,400 PDF points (200 inches).
 
-Galley accepts fractional lengths and calculations such as `calc(1em / 2)`. It rejects percentages and viewport units. Omitting `bleed` keeps the value from [`Paper`](/reference/php/#paper). The keywords `auto`, `initial`, `unset` and `inherit` select automatic bleed. This gives 6 points of bleed on pages with crop marks and zero on all other pages.
+Galley accepts fractional lengths and calculations such as `calc(1em / 2)`. For [viewport units](#viewport-units-in-page-rules), Galley uses the full input sheet. It rejects percentages. Omitting `bleed` keeps the value from [`Paper`](/reference/php/#paper). The keywords `auto`, `initial`, `unset` and `inherit` select automatic bleed. This gives 6 points of bleed on pages with crop marks and zero on all other pages.
 
 ### Printer marks
 
@@ -4231,7 +4244,7 @@ With the default US Letter paper, the width query matches. Each sheet measures 4
 
 Use `@page` to draw a border on every matching sheet. A border on `body` follows the [block across page breaks](/explanation/pagination/#where-the-background-and-borders-end). Its top edge appears once at the start of the body and its bottom edge once at the end.
 
-Page borders accept [physical](/reference/html/#block-borders) and [logical](/reference/html/#logical-border-widths-styles-and-colors) properties, including separate widths, styles and colors for each side. Page border widths accept [calculations](#block-borders) and [comparisons](#size-comparisons) with lengths. For example, `border: calc(.25em - 1px) solid maroon` gives a 3-pixel border on a page with a 16-pixel font. A left page with a 24-pixel font gets a 5-pixel border, leaving 4 fewer pixels on each axis for content. Galley rejects percentages and viewport units for page border widths. The default color is `currentColor`, which uses the [page's text color](/reference/html/#margin-boxes).
+Page borders accept [physical](/reference/html/#block-borders) and [logical](/reference/html/#logical-border-widths-styles-and-colors) properties, including separate widths, styles and colors for each side. Page border widths accept [calculations](#block-borders) and [comparisons](#size-comparisons) with lengths. For example, `border: calc(.25em - 1px) solid maroon` gives a 3-pixel border on a page with a 16-pixel font. A left page with a 24-pixel font gets a 5-pixel border, leaving 4 fewer pixels on each axis for content. Page border widths accept [viewport units](#viewport-units-in-page-rules). Galley rejects percentages. The default color is `currentColor`, which uses the [page's text color](/reference/html/#margin-boxes).
 
 With the default paper, a width alone draws nothing. Use `border-style: solid` for a 3-pixel line or specify the width in `border`. A [Paper with border widths](/reference/php/#css-overrides) supplies its own defaults. Setting `border-style: none` removes all four borders and frees the space they occupied.
 
@@ -4270,7 +4283,7 @@ These properties apply to `@page`, individual [margin boxes](#margin-box-outline
 
 `outline: inherit` copies the width, style and color together. A page inherits from `html` and a margin box inherits from the selected page. Use `outline-width: inherit`, `outline-style: inherit` or `outline-color: inherit` to copy just one property. The [outline shorthand](https://www.w3.org/TR/css-ui-4/#outline) leaves `outline-offset` unchanged, even with `inherit`. To copy the offset too, set `outline-offset: inherit`.
 
-The `outline` shorthand takes a width, style or color, or any combination of the three in any order. It resets omitted values to their defaults and leaves `outline-offset` unchanged. `outline-style: none` or `outline-color: transparent` hides the outline. A zero width hides it for every style except `auto`. Galley rejects percentages for both width and offset. It accepts viewport units on blocks only.
+The `outline` shorthand takes a width, style or color, or any combination of the three in any order. It resets omitted values to their defaults and leaves `outline-offset` unchanged. `outline-style: none` or `outline-color: transparent` hides the outline. A zero width hides it for every style except `auto`. Galley rejects percentages for both width and offset. [Viewport units](#viewport-units-in-page-rules) use the full input sheet on pages and margin boxes.
 
 Use a color with an alpha channel to let a page, block or margin label show through an outline. For example, `outline: 6px solid rgb(0 0 0 / 40%)` draws a black line at 40% opacity. You can set the same color with `outline-color: #0006`. The [color formats and alpha rounding](#partially-transparent-lines) match those for text decorations.
 
@@ -4680,7 +4693,7 @@ Both [`text-underline-position`](#underline-position) and [`text-underline-offse
 
 ### Margin box dimensions
 
-By default, `width` and `height` set the size of the content area. Galley adds padding and borders on the outside. Use [`box-sizing: border-box`](/reference/html/#margin-box-size-limits) to include both in numeric dimensions. Each dimension accepts `auto`, `max-content`, a nonnegative length, a percentage, a [calculation](#calculations-for-text), a [comparison](#size-comparisons) or `inherit`. Galley rejects viewport units, fractional pixel lengths, `min-content` and `fit-content` in margin box dimensions.
+By default, `width` and `height` set the size of the content area. Galley adds padding and borders on the outside. Use [`box-sizing: border-box`](/reference/html/#margin-box-size-limits) to include both in numeric dimensions. Each dimension accepts `auto`, `max-content`, a nonnegative length, a percentage, a [calculation](#calculations-for-text), a [comparison](#size-comparisons) or `inherit`. [Viewport units](#viewport-units-in-page-rules) use the full input sheet. Galley rejects fractional pixel lengths, `min-content` and `fit-content` in margin box dimensions.
 
 With `width: max-content`, Galley measures the label on each page after applying case conversion, letter spacing and word spacing. The width includes the fixed part of the first-line indent and can include a fraction of a pixel. With `height: max-content`, the label takes one line height. An empty string gives zero for both dimensions. Padding and borders add to these sizes even with `box-sizing: border-box`.
 
@@ -4795,7 +4808,7 @@ Use `margin` to leave a gap outside a label's border and background. Adjacent ma
 
 The outer `margin` reserves space for all the page labels. The inner declarations use part of that space. They leave the page dimensions, body text and page breaks unchanged.
 
-The shorthand follows the [page margin order](/reference/html/#page-size-and-margins). Each side accepts a length, a percentage, a [calculation](#calculations-for-text), a [comparison](#size-comparisons), `auto` or `inherit`. A margin can be positive, zero or negative. With automatic box dimensions, `auto` gives zero on that side. Percentages use the same [widths and heights as padding](/reference/html/#margin-box-padding). Font units set directly on the box use the box's font. Galley rejects fractional pixel results and viewport units.
+The shorthand follows the [page margin order](/reference/html/#page-size-and-margins). Each side accepts a length, a percentage, a [calculation](#calculations-for-text), a [comparison](#size-comparisons), `auto` or `inherit`. A margin can be positive, zero or negative. With automatic box dimensions, `auto` gives zero on that side. Percentages use the same [widths and heights as padding](/reference/html/#margin-box-padding). Font units set directly on the box use the box's font. [Viewport units](#viewport-units-in-page-rules) use the full input sheet. Margins must resolve to whole pixels.
 
 With `margin: inherit`, the box takes each margin from the selected page, including any [Paper](/reference/php/#paper) defaults. An inherited `auto` margin stays automatic. The box resolves percentages against its own containing block. For example, on a 400 by 300 pixel sheet with `margin: 20% 10%`, the top row is 320 pixels wide and 60 pixels high. The `@top-left` box with `margin: inherit` gets 12 pixels above and below and 32 pixels on each side.
 
@@ -4819,7 +4832,7 @@ Galley checks the final border box against the sheet edges. The text must still 
 
 ### Margin box padding
 
-Use `padding` to leave space around a label. The shorthand follows the [page padding order](/reference/html/#page-size-and-margins). A longhand such as `padding-right` changes one side. Each side accepts a length, a percentage, a [calculation](#calculations-for-text) or a [comparison](#size-comparisons) that resolves to whole pixels. Negative results become zero. Galley rejects negative literals, `auto` and viewport units for padding in margin boxes.
+Use `padding` to leave space around a label. The shorthand follows the [page padding order](/reference/html/#page-size-and-margins). A longhand such as `padding-right` changes one side. Each side accepts a length, a percentage, a [calculation](#calculations-for-text) or a [comparison](#size-comparisons) that resolves to whole pixels. Negative results become zero. [Viewport units](#viewport-units-in-page-rules) use the full input sheet. Galley rejects negative literals and `auto` for padding in margin boxes.
 
 Percentage padding uses the dimensions of the [containing block](https://www.w3.org/TR/css-page-3/#margin-dimension) on the current sheet. Galley calculates percentages before it [shares the space among neighboring boxes](/reference/html/#alignment-and-overflow).
 
@@ -5646,7 +5659,7 @@ Use [`min()`, `max()` and `clamp()`](https://www.w3.org/TR/css-values-4/#comp-fu
 
 Each argument can be a length, a percentage, an [arithmetic expression](#calculations-for-text) or another complete function. For `line-height` and `tab-size`, you can also compare unitless numbers. All the arguments in a numeric comparison must be numbers, apart from `none` for an omitted bound. For example, `min(280px, max(120px, 75%))` works. Galley accepts up to 32 numeric terms in total and 32 levels of nesting. Each pair of grouping parentheses and each function counts as one level. Use parentheses inside a function to change the order of operations.
 
-Border and outline widths, outline offsets and clipping offsets accept lengths only. A negative result sets a width to zero and moves an offset inward. Galley compares fractional arguments before checking the final length. For example, `width: max(80px, 50%)` gives 80 pixels in a 99-pixel column. In the same column `width: min(80px, 50%)` selects 49.5 pixels, so Galley rejects that width. A percentage in any argument makes a block's height depend on its [parent's height](#height-limits). Page and margin box dimensions exclude viewport units.
+Border and outline widths, outline offsets and clipping offsets accept lengths only. A negative result sets a width to zero and moves an offset inward. Galley compares fractional arguments before checking the final length. For example, `width: max(80px, 50%)` gives 80 pixels in a 99-pixel column. In the same column `width: min(80px, 50%)` selects 49.5 pixels, so Galley rejects that width. A percentage in any argument makes a block's height depend on its [parent's height](#height-limits). [Viewport units in page rules](#viewport-units-in-page-rules) use the full input sheet.
 
 ### Width limits
 
@@ -6042,7 +6055,7 @@ A page inherits both adjustments from `html`. Each margin box inherits them from
 
 The left label inherits 12 pixels of extra space from the page. The right label uses its own 10-pixel font to calculate `1ch` and adds 6 pixels. Galley includes both adjustments when it [aligns labels and checks for overlap](/reference/html/#alignment-and-overflow).
 
-You can set spacing in [viewport units](/reference/html/#viewport-units) on `html`. Labels then inherit the value calculated from the first sheet's printable area. Galley rejects viewport units directly in `@page` and margin boxes.
+You can set spacing in [viewport units](/reference/html/#viewport-units) on `html`. Labels then inherit the value calculated from the first sheet's printable area. Galley rejects viewport units in `letter-spacing` and `word-spacing` set directly in `@page` or a margin box.
 
 Negative values tighten the text. Galley checks the block font and each font used by the inline text. Adding `letter-spacing` to the narrowest character in the font must leave a positive width. Adding both adjustments to the width of a space must leave zero or more pixels. At a font size of 20 pixels, `letter-spacing: -4px` works in Courier. The narrowest character measures 3.6 pixels in Times-Roman and 3.82 pixels in Helvetica and Helvetica-Oblique. All three accept `-3px` and reject `-4px`. At the same size, Times-Italic, Times-Bold, Times-BoldItalic and both bold Helvetica faces accept `-4px` and reject `-5px`.
 

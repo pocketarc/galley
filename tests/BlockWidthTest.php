@@ -228,7 +228,6 @@ final class BlockWidthTest extends TestCase
         yield ['<p style="width:calc(1px/**/+ 20%)">X</p>'];
         yield ['<p style="max-inline-size:calc(10px +/**/20%)">X</p>'];
         yield ['<div style="width:99px"><p style="min-width:calc(50% - 1px)">X</p></div>'];
-        yield ['<style>@page {width:calc(100% - 1vw)}</style>X'];
         yield ['<style>@page {inline-size:calc(10px - 20%)}</style>X'];
         yield ['<style>@media screen {p {max-width:calc(20px + 1)}}</style>X'];
         yield ['<p style="min-width:100%; margin-left:1px">X</p>'];
@@ -239,7 +238,6 @@ final class BlockWidthTest extends TestCase
         yield ['<div style="width:99px"><p style="min-width:50%">X</p></div>'];
         yield ['<div style="width:99px"><p style="width:10px; max-width:50%">X</p></div>'];
         yield ['<style>@page { max-width:-50% }</style>'];
-        yield ['<style>@page { @top-left { min-width:10vw } }</style>'];
         yield ['<html style="max-width:5px">X</html>'];
         yield ['<style>.word { min-width:10px }</style><span class="word">X</span>'];
         yield ['<style>@media screen { p { max-width: -1px } }</style>'];

@@ -263,7 +263,6 @@ final class MarginBoxDimensionTest extends TestCase
         $this->bounds($css);
     }
 
-    #[TestWith(['width:1vw'])]
     #[TestWith(['height:fit-content'])]
     #[TestWith(['width:10px auto'])]
     #[TestWith(['height:-1%'])]
