@@ -21,6 +21,7 @@ use PocketArc\Galley\Html\TextRun;
 use PocketArc\Galley\Html\WrapMode;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\PdfWriter;
+use SplQueue;
 use WeakMap;
 
 final class TextLayout
@@ -39,6 +40,7 @@ final class TextLayout
     private array $openingMargins = [];
     private ?string $marginError = null;
     private int $paragraph = 0;
+    private int $paragraphLines = 0;
     private int $structure = 0;
     private PageBreak $pendingBefore = PageBreak::Auto;
     private PageBreak $pendingAfter = PageBreak::Auto;
@@ -706,6 +708,36 @@ final class TextLayout
 
     private function rows(): Generator
     {
+        // Only the last few lines may violate the widow limit.
+        $pending = null;
+        $rows = $this->layoutRows();
+        while (true) {
+            $row = $rows->current();
+            if ($row instanceof Row && $row->widows > 1) {
+                $pending ??= new SplQueue();
+                $pending->enqueue($row);
+                if ($pending->count() >= $row->widows) {
+                    $line = $pending->dequeue();
+                    $line->widowHeight = $row->requiredBottom() - $line->top;
+                    yield $line;
+                }
+            } else {
+                while ($pending !== null && !$pending->isEmpty()) {
+                    $line = $pending->dequeue();
+                    $line->widowHeight = PHP_INT_MAX;
+                    yield $line;
+                }
+                if ($row === null) {
+                    return;
+                }
+                yield $row;
+            }
+            $rows->next();
+        }
+    }
+
+    private function layoutRows(): Generator
+    {
         $skip = $this->resumeAfter;
         $opening = true;
         foreach ($this->contents($this->flow, null, $this->pageName) as $row) {
@@ -840,6 +872,7 @@ final class TextLayout
     private function blockBoundary(Block $block): void
     {
         ++$this->paragraph;
+        $this->paragraphLines = 0;
         // A span can start a new block while remaining in the same PDF paragraph or heading.
         if (!$block->continuesParagraph) {
             $this->structure = $this->paragraph;
@@ -1502,6 +1535,18 @@ final class TextLayout
 
         $row = new Row($top, $this->cursor, $this->paper, $this->pageName,
             $this->takeBreak(), $this->boxes, $line, $error, $constraint);
+        if ($this->paragraphLines > 0) {
+            $alignment = $parent->alignment ?? $this->flow->rootAlignment;
+            $row->orphan = $this->paragraphLines < $alignment->orphans;
+            if ($alignment->widows > 1) {
+                if ($alignment->widows > intdiv(Paper::MAX_DIMENSION_PX, $alignment->font->lineHeightPx)) {
+                    $row->widowHeight = PHP_INT_MAX;
+                } else {
+                    $row->widows = $alignment->widows;
+                }
+            }
+        }
+        ++$this->paragraphLines;
         $row->markers = $this->pendingMarkers;
         $this->pendingMarkers = [];
 

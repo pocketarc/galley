@@ -415,6 +415,10 @@ final readonly class Flow implements IteratorAggregate
                     continue;
                 }
                 $childLink = $tag === 'a' ? $this->styles->linkFor($node) : $link;
+                if ($this->ignoreAvoidance) {
+                    $style['widows'] = $style['orphans'] = 1;
+                    $style = array_filter($style, static fn ($value) => $value !== PageBreak::Avoid);
+                }
                 $childAlignment = $alignment->forChild($style);
                 $font = $childAlignment->font;
                 $box = $inlineChild ? InlineBox::forChild($font, $alignment->font, $inline,
@@ -444,9 +448,6 @@ final readonly class Flow implements IteratorAggregate
                         $childCollapse, $style['text-transform'] ?? $transform,
                         $language, $childDecoration, $box, $childWrapping, $childTabSize, $inParagraph, $containingHeight, $childLink);
                     continue;
-                }
-                if ($this->ignoreAvoidance) {
-                    $style = array_filter($style, static fn ($value) => $value !== PageBreak::Avoid);
                 }
                 $pageName = $style['page'] ?? $name;
                 if ($tag === 'body') {

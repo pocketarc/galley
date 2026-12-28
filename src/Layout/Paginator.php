@@ -87,7 +87,8 @@ final class Paginator
             }
             $endSide = $sections?->endSide();
             $alternatives = $resume !== null || $height !== $next->printableHeightPx || $endSide !== null;
-            $candidates = BreakPlan::candidates(self::penalties($page, $row, $rewrap ? 0 : $earliestTop), $alternatives);
+            $candidates = BreakPlan::candidates(self::penalties($page, $row, $rewrap ? 0 : $earliestTop,
+                $rewrap ? null : $next->printableHeightPx), $alternatives);
             if ($candidates === []) {
                 throw new InvalidArgumentException(self::NO_FIT);
             }
@@ -242,6 +243,7 @@ final class Paginator
         ?array $allowedFallbacks = null,
     ): ?array {
         $minimum = 1;
+        $shortPenalty = PHP_INT_MAX;
         // Even the last fallback can carry a deferred width error.
         for (; $continuations->valid(); $continuations->send($fallback[0] ?? $minimum)) {
             $cut = $continuations->key();
@@ -249,6 +251,9 @@ final class Paginator
             if (isset($fallback, $errors[$fallback[0]])) {
                 $deferredError ??= $errors[$fallback[0]];
                 unset($fallback);
+            }
+            if (isset($short, $page[$cut]) && $page[$cut]->breakPenalty(null) >= $shortPenalty) {
+                return $short;
             }
             if ($cut > $limit || $cut < $minimum) {
                 continue;
@@ -286,9 +291,21 @@ final class Paginator
                 $firstError ??= $error;
                 continue;
             }
+            $first = $rest->current()[0];
+            if (isset($short) && $first->breakPenalty(null) >= $shortPenalty) {
+                return $short;
+            }
+            if ($first->widowHeight > $first->paper->printableHeightPx && !$first->orphan) {
+                $short ??= [$cut, $rest];
+                $shortPenalty = $first->breakPenalty($first->paper->printableHeightPx);
+                continue;
+            }
             return [$cut, $rest];
         }
 
+        if (isset($short)) {
+            return $short;
+        }
         $failure = $continuations->getReturn();
         $canRetry = $failure === null || $failure === SectionFailure::PageLimit;
         if (isset($fallback) || ($allowedFallbacks !== null && $canRetry)) {
@@ -325,7 +342,7 @@ final class Paginator
         return $following->printableWidthPx === $next->printableWidthPx ? $following->printableHeightPx : 0;
     }
 
-    private static function penalties(array $page, Row $next, int $earliestTop): Generator
+    private static function penalties(array $page, Row $next, int $earliestTop, ?int $nextHeight): Generator
     {
         for ($index = count($page); $index > 0; --$index) {
             $candidate = $page[$index] ?? $next;
@@ -333,7 +350,7 @@ final class Paginator
                 break;
             }
             if ($candidate->canBreakBefore) {
-                yield $index => $candidate->breakPenalty();
+                yield $index => $candidate->breakPenalty($nextHeight);
             }
         }
     }

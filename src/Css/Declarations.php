@@ -121,7 +121,7 @@ final class Declarations
             if (!$custom && !preg_match('/\A(?:border|margin|padding)(?:-|\z)/', $name) && !in_array($name, [
                 'word-spacing', 'letter-spacing', 'text-indent', 'tab-size', 'overflow-clip-margin',
                 'font-size', 'font-weight', 'font-style', 'line-height', 'font', 'vertical-align', 'baseline-shift',
-                'counter-reset', 'counter-set', 'counter-increment', 'bookmark-level', 'z-index',
+                'counter-reset', 'counter-set', 'counter-increment', 'bookmark-level', 'z-index', 'widows', 'orphans',
                 'system', 'pad', 'range', 'additive-symbols',
                 'text-underline-offset', 'text-decoration-thickness', 'text-decoration',
                 'outline', 'outline-width', 'outline-offset', 'size', 'bleed',
@@ -375,6 +375,7 @@ final class Declarations
             'hyphens' => [$name => $initial ? 'manual' : null],
             'hyphenate-character' => [$name => $initial ? '-' : null],
             'line-break' => [$name => $initial ? false : null],
+            'widows', 'orphans' => [$name => $initial ? 2 : null],
             'tab-size' => [$name => $initial ? Length::parse('8', unitless: true) : null],
             'print-color-adjust' => [$name => $initial ? 'economy' : null],
             'forced-color-adjust' => [$name => $initial ? 'auto' : null],
@@ -1180,8 +1181,8 @@ final class Declarations
             return $break === null || ($name === 'break-inside' && $break->forcesPage())
                 ? [] : [$name => $break];
         }
-        if ($name === 'bookmark-level') {
-            if (in_array($value, ['none', 'initial', 'unset'], true)) {
+        if (in_array($name, ['bookmark-level', 'widows', 'orphans'], true)) {
+            if ($name === 'bookmark-level' && in_array($value, ['none', 'initial', 'unset'], true)) {
                 return [$name => null];
             }
             $level = self::integerValue($value, 1);
