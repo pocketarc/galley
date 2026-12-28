@@ -13,6 +13,16 @@ enum QuoteMark: string
 
     public const array DEFAULT_PAIRS = [['"', '"'], ["'", "'"]];
 
+    public static function read(string $value, int &$offset): ?self
+    {
+        if (!preg_match('/((?:no-)?(?:open|close)-quote)(?![a-z0-9_-])\s*/Ai', $value, $token, 0, $offset)) {
+            return null;
+        }
+        $offset += strlen($token[0]);
+
+        return self::from(strtolower($token[1]));
+    }
+
     public function insert(array $pairs, int &$depth): string
     {
         $opening = $this === self::Open || $this === self::NoOpen;

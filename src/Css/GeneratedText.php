@@ -136,8 +136,9 @@ final readonly class GeneratedText
             if (preg_match('/\x1f(\d+)\x1f\s*/A', $value, $token, 0, $offset) && isset($strings[$token[1]])) {
                 $text = $strings[$token[1]];
                 $parts[] = $pseudo ? $text : ($named ? self::normalize($text, true) : self::bookmarkText($text));
-            } elseif ($pseudo && preg_match('/((?:no-)?(?:open|close)-quote)(?![a-z0-9_-])\s*/Ai', $value, $token, 0, $offset)) {
-                $parts[] = QuoteMark::from(strtolower($token[1]));
+            } elseif ($pseudo && ($mark = QuoteMark::read($value, $offset)) !== null) {
+                $parts[] = $mark;
+                continue;
             } elseif (!$pseudo && (preg_match('/content\(\s*(?:(text|first-letter|before|after)\s*)?\)\s*/Ai', $value, $token, 0, $offset)
                 || ($named && preg_match('/contents(?![a-z0-9_-])\s*/Ai', $value, $token, 0, $offset)))) {
                 $parts[] = self::source($token[1] ?? '');

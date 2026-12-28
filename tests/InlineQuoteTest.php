@@ -108,8 +108,8 @@ final class InlineQuoteTest extends TestCase
     #[TestWith(['q {--pair:"start";quotes:var(--pair,none)}'])]
     #[TestWith(['q {quotes:var(--pair,"a" "b", "c" "d")}'])]
     #[TestWith(['q::after {quotes:var(--pair,none "a" "b")}'])]
-    #[TestWith(['@page {quotes:var(--pair,auto)}'])]
-    #[TestWith(['@page {@top-left {content:"A";quotes:var(--pair,auto)}}'])]
+    #[TestWith(['@page {quotes:var(--pair,"A")}'])]
+    #[TestWith(['@page {@top-left {content:"A";quotes:var(--pair,none "A" "B")}}'])]
     public function testInvalidVariableQuotePairsAreRejected(string $rule): void
     {
         $this->expectException(InvalidArgumentException::class);
@@ -236,8 +236,10 @@ final class InlineQuoteTest extends TestCase
     #[TestWith(['q {quotes:none "a" "b"}'])]
     #[TestWith(['q::before {content:open-quoteX}'])]
     #[TestWith(['q::after {content:close-quote()}'])]
-    #[TestWith(['@page {quotes:"a" "b"}'])]
-    #[TestWith(['@page {@top-left {content:open-quote}}'])]
+    #[TestWith(['@page {quotes:"a"}'])]
+    #[TestWith(['@page {@top-left {quotes:"a" "b" "c"}}'])]
+    #[TestWith(['@page {@top-left {content:open-quoteX}}'])]
+    #[TestWith(['@page {@top-left {content:close-quote()}}'])]
     #[TestWith(['h1 {bookmark-label:open-quote}'])]
     #[TestWith(['q {string-set:x close-quote}'])]
     public function testInvalidRulesFailInInactiveMedia(string $css): void

@@ -274,6 +274,7 @@ sources:
   - tests/MarginBoxNegativeMarginTest.php
   - tests/MarginBoxOutlineTest.php
   - tests/MarginBoxPaddingTest.php
+  - tests/MarginBoxQuoteTest.php
   - tests/MarginBoxSizeLimitTest.php
   - tests/MarginBoxStackingTest.php
   - tests/MarginBoxTest.php
@@ -2386,7 +2387,7 @@ Use `<q>` to enclose inline text in quotation marks. Galley supplies `content: o
 
 The paragraph reads `Read [Orders (and returns)] A3.` The brackets, parentheses and source code print in navy. The words keep their original color.
 
-The [`quotes` property](https://www.w3.org/TR/css-content-3/#quotes) inherits. You can set it on `html`, `body`, [content blocks](#content-blocks), [inline text elements](#inline-fonts), `br`, `wbr`, `::before`, `::after` and [`::marker`](#list-markers).
+The [`quotes` property](https://www.w3.org/TR/css-content-3/#quotes) inherits. You can set it on `html`, `body`, [content blocks](#content-blocks), [inline text elements](#inline-fonts), `br`, `wbr`, `::before`, `::after`, [`::marker`](#list-markers), `@page` and [page margin boxes](#quotation-marks-in-page-margins).
 
 | Value | Effect |
 | --- | --- |
@@ -4375,7 +4376,7 @@ Each box accepts the properties in this table and their [logical equivalents](/r
 | `background`, `background-color` | A [background color](/reference/html/#color) for the whole box | `transparent` |
 | `background-clip` | `border-box` includes the border and padding. `padding-box` excludes the border. `content-box` excludes both. | `border-box` |
 | [Border properties](/reference/html/#margin-box-borders) | `border`, `border-width`, `border-style`, `border-color` and their per-side forms | `medium none currentColor` |
-| `content` | One or more quoted strings, [named strings](#running-headers-and-footers) or [counters](/reference/html/#page-counters) in any order, or the single keyword `none` or `normal` | No box |
+| `content` | One or more quoted strings, [named strings](#running-headers-and-footers), [quotation keywords](#quotation-marks-in-page-margins) or [counters](/reference/html/#page-counters) in any order, or the single keyword `none` or `normal` | No box |
 | `color` | One [color](/reference/html/#color) | The text color of `@page` |
 | [`font`](/reference/html/#font-shorthand) | Size and family, with optional style, weight and line height | Inherits each property from the page |
 | [`font-family`](/reference/html/#root-font-family) | A list with at least one available family | Page family |
@@ -4385,12 +4386,13 @@ Each box accepts the properties in this table and their [logical equivalents](/r
 | [`letter-spacing`](/reference/html/#letter-and-word-spacing) | `normal`, a signed length, a signed percentage or a [calculation](#calculations-for-text) | Inherited from the page |
 | [`line-height`](/reference/html/#font-size-and-line-height-in-page-margins) | `normal`, positive number, length or percentage | Inherited from the page |
 | [`box-sizing`](/reference/html/#margin-box-size-limits) | `content-box` or `border-box` | `content-box` |
-| [`width`, `height`](/reference/html/#margin-box-dimensions) | A nonnegative length, a percentage, a calculation, `auto` or [`inherit`](#inherited-dimensions) | `auto` |
-| [`min-width`, `min-height`](/reference/html/#margin-box-size-limits) | A nonnegative length, a percentage, a calculation, `auto` or `inherit` | `auto` |
-| [`max-width`, `max-height`](/reference/html/#margin-box-size-limits) | A nonnegative length, a percentage, a calculation, `none` or `inherit` | `none` |
+| [`width`, `height`](/reference/html/#margin-box-dimensions) | A nonnegative length, a percentage, a calculation, `max-content`, `auto` or [`inherit`](#inherited-dimensions) | `auto` |
+| [`min-width`, `min-height`](/reference/html/#margin-box-size-limits) | A nonnegative length, a percentage, a calculation, `max-content`, `auto` or `inherit` | `auto` |
+| [`max-width`, `max-height`](/reference/html/#margin-box-size-limits) | A nonnegative length, a percentage, a calculation, `max-content`, `none` or `inherit` | `none` |
 | [`margin`](/reference/html/#spacing-between-margin-boxes) | One to four signed lengths, percentages, calculations or `auto`, or [`inherit`](#inherited-margins-and-padding) alone. `margin-top`, `margin-right`, `margin-bottom` and `margin-left` each take one value | `0` on every side |
 | [`outline`](/reference/html/#margin-box-outlines) | Width, style and color in any order, or `outline-width`, `outline-style` and `outline-color` separately | `medium none auto` |
 | [`outline-offset`](/reference/html/#margin-box-outlines) | A signed length, a length calculation, `inset` or `inherit` | `0` |
+| [`quotes`](#quotation-marks-in-page-margins) | `auto`, `none`, `match-parent`, one or more pairs of strings, `initial`, `inherit` or `unset` | Inherited from the page |
 | [`padding`](/reference/html/#margin-box-padding) | One to four lengths, percentages or calculations, or [`inherit`](#inherited-margins-and-padding) alone. `padding-top`, `padding-right`, `padding-bottom` and `padding-left` each take one value | `0` on every side |
 | [`text-align`](/reference/html/#text-alignment) | A position, `justify`, `justify-all` or `match-parent` | See the table above |
 | `text-align-all` | A position, `justify` or `match-parent` | The box's default horizontal alignment |
@@ -4430,6 +4432,28 @@ Galley joins the parts of `content` without adding spaces. It omits zero-width s
 Galley applies [letter case](/reference/html/#letter-case) to the complete label. With `content: "book" "shop"` and `text-transform: capitalize`, the label reads `Bookshop`. Each box starts a new word.
 
 Galley omits the box if no `content` declaration applies or the winning value is `none` or `normal`. An empty string or one containing only ASCII whitespace, zero-width spaces or soft hyphens still creates a box. Its text takes up no width or height. Font, text color, background and alignment [cascade separately](/reference/html/#page-selectors), so a named rule can change a label and keep its formatting.
+
+### Quotation marks in page margins
+
+The page inherits [`quotes`](#inline-quotations) from `html`. Each margin box inherits the page’s pairs unless it specifies its own. A rule on `body` affects only the document text.
+
+```html
+<style>
+  h2 { string-set: section content() }
+  @page {
+    quotes: "[" "]" "(" ")";
+    @top-center { content: open-quote string(section) " " open-quote counter(page) close-quote close-quote }
+    @bottom-center { quotes: "«" "»"; content: open-quote string(section) close-quote }
+  }
+</style>
+<h2>Orders</h2>
+```
+
+On the first sheet the header reads `[Orders (1)]` and the footer reads `«Orders»`. Galley starts each margin box at the outermost level on every sheet. An open quotation in the document or another margin box has no effect on the label.
+
+In `content`, `open-quote` and `close-quote` insert the marks for the current pair. Use `no-open-quote` or `no-close-quote` to change the nesting level without printing a mark. A closing keyword at the outermost level has no effect. With `quotes: none`, the label keeps its text and omits the marks.
+
+Galley allows up to 65,535 bytes of generated quotation marks in each box before it collapses whitespace. Exceeding the limit raises `InvalidArgumentException`.
 
 ### Running headers and footers
 
