@@ -38,7 +38,8 @@ final readonly class InheritedLength extends LengthCalculation
     }
 
     public function fractions(
-        int $size, Font $face, int $lineHeight, ?ComputedFont $root, ?Paper $viewport, bool $coefficient = false,
+        int $size, Font $face, int $lineHeight, ?ComputedFont $root, Paper|ExactViewport|null $viewport,
+        bool $coefficient = false,
     ): ComputedFraction {
         return $this->length->fractions(
             $this->font->sizePx, $this->font->face, $this->font->lineHeightPx, $root, $viewport, $coefficient,

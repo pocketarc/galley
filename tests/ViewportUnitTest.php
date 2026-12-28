@@ -302,6 +302,72 @@ final class ViewportUnitTest extends TestCase
         self::assertSame(['000000', 4, 22, 'solid'], $box['outline']);
     }
 
+    public function testGalleyPreserves14MetricPaperSizesWithViewportUnits(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-page/page-size-011-print.html');
+        self::assertIsString($html);
+        $papers = Pdf::html($html)->papers;
+        self::assertCount(14, $papers);
+        foreach ($papers as $paper) {
+            $fixed = Pdf::html('X', $paper);
+            foreach (['100vw 100vh', '100dvi 100svb', '100cqw 100cqh', 'calc(25vw * 4) calc(50vh + 50vh)'] as $size) {
+                $pdf = Pdf::html('<style>@page {size:'.$size.'}</style>X', $paper);
+                self::assertEquals($fixed->paper, $pdf->paper, $size);
+                self::assertSame($fixed->output(), $pdf->output(), $size);
+            }
+        }
+    }
+
+    #[TestWith(['100vmin 100vmax', '199.75px 200.25px', '1vw', '2.0025px'])]
+    #[TestWith(['100cqmax 100cqmin', '200.25px 199.75px', '2svb', '3.995px'])]
+    #[TestWith(['calc(50vw + 50vh) 100vi', '200px 200.25px', 'calc(1vmax - 1vmin)', '.005px'])]
+    #[TestWith(['max(100vi, 200px) min(200px, 100vb)', '200.25px 199.75px', '1dvh', '1.9975px'])]
+    #[TestWith(['calc(100vw - 1em) calc(100vh + 1lh)', '184.25px 219.75px', '1cqmin', '1.9975px'])]
+    public function testGalleyUsesFractionalInputDimensionsForPageSizeAndBleed(
+        string $size, string $fixedSize, string $bleed, string $fixedBleed,
+    ): void {
+        $paper = Pdf::html('<style>@page {size:200.25px 199.75px;margin:10px}</style>X')->paper;
+        $render = static fn (string $dimensions, string $extension) => Pdf::html(
+            '<style>@page {size:'.$dimensions.';bleed:'.$extension.';background:navy}</style>X', $paper,
+        );
+        $expected = $render($fixedSize, $fixedBleed);
+        $actual = $render($size, $bleed);
+        self::assertEquals($expected->paper, $actual->paper);
+        self::assertSame($expected->output(), $actual->output());
+    }
+
+    public function testGalleyRoundsPageMarginsAndPaddingAfterResolvingViewportUnits(): void
+    {
+        $paper = Pdf::html('<style>@page {size:200.25px 199.75px;margin:0}</style>X')->paper;
+        $css = '@page {size:240px;margin:calc(10vw + .48px) 0;padding:0 calc(10vh + .51px)}';
+        $sheet = Pdf::html('<style>'.$css.'</style>X', $paper)->paper;
+        self::assertEquals(new Paper(240, 240, 0, marginTopPx: 21, marginBottomPx: 21,
+            paddingRightPx: 20, paddingLeftPx: 20), $sheet);
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>@page {margin:calc(100vh - 200px)}</style>X', $paper);
+    }
+
+    public function testGalleyUsesWholePixelsForLayoutAndPageLabels(): void
+    {
+        $paper = Pdf::html('<style>@page {size:200.25px 199.75px;margin:0}</style>X')->paper;
+        $style = '@page {size:100vw 100vh;margin:10%;@top-left {content:"A";font:5vw/10vh Courier}}'
+            .'p {width:100vw;height:50vh;background:navy}';
+        $fixed = '@page {size:200.25px 199.75px;margin:20px;@top-left {content:"A";font:10px/20px Courier}}'
+            .'p {width:160px;height:80px;background:navy}';
+        $render = static fn (string $css) => Pdf::html('<style>'.$css.'</style><p>X</p>', $paper)->output();
+        self::assertSame($render($fixed), $render($style));
+    }
+
+    public function testGalleyUsesExactInputDimensionsForNamedSheetsAfterTheFirstPage(): void
+    {
+        // Both sheets round to the same pixel dimensions for layout, but the PDF must preserve each sheet's original size.
+        $paper = Pdf::html('<style>@page {size:200.25px 199.75px;margin:0}</style>X')->paper;
+        $html = '<style>@page {size:200.1px 200.2px}@page Notes {--w:100vw;size:100vh var(--w)}'
+            .'p + p {page:Notes}</style><p>A</p><p>B</p>';
+        $fixed = str_replace('100vh var(--w)', '199.75px 200.25px', $html);
+        self::assertSame(Pdf::html($fixed, $paper)->output(), Pdf::html($html, $paper)->output());
+    }
+
     public function testPageLengthsRetainFractionalValuesUntilLayout(): void
     {
         $css = '@page {size:50vw calc(50vh + 1px); margin:0 10vw; padding:10vh; bleed:calc(1vw / 2)}';
