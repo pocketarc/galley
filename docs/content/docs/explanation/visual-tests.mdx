@@ -1045,6 +1045,14 @@ sources:
   - proof/wpt/css/css-page/basic-pagination-005-print.html
   - proof/wpt/css/css-page/margin-boxes/alignment-001-print.html
   - proof/wpt/css/css-page/margin-boxes/alignment-001-print-ref.html
+  - proof/wpt/css/css-page/margin-boxes/auto-margins-001-print.html
+  - proof/wpt/css/css-page/margin-boxes/auto-margins-001-print-ref.html
+  - proof/wpt/css/css-page/margin-boxes/auto-margins-002-print.html
+  - proof/wpt/css/css-page/margin-boxes/auto-margins-002-print-ref.html
+  - proof/wpt/css/css-page/margin-boxes/auto-margins-003-print.html
+  - proof/wpt/css/css-page/margin-boxes/auto-margins-003-print-ref.html
+  - proof/wpt/css/css-page/margin-boxes/overconstrained-001-print.html
+  - proof/wpt/css/css-page/margin-boxes/overconstrained-001-print-ref.html
   - proof/wpt/css/css-page/margin-boxes/dimensions-001-print.html
   - proof/wpt/css/css-page/margin-boxes/dimensions-001-print-ref.html
   - proof/wpt/css/css-page/margin-boxes/dimensions-002-print.html
@@ -4048,6 +4056,10 @@ In [WPT case 012](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74
 The WPT [alignment test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/alignment-001-print.html) places the blue letters `A` through `P` clockwise around a sheet. The reference uses CSS Grid and Flexbox, which Galley doesn't support. `MarginBoxTest.php` reads the reference letters in row order and checks each letter against the expected PDF coordinates. A separate assertion checks that Galley paints the letters clockwise, starting in the top left corner.
 
 PHPUnit adds a 20-pixel root font size to an in-memory copy of the input. That makes the original `font-size: 0.7em` in `@page` exactly 14 pixels. The test keeps the original `font-family: monospace` too. Each letter in 14-pixel Courier advances 8.4 pixels. This check runs separately from Proof’s pixel comparisons.
+
+Four more margin box tests use Grid and Flexbox in their references. `MarginBoxDimensionTest.php` renders the original inputs and checks the coordinates of all four border strips on each of the 16 boxes. [The first test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/auto-margins-001-print.html) centers the boxes across each page margin. In [the second](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/auto-margins-002-print.html), the boxes fill the margins, so the test also checks the position and size of each green background.
+
+In [the third test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/auto-margins-003-print.html), each square measures 25 pixels plus a 3-pixel border on each side. The requested 90-pixel gap at the sheet edge would put 21 pixels of the square inside the page area. The [automatic inner margin](/reference/html/#margin-box-dimensions) stops at zero, so each square touches the blue page border. The [fourth test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/overconstrained-001-print.html) sets all four margins to 3 pixels. Each square keeps a 3-pixel gap next to the blue border, leaving 66 pixels at the sheet edge.
 
 ## Why the yellow squares change corners
 

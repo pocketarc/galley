@@ -74,6 +74,97 @@ final class MarginBoxDimensionTest extends TestCase
         }
     }
 
+    #[TestWith(['auto-margins-001', 400, [
+        [34.5, 34.5, 31, 31], [100, 34.5, 31, 31], [131, 34.5, 238, 31], [369, 34.5, 31, 31], [434.5, 34.5, 31, 31],
+        [434.5, 100, 31, 31], [434.5, 131, 31, 138], [434.5, 269, 31, 31],
+        [434.5, 334.5, 31, 31], [369, 334.5, 31, 31], [234.5, 334.5, 31, 31], [100, 334.5, 31, 31], [34.5, 334.5, 31, 31],
+        [34.5, 269, 31, 31], [34.5, 184.5, 31, 31], [34.5, 100, 31, 31],
+    ]])]
+    #[TestWith(['auto-margins-002', 440, [
+        [0, 0, 100, 100], [100, 0, 100, 100], [200, 0, 100, 100], [300, 0, 100, 100], [400, 0, 100, 100],
+        [400, 100, 100, 80], [400, 180, 100, 80], [400, 260, 100, 80],
+        [400, 340, 100, 100], [300, 340, 100, 100], [200, 340, 100, 100], [100, 340, 100, 100], [0, 340, 100, 100],
+        [0, 260, 100, 80], [0, 180, 100, 80], [0, 100, 100, 80],
+    ]])]
+    #[TestWith(['auto-margins-003', 400, [
+        [69, 69, 31, 31], [100, 69, 31, 31], [234.5, 69, 31, 31], [369, 69, 31, 31], [400, 69, 31, 31],
+        [400, 100, 31, 31], [400, 184.5, 31, 31], [400, 269, 31, 31],
+        [400, 300, 31, 31], [369, 300, 31, 31], [234.5, 300, 31, 31], [100, 300, 31, 31], [69, 300, 31, 31],
+        [69, 269, 31, 31], [69, 184.5, 31, 31], [69, 100, 31, 31],
+    ]])]
+    #[TestWith(['overconstrained-001', 400, [
+        [66, 66, 31, 31], [103, 66, 31, 31], [234.5, 66, 31, 31], [366, 66, 31, 31], [403, 66, 31, 31],
+        [403, 103, 31, 31], [403, 184.5, 31, 31], [403, 266, 31, 31],
+        [403, 303, 31, 31], [366, 303, 31, 31], [234.5, 303, 31, 31], [103, 303, 31, 31], [66, 303, 31, 31],
+        [66, 266, 31, 31], [66, 184.5, 31, 31], [66, 103, 31, 31],
+    ]])]
+    public function testAllSixteenMarginBoxesMatchUpstreamPositions(string $case, int $height, array $expected): void
+    {
+        $path = __DIR__.'/../proof/wpt/css/css-page/margin-boxes/'.$case.'-print';
+        $html = file_get_contents($path.'.html');
+        $reference = file_get_contents($path.'-ref.html');
+        self::assertIsString($html);
+        self::assertIsString($reference);
+        self::assertStringContainsString('size: 500px '.$height.'px', $reference);
+        self::assertStringContainsString('grid-template-columns: 100px auto 100px', $reference);
+        self::assertStringContainsString('grid-template-rows: 100px auto 100px', $reference);
+        self::assertSame(16, substr_count($reference, '<div class="square'));
+        $pdf = Pdf::html($html, font: Font::TimesRoman);
+        self::assertEquals([new Paper(500, $height, 100,
+            borderTopPx: 3, borderRightPx: 3, borderBottomPx: 3, borderLeftPx: 3)], $pdf->papers);
+
+        $flow = Flow::read($html, new Paper(), Font::TimesRoman);
+        $layers = (new MarginLayout(null))->layers($flow->paper, $flow->marginsFor('', 0)['boxes'], 1, 1);
+        $boxes = iterator_to_array($layers);
+        self::assertCount(16, $boxes);
+        foreach ($expected as $i => [$x, $y, $w, $h]) {
+            $items = [];
+            if ($case === 'auto-margins-002') {
+                $items[] = new Rectangle('008000', $x, $y, $w, $h);
+            }
+            $items[] = new Rectangle('000000', $x, $y, $w, 3);
+            $items[] = new Rectangle('000000', $x, $y + $h - 3, $w, 3);
+            $items[] = new Rectangle('000000', $x, $y + 3, 3, $h - 6);
+            $items[] = new Rectangle('000000', $x + $w - 3, $y + 3, 3, $h - 6);
+            self::assertEquals($items, $boxes[$i][1], $case.' #'.$i);
+        }
+    }
+
+    #[TestWith([0, 0])]
+    #[TestWith([1, 1])]
+    #[TestWith([2, 1])]
+    #[TestWith([90, 1])]
+    public function testAutomaticInnerMarginsCannotBeNegative(int $outer, int $offset): void
+    {
+        self::assertSame([[40, $offset, 200, 39], [241 - $offset, 40, 39, 100],
+            [40, 141 - $offset, 200, 39], [$offset, 40, 39, 100]],
+            $this->bounds('@top-center {content:""; background:navy; height:39px; margin:'.$outer.'px 0 auto}'
+                .'@right-top {content:""; background:navy; width:39px; margin-right:'.$outer.'px; margin-left:auto}'
+                .'@bottom-center {content:""; background:navy; height:39px; margin:auto 0 '.$outer.'px}'
+                .'@left-top {content:""; background:navy; width:39px; margin-left:'.$outer.'px; margin-right:auto}'));
+    }
+
+    #[TestWith(['height:21px; padding:3px; border:2px solid transparent', 9, 31])]
+    #[TestWith(['height:31px; box-sizing:border-box; padding:3px; border:2px solid transparent', 9, 31])]
+    #[TestWith(['min-height:31px', 9, 31])]
+    #[TestWith(['height:80px; max-height:10px', 20, 10])]
+    #[TestWith(['height:31px; margin-bottom:-2px', 11, 31])]
+    public function testAutomaticMarginsUseTheFinalBorderBoxSize(string $css, int $offset, int $height): void
+    {
+        self::assertSame([[40, $offset, 200, $height]],
+            $this->bounds('@top-center {content:""; background:navy; margin:20px 0 auto; '.$css.'}'));
+    }
+
+    #[TestWith(['@top-left {content:""; height:39px; margin:auto 0 2px}'])]
+    #[TestWith(['@bottom-right {content:""; height:39px; margin:2px 0 auto}'])]
+    #[TestWith(['@left-top {content:""; width:39px; margin-left:auto; margin-right:2px}'])]
+    #[TestWith(['@right-bottom {content:""; width:39px; margin-right:auto; margin-left:2px}'])]
+    public function testLayoutFailsWhenMarginBoxesExtendPastTheSheetEdge(string $css): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->bounds($css);
+    }
+
     public function testTheMarginFacingThePageAreaWinsAtEachCorner(): void
     {
         $css = '';
@@ -162,7 +253,6 @@ final class MarginBoxDimensionTest extends TestCase
     #[TestWith(['@top-right-corner {content:""; width:39px; padding-right:2px}'])]
     #[TestWith(['@bottom-left {content:""; height:40px; margin-top:1px}'])]
     #[TestWith(['@top-center {content:""; height:101px; margin:auto}'])]
-    #[TestWith(['@left-top {content:""; width:39px; margin-left:2px; margin-right:auto}'])]
     #[TestWith(['@top-left {content:""; width:100px; padding:1px} @top-right {content:""; width:99px}'])]
     #[TestWith(['@right-top {content:""; height:45px} @right-middle {content:""; height:11px}'])]
     #[TestWith(['@top-center {content:""; width:0.2%}'])]

@@ -920,6 +920,8 @@ The navy background spans the sheet. The document body still has 40-pixel margin
 
 To center a title 100 pixels wide in a 50-pixel top margin, use `@page { margin-top: 50px; @top-center { content: "Orders"; width: 100px; height: 24px; margin: auto; background: yellow } }`. The box is 24 pixels high, with 13 pixels of space above and below it. Padding and borders add to the specified width and height.
 
+A 31-pixel header in a 100-pixel top margin has 69 pixels left for its margins. With `margin-top: 90px` and `margin-bottom: auto`, Galley leaves 69 pixels above the header and none below. The header sits flush against the page area.
+
 To limit a centered header to 120 pixels wide, use `@page { @top-center { content: "Orders"; max-width: 120px; box-sizing: border-box; padding: 0 8px; border: 2px solid } }`. With 8 pixels of padding and a 2-pixel border on each side, the title has up to 100 pixels of space. The text must fit on one line. You can also set `min-width`, `min-height` and `max-height`.
 
 This rule places the first and last letters of `ORDERS` at opposite ends of a 120-pixel margin box.
@@ -1323,6 +1325,8 @@ Eight [CSS Selectors tests](https://github.com/web-platform-tests/wpt/tree/d5811
 The ninth CSS Selectors test covers whitespace around the argument to `:dir()`. All three squares must turn green. PHPUnit runs 29 selector queries and 22 automatic direction cases from two additional WPT files without JavaScript. PHPUnit also checks 26 WPT `:dir()` assertions for `<bdi>` with changes to its text and `dir` attribute.
 
 PHPUnit runs all three assertions from the WPT [specificity test for `:is()`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/is-specificity.html). It checks that the target element is 30 pixels wide and 20 pixels high and has a font size of 10 pixels.
+
+PHPUnit compares the border coordinates of all 16 margin boxes with the expected positions in four [CSS Page tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes). The original reference layouts use Grid and Flexbox.
 
 Proof rejects comparisons between two blank documents, so PHPUnit checks the [hidden root test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/root-element-display-none-print.html) and its reference separately. Each must produce exactly one blank page.
 
