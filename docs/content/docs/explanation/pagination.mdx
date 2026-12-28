@@ -49,6 +49,7 @@ sources:
   - tests/MirroredMarginsTest.php
   - tests/NamedPageCssTest.php
   - tests/NamedPageTest.php
+  - tests/NthPageSizeTest.php
   - tests/PageBackgroundTest.php
   - tests/PageBorderTest.php
   - tests/PageGeometryTest.php
@@ -159,6 +160,14 @@ Galley keeps its place in the text and its styles until it knows the line fits. 
 A [top margin kept at a page break](/reference/html/#block-margins-and-padding) can change which letters fit on the sheet. Suppose a paragraph starts on the 40-pixel-wide left sheet, with 40 pixels of printable height. Two 20-pixel lines would fit. Keeping 8 pixels above the paragraph leaves 32 pixels, enough for just one line. The next line wraps at the narrower width on the right. The margin belongs to the start of the paragraph, so the continuation gets the full height of the sheet.
 
 A rule such as `break-inside: avoid` can move lines that already fit. Galley then needs to consider earlier breaks. It can try different ways to split the text between the first two sheets, but later automatic breaks in that layout require equal printable widths. A forced break or a change of page name always gives Galley a definite place to start measuring at the new width.
+
+## When one sheet has a different size
+
+A sheet's side tells Galley how much space it has only if the sizes repeat. In the [example with a narrower fourth sheet](/reference/html/#selecting-sheets-by-position), sheets two and four are both on the left. Sheet two fits four letters across, but sheet four fits only two. The fifth sheet picks up at `O`.
+
+A later change in height can affect the first break. Suppose sheets two and three have 40 and 20 pixels of printable height. A planner that repeats those heights would have to fit a 60-pixel line on the cover or reject the layout. If sheet four has 60 pixels of printable height, the line can go there.
+
+When a page selector can change the size by position, Galley checks how far the text flows before choosing the breaks. If the text reaches a sheet that breaks the pattern and each line can start a new sheet, Galley measures the text at each sheet's actual size, starting with the cover. A rule for a sheet beyond the end of the text has no effect.
 
 ## Why a line that fits can move
 

@@ -864,7 +864,9 @@ See the [CSS draft](https://www.w3.org/TR/css-gcpm-3/#document-page-selectors) f
 
 You can select pages by position only within the whole document. Galley rejects `@page Notes:nth(2)` and `@page :nth(2 of Notes)`.
 
-After sheet 3, the printable width and height of each ordinary sheet must match a reference size. To calculate that size, Galley applies the current page name to sheet 2 for even positions or sheet 3 for odd positions. Galley uses the current name even if the earlier sheet had a different name. Inserted blank sheets can have their own dimensions.
+In a continuous flow, you can vary the printable width and height by physical sheet position. For example, use `@page :nth(4) { width: 240px }` to narrow only the fourth sheet. The same conditions apply as for automatic page breaks between facing pages of different widths.
+
+The regular break planner checks the printable width and height of each sheet after sheet 3. Even sheets must match sheet 2 and odd sheets must match sheet 3. Galley calculates both reference sizes using the current sheet's page name, even if sheets 2 and 3 had different names. Inserted blank sheets can have their own dimensions.
 
 Use `break-before: p\61 ge` to start a new page. In `@page :\66 irst`, the escape supplies the `f` in `:first`. Keep the colon literal.
 
