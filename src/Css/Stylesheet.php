@@ -111,7 +111,7 @@ final class Stylesheet
     private ?SplObjectStorage $discardingSubtrees = null;
     private bool $mayHideElements;
     private bool $hasInheritedBoxProperties = false;
-    private bool $hasVariables = false;
+    private bool $needsStyleResolution = false;
     private bool $hasPageVariables = false;
     private bool $hasVariableMarginContent = false;
     private array $rootVariables = [];
@@ -166,8 +166,8 @@ final class Stylesheet
             $this->apply($element, $declarations, [1, 0, 0, 0]);
         }
         $reverted = null;
-        if ($this->hasVariables) {
-            $reverted = $this->computeVariables($pseudo, $strings);
+        if ($this->needsStyleResolution) {
+            $reverted = $this->resolveStyles($pseudo, $strings);
             if ($this->hasPageVariables) {
                 $this->pageStrings = $strings;
             }
@@ -1564,7 +1564,25 @@ final class Stylesheet
         return $parent;
     }
 
-    private function computeVariables(SplObjectStorage $pseudo, array $strings): SplObjectStorage
+    private function inheritedDisplay(?Element $parent): ?string
+    {
+        if ($parent === null) {
+            // CSS blockification turns the root element's initial inline display into block.
+            return 'block';
+        }
+        if ($this->hidesSubtree($parent)) {
+            return 'none';
+        }
+
+        return $this->styles[$parent]['display'][1] ?? match (true) {
+            $parent->localName === 'li',
+            $parent->localName === 'summary' && ($this->disclosures[$parent->parentElement]->summary ?? null) === $parent
+                => 'list-item',
+            default => Markup::defaultDisplay($parent->localName),
+        };
+    }
+
+    private function resolveStyles(SplObjectStorage $pseudo, array $strings): SplObjectStorage
     {
         // Substitution results are inherited by child elements. If a child dependency changes, the inherited
         // value remains the parent's value.
@@ -1588,15 +1606,18 @@ final class Stylesheet
             if (isset($this->styles[$element])) {
                 $style = $this->styles[$element];
                 $display = $style['display'][1] ?? null;
-                $variableDisplay = $display instanceof VariableValue || $display instanceof Rollback
-                    || isset($style['all']);
+                $deferredDisplay = $display === 'inherit' || $display instanceof VariableValue
+                    || $display instanceof Rollback || isset($style['all']);
                 $ignored = [];
                 $values = $this->computeSubstitutions($style, $values, $contentBox ? $parsePseudo : $parse,
                     $ignored, $element->localName);
                 if ($ignored !== [] && in_array($element->localName, ['ol', 'ul', 'menu', 'li'], true)) {
                     $reverted[$element] = $ignored;
                 }
-                if ($variableDisplay && isset($style['display'])) {
+                if ($deferredDisplay && isset($style['display'])) {
+                    if ($style['display'][1] === 'inherit') {
+                        $style['display'][1] = $this->inheritedDisplay($parent);
+                    }
                     $this->validate([['display', $style['display'][1]]], $element, true);
                 }
                 $this->styles[$element] = $style;
@@ -1619,6 +1640,9 @@ final class Stylesheet
                 $origin = $values;
                 if (isset($sides[$side])) {
                     $origin = $this->computeSubstitutions($sides[$side], $values, $parsePseudo);
+                    if (($sides[$side]['display'][1] ?? null) === 'inherit') {
+                        $sides[$side]['display'][1] = $this->inheritedDisplay($element);
+                    }
                 }
                 if (isset($sides[$side.'::marker'])) {
                     $this->computeSubstitutions($sides[$side.'::marker'], $origin, $parsePseudo);
@@ -2508,7 +2532,7 @@ final class Stylesheet
                 'quotes', 'counter-reset', 'counter-increment', 'counter-set' => $display === 'block' || $display === 'inline',
                 'list-style-type', 'list-style-position', 'list-style-image' => $display === 'block' || $inline,
                 'display' => $display !== null && ($value instanceof VariableValue || $value instanceof Rollback
-                    || $value === 'none' || $value === $display
+                    || $value === 'inherit' || $value === 'none' || $value === $display
                     || (($content || $tag === 'html') && in_array($value, self::BLOCK_DISPLAYS, true))
                     || ($content && in_array($value, self::LIST_DISPLAYS, true))),
                 'box-sizing', 'color-scheme', 'print-color-adjust', 'forced-color-adjust',
@@ -2592,8 +2616,9 @@ final class Stylesheet
         foreach ($declarations as [$property, $value, $important]) {
             $rank = [$important, $inline, $important ? -$layer : $layer, $ids, $classes, $types, ++$this->declarationOrder];
             Rollback::add($properties, $property, $rank, $value);
-            $this->hasVariables = $this->hasVariables || $value instanceof VariableValue
-                || $value instanceof Rollback || str_starts_with($property, '--');
+            $this->needsStyleResolution = $this->needsStyleResolution || $value instanceof VariableValue
+                || $value instanceof Rollback || str_starts_with($property, '--')
+                || ($property === 'display' && $value === 'inherit');
             $this->hasFontRelativeColors = $this->hasFontRelativeColors || $value instanceof FontRelativeColor;
             if ($property === 'counter-reset') {
                 $this->checkCounterReset($properties);

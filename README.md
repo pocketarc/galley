@@ -1104,6 +1104,15 @@ A block with `display: flow-root` keeps its margins separate from its children's
 
 Use `display: block` to put part of a heading on a separate line. For example, `h2 span { display: block }` places the span below the preceding text in the PDF. The heading remains one PDF tag and one bookmark. Use `display: inline` to restore the span's inline layout.
 
+Use `display: inherit` to copy the computed display value of the immediate parent. In this example, each `span` inherits `display: block` from the `section`. Galley prints each label on its own line.
+
+```html
+<style>section > span { display: inherit }</style>
+<section><span>Orders</span><span>Fees</span></section>
+```
+
+With `display: inherit`, `::before` and `::after` inherit the display value of their originating element. A child that inherits `list-item` from its parent has its own marker.
+
 Use `span { display: var(--row, inline) }` and set `--row: block` to put each span on its own line. `display` uses its initial value, `inline`, when `--row` is missing and no fallback is provided. Galley rejects `inline` on paragraphs. Use `p { display: var(--row, block) }` for paragraphs.
 
 Use `display: block` for blocks, `inline` for inline text and line breaks, and `list-item` for list items. If you set `display: block` on an `<li>`, Galley omits the marker and does not automatically increment the list counter. An element stays hidden if any ancestor is hidden.
