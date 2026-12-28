@@ -329,6 +329,7 @@ sources:
   - tests/BulletedListTest.php
   - tests/DetailsTest.php
   - tests/ContentVisibilityTest.php
+  - tests/ContainIntrinsicSizeTest.php
   - tests/DetailsContentTest.php
   - tests/ListMarkerTest.php
   - tests/ListCounterStyleTest.php
@@ -3611,7 +3612,7 @@ On a [content block](#content-blocks), [`hidden="until-found"`](https://html.spe
 
 | Rule on a content block | Printed result |
 | --- | --- |
-| `content-visibility: hidden` | The block keeps its background, borders, padding and explicit dimensions. Galley calculates its automatic height as if the block were empty. |
+| `content-visibility: hidden` | The block keeps its background, borders, padding and explicit dimensions. By default, its automatic height matches an empty block. A [fallback height](#intrinsic-size-of-hidden-contents) can reserve space. |
 | `content-visibility: visible` | The contents print if the block and its ancestors are visible. |
 | `display: none` | The block and its contents take up no space, regardless of `content-visibility`. |
 
@@ -3629,6 +3630,37 @@ The paragraph prints `Total 42`. Changing the rule to `display: block` leaves th
 A block with hidden contents keeps its own page breaks, counter changes and link destination. A list item still takes a number, but its marker disappears. Galley omits generated prefixes and suffixes. Descendants add no page breaks, bookmarks, PDF tags or link destinations.
 
 Galley accepts `content-visibility` on content blocks and [`::details-content`](#disclosure-content). The default on an ordinary block is `visible`. The property does not inherit automatically. The values `initial` and `unset` give `visible`. With `inherit`, a visible parent gives `visible` and a parent with hidden contents hides the entire subtree. Use `revert` to restore the HTML default. Galley rejects `auto`.
+
+### Intrinsic size of hidden contents
+
+[`contain-intrinsic-size`](https://www.w3.org/TR/css-sizing-4/#intrinsic-size-override) reserves space for [hidden contents](#hidden-contents) on a content block or [`::details-content`](#disclosure-content). It has no effect on visible contents or a block with `display: none`.
+
+```html
+<style>
+  section {
+    contain-intrinsic-size: none 32px;
+    padding: 4px;
+    border: 2px solid navy;
+    box-sizing: border-box;
+  }
+</style>
+<section hidden="until-found">Fees</section>
+<p>Total</p>
+```
+
+The empty frame above `Total` measures 44 pixels high. Its 32 pixels of content height sit inside eight pixels of padding and four pixels of border. Add `section { content-visibility: visible }` to print `Fees`. At the default line height of 20 pixels, the frame then measures 32 pixels.
+
+| Property | Effect |
+| --- | --- |
+| `contain-intrinsic-size` | One value sets both axes. With two values, the first sets the width and the second sets the height. |
+| `contain-intrinsic-height`, `contain-intrinsic-block-size` | Set the fallback content height for a block with automatic height. |
+| `contain-intrinsic-width`, `contain-intrinsic-inline-size` | Set the fallback content width. Galley’s blocks get their width from the available space or a specified width, so this value leaves their width unchanged. |
+
+Each axis accepts `none` (the default) or a nonnegative [length](#lengths). A [calculation](#calculations-for-text) must produce a length. A negative result becomes zero. Galley rejects percentages. You can prefix either value with `auto`, as in `auto none auto 32px`. A static PDF has no previous size to reuse, so Galley uses the value after `auto`. A bare `auto` is invalid.
+
+A definite `height` takes precedence, including `height: 0`. A [percentage height](#percentage-heights) with no definite basis leaves the fallback in effect. The [height limits](#height-limits) apply to the resulting box. For example, adding `max-height: 24px` to the hidden section above reduces its content height to 12 pixels.
+
+The properties do not inherit by default. Both `initial` and `unset` restore `none`. With `inherit`, a font-relative length uses the font of the element that specified it.
 
 ## Named pages
 
@@ -5199,7 +5231,7 @@ All three height properties accept [calculations](#calculations-for-text). A neg
 
 An empty block with no padding or border and a final height of zero can leave the choice of [first sheet](#viewport-units) to the next block. If that choice makes the empty block take up space, Galley throws an `InvalidArgumentException`. Set a fixed height on the empty block to avoid making the choice depend on the sheet.
 
-With `height: auto`, a maximum leaves shorter content at its natural height. The limit applies to [the whole block across all sheets](/explanation/pagination/#how-a-height-limit-spans-sheets). If the content exceeds the limit, `Pdf::html()` throws `InvalidArgumentException`.
+With `height: auto`, a maximum leaves shorter content at its natural height. The limit applies to [the whole block across all sheets](/explanation/pagination/#how-a-height-limit-spans-sheets). If visible content exceeds the limit, `Pdf::html()` throws `InvalidArgumentException`. Galley can shrink the [fallback height of hidden contents](#intrinsic-size-of-hidden-contents) to fit the limit.
 
 ### Box sizing
 

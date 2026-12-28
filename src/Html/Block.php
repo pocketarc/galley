@@ -48,6 +48,7 @@ final readonly class Block
     public int|Length|ComputedLength|null $minimumWidth;
     public int|Length|ComputedLength|null $maximumWidth;
     public ?int $height;
+    public int $intrinsicHeight;
     public int $minimumHeight;
     public ?int $maximumHeight;
     public string $marginBreak;
@@ -112,6 +113,7 @@ final readonly class Block
         $this->maximumHeight = $maximum === null ? null : max($minimum, $maximum);
         $this->minimumHeight = $minimum;
         $this->height = $height === null ? null : $minimum;
+        $this->intrinsicHeight = $height === null ? ($style['contain-intrinsic-height'] ?? 0) : 0;
         $this->children = $children;
         $this->marginBreak = $style['margin-break'] ?? 'auto';
         $this->breakBefore = $style['break-before'] ?? PageBreak::Auto;

@@ -28,7 +28,16 @@ final class BlockBox
     public private(set) ?string $bottomError = null;
     public bool $variablePadding { get => !is_int($this->block->paddingTop) || !is_int($this->block->paddingBottom); }
     private int $includedHeight { get => $this->block->borderBox ? $this->topInset + $this->bottomInset : 0; }
-    public int $minimumHeight { get => max(0, $this->block->minimumHeight - $this->includedHeight); }
+    public int $minimumHeight {
+        get {
+            $minimum = max(0, $this->block->minimumHeight - $this->includedHeight);
+            if ($this->block->intrinsicHeight === 0) {
+                return $minimum;
+            }
+            // Intrinsic height measures content, so borders and padding are not subtracted.
+            return max($minimum, min($this->block->intrinsicHeight, $this->maximumHeight ?? PHP_INT_MAX));
+        }
+    }
     public ?int $maximumHeight {
         get => $this->block->maximumHeight === null ? null : max(0, $this->block->maximumHeight - $this->includedHeight);
     }
