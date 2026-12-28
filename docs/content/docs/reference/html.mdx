@@ -321,6 +321,7 @@ sources:
   - tests/GeneratedBlockTest.php
   - tests/GeneratedContainmentTest.php
   - tests/GeneratedVisibilityTest.php
+  - tests/GeneratedTargetTest.php
   - tests/GeneratedListItemTest.php
   - tests/GeneratedContentTest.php
   - tests/TargetCounterTest.php
@@ -2279,6 +2280,8 @@ The links read `(A) / Appendix`, `IJ / IJssel` and `P / Terms`. The last initial
 For a block, Galley uses the first line after wrapping. A blank first line or a line with punctuation alone gives an empty string. For inline text, Galley reads up to the first forced line break. A missing or hidden destination gives an empty string.
 
 Galley measures initials and [page numbers](#page-numbers-in-cross-references) together. An initial in a prefix can change the very line it comes from. If the results repeat in a cycle or still change after 16 passes, Galley throws an `InvalidArgumentException`.
+
+A reference in a hidden prefix, suffix or list marker does not trigger another layout pass. For example, if `p::before` uses `display: list-item` and `content: attr(title raw-string)`, a paragraph without `title` generates neither the item nor its marker. Galley skips any reference in `p::before::marker`. A reference in a [running title](#titles-that-appear-only-in-the-margin) can still require another pass when the element that sets it has `display: none`.
 
 #### Section and list numbers
 

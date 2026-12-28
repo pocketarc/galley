@@ -196,10 +196,15 @@ final readonly class GeneratedText
         }
     }
 
+    public function generatesBox(Element $element): bool
+    {
+        return $this->selectedTargets($element) !== null;
+    }
+
     public function pseudoParts(Element $element, Stylesheet $styles, bool $hidden = false): ?array
     {
         if ($hidden) {
-            return $this->selectedTargets($element) === null ? null : [];
+            return $this->generatesBox($element) ? [] : null;
         }
         $attributes = [];
 
