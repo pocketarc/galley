@@ -50,11 +50,14 @@ final class Stylesheet
         'left-top' => [TextAlign::Center, 'top'],
     ];
 
-    private const array BOX_KEYWORD_DEFAULTS = [
+    private const array BOX_DEFAULTS = [
+        ...Declarations::BACKGROUND_DEFAULTS,
         'break-before' => PageBreak::Auto, 'break-after' => PageBreak::Auto, 'break-inside' => PageBreak::Auto,
         'margin-break' => 'auto', 'page' => null, 'contain' => 'none', 'box-sizing' => 'content-box',
         'border-top-style' => 'none', 'border-right-style' => 'none', 'border-bottom-style' => 'none',
         'border-left-style' => 'none', 'outline-style' => 'none',
+        'border-top-color' => Color::CURRENT, 'border-right-color' => Color::CURRENT,
+        'border-bottom-color' => Color::CURRENT, 'border-left-color' => Color::CURRENT, 'outline-color' => 'auto',
     ];
     private const array OVERFLOW_DEFAULTS = [
         'overflow-x' => 'visible', 'overflow-y' => 'visible',
@@ -72,7 +75,7 @@ final class Stylesheet
     public private(set) bool $needsViewportCheck = false;
     public private(set) bool $startsLeft = false;
     private readonly ComputedFont $rootFont;
-    private readonly array $rootBoxKeywords;
+    private readonly array $rootBox;
     private readonly TextTransform $rootTransform;
     private readonly LengthCalculation|string $rootUnderlineOffset;
     private readonly string $rootUnderlinePosition;
@@ -100,8 +103,7 @@ final class Stylesheet
     private ?SplObjectStorage $disclosures = null;
     private ?SplObjectStorage $discardingSubtrees = null;
     private bool $mayHideElements;
-    private bool $hasInheritedBackground = false;
-    private bool $hasInheritedBoxKeywords = false;
+    private bool $hasInheritedBoxProperties = false;
     private bool $hasVariables = false;
     private bool $hasPageVariables = false;
     private bool $hasVariableMarginContent = false;
@@ -194,22 +196,15 @@ final class Stylesheet
         // Galley resolves lengths in media queries and in the root element's font-size against the initial font.
         // Other lengths use the element's font face after the cascade.
         $this->rootFont = ComputedFont::root($style, $font);
-        // An inherited background color depends on the parent's font size, but inherited currentColor depends
-        // on the child's text color.
         // The size of the first sheet can depend on the page side a child inherits.
-        if ($this->hasInheritedBackground || $this->hasInheritedBoxKeywords) {
+        if ($this->hasInheritedBoxProperties) {
             foreach ($this->styleElements() as $element) {
-                if (!isset($this->styles[$element])) {
+                $style = $this->styles[$element] ?? [];
+                if (!self::inheritsBoxProperties($style)) {
                     continue;
                 }
-                $style = $this->styles[$element];
                 $parent = $this->styleParent($element);
-                if ($this->hasInheritedBoxKeywords) {
-                    self::inheritBoxKeywords($style, $parent === null ? [] : ($this->styles[$parent] ?? []));
-                }
-                if (self::inheritsBackground($style)) {
-                    self::inheritBackground($style, $parent === null ? [] : $this->inheritableStyle($parent));
-                }
+                self::inheritBoxProperties($style, $parent === null ? null : $this->inheritableStyle($parent));
                 $this->styles[$element] = $style;
             }
         }
@@ -224,7 +219,7 @@ final class Stylesheet
         $this->font = $this->rootFont->face;
         $this->fontSizePx = $this->rootFont->sizePx;
         $this->lineHeightPx = $this->rootFont->lineHeightPx;
-        $this->rootBoxKeywords = array_intersect_key($style, self::BOX_KEYWORD_DEFAULTS);
+        $this->rootBox = array_intersect_key($style, self::BOX_DEFAULTS);
         $this->rootColor = Color::resolve($style['color'][1] ?? null, Color::BLACK);
         $this->rootTransform = $style['text-transform'][1] ?? TextTransform::None;
         $this->rootUnderlineOffset = $style['text-underline-offset'][1] ?? 'auto';
@@ -310,6 +305,16 @@ final class Stylesheet
         return $this->outline($rules, $font, $this->pageColor($rules));
     }
 
+    private static function outlineColor(array $rules, string $prefix = ''): string
+    {
+        $color = $rules[$prefix.'outline-color'][1] ?? 'auto';
+        if ($color !== 'auto') {
+            return $color;
+        }
+
+        return ($rules[$prefix.'outline-style'][1] ?? null) === 'auto' ? Color::ACCENT : Color::CURRENT;
+    }
+
     private function outline(
         array $rules,
         ComputedFont $font,
@@ -328,8 +333,7 @@ final class Stylesheet
         if ($width === 0) {
             return null;
         }
-        $color = $rules[$prefix.'outline-color'][1] ?? 'auto';
-        $color = $color === 'auto' ? ($style === 'auto' ? Color::ACCENT : $current) : Color::resolve($color, $current);
+        $color = Color::resolve(self::outlineColor($rules, $prefix), $current);
         $offset = $rules[$prefix.'outline-offset'][1] ?? null;
         // The inset follows the final outline width, including changes from a later shorthand or a more specific declaration.
         $distance = match ($offset) {
@@ -751,8 +755,7 @@ final class Stylesheet
         }
 
         $variablePaper = $this->hasPageVariables && $this->computePageVariables($style);
-        self::inheritBoxKeywords($style, $this->rootBoxKeywords);
-        self::inheritBackground($style, []);
+        self::inheritBoxProperties($style, $this->rootBox);
         $named = false;
         $byPosition = false;
         $bySide = false;
@@ -805,8 +808,7 @@ final class Stylesheet
             $boxFont = $font->child($rules, $this->rootFont, $prefix);
             $this->computeColors($rules, $boxFont, $prefix);
             $color = Color::resolve($rules[$prefix.'color'][1] ?? null, $pageColor);
-            self::inheritBoxKeywords($rules, $rules, $prefix, $this->defaults->hasBorder());
-            self::inheritBackground($rules, $rules, $prefix);
+            self::inheritBoxProperties($rules, $rules, $prefix, $this->defaults->hasBorder());
             $background = $rules[$prefix.'background-color'][1] ?? null;
             $boxAlignment = $this->pageAlignment($alignment, $rules, $boxFont, $prefix, $horizontal);
             $indent = $boxAlignment->indent;
@@ -1370,9 +1372,8 @@ final class Stylesheet
         if (!$item && !in_array($rules['display'][1] ?? null, self::BLOCK_DISPLAYS, true)) {
             unset($rules['display']);
         }
-        self::inheritBoxKeywords($rules, $this->elementStyle($element));
-        if (self::inheritsBackground($rules)) {
-            self::inheritBackground($rules, $this->inheritableStyle($element));
+        if (self::inheritsBoxProperties($rules)) {
+            self::inheritBoxProperties($rules, $this->inheritableStyle($element));
         }
 
         return is_array($text) ? [$text, $rules] : $this->makeSide($text, $rules);
@@ -1651,43 +1652,39 @@ final class Stylesheet
 
     private function inheritableStyle(Element $element): array
     {
-        $style = $this->elementStyle($element);
-        $background = $style['background-color'][1] ?? null;
-        if ($background instanceof FontRelativeColor) {
-            $font = $this->elementFont($element);
-            $color = $background->atSize($font->sizePx);
-            $style['background-color'][1] = $color === Color::TRANSPARENT ? null : $color;
-            $rules = $this->styles[$element];
-            $rules['background-color'] = $style['background-color'];
-            $this->styles[$element] = $rules;
+        $style = $this->styles[$element] ?? [];
+        if ($this->hasFontRelativeColors && array_any($style, static fn (array $entry) => $entry[1] instanceof FontRelativeColor)) {
+            $this->computeColors($style, $this->elementFont($element));
+            $this->styles[$element] = $style;
         }
 
-        return $style;
+        return $this->elementStyle($element);
     }
 
-    private static function inheritBoxKeywords(
-        array &$style, array $parent, string $prefix = '', bool $paperBorder = false,
+    private static function inheritsBoxProperties(array $style): bool
+    {
+        foreach ($style as $name => $entry) {
+            if ($entry[1] === 'inherit' && array_key_exists($name, self::BOX_DEFAULTS)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function inheritBoxProperties(
+        array &$style, ?array $parent, string $prefix = '', bool $paperBorder = false,
     ): void {
-        foreach (self::BOX_KEYWORD_DEFAULTS as $name => $initial) {
-            if (($style[$prefix.$name][1] ?? null) === 'inherit') {
-                $style[$prefix.$name][1] = $parent[$name][1]
-                    ?? ($paperBorder && in_array($name, Declarations::BORDER_STYLES, true) ? 'solid' : $initial);
+        foreach (self::BOX_DEFAULTS as $name => $initial) {
+            if (($style[$prefix.$name][1] ?? null) !== 'inherit') {
+                continue;
             }
-        }
-    }
-
-    private static function inheritsBackground(array $style): bool
-    {
-        return ($style['background-color'][1] ?? null) === 'inherit'
-            || ($style['background-clip'][1] ?? null) === 'inherit';
-    }
-
-    private static function inheritBackground(array &$style, array $parent, string $prefix = ''): void
-    {
-        foreach (Declarations::BACKGROUND_DEFAULTS as $name => $initial) {
-            if (($style[$prefix.$name][1] ?? null) === 'inherit') {
-                $style[$prefix.$name][1] = $parent[$name][1] ?? $initial;
-            }
+            $style[$prefix.$name][1] = match (true) {
+                $parent === null => $initial,
+                $name === 'outline-color' => self::outlineColor($parent),
+                $paperBorder && in_array($name, Declarations::BORDER_STYLES, true) => $parent[$name][1] ?? 'solid',
+                default => $parent[$name][1] ?? $initial,
+            };
         }
     }
 
@@ -2519,15 +2516,7 @@ final class Stylesheet
         $this->mayHideElements = $this->mayHideElements || $display === 'none'
             || ($properties['content-visibility'][1] ?? null) === 'hidden';
         $this->hasListItems = $this->hasListItems || in_array($display, self::LIST_DISPLAYS, true);
-        $this->hasInheritedBackground = $this->hasInheritedBackground || self::inheritsBackground($properties);
-        if (!$this->hasInheritedBoxKeywords) {
-            foreach (self::BOX_KEYWORD_DEFAULTS as $name => $initial) {
-                if (($properties[$name][1] ?? null) === 'inherit') {
-                    $this->hasInheritedBoxKeywords = true;
-                    break;
-                }
-            }
-        }
+        $this->hasInheritedBoxProperties = $this->hasInheritedBoxProperties || self::inheritsBoxProperties($properties);
         $this->needsPageNumbers = $this->needsPageNumbers || ($properties['bookmark-label'][1]->hasCounters ?? false);
     }
 

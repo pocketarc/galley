@@ -1554,7 +1554,7 @@ final class Declarations
                 $parsed = match ($property) {
                     'width' => self::lineWidth($token, $viewport),
                     'style' => $value === 'inherit' || in_array($token, self::LINE_STYLES, true) ? $token : null,
-                    'color' => Color::paintToken($token),
+                    'color' => $value === 'inherit' ? $value : Color::paintToken($token),
                 };
                 if ($parsed === null) {
                     return [];
@@ -1567,7 +1567,7 @@ final class Declarations
         if (str_starts_with($name, 'outline-')) {
             $parsed = match ($name) {
                 'outline-style' => in_array($value, ['auto', 'inherit', ...self::OUTLINE_STYLES], true) ? $value : null,
-                'outline-color' => $value === 'auto' ? $value : Color::paintToken($value),
+                'outline-color' => in_array($value, ['auto', 'inherit'], true) ? $value : Color::paintToken($value),
                 'outline-width' => self::lineWidth($value, $viewport),
                 default => null,
             };
