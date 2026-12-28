@@ -9,6 +9,7 @@ use Generator;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Css\ListSymbol;
+use PocketArc\Galley\Css\PageBreak;
 use PocketArc\Galley\Css\TextAlignment;
 use PocketArc\Galley\Html\Block;
 use PocketArc\Galley\Html\Bookmark;
@@ -62,7 +63,7 @@ final class BlockBox
     private readonly ?self $closingParent;
     public ?TrailingMargins $trailingMargins = null;
 
-    public function watchTrailingMargins(Closure $breakerFor): ?TrailingMargins
+    public function watchTrailingMargins(Closure $breakerFor, Closure $blockPaper): ?TrailingMargins
     {
         if (!$this->block->children instanceof Closure || ($this->closingParent === null && !$this->block->flowRoot
             && $this->block->borderBottom === 0 && $this->block->paddingBottom === 0)) {
@@ -70,7 +71,7 @@ final class BlockBox
         }
 
         return $this->trailingMargins = new TrailingMargins($this->block->children,
-            $this->block->height === null ? null : $this->minimumHeight, $this->constraint, $breakerFor);
+            $this->block->height === null ? null : $this->minimumHeight, $this->constraint, $breakerFor, $blockPaper);
     }
 
     public function __construct(
@@ -144,10 +145,11 @@ final class BlockBox
     {
         $this->measureBottomPadding($paper);
         $space = $this->bottomInset;
+        $before = PageBreak::Auto;
         // For text, the last line must fit with the collapsed trailing margins. Galley has already counted the
         // child margins for a preceding empty row.
         if ($margin === null) {
-            $margin = $this->trailingMargins === null ? 0 : $this->trailingMargins->pixels($paper);
+            $margin = $this->trailingMargins === null ? 0 : $this->trailingMargins->pixels($paper, $before);
             if ($margin === null) {
                 // A positive length gives the empty block its own row, so the preceding row ends above the
                 // parent's bottom edge.
@@ -168,8 +170,9 @@ final class BlockBox
                 // A percentage margin can resolve to a fraction of a pixel on one sheet and a whole number of
                 // pixels on the next.
             }
+            $before = $child->block->breakAfter->combine($before);
             if ($parent->trailingMargins !== null) {
-                $trailing = $parent->trailingMargins->pixels($paper);
+                $trailing = $parent->trailingMargins->pixels($paper, $before);
                 if ($trailing === null) {
                     break;
                 }

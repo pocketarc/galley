@@ -3956,7 +3956,7 @@ The first sheet shows `A` and the number 1. Galley inserts a blank left-hand she
 
 All the pseudo-classes in a selector must match the same sheet. In Galley each `:nth()` has the same specificity as `:first`. The CSS Working Group is [discussing how to rank it](https://github.com/w3c/csswg-drafts/issues/3524). Galley supports positions in the whole document only. It rejects `@page Notes:nth(2)` and `@page :nth(2 of Notes)`.
 
-In a continuous flow, `:nth()` can change the printable width or height of a single sheet or a sequence of sheets. The document must meet the [conditions for alternating printable widths](#alternating-printable-widths), even if only the height changes.
+A `:nth()` rule can change the printable width or height of a single sheet or a sequence of sheets.
 
 ```html
 <style>
@@ -3970,7 +3970,22 @@ Each sheet holds one line. The first three sheets hold `ABCD`, `EFGH` and `IJKL`
 
 With `height: 40px` in place of `width: 20px`, sheet 4 holds two lines, `MNOP` and `QRST`. Sheets 5 and 6 hold `UVWX` and `YZ`.
 
-For other layouts, Galley checks each ordinary sheet after sheet 3 against the printable width and height for the same [page name](#named-pages) and side. It applies the current name to the rules for sheet 2 at even positions and sheet 3 at odd positions, even if those sheets had different names. A change in either dimension raises an `InvalidArgumentException`. Inserted blank sheets can have their own sizes.
+Galley compares each ordinary sheet after sheet 3 with the usual printable size for its side. It applies the current [page name](#named-pages) to the rules for sheet 2 at even positions and sheet 3 at odd positions. Inserted blank sheets can have their own sizes.
+
+If either dimension differs, Galley lays out the text one sheet at a time. The [conditions for alternating printable widths](#alternating-printable-widths) apply with one exception. You can [force a page break](#block-breaks) before or after a block, including a break to the left or right. Keep the same page name throughout or leave all sheets unnamed. The first block after a forced break keeps its [top margin](#block-margins-and-padding) by default. Set `margin-break: discard` to drop it.
+
+```html
+<style>
+  @page { size: 40px 20px; margin: 0 }
+  @page :nth(4) { width: 20px }
+  p { break-before: right }
+</style>
+A<p>ABCDEFGHIJ</p>
+```
+
+Sheet 1 holds `A`. Galley inserts a blank left-hand sheet so the paragraph starts on the right. Sheet 3 holds `ABCD`, sheet 4 holds `EF` and sheet 5 holds `GHIJ`.
+
+In this layout, changing the page name, requesting break avoidance or setting `widows` or `orphans` above 1 raises an `InvalidArgumentException`.
 
 ### Blank pages
 
@@ -4252,13 +4267,14 @@ At 16 pixels in Courier, each character takes 9.6 pixels. Each sheet holds one l
 
 For an automatic width change onto sheet three or later, the document must meet these conditions.
 
-- The text flows continuously. All sheets use the same [page name](#named-pages) or all are unnamed. The first block can [select the starting side](#block-breaks). There are no later forced page breaks or `avoid` rules for page breaks.
+- All sheets use the same [page name](#named-pages) or all are unnamed. The first block can [select the starting side](#block-breaks). If the printable width and height repeat by side, the text must flow continuously after that. Later forced breaks are allowed when [a positional rule changes the usual size for a side](#selecting-sheets-by-position).
+- No block requests page break avoidance.
 - `widows` and `orphans` are both 1.
 - Blocks with text or child rows have automatic height and no minimum height. The sheet can have its own margins, padding and borders.
 - The last row must fit with the block's bottom padding, bottom border and any margin that stays inside the block. For example, [`display: flow-root`](#display) keeps the last child's bottom margin inside its parent.
 - Each line must fit the printable height of the sheet where it starts. For a [leader](#leaders-in-a-table-of-contents), at least one complete copy of the pattern and the following label must fit on the same line.
 
-Galley recalculates percentage block widths, horizontal spacing and indentation on each sheet. Under the same conditions, [`@page :nth()`](#selecting-sheets-by-position) can change the printable width or height at any sheet position.
+Galley recalculates percentage block widths, horizontal spacing and indentation on each sheet.
 
 Inline font sizes, line heights and vertical alignment can change the height of individual lines in a paragraph. When a line is too tall for the remaining space, Galley wraps it again at the next sheet's width and measures the spans that fit there.
 

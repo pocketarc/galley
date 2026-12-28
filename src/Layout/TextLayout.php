@@ -147,7 +147,9 @@ final class TextLayout
                     }
                     continue;
                 }
-                if (++$probe->sheetIndex >= PdfWriter::MAX_PAGES) {
+                // Blank sheets inserted at forced breaks count toward `:nth()`.
+                $probe->sheetIndex = $probe->nextSheetIndex($row);
+                if ($probe->sheetIndex >= PdfWriter::MAX_PAGES) {
                     break;
                 }
                 if ($probe->sheetIndex >= 3) {
@@ -731,14 +733,18 @@ final class TextLayout
     private function selectPage(string $name, PageBreak $before): Generator
     {
         if ($this->rowCount > 0 && ($name !== $this->pageName || $before->forcesPage())) {
-            // After a forced break or page name change, the next section's starting side can depend on which
-            // side the previous section ended on.
-            if ($this->wrapPerSheet) {
+            // In per-sheet layout, the next sheet's size is known at the break. Galley uses the section
+            // planner for page name changes.
+            if ($this->wrapPerSheet && ($this->resumeAfter > 0 || $name !== $this->pageName)) {
                 throw new InvalidArgumentException($this->sizeError);
             }
             yield $before->forcesPage() ? $before : PageBreak::Forced;
             $this->forcedBreak = true;
-            $this->forcedSheets[] = $this->sheetIndex;
+            if ($this->wrapPerSheet) {
+                $this->sheetBottom = null;
+            } else {
+                $this->forcedSheets[] = $this->sheetIndex;
+            }
         } elseif ($this->resumeAfter === 0 || $this->rowCount !== $this->resumeAfter) {
             return;
         }
@@ -879,7 +885,8 @@ final class TextLayout
         $language = $parent->language->tag ?? $this->flow->language;
         $base = ($parent->breaker ?? $this->breaker)->base;
         $inline = new InlineText($color, $language, $base);
-        $margins = $this->wrapPerSheet ? $parent?->watchTrailingMargins($this->breakerFor(...)) : null;
+        $margins = $this->wrapPerSheet
+            ? $parent?->watchTrailingMargins($this->breakerFor(...), $this->blockPaper(...)) : null;
         $index = -1;
         foreach ($flow as $part) {
             ++$index;
@@ -954,19 +961,38 @@ final class TextLayout
         }
     }
 
+    private function nextSheetIndex(PageBreak $before): int
+    {
+        $blank = $before->parity($this->flow->startsLeft) === $this->sheetIndex % 2;
+
+        return $this->sheetIndex + ($blank ? 2 : 1);
+    }
+
     private function openingPaper(string $name, PageBreak $before): Paper
     {
         if ($this->resumeAfter > 0 && $this->rowCount === $this->resumeAfter) {
             return $this->flow->paperFor($name, $this->sheetIndex);
         }
         if ($this->rowCount > 0 && ($name !== $this->pageName || $before->forcesPage())) {
-            $parity = $before->parity($this->flow->startsLeft);
-            $offset = $parity === $this->sheetIndex % 2 ? 2 : 1;
-
-            return $this->flow->paperFor($name, $this->sheetIndex + $offset);
+            // If the block shrinks to zero height, the next sheet may never be created.
+            return $this->flow->paperFor($name, $this->nextSheetIndex($before), perSheet: true);
         }
 
         return $this->paper;
+    }
+
+    private function blockPaper(Block $block, PageBreak &$before): Paper
+    {
+        try {
+            $name = $block->pageName;
+            if ($this->rowCount > 0 && $block->openingPage !== null) {
+                [$name, $before] = ($block->openingPage)($before);
+            }
+
+            return $this->openingPaper($name, $before);
+        } catch (InvalidArgumentException) {
+            return $this->paper;
+        }
     }
 
     private function hasInnerMargin(string $name): bool
@@ -1068,16 +1094,7 @@ final class TextLayout
         // the sheet containing the first row.
         if ($box->variablePadding) {
             $before = $this->pendingBefore->combine($this->pendingAfter)->combine($block->breakBefore);
-            try {
-                $name = $block->pageName;
-                if ($this->rowCount > 0 && $block->openingPage !== null) {
-                    [$name, $before] = ($block->openingPage)($before);
-                }
-                $paper = $this->openingPaper($name, $before);
-            } catch (InvalidArgumentException) {
-                $paper = $this->paper;
-            }
-            $box->measurePadding($paper);
+            $box->measurePadding($this->blockPaper($block, $before));
         }
         $reservesSpace = $box->reservesSpace();
         $incoming = $reservesSpace || $block->flowRoot || $block->breakBefore->specifiesSide()
@@ -1488,9 +1505,10 @@ final class TextLayout
         $outer = $this->pendingOpenings === [] ? null : $this->openBlocks();
         $top = $empty->top ?? $this->applyMargins();
         if ($this->wrapPerSheet && $this->sheetBottom === null && $this->rowCount >= $this->resumeAfter) {
-            // The first child's top margin can fall inside the new formatting context. Measure from the block's
-            // outer edge and include any top margin kept at the break.
-            $origin = $this->rowCount === 0 ? 0 : ($outer ?? $top) - $this->keptMargin;
+            // After a forced break, the first block's top margin reduces the space available for lines unless
+            // explicitly discarded.
+            $gap = $this->forcedBreak ? ($this->leadingMargin ?? 0) : $this->keptMargin;
+            $origin = $this->rowCount === 0 ? 0 : ($outer ?? $top) - $gap;
             $this->sheetBottom = $origin + $this->paper->printableHeightPx;
         }
 

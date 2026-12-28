@@ -7,6 +7,7 @@ namespace PocketArc\Galley\Layout;
 use Closure;
 use Generator;
 use InvalidArgumentException;
+use PocketArc\Galley\Css\PageBreak;
 use PocketArc\Galley\Html\Block;
 use PocketArc\Galley\Html\BreakType;
 use PocketArc\Galley\Html\ElementStrings;
@@ -27,6 +28,7 @@ final class TrailingMargins
         private readonly ?int $height,
         private readonly BlockWidth $parent,
         private readonly Closure $breakerFor,
+        private readonly Closure $blockPaper,
     ) {}
 
     private static function siblings(Closure $children, ?int $height): Generator
@@ -39,16 +41,16 @@ final class TrailingMargins
         }
     }
 
-    public function pixels(Paper $paper): ?int
+    public function pixels(Paper $paper, PageBreak &$before): ?int
     {
         $width = $paper->printableWidthPx;
-        if ($this->width === $width && $this->start === $this->from) {
+        if (!$before->forcesPage() && $this->width === $width && $this->start === $this->from) {
             return $this->margin;
         }
         // The iterator is reusable for later siblings unless it's exhausted or a change in printable width could
         // give a skipped sibling a row.
         if ($this->ahead === null || !$this->ahead->valid()
-            || ($this->width !== $width && $this->ahead->key() > $this->from)) {
+            || (($this->width !== $width || $before->forcesPage()) && $this->ahead->key() > $this->from)) {
             $this->ahead = self::siblings($this->children, $this->height);
         }
         $this->width = $width;
@@ -63,7 +65,12 @@ final class TrailingMargins
         while ($this->ahead->valid()) {
             $part = $this->ahead->current();
             if ($part instanceof Block) {
-                $gap = $this->measure($part, $this->parent, $width);
+                $gap = $this->measure($part, $this->parent, $width, $before);
+                // After a forced break, the next sheet's width can change even if
+                // the current sheet's width stays the same.
+                if ($before->forcesPage()) {
+                    $this->width = null;
+                }
                 if ($gap === null) {
                     return null;
                 }
@@ -77,15 +84,20 @@ final class TrailingMargins
         return $this->margin = $margin;
     }
 
-    private function measure(Block $block, BlockWidth $parent, int $width): ?int
+    private function measure(Block $block, BlockWidth $parent, int $width, PageBreak &$before): ?int
     {
         if ($block->marker !== null || $block->minimumHeight > 0 || $block->intrinsicHeight > 0
             || $block->borderTop > 0 || $block->borderBottom > 0 || !$block->children instanceof Closure) {
             return null;
         }
+        $before = $before->combine($block->breakBefore);
+        $opening = $width;
+        if ($block->openingPage !== null || ($before->forcesPage() && $block->flowRoot)) {
+            $opening = ($this->blockPaper)($block, $before)->printableWidthPx;
+        }
         foreach ([$block->paddingTop, $block->paddingBottom] as $padding) {
             try {
-                if ((is_int($padding) ? $padding : $parent->childLength($padding, $width)) > 0) {
+                if ((is_int($padding) ? $padding : $parent->childLength($padding, $opening)) > 0) {
                     return null;
                 }
             } catch (InvalidArgumentException) {
@@ -104,7 +116,7 @@ final class TrailingMargins
         foreach (($block->children)($block->height) as $child) {
             if ($child instanceof Block) {
                 $constraint ??= new BlockWidth($block, $parent, ($this->breakerFor)($block->alignment->font));
-                $gap = $this->measure($child, $constraint, $width);
+                $gap = $this->measure($child, $constraint, $block->flowRoot ? $opening : $width, $before);
                 // Even an empty child's positive margin gives the enclosing flow root a row.
                 if ($gap === null || ($block->flowRoot && $gap > 0)) {
                     return null;
@@ -114,6 +126,8 @@ final class TrailingMargins
                 return null;
             }
         }
+
+        $before = $before->combine($block->breakAfter);
 
         return $margin;
     }
