@@ -639,6 +639,8 @@ Use `@page :first` to set the size or margins of the first sheet. For example, `
 
 Set `:root { --sheet: Notes; --keep: avoid }` and `@page Notes { size: letter landscape }`. With `section { page: var(--sheet) }` and `figure { break-inside: var(--keep) }`, sections use landscape Letter sheets. In Galley, each figure stays together when it fits on one sheet.
 
+Use `p { orphans: 2; widows: 2 }` to keep at least two lines of a paragraph on each side of a page break when space allows. Galley defaults to one line on each side. Set either property to `initial` to use the CSS default of two lines.
+
 Use `break-before: page` to start a section on a new page. If your template already uses `page-break-before: always`, you can keep it. Galley treats both declarations as the same property and value in the CSS cascade. You can also use `page-break-after` and `page-break-inside`.
 
 Use `section + section { break-before: right }` to start each new section on a right-hand page. If the previous section ends on the right, Galley inserts a blank left-hand page. The blank page counts toward the page total and can show a page number. Use `left` to start on the left. In Galley, `recto` means `right` and `verso` means `left`.
@@ -1004,7 +1006,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 630 visual comparisons include 357 test/reference pairs from the original Web Platform Tests (WPT).
+The 631 visual comparisons include 357 test/reference pairs from the original Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

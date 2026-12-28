@@ -203,6 +203,9 @@ final class Stylesheet
             $style['letter-spacing'][1] ?? null,
             $style['line-break'][1] ?? false,
             balance: $style['text-wrap-style'][1] ?? false,
+            // Existing page breaks remain unless a minimum is set in the stylesheet.
+            widows: isset($style['widows']) ? ($style['widows'][1] ?? 2) : 1,
+            orphans: isset($style['orphans']) ? ($style['orphans'][1] ?? 2) : 1,
         );
     }
 
@@ -522,9 +525,12 @@ final class Stylesheet
 
     public function hasAvoidance(): bool
     {
+        if ($this->rootAlignment->widows > 1 || $this->rootAlignment->orphans > 1) {
+            return true;
+        }
         foreach ($this->layoutStyles() as $style) {
-            foreach ($style as [, $value]) {
-                if ($value === PageBreak::Avoid) {
+            foreach ($style as $name => [, $value]) {
+                if ($value === PageBreak::Avoid || (($name === 'widows' || $name === 'orphans') && $value > 1)) {
                     return true;
                 }
             }
@@ -2199,7 +2205,7 @@ final class Stylesheet
                     || (($content || $tag === 'html') && in_array($value, self::BLOCK_DISPLAYS, true))
                     || ($content && in_array($value, self::LIST_DISPLAYS, true))),
                 'color-scheme', 'print-color-adjust', 'forced-color-adjust',
-                'writing-mode', 'direction', 'white-space-collapse', 'text-wrap-mode', 'text-wrap-style',
+                'writing-mode', 'direction', 'white-space-collapse', 'text-wrap-mode', 'text-wrap-style', 'widows', 'orphans',
                 'overflow-wrap', 'word-break', 'hyphens', 'hyphenate-character', 'text-transform', 'tab-size', 'color' => $display !== null,
                 'text-decoration-line', 'text-decoration-color', 'text-decoration-style',
                 'text-decoration-thickness', 'text-underline-offset' => $display !== null,

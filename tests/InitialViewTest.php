@@ -243,6 +243,16 @@ final class InitialViewTest extends TestCase
         new InitialView(page: 1, target: 'fees');
     }
 
+    public function testTheLastLineMovesWithItsLinkTarget(): void
+    {
+        $html = '<style>@page {size:96px 80px;margin:0} p{widows:2}</style>'
+            .'<p><a href="#end">A</a><br>B<br>C<br>D<br><span id="end">E</span></p>';
+        $bytes = Pdf::html($html, internalLinks: true, initialView: new InitialView(target: 'end'))->output();
+        self::assertOpeningPage($bytes, 2, '/XYZ 0.000000 45.000000 null');
+        self::assertSame(1, preg_match('~/OpenAction (\[[^\]]+\])~', $bytes, $open));
+        self::assertStringContainsString('/Dest '.$open[1], $bytes);
+    }
+
     public function testTheOpeningViewFollowsWrappedInlineText(): void
     {
         $html = '<style>@page {size:48px 20px;margin:0}</style>ABC <span id="fees">DEF</span>';

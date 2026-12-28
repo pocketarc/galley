@@ -22,6 +22,7 @@ sources:
   - tests/BlankPageTest.php
   - tests/PageSideBreakTest.php
   - tests/PageBreakAliasTest.php
+  - tests/WidowsOrphansTest.php
   - tests/TextLayoutTest.php
   - tests/VerticalPaddingTest.php
 ---
@@ -120,6 +121,22 @@ If the slip and form can share a sheet, remove the forced breaks. Put `break-aft
 This sheet holds four lines. Only one line remains after `Twelfth Night`, so page two starts with `Returns` followed by `Reason`.
 
 Remove `<br>Twelfth Night` to leave two lines free. Now `Returns` and `Reason` fit on page one. Only `Date` moves to page two.
+
+## Keep two lines on each side of a break
+
+Use `widows: 2` to keep the last line of a paragraph from appearing alone at the top of a page. Add `orphans: 2` to keep its first line from appearing alone at the bottom.
+
+```html
+<style>
+  @page { size: 288px 144px; margin: 32px }
+  p { orphans: 2; widows: 2 }
+</style>
+<p>The Tempest<br>Twelfth Night<br>King Lear<br>Macbeth<br>Hamlet</p>
+```
+
+This sheet holds four lines. Look for three titles on the first page and two on the second. Without `widows: 2`, only `Hamlet` moves to page two.
+
+To check `orphans`, insert `<div>Order 1042<br>Reading list<br>Spring</div>` before the paragraph. Only one line now fits below `Spring`, so the first title moves to page two. The last two titles print on page three.
 
 ## Keep the whole form together
 

@@ -279,6 +279,7 @@ sources:
   - tests/BlankPageTest.php
   - tests/PageSideBreakTest.php
   - tests/PageBreakAliasTest.php
+  - tests/WidowsOrphansTest.php
   - tests/PageVariablesTest.php
   - tests/PageFontTest.php
   - tests/PageFontSizeTest.php
@@ -2131,6 +2132,7 @@ The [CSS-wide keywords](https://www.w3.org/TR/css-cascade-5/#defaulting-keywords
 | [`white-space`](/reference/html/#white-space) | `normal` |
 | [`white-space-collapse`](/reference/html/#white-space) | `collapse` |
 | [`tab-size`](/reference/html/#tab-stops) | `8` |
+| [`orphans`, `widows`](#widows-and-orphans) | `2` |
 | [`text-wrap-mode`](/reference/html/#balanced-lines) | `wrap` |
 | [`text-wrap-style`](/reference/html/#balanced-lines) | `auto` |
 | [`line-break`](/reference/html/#wrapping-between-characters) | `auto` |
@@ -2932,6 +2934,7 @@ You can also use `var()` with the following text properties wherever Galley supp
 | Effect | Properties |
 | --- | --- |
 | [Indentation](#text-indentation) and [spacing](#letter-and-word-spacing) | `text-indent`, `word-spacing`, `letter-spacing` |
+| [Page breaks within paragraphs](#widows-and-orphans) | `orphans`, `widows` |
 | [Alignment](#text-alignment) | `text-align`, `text-align-all`, `text-align-last`, `text-justify` |
 | [Inline vertical alignment](#inline-vertical-alignment) | `vertical-align`, `baseline-source`, `alignment-baseline`, `baseline-shift` |
 | [White space](#white-space), [wrapping](#balanced-lines) and [tabs](#tab-stops) | `white-space`, `white-space-collapse`, `text-wrap`, `text-wrap-mode`, `text-wrap-style`, `tab-size` |
@@ -3240,7 +3243,7 @@ An inline text element accepts [block properties](#block-layout) such as `width`
 
 Wherever `list-item` is accepted, it can appear with `block` and either `flow` or `flow-root` in any order. Both additions are optional. For example, `display: flow-root list-item` keeps the marker and the automatic counter step. On `li`, a block value without `list-item` removes the marker and the automatic counter step. Adding `flow` to a display value leaves its behavior unchanged. Any winning `display` declaration overrides the HTML default. Even `p { display: block }` makes a paragraph with `hidden` visible if all its ancestors are visible.
 
-Stylesheet rules that match `head`, `title`, `style`, `meta` or `link` can set `display: none`, `color`, `text-transform`, `white-space`, `white-space-collapse`, `tab-size`, `text-wrap`, `text-wrap-mode`, `text-wrap-style`, `overflow-wrap`, `word-wrap`, `word-break`, `hyphens`, `hyphenate-character`, `direction`, `writing-mode` and [text decorations](/reference/html/#text-decorations). These elements take up no space on the page and cannot have a `style` attribute. Galley still reads the stylesheets and document metadata. Rules for `head > title` and `head meta` can also set [`string-set`](#document-metadata-in-page-margins).
+Stylesheet rules that match `head`, `title`, `style`, `meta` or `link` can set `display: none`, `color`, `text-transform`, `white-space`, `white-space-collapse`, `tab-size`, `text-wrap`, `text-wrap-mode`, `text-wrap-style`, `overflow-wrap`, `word-wrap`, `word-break`, `hyphens`, `hyphenate-character`, `orphans`, `widows`, `direction`, `writing-mode` and [text decorations](/reference/html/#text-decorations). These elements take up no space on the page and cannot have a `style` attribute. Galley still reads the stylesheets and document metadata. Rules for `head > title` and `head meta` can also set [`string-set`](#document-metadata-in-page-margins).
 
 ```html
 <style>
@@ -4541,7 +4544,7 @@ Galley rejects `dir="rtl"`, automatic direction that resolves to right to left, 
 
 ## Block layout
 
-Use these properties on `body` and [content blocks](/reference/html/#content-blocks). The root element (`html`) also accepts dimensions, `box-sizing`, margins, padding, [borders](#block-borders) and [outlines](#block-outlines). Galley rejects break and background properties on `html`. The [lengths](/reference/html/#lengths) in the table accept all 24 [viewport units](/reference/html/#viewport-units).
+Use these properties on `body` and [content blocks](/reference/html/#content-blocks). The root element (`html`) also accepts dimensions, `box-sizing`, margins, padding, [borders](#block-borders) and [outlines](#block-outlines). The root also accepts [`widows` and `orphans`](#widows-and-orphans). Galley rejects `break-inside` and background properties on `html`. The [lengths](/reference/html/#lengths) in the table accept all 24 [viewport units](/reference/html/#viewport-units).
 
 | Property | Values | Effect |
 | --- | --- | --- |
@@ -4559,6 +4562,7 @@ Use these properties on `body` and [content blocks](/reference/html/#content-blo
 | `max-height` | `none` (default), a length, a [percentage](#percentage-heights) or a calculation | Caps the [height](#height-limits). `none` removes the maximum. |
 | `break-before`, `break-after` | `auto`, `avoid`, `avoid-page`, `page`, `always`, `all`, `left`, `right`, `recto` or `verso` | Allow, discourage or force a break at the start or end of the block. |
 | `break-inside` | `auto`, `avoid` or `avoid-page` | Allow or discourage breaks between lines or child blocks. |
+| [`orphans`, `widows`](#widows-and-orphans) | Positive integers | Set minimum line counts before and after a page break. |
 | `page-break-before`, `page-break-after` | `auto`, `avoid`, `always`, `left` or `right` | Legacy aliases for `break-before` and `break-after`. |
 | `page-break-inside` | `auto` or `avoid` | Legacy alias for `break-inside`. |
 
@@ -4988,6 +4992,16 @@ The values `avoid` and `avoid-page` have the same effect.
 - `break-inside: avoid` applies to all the lines and child blocks inside the element. A group [too tall for the next sheet](/explanation/pagination/#why-a-line-that-fits-can-move) can still split.
 - At the same boundary, a [forced page break](/how-to/page-breaks/) takes precedence over either form of avoidance. A page name change, `break-after: page` and `break-before: page` together produce a single break. A forced break before the first row or after the last adds no page.
 
+### Widows and orphans
+
+The [CSS fragmentation rules](https://www.w3.org/TR/css-break-3/#widows-orphans) count lines of text within a block. `orphans` sets the minimum number of lines to leave before an automatic page break. `widows` sets the minimum to carry over. Wrapped lines, explicit line breaks and empty lines from consecutive `<br>` elements all count. A child block starts a separate count.
+
+Both properties inherit. Galley defaults to `1` for each so existing documents keep their page breaks. Use `initial` for the CSS initial value of `2`. An explicit `inherit` or `unset` on `html` also gives `2`. Each value can be an integer from 1 through 2,147,483,647, an [integer calculation](#integer-calculations) or a [variable](#custom-properties).
+
+With [two lines on each side](/how-to/page-breaks/#keep-two-lines-on-each-side-of-a-break), a five-line paragraph can split after line two or three. A three-line paragraph stays together if it fits on a fresh page. When the printable width changes after the cover, Galley counts the remaining lines at the new width.
+
+A forced break takes precedence. When no available break meets the line counts, Galley relaxes them before it relaxes an `avoid` rule. If the document exceeds the [page limit](#text), Galley retries without either preference.
+
 ## Text indentation
 
 Use `text-indent` on `html`, `body`, [content blocks](/reference/html/#content-blocks), `@page` or [margin boxes](/reference/html/#margin-label-indentation). The default is `0`. Child blocks inherit the value. Supply one [length](/reference/html/#lengths), percentage or [calculation](#calculations-for-text). Add `hanging`, `each-line` or both in any order, before or after the value.
@@ -5090,7 +5104,7 @@ In 20-pixel Courier, `word-spacing: -12px` with normal letter spacing closes the
 
 ## Integer calculations
 
-The three [counter declarations](#counter-declarations), `bookmark-level` and the `z-index` of a page margin box accept calculations that return a number. Galley [rounds the final result](https://www.w3.org/TR/css-values-4/#integers) to the nearest integer. Halfway values round toward positive infinity.
+The three [counter declarations](#counter-declarations), [`orphans` and `widows`](#widows-and-orphans), `bookmark-level` and the `z-index` of a page margin box accept calculations that return a number. Galley [rounds the final result](https://www.w3.org/TR/css-values-4/#integers) to the nearest integer. Halfway values round toward positive infinity.
 
 | Declaration | Effect |
 | --- | --- |
@@ -5098,6 +5112,7 @@ The three [counter declarations](#counter-declarations), `bookmark-level` and th
 | `counter-increment: Part calc(-3 / 2)` | Subtract 1 from `Part`. |
 | `counter-set: page max(3, 7 / 2)` | Set the running page number to 4. |
 | `bookmark-level: calc(3 / 2)` | Create a level 2 bookmark. |
+| `widows: calc(3 / 2)` | Keep at least two lines together after a page break when space allows. |
 | `z-index: calc(-1 / 2)` | Use stacking level 0. |
 | `pad: calc(5 / 2) "0"` | Pad a [named counter style](#named-counter-styles) to at least three characters. |
 

@@ -23,6 +23,9 @@ final class Row
     public int $leaderBytes = 0;
     public bool $unboundedLineLength = false;
     public int $avoidInsideDepth = 0;
+    public int $widows = 1;
+    public bool $orphan = false;
+    public int $widowHeight = 0;
     public ?LineBreaker $breaker = null;
 
     public function __construct(
@@ -52,12 +55,15 @@ final class Row
             + ($this->line->spaceAfter ? 1 : 0) + ($this->markerAdvance > 0 ? 1 : 0));
     }
 
-    public function breakPenalty(): int
+    public function breakPenalty(?int $nextHeight = Paper::MAX_DIMENSION_PX): int
     {
-        return match ($this->breakBefore) {
-            PageBreak::Forced, PageBreak::Left, PageBreak::Right => 0,
-            PageBreak::Auto => $this->avoidInsideDepth,
-            PageBreak::Avoid => $this->avoidInsideDepth + 1,
-        };
+        if ($this->breakBefore->forcesPage()) {
+            return 0;
+        }
+        // Line-count limits are relaxed before avoid rules.
+        $avoid = $this->avoidInsideDepth + ($this->breakBefore === PageBreak::Avoid ? 1 : 0);
+        $widow = $nextHeight !== null && $this->widowHeight > $nextHeight;
+
+        return 2 * $avoid + ($this->orphan || $widow ? 1 : 0);
     }
 }
