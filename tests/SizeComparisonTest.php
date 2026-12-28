@@ -384,8 +384,6 @@ final class SizeComparisonTest extends TestCase
         Pdf::html('<div style="height:99px"><p style="'.$css.'">A</p></div>', new Paper(99, 100, 0));
     }
 
-    #[TestWith(['@page {width:min(1vw, 100px)}'])]
-    #[TestWith(['@page {@top-left {max-block-size:max(1vh, 10px)}}'])]
     #[TestWith(['p {height:clamp(1px, 2px, 3px, 4px)}'])]
     #[TestWith(['p {width:max(10px/**/+ 1px, 20px)}'])]
     #[TestWith(['p {min-width:min(1em +/**/5%, 3px)}'])]

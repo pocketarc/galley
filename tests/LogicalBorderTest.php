@@ -127,7 +127,6 @@ final class LogicalBorderTest extends PaginationTestCase
     #[TestWith(['head {border-block-width:1px}'])]
     #[TestWith(['span {border-inline-start-style:solid}'])]
     #[TestWith(['@page {border-block-style:solid none double}'])]
-    #[TestWith(['@page {@top-right {border-inline-width:1vw}}'])]
     public function testUnsupportedValuesNamesAndContextsFailInInactiveRules(string $rule): void
     {
         $this->expectException(InvalidArgumentException::class);

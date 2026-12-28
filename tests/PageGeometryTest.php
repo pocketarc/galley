@@ -251,7 +251,6 @@ final class PageGeometryTest extends TestCase
         yield ['@page { margin: 50% 0 }'];
         yield ['@page { size: 400px 201px; margin: 10% 0 }'];
         yield ['@page { size: 50% }'];
-        yield ['@page { margin: 1vw }'];
         yield ['@page { width: 19199px; margin: 1px }'];
         yield ['@page { height: 19199px; margin: 1px }'];
         yield ['@page { height: 0 }'];

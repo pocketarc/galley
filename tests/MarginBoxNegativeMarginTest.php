@@ -158,10 +158,8 @@ final class MarginBoxNegativeMarginTest extends TestCase
         $this->items(str_replace('{', '{content:""; ', $box));
     }
 
-    #[TestWith(['@page {margin:calc(1vw + 2px)}'])]
     #[TestWith(['@page {margin:-1px}'])]
     #[TestWith(['@page {@top-center {padding:-1px}}'])]
-    #[TestWith(['@page {@top-center {margin:-2vw}}'])]
     #[TestWith(['@page {@top-center {margin:-+2px}}'])]
     #[TestWith(['@page {@top-center {margin:- 2px}}'])]
     #[TestWith(['@page {@top-center {margin:-19201px}}'])]

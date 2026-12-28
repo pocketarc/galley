@@ -83,6 +83,7 @@ final class Stylesheet
     public private(set) bool $needsPageNumbers = false;
     public private(set) bool $needsViewportCheck = false;
     public private(set) bool $startsLeft = false;
+    private readonly Paper $pageViewport;
     private readonly ComputedFont $rootFont;
     private readonly array $rootBox;
     private readonly TextTransform $rootTransform;
@@ -135,6 +136,7 @@ final class Stylesheet
         Font $font = Font::Courier,
         private readonly ?array $targetValues = null,
     ) {
+        $this->pageViewport = new Paper($defaults->widthPx, $defaults->heightPx, 0);
         $this->mayHideElements = $document->querySelector('[hidden]') !== null;
         $this->styles = new SplObjectStorage();
         // A variable can carry a quoted family name or an escape across style elements. Keep each token number
@@ -325,7 +327,7 @@ final class Stylesheet
     {
         [, , $rules, $font] = $this->pageStyle($name, $index);
 
-        return $this->outline($rules, $font, $this->pageColor($rules));
+        return $this->outline($rules, $font, $this->pageColor($rules), viewport: $this->pageViewport);
     }
 
     private static function outlineColor(array $rules, string $prefix = ''): string
@@ -862,7 +864,7 @@ final class Stylesheet
                 'box-sizing' => $rules[$prefix.'box-sizing'][1] ?? 'content-box',
                 'visible' => ($rules[$prefix.'visibility'][1] ?? $rules['visibility'][1] ?? 'visible') === 'visible',
                 'z-index' => $rules[$prefix.'z-index'][1] ?? 0,
-                'outline' => $this->outline($rules, $boxFont, $color, $prefix),
+                'outline' => $this->outline($rules, $boxFont, $color, $prefix, $this->pageViewport),
                 'decorations' => $this->marginDecorations($rules, $prefix, $color, $boxFont, $font, $viewport),
                 ...$counterRules,
             ];
@@ -879,7 +881,7 @@ final class Stylesheet
                 $boxes[$box]['border-style'][] = $style;
                 $boxes[$box]['border-color'][] = Color::resolve($rules[$prefix.Declarations::BORDER_COLORS[$i]][1] ?? null, $color);
                 $boxes[$box]['border-width'][] = self::reservesBorderWidth($style)
-                    ? $this->lineWidth($boxFont, $rules[$prefix.Declarations::BORDER_WIDTHS[$i]][1] ?? null)
+                    ? $this->lineWidth($boxFont, $rules[$prefix.Declarations::BORDER_WIDTHS[$i]][1] ?? null, $this->pageViewport)
                     : 0;
             }
         }
@@ -955,10 +957,10 @@ final class Stylesheet
             return $length;
         }
         if ($length instanceof LengthCalculation) {
-            return $length->compute($font, $this->rootFont, null);
+            return $length->compute($font, $this->rootFont, $this->pageViewport);
         }
 
-        return $length?->isPercentage() ? $length : $this->pixels($font, $length);
+        return $length?->isPercentage() ? $length : $this->pixels($font, $length, viewport: $this->pageViewport);
     }
 
     private function pixels(
@@ -1020,7 +1022,7 @@ final class Stylesheet
             if (!self::reservesBorderWidth($page[Declarations::BORDER_STYLES[$index]] ?? $defaultStyle)) {
                 $widths[$index] = 0;
             } elseif (isset($page[$name])) {
-                $widths[$index] = $this->lineWidth($font, $page[$name]);
+                $widths[$index] = $this->lineWidth($font, $page[$name], $this->pageViewport);
             }
         }
 
@@ -1091,7 +1093,7 @@ final class Stylesheet
 
     private function pageFraction(ComputedFont $font, LengthCalculation $length): LengthScale
     {
-        return $length->fractions($font->sizePx, $font->face, $font->lineHeightPx, $this->rootFont, null)
+        return $length->fractions($font->sizePx, $font->face, $font->lineHeightPx, $this->rootFont, $this->pageViewport)
             ->evaluate(null, 1);
     }
 
@@ -1107,7 +1109,7 @@ final class Stylesheet
             $length = Length::pageLength($exact);
         }
 
-        return $this->pixels($font, $length, $size);
+        return $this->pixels($font, $length, $size, $this->pageViewport);
     }
 
     private function pageMargin(ComputedFont $font, array $page, string $edge, int $size, int $default): ?int
@@ -1126,9 +1128,9 @@ final class Stylesheet
         $margins = ($start ?? 0) + ($end ?? 0);
         // Percentage margins remain relative to the original sheet size when a size limit applies.
         $outside = $margins + (($page['box-sizing'] ?? 'content-box') === 'border-box' ? 0 : $paddingAndBorders);
-        $length = $this->pixels($font, $page[$axis] ?? null, $size) ?? $size - $outside;
-        $maximum = $this->pixels($font, $page['max-'.$axis] ?? null, $size);
-        $minimum = $this->pixels($font, $page['min-'.$axis] ?? null, $size) ?? 0;
+        $length = $this->pixels($font, $page[$axis] ?? null, $size, $this->pageViewport) ?? $size - $outside;
+        $maximum = $this->pixels($font, $page['max-'.$axis] ?? null, $size, $this->pageViewport);
+        $minimum = $this->pixels($font, $page['min-'.$axis] ?? null, $size, $this->pageViewport) ?? 0;
         if ($maximum !== null) {
             $length = min($length, $maximum);
         }
@@ -1856,7 +1858,7 @@ final class Stylesheet
                 default => $paperDefaults[$name] ?? $initial,
             };
             if ($source !== null && ($value instanceof Length || $value instanceof LengthCalculation)) {
-                if ($page && $value->usesViewport()) {
+                if ($page && $prefix === '' && $value->usesViewport()) {
                     throw new InvalidArgumentException(
                         'Pages cannot inherit dimensions, margins, padding, border widths, outline widths or outline offsets expressed in viewport units. Use an absolute or font-relative length instead.'
                     );

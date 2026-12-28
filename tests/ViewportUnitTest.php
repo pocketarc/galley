@@ -46,6 +46,12 @@ final class ViewportUnitTest extends TestCase
                 $escaped = '1'.$prefix.'\76 '.substr($unit, 1);
                 self::assertSame(Pdf::html('<p style="padding-left:'.$value.'">X</p>', $portrait)->output(),
                     Pdf::html('<p style="padding-left:'.$escaped.'">X</p>', $portrait)->output(), $value);
+
+                $pixels = in_array($unit, ['vw', 'vi', 'vmax'], true) ? 4 : 2;
+                $flow = Flow::read('<style>@page {size:300px; margin:'.$value.';'
+                    .'@top-left {content:""; width:'.$escaped.'}}</style>A', new Paper(400, 200, 20));
+                self::assertSame($pixels, $flow->paper->marginPx, $value);
+                self::assertSame($pixels, $flow->marginsFor('', 0)['boxes']['top-left']['width'], $value);
             }
         }
     }
@@ -71,6 +77,8 @@ final class ViewportUnitTest extends TestCase
         ];
         foreach ($papers as $paper) {
             self::assertSame($expected->resolve(paper: $paper), $value->resolve(paper: $paper));
+            $render = static fn (string $suffix) => Pdf::html('<style>@page {size:100'.$suffix.'; margin:0}</style>A', $paper);
+            self::assertEquals($render($viewport)->papers, $render($unit)->papers);
         }
         $css = 'calc(10px + 2px * sign(1'.$unit.' - 1'.$viewport.'))';
         [[$property, $length]] = Declarations::parse('width:'.$css);
@@ -112,8 +120,6 @@ final class ViewportUnitTest extends TestCase
     #[TestWith(['<p style="font-size:10cqi">X</p>'])]
     #[TestWith(['<p style="line-height:calc(1cqb + 20px)">X</p>'])]
     #[TestWith(['<p style="container-type:inline-size">X</p>'])]
-    #[TestWith(['<style>@page {size:100cqmax}</style>'])]
-    #[TestWith(['<style>@page {margin:10cqmin}</style>'])]
     #[TestWith(['<style>@media (width:100cqw) {p {color:navy}}</style>'])]
     public function testContainerUnitsFollowViewportRestrictions(string $html): void
     {
@@ -231,12 +237,156 @@ final class ViewportUnitTest extends TestCase
     #[TestWith(['<p style="width:10v">X</p>'])]
     #[TestWith(['<p style="width:10sv">X</p>'])]
     #[TestWith(['<style>html {font-size:10vi}</style>'])]
-    #[TestWith(['<style>@page {size:100dvmax}</style>'])]
-    #[TestWith(['<style>@page {margin:10svh}</style>'])]
     #[TestWith(['<style>@media (width:100lvw) {p {color:navy}}</style>'])]
     public function testInvalidUnitsContextsAndNonIntegralLengthsFail(string $html): void
     {
         $this->expectException(InvalidArgumentException::class);
         Pdf::html($html, new Paper(251, 151, 20));
+    }
+
+    #[TestWith(['page-size-015', 720, 576, 0, 0])]
+    #[TestWith(['page-size-016', 720, 672, 0, 96])]
+    #[TestWith(['page-size-017', 576, 480, 48, 48])]
+    #[TestWith(['margin-boxes/dimensions-015', 720, 768, 0, 192])]
+    public function testPageViewportUnitsAreRelativeToTheFullDefaultPaperSize(
+        string $name, int $width, int $height, int $margin, int $top,
+    ): void {
+        $path = __DIR__.'/../proof/wpt/css/css-page/'.$name.'-print.tentative.html';
+        $html = file_get_contents($path);
+        self::assertIsString($html);
+        $pdf = Pdf::html($html, new Paper(480, 288, 48), Font::TimesRoman);
+        self::assertEquals([new Paper($width, $height, $margin, marginTopPx: $top)], $pdf->papers);
+        if ($name === 'margin-boxes/dimensions-015') {
+            self::assertStringContainsString('7.50 468.00 72.00 108.00 re f', $pdf->output());
+            self::assertStringContainsString('7.50 316.50 72.00 108.00 re f', $pdf->output());
+        }
+    }
+
+    public function testViewportUnitsOnHtmlElementsAreRelativeToTheFirstSheetsPrintableArea(): void
+    {
+        $paper = new Paper(480, 288, 48);
+        $html = '<style>@page {size:200vh 100vw; margin:10vw}'
+            .'p {width:100vw; height:50vh; background:navy}</style><p>A</p>';
+        [$page] = iterator_to_array(TextLayout::pages(Flow::read($html, $paper)));
+        self::assertEquals(new Rectangle('000080', 48, 48, 480, 192), $page[0]);
+        self::assertEquals([new Paper(576, 480, 48)], Pdf::html($html, $paper)->papers);
+    }
+
+    public function testNamedPagesShareOneViewport(): void
+    {
+        $paper = new Paper(400, 200, 20, paddingLeftPx: 10, borderRightPx: 2);
+        $html = '<style>@page {margin:10vh; padding:0; border:none; @top-left {content:"";width:20vw}}'
+            .'@page Cover {size:75vw 100vh} @page Note {size:100vw 150vh}'
+            .'p {page:Cover; background:navy; width:50vw; height:25vh} p + p {page:Note}</style><p>A</p><p>B</p>';
+        $flow = Flow::read($html, $paper);
+        self::assertEquals([new Paper(300, 200, 20), new Paper(400, 300, 20)], Pdf::html($html, $paper)->papers);
+        $pages = iterator_to_array(TextLayout::pages($flow));
+        foreach (['Cover', 'Note'] as $index => $name) {
+            self::assertSame(80, $flow->marginsFor($name, $index)['boxes']['top-left']['width']);
+            self::assertEquals(new Rectangle('000080', 20, 20, 130, 40), $pages[$index][0]);
+        }
+    }
+
+    public function testMarginBoxesInheritLengthsFromThePage(): void
+    {
+        $css = '@page {size:300px; margin:40px; font-size:20px; padding-left:calc(1em + 1vw);'
+            .'border:1vh solid navy; outline:1vw solid; outline-offset:calc(1vh + 1em);'
+            .'@top-left {content:"A"; font-size:10px; padding-left:inherit;'
+            .'border:inherit; outline:inherit; outline-offset:inherit}}';
+        $flow = Flow::read('<style>'.$css.'</style>A', new Paper(400, 200, 20));
+        $box = $flow->marginsFor('', 0)['boxes']['top-left'];
+        self::assertSame(24, $flow->paper->paddingLeftPx);
+        self::assertSame(24, $box['padding'][3]->pixels(200));
+        self::assertSame([2, 2, 2, 2], $box['border-width']);
+        self::assertSame(['000000', 4, 22, 'solid'], $box['outline']);
+    }
+
+    public function testPageLengthsRetainFractionalValuesUntilLayout(): void
+    {
+        $css = '@page {size:50vw calc(50vh + 1px); margin:0 10vw; padding:10vh; bleed:calc(1vw / 2)}';
+        $sheet = Pdf::html('<style>'.$css.'</style>A', new Paper(405, 205, 10))->paper;
+        self::assertSame([203, 104, 41, 21], [$sheet->widthPx, $sheet->heightPx, $sheet->marginRightPx, $sheet->paddingTopPx]);
+        self::assertSame([151.875, 77.625, 1.51875], [$sheet->widthPt, $sheet->heightPt, $sheet->bleedPt]);
+    }
+
+    #[TestWith(['size:calc(3vw + 10%)'])]
+    #[TestWith(['size:0vw'])]
+    #[TestWith(['size:calc(1vh - 2vh)'])]
+    #[TestWith(['size:20000vmax'])]
+    #[TestWith(['margin:calc(0px - .01vw)'])]
+    #[TestWith(['margin:50vh'])]
+    #[TestWith(['padding:1vvh'])]
+    #[TestWith(['width:1vw'])]
+    #[TestWith(['@top-left {content:"A"; min-width:1vw}'])]
+    #[TestWith(['@top-left {content:"A"; padding:1vh}'])]
+    public function testGalleyRejectsInvalidPageLengths(string $rule): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>@page {'.$rule.'}</style>A', new Paper(251, 150, 20));
+    }
+
+    #[TestWith(['size:calc(1em + 1vw) 10dvh; margin:0', 'size:20px 20px; margin:0'])]
+    #[TestWith(['size:max(1vw, 2in); margin:0', 'size:192px; margin:0'])]
+    #[TestWith(['size:calc(0vw + 20px) calc(1dvh + 20px); margin:0', 'size:20px 22px; margin:0'])]
+    #[TestWith(['size:100cqmax; margin:10cqmin', 'size:400px; margin:20px'])]
+    #[TestWith(['size:100dvmax; margin:10svh', 'size:400px; margin:20px'])]
+    #[TestWith(['size:300px; width:calc(100% - 1vw)', 'size:300px; width:296px'])]
+    #[TestWith(['inline-size:50lvw; block-size:50svb', 'width:200px; height:100px'])]
+    #[TestWith(['min-inline-size:100vw; max-block-size:40vh', 'min-width:400px; max-height:80px'])]
+    #[TestWith(['width:min(20vw, 100px); min-height:100vh', 'width:80px; min-height:200px'])]
+    #[TestWith(['margin:calc(1vw + 2px); padding-inline:1vw', 'margin:6px; padding-inline:4px'])]
+    #[TestWith(['margin:calc(10% + 1vh); padding:min(1vh, 1em)', 'margin:22px 42px; padding:2px'])]
+    #[TestWith(['--a:10vw; margin:var(--a); padding:calc(1vh + 2px)', 'margin:40px; padding:4px'])]
+    #[TestWith(['size:100vh 100vw; margin:5vmin 5vmax', 'size:200px 400px; margin:10px 20px'])]
+    #[TestWith(['size:300px; margin:10% auto; width:50vw', 'size:300px; margin:30px 50px; width:200px'])]
+    #[TestWith(['width:min(90vw, 100%); max-width:70vw', 'width:280px'])]
+    #[TestWith(['width:80vw; min-height:20vh; max-height:30vh', 'width:320px; height:60px'])]
+    #[TestWith(['padding:calc(10% - 1vw); margin:1vw', 'padding:16px 36px; margin:4px'])]
+    #[TestWith(['bleed:2vw', 'bleed:8px'])]
+    #[TestWith(['bleed:-1vh', 'bleed:-2px'])]
+    public function testPageViewportUnitsMatchEquivalentFixedLengths(string $css, string $reference): void
+    {
+        $render = static fn (string $rule) => Pdf::html('<style>@page {'.$rule.'}</style>A', new Paper(400, 200, 20));
+        $actual = $render($css);
+        $expected = $render($reference);
+        self::assertEquals($expected->papers, $actual->papers);
+        self::assertSame($expected->output(), $actual->output());
+    }
+
+    #[TestWith(['border:1vw solid', 'border:4px solid'])]
+    #[TestWith(['border:solid; border-width:0 1vh', 'border:solid; border-width:0 2px'])]
+    #[TestWith(['border-block-end:1vi solid', 'border-bottom:4px solid'])]
+    #[TestWith(['border-left:min(1vw, 10px) solid', 'border-left:4px solid'])]
+    #[TestWith(['border-block:calc(1vi + 2px) solid', 'border-block:6px solid'])]
+    #[TestWith(['border:solid clamp(4px, 1vh, 6px)', 'border:solid 4px'])]
+    #[TestWith(['border:solid; border-inline-width:calc(2px + 1vh)', 'border:solid; border-inline-width:4px'])]
+    #[TestWith(['outline:1vw solid; outline-offset:min(1vw, 2px)', 'outline:4px solid; outline-offset:2px'])]
+    #[TestWith(['outline:solid clamp(3px, .5vh, 4px)', 'outline:solid 3px'])]
+    #[TestWith(['outline:solid; outline-width:calc(.2em + 1vw)', 'outline:solid 7px'])]
+    #[TestWith(['outline:solid 1vh; outline-offset:calc(1vh - 2px)', 'outline:solid 2px'])]
+    #[TestWith(['outline:solid; outline-offset:max(-2px, 1vw)', 'outline:solid; outline-offset:4px'])]
+    public function testPageBordersAndOutlinesUseTheFullDefaultPaperSize(string $css, string $reference): void
+    {
+        $render = static fn (string $rule) => Pdf::html('<style>@page {size:300px; margin:60px; '.$rule.';'
+            .'@top-center {content:"A";width:90px;height:24px;'.$rule.'}}</style>B', new Paper(400, 200, 20))->output();
+        self::assertSame($render($reference), $render($css));
+    }
+
+    #[TestWith(['width:10vw; height:10vh', 'width:40px; height:20px'])]
+    #[TestWith(['min-width:10vw; max-block-size:max(1vh, 20px)', 'min-width:40px; max-height:20px'])]
+    #[TestWith(['min-block-size:calc(10px + 2vh); max-inline-size:calc(1vw + 10px)', 'min-height:14px; max-width:14px'])]
+    #[TestWith(['margin-left:calc(1vw - 2px); margin-right:1vw', 'margin-left:2px; margin-right:4px'])]
+    #[TestWith(['margin-inline:min(5%, 1vh); padding-block-start:1vw', 'margin-inline:2px; padding-top:4px'])]
+    #[TestWith(['margin:0 -2vw; padding:max(10px, 1vw)', 'margin:0 -8px; padding:10px'])]
+    #[TestWith(['padding:calc(1px + 1vw); padding-left:1vw', 'padding:5px; padding-left:4px'])]
+    #[TestWith(['width:calc(50% - 2vw); height:calc(50% - 1vh)', 'width:92px; height:23px'])]
+    #[TestWith(['width:150px; max-width:10vw; max-height:10vh', 'width:40px; height:20px'])]
+    #[TestWith(['width:1vw; min-inline-size:20vw; min-block-size:1vw', 'width:80px; min-height:4px'])]
+    #[TestWith(['--a:10vw; width:var(--a)', 'width:40px'])]
+    public function testMarginBoxSpacingUsesTheFullDefaultPaperSize(string $css, string $reference): void
+    {
+        $render = static fn (string $rule) => Pdf::html('<style>@page {size:300px; margin:50px;'
+            .'@top-center {content:""; background:navy;'.$rule.'}}</style>A', new Paper(400, 200, 20))->output();
+        self::assertSame($render($reference), $render($css));
     }
 }

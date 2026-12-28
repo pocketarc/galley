@@ -350,8 +350,6 @@ final class BorderWidthTest extends TestCase
     #[TestWith(['p {border:clamp(2px, 3px, 4px) solid red green}'])]
     #[TestWith(['p {border:solid min(1px/**/+ 3px, 4px)}'])]
     #[TestWith(['p {border:solid max(2px, min(1vh, 20%))}'])]
-    #[TestWith(['@page {border:min(1vw, 10px) solid}'])]
-    #[TestWith(['@page {@top-left {border:solid clamp(4px, 1vh, 6px)}}'])]
     #[TestWith(['p {border:calc(1px/**/+ 1px) solid}'])]
     #[TestWith(['p {border-left-width:calc(1px +/**/1px)}'])]
     #[TestWith(['p {border:calc(0% + 1px) double}'])]
@@ -360,8 +358,6 @@ final class BorderWidthTest extends TestCase
     #[TestWith(['p {border-width:calc(1px / 0)}'])]
     #[TestWith(['p {border-width:thin thin thin calc(2px) thick}'])]
     #[TestWith(['p {border-inline-width:calc(1px) thick thin}'])]
-    #[TestWith(['@page {border-block:calc(1vi + 2px) solid}'])]
-    #[TestWith(['@page {@top-left {border-width:calc(2px + 1vh)}}'])]
     #[TestWith(['p {border-width:1px 2px 3px 4px 5px}'])]
     #[TestWith(['p {border-width:1px -2px}'])]
     #[TestWith(['p {border-width:0%}'])]
@@ -380,7 +376,6 @@ final class BorderWidthTest extends TestCase
     #[TestWith(['head {border-color:navy}'])]
     #[TestWith(['span {border-right-width:0}'])]
     #[TestWith(['@page {border-style:auto}'])]
-    #[TestWith(['@page {@top-left {border-width:1vw}}'])]
     public function testUnsupportedPropertiesAndValuesFailEvenInInactiveRules(string $css): void
     {
         $this->expectException(InvalidArgumentException::class);

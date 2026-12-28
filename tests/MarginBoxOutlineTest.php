@@ -50,11 +50,7 @@ final class MarginBoxOutlineTest extends TestCase
                     throw new InvalidArgumentException($name.'-'.$kind);
                 }
                 foreach ($values[1] as $value) {
-                    $supported = $kind === 'valid' && match ($part) {
-                        'offset' => $value !== 'calc(3rem + 4vw)',
-                        'style', 'width' => true,
-                    };
-                    yield $name.':'.$value => [$name.':'.$value, $supported];
+                    yield $name.':'.$value => [$name.':'.$value, $kind === 'valid'];
                 }
             }
         }
@@ -166,14 +162,9 @@ final class MarginBoxOutlineTest extends TestCase
     }
 
     #[TestWith(['outline-color:#0001 auto'])]
-    #[TestWith(['outline:clamp(1px, 1vh, 5px) solid'])]
     #[TestWith(['outline-offset:min(0%, -3px)'])]
-    #[TestWith(['outline-offset:max(-2px, 1vw)'])]
-    #[TestWith(['outline-width:calc(1vw + 3px)'])]
     #[TestWith(['outline-offset:calc(1px + 1%)'])]
     #[TestWith(['outline:solid calc(1lh / 0)'])]
-    #[TestWith(['outline-width:1vw'])]
-    #[TestWith(['outline-offset:1vh'])]
     #[TestWith(['outline:2px solid solid'])]
     #[TestWith(['outline-left:solid'])]
     public function testInvalidDeclarationsAreRejectedEvenWithoutContent(string $css): void

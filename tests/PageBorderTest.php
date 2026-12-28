@@ -342,9 +342,6 @@ final class PageBorderTest extends TestCase
         Pdf::html('<style>@page {'.$css.'}</style>A');
     }
 
-    #[TestWith(['@page {border:1vw solid}'])]
-    #[TestWith(['@page {border-width:0 1vh}'])]
-    #[TestWith(['@page {border-bottom-width:1vi}'])]
     #[TestWith(['@page {border-left-width:5%}'])]
     #[TestWith(['@page {border-right-width:-1px}'])]
     #[TestWith(['@page {border-color:transparent red blue lime pink}'])]

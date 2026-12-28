@@ -254,9 +254,9 @@ final class Declarations
                 $label = GeneratedText::parse($value, $strings, $bookmarks->resolve());
                 $properties = $label === null ? [] : [$name => $label];
             } elseif ($name === 'border' || str_starts_with($name, 'border-')) {
-                $properties = self::borderOrOutline($name, $value, viewport: !$page);
+                $properties = self::borderOrOutline($name, $value);
             } elseif ($name === 'outline' || str_starts_with($name, 'outline-')) {
-                $properties = self::outline($name, $value, viewport: !$page);
+                $properties = self::outline($name, $value);
             } elseif ($name === 'color') {
                 $color = Color::paintToken($value, partial: false);
                 $properties = $color === null ? [] : [$name => $color];
@@ -453,15 +453,15 @@ final class Declarations
         return $offset === null ? [] : ['text-underline-offset' => $offset];
     }
 
-    private static function outline(string $name, string $value, bool $viewport): array
+    private static function outline(string $name, string $value): array
     {
         if ($name !== 'outline-offset') {
-            return self::borderOrOutline($name, $value, $viewport);
+            return self::borderOrOutline($name, $value);
         }
         $offset = match ($value) {
             'initial', 'unset' => Length::parse('0'),
             'inset', 'inherit' => $value,
-            default => self::lineLength($value, $viewport),
+            default => self::lineLength($value),
         };
 
         return $offset === null ? [] : [$name => $offset];
@@ -508,7 +508,7 @@ final class Declarations
             if (in_array($value, ['auto', 'initial', 'unset', 'inherit'], true)) {
                 return [$name => 'auto'];
             }
-            $length = CalculationParser::physicalLength($value);
+            $length = CalculationParser::physicalLength($value, viewport: true);
 
             return $length === null ? [] : [$name => $length];
         }
@@ -625,7 +625,7 @@ final class Declarations
         };
     }
 
-    private static function dimension(string $name, string $value, bool $allowZero = true, bool $viewport = false): array
+    private static function dimension(string $name, string $value, bool $allowZero = true): array
     {
         if ($value === 'inherit') {
             return [$name => $value];
@@ -635,18 +635,18 @@ final class Declarations
             return [$name => null];
         }
         if (str_contains($value, '(')) {
-            $length = LengthComparison::parse($value, $viewport);
+            $length = LengthComparison::parse($value, viewport: true);
 
             return $length === null ? [] : [$name => $length];
         }
-        $length = Length::parse($value, percentage: true, viewport: $viewport);
+        $length = Length::parse($value, percentage: true, viewport: true);
 
         return $length === null || (!$allowZero && $length->isZero()) ? [] : [$name => $length];
     }
 
     private static function pageLiteral(string $value, bool $percentage = false): Length|LengthCalculation|null
     {
-        $length = Length::parse($value, percentage: $percentage, physical: true);
+        $length = Length::parse($value, percentage: $percentage, viewport: true, physical: true);
         if ($length === null || $length->isPercentage() || $length->isZero() || $length->pagePixels !== null) {
             return $length;
         }
@@ -680,7 +680,7 @@ final class Declarations
         $sizes = [];
         foreach ($dimensions as $dimension) {
             $length = str_contains($dimension, '(')
-                ? self::fractionalCalculation($dimension, viewport: false)
+                ? self::fractionalCalculation($dimension)
                 : self::pageLiteral($dimension);
             if ($length === null || ($length instanceof Length && $length->isZero())) {
                 return [];
@@ -858,9 +858,9 @@ final class Declarations
             } elseif (in_array($name, self::BACKGROUND_PROPERTIES, true)) {
                 $properties = self::background($name, strtolower($value));
             } elseif ($name === 'border' || str_starts_with($name, 'border-')) {
-                $properties = self::borderOrOutline($name, strtolower($value), viewport: false);
+                $properties = self::borderOrOutline($name, strtolower($value));
             } elseif ($name === 'outline' || str_starts_with($name, 'outline-')) {
-                $properties = self::outline($name, strtolower($value), viewport: false);
+                $properties = self::outline($name, strtolower($value));
             } elseif (preg_match('/\A(margin|padding)(?:-(.+))?\z/', $name, $parts)) {
                 $properties = self::spacing($parts[1], $parts[2] ?? null, strtolower($value), marginBox: true);
             } elseif ($name === 'text-underline-offset') {
@@ -1462,7 +1462,7 @@ final class Declarations
             return self::spacing($parts[1], $parts[2] ?? null, $value);
         }
         if (in_array($name, ['width', 'min-width', 'max-width', 'height', 'min-height', 'max-height'], true)) {
-            return self::dimension($name, $value, viewport: true);
+            return self::dimension($name, $value);
         }
 
         return [];
@@ -1484,7 +1484,7 @@ final class Declarations
         };
     }
 
-    private static function lineWidth(string $value, bool $viewport): Length|LengthCalculation|null
+    private static function lineWidth(string $value): Length|LengthCalculation|null
     {
         $value = match ($value) {
             'thin' => '1px',
@@ -1492,24 +1492,24 @@ final class Declarations
             'thick' => '5px',
             default => $value,
         };
-        return str_starts_with($value, '-') ? null : self::lineLength($value, $viewport);
+        return str_starts_with($value, '-') ? null : self::lineLength($value);
     }
 
-    private static function lineLength(string $value, bool $viewport): Length|LengthCalculation|null
+    private static function lineLength(string $value): Length|LengthCalculation|null
     {
         if (!str_contains($value, '(')) {
-            return Length::parse($value, viewport: $viewport, signed: true, snapAsLine: true);
+            return Length::parse($value, viewport: true, signed: true, snapAsLine: true);
         }
 
-        return self::fractionalCalculation($value, $viewport);
+        return self::fractionalCalculation($value);
     }
 
-    private static function fractionalCalculation(string $value, bool $viewport): ?LengthCalculation
+    private static function fractionalCalculation(string $value): ?LengthCalculation
     {
         if (str_contains($value, '%')) {
             return null;
         }
-        $length = CalculationParser::parse($value, $viewport, fractional: true);
+        $length = CalculationParser::parse($value, viewport: true, fractional: true);
 
         return $length instanceof LengthCalculation ? $length : null;
     }
@@ -1557,7 +1557,7 @@ final class Declarations
         return $properties + self::BACKGROUND_DEFAULTS;
     }
 
-    private static function borderOrOutline(string $name, string $value, bool $viewport): array
+    private static function borderOrOutline(string $name, string $value): array
     {
         if ($value === 'initial' || $value === 'unset') {
             $value = match (true) {
@@ -1574,7 +1574,7 @@ final class Declarations
             $declarations = [];
             foreach (self::edgeValues($edges, $value, $property === 'color') as $edge => $token) {
                 $parsed = $value === 'inherit' ? $value : match ($property) {
-                    'width' => self::lineWidth($token, $viewport),
+                    'width' => self::lineWidth($token),
                     'style' => in_array($token, self::LINE_STYLES, true) ? $token : null,
                     'color' => Color::paintToken($token),
                 };
@@ -1590,7 +1590,7 @@ final class Declarations
             $parsed = match ($name) {
                 'outline-style' => in_array($value, ['auto', 'inherit', ...self::OUTLINE_STYLES], true) ? $value : null,
                 'outline-color' => in_array($value, ['auto', 'inherit'], true) ? $value : Color::paintToken($value),
-                'outline-width' => $value === 'inherit' ? $value : self::lineWidth($value, $viewport),
+                'outline-width' => $value === 'inherit' ? $value : self::lineWidth($value),
                 default => null,
             };
 
@@ -1608,7 +1608,7 @@ final class Declarations
 
         $components = $value === 'inherit'
             ? array_fill_keys(['width', 'style', 'color'], $value)
-            : self::lineComponents($value, $viewport, $name === 'outline');
+            : self::lineComponents($value, $name === 'outline');
         $declarations = [];
         foreach ($components as $property => $component) {
             foreach ($prefixes as $prefix) {
@@ -1619,7 +1619,7 @@ final class Declarations
         return $declarations;
     }
 
-    private static function lineComponents(string $value, bool $viewport, bool $outline): array
+    private static function lineComponents(string $value, bool $outline): array
     {
         $parts = Tokenizer::components($value, 3, paint: true);
         if (!$parts) {
@@ -1633,7 +1633,7 @@ final class Declarations
                 ++$automatic;
             } elseif ($style === null && in_array($part, $allowed, true)) {
                 $style = $part;
-            } elseif ($width === null && ($length = self::lineWidth($part, $viewport)) !== null) {
+            } elseif ($width === null && ($length = self::lineWidth($part)) !== null) {
                 $width = $length;
             } elseif ($color === null) {
                 $color = Color::paintToken($part);
@@ -1655,7 +1655,7 @@ final class Declarations
         }
 
         return [
-            'width' => $width ?? self::lineWidth('medium', $viewport),
+            'width' => $width ?? self::lineWidth('medium'),
             'style' => $style ?? 'none',
             'color' => $color ?? ($outline ? 'auto' : Color::CURRENT),
         ];
@@ -1735,13 +1735,12 @@ final class Declarations
                 $declarations[$name] = null;
                 continue;
             }
-            $block = !$page && !$marginBox;
             $length = match (true) {
                 $page && !str_contains($token, '(') => self::pageLiteral($token, percentage: true),
-                !str_contains($token, '(') => Length::parse($token, percentage: true, viewport: $block,
+                !str_contains($token, '(') => Length::parse($token, percentage: true, viewport: true,
                     signed: $marginBox && $property === 'margin'),
-                $page && !str_contains($token, '%') => self::fractionalCalculation($token, viewport: false),
-                default => LengthComparison::parse($token, viewport: $block),
+                $page && !str_contains($token, '%') => self::fractionalCalculation($token),
+                default => LengthComparison::parse($token, viewport: true),
             };
             if ($length === null) {
                 return [];

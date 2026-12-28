@@ -226,7 +226,7 @@ final class PrintMediaTest extends TestCase
         yield ['<style>@media screen { p { display: grid } }</style>'];
         yield ['<style media="screen">head { border: 1px solid red }</style>'];
         yield ['<style>@media screen { p > + div { margin: 0 } }</style>'];
-        yield ['<style>@media screen { @page { size: 1vw } }</style>'];
+        yield ['<style>@media screen { @page { size: 1vvw } }</style>'];
         yield ['<style>@media print, (unknown) { }</style>'];
         foreach (['\61 nd', '\6f r', '\6e ot', '\4f nly', 'l\61 yer', 'only \6e ot', 'print an\64 (width)',
             '(width\3a 480px)', '(width \3e 0)', '(\77 idth: \34 80px)', '(grid:\30)', '(color: 1\65 1)',
@@ -239,7 +239,7 @@ final class PrintMediaTest extends TestCase
             yield ['<style media="'.$query.'"></style>'];
         }
         yield ['<style>@media speech { p { display: grid } }</style>'];
-        yield ['<style media="unknown">@media print { @page {size: 1vw} }</style>'];
+        yield ['<style media="unknown">@media print { @page {size: 1vminmax} }</style>'];
         yield ['<style>@media screen and (width: 1%) { }</style>'];
         yield ['<style>@media print and(width: 5in) { }</style>'];
         yield ['<style>@media print and screen { }</style>'];

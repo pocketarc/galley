@@ -229,14 +229,11 @@ final class MarginBoxSizeLimitTest extends TestCase
         $this->bounds($css);
     }
 
-    #[TestWith(['max-inline-size:calc(1vw + 10px)'])]
     #[TestWith(['width:calc(100% -/**/1em)'])]
-    #[TestWith(['min-block-size:calc(10px + 2vh)'])]
     #[TestWith(['height:calc(1lh -/**/1px)'])]
     #[TestWith(['min-width:none'])]
     #[TestWith(['max-height:auto'])]
     #[TestWith(['min-height:-1px'])]
-    #[TestWith(['max-width:1vw'])]
     #[TestWith(['max-height:1px 2px'])]
     public function testInvalidLimitsFailInInactiveRules(string $declaration): void
     {

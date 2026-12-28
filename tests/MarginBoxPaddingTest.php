@@ -158,12 +158,8 @@ final class MarginBoxPaddingTest extends TestCase
         $this->layout($css);
     }
 
-    #[TestWith(['padding:max(10px, 1vw)'])]
-    #[TestWith(['margin-inline:min(5%, 1vh)'])]
     #[TestWith(['padding-left:clamp(1px, none, 5px)'])]
-    #[TestWith(['padding:calc(1px + 1vw)'])]
     #[TestWith(['padding-left:calc(1px +/**/2px)'])]
-    #[TestWith(['padding-left:1vw'])]
     #[TestWith(['padding:5px 1px 2px 1px 0'])]
     #[TestWith(['padding-top:10px 20px'])]
     #[TestWith(['padding-right:auto'])]

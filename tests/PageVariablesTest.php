@@ -114,7 +114,6 @@ final class PageVariablesTest extends TestCase
     }
 
     #[TestWith(['size:var(--a);--a:0'])]
-    #[TestWith(['--a:10vw;margin:var(--a)'])]
     #[TestWith(['--x:-1px;margin:var(--x)'])]
     #[TestWith(['@top-left{--a:2vw;content:"X";width:var(--a)}'])]
     #[TestWith(['@top-left{--a:blue;content:"X";width:var(--a)}'])]
