@@ -4690,7 +4690,7 @@ A negative value puts the box behind the body background, page border, document 
 
 ### CSS strings
 
-Use single or double quotes for CSS strings. [Attribute selectors](#attribute-selectors), [font family lists](#root-font-family) and [bookmark labels](#bookmark-properties) accept Unicode strings, including characters outside the built-in fonts. For example, `[title="📦"]` can select a paragraph even though `content: "📦"` would fail.
+Use single or double quotes for CSS strings. [Attribute selectors](#attribute-selectors), [font family lists](#root-font-family), [bookmark labels](#bookmark-properties) and [named counter styles](#named-counter-styles) accept Unicode strings, including characters outside the built-in fonts. For example, `[title="📦"]` can select a paragraph even though `content: "📦"` would fail.
 
 For generated page text and margin box `content`, Galley accepts printable ASCII, [Latin letters](#latin-letters), [print symbols](#print-symbols), [typographic punctuation](#typographic-punctuation), [currency signs](#currency-signs), tabs, nonbreaking spaces (`\A0`), soft hyphens (`\AD`) and zero-width spaces (`\200B`). You can also escape a line feed, carriage return or form feed as `\A`, `\D` or `\C`.
 
@@ -4779,7 +4779,23 @@ The left headers read `Front`, `Back`, `Front` and `Back` on sheets 1 through 4.
 
 The integer in `system: fixed`, both ends of a `range`, the width in `pad` and each weight in `additive-symbols` accept [integer calculations](#integer-calculations). A calculated padding width or weight below zero becomes zero. Galley checks the order of the range bounds and weights after rounding. For example, `additive-symbols: calc(2.4) A, calc(1.5) B` is invalid because both weights round to 2.
 
-Use a quoted string or an identifier for each symbol. For example, `pad: 3 \30` and `pad: 3 "0"` both supply a leading zero for each missing digit. Unlike the counter style name, each symbol must fit the [printable range](#text). For example, `@counter-style 章 { system: cyclic; symbols: é }` prints `é` for each positive value. The following style prints `001` for 1 and `(2)` for −2.
+Use a quoted string or an identifier for each symbol. For example, `pad: 3 \30` and `pad: 3 "0"` both supply a leading zero for each missing digit. [PDF bookmarks](#pdf-bookmarks) can use Unicode symbols, padding and negative signs.
+
+```html
+<style>
+  @counter-style Part { system: fixed; symbols: 甲 "乙" }
+  h2 { counter-increment: part; bookmark-label: counter(part, Part) " " content() }
+</style>
+<h2>Orders</h2>
+<h2>Returns</h2>
+<h2>Fees</h2>
+```
+
+The bookmarks read `甲 Orders`, `乙 Returns` and `3 Fees`. The third heading uses the decimal fallback because `Part` defines only two symbols. The headings print as `Orders`, `Returns` and `Fees`.
+
+For text on the page, Galley checks the characters in the formatted value against the [printable range](#text). For example, with `@counter-style Side { system: fixed; symbols: A 乙 }`, a footer can print `A` on the first sheet. Printing `乙` on the second sheet raises `InvalidArgumentException`. A [list marker](#custom-list-labels) also has to fit the printable range, including its prefix and suffix.
+
+The following style prints `001` for 1 and `(2)` for −2.
 
 ```css
 @counter-style Folio {

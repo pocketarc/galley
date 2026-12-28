@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
-use PocketArc\Galley\WinAnsi;
-
 final readonly class CounterSymbols
 {
     // CSS Counter Styles allows decimal fallback when a representation exceeds 60 code points.
@@ -68,7 +66,7 @@ final readonly class CounterSymbols
                 $symbols[] = $strings[$token[1]];
             } elseif ($identifiers && preg_match(Tokenizer::ESCAPABLE_IDENTIFIER_TOKEN, $value, $token, 0, $offset)) {
                 $symbol = Declarations::customIdentifier($token[1], $strings);
-                if ($symbol === null || preg_match(WinAnsi::UNSUPPORTED_TEXT, WinAnsi::compose($symbol)) !== 0) {
+                if ($symbol === null) {
                     return null;
                 }
                 $symbols[] = $symbol;

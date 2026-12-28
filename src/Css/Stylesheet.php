@@ -76,6 +76,7 @@ final class Stylesheet
     private ?SplObjectStorage $layoutTargets = null;
     private ?SplObjectStorage $links = null;
     private bool $recordingTargets = false;
+    private bool $unprintablePage = false;
     private array $counterStyles = [];
     private BookmarkCounterStyles $bookmarkStyles;
     private array $inactiveStyles = [];
@@ -413,6 +414,9 @@ final class Stylesheet
     public function finishLayoutTargets(
         bool $internalLinks = false, array $namedDestinations = [], bool $externalLinks = false,
     ): void {
+        if ($this->unprintablePage) {
+            throw new InvalidArgumentException("A character in the page reference is missing from Galley's built-in fonts.");
+        }
         $this->layoutTargets = null;
         foreach ($namedDestinations as $name) {
             $target = $this->trackTarget($name);
@@ -1285,7 +1289,8 @@ final class Stylesheet
             return null;
         }
         $text = $parts === null ? null
-            : GeneratedText::expand($parts, $counters, $depth, $rules['quotes'][1] ?? $quotes, $this->quoteDepth);
+            : GeneratedText::expand($parts, $counters, $depth, $rules['quotes'][1] ?? $quotes,
+                $this->quoteDepth, $this->unprintablePage);
         if ($text === null) {
             if ($style instanceof ListSymbol) {
                 return $style === ListSymbol::None ? null : $style;
@@ -1347,7 +1352,7 @@ final class Stylesheet
             }
             $rules['leader'] = [[], $content->leader];
         }
-        $text = GeneratedText::expand($parts, $counters, $depth, $quotes, $this->quoteDepth);
+        $text = GeneratedText::expand($parts, $counters, $depth, $quotes, $this->quoteDepth, $this->unprintablePage);
         unset($rules['content'], $rules['quotes'], $rules['counter-reset'], $rules['counter-increment'], $rules['counter-set']);
         if (!$item && !in_array($rules['display'][1] ?? null, self::BLOCK_DISPLAYS, true)) {
             unset($rules['display']);
