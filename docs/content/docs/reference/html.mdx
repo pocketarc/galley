@@ -347,6 +347,7 @@ sources:
   - tests/OrderedListTest.php
   - tests/BulletedListTest.php
   - tests/DetailsTest.php
+  - tests/AutoContentVisibilityTest.php
   - tests/ContentVisibilityTest.php
   - tests/ContainIntrinsicSizeTest.php
   - tests/DetailsContentTest.php
@@ -1275,12 +1276,13 @@ The paragraph prints beside a navy rule. The triangle still points right. Changi
 | --- | --- |
 | No override | The block shows its contents when the section is open and hides them when it is closed. |
 | `content-visibility: visible` | The contents print even when the section is closed. |
+| `content-visibility: auto` | The contents print even when the section is closed. The content box also gets [layout, style and paint containment](#hidden-contents). |
 | `content-visibility: hidden` | The block keeps its own borders, padding and background. Its text and child elements disappear. |
 | `display: none` | The entire block disappears, including its borders and padding. |
 
 To give only open sections a border, use `details:open::details-content { border-left: 2px solid navy }`. To remove the whole block from closed sections, use `details:not(:open)::details-content { display: none }`.
 
-The [`content-visibility` property](#hidden-contents) also applies to content blocks. The values `initial`, `unset` and `inherit` give `visible` here. Use `revert` to restore the default for the section’s state. Galley rejects `auto`, the single-colon spelling `:details-content` and chained selectors such as `::details-content::before`.
+The [`content-visibility` property](#hidden-contents) also applies to content blocks. The values `initial` and `unset` give `visible` here. With `inherit`, the content box takes the value from `<details>`. Use `revert` to restore the default for the section’s state. Galley rejects the single-colon spelling `:details-content` and chained selectors such as `::details-content::before`.
 
 ### Preformatted text
 
@@ -3673,6 +3675,7 @@ On a [content block](#content-blocks), [`hidden="until-found"`](https://html.spe
 | --- | --- |
 | `content-visibility: hidden` | The block keeps its background, borders, padding and explicit dimensions. By default, its automatic height matches an empty block. A [fallback height](#intrinsic-size-of-hidden-contents) can reserve space. |
 | `content-visibility: visible` | The contents print if the block and its ancestors are visible. |
+| `content-visibility: auto` | The contents print under the same conditions as `visible`, even on later sheets. The block also gets the containment effects of `contain: content`. |
 | `display: none` | The block and its contents take up no space, regardless of `content-visibility`. |
 
 ```html
@@ -3688,7 +3691,21 @@ The paragraph prints `Total 42`. Changing the rule to `display: block` leaves th
 
 A block with hidden contents keeps its own page breaks, counter changes and link destination. A list item still takes a number, but its marker disappears. Galley omits generated prefixes and suffixes. Descendants add no page breaks, bookmarks, PDF tags or link destinations.
 
-Galley accepts `content-visibility` on content blocks and [`::details-content`](#disclosure-content). The default on an ordinary block is `visible`. The property does not inherit automatically. The values `initial` and `unset` give `visible`. With `inherit`, a visible parent gives `visible` and a parent with hidden contents hides the entire subtree. Use `revert` to restore the HTML default. Galley rejects `auto`.
+Galley accepts [`content-visibility`](https://drafts.csswg.org/css-contain-2/#content-visibility) on content blocks and [`::details-content`](#disclosure-content). The default on an ordinary block is `visible`. The property does not inherit automatically. The values `initial` and `unset` give `visible`. Use `revert` to restore the HTML default.
+
+With `auto`, [layout containment](#layout-containment) keeps child margins and forced breaks inside the block. [Style containment](#style-containment) gives its contents a separate scope for counters and quotes. [Paint containment](#paint-containment) clips overflow. These effects apply even with `contain: none`.
+
+```html
+<style>
+  section { content-visibility: auto; contain-intrinsic-height: 80px }
+</style>
+<section hidden="until-found">Fees</section>
+<p>Total</p>
+```
+
+At the default line height, `Fees` takes 20 pixels and `Total` starts on the next line. The 80-pixel fallback applies only with hidden contents. Change `auto` to `hidden` to leave 80 pixels of empty space above `Total`.
+
+With `content-visibility: inherit`, a child of this section gets `auto` and starts its own containment. With only `contain: inherit`, the child gets the section’s `contain` value, which defaults to `none`.
 
 ### Intrinsic size of hidden contents
 

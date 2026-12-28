@@ -195,8 +195,8 @@ final class Declarations
                 };
             } elseif (!$page && $name === 'content-visibility') {
                 $properties = match ($value) {
-                    'hidden' => [$name => 'hidden'],
-                    'visible', 'initial', 'unset', 'inherit' => [$name => 'visible'],
+                    'auto', 'visible', 'hidden', 'inherit' => [$name => $value],
+                    'initial', 'unset' => [$name => 'visible'],
                     default => [],
                 };
             } elseif ($pseudo && $name === 'content') {
