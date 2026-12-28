@@ -621,6 +621,15 @@ Use `outline: 6px solid rgb(0 0 0 / 40%)` to set a black outline with 40% opacit
 
 Use `outline: auto` for a three-pixel solid line in Galley's accent color (`#b3d7ff`). Use `outline: auto navy` to set a different color. When `outline-style: auto` is set, `outline-width` is ignored, including a value of zero. For other styles, set `outline-color: auto` to use the text color.
 
+Use `outline-offset: inherit` to copy the parent's computed offset. The `outline` shorthand does not reset `outline-offset`.
+
+```css
+section { outline: 6px solid navy; outline-offset: inset }
+section > p { outline: 2px dotted navy; outline-offset: inherit }
+```
+
+The paragraph inherits `inset`. Its outline is 2 pixels wide, so its offset is `-2px`. If you set `outline-offset: -6px` on the section, the paragraph inherits `-6px`.
+
 Use `outline-offset: inset` to draw the outline just inside the border edge. With `outline: calc(0.2em + 2px) double navy` and a font size of 20 pixels, the outline width is 6 pixels. The offset tracks the final outline width when a later declaration sets a different outline width.
 
 To frame one sheet, use `html { box-sizing: border-box; height: 100%; border: 1px solid }`. The border fits inside the printable area. A percentage height on a child uses its containing block's content height. If that height depends on the content, a percentage `height` behaves like `auto` and a percentage `min-height` adds no minimum. A fixed height must fit on one sheet.
