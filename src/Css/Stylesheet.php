@@ -54,7 +54,7 @@ final class Stylesheet
         ...Declarations::BACKGROUND_DEFAULTS,
         'border-top-width' => Declarations::MEDIUM_LINE_WIDTH_PX, 'border-right-width' => Declarations::MEDIUM_LINE_WIDTH_PX,
         'border-bottom-width' => Declarations::MEDIUM_LINE_WIDTH_PX, 'border-left-width' => Declarations::MEDIUM_LINE_WIDTH_PX,
-        'outline-width' => Declarations::MEDIUM_LINE_WIDTH_PX,
+        'outline-width' => Declarations::MEDIUM_LINE_WIDTH_PX, 'outline-offset' => null,
         'break-before' => PageBreak::Auto, 'break-after' => PageBreak::Auto, 'break-inside' => PageBreak::Auto,
         'margin-break' => 'auto', 'page' => null, 'contain' => 'none', 'box-sizing' => 'content-box',
         'border-top-style' => 'none', 'border-right-style' => 'none', 'border-bottom-style' => 'none',
@@ -931,13 +931,8 @@ final class Stylesheet
     }
 
     private function lineWidth(
-        ComputedFont $font, Length|LengthCalculation|InheritedLineWidth|int|null $width, ?Paper $viewport = null,
+        ComputedFont $font, Length|LengthCalculation|InheritedLineLength|int|null $width, ?Paper $viewport = null,
     ): int {
-        if ($width instanceof InheritedLineWidth) {
-            $font = $width->font;
-            $width = $width->length;
-        }
-
         return match (true) {
             $width === null => Declarations::MEDIUM_LINE_WIDTH_PX,
             is_int($width) => $width,
@@ -945,8 +940,12 @@ final class Stylesheet
         };
     }
 
-    private function linePixels(ComputedFont $font, Length|LengthCalculation $length, ?Paper $viewport): int
+    private function linePixels(ComputedFont $font, Length|LengthCalculation|InheritedLineLength $length, ?Paper $viewport): int
     {
+        if ($length instanceof InheritedLineLength) {
+            $font = $length->font;
+            $length = $length->length;
+        }
         if ($length instanceof Length) {
             return $font->pixels($length, $this->rootFont, viewport: $viewport);
         }
@@ -1715,7 +1714,7 @@ final class Stylesheet
             if ($source !== null && ($value instanceof Length || $value instanceof LengthCalculation)) {
                 if ($page && $value->usesViewport()) {
                     throw new InvalidArgumentException(
-                        'Page borders and outlines cannot inherit widths in viewport units. Set an absolute or font-relative width instead.'
+                        'Pages cannot inherit border widths, outline widths or outline offsets in viewport units. Use an absolute or font-relative length instead.'
                     );
                 }
                 if ($value->usesPageFont()) {
@@ -1723,7 +1722,7 @@ final class Stylesheet
                     if ($source instanceof Element) {
                         $source = $this->elementFont($source);
                     }
-                    $value = new InheritedLineWidth($value, $source);
+                    $value = new InheritedLineLength($value, $source);
                 }
             }
             $style[$prefix.$name][1] = $value;
@@ -1979,12 +1978,12 @@ final class Stylesheet
     }
 
     private function reservesInset(
-        Length|LengthCalculation|InheritedLineWidth|int $length, ComputedFont $font, string $pageName, ?Element $element = null,
+        Length|LengthCalculation|InheritedLineLength|int $length, ComputedFont $font, string $pageName, ?Element $element = null,
     ): bool {
         if (is_int($length)) {
             return $length > 0;
         }
-        if ($length instanceof InheritedLineWidth) {
+        if ($length instanceof InheritedLineLength) {
             $font = $length->font;
             $length = $length->length;
         }

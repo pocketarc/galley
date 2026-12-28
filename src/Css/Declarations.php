@@ -456,7 +456,7 @@ final class Declarations
         }
         $offset = match ($value) {
             'initial', 'unset' => Length::parse('0'),
-            'inset' => 'inset',
+            'inset', 'inherit' => $value,
             default => self::lineLength($value, $viewport),
         };
 

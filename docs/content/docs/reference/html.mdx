@@ -55,7 +55,7 @@ sources:
   - src/Css/CounterSymbols.php
   - src/Css/CounterExtension.php
   - src/Css/MarginContent.php
-  - src/Css/InheritedLineWidth.php
+  - src/Css/InheritedLineLength.php
   - src/Css/Length.php
   - src/Css/CalculationParser.php
   - src/Css/LengthCalculation.php
@@ -160,6 +160,7 @@ sources:
   - tests/InheritedBorderShorthandTest.php
   - tests/InheritedBorderStyleTest.php
   - tests/InheritedBorderWidthTest.php
+  - tests/InheritedOutlineOffsetTest.php
   - tests/BorderWidthTest.php
   - tests/BoxSizingTest.php
   - tests/UniversalBoxSizingTest.php
@@ -4145,9 +4146,9 @@ These properties apply to `@page`, individual [margin boxes](#margin-box-outline
 | `outline-style` | `auto`, `solid`, `double`, `dotted`, `dashed`, `groove`, `ridge`, `inset`, `outset`, `none` or `inherit` | `none` |
 | `outline-width` | A nonnegative [length](/reference/html/#lengths), a [calculation](#calculations-for-text), a [comparison](#size-comparisons), `thin` (1 pixel), `medium` (3 pixels), `thick` (5 pixels) or `inherit` | `medium` |
 | `outline-color` | `auto`, `inherit` or one [color](/reference/html/#color) | `auto` |
-| `outline-offset` | A signed length, a calculation, a [comparison](#size-comparisons) or `inset` | `0` |
+| `outline-offset` | A signed length, a calculation, a [comparison](#size-comparisons), `inset` or `inherit` | `0` |
 
-`outline: inherit` copies the width, style and color together. A page inherits from `html` and a margin box inherits from the selected page. Use `outline-width: inherit`, `outline-style: inherit` or `outline-color: inherit` to copy just one property. The [outline shorthand](https://www.w3.org/TR/css-ui-4/#outline) leaves `outline-offset` unchanged, even with `inherit`.
+`outline: inherit` copies the width, style and color together. A page inherits from `html` and a margin box inherits from the selected page. Use `outline-width: inherit`, `outline-style: inherit` or `outline-color: inherit` to copy just one property. The [outline shorthand](https://www.w3.org/TR/css-ui-4/#outline) leaves `outline-offset` unchanged, even with `inherit`. To copy the offset too, set `outline-offset: inherit`.
 
 The `outline` shorthand takes a width, style or color, or any combination of the three in any order. It resets omitted values to their defaults and leaves `outline-offset` unchanged. `outline-style: none` or `outline-color: transparent` hides the outline. A zero width hides it for every style except `auto`. Galley rejects percentages for both width and offset. It accepts viewport units on blocks only.
 
@@ -4185,6 +4186,8 @@ At offset zero the line starts just outside the area enclosed by the margins. A 
 A negative offset moves the line inward, where it can cover text. Changing the example to `outline-offset: -2px` puts the outer edge 24 pixels from the sheet edge and the inner edge 26 pixels away. If opposite sides meet, they stop at the center of that axis. The other two sides can keep moving inward.
 
 With [`outline-offset: inset`](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/outline-offset), the outline's outer edge follows the border edge. For a six-pixel outline, the offset is `-6px`. If a later rule changes the width to four pixels, the offset becomes `-4px`. In a double outline, this distance covers both lines and the gap. In `outline: 4px inset gray`, `inset` sets the [shading](#block-borders). To place that outline inside the border too, add `outline-offset: inset`.
+
+With `outline-offset: inherit`, a page takes its offset from `html`. A length such as `-0.25em` uses the root font size. At 20 pixels, that gives `-5px` even if the page font is smaller. Galley rejects a page offset inherited from `html` if the offset uses viewport units.
 
 ## Page fonts
 
@@ -4270,7 +4273,7 @@ Each box accepts the properties in this table and their [logical equivalents](/r
 | [`max-width`, `max-height`](/reference/html/#margin-box-size-limits) | One nonnegative length, a percentage, a calculation or `none` | `none` |
 | [`margin`](/reference/html/#spacing-between-margin-boxes) | One to four signed lengths, percentages, calculations or `auto`, or one value per physical side with `margin-top`, `margin-right`, `margin-bottom` and `margin-left` | `0` on every side |
 | [`outline`](/reference/html/#margin-box-outlines) | Width, style and color in any order, or `outline-width`, `outline-style` and `outline-color` separately | `medium none auto` |
-| [`outline-offset`](/reference/html/#margin-box-outlines) | A signed length, a length calculation or `inset` | `0` |
+| [`outline-offset`](/reference/html/#margin-box-outlines) | A signed length, a length calculation, `inset` or `inherit` | `0` |
 | [`padding`](/reference/html/#margin-box-padding) | One to four lengths, percentages or calculations, or one value per physical side with `padding-top`, `padding-right`, `padding-bottom` and `padding-left` | `0` on every side |
 | [`text-align`](/reference/html/#text-alignment) | A position, `justify`, `justify-all` or `match-parent` | See the table above |
 | `text-align-all` | A position, `justify` or `match-parent` | The box's default horizontal alignment |
@@ -4670,7 +4673,9 @@ All [border styles](#block-borders) except `none` and `hidden` take up the speci
 
 ### Margin box outlines
 
-An outline follows the outer edge of the box's border. It takes up no space, so it leaves the label and the neighboring boxes in place. The [page outline properties](/reference/html/#page-outlines) accept the same values here. Each box has its own outline. It uses the label's font for font-relative lengths and its text color for `currentColor`.
+An outline follows the outer edge of the box's border. It takes up no space, so it leaves the label and the neighboring boxes in place. The [page outline properties](/reference/html/#page-outlines) accept the same values here. Each box has its own outline. Lengths set directly on the box use the label's font. `currentColor` uses the label's text color.
+
+`outline-offset: inherit` copies the selected page's offset. If the page uses `inset`, the box moves its outline inward by the width of its own outline. A two-pixel header outline gets an offset of `-2px` even on a page with a six-pixel outline.
 
 ```css
 @page {
@@ -5149,7 +5154,7 @@ In a 200-pixel parent the paragraph fills the width. In a 300-pixel parent it st
 
 ### Block outlines
 
-Use [`outline`](https://www.w3.org/TR/css-ui-4/#outline-props) on `html`, `body` and [content blocks](#content-blocks). For [outline properties](#page-outlines) set directly on a block, Galley uses the block's text color, font size and line height. Widths and offsets can also use [viewport units](#viewport-units). Outlines do not inherit by default. With `outline: inherit`, a block takes the width, style and color from its immediate parent and keeps its own offset. It can also inherit each property separately. On `html`, `outline-width: inherit` gives `medium`, `outline-style: inherit` gives `none` and `outline-color: inherit` gives `auto`.
+Use [`outline`](https://www.w3.org/TR/css-ui-4/#outline-props) on `html`, `body` and [content blocks](#content-blocks). For [outline properties](#page-outlines) set directly on a block, Galley uses the block's text color, font size and line height. Widths and offsets can also use [viewport units](#viewport-units). Outlines do not inherit by default. With `outline: inherit`, a block takes the width, style and color from its immediate parent and keeps its own offset. It can also inherit each property separately. On `html`, `outline-width: inherit` gives `medium`, `outline-style: inherit` gives `none`, `outline-color: inherit` gives `auto` and `outline-offset: inherit` gives zero.
 
 ```css
 section { border: 2px solid maroon; outline: 2px solid navy; outline-offset: 4px }
@@ -5160,6 +5165,15 @@ The maroon border adds 2 pixels on each side. A 4-pixel gap separates the border
 Galley draws a rectangle around the border box on each sheet the block occupies. A block with no height has no outline. A block's own [overflow clip](#clipping-text-and-decorations) leaves its outline visible. An ancestor's clip can hide it.
 
 Block outlines appear above the document text in document order. A child's outline can cover a parent's outline. The page outline appears above both.
+
+With `outline-offset: inherit`, a block takes its offset from its immediate parent. A block generated by `::before` or `::after` takes it from the element that generates it.
+
+```css
+section { font-size: 20px; outline: 6px solid navy; outline-offset: inset }
+section > p { font-size: 12px; outline: 2px dotted navy; outline-offset: inherit }
+```
+
+The paragraph inherits `inset`. Its outline is 2 pixels wide, so its offset is `-2px`. If you change the section's offset to `-0.3em`, the paragraph inherits `-6px` because Galley uses the section's font size to calculate the length.
 
 ### Block borders
 
