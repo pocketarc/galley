@@ -363,14 +363,25 @@ final class Stylesheet
             return;
         }
         foreach ($this->document->querySelectorAll('a[href]') as $anchor) {
-            $target = LocalLink::target($anchor->getAttribute('href') ?? '', $this);
-            if ($target === null || !$this->visibleTarget($target) || !$this->visibleTarget($anchor)) {
+            $url = $anchor->getAttribute('href') ?? '';
+            $target = LocalLink::target($url, $this);
+            if ($target === null && !LocalLink::fallsBackToTop($url)) {
                 continue;
             }
-            $this->layoutTargets ??= new SplObjectStorage();
+            if (!$this->visibleTarget($anchor)) {
+                continue;
+            }
+            $key = null;
+            if ($target !== null) {
+                if (!$this->visibleTarget($target)) {
+                    continue;
+                }
+                $this->layoutTargets ??= new SplObjectStorage();
+                $destination = $this->layoutTargets[$target] ??= new LayoutTarget($this->targetKey($target));
+                $key = $destination->key;
+            }
             $this->links ??= new SplObjectStorage();
-            $destination = $this->layoutTargets[$target] ??= new LayoutTarget($this->targetKey($target));
-            $this->links[$anchor] = new InternalLink($destination->key, $anchor->getAttribute('aria-label') ?? '');
+            $this->links[$anchor] = new InternalLink($key, $anchor->getAttribute('aria-label') ?? '');
         }
     }
 

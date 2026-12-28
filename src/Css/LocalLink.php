@@ -33,14 +33,26 @@ final readonly class LocalLink
         return $target;
     }
 
+    public static function fallsBackToTop(string $url): bool
+    {
+        $url = self::normalize($url);
+
+        return $url === '#' || (str_starts_with($url, '#') && strcasecmp(rawurldecode(substr($url, 1)), 'top') === 0);
+    }
+
     public static function fragment(string $url): ?string
     {
-        $url = str_replace(["\t", "\r", "\n"], '', trim($url, "\x00..\x20"));
+        $url = self::normalize($url);
         // Galley receives HTML without a base URL.
         if ($url === '') {
             return '';
         }
 
         return str_starts_with($url, '#') ? substr($url, 1) : null;
+    }
+
+    private static function normalize(string $url): string
+    {
+        return str_replace(["\t", "\r", "\n"], '', trim($url, "\x00..\x20"));
     }
 }
