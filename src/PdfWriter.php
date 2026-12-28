@@ -34,13 +34,26 @@ final class PdfWriter
     public const int MAX_ARRAY_ITEMS = 8191;
     public const int MAX_PAGES = self::MAX_ARRAY_ITEMS;
 
+    private const string BINARY_COMMENT = "%\xe2\xe3\xcf\xd3\n";
+    private const string FLATE = ' /Filter /FlateDecode';
+
+    private bool $binary = false;
     private bool $usesWave = false;
     private array $opacities = [];
+    private array $groupNames = [];
     private array $groups = [];
 
-    public static function write(iterable $pages, Flow $flow): array
+    private function __construct(private readonly bool $compress)
     {
-        return (new self())->document($pages, $flow);
+        if ($compress && !function_exists('gzcompress')) {
+            throw new RuntimeException("PHP's `gzcompress()` is unavailable. Enable the zlib extension"
+                ." and ensure `gzcompress` is not listed in `disable_functions`.");
+        }
+    }
+
+    public static function write(iterable $pages, Flow $flow, bool $compress = false): array
+    {
+        return (new self($compress))->document($pages, $flow);
     }
 
     private function document(iterable $pages, Flow $flow): array
@@ -226,7 +239,7 @@ final class PdfWriter
             }
             $parentTree[] = $pageIndex.' ['.implode(' ', $parents).']';
             if (!$needsPageNumbers) {
-                $objects[$contentId] = self::pageStream($stream, $paper);
+                $objects[$contentId] = $this->pageStream($stream, $paper);
                 continue;
             }
             // Keep each page's body stream so we can free its layout before counter(pages) is known.
@@ -265,7 +278,7 @@ final class PdfWriter
                     $stream = substr_replace($stream, $below, $backgroundLength, 0);
                 }
             }
-            $objects[$contentId] = self::pageStream($stream, $paper);
+            $objects[$contentId] = $this->pageStream($stream, $paper);
             ++$index;
         }
         unset($deferred);
@@ -274,15 +287,17 @@ final class PdfWriter
         $destinations = $links->namedDestinations($objects);
         $names = $destinations === [] ? '' : ' /Names << /Dests '.self::indexTree($objects, $destinations, 'Names').' >>';
         unset($destinations, $links);
-        $fonts = self::fontResources($objects, $fontIds, $mapped);
+        $fonts = $this->fontResources($objects, $fontIds, $mapped);
         $xObjects = [];
         if ($this->usesWave) {
-            $objects[] = self::waveForm();
+            $objects[] = $this->waveForm();
             $xObjects[] = '/Wave '.count($objects).' 0 R';
         }
-        foreach ($this->groups as $form => $name) {
-            $objects[] = $form;
+        $this->groupNames = [];
+        foreach ($this->groups as $name => [$stream, $entries]) {
+            $objects[] = $this->contentStream($stream, $entries);
             $xObjects[] = $name.' '.count($objects).' 0 R';
+            unset($this->groups[$name]);
         }
         $forms = $xObjects === [] ? '' : ' /XObject << '.implode(' ', $xObjects).' >>';
         $states = $this->opacities === [] ? '' : ' /ExtGState << '.implode(' ', $this->opacities).' >>';
@@ -303,7 +318,7 @@ final class PdfWriter
 
         unset($parts, $parentTree, $kids, $paragraphIds, $labels, $ranges, $bookmarks, $strings);
 
-        return [self::serialize($objects, $infoId), $papers];
+        return [$this->serialize($objects, $infoId), $papers];
     }
 
     private function drawMarginBox(array $items, Paper $paper, array &$fontIds, array &$mapped): string
@@ -324,12 +339,29 @@ final class PdfWriter
         return $stream;
     }
 
-    private static function contentStream(string $stream): string
+    private function contentStream(string $stream, string $entries = ''): string
     {
-        return '<< /Length '.strlen($stream)." >>\nstream\n{$stream}endstream";
+        $separator = '';
+        if ($this->compress && strlen($stream) > strlen(self::FLATE) + 1) {
+            $encoded = gzcompress($stream);
+            if ($encoded === false) {
+                throw new RuntimeException('PHP failed to compress the PDF stream.');
+            }
+            // Include the filter, separator, and first binary header comment when comparing compressed sizes.
+            $overhead = strlen(self::FLATE) + 1 + ($this->binary ? 0 : strlen(self::BINARY_COMMENT));
+            if (strlen($encoded) + $overhead < strlen($stream)) {
+                $this->binary = true;
+                $entries .= self::FLATE;
+                $stream = $encoded;
+                $separator = "\n";
+            }
+        }
+
+        // Set `/Length` to the encoded payload size, excluding the newline before `endstream`.
+        return '<<'.$entries.' /Length '.strlen($stream)." >>\nstream\n{$stream}{$separator}endstream";
     }
 
-    private static function fontResources(array &$objects, array $fontIds, array $mapped): string
+    private function fontResources(array &$objects, array $fontIds, array $mapped): string
     {
         $resources = [];
         $mapId = null;
@@ -340,7 +372,7 @@ final class PdfWriter
             $resources[] = "/F{$id} {$objectId} 0 R";
             if (isset($mapped[$id])) {
                 if ($mapId === null) {
-                    $objects[] = self::contentStream(self::caseMap());
+                    $objects[] = $this->contentStream(self::caseMap());
                     $mapId = count($objects);
                 }
                 $objects[] = $font." /ToUnicode {$mapId} 0 R >>";
@@ -401,7 +433,7 @@ final class PdfWriter
             self::formatPoints(round($paper->heightPt + $extension, 6)));
     }
 
-    private static function pageStream(string $stream, Paper $paper): string
+    private function pageStream(string $stream, Paper $paper): string
     {
         // Late margin labels must be included in the clip because otherwise they can cover the marks
         // or extend beyond a negative bleed.
@@ -420,7 +452,7 @@ final class PdfWriter
             $stream .= "S\nQ\nEMC\n";
         }
 
-        return self::contentStream($stream);
+        return $this->contentStream($stream);
     }
 
     private static function documentKids(array &$objects, array $parts): string
@@ -633,10 +665,13 @@ final class PdfWriter
         $box = '[0 0 '.self::points($area->right - $area->left).' '.self::points($area->bottom - $area->top).']';
         $knockout = $states === [] ? '' : ' /K true';
         $resources = $states === [] ? '' : ' /ExtGState << '.implode(' ', $states).' >>';
-        $form = "<< /Type /XObject /Subtype /Form /BBox {$box}"
-            ." /Group << /S /Transparency /I true{$knockout} /CS /DeviceRGB >> /Resources <<{$resources} >> /Length "
-            .strlen($stream)." >>\nstream\n{$stream}endstream";
-        $name = $this->groups[$form] ??= '/'.$prefix.count($this->groups);
+        $entries = " /Type /XObject /Subtype /Form /BBox {$box}"
+            ." /Group << /S /Transparency /I true{$knockout} /CS /DeviceRGB >> /Resources <<{$resources} >>";
+        $name = $this->groupNames[$entries][$stream] ?? null;
+        if ($name === null) {
+            $name = $this->groupNames[$entries][$stream] = '/'.$prefix.count($this->groups);
+            $this->groups[$name] = [$stream, $entries];
+        }
         $x = self::points($area->left);
         $y = self::points($paper->heightPx - $area->bottom);
 
@@ -684,14 +719,13 @@ final class PdfWriter
         return $path.sprintf("%d 2.5 %d .5 %d .5 c S\n", $x + 1, $x + 2, $x + 3);
     }
 
-    private static function waveForm(): string
+    private function waveForm(): string
     {
         $width = self::WAVE_WIDTH;
         $path = self::wavePath($width);
 
         // Without a slight overlap at every sixteenth peak, antialiasing can leave a gap between copies of the wave.
-        return "<< /Type /XObject /Subtype /Form /BBox [-.25 0 {$width}.25 3] /Resources << >> /Length "
-            .strlen($path)." >>\nstream\n{$path}endstream";
+        return $this->contentStream($path, " /Type /XObject /Subtype /Form /BBox [-.25 0 {$width}.25 3] /Resources << >>");
     }
 
     private function drawWave(Rectangle $bounds, Paper $paper, bool $partial): string
@@ -1165,9 +1199,10 @@ final class PdfWriter
         return $stream.($marked ? "EMC\n" : '').($tags === [] ? '' : "EMC\n");
     }
 
-    private static function serialize(array &$objects, ?int $infoId): string
+    private function serialize(array &$objects, ?int $infoId): string
     {
-        $pdf = "%PDF-1.4\n";
+        // Keep the binary comment to preserve compressed stream bytes during transfer.
+        $pdf = "%PDF-1.4\n".($this->binary ? self::BINARY_COMMENT : '');
         $size = count($objects) + 1;
         $xref = "xref\n0 {$size}\n0000000000 65535 f \n";
         for ($id = 1; $id < $size; ++$id) {

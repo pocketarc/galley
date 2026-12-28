@@ -90,6 +90,7 @@ sources:
   - tests/PagePaddingTest.php
   - tests/PdfPageLabelsTest.php
   - tests/PdfTest.php
+  - tests/PdfCompressionTest.php
   - tests/PrintMediaTest.php
   - tests/SupportsTest.php
   - tests/RootLineHeightTest.php
@@ -102,11 +103,11 @@ sources:
 
 ## Runtime requirements
 
-Galley requires PHP `^8.4` and `ext-dom`. [Document properties](/reference/html/#document-metadata), [destination names](/reference/html/#named-pdf-destinations) and [link names supplied by `aria-label` or `aria-labelledby`](/reference/html/#accessible-link-names) with characters outside printable ASCII also require `ext-mbstring`. Only the [visual test runner](/how-to/visual-test/) uses Poppler or Ghostscript.
+Galley requires PHP `^8.4` and `ext-dom`. [Document properties](/reference/html/#document-metadata), [destination names](/reference/html/#named-pdf-destinations) and [link names supplied by `aria-label` or `aria-labelledby`](/reference/html/#accessible-link-names) with characters outside printable ASCII also require `ext-mbstring`. [PDF stream compression](#pdf) uses `ext-zlib` when enabled. Only the [visual test runner](/how-to/visual-test/) uses Poppler or Ghostscript.
 
 ## Pdf
 
-`Pdf::html(string $html, Paper $paper = new Paper(), Font $font = Font::Courier, bool $internalLinks = false, array $namedDestinations = [], bool $externalLinks = false): self` parses the [HTML input](/reference/html/), lays out all pages and returns a `Pdf` containing the complete PDF 1.4 document. Empty input produces one blank page.
+`Pdf::html(string $html, Paper $paper = new Paper(), Font $font = Font::Courier, bool $internalLinks = false, array $namedDestinations = [], bool $externalLinks = false, bool $compress = false): self` parses the [HTML input](/reference/html/), lays out all pages and returns a `Pdf` containing the complete PDF 1.4 document. Empty input produces one blank page.
 
 Set `internalLinks` to `true` to make [links within the document](/reference/html/#clickable-links-in-the-pdf) clickable. This table of contents links the title, dots and page number to the heading on the next sheet.
 
@@ -141,6 +142,18 @@ $pdf = Pdf::html($html, externalLinks: true);
 ```
 
 Galley stores the address in the PDF without fetching it. Use trusted addresses and omit private query parameters. Unsupported addresses leave the text in place without a clickable area.
+
+Pass `compress: true` to let Galley reduce the size of individual streams with [`gzcompress()`](https://www.php.net/manual/en/function.gzcompress.php). The default is `false`.
+
+```php
+$html = str_repeat('<p>North warehouse, shelf 12</p>', 40);
+$pdf = Pdf::html($html, compress: true);
+$pdf->save('labels.pdf');
+```
+
+Galley applies the PDF `FlateDecode` filter to page content, character maps and reusable drawings when the encoded stream saves space. A PDF can contain both compressed and uncompressed streams. Short documents can stay the same size. The result is still a PDF 1.4 file and needs no separate decompression step.
+
+Compression preserves the text, including any text hidden by [clipping](/reference/html/#clipping-text-and-decorations). Document properties, bookmarks and link addresses remain outside the compressed streams.
 
 `$pdf->paper` is the [Paper](/reference/php/#paper) for the first sheet after Galley applies the [page rules](/reference/html/#page-size-and-margins). The `Paper` passed to `Pdf::html()` stays unchanged.
 
@@ -384,4 +397,5 @@ Here `$paper->printableWidthPx` is 180. The right margin becomes 20 pixels, or 1
 | `Pdf::html(..., namedDestinations: ...)` | `InvalidArgumentException` | The argument is not a list of nonempty UTF-8 strings, a string contains a null byte, or an encoded destination name exceeds 65,535 bytes. |
 | `Pdf::html(...)` with `internalLinks` or `externalLinks` enabled | `InvalidArgumentException` | An array of link annotations or tagged text fragments exceeds 8,191 entries. Each linked line contributes a text reference and an annotation reference to its link tag. |
 | `Pdf::html(...)` | `RuntimeException` | A document property, a destination name or a link name supplied by `aria-label` or `aria-labelledby` contains a character outside printable ASCII and `mb_convert_encoding` is unavailable. |
+| `Pdf::html(..., compress: true)` | `RuntimeException` | PHP lacks `ext-zlib`, `gzcompress()` is disabled or compression fails. |
 | `$pdf->save(...)` | `RuntimeException` | The write returns `false` or a byte count smaller than the PDF. PHP may also emit a warning. |
