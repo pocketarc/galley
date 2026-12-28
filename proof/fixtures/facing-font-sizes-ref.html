@@ -1,0 +1,23 @@
+<!doctype html>
+<style>
+  html { font: 20px/24px Courier }
+  @page { size: 180px 96px; margin: 24px }
+  p + p { break-before: page }
+  @page Large {
+    margin: 60px 36px 0 60px;
+    @top-left-corner {
+      content: "ij";
+      font: 30px/36px Courier;
+      color: navy;
+      text-align: right;
+      vertical-align: bottom;
+    }
+    @top-left { content: "klmnopq"; padding-top: 31px; vertical-align: top }
+  }
+  .large { page: Large; height: 1px }
+</style>
+<p>ABCDEFGH<br>IJKLMNOP</p>
+<p>QRSTUVWXYZ</p>
+<p>abcdefgh</p>
+<p class="large"></p>
+<p>rstuvwxy<br>z1234</p>
