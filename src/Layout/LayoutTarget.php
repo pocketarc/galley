@@ -8,6 +8,8 @@ final class LayoutTarget
 {
     public bool $page = false;
     public bool $initial = false;
+    public int $topPx = 0;
+    public int $bottomPx = 0;
 
     public function __construct(public readonly string $key) {}
 }

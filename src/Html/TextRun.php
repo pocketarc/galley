@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Css\TextTransform;
 use PocketArc\Galley\Layout\InlineBox;
+use PocketArc\Galley\Layout\LayoutTarget;
 use PocketArc\Galley\WinAnsi;
 
 final readonly class TextRun
@@ -26,6 +27,7 @@ final readonly class TextRun
         public SpaceMode $spaces = SpaceMode::Collapse,
         public Length|int|null $tabSize = null,
         public bool $leader = false,
+        public ?LayoutTarget $link = null,
     ) {}
 
     public function hyphen(): string

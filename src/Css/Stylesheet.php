@@ -67,6 +67,7 @@ final class Stylesheet
     private array $targetLabels = [];
     private ?SplObjectStorage $counterTargets = null;
     private ?SplObjectStorage $layoutTargets = null;
+    private ?SplObjectStorage $links = null;
     private bool $recordingTargets = false;
     private array $counterStyles = [];
     private array $inactiveStyles = [];
@@ -354,9 +355,28 @@ final class Stylesheet
         return $this->layoutTargets[$element] ?? null;
     }
 
-    public function finishLayoutTargets(): void
+    public function finishLayoutTargets(bool $internalLinks = false): void
     {
         $this->layoutTargets = null;
+        if (!$internalLinks) {
+            return;
+        }
+        foreach ($this->document->querySelectorAll('a[href]') as $anchor) {
+            $target = LocalLink::target($anchor->getAttribute('href') ?? '', $this);
+            if ($target === null || !$this->visibleTarget($target) || !$this->visibleTarget($anchor)) {
+                continue;
+            }
+            $this->layoutTargets ??= new SplObjectStorage();
+            $this->links ??= new SplObjectStorage();
+            $link = new LayoutTarget($this->targetKey($target));
+            $this->links[$anchor] = $link;
+            $this->layoutTargets[$target] ??= $link;
+        }
+    }
+
+    public function linkFor(Element $anchor): ?LayoutTarget
+    {
+        return $this->links[$anchor] ?? null;
     }
 
     public function targetInitial(Element $target): string

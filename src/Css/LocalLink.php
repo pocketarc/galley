@@ -15,6 +15,24 @@ final readonly class LocalLink
         return $href !== null && self::fragment($href) !== null;
     }
 
+    public static function target(string $url, Stylesheet $styles): ?Element
+    {
+        $fragment = self::fragment($url);
+        if ($fragment === null || $fragment === '') {
+            return null;
+        }
+
+        // Literal anchor names take precedence over percent-decoded IDs.
+        $fragment = preg_replace_callback('/[\x00-\x20"\x3c\x3e\x60\x7f-\xff]/',
+            static fn (array $match) => rawurlencode($match[0]), $fragment);
+        $target = $styles->fragmentTarget($fragment);
+        if ($target === null && str_contains($fragment, '%')) {
+            $target = $styles->fragmentTarget(rawurldecode($fragment));
+        }
+
+        return $target;
+    }
+
     public static function fragment(string $url): ?string
     {
         $url = str_replace(["\t", "\r", "\n"], '', trim($url, "\x00..\x20"));

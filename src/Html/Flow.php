@@ -21,6 +21,7 @@ use PocketArc\Galley\Css\TextDecoration;
 use PocketArc\Galley\Css\TextTransform;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Layout\InlineBox;
+use PocketArc\Galley\Layout\LayoutTarget;
 use PocketArc\Galley\Layout\PageCounters;
 use PocketArc\Galley\PageLimitExceeded;
 use PocketArc\Galley\Paper;
@@ -57,8 +58,9 @@ final readonly class Flow implements IteratorAggregate
         $this->language = $root === null ? null : ($languages[$root]->tag ?? null);
     }
 
-    public static function read(string $html, Paper $paper, Font $font = Font::Courier): self
-    {
+    public static function read(
+        string $html, Paper $paper, Font $font = Font::Courier, bool $internalLinks = false,
+    ): self {
         $document = Markup::parse($html);
         foreach ($document->querySelectorAll('link') as $link) {
             if (!in_array($link->getAttribute('rel'), ['match', 'mismatch', 'author', 'help'], true)) {
@@ -76,6 +78,8 @@ final readonly class Flow implements IteratorAggregate
             $styles = new Stylesheet($document, $paper, $font, $values);
             $flow = self::compose($document, $styles, $languages);
             if (!$styles->hasLayoutTargets()) {
+                $styles->finishLayoutTargets($internalLinks);
+
                 return $flow;
             }
             try {
@@ -89,7 +93,7 @@ final readonly class Flow implements IteratorAggregate
                 }
             }
             if ($actual === $values) {
-                $styles->finishLayoutTargets();
+                $styles->finishLayoutTargets($internalLinks);
 
                 return $flow;
             }
@@ -315,6 +319,7 @@ final readonly class Flow implements IteratorAggregate
         Length|int|null $tabSize = null,
         bool $inParagraph = false,
         ?int $containingHeight = null,
+        ?LayoutTarget $link = null,
     ): Generator {
         $empty = true;
         foreach ($this->styles->childNodes($parent) as $node) {
@@ -336,9 +341,9 @@ final readonly class Flow implements IteratorAggregate
                         $empty = false;
                         $part = WinAnsi::encode(substr($text, $start, $end - $start));
                         yield $inline === null && $inlineLanguage === null && $transform === TextTransform::None && $decoration === null
-                            && $wrapping === null && $spaces === SpaceMode::Collapse
+                            && $wrapping === null && $spaces === SpaceMode::Collapse && $link === null
                             ? $part : new TextRun($part, $transform, $color, $inlineLanguage,
-                                $inline, $decoration->active ?? [], $wrapping, $spaces, $tabSize);
+                                $inline, $decoration->active ?? [], $wrapping, $spaces, $tabSize, link: $link);
                     }
                     if ($end === strlen($text)) {
                         break;
@@ -348,7 +353,7 @@ final readonly class Flow implements IteratorAggregate
                         $empty = false;
                         if (!$alignment->anywhere && ($wrapping?->allowsHyphenation() ?? true)) {
                             yield new TextRun($marker, $transform, $color, $inlineLanguage,
-                                $inline, $decoration->active ?? [], $wrapping);
+                                $inline, $decoration->active ?? [], $wrapping, link: $link);
                         }
                     } elseif ($marker === self::ZERO_WIDTH_SPACE) {
                         if (!$noWrap) {
@@ -402,6 +407,7 @@ final readonly class Flow implements IteratorAggregate
                     }
                     continue;
                 }
+                $childLink = $tag === 'a' ? $this->styles->linkFor($node) : $link;
                 $childAlignment = $alignment->forChild($style);
                 $font = $childAlignment->font;
                 $box = $inlineChild ? InlineBox::forChild($font, $alignment->font, $inline,
@@ -424,12 +430,12 @@ final readonly class Flow implements IteratorAggregate
                         if (MarginContent::normalize($label) !== '') {
                             $pattern = str_replace(' ', "\u{00a0}", $style['leader']);
                             yield new TextRun(WinAnsi::encode($pattern), $style['text-transform'] ?? $transform, $style['color'],
-                                $language, $box, $childDecoration->active ?? [], $childWrapping, leader: true);
+                                $language, $box, $childDecoration->active ?? [], $childWrapping, leader: true, link: $childLink);
                         }
                     }
                     yield from $this->children($node, $name, $style['color'], $childAlignment,
                         $childCollapse, $style['text-transform'] ?? $transform,
-                        $language, $childDecoration, $box, $childWrapping, $childTabSize, $inParagraph, $containingHeight);
+                        $language, $childDecoration, $box, $childWrapping, $childTabSize, $inParagraph, $containingHeight, $childLink);
                     continue;
                 }
                 if ($this->ignoreAvoidance) {
@@ -444,7 +450,7 @@ final readonly class Flow implements IteratorAggregate
                 $children = fn (?int $height) => $this->children($node, $pageName, $style['color'], $childAlignment,
                     $this->styles->whiteSpaceCollapse($node, $collapse), $style['text-transform'] ?? $transform,
                     $continues ? $language : null, $childDecoration, wrapping: $childWrapping, tabSize: $childTabSize,
-                    inParagraph: $continues || $role !== null, containingHeight: $height);
+                    inParagraph: $continues || $role !== null, containingHeight: $height, link: $childLink);
                 $openingPage = null;
                 if (!is_int($style['padding-top'] ?? 0) || !is_int($style['padding-bottom'] ?? 0)) {
                     $openingPage = function (PageBreak $before) use ($node, $pageName, $alignment, $collapse, $containingHeight): array {
