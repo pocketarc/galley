@@ -559,6 +559,8 @@ sources:
   - proof/fixtures/calculated-clip-ref.html
   - proof/fixtures/ink-clipping-print.html
   - proof/fixtures/ink-clipping-ref.html
+  - proof/fixtures/paint-containment-print.html
+  - proof/fixtures/paint-containment-ref.html
   - proof/fixtures/height-limits-print.html
   - proof/fixtures/height-limits-ref.html
   - proof/fixtures/root-sizing-print.html
@@ -1668,6 +1670,7 @@ sources:
   - tests/PredefinedColorTest.php
   - tests/LinearSrgbTest.php
   - tests/InkClippingTest.php
+  - tests/PaintContainmentTest.php
   - tests/TextOverflowTest.php
   - tests/OverflowStringTest.php
   - tests/ClippedTextTest.php
@@ -2317,6 +2320,12 @@ The space after the second label lets `OK` move to the next line. Those two lett
 In `scroll-containers-print.html`, each light blue section measures 136 by 40 pixels. The first uses [`overflow: hidden`](/reference/html/#scroll-containers-in-print). Its child has a height of 24 pixels and vertical margins of 8 pixels. Both margins stay inside the section, so light blue shows above and below the navy bar.
 
 The second section uses `overflow: visible auto`. The horizontal value becomes `auto` and the 6-pixel inset applies on all four sides. The visible navy rectangle measures 124 by 28 pixels. The last section uses `scroll clip` with `border-box -8px`. A scroll container ignores that offset, so navy fills the section. The reference uses solid borders to draw the same three shapes.
+
+## Why the navy outline loses its sides
+
+In `paint-containment-print.html`, the block around `Fees` has a four-pixel outer margin and its child has a six-pixel margin above and below the text. [Paint containment](/reference/html/#paint-containment) keeps the six pixels inside the aqua background. The child’s four-pixel navy outline fits in that space above and below the text. Its sides extend past the block’s edges and disappear.
+
+The next block allows two pixels of ink beyond each edge. Half of the four-pixel green outline around `X` stays visible. The reference uses `display: flow-root` to keep the margins separate and `overflow: clip` to trim the outlines. Without the first rule, `Fees` would move up four pixels. Without the second, both outlines would print in full.
 
 ## Why one underline and one bullet disappear
 
@@ -3617,7 +3626,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 641 comparisons. In 357 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 46 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 642 comparisons. In 357 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 46 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

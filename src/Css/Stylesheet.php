@@ -89,6 +89,7 @@ final class Stylesheet
     private ?SplObjectStorage $discardingSubtrees = null;
     private bool $mayHideElements;
     private bool $hasInheritedBackground = false;
+    private bool $hasInheritedContainment = false;
     private bool $hasVariables = false;
     private bool $hasPageVariables = false;
     private bool $hasVariableMarginContent = false;
@@ -181,14 +182,24 @@ final class Stylesheet
         $this->rootFont = ComputedFont::root($style, $font);
         // An inherited background color depends on the parent's font size, but inherited currentColor depends
         // on the child's text color.
-        if ($this->hasInheritedBackground) {
+        if ($this->hasInheritedBackground || $this->hasInheritedContainment) {
             foreach ($this->styleElements() as $element) {
                 $style = $this->styles[$element] ?? [];
-                if (self::inheritsBackground($style)) {
-                    $parent = $this->styleParent($element);
-                    self::inheritBackground($style, $parent === null ? [] : $this->inheritableStyle($parent));
-                    $this->styles[$element] = $style;
+                $contain = ($style['contain'][1] ?? null) === 'inherit';
+                $background = self::inheritsBackground($style);
+                if (!$contain && !$background) {
+                    continue;
                 }
+                $parent = $this->styleParent($element);
+                if ($contain) {
+                    // Inline boxes have no paint clip. An explicit `contain: inherit` carries the parent's paint value
+                    // to descendants.
+                    $style['contain'][1] = $parent === null ? 'none' : ($this->styles[$parent]['contain'][1] ?? 'none');
+                }
+                if ($background) {
+                    self::inheritBackground($style, $parent === null ? [] : $this->inheritableStyle($parent));
+                }
+                $this->styles[$element] = $style;
             }
         }
         $this->generate($pseudo);
@@ -1158,7 +1169,6 @@ final class Stylesheet
     private function generateSubtree(
         Element $element, SplObjectStorage $pseudo, ElementCounters $counters, int $depth, array $quotes,
         CounterStyle|CounterSymbols|ListSymbol|string $listType = ListSymbol::Disc, string $position = 'outside',
-        bool $parentContained = false,
     ): bool {
         $hidden = $this->hidesSubtree($element);
         $properties = $this->styles[$element] ?? [];
@@ -1188,12 +1198,7 @@ final class Stylesheet
         if ($hidden || $this->skipsContent($element)) {
             return false;
         }
-        $contained = match ($properties['contain'][1] ?? null) {
-            'style' => true,
-            'inherit' => $parentContained,
-            default => false,
-        };
-        if ($contained) {
+        if (in_array($properties['contain'][1] ?? null, ['style', 'style paint'], true)) {
             // The element's own counter changes apply in the surrounding scope before
             // descendants and generated content enter the nested scope.
             $counters->containStyle($depth + 1);
@@ -1222,7 +1227,7 @@ final class Stylesheet
         if ($element->firstElementChild !== null || isset($this->disclosures[$element])) {
             foreach ($this->childNodes($element, generated: false) as $child) {
                 if ($child instanceof Element
-                    && $this->generateSubtree($child, $pseudo, $counters, $depth + 1, $quotes, $listType, $position, $contained)) {
+                    && $this->generateSubtree($child, $pseudo, $counters, $depth + 1, $quotes, $listType, $position)) {
                     $hasGeneratedChild = true;
                 }
             }
@@ -2459,6 +2464,7 @@ final class Stylesheet
             || ($properties['content-visibility'][1] ?? null) === 'hidden';
         $this->hasListItems = $this->hasListItems || in_array($display, self::LIST_DISPLAYS, true);
         $this->hasInheritedBackground = $this->hasInheritedBackground || self::inheritsBackground($properties);
+        $this->hasInheritedContainment = $this->hasInheritedContainment || ($properties['contain'][1] ?? null) === 'inherit';
         $this->needsPageNumbers = $this->needsPageNumbers || ($properties['bookmark-label'][1]->hasCounters ?? false);
     }
 

@@ -188,8 +188,9 @@ final class Declarations
                     default => self::quotes($value, $strings),
                 };
             } elseif (!$page && $name === 'contain') {
-                $properties = match ($value) {
-                    'style', 'inherit' => [$name => $value],
+                $properties = match (implode(' ', preg_split('/\s+/', $value, 3))) {
+                    'style', 'paint', 'inherit' => [$name => $value],
+                    'style paint', 'paint style' => [$name => 'style paint'],
                     'none', 'initial', 'unset' => [$name => 'none'],
                     default => [],
                 };

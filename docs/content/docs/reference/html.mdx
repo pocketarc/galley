@@ -209,6 +209,7 @@ sources:
   - tests/LinearSrgbTest.php
   - tests/HwbColorTest.php
   - tests/InkClippingTest.php
+  - tests/PaintContainmentTest.php
   - tests/TextOverflowTest.php
   - tests/OverflowStringTest.php
   - tests/ClippedTextTest.php
@@ -2441,7 +2442,7 @@ A prefix on the aside can read the outer value with `counter(chapter)`. The firs
 
 Quotation marks start at the surrounding depth. After the element, Galley restores that depth even if `open-quote`, `close-quote`, `no-open-quote` or `no-close-quote` changed it inside. A page break leaves the scope intact.
 
-Galley accepts `contain` on `html`, `body`, [content blocks](#content-blocks), [inline text elements](#inline-fonts), `br`, `wbr` and [`::details-content`](#disclosure-content). Use `none` (the default), `initial` or `unset` to leave the surrounding scope in effect. With `inherit`, a child of an element with `contain: style` starts another scope. Galley rejects other containment types and combinations such as `style layout`.
+Galley accepts `contain` on `html`, `body`, [content blocks](#content-blocks), [inline text elements](#inline-fonts), `br`, `wbr` and [`::details-content`](#disclosure-content). Use `none` (the default), `initial` or `unset` to leave the surrounding scope in effect. With `inherit`, a child of an element with `contain: style` starts another scope. Use `style paint` or `paint style` to add [paint containment](#paint-containment). Galley rejects other containment types and combinations such as `style layout`.
 
 #### Reversed counters
 
@@ -5309,6 +5310,34 @@ The underline disappears if it falls entirely below the bottom padding edge. A d
 Clipping affects what the reader sees. It leaves text in the PDF, so it cannot redact sensitive information. With `overflow: clip`, margins, line breaks and page breaks stay the same. Galley rejects content that exceeds the block's layout limits, including its [height limits](#height-limits).
 
 Each axis accepts `visible`, `clip`, `hidden`, `auto`, `scroll` or `overlay`. Both `initial` and `unset` restore `visible`. If a [variable](#custom-properties) has no value or fallback, `overflow` resets both axes and a longhand resets only its own axis. Galley rejects overflow properties on `html`, `body`, inline boxes, pages and margin boxes.
+
+### Paint containment
+
+[`contain: paint`](https://drafts.csswg.org/css-contain-2/#containment-paint) clips a block’s contents at the padding edge on both axes. It also starts an independent formatting context, so a child’s top and bottom margins stay inside the block. A block that spans several sheets gets a separate clip on each sheet.
+
+```html
+<style>
+  section { contain: paint; margin: 5px 0; background: aqua }
+  section p { margin: 7px 0; outline: 4px solid navy }
+</style>
+<p>Orders</p>
+<section><p>Fees</p></section>
+<p>Total</p>
+```
+
+The top of the line containing `Fees` sits 12 pixels below the preceding line box. Five pixels of that gap lie outside the aqua background and seven inside it. The navy outline fits above and below the paragraph. The section clips the left and right sides. Add `overflow-clip-margin: 2px` to the section to show two pixels of each side.
+
+| Value of `contain` | Effect |
+| --- | --- |
+| `none` (default), `initial`, `unset` | The element adds no containment. |
+| `paint` | A block clips its contents and keeps its child margins separate. An inline box adds no clip. |
+| `style` | The element scopes [counter changes and quote nesting](#style-containment). |
+| `paint style`, `style paint` | Both effects apply. |
+| `inherit` | The element uses its parent’s value. A block inside an inline element can inherit `paint`. |
+
+Paint containment leaves the `overflow` declarations in effect. A block with `overflow: visible` still clips its contents. An [overflow clip margin](#overflow-clip-margin) can extend that clip. On a [scroll container](#scroll-containers-in-print), the padding edge still limits the visible area.
+
+The PDF retains clipped text. Readers can copy it, and a link’s clickable area stays within the clip. Paint containment does not relax [height limits](#height-limits).
 
 ### Scroll containers in print
 
