@@ -331,7 +331,7 @@ final readonly class Flow implements IteratorAggregate
         $empty = true;
         foreach ($this->styles->childNodes($parent) as $node) {
             if ($node instanceof Text) {
-                $text = SpaceMode::convert($node->data, $collapse);
+                $text = SpaceMode::convert(WinAnsi::compose($node->data), $collapse);
                 if (preg_match(WinAnsi::UNSUPPORTED_TEXT, $text) !== 0) {
                     throw new InvalidArgumentException('Body text contains a character outside Galley\'s supported text range.');
                 }

@@ -129,7 +129,8 @@ final class Tokenizer
         }
         preg_match_all('/\x1f(\d++)\x1f/', $source, $matches);
         foreach ($matches[1] as $index) {
-            if (!isset($strings[$index]) || preg_match(WinAnsi::UNSUPPORTED_TEXT, $strings[$index]) !== 0) {
+            // Composition is limited to printable text so selectors and link targets retain their original code points.
+            if (!isset($strings[$index]) || preg_match(WinAnsi::UNSUPPORTED_TEXT, WinAnsi::compose($strings[$index])) !== 0) {
                 throw new InvalidArgumentException(self::STRING_ERROR);
             }
         }

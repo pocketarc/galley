@@ -94,6 +94,7 @@ final readonly class MarginContent
 
     public static function collapse(string $text): string
     {
+        $text = WinAnsi::compose($text);
         return preg_replace('/[ \t\n\r\f]+/', ' ', str_replace(["\u{00ad}", "\u{200b}"], '', $text));
     }
 
