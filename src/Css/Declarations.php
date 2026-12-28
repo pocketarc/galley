@@ -375,7 +375,7 @@ final class Declarations
         // When 'inherit' wins the cascade, null defers the parent lookup until layout.
         $initial = $value === 'initial';
         $shared = match ($name) {
-            'box-sizing' => $value === 'inherit' ? null : [$name => 'content-box'],
+            'box-sizing' => [$name => $value === 'inherit' ? 'inherit' : 'content-box'],
             'color' => [$name => $initial ? Color::BLACK : null],
             'text-transform' => [$name => $initial ? TextTransform::None : null],
             'text-underline-position' => [$name => $initial ? 'auto' : null],

@@ -148,6 +148,26 @@ final class MarginBoxSizeLimitTest extends TestCase
             .'max-height:30px; box-sizing:'.$sizing.'; padding:1px 6px; border:2px solid transparent; background:navy}'));
     }
 
+    public function testMarginBoxesInheritBoxSizingFromTheSelectedPage(): void
+    {
+        $html = '<style>html{box-sizing:border-box}@page{size:280px 180px;margin:40px;'
+            .'@top-center{content:"X";box-sizing:var(--sizing, inherit);max-width:60%;'
+            .'padding:1px 6px;border:2px solid transparent;background:navy}}'
+            .'@page :left{box-sizing:inherit}@page Notes{box-sizing:content-box}</style>A';
+        $flow = Flow::read($html, new Paper());
+        foreach ([['', 0, 136], ['', 1, 120], ['Notes', 1, 136], ['', 3, 120]] as [$name, $index, $expected]) {
+            $boxes = $flow->marginsFor($name, $index)['boxes'];
+            $items = (new MarginLayout(null))->items($flow->paper, $boxes, $index + 1, 4);
+            $widths = [];
+            foreach ($items as $item) {
+                if ($item instanceof Rectangle) {
+                    $widths[] = $item->widthPx;
+                }
+            }
+            self::assertEquals([$expected], $widths);
+        }
+    }
+
     public function testTheMinimumWinsOverTheMaximumAndTheSpecifiedSize(): void
     {
         self::assertSame([[40, 10, 100, 30], [140, 0, 100, 40]],
