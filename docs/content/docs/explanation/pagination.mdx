@@ -19,7 +19,9 @@ sources:
   - src/Html/Block.php
   - src/Html/Flow.php
   - src/Layout/BreakPlan.php
+  - src/Layout/InlineText.php
   - src/Layout/LineBreaker.php
+  - src/Layout/LineMetrics.php
   - src/Layout/MarginLayout.php
   - src/Layout/SectionPlan.php
   - src/Layout/TextLayout.php
@@ -150,7 +152,9 @@ With the same printable width, Galley can reuse the wrapped lines and check how 
 
 When the width changes, a word that fit on one line may need two. In the [example with alternating widths](/reference/html/#alternating-printable-widths), the first sheet holds `AB`. The second fits `CDEF`. Reusing the second sheet's line breaks would put `GHIJ` on the third sheet, where only `GH` fits.
 
-Galley knows how much room the next line needs when the inline text leaves the line height unchanged. If that line would run past the bottom of the sheet, Galley picks up at the next character and wraps it at the new width. It keeps track of where each style starts, so a color or font change stays with the same letters.
+The width can also change the height of a line. Suppose the first four letters fit across the sheet, but a tall third letter makes the line too high for the space left at the bottom. If the next sheet fits just two letters across, the line can be shorter there. The tall letter now starts the following line.
+
+Galley keeps its place in the text and its styles until it knows the line fits. That lets it try the same text again at the new width. A color change or link that starts on the third letter stays with that letter, even if the first two letters move to a sheet of their own. A list marker contributes to the height of the item's first line, so it moves with that line.
 
 A [top margin kept at a page break](/reference/html/#block-margins-and-padding) can change which letters fit on the sheet. Suppose a paragraph starts on the 40-pixel-wide left sheet, with 40 pixels of printable height. Two 20-pixel lines would fit. Keeping 8 pixels above the paragraph leaves 32 pixels, enough for just one line. The next line wraps at the narrower width on the right. The margin belongs to the start of the paragraph, so the continuation gets the full height of the sheet.
 

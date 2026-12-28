@@ -20,6 +20,7 @@ final class AlternatingWidthTest extends PaginationTestCase
     private const string BOTTOM = 'p {padding-bottom:25%; border-bottom:2px solid navy; background:red}';
     private const string LAST_CHILD = 'A<br>B<br>C<br>D<section><p>E</p></section>F';
     private const string TWO_LINES = self::PAGES.'@page {height:40px}';
+    private const string TALL = 'span {line-height:32px; color:red}';
     private const string NESTED = 'A<br>B<br>C<section><p>ABCDEFGHIJKLMN</p></section>';
     private const string KEPT = 'section {margin-top:3px; margin-break:keep; background:red}'
         .'p {margin-top:7px; margin-break:keep}';
@@ -630,12 +631,193 @@ final class AlternatingWidthTest extends PaginationTestCase
         Pdf::html('<style>'.self::PAGES.'@page {height:40px} p {'.$rule.'}</style><p>ABCDEFGHIJKLMNOPQRSTUVWXYZ</p>');
     }
 
-    public function testGalleyUsesTheRegularBreakPlannerWhenInlineHeightVariesWithinARun(): void
+    public function testLargerLettersCanChangeLineHeightAndWhereTextWraps(): void
+    {
+        $pages = $this->pages('<p>ABCD<span>EFGH</span>IJKLMNOPQRSTUVWXYZ</p>', 'span {font-size:20px}', self::TWO_LINES);
+        self::assertSame([
+            [['AB', 0, 14], ['CD', 0, 34]], [['EFG', 0, 18]], [['H', 0, 18]],
+            [['IJKL', 0, 14], ['MNOP', 0, 34]], [['QR', 0, 14], ['ST', 0, 34]], [['UVWX', 0, 14], ['YZ', 0, 34]],
+        ], $this->lines($pages));
+        self::assertSame(20, $pages[2][0]->fontSizePx);
+        self::assertSame(16, $pages[3][0]->fontSizePx);
+    }
+
+    public function testATallSpanCanStartOnANarrowerSheet(): void
+    {
+        $pages = $this->pages('A<br>B<br>C<br><span>D</span>EFGHIJKLMN', self::TALL, self::TWO_LINES);
+        self::assertSame([
+            [['A', 0, 14], ['B', 0, 34]], [['C', 0, 14]], [['DE', 0, 20]],
+            [['FGHI', 0, 14], ['JKLM', 0, 34]], [['N', 0, 14]],
+        ], $this->lines($pages));
+        self::assertSame('ff0000', $pages[2][0]->color);
+        self::assertSame([1 => '000000'], $pages[2][0]->colorChanges);
+    }
+
+    public function testATallSpanCanStartOnAWiderSheet(): void
+    {
+        $pages = $this->pages('A<br>B<br>C<br>D<br>E<br><span>F</span>GHIJKLMN', self::TALL, self::TWO_LINES);
+        self::assertSame([
+            [['E', 0, 14]], [['FGHI', 0, 20]], [['JK', 0, 14], ['LM', 0, 34]], [['N', 0, 14]],
+        ], $this->lines(array_slice($pages, 2)));
+        self::assertSame('ff0000', $pages[3][0]->color);
+        self::assertSame([1 => '000000'], $pages[3][0]->colorChanges);
+    }
+
+    public function testLineHeightDependsOnWhichSpansFitAtTheNewWidth(): void
+    {
+        $pages = $this->pages('ABCDEFGHIJ<span>K</span>LMNOPQRST', self::TALL, self::TWO_LINES);
+        self::assertSame([
+            [['AB', 0, 14], ['CD', 0, 34]], [['EFGH', 0, 14]], [['IJ', 0, 14]],
+            [['KLMN', 0, 20]], [['OP', 0, 14], ['QR', 0, 34]], [['ST', 0, 14]],
+        ], $this->lines($pages));
+        self::assertSame([], $pages[2][0]->colorChanges);
+        self::assertSame('ff0000', $pages[3][0]->color);
+        self::assertSame([1 => '000000'], $pages[3][0]->colorChanges);
+    }
+
+    public function testTheLineCanWrapBeforeTheTallSpanOnTheNewSheet(): void
+    {
+        $css = 'span {font-size:20px; line-height:32px; color:red}';
+        $pages = $this->pages('A<br>B<br>C<br>AB<span>CD</span>EFGH', $css, self::TWO_LINES);
+        self::assertSame([
+            [['AB', 0, 14]], [['CDE', 0, 22]], [['FG', 0, 14], ['H', 0, 34]],
+        ], $this->lines(array_slice($pages, 2)));
+        self::assertSame(20, $pages[3][0]->fontSizePx);
+        self::assertSame([2 => 16], $pages[3][0]->sizeChanges);
+        self::assertSame([2 => '000000'], $pages[3][0]->colorChanges);
+    }
+
+    public function testLineHeightIncludesBothRaisedAndLoweredText(): void
+    {
+        $css = 'span {vertical-align:6px} i {vertical-align:-5px}';
+        $pages = $this->pages('A<br>B<br>C<br><span>D</span><i>E</i>FGHIJ', $css, self::TWO_LINES);
+        self::assertSame([['DE', 0, 20]], $this->lines($pages)[2]);
+        self::assertSame([6, -5], $pages[2][0]->riseChanges);
+        self::assertSame(11, $pages[2][0]->belowBaselinePx);
+        self::assertSame([], $pages[3][0]->riseChanges);
+    }
+
+    public function testAnEmptySpanAffectsOnlyItsOwnLineHeight(): void
+    {
+        $pages = $this->pages('A<br>B<br>C<br>D<span></span>EFGHIJKLMN', self::TALL, self::TWO_LINES);
+        self::assertSame([['DE', 0, 20]], $this->lines($pages)[2]);
+        self::assertSame('000000', $pages[2][0]->color);
+        self::assertSame([], $pages[2][0]->colorChanges);
+        self::assertSame([['FGHI', 0, 14], ['JKLM', 0, 34]], $this->lines($pages)[3]);
+    }
+
+    public function testAnInsideListMarkerStaysWithTheFirstLineOnTheNextSheet(): void
+    {
+        $css = self::TALL.'@page {width:120px} @page:right {width:80px} ol {list-style:inside decimal; padding:0}';
+        $pages = $this->pages('A<br>B<br>C<ol><li><span>AB</span> CD</li></ol>', $css, self::TWO_LINES);
+        self::assertSame([[['C', 0, 14]], [['AB CD', 28.8, 20]]], $this->lines(array_slice($pages, 1)));
+        self::assertSame(['1.'], array_column($pages[2][0]->markers, 'text'));
+        self::assertSame([2 => '000000'], $pages[2][0]->colorChanges);
+    }
+
+    public function testTheFirstLineKeepsItsIndentOnTheNextSheet(): void
+    {
+        $pages = $this->pages('A<br>B<br>C<p><span>ABCD</span>EFGH</p>', self::TALL.'p {text-indent:10px}', self::TWO_LINES);
+        self::assertSame([
+            [['A', 10, 20]], [['BCDE', 0, 20]], [['FG', 0, 14], ['H', 0, 34]],
+        ], $this->lines(array_slice($pages, 2)));
+        self::assertSame([3 => '000000'], $pages[3][0]->colorChanges);
+    }
+
+    public function testAContinuationLineKeepsItsHangingIndentOnTheNextSheet(): void
+    {
+        $css = self::TALL.'p {text-indent:10px hanging}';
+        $pages = $this->pages('A<br>B<p>ABCD<span>EFGH</span>IJKL</p>', $css, self::TWO_LINES);
+        self::assertSame([
+            [['ABCD', 0, 14]], [['E', 10, 20]], [['FGH', 10, 20]], [['I', 10, 14], ['J', 10, 34]], [['KL', 10, 14]],
+        ], $this->lines(array_slice($pages, 1)));
+    }
+
+    public function testTheFirstLineIncludesTopPaddingAndTheHeightOfTheTallestSpan(): void
+    {
+        $css = self::TALL.'p {padding-top:5px}';
+        $pages = $this->pages('A<br>B<br>C<p><span>ABCD</span>EFGH</p>', $css, self::TWO_LINES);
+        self::assertSame([
+            [['C', 0, 14]], [['AB', 0, 25]], [['CDEF', 0, 20]], [['GH', 0, 14]],
+        ], $this->lines(array_slice($pages, 1)));
+    }
+
+    public function testLinkAndColorStayWithTheRewrappedText(): void
+    {
+        $css = self::TWO_LINES.'a {line-height:32px; color:red}';
+        $body = 'A<br>B<br>C<br><a href="https://example.org/">DEFG</a>HIJKL';
+        $pages = $this->pages($body, '', $css);
+        self::assertSame([['DE', 0, 20]], $this->lines($pages)[2]);
+        self::assertSame([['FGHI', 0, 20]], $this->lines($pages)[3]);
+        self::assertSame('ff0000', $pages[3][0]->color);
+        self::assertSame([2 => '000000'], $pages[3][0]->colorChanges);
+        $pdf = Pdf::html('<style>'.$css.'</style>'.$body, externalLinks: true)->output();
+        self::assertSame(1, substr_count($pdf, '/S /Link '));
+        self::assertSame(2, substr_count($pdf, '/Subtype /Link '));
+        self::assertSame(2, substr_count($pdf, '/Rect [0.000000 6.000000 14.400000 30.000000]'));
+    }
+
+    public function testTallTextMustFitOnTheNewSheet(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('automatic page break');
-        Pdf::html('<style>'.self::PAGES.'@page {height:40px} span {font-size:20px}</style>'
-            .'<p>ABCD<span>EFGH</span>IJKLMNOPQRSTUVWXYZ</p>');
+        $this->expectExceptionMessage('does not fit in the printable area');
+        $this->pages('A<br>B<br><span>C</span>', self::TALL.'@page:right {height:30px}', self::TWO_LINES);
+    }
+
+    public function testARepeatedSpanKeepsItsSizeAndColorAcrossPageBreaks(): void
+    {
+        $body = str_repeat('AB<span>CD</span>EF', 200);
+        $pages = $this->pages($body, self::TALL.'span {font-size:20px}', self::TWO_LINES);
+        $text = '';
+        $styles = [];
+        foreach (array_merge(...$pages) as $line) {
+            $size = $line->fontSizePx;
+            $color = $line->color;
+            foreach (str_split($line->text) as $index => $character) {
+                $size = $line->sizeChanges[$index] ?? $size;
+                $color = $line->colorChanges[$index] ?? $color;
+                $text .= $character;
+                $styles[] = [$size, $color];
+            }
+        }
+        $plain = [16, '000000'];
+        $tall = [20, 'ff0000'];
+        self::assertSame(str_repeat('ABCDEF', 200), $text);
+        self::assertSame(array_merge(...array_fill(0, 200, [$plain, $plain, $tall, $tall, $plain, $plain])), $styles);
+    }
+
+    public function testTheLeaderStaysWithItsLabelWhenATallLineIsRewrapped(): void
+    {
+        $css = self::TALL.'@page {width:120px} @page:right {width:60px} p::after {content:leader(dotted) "1"}';
+        $pages = $this->pages('A<br>B<br>C<p><span>Q</span></p>', $css, self::TWO_LINES);
+        self::assertSame([[['C', 0, 14]], [['Q....1', 0, 20]]], $this->lines(array_slice($pages, 1)));
+        self::assertSame([1 => '000000'], $pages[2][0]->colorChanges);
+    }
+
+    public function testAnInlineHeightChangePreservesTheOriginalTextAndParagraphTag(): void
+    {
+        $body = '<p>ABCDEFGHIJ<span>K</span>LMNOPQRST</p>';
+        $pages = $this->pages($body, self::TALL, self::TWO_LINES);
+        $lines = array_merge(...$pages);
+        self::assertSame('ABCDEFGHIJKLMNOPQRST', implode('', array_map(static fn ($line) => $line->sourceText(), $lines)));
+        $pdf = Pdf::html('<style>'.self::TWO_LINES.self::TALL.'</style>'.$body);
+        self::assertSame(1, substr_count($pdf->output(), '/S /P '));
+    }
+
+    public function testATallLineThatFitsExactlyStaysOnTheCurrentSheet(): void
+    {
+        $pages = $this->pages('A<br>B<br>C<br><span>D</span>EFGHIJKLMN', self::TALL.'@page {height:52px}', self::TWO_LINES);
+        self::assertSame([['C', 0, 14], ['DEFG', 0, 40]], $this->lines($pages)[1]);
+    }
+
+    public function testLineHeightIncludesTheDisplayedHyphen(): void
+    {
+        $pages = $this->pages('A<br>B<br>C<br>AB<span>&shy;</span>CDEFGHIJ', self::TALL.'@page:right {width:30px}',
+            self::TWO_LINES);
+        self::assertSame([['AB-', 0, 20]], $this->lines($pages)[2]);
+        self::assertSame('AB', $pages[2][0]->sourceText());
+        self::assertSame([2 => 'ff0000'], $pages[2][0]->colorChanges);
+        self::assertSame([['CDEF', 0, 14], ['GHIJ', 0, 34]], $this->lines($pages)[3]);
     }
 
     public function testOffsetsForRepeatedStyleChangesStayTheSameAcrossSheets(): void
