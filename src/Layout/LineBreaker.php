@@ -173,28 +173,29 @@ final readonly class LineBreaker
         ?array $leader = null,
         bool $allowOverflow = false,
         string $wrapStyle = 'auto',
+        int $offset = 0,
+        ?array $positions = null,
     ): Generator {
         $limit = $this->limit($width);
         $first = $firstWidth === null ? $limit : $this->limit($firstWidth);
         $lines = $leader === null && $markerAdvance === 0 && $this->widths === null && $this->fonts === []
             && (!$allowOverflow || min($first, $limit) >= $this->minimumAdvance)
             && $breaks === [] && $wrapModes === [] && $spaceModes === [] && $this->wordSpacingPx === 0 && !$this->anywhere
-            ? $this->courierLines($text, intdiv($first, $this->minimumAdvance), intdiv($limit, $this->minimumAdvance))
+            ? $this->courierLines($text, intdiv($first, $this->minimumAdvance), intdiv($limit, $this->minimumAdvance), $offset)
             : $this->measuredLines($text, $first - $markerAdvance, $limit, $breaks, $wrapModes, $spaceModes,
                 $firstIndent * 1000 + $markerAdvance, $restIndent * 1000, $markerAdvance > 0 && $breakAfterMarker,
-                $leader, $allowOverflow);
+                $leader, $allowOverflow, start: $offset, positions: $positions);
         if ($leader === null && in_array($wrapStyle, ['balance', 'pretty', 'avoid-short-last-line'], true)) {
-            $measure = fn (array $cuts, int $start = 0): Generator => $this->measuredLines(
-                $text, $start === 0 ? $first - $markerAdvance : $limit, $limit, $breaks, $wrapModes, $spaceModes,
-                $start === 0 ? $firstIndent * 1000 + $markerAdvance : $restIndent * 1000,
-                $restIndent * 1000, false, null, false, $cuts, $start,
+            $measure = fn (array $cuts, ?int $start = null): Generator => $this->measuredLines(
+                $text, ($start ?? $offset) === $offset ? $first - $markerAdvance : $limit, $limit, $breaks, $wrapModes, $spaceModes,
+                ($start ?? $offset) === $offset ? $firstIndent * 1000 + $markerAdvance : $restIndent * 1000,
+                $restIndent * 1000, false, null, false, $cuts, $start ?? $offset, $positions,
             );
             $available = ($firstWidth ?? $width) * 1000 - $markerAdvance;
             $lines = $wrapStyle === 'balance'
                 ? $this->balancedLines($lines, $available, $width * 1000, $measure)
                 : $this->endingLines($lines, $available, $width * 1000, $measure, $wrapStyle === 'pretty');
         }
-        $offset = 0;
         foreach ($lines as $result) {
             $line = $result[0];
             $offset += strlen($line);
@@ -313,11 +314,10 @@ final readonly class LineBreaker
         }
     }
 
-    private function courierLines(string $text, int $first, int $rest): Generator
+    private function courierLines(string $text, int $first, int $rest, int $start): Generator
     {
-        $start = 0;
+        $columns = $first;
         while (true) {
-            $columns = $start === 0 ? $first : $rest;
             if ($columns < 1) {
                 throw new InvalidArgumentException('The next glyph is wider than the block.');
             }
@@ -329,6 +329,7 @@ final readonly class LineBreaker
             }
             yield $start => [substr($chunk, 0, $end), $end * $this->minimumAdvance];
             $start += $end;
+            $columns = $rest;
             if ($text[$start] === ' ' || $text[$start] === "\n") {
                 ++$start;
             }
@@ -345,8 +346,22 @@ final readonly class LineBreaker
         return $line[1] - 1000 * $this->letterSpacingPx;
     }
 
-    private static function activeBefore(array $changes, int $offset): InlineBox|WrapMode|array|null
+    private static function activeBefore(array $changes, int $offset, ?array $positions): InlineBox|WrapMode|array|null
     {
+        if ($positions !== null) {
+            $low = 0;
+            $high = count($positions);
+            while ($low < $high) {
+                $middle = intdiv($low + $high, 2);
+                if ($positions[$middle] < $offset) {
+                    $low = $middle + 1;
+                } else {
+                    $high = $middle;
+                }
+            }
+
+            return $low > 0 ? $changes[$positions[$low - 1]] : null;
+        }
         foreach ($changes as $at => $value) {
             if ($at >= $offset) {
                 break;
@@ -572,15 +587,16 @@ final readonly class LineBreaker
         bool $allowOverflow,
         array $cuts = [],
         int $start = 0,
+        ?array $positions = null,
     ): Generator {
         [$leaderAt, $patternLength, $mayWrap] = $leader ?? [PHP_INT_MAX, 0, false];
         $font = $this->base;
         $mode = WrapMode::AllowSplits;
         $spaces = [SpaceMode::Collapse, null];
         if ($start > 0) {
-            $font = self::activeBefore($this->fonts, $start) ?? $font;
-            $mode = self::activeBefore($wrapModes, $start) ?? $mode;
-            $spaces = self::activeBefore($spaceModes, $start) ?? $spaces;
+            $font = self::activeBefore($this->fonts, $start, $positions[0] ?? null) ?? $font;
+            $mode = self::activeBefore($wrapModes, $start, $positions[1] ?? null) ?? $mode;
+            $spaces = self::activeBefore($spaceModes, $start, $positions[2] ?? null) ?? $spaces;
         }
         $index = 0;
         do {

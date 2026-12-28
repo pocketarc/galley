@@ -65,11 +65,13 @@ final class TextLayout
     private ?WeakMap $wrappedText = null;
     private array $coverMinimums = [];
     private ?array $spanningMinimums = null;
+    private ?int $sheetBottom = null;
 
     private function __construct(
         private readonly Flow $flow,
         private readonly int $resumeAfter = 0,
         private readonly bool $openingOnly = false,
+        private readonly bool $wrapPerSheet = false,
     ) {
         $this->breaker = $this->breakerFor($flow->rootAlignment->font);
         $this->pageName = $flow->firstPageName;
@@ -317,10 +319,24 @@ final class TextLayout
 
             return [$plan, $rows->getReturn() === SectionFailure::PageLimit];
         };
-        foreach (Paginator::groups($this->rows(), $nextPaper, $planFrom, $resume, $coverProgress, $sections, $this->flow->startsLeft) as $rows) {
+        $wrap = $sections === null && !$this->openingOnly && !$this->wrapPerSheet ? $this->resumeText(...) : null;
+        $groups = Paginator::groups($this->rows(), $nextPaper, $planFrom, $resume, $coverProgress, $sections,
+            $this->flow->startsLeft, $wrap);
+        foreach ($groups as $rows) {
             yield $rows;
             ++$this->sheetIndex;
         }
+    }
+
+    private function resumeText(int $preceding): Generator
+    {
+        if ($this->sheetIndex !== 1 || $this->forcedSheets !== []) {
+            throw new InvalidArgumentException(Paginator::WIDTH_CHANGE);
+        }
+        // Only the first sheet has been emitted. One replay locates where to resume wrapping the text one sheet at a time.
+        $layout = new self($this->flow, $this->resumeAfter + $preceding, wrapPerSheet: true);
+
+        return $layout->groups(null);
     }
 
     private function rewrap(
@@ -982,6 +998,15 @@ final class TextLayout
 
     private function block(Block $block, ?BlockBox $parent): Generator
     {
+        // Galley can break before wrapping the next line only if any line can start a sheet
+        // and the block adds no height beyond its lines.
+        if ($this->wrapPerSheet && ($block->height !== null || $block->minimumHeight > 0 || $block->intrinsicHeight > 0
+            || $block->paddingTop !== 0 || $block->paddingBottom !== 0 || $block->borderTop > 0 || $block->borderBottom > 0
+            || $block->marginTop !== 0 || $block->marginBottom !== 0 || $block->marker !== null
+            || $block->breakBefore === PageBreak::Avoid || $block->breakAfter === PageBreak::Avoid
+            || $block->breakInside === PageBreak::Avoid)) {
+            throw new InvalidArgumentException(Paginator::WIDTH_CHANGE);
+        }
         $breaker = $this->breakerFor($block->alignment->font);
         $box = new BlockBox($block, $parent, $breaker);
         // An empty block can occupy its own sheet. For a block with children, top padding uses the width of
@@ -1290,7 +1315,35 @@ final class TextLayout
             return;
         }
 
+        if ($this->wrapPerSheet) {
+            $alignment = $parent->alignment ?? $this->flow->rootAlignment;
+            if ($inline->variableHeight || $inline->leader !== null || $alignment->widows > 1 || $alignment->orphans > 1) {
+                throw new InvalidArgumentException(Paginator::WIDTH_CHANGE);
+            }
+            if ($this->rowCount >= $this->resumeAfter) {
+                if ($this->sheetBottom === null) {
+                    $this->sheetBottom = $this->cursor + $this->paper->printableHeightPx;
+                } elseif ($this->cursor + $alignment->font->lineHeightPx > $this->sheetBottom) {
+                    yield from $this->nextTextSheet();
+                }
+            }
+        }
         yield from $this->wrapLines($text, $parent, $keepEmpty, $name, $inline, $firstInBlock, $start, $continuation);
+    }
+
+    private function nextTextSheet(): Generator
+    {
+        yield PageBreak::Forced;
+        $this->paper = $this->paperFor($this->pageName, $this->sheetIndex);
+        $this->sheetBottom = $this->cursor + $this->paper->printableHeightPx;
+    }
+
+    private function indents(TextAlignment $alignment, int $width, bool $firstInBlock, bool $continuation): array
+    {
+        $root = $this->flow->rootAlignment->font;
+        $pixels = $alignment->indent->length->pixels($alignment->indentFont ?? $root, $root, $width, $this->flow->paper);
+
+        return $alignment->indent->offsets($pixels, $firstInBlock, $continuation);
     }
 
     private function spacing(?TextSpacing $value, int $size): int
@@ -1357,11 +1410,7 @@ final class TextLayout
         try {
             $firstIndent = $restIndent = 0;
             if ($alignment->indent !== null && ($text !== '' || $inside !== null)) {
-                $root = $this->flow->rootAlignment->font;
-                $pixels = $alignment->indent->length->pixels(
-                    $alignment->indentFont ?? $root, $root, $width, $this->flow->paper,
-                );
-                [$firstIndent, $restIndent] = $alignment->indent->offsets($pixels, $firstInBlock, $continuation);
+                [$firstIndent, $restIndent] = $this->indents($alignment, $width, $firstInBlock, $continuation);
             }
             $word = $this->spacing($alignment->wordSpacing, $font->sizePx);
             $letter = $this->spacing($alignment->letterSpacing, $font->sizePx);
@@ -1388,7 +1437,8 @@ final class TextLayout
                 $breaks, $wrapModes, $spaceModes, $firstIndent, $restIndent, $markerAdvance, $breakAfterMarker, $leader,
                 $allowOverflow, $alignment->wrapStyle);
             $firstLine = true;
-            foreach ($lines as $result) {
+            while ($lines->valid()) {
+                $result = $lines->current();
                 [$line, $spaceAfter, $lineWidth] = $result;
                 $tabs = $result[3] ?? [];
                 $hung = $result[4] ?? 0;
@@ -1472,10 +1522,28 @@ final class TextLayout
                     return;
                 }
                 if ($this->rowCount === $this->resumeAfter && $row->softWrapAfter) {
-                    // For each-line, a page break within a wrapped line doesn't count as a forced line break.
+                    // For text-indent: each-line, a soft wrap does not start a new indent, even across a page break.
                     yield from $this->lines($inline, $parent, $keepEmpty, $name, false, $start + $offset, true);
                     return;
                 }
+                if (!$row->softWrapAfter || $this->sheetBottom === null
+                    || $this->cursor + $font->lineHeightPx <= $this->sheetBottom) {
+                    $lines->next();
+                    continue;
+                }
+                yield from $this->nextTextSheet();
+                $paper = $this->paper;
+                $error = $parent?->measure($paper);
+                $left = $parent->contentLeft ?? $paper->printableLeftPx;
+                $width = $parent->contentWidth ?? $paper->printableWidthPx;
+                if ($alignment->indent !== null) {
+                    [, $restIndent] = $this->indents($alignment, $width, false, true);
+                }
+                // A fixed origin for text offsets avoids rescanning all remaining spans when the printable width changes.
+                $positions ??= [array_keys($faces), array_keys($wrapModes), array_keys($spaceModes)];
+                $lines = $breaker->wrap($text, $width - $restIndent, $keepEmpty, null, $breaks, $wrapModes,
+                    $spaceModes, $restIndent, $restIndent, allowOverflow: $allowOverflow, wrapStyle: $alignment->wrapStyle,
+                    offset: $offset, positions: $positions);
             }
         } catch (InvalidArgumentException $failure) {
             $row = $this->line(substr($text, $offset), $left, $keepEmpty, $error ?? $failure->getMessage(),

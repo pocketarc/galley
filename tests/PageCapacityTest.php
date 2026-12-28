@@ -53,7 +53,6 @@ final class PageCapacityTest extends TestCase
         self::assertSame(SectionFailure::PageLimit, $capacity->add(new Row(40, 60, $paper, '', PageBreak::Auto, [])));
     }
 
-    #[TestWith(['width:20px', 'The printable width cannot change at an automatic page break after the second sheet.'])]
     #[TestWith(['height:1px', 'The sheet width and height, including margins, must each be between 4 and 19,200 pixels.'])]
     #[TestWith(['height:10px', 'The page must be at least one character wide and one line high.'])]
     public function testLookaheadStopsAtTheFirstRowOnAnUnavailableSheet(string $rule, string $message): void
@@ -305,7 +304,21 @@ final class PageCapacityTest extends TestCase
         }
     }
 
-    #[TestWith(['', ''])]
+    #[TestWith([''])]
+    #[TestWith(['@page :first { width:10px }'])]
+    public function testLookaheadStaysBoundedWhenWidthChangesAfterTheSecondSheet(string $rules): void
+    {
+        $pages = TextLayout::pages($this->measuredFlow('@page :right { width:20px }'.$rules));
+        self::assertSame(['A', 'B'], array_column($pages->current(), 'text'));
+        self::assertSame(['A', 'B', 'C', 'D', 'E'], array_keys(MeasuredRowText::$rows));
+        $pages->next();
+        self::assertSame(['C', 'D'], array_column($pages->current(), 'text'));
+        self::assertSame(['A', 'B', 'C', 'D', 'E'], array_keys(MeasuredRowText::$rows));
+        $pages->next();
+        self::assertSame(['E', 'F'], array_column($pages->current(), 'text'));
+        self::assertSame(['A', 'B', 'C', 'D', 'E', 'F', 'G'], array_keys(MeasuredRowText::$rows));
+    }
+
     #[TestWith(['', '<div style="page:N">Y</div>'])]
     #[TestWith(['@page :first { width:10px }', '<div style="page:N">Y</div>'])]
     #[TestWith(['@page :first { width:10px } @page :left { width:30px }', '<div style="page:N">Y</div>'])]

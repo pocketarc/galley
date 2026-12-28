@@ -189,6 +189,7 @@ sources:
   - tests/DoubleBorderTest.php
   - tests/DocumentSelectorTest.php
   - tests/FilteredSiblingTest.php
+  - tests/AlternatingWidthTest.php
   - tests/FirstPageTest.php
   - tests/FlowRootTest.php
   - tests/FontDefaultsTest.php
@@ -4186,7 +4187,7 @@ In `@page`, `box-sizing: inherit` copies the sizing model of the root `html` ele
 
 Printable height can change at every page break, including automatic breaks between `:left` and `:right` sheets within a named section.
 
-Printable width can change at an automatic break from sheet one to sheet two. Later automatic breaks require equal printable widths, even when the sheets differ in size. A [page name change](/reference/html/#named-pages) or a [forced break before or after a block](/reference/html/#block-layout) allows a new width on any sheet.
+Printable width can change at an automatic break from sheet one to sheet two. A [page name change](#named-pages) or a [forced break before or after a block](#block-layout) allows a new width on any sheet. For text that can break at any line, the width can also [alternate between facing pages](#alternating-printable-widths).
 
 ```html
 <style>
@@ -4198,6 +4199,29 @@ Printable width can change at an automatic break from sheet one to sheet two. La
 ```
 
 Both sides have 96 pixels of printable width. In the default 16-pixel Courier, the paragraph wraps to eight lines, each 20 pixels high. Sheets one and three have 60 pixels of printable height and hold three lines each. Sheets two and four have 20 pixels and hold one line each.
+
+#### Alternating printable widths
+
+Galley can wrap text at a different width on each sheet when every line can start a new sheet.
+
+```html
+<style>
+  @page { size: 40px 20px; margin: 0 }
+  @page :right { width: 20px }
+</style>
+<p>ABCDEFGHIJKL</p>
+```
+
+At 16 pixels in Courier, each character takes 9.6 pixels. Each sheet holds one line. The four sheets contain `AB`, `CDEF`, `GH` and `IJKL`. The PDF keeps one paragraph tag for all four lines.
+
+For an automatic width change onto sheet three or later, the document must meet these conditions.
+
+- The text flows continuously, without named pages, forced page breaks or `avoid` rules for page breaks.
+- `widows` and `orphans` are both 1.
+- Blocks have automatic height, no minimum height and no list markers. Top and bottom margins, padding and borders are zero. These limits apply to content blocks. The sheet can have its own margins, padding and borders.
+- Inline styles leave the line height unchanged. Paragraphs can have different line heights. The text contains no [leaders](#leaders-in-a-table-of-contents).
+
+Galley recalculates percentage block widths, horizontal spacing and indentation on each sheet. The [limits on sheet sizes selected by position](#selecting-sheets-by-position) still apply.
 
 ### Page bleed
 
@@ -4407,7 +4431,7 @@ html { font-family: serif }
 
 The body prints in Times-Roman, the heading in Helvetica and the page number in Helvetica-Bold. A relative weight in a margin box uses the page's numeric weight. With `@page { font-weight: 900 }`, a box set to `lighter` still prints in bold at 700.
 
-For dimensions, margins, padding, borders and outlines set directly in `@page`, `ch`, `ex` and `cap` use the page font. The units `rch`, `rex` and `rcap` always use the root font. For example, a sheet with `size: 30ch 80px` at 16 pixels measures 240 pixels across in Times and 288 pixels in Courier. If the printable width changes after the second sheet, use an explicit page break or change the page name.
+For dimensions, margins, padding, borders and outlines set directly in `@page`, `ch`, `ex` and `cap` use the page font. The units `rch`, `rex` and `rcap` always use the root font. For example, a sheet with `size: 30ch 80px` at 16 pixels measures 240 pixels across in Times and 288 pixels in Courier. The rules for [printable width at page breaks](#printable-dimensions-at-page-breaks) also apply when the font determines the sheet width.
 
 ### Font size and line height in page margins
 
@@ -6803,10 +6827,10 @@ Page selectors reject the names `initial`, `inherit`, `unset`, `revert`, `revert
 
 Whitespace separates `@page` from a page name. The name and any pseudo-classes must stay together, as in `@page Report:first:right`. Galley rejects `@pageReport`, `@page Report :first`, `@page Report:right :first`, unsupported pseudo-classes such as `:empty` and empty entries in a selector list.
 
-Galley throws `InvalidArgumentException` if an automatic break onto the third or a later sheet changes the [printable width](/reference/html/#printable-dimensions-at-page-breaks). For example, with a printable width of 200 pixels on the right and 180 on the left, text can flow from the first sheet to the second. An automatic break onto the third sheet fails.
+An automatic break onto sheet three or later raises `InvalidArgumentException` if the printable width changes and the document falls outside the [conditions for alternating widths](#alternating-printable-widths). For example, adding `p { break-inside: avoid }` to the four-sheet example prevents Galley from changing width at the second automatic break.
 
 Galley checks absolute lengths and media query lengths as it parses them. When a calculation uses only absolute lengths and numbers, Galley checks the full expression even in a rule that never applies. It resolves relative font sizes, page dimensions and block lengths after the cascade. An unused page name never triggers a check of the resulting sheet dimensions.
 
-For example, `@page { size: 400px 201px; margin: 10% }` fails because the top and bottom margins would each be 20.1 pixels. If `@page :first` sets a height of 200 pixels through `size: 400px 200px`, the fractional margins cause an error only when the document needs a second sheet.
+For example, with `@page { size: 400px 201px; margin: 50% }` and `@page :first { margin: 10% }`, the first sheet's top and bottom margins each round from 20.1 to 20 pixels. If the document needs a second sheet, Galley raises `InvalidArgumentException` because the 50% margins leave no room for content.
 
 Galley does not load external stylesheets.

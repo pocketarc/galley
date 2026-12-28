@@ -58,6 +58,7 @@ sources:
   - tests/BorderStyleTest.php
   - tests/CharacterWidthTest.php
   - tests/CssTest.php
+  - tests/AlternatingWidthTest.php
   - tests/FirstPageTest.php
   - tests/FontDefaultsTest.php
   - tests/FontFamilyTest.php
@@ -499,7 +500,7 @@ Here `$paper->printableWidthPx` is 180. The right margin becomes 20 pixels, or 1
 | `new Paper(...)` or `Pdf::html(...)` | `InvalidArgumentException` | The sheet width or height, including margins, is below 4 CSS pixels or above 19,200. Galley checks these limits again after applying `@page`, even if the text would fit. |
 | `new Paper(...)` or `Pdf::html(...)` | `InvalidArgumentException` | A margin, border width or padding value is negative, or the margins, borders and padding leave no printable width or height. |
 | `Pdf::html(...)` | `InvalidArgumentException` | A sheet used by the document has too little printable space for one [root line](/reference/html/#root-line-height) and the root font's narrowest character. Each line of body text must fit the available height after Galley accounts for the [block and its inline text](/reference/html/#inline-font-size-and-line-height). At a font size of 16 pixels, the minimum width is 10 pixels for all Courier faces, 3 for Times-Roman and 4 for all other faces. |
-| `Pdf::html(...)` | `InvalidArgumentException` | An [automatic break](/reference/html/#printable-dimensions-at-page-breaks) onto the third or a later sheet changes `printableWidthPx`. Width can change between sheets one and two or at any forced break, including a change of page name. |
+| `Pdf::html(...)` | `InvalidArgumentException` | An automatic break onto sheet three or later changes `printableWidthPx` and the document falls outside the [conditions for alternating widths](/reference/html/#alternating-printable-widths). Width can change between sheets one and two or at any forced break, including a change of page name. |
 | `Pdf::html(...)` | `InvalidArgumentException` | A block violates the [layout limits](/reference/html/#block-layout), a character or unbreakable phrase is too wide without a [scroll container](/reference/html/#scroll-containers-in-print) or [text overflow marker](/reference/html/#text-overflow), or content overflows a fixed height or forces a break inside it. |
 | `Pdf::html(...)` | `InvalidArgumentException` | A [margin box](/reference/html/#margin-boxes) uses an unsupported position, declaration, character, counter name or style. |
 | `Pdf::html(...)` | `InvalidArgumentException` | A counter declaration has an invalid name, a malformed list or an amount outside the signed 32-bit range (`-2147483648` through `2147483647`). |
