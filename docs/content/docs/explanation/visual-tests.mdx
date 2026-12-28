@@ -514,6 +514,8 @@ sources:
   - proof/wpt/css/CSS2/normal-flow/containing-block-percent-padding-bottom.html
   - proof/fixtures/percentage-block-padding-print.html
   - proof/fixtures/percentage-block-padding-ref.html
+  - proof/fixtures/clipped-labels-print.html
+  - proof/fixtures/clipped-labels-ref.html
   - proof/fixtures/scroll-containers-print.html
   - proof/fixtures/scroll-containers-ref.html
   - proof/fixtures/overflow-variables-print.html
@@ -1629,6 +1631,7 @@ sources:
   - tests/PredefinedColorTest.php
   - tests/LinearSrgbTest.php
   - tests/InkClippingTest.php
+  - tests/ClippedTextTest.php
   - tests/ScrollContainerTest.php
   - tests/OverflowClipMarginTest.php
   - tests/InheritedBackgroundTest.php
@@ -2221,6 +2224,12 @@ In `overflow-variables-print.html`, each navy bar starts at 136 by 40 pixels. Th
 The third section sets `--axes: clip` and `--cut: calc(-.5em)`. With a 16-pixel font the inset is 8 pixels on all four sides. The reference uses light blue borders around a 120 by 24 pixel bar. It would show a difference if the second section's axis setting carried over.
 
 `OverflowClipMarginTest.php` also reads [29 parsing cases and 25 computed values](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-overflow/parsing) from WPT. It runs each case once with a literal value and once through a variable. It checks the box and pixel offset for all 48 supported values, including 14 calculations, and verifies that Galley rejects all six invalid values.
+
+## Why the short label moves to the right
+
+In `clipped-labels-print.html`, each paragraph is six characters wide. The first centers its text and the second aligns it to the right. Both long labels use [`nowrap`](/reference/html/#white-space). Each starts at the left because it exceeds the line width. The [scroll containers](/reference/html/#scroll-containers-in-print) hide everything past the sixth character.
+
+The space after the second label lets `OK` move to the next line. Those two letters fit, so right alignment moves them four characters across. The reference prints only `BOX-12`, `Gate 1` and `OK`, with a 48-pixel left margin on the last paragraph. `ClippedTextTest.php` checks that the original labels survive in full.
 
 ## Why the three navy bars have different sizes
 
@@ -3446,7 +3455,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 624 comparisons. In 357 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 46 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 625 comparisons. In 357 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 46 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

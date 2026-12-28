@@ -21,7 +21,7 @@ final class Row
     public bool $canMeasureSuffix = true;
     public int $markerAdvance = 0;
     public int $leaderBytes = 0;
-    public bool $preservesSpaces = false;
+    public bool $unboundedLineLength = false;
     public int $avoidInsideDepth = 0;
     public ?LineBreaker $breaker = null;
 

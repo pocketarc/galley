@@ -170,14 +170,17 @@ final readonly class LineBreaker
         int $markerAdvance = 0,
         bool $breakAfterMarker = false,
         ?array $leader = null,
+        bool $allowOverflow = false,
     ): Generator {
         $limit = $this->limit($width);
         $first = $firstWidth === null ? $limit : $this->limit($firstWidth);
         $lines = $leader === null && $markerAdvance === 0 && $this->widths === null && $this->fonts === []
+            && (!$allowOverflow || min($first, $limit) >= $this->minimumAdvance)
             && $breaks === [] && $wrapModes === [] && $spaceModes === [] && $this->wordSpacingPx === 0 && !$this->anywhere
             ? $this->courierLines($text, intdiv($first, $this->minimumAdvance), intdiv($limit, $this->minimumAdvance))
             : $this->measuredLines($text, $first - $markerAdvance, $limit, $breaks, $wrapModes, $spaceModes,
-                $firstIndent * 1000 + $markerAdvance, $restIndent * 1000, $markerAdvance > 0 && $breakAfterMarker, $leader);
+                $firstIndent * 1000 + $markerAdvance, $restIndent * 1000, $markerAdvance > 0 && $breakAfterMarker,
+                $leader, $allowOverflow);
         $offset = 0;
         foreach ($lines as $result) {
             [$line, $advance] = $result;
@@ -290,6 +293,7 @@ final readonly class LineBreaker
         int $restIndent,
         bool $breakAfterMarker,
         ?array $leader,
+        bool $allowOverflow,
     ): Generator {
         [$leaderAt, $patternLength, $mayWrap] = $leader ?? [PHP_INT_MAX, 0, false];
         $start = 0;
@@ -335,7 +339,8 @@ final readonly class LineBreaker
                         }
                         if ($suffix === '') {
                             $candidate = true;
-                        } elseif ($used + $extra > $limit) {
+                        } elseif ($used + $extra > $limit && (!$allowOverflow || $break !== null
+                            || $this->anywhere || $mode->allowsEmergencyBreak())) {
                             $candidate = null;
                             $extra = 0;
                         }
@@ -369,7 +374,7 @@ final readonly class LineBreaker
                 if ($current === SpaceMode::Hang) {
                     $hanging += $advance;
                     ++$hung;
-                } elseif ($used + $advance > $limit) {
+                } elseif ($used + $advance > $limit && ($break !== null || !$allowOverflow || $end >= $leaderAt)) {
                     if ($end >= $leaderAt && $break === null) {
                         throw new InvalidArgumentException('The leader and its label must fit on one line.');
                     }

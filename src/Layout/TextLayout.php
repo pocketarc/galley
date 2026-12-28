@@ -446,8 +446,9 @@ final class TextLayout
             if ($row->line === null) {
                 continue;
             }
-            // A line can have more characters than columns when preserved spaces hang past the line end or take up no width.
-            if ($row->preservesSpaces) {
+            // Clipping alone or preserved spaces alone can each let a line carry more characters than its width predicts,
+            // so the cover page estimator cannot bound line length.
+            if ($row->unboundedLineLength) {
                 return $minimum;
             }
             $breaker = $row->breaker ?? $this->breaker;
@@ -1263,7 +1264,8 @@ final class TextLayout
         if ($leader !== null) {
             $leader[0] -= $start;
         }
-        $preservesSpaces = $leader !== null || $spaceModes !== [] || str_contains($text, InlineText::NO_BREAK_SPACE);
+        $allowOverflow = $parent->constraint->allowsTextOverflow ?? false;
+        $unbounded = $allowOverflow || $leader !== null || $spaceModes !== [] || str_contains($text, InlineText::NO_BREAK_SPACE);
         try {
             $firstIndent = $restIndent = 0;
             if ($alignment->indent !== null && ($text !== '' || $inside !== null)) {
@@ -1295,7 +1297,8 @@ final class TextLayout
                 $breakAfterMarker = isset($breaks[0]) || $mode->allowsEmergencyBreak();
             }
             $lines = $breaker->wrap($text, $width - $restIndent, $keepEmpty, $width - $firstIndent,
-                $breaks, $wrapModes, $spaceModes, $firstIndent, $restIndent, $markerAdvance, $breakAfterMarker, $leader);
+                $breaks, $wrapModes, $spaceModes, $firstIndent, $restIndent, $markerAdvance, $breakAfterMarker, $leader,
+                $allowOverflow);
             $firstLine = true;
             foreach ($lines as $result) {
                 [$line, $spaceAfter, $lineWidth] = $result;
@@ -1335,7 +1338,8 @@ final class TextLayout
                     }
                 }
                 $aligned = $hung === 0 ? $line : substr($line, 0, -$hung);
-                [$shift, $wordSpacing, $letterSpacing] = $alignment->offsets($aligned, $free, $wraps);
+                // Overlong lines use the leading edge, including for centered and right-aligned text.
+                [$shift, $wordSpacing, $letterSpacing] = $alignment->offsets($aligned, max(0, $free), $wraps);
                 if ($tabs !== []) {
                     // PDF word spacing applies to the space used for copying a tab and counts toward the tab stop.
                     foreach ($tabs as $at => $adjustment) {
@@ -1362,11 +1366,11 @@ final class TextLayout
                 $inline->placeStrings($row, $lineStart, $lineStart + $length, !$wraps);
                 $row->breaker = $breaker;
                 $row->softWrapAfter = $wraps;
-                $row->preservesSpaces = $preservesSpaces;
+                $row->unboundedLineLength = $unbounded;
                 $row->markerAdvance = $advance;
                 // The backward scan requires a constant trailing gap. Rewrap lines with variable spacing before measuring them.
                 $row->canMeasureSuffix = $deltas === [] && $advance === 0 && $indent === $restIndent && !$inline->variableHeight
-                    && $wrapModes === [] && !$row->preservesSpaces && !$inline->hasHyphens;
+                    && $wrapModes === [] && !$unbounded && !$inline->hasHyphens;
                 if ($this->wrappedText !== null && !$row->softWrapAfter && $line !== $text) {
                     // Rows from several paragraphs can be buffered at once.
                     $this->wrappedText[$row] = [$text, $width - $restIndent, $breaks];
@@ -1384,7 +1388,7 @@ final class TextLayout
         } catch (InvalidArgumentException $failure) {
             $row = $this->line(substr($text, $offset), $left, $keepEmpty, $error ?? $failure->getMessage(),
                 $parent, $constraint);
-            $row->preservesSpaces = $preservesSpaces;
+            $row->unboundedLineLength = $unbounded;
             yield $row;
         }
     }
