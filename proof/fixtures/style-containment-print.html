@@ -1,0 +1,15 @@
+<!doctype html>
+<link rel="match" href="style-containment-ref.html">
+<style>
+  @page { size: 200px 140px; margin: 10px; }
+  body { counter-reset: chapter; }
+  h2 { counter-increment: chapter; }
+  aside { contain: style; }
+  h2::before { content: counters(chapter, ".") " "; }
+</style>
+<h2>Orders</h2>
+<aside>
+  <h2>Fees</h2>
+  <h2>Tax</h2>
+</aside>
+<h2>Total</h2>

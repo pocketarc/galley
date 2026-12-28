@@ -187,6 +187,12 @@ final class Declarations
                     'none' => [$name => []],
                     default => self::quotes($value, $strings),
                 };
+            } elseif (!$page && $name === 'contain') {
+                $properties = match ($value) {
+                    'style', 'inherit' => [$name => $value],
+                    'none', 'initial', 'unset' => [$name => 'none'],
+                    default => [],
+                };
             } elseif (!$page && $name === 'content-visibility') {
                 $properties = match ($value) {
                     'hidden' => [$name => 'hidden'],

@@ -240,6 +240,7 @@ sources:
   - tests/MarginBackgroundTest.php
   - tests/MarginBoxBorderTest.php
   - tests/ElementCounterTest.php
+  - tests/StyleContainmentTest.php
   - tests/ReversedCounterTest.php
   - tests/NamedCounterStyleTest.php
   - tests/PaddedCounterStyleTest.php
@@ -1310,7 +1311,7 @@ An [ordered list](https://html.spec.whatwg.org/multipage/grouping-content.html#t
 
 The markers read `IV.`, `VIII.` and `IX.`. The `value` attribute changes the current number and subsequent items continue from it. Both `start` and `value` accept integers from `-2147483648` through `2147483647`. Galley skips leading ASCII whitespace, reads an optional sign and takes the first run of digits. It reads `10xyz` as 10 and ignores a value with no digits after the optional sign.
 
-With `<ol reversed>`, three visible items count down from 3 to 1. Hidden items take no number. Use `<ol reversed start="10">` to count down from 10. Without a fixed start, Galley uses the [reversed counter calculation](#reversed-counters). For example, if the second item sets `value="6"`, the first item gets 7.
+With `<ol reversed>`, three visible items count down from 3 to 1. Items with `display: none` take no number. An item with [hidden contents](#hidden-contents) takes a number even though its marker disappears. Use `<ol reversed start="10">` to count down from 10. Without a fixed start, Galley uses the [reversed counter calculation](#reversed-counters). For example, if the second item sets `value="6"`, the first item gets 7.
 
 | `type` on the list or item | CSS `list-style-type` | First three markers |
 | --- | --- | --- |
@@ -2411,9 +2412,36 @@ Use `var()` for the name, the amount or the entire list of counters. For each of
 
 The paragraphs read `2. Pack` and `1. Ship`. Galley calculates the start of the [reversed counter](#reversed-counters) after it resolves both variables.
 
-Galley processes each element, its prefix, its children and its suffix in order. It skips hidden subtrees and suppressed prefixes and suffixes. An empty string still creates a box and can change a counter.
+Galley processes each element, its prefix, its children and its suffix in order. It skips elements with `display: none` and suppressed prefixes and suffixes. A block with [hidden contents](#hidden-contents) still updates its own counters. An empty string still creates a box and can change a counter.
 
 Element counters are separate from [page counters](#page-counters). Galley reserves the lowercase names `page` and `pages` for pagination. To reuse a printed number in a [running title](#running-headers-and-footers) or bookmark, use `content(before)` or `content(after)`.
+
+#### Style containment
+
+[`contain: style`](https://drafts.csswg.org/css-contain-2/#containment-style) gives an element’s children and generated content their own scope for counter changes and quotation marks. The element itself still updates counters in the surrounding scope.
+
+```html
+<style>
+  body { counter-reset: chapter }
+  aside { contain: style }
+  h2 { counter-increment: chapter }
+  h2::before { content: counters(chapter, ".") " " }
+</style>
+<h2>Orders</h2>
+<aside>
+  <h2>Fees</h2>
+  <h2>Tax</h2>
+</aside>
+<h2>Total</h2>
+```
+
+The headings read `1 Orders`, `1.1 Fees`, `1.2 Tax` and `2 Total`. Replacing `counters(chapter, ".")` with `counter(chapter)` prints only the innermost number. In that case, the two headings inside the aside read `1 Fees` and `2 Tax`.
+
+A prefix on the aside can read the outer value with `counter(chapter)`. The first `counter-increment` or `counter-set` inside the aside starts a nested counter if the only existing counter is outside. The usual rules for siblings and descendants apply to the new counter. Changes inside the aside do not affect the starting value of an outer [reversed counter](#reversed-counters).
+
+Quotation marks start at the surrounding depth. After the element, Galley restores that depth even if `open-quote`, `close-quote`, `no-open-quote` or `no-close-quote` changed it inside. A page break leaves the scope intact.
+
+Galley accepts `contain` on `html`, `body`, [content blocks](#content-blocks), [inline text elements](#inline-fonts), `br`, `wbr` and [`::details-content`](#disclosure-content). Use `none` (the default), `initial` or `unset` to leave the surrounding scope in effect. With `inherit`, a child of an element with `contain: style` starts another scope. Galley rejects other containment types and combinations such as `style layout`.
 
 #### Reversed counters
 
