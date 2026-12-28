@@ -172,7 +172,7 @@ final readonly class LineBreaker
         bool $breakAfterMarker = false,
         ?array $leader = null,
         bool $allowOverflow = false,
-        bool $balance = false,
+        string $wrapStyle = 'auto',
     ): Generator {
         $limit = $this->limit($width);
         $first = $firstWidth === null ? $limit : $this->limit($firstWidth);
@@ -183,12 +183,16 @@ final readonly class LineBreaker
             : $this->measuredLines($text, $first - $markerAdvance, $limit, $breaks, $wrapModes, $spaceModes,
                 $firstIndent * 1000 + $markerAdvance, $restIndent * 1000, $markerAdvance > 0 && $breakAfterMarker,
                 $leader, $allowOverflow);
-        if ($balance && $leader === null) {
-            $measure = fn (array $cuts): Generator => $this->measuredLines(
-                $text, $first - $markerAdvance, $limit, $breaks, $wrapModes, $spaceModes,
-                $firstIndent * 1000 + $markerAdvance, $restIndent * 1000, false, null, false, $cuts,
+        if ($leader === null && ($wrapStyle === 'balance' || $wrapStyle === 'avoid-short-last-line')) {
+            $measure = fn (array $cuts, int $start = 0): Generator => $this->measuredLines(
+                $text, $start === 0 ? $first - $markerAdvance : $limit, $limit, $breaks, $wrapModes, $spaceModes,
+                $start === 0 ? $firstIndent * 1000 + $markerAdvance : $restIndent * 1000,
+                $restIndent * 1000, false, null, false, $cuts, $start,
             );
-            $lines = $this->balancedLines($lines, ($firstWidth ?? $width) * 1000 - $markerAdvance, $width * 1000, $measure);
+            $available = ($firstWidth ?? $width) * 1000 - $markerAdvance;
+            $lines = $wrapStyle === 'balance'
+                ? $this->balancedLines($lines, $available, $width * 1000, $measure)
+                : $this->avoidShortLastLine($lines, $available, $width * 1000, $measure);
         }
         $offset = 0;
         foreach ($lines as $result) {
@@ -320,10 +324,10 @@ final readonly class LineBreaker
             $chunk = substr($text, $start, $columns + 1);
             $end = strpos(wordwrap($chunk, $columns, "\n", true), "\n");
             if ($end === false) {
-                yield [$chunk, strlen($chunk) * $this->minimumAdvance];
+                yield $start => [$chunk, strlen($chunk) * $this->minimumAdvance];
                 return;
             }
-            yield [substr($chunk, 0, $end), $end * $this->minimumAdvance];
+            yield $start => [substr($chunk, 0, $end), $end * $this->minimumAdvance];
             $start += $end;
             if ($text[$start] === ' ' || $text[$start] === "\n") {
                 ++$start;
@@ -339,6 +343,72 @@ final readonly class LineBreaker
         }
 
         return $line[1] - 1000 * $this->letterSpacingPx;
+    }
+
+    private static function activeBefore(array $changes, int $offset): InlineBox|WrapMode|array|null
+    {
+        foreach ($changes as $at => $value) {
+            if ($at >= $offset) {
+                break;
+            }
+            $active = $value;
+        }
+
+        return $active ?? null;
+    }
+
+    private function avoidShortLastLine(Generator $lines, int $first, int $rest, Closure $measure): Generator
+    {
+        $pair = [];
+        try {
+            foreach ($lines as $start => $line) {
+                if ($pair === null) {
+                    yield $line;
+                    continue;
+                }
+                if ($line[0] === '') {
+                    yield from $pair;
+                    $pair = null;
+                    yield $line;
+                    continue;
+                }
+                if (count($pair) === 2) {
+                    $earliest = array_key_first($pair);
+                    yield $pair[$earliest];
+                    unset($pair[$earliest]);
+                }
+                $pair[$start] = $line;
+            }
+        } catch (InvalidArgumentException $failure) {
+            yield from $pair ?? [];
+            throw $failure;
+        }
+
+        if ($pair === null) {
+            return;
+        }
+        if (count($pair) === 2) {
+            $start = array_key_first($pair);
+            $available = $start === 0 ? $first : $rest;
+            $previous = $this->lineAdvance($pair[$start]);
+            $last = $this->lineAdvance($pair[array_key_last($pair)]);
+            $missing = intdiv($rest + 2, 3) - $last;
+            if ($missing > 0 && $previous <= $available && 2 * $previous > $available) {
+                // If the previous line is 0.001 pixels shorter, the current break is rejected.
+                foreach ([$missing, 1] as $move) {
+                    $trial = $measure([$available - $previous + $move, 0], $start);
+                    $candidate = iterator_to_array($trial, false);
+                    if (count($candidate) === 2 && $trial->getReturn() !== false && !isset($candidate[0][5])
+                        && 2 * $this->lineAdvance($candidate[0]) >= $available
+                        && $this->lineAdvance($candidate[1]) > $last) {
+                        yield from $candidate;
+                        return;
+                    }
+                }
+            }
+        }
+
+        yield from $pair;
     }
 
     private function balancedLines(Generator $lines, int $first, int $rest, Closure $measure): Generator
@@ -444,12 +514,17 @@ final readonly class LineBreaker
         ?array $leader,
         bool $allowOverflow,
         array $cuts = [],
+        int $start = 0,
     ): Generator {
         [$leaderAt, $patternLength, $mayWrap] = $leader ?? [PHP_INT_MAX, 0, false];
-        $start = 0;
         $font = $this->base;
         $mode = WrapMode::AllowSplits;
         $spaces = [SpaceMode::Collapse, null];
+        if ($start > 0) {
+            $font = self::activeBefore($this->fonts, $start) ?? $font;
+            $mode = self::activeBefore($wrapModes, $start) ?? $mode;
+            $spaces = self::activeBefore($spaceModes, $start) ?? $spaces;
+        }
         $index = 0;
         do {
             $limit = $full = $first;
@@ -565,7 +640,7 @@ final readonly class LineBreaker
                 $hung = 0;
             }
             $fill = $end > $leaderAt ? [$leaderAt - $start, $patternLength, $limit - $used, $period, $used - $patternEnd] : null;
-            yield [substr($text, $start, $end - $start), $used, $skip, $tabs, $hung, $hyphen, $fill];
+            yield $start => [substr($text, $start, $end - $start), $used, $skip, $tabs, $hung, $hyphen, $fill];
             $start = $skip ? $end + 1 : $end;
         } while ($start < strlen($text));
     }

@@ -487,6 +487,8 @@ sources:
   - proof/fixtures/text-wrap-balance-ref.html
   - proof/fixtures/balanced-spaces-print.html
   - proof/fixtures/balanced-spaces-ref.html
+  - proof/fixtures/short-last-line-print.html
+  - proof/fixtures/short-last-line-ref.html
   - proof/fixtures/double-borders-print.html
   - proof/fixtures/double-borders-ref.html
   - proof/fixtures/border-opacity-print.html
@@ -1761,6 +1763,7 @@ sources:
   - tests/TextTransformTest.php
   - tests/TextWrapTest.php
   - tests/TextWrapBalanceTest.php
+  - tests/ShortLastLineTest.php
   - tests/TransparentBorderTest.php
   - tests/TransparentPaintTest.php
   - tests/PdfTest.php
@@ -2520,6 +2523,12 @@ The heading in `text-wrap-balance-print.html` fits 14 Courier characters per lin
 The paragraph below the heading fits three letters and the spaces between them. Seven letters would normally split into groups of three, three and one. Narrowing every line to two letters would add a fourth line. Galley moves one letter from the second line to the third, so both end up with two. The reference sets all three breaks with `<br>` and uses the same widths and alignment.
 
 With [`text-wrap-style: stable`](/reference/html/#balanced-lines), the same heading fills all 14 columns on the first line. `TextWrapTest.php` appends words after `St` and checks that the first line still reads `Next stop Main`. It also checks both orders of `stable` with `wrap` and `nowrap` from the [WPT shorthand tests](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing/text-wrap-valid.html).
+
+## Why the last word sometimes stays on its own
+
+The first paragraph of `short-last-line-print.html` ends with `Next stop Main St`. The [short final line rule](/reference/html/#short-final-lines) moves the bold word `Main` down to join `St`. The first two lines of the paragraph stay in place. The second paragraph starts two columns in from the left, leaving the same 14 columns for its first line.
+
+The last paragraph has 12 columns. Moving `EFGHIJ` down to join `K` would leave only five characters on the preceding line. That falls short of half the available width, so `K` stays on its own. The reference places the breaks explicitly and uses 24 pixels of padding to match the indent.
 
 ## How spaces and tabs change the balance
 
@@ -3517,7 +3526,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 631 comparisons. In 357 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 46 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 632 comparisons. In 357 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 46 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
