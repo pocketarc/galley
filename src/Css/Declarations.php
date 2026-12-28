@@ -143,6 +143,7 @@ final class Declarations
         array $strings = [],
         array $styles = [],
         bool $pseudo = false,
+        ?BookmarkCounterStyles $bookmarks = null,
     ): array {
         $declarations = [];
         foreach (self::split($css, $strings) as $declaration => [$name, $value, $important]) {
@@ -237,7 +238,8 @@ final class Declarations
                 if (in_array(strtolower($value), ['initial', 'unset'], true)) {
                     $value = 'content(text)';
                 }
-                $label = GeneratedText::parse($value, $strings, $styles);
+                $bookmarks ??= new BookmarkCounterStyles($styles);
+                $label = GeneratedText::parse($value, $strings, $bookmarks->resolve());
                 $properties = $label === null ? [] : [$name => $label];
             } elseif ($name === 'border' || str_starts_with($name, 'border-')) {
                 $properties = self::borderOrOutline($name, $value, viewport: !$page);
