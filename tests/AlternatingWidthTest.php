@@ -250,12 +250,13 @@ final class AlternatingWidthTest extends PaginationTestCase
         $this->pages('ABCDEF<p>G</p>', $css, self::PAGES);
     }
 
-    public function testGalleyCannotMoveTheLastLineOfAFlowRootToFitAnEnclosedBottomMargin(): void
+    public function testGalleyMovesTheLastLineOfAFlowRootToFitAnEnclosedBottomMargin(): void
     {
-        $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('automatic page break');
-        $css = '@page {height:40px} section {display:flow-root} p {margin-bottom:1px}';
-        $this->pages('ABCDEFGHIJKL<section><p>ABCD</p></section>', $css, self::PAGES);
+        $css = 'section {display:flow-root; background:red} p {margin-bottom:1px}';
+        $pages = $this->pages('ABCDEFGHIJKL<section><p>ABCD</p></section>', $css, self::TWO_LINES);
+        self::assertSame([[['AB', 0, 14]], [['CD', 0, 14]]], $this->lines(array_slice($pages, 2)));
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 20, 20), $pages[2][0]);
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 40, 21), $pages[3][0]);
     }
 
     public function testChildMarginsStayInsideAnEmptyFlowRoot(): void

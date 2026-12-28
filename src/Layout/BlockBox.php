@@ -59,12 +59,19 @@ final class BlockBox
     public private(set) int $contentWidth;
     private int|float $left;
     private int $width;
+    private readonly ?self $closingParent;
+    public bool $needsLastChild {
+        get => $this->closingParent !== null || $this->block->flowRoot || $this->block->borderBottom > 0
+            || $this->block->paddingBottom !== 0;
+    }
 
     public function __construct(
         private readonly Block $block,
         ?self $parent,
         public readonly LineBreaker $breaker,
+        bool $lastChild = false,
     ) {
+        $this->closingParent = $lastChild ? $parent : null;
         $this->constraint = new BlockWidth($block, $parent?->constraint, $breaker);
         $this->topInset = $block->borderTop + (is_int($block->paddingTop) ? $block->paddingTop : 0);
         $this->bottomInset = $block->borderBottom + (is_int($block->paddingBottom) ? $block->paddingBottom : 0);
@@ -116,6 +123,38 @@ final class BlockBox
             $this->bottomError = $error->getMessage();
             $this->bottomInset = $this->block->borderBottom;
         }
+    }
+
+    public function bottomMargin(Paper $paper): int
+    {
+        $margin = $this->block->marginBottom;
+
+        return is_int($margin) ? $margin : $this->constraint->verticalMargin($margin, $paper->printableWidthPx);
+    }
+
+    public function closingSpace(Paper $paper, int $margin = 0): int
+    {
+        $this->measureBottomPadding($paper);
+        $space = $this->bottomInset;
+        // When nested blocks end on the same row, their bottom margins collapse up to the first block with a
+        // bottom border, bottom padding or its own formatting context.
+        $child = $this;
+        while (($parent = $child->closingParent) !== null) {
+            try {
+                $margin = max($margin, $child->bottomMargin($paper));
+            } catch (InvalidArgumentException) {
+                // A percentage margin can resolve to a fraction of a pixel on one sheet and a whole number of
+                // pixels on the next.
+            }
+            $parent->measureBottomPadding($paper);
+            if ($parent->bottomInset > 0 || $parent->block->flowRoot) {
+                $space += $margin + $parent->bottomInset;
+                $margin = 0;
+            }
+            $child = $parent;
+        }
+
+        return $space;
     }
 
     public function measure(Paper $paper): ?string
