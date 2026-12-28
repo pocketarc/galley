@@ -989,11 +989,13 @@ final class PdfWriter
         $x = self::points($bounds->leftPx + $radius);
         $y = self::points($paper->heightPx - $bounds->topPx - $radius);
         $stream = "/Artifact BMC\nq\n".self::colorOperator($bounds->color)."{$scale} 0 0 {$scale} {$x} {$y} cm\n";
-        // Four cubic Bézier curves approximate a circle. The inner path keeps the center transparent.
-        $stream .= self::circlePath(1);
-        if ($bullet->symbol === ListSymbol::Circle) {
-            $stream .= self::circlePath(2 / 3);
-        }
+        $stream .= match ($bullet->symbol) {
+            ListSymbol::DisclosureOpen => "-1 1 m 0 -1 l 1 1 l h W n\n-1 -1 2 2 re\n",
+            ListSymbol::DisclosureClosed => "-1 1 m 1 0 l -1 -1 l h W n\n-1 -1 2 2 re\n",
+            // Four cubic Bézier curves approximate a circle. The inner path keeps the center transparent.
+            ListSymbol::Circle => self::circlePath(1).self::circlePath(2 / 3),
+            default => self::circlePath(1),
+        };
 
         return $stream."f*\nQ\nEMC\n";
     }

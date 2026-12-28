@@ -213,6 +213,8 @@ Use `<ol>` and `<li>` for numbered steps. With `<ol start="4" type="I">`, the fi
 
 Use `<ul>` or `<menu>` for a bulleted list. Put each item in an `<li>`. By default, Galley draws a solid disc at the first level, a hollow circle at the second and a square at deeper levels. Ordered lists count toward the nesting depth. For square bullets, set `list-style-type: square` on the list or an individual item. Galley draws bullets as shapes, so they don't appear in copied text.
 
+Use `ul { list-style: disclosure-closed inside }` to put a right-pointing triangle before each item. Set `list-style-type: disclosure-open` for a downward triangle. The triangles are static. When text is copied, the triangles are omitted.
+
 To number headings, use `h2 { display: list-item; list-style: decimal inside }`. The heading keeps its PDF tag, and its number is excluded from the default bookmark. You can also set `display: list-item` on paragraphs and inline text elements such as `span`. Each element becomes a block.
 
 Add a first step to an ordered list with `ol::before { display: list-item; content: "Check stock" }`. Numbering for the first `<li>` starts at 2. Use `ol::before::marker { color: navy }` to color only the generated number. To add a final step, use `ol::after` and `ol::after::marker`.
@@ -1030,7 +1032,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 635 visual comparisons include 357 test/reference pairs from the original Web Platform Tests (WPT).
+The 636 visual comparisons include 357 test/reference pairs from the original Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

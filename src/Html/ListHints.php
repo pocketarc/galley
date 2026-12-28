@@ -22,7 +22,7 @@ final class ListHints
 
         $type = isset($reverted['list-style-type']) ? '' : ($element->getAttribute('type') ?? '');
         if (!$item && $element->localName !== 'ol') {
-            $style = ListSymbol::tryFrom(strtolower($type)) ?? self::bullet($element);
+            $style = self::symbol($type) ?? self::bullet($element);
 
             return ['list-style-type' => [[], $style], 'counter-reset' => [[], [['list-item', 0]]]];
         }
@@ -32,7 +32,7 @@ final class ListHints
             'A' => CounterStyle::resolve('upper-alpha', $styles),
             'i' => CounterStyle::resolve('lower-roman', $styles),
             'I' => CounterStyle::resolve('upper-roman', $styles),
-            default => $item ? ListSymbol::tryFrom(strtolower($type)) : CounterStyle::Decimal,
+            default => $item ? self::symbol($type) : CounterStyle::Decimal,
         };
         $hints = $style === null ? [] : ['list-style-type' => [[], $style]];
         $value = self::integer($element->getAttribute($item ? 'value' : 'start'));
@@ -49,6 +49,16 @@ final class ListHints
         }
 
         return $hints;
+    }
+
+    private static function symbol(string $type): ?ListSymbol
+    {
+        $symbol = ListSymbol::tryFrom(strtolower($type));
+
+        return match ($symbol) {
+            ListSymbol::Disc, ListSymbol::Circle, ListSymbol::Square, ListSymbol::None => $symbol,
+            default => null,
+        };
     }
 
     private static function bullet(Element $list): ListSymbol
