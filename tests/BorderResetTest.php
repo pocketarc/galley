@@ -79,7 +79,7 @@ final class BorderResetTest extends PaginationTestCase
 
     #[TestWith(['p {border:solid initial}'])]
     #[TestWith(['p {border-inline:unset green}'])]
-    #[TestWith(['p {border-left:inherit}'])]
+    #[TestWith(['p { border-left: inherit solid }'])]
     #[TestWith(['p {border-style:initial none}'])]
     #[TestWith(['p {border-width:unset 2px}'])]
     #[TestWith(['p {border-inline-color:red unset}'])]
