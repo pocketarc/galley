@@ -288,9 +288,9 @@ final readonly class Flow implements IteratorAggregate
         ];
     }
 
-    public function paperFor(?string $name, int $index): Paper
+    public function paperFor(?string $name, int $index, bool $perSheet = false): Paper
     {
-        return $this->styles->paperFor($name, $index);
+        return $this->styles->paperFor($name, $index, $perSheet);
     }
 
     public function pageVisible(?string $name, int $index): bool
@@ -321,6 +321,11 @@ final readonly class Flow implements IteratorAggregate
     public function selectsFirstPage(): bool
     {
         return $this->firstPageName !== '' || $this->styles->openingBreak->forcesPage();
+    }
+
+    public function hasPositionalSizes(): bool
+    {
+        return $this->styles->nthAffectsPaper;
     }
 
     public function needsSectionPlan(): bool

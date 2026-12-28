@@ -9,6 +9,7 @@ use Generator;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Css\ComputedFont;
+use PocketArc\Galley\Css\NonRepeatingPageSize;
 use PocketArc\Galley\Css\PageBreak;
 use PocketArc\Galley\Css\TextAlignment;
 use PocketArc\Galley\Css\TextSpacing;
@@ -73,6 +74,7 @@ final class TextLayout
         private readonly int $resumeAfter = 0,
         private readonly bool $openingOnly = false,
         private readonly bool $wrapPerSheet = false,
+        private readonly string $sizeError = Paginator::WIDTH_CHANGE,
     ) {
         $this->breaker = $this->breakerFor($flow->rootAlignment->font);
         $this->pageName = $flow->firstPageName;
@@ -97,8 +99,8 @@ final class TextLayout
     {
         // A forced break can change which side the next section starts on.
         // Once we yield a page, we can't revise its breaks.
-        $layout = new self($flow);
-        $sections = $flow->needsSectionPlan() ? $layout->planSections() : null;
+        $layout = self::forFlow($flow);
+        $sections = !$layout->wrapPerSheet && $flow->needsSectionPlan() ? $layout->planSections() : null;
         // Final page breaks are required to determine which margins disappear and how much space the rewrapped lines use.
         $limits = [];
         $used = 0;
@@ -123,9 +125,42 @@ final class TextLayout
                 $used = $offset + $rows[array_key_last($rows)]->bottom;
             }
             $name = $rows[0]->pageName ?? $flow->firstPageName;
-            $paper = $flow->paperFor($name, $layout->sheetIndex);
+            $paper = $flow->paperFor($name, $layout->sheetIndex, $layout->wrapPerSheet);
             yield [$paper, $rows === [] ? $layout->pendingStrings : Paginator::place($rows, $paper), $name];
         }
+    }
+
+    private static function forFlow(Flow $flow): self
+    {
+        if (!$flow->hasPositionalSizes()) {
+            return new self($flow);
+        }
+        // Even if the first three sheets fit an alternating pattern, a later sheet in this flow can change
+        // which lines stay on the cover. The first printable width or height that differs from
+        // the reference for that page name and side rules out the pattern.
+        $probe = new self($flow, wrapPerSheet: true);
+        try {
+            foreach ($probe->rows() as $row) {
+                if ($row instanceof Row) {
+                    if ($row->error !== null) {
+                        break;
+                    }
+                    continue;
+                }
+                if (++$probe->sheetIndex >= PdfWriter::MAX_PAGES) {
+                    break;
+                }
+                if ($probe->sheetIndex >= 3) {
+                    $flow->paperFor($probe->pageName, $probe->sheetIndex);
+                }
+            }
+        } catch (NonRepeatingPageSize $change) {
+            return new self($flow, wrapPerSheet: true, sizeError: $change->getMessage());
+        } catch (InvalidArgumentException) {
+            // If the probe fails early, the regular break planner must still enforce break restrictions.
+        }
+
+        return new self($flow);
     }
 
     private function planSections(): SectionPlan
@@ -699,7 +734,7 @@ final class TextLayout
             // After a forced break or page name change, the next section's starting side can depend on which
             // side the previous section ended on.
             if ($this->wrapPerSheet) {
-                throw new InvalidArgumentException(Paginator::WIDTH_CHANGE);
+                throw new InvalidArgumentException($this->sizeError);
             }
             yield $before->forcesPage() ? $before : PageBreak::Forced;
             $this->forcedBreak = true;
@@ -722,7 +757,7 @@ final class TextLayout
 
     private function paperFor(string $name, int $index): Paper
     {
-        $paper = $this->flow->paperFor($name, $index);
+        $paper = $this->flow->paperFor($name, $index, $this->wrapPerSheet && $this->resumeAfter === 0);
         if (!$this->breaker->fitsCharacter($paper->printableWidthPx) || $paper->printableHeightPx < $this->breaker->lineHeight) {
             throw new InvalidArgumentException('The page must be at least one character wide and one line high.');
         }
@@ -1009,7 +1044,7 @@ final class TextLayout
     {
         if ($this->wrapPerSheet && ($block->breakBefore === PageBreak::Avoid
             || $block->breakAfter === PageBreak::Avoid || $block->breakInside === PageBreak::Avoid)) {
-            throw new InvalidArgumentException(Paginator::WIDTH_CHANGE);
+            throw new InvalidArgumentException($this->sizeError);
         }
         $breaker = $this->breakerFor($block->alignment->font);
         $box = new BlockBox($block, $parent, $breaker);
@@ -1207,7 +1242,7 @@ final class TextLayout
                 // A height limit on a block with text or child rows may require an earlier page break.
                 if ($this->wrapPerSheet
                     && ($block->height !== null || $block->minimumHeight > 0 || $block->intrinsicHeight > 0)) {
-                    throw new InvalidArgumentException(Paginator::WIDTH_CHANGE);
+                    throw new InvalidArgumentException($this->sizeError);
                 }
                 $started = true;
                 $row->error ??= $box->topError;
@@ -1291,12 +1326,12 @@ final class TextLayout
         $this->cursor += $box->bottomInset;
         // At the new width, an empty block can shrink to zero height and leave no row to start the sheet.
         if ($selected && $this->wrapPerSheet && $this->cursor === $box->top && $this->marginError === null) {
-            throw new InvalidArgumentException(Paginator::WIDTH_CHANGE);
+            throw new InvalidArgumentException($this->sizeError);
         }
         // Moving the last line to a sheet with a different printable width can change where the text wraps.
         if ($this->sheetBottom !== null && $last !== null && $this->cursor > $this->sheetBottom
             && $this->cursor > $last->bottom) {
-            throw new InvalidArgumentException(Paginator::WIDTH_CHANGE);
+            throw new InvalidArgumentException($this->sizeError);
         }
         if ($last === null && $this->cursor > $box->top) {
             if (!$selected) {
@@ -1351,7 +1386,7 @@ final class TextLayout
         if ($this->wrapPerSheet) {
             $alignment = $parent->alignment ?? $this->flow->rootAlignment;
             if ($alignment->widows > 1 || $alignment->orphans > 1) {
-                throw new InvalidArgumentException(Paginator::WIDTH_CHANGE);
+                throw new InvalidArgumentException($this->sizeError);
             }
             // If the line and the gap above it don't fit, the line must wrap at the next sheet's width.
             if ($this->sheetBottom !== null && $this->cursor + $this->gapBeforeLine()
@@ -1436,7 +1471,8 @@ final class TextLayout
         if ($this->wrapPerSheet && $this->sheetBottom === null && $this->rowCount >= $this->resumeAfter) {
             // The first child's top margin can fall inside the new formatting context. Measure from the block's
             // outer edge and include any top margin kept at the break.
-            $this->sheetBottom = ($outer ?? $top) - $this->keptMargin + $this->paper->printableHeightPx;
+            $origin = $this->rowCount === 0 ? 0 : ($outer ?? $top) - $this->keptMargin;
+            $this->sheetBottom = $origin + $this->paper->printableHeightPx;
         }
 
         return $top;

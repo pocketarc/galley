@@ -110,7 +110,7 @@ final class Stylesheet
     private array $inactiveStyles = [];
     private array $pageRules = [];
     private array $nthPageSelectors = [];
-    private readonly bool $nthAffectsPaper;
+    public readonly bool $nthAffectsPaper;
     // Sheets with the same size and margins can have different backgrounds and margin labels.
     private array $pageStyles = [];
     private array $papers = [];
@@ -288,20 +288,19 @@ final class Stylesheet
             && (in_array($name, ['media', 'supports', 'page', 'counter-style', 'layer'], true) || isset(self::MARGIN_BOXES[$name]));
     }
 
-    public function paperFor(?string $name, int $index): Paper
+    public function paperFor(?string $name, int $index, bool $perSheet = false): Paper
     {
         [$key, $variant, $rules, $font] = $this->pageStyle($name, $index);
         $orientation = $rules['page-orientation'][1] ?? $this->defaults->orientation;
         $variant .= ':'.$orientation->value;
 
         $paper = $this->papers[$key][$variant] ??= $this->resolvePaper($rules, $font, $orientation);
-        if ($this->nthAffectsPaper && $index >= 3 && $name !== null) {
+        if (!$perSheet && $this->nthAffectsPaper && $index >= 3 && $name !== null) {
             // For each page name, the break planner repeats the layouts that sheets 2 and 3 would have with that name.
             $reference = $this->paperFor($name, $index % 2 === 1 ? 1 : 2);
             if ($paper->printableWidthPx !== $reference->printableWidthPx
                 || $paper->printableHeightPx !== $reference->printableHeightPx) {
-                throw new InvalidArgumentException('A :nth() rule changes the printable width or height after sheet 3.'
-                    .' Keep both dimensions constant for each page name and side. Use a named page for a different size.');
+                throw new NonRepeatingPageSize();
             }
         }
 
