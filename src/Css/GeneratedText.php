@@ -132,7 +132,8 @@ final readonly class GeneratedText
                 continue;
             }
             if (preg_match('/\x1f(\d+)\x1f\s*/A', $value, $token, 0, $offset) && isset($strings[$token[1]])) {
-                $parts[] = $pseudo ? $strings[$token[1]] : self::normalize($strings[$token[1]], $named);
+                $text = $strings[$token[1]];
+                $parts[] = $pseudo ? $text : ($named ? self::normalize($text, true) : self::bookmarkText($text));
             } elseif ($pseudo && preg_match('/((?:no-)?(?:open|close)-quote)(?![a-z0-9_-])\s*/Ai', $value, $token, 0, $offset)) {
                 $parts[] = QuoteMark::from(strtolower($token[1]));
             } elseif (!$pseudo && (preg_match('/content\(\s*(?:(text|first-letter|before|after)\s*)?\)\s*/Ai', $value, $token, 0, $offset)
@@ -269,7 +270,8 @@ final readonly class GeneratedText
                 [$name, $fallback] = $part;
                 if (!array_key_exists($name, $attributes)) {
                     $value = $element->getAttribute($name);
-                    $attributes[$name] = $value === null || $raw ? $value : self::normalize($value, $collapse);
+                    $attributes[$name] = $value === null || $raw ? $value
+                        : ($collapse ? self::normalize($value, true) : self::bookmarkText($value));
                 }
                 // A present empty attribute remains selected. Do not expand quotes or inspect later attributes.
                 if (is_int($fallback)) {
@@ -295,13 +297,19 @@ final readonly class GeneratedText
         return $parts;
     }
 
-    public static function normalize(string $value, bool $collapse): string
+    public static function bookmarkText(string $value): string
     {
         $value = WinAnsi::compose($value);
         $value = str_replace(["\t", "\r", "\n", "\f", "\u{00a0}"], ' ', $value);
-        $value = str_replace(["\u{00ad}", "\u{200b}"], '', $value);
+
+        return str_replace(["\u{00ad}", "\u{200b}"], '', $value);
+    }
+
+    public static function normalize(string $value, bool $collapse): string
+    {
+        $value = self::bookmarkText($value);
         if (preg_match(WinAnsi::NONPRINTING, $value) !== 0) {
-            throw new InvalidArgumentException('Use only supported characters in bookmark labels and named strings.');
+            throw new InvalidArgumentException('Use only supported characters in named strings and overflow markers.');
         }
 
         return $collapse ? preg_replace('/ +/', ' ', $value) : $value;

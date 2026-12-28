@@ -581,7 +581,9 @@ final class PdfWriter
             throw new InvalidArgumentException('Use valid UTF-8 for PDF text strings.');
         }
         if ($unicode === 1) {
-            $value = self::utf16($value);
+            $encoded = "\xfe\xff";
+            self::appendUtf16($encoded, $value);
+            $value = $encoded;
         }
         if (strlen($value) > self::MAX_STRING_BYTES) {
             if ($field === 'Dests') {
@@ -593,10 +595,32 @@ final class PdfWriter
         return bin2hex($value);
     }
 
-    private static function utf16(string $value): string
+    public static function unicodeBookmark(iterable $parts): string
     {
-        // PDF 1.4 section 3.8.1 requires Unicode text strings to use a byte order mark and big-endian UTF-16.
         $encoded = "\xfe\xff";
+        foreach ($parts as $part) {
+            if (preg_match('//u', $part) !== 1) {
+                throw new InvalidArgumentException('Use valid UTF-8 for PDF text strings.');
+            }
+            self::appendUtf16($encoded, $part);
+            if (strlen($encoded) > self::MAX_STRING_BYTES) {
+                // Reserve three periods for the overflow marker and remove a trailing high surrogate so the label ends at a complete character.
+                $suffix = "\x00.\x00.\x00.";
+                $end = self::MAX_STRING_BYTES - 1 - strlen($suffix);
+                if ((ord($encoded[$end - 2]) & 0xfc) === 0xd8) {
+                    $end -= 2;
+                }
+                $encoded = substr($encoded, 0, $end).$suffix;
+                break;
+            }
+        }
+
+        return bin2hex($encoded);
+    }
+
+    // PDF 1.4 section 3.8.1 requires Unicode text strings to use a byte order mark and big-endian UTF-16.
+    private static function appendUtf16(string &$encoded, string $value): void
+    {
         for ($i = 0; $i < strlen($value); ++$i) {
             $code = ord($value[$i]);
             if ($code >= 0x80) {
@@ -612,13 +636,10 @@ final class PdfWriter
                 $code -= 0x10000;
                 $encoded .= pack('nn', 0xd800 + ($code >> 10), 0xdc00 + ($code & 0x3ff));
             }
-            // The caller reports which field is too long, so the encoder must stop at the first unit over the limit.
             if (strlen($encoded) > self::MAX_STRING_BYTES) {
                 break;
             }
         }
-
-        return $encoded;
     }
 
     private static function colorOperator(string $color, bool $stroke = false): string

@@ -94,7 +94,6 @@ final class CssStringSpaceTest extends PaginationTestCase
 
     #[TestWith(['p::after {content:"東京"}'])]
     #[TestWith(['p {string-set:章 "東京"}'])]
-    #[TestWith(['h2 {bookmark-label:"東京"}'])]
     #[TestWith(['li {list-style-type:"東京"}'])]
     #[TestWith(['li::marker {content:"東京"}'])]
     #[TestWith(['q {quotes:"東" "京"}'])]

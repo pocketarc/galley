@@ -51,7 +51,7 @@ final class PdfOutline
         // One byte past the label limit is enough to detect overflow
         // without storing the rest of the text.
         $remaining = PdfWriter::MAX_STRING_BYTES + 1 - strlen($entry['label']);
-        $entry['label'] .= substr(WinAnsi::pdfText($line->sourceText()), 0, $remaining);
+        $entry['label'] .= substr($line->sourceBytes(), 0, $remaining);
     }
 
     public function resolveCounters(int $pageId, int $pages, array $counters): void
@@ -60,7 +60,7 @@ final class PdfOutline
             foreach ($this->entries[$id]['parts'] as $key => $part) {
                 if ($part instanceof CounterReference) {
                     $text = $part->format($counters['page'], $pages, $counters);
-                    $this->entries[$id]['parts'][$key] = GeneratedText::normalize($text, false);
+                    $this->entries[$id]['parts'][$key] = GeneratedText::bookmarkText($text);
                 }
             }
         }
@@ -72,16 +72,37 @@ final class PdfOutline
         foreach ($entry['parts'] as $part) {
             if ($part instanceof CounterValue) {
                 foreach ($part->fragments() as $fragment) {
-                    yield WinAnsi::pdfText(GeneratedText::normalize($fragment, false));
+                    yield GeneratedText::bookmarkText($fragment);
                 }
             } else {
                 yield match ($part) {
-                    TextSource::Text => $entry['label'],
-                    TextSource::FirstLetter => WinAnsi::pdfText($entry['initial']),
-                    default => WinAnsi::pdfText($part),
+                    TextSource::Text => $source ??= WinAnsi::decode($entry['label']),
+                    TextSource::FirstLetter => $entry['initial'],
+                    default => $part,
                 };
             }
         }
+    }
+
+    private static function labelHex(array $entry): string
+    {
+        $label = '';
+        foreach (self::labelFragments($entry) as $text) {
+            $remaining = PdfWriter::MAX_STRING_BYTES - strlen($label);
+            $unicode = preg_match(WinAnsi::NONPRINTING, $text, $match, PREG_OFFSET_CAPTURE);
+            $prefix = WinAnsi::pdfText(substr($text, 0, min($match[0][1] ?? strlen($text), 3 * ($remaining + 1))));
+            if ($unicode !== 0 && strlen($prefix) < $remaining) {
+                // Each PDF text string uses one encoding for the whole label, even when only one part contains Unicode.
+                return PdfWriter::unicodeBookmark(self::labelFragments($entry));
+            }
+            if ($unicode !== 0 || strlen($prefix) > $remaining) {
+                $label = substr($label.$prefix, 0, PdfWriter::MAX_STRING_BYTES - 3).'...';
+                break;
+            }
+            $label .= $prefix;
+        }
+
+        return WinAnsi::labelHex($label);
     }
 
     public function write(array &$objects): string
@@ -105,21 +126,9 @@ final class PdfOutline
             $id = count($objects) + 1;
             $parentOf[$id] = $parent;
             $open[$id] = $entry['open'];
-            // The PDF string length limit applies to the entire label after content() expansion.
-            $label = '';
-            foreach (self::labelFragments($entry) as $text) {
-                $remaining = PdfWriter::MAX_STRING_BYTES + 1 - strlen($label);
-                if ($remaining === 0) {
-                    break;
-                }
-                $label .= substr($text, 0, $remaining);
-            }
-            if (strlen($label) > PdfWriter::MAX_STRING_BYTES) {
-                $label = substr($label, 0, PdfWriter::MAX_STRING_BYTES - 3).'...';
-            }
             $objects[$id] = sprintf(
                 '<< /Title <%s> /Parent %d 0 R /SE %d 0 R /Dest [%d 0 R /XYZ %s %.2F null]',
-                WinAnsi::labelHex($label), $parent, $structureId, $entry['page'],
+                self::labelHex($entry), $parent, $structureId, $entry['page'],
                 $entry['left'] === 0.0 ? '0' : sprintf('%.2F', $entry['left']), $entry['top'],
             );
             if (isset($last[$parent])) {
