@@ -16,9 +16,9 @@ final readonly class MediaFeature
 
     public bool $bySize;
 
-    private function __construct(string $name, public bool $matches)
+    private function __construct(MediaValues $media, string $name, public bool $matches)
     {
-        $this->bySize = in_array($name, ['width', 'height', 'aspect-ratio', 'orientation'], true);
+        $this->bySize = $media->usesViewport || in_array($name, ['width', 'height', 'aspect-ratio', 'orientation'], true);
     }
 
     // Under CSS Paged Media, both sets of queries must use the original sheet size before any `@page` rules
@@ -35,20 +35,21 @@ final readonly class MediaFeature
 
     public static function evaluate(string $term, Paper $paper, Font $font, ?string $source = null): self
     {
+        $media = new MediaValues($paper, $font);
         $expression = trim(substr($term, 1, -1));
         $source ??= $term;
         if (preg_match('/\A(?:(min|max)-)?([a-z-]++)(?:\s*:\s*(.+))?\z/s', $expression, $parts)) {
             $name = self::featureName($parts[2]);
             $value = $parts[3] ?? null;
             if ($parts[1] === '' && !in_array($name, self::RANGES, true)) {
-                return new self($name, self::discrete($name, $value, $paper, $font, $source));
+                return new self($media, $name, self::discrete($name, $value, $media, $source));
             }
             if ($value === null) {
                 if ($parts[1] !== '') {
                     throw new InvalidArgumentException("Unsupported CSS media query: {$source}.");
                 }
 
-                return new self($name, (self::INTEGERS[$name] ?? 1) !== 0);
+                return new self($media, $name, (self::INTEGERS[$name] ?? 1) !== 0);
             }
             $operator = match ($parts[1]) {
                 'min' => '>=',
@@ -56,7 +57,7 @@ final readonly class MediaFeature
                 default => '=',
             };
 
-            return new self($name, self::matches(self::compare($name, $value, $paper, $font, $source), $operator));
+            return new self($media, $name, self::matches(self::compare($name, $value, $media, $source), $operator));
         }
 
         $parts = array_map('trim', preg_split('/([<>]=?|=)/', $expression, 4, PREG_SPLIT_DELIM_CAPTURE));
@@ -65,29 +66,29 @@ final readonly class MediaFeature
             $feature = self::featureName($left);
             $reversed = !in_array($feature, self::RANGES, true);
             [$name, $value] = $reversed ? [self::featureName($right), $left] : [$feature, $right];
-            $comparison = self::compare($name, $value, $paper, $font, $source);
+            $comparison = self::compare($name, $value, $media, $source);
 
-            return new self($name, self::matches($reversed ? -$comparison : $comparison, $operator));
+            return new self($media, $name, self::matches($reversed ? -$comparison : $comparison, $operator));
         }
         if (count($parts) === 5 && $parts[1] !== '=' && $parts[1][0] === $parts[3][0]) {
             [$left, $first, $name, $second, $right] = $parts;
             $name = self::featureName($name);
             // A false first comparison can still hide a syntax error in the second.
-            $before = -self::compare($name, $left, $paper, $font, $source);
-            $after = self::compare($name, $right, $paper, $font, $source);
+            $before = -self::compare($name, $left, $media, $source);
+            $after = self::compare($name, $right, $media, $source);
 
-            return new self($name, self::matches($before, $first) && self::matches($after, $second));
+            return new self($media, $name, self::matches($before, $first) && self::matches($after, $second));
         }
 
         throw new InvalidArgumentException("Unsupported CSS media query: {$source}.");
     }
 
-    private static function discrete(string $name, ?string $value, Paper $paper, Font $font, string $term): bool
+    private static function discrete(string $name, ?string $value, MediaValues $media, string $term): bool
     {
         if ($name === 'grid') {
             // Calculated integers for the grid feature are limited to zero or one. Literal integers must already be in range.
             if ($value !== null && str_contains($value, '(')) {
-                return self::integer($value, $font, $term) <= 0;
+                return self::integer($value, $media, $term) <= 0;
             }
             if ($value !== null && !preg_match('/\A(?:[+-]?0++|\+?0*+1)\z/', $value)) {
                 throw new InvalidArgumentException("Unsupported CSS media query: {$term}.");
@@ -96,7 +97,7 @@ final readonly class MediaFeature
             return $value !== null && str_ends_with($value, '0');
         }
         [$actual, $allowed] = match ($name) {
-            'orientation' => [$paper->exactHeightPx->compare($paper->exactWidthPx) >= 0 ? 'portrait' : 'landscape', ['portrait', 'landscape']],
+            'orientation' => [$media->paper->exactHeightPx->compare($media->paper->exactWidthPx) >= 0 ? 'portrait' : 'landscape', ['portrait', 'landscape']],
             'overflow-block' => ['paged', ['none', 'scroll', 'paged']],
             'overflow-inline' => ['none', ['none', 'scroll']],
             'update' => ['none', ['none', 'slow', 'fast']],
@@ -127,16 +128,16 @@ final readonly class MediaFeature
         return $value === $actual;
     }
 
-    private static function integer(string $value, Font $font, string $term): int
+    private static function integer(string $value, MediaValues $media, string $term): int
     {
-        return CalculationParser::integer($value, $font)
+        return CalculationParser::integer($value, $media)
             ?? throw new InvalidArgumentException("Unsupported CSS media query: {$term}.");
     }
 
-    private static function compare(string $name, string $value, Paper $paper, Font $font, string $term): int
+    private static function compare(string $name, string $value, MediaValues $media, string $term): int
     {
         if (isset(self::INTEGERS[$name])) {
-            $limit = preg_match('/\A[+-]?\d++\z/', $value) ? $value : self::integer($value, $font, $term);
+            $limit = preg_match('/\A[+-]?\d++\z/', $value) ? $value : self::integer($value, $media, $term);
 
             return self::INTEGERS[$name] <=> $limit;
         }
@@ -146,19 +147,19 @@ final readonly class MediaFeature
             }
             // Galley's vector output has infinite resolution. Even a finite resolution that overflows a float is lower.
             if (preg_match('/\A[+-]?(?:\d++(?:\.\d++)?|\.\d++)(?:e[+-]?\d++)?(?:dpi|dpcm|dppx|x)\z/', $value)
-                || CalculationParser::media($value, $font) instanceof CalculatedDimension) {
+                || CalculationParser::media($value, $media) instanceof CalculatedDimension) {
                 return 1;
             }
         }
         if ($name === 'aspect-ratio') {
-            return AspectRatio::compare($paper, $value, $font)
+            return AspectRatio::compare($media, $value)
                 ?? throw new InvalidArgumentException("Unsupported CSS media query: {$term}.");
         }
-        if (($name !== 'width' && $name !== 'height') || ($limit = CalculationParser::mediaLength($value, $font)) === null) {
+        if (($name !== 'width' && $name !== 'height') || ($limit = CalculationParser::mediaLength($value, $media)) === null) {
             throw new InvalidArgumentException("Unsupported CSS media query: {$term}.");
         }
         // Compare sheet size with a fractional-pixel limit without placing content at that position.
-        $actual = $name === 'width' ? $paper->exactWidthPx : $paper->exactHeightPx;
+        $actual = $name === 'width' ? $media->paper->exactWidthPx : $media->paper->exactHeightPx;
 
         return $actual->compare($limit);
     }
