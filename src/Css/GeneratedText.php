@@ -25,9 +25,11 @@ final readonly class GeneratedText
 
     public function targets(Element $element): array
     {
-        if (!$this->hasTargets) {
-            return [];
-        }
+        return $this->hasTargets ? ($this->selectedTargets($element) ?? []) : [];
+    }
+
+    private function selectedTargets(Element $element): ?array
+    {
         $targets = [];
         // Skip references in unused attribute fallbacks to avoid another layout pass.
         for ($index = 0; $index < count($this->parts); ++$index) {
@@ -40,7 +42,7 @@ final readonly class GeneratedText
                         $index = $part[1];
                     }
                 } elseif ($part[1] === false) {
-                    return [];
+                    return null;
                 }
             }
         }
@@ -194,8 +196,11 @@ final readonly class GeneratedText
         }
     }
 
-    public function pseudoParts(Element $element, Stylesheet $styles): ?array
+    public function pseudoParts(Element $element, Stylesheet $styles, bool $hidden = false): ?array
     {
+        if ($hidden) {
+            return $this->selectedTargets($element) === null ? null : [];
+        }
         $attributes = [];
 
         return $this->bind($element, $styles, $attributes, false, [], raw: true);
