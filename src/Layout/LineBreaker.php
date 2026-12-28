@@ -171,6 +171,7 @@ final readonly class LineBreaker
         bool $breakAfterMarker = false,
         ?array $leader = null,
         bool $allowOverflow = false,
+        bool $balance = false,
     ): Generator {
         $limit = $this->limit($width);
         $first = $firstWidth === null ? $limit : $this->limit($firstWidth);
@@ -181,6 +182,9 @@ final readonly class LineBreaker
             : $this->measuredLines($text, $first - $markerAdvance, $limit, $breaks, $wrapModes, $spaceModes,
                 $firstIndent * 1000 + $markerAdvance, $restIndent * 1000, $markerAdvance > 0 && $breakAfterMarker,
                 $leader, $allowOverflow);
+        if ($balance && $leader === null && $spaceModes === []) {
+            $lines = $this->balancedLines($lines, $text, $first - $markerAdvance, $limit, $breaks, $wrapModes);
+        }
         $offset = 0;
         foreach ($lines as $result) {
             [$line, $advance] = $result;
@@ -323,6 +327,98 @@ final readonly class LineBreaker
         }
     }
 
+    private function balancedLines(
+        Generator $lines, string $text, int $first, int $rest, array $breaks, array $wrapModes,
+    ): Generator {
+        $best = [];
+        $gaps = [];
+        try {
+            foreach ($lines as $line) {
+                if ($best === null) {
+                    yield $line;
+                    continue;
+                }
+                $gap = ($best === [] ? $first : $rest) - $line[1];
+                $best[] = $line;
+                $gaps[] = $gap;
+                // The ten-line limit bounds balancing and lets longer groups use ordinary wrapping while the remaining lines stream.
+                if (count($best) > 10 || $gap < 0 || $line[0] === '') {
+                    yield from $best;
+                    $best = null;
+                }
+            }
+        } catch (InvalidArgumentException $failure) {
+            // Keep earlier lines available so a later fit error can still trigger a page break.
+            yield from $best ?? [];
+            throw $failure;
+        }
+        if ($best === null) {
+            return;
+        }
+
+        $score = self::varianceScore($gaps);
+        $count = count($best);
+        $low = min($gaps) + 1;
+        $high = max($gaps);
+        while ($low <= $high && $score > 0) {
+            $cut = intdiv($low + $high, 2);
+            $trial = $this->trial($text, $first, $rest, $breaks, $wrapModes, array_fill(0, $count, $cut));
+            if ($trial === null) {
+                $high = $cut - 1;
+                continue;
+            }
+            [$candidate, $spaces] = $trial;
+            $low = max($cut, min($spaces)) + 1;
+            $next = self::varianceScore($spaces);
+            if ($next < $score) {
+                [$best, $gaps, $score] = [$candidate, $spaces, $next];
+            }
+        }
+        for ($i = $count - 2; $i >= 0 && $score > 0; --$i) {
+            if ($gaps[$i] >= $gaps[$i + 1]) {
+                continue;
+            }
+            $cuts = array_pad(array_slice($gaps, 0, $i), $count, 0);
+            $cuts[$i] = $gaps[$i] + 1;
+            $trial = $this->trial($text, $first, $rest, $breaks, $wrapModes, $cuts);
+            if ($trial === null) {
+                continue;
+            }
+            [$candidate, $spaces] = $trial;
+            $next = self::varianceScore($spaces);
+            if ($next < $score) {
+                [$best, $gaps, $score] = [$candidate, $spaces, $next];
+            }
+        }
+
+        yield from $best;
+    }
+
+    private function trial(string $text, int $first, int $rest, array $breaks, array $wrapModes, array $cuts): ?array
+    {
+        $lines = $this->measuredLines($text, $first, $rest, $breaks, $wrapModes, [], 0, 0, false, null, false, $cuts);
+        $candidate = $gaps = [];
+        foreach ($lines as $i => $line) {
+            $candidate[] = $line;
+            $gaps[] = ($i === 0 ? $first : $rest) - $line[1];
+        }
+
+        return count($candidate) === count($cuts) && $lines->getReturn() !== false ? [$candidate, $gaps] : null;
+    }
+
+    // When line count is fixed, summed squared gap differences favor the most even layout.
+    private static function varianceScore(array $gaps): int|float
+    {
+        $score = 0;
+        foreach ($gaps as $i => $gap) {
+            for ($j = 0; $j < $i; ++$j) {
+                $score += ($gap - $gaps[$j]) ** 2;
+            }
+        }
+
+        return $score;
+    }
+
     private function measuredLines(
         string $text,
         int $first,
@@ -335,14 +431,22 @@ final readonly class LineBreaker
         bool $breakAfterMarker,
         ?array $leader,
         bool $allowOverflow,
+        array $cuts = [],
     ): Generator {
         [$leaderAt, $patternLength, $mayWrap] = $leader ?? [PHP_INT_MAX, 0, false];
         $start = 0;
         $font = $this->base;
         $mode = WrapMode::AllowSplits;
         $spaces = [SpaceMode::Collapse, null];
+        $index = 0;
         do {
             $limit = $first;
+            if ($cuts !== []) {
+                if (!isset($cuts[$index])) {
+                    return false;
+                }
+                $limit -= $cuts[$index++];
+            }
             $indent = $firstIndent;
             $first = $rest;
             $firstIndent = $restIndent;
@@ -388,7 +492,8 @@ final readonly class LineBreaker
                     }
                     $opportunity = $this->anywhere || $afterSpace || $current === SpaceMode::Collapse
                         || $candidate !== null || $mode->breaksBetween($text[$end - 1], $glyph);
-                    if ($opportunity || (!$preferred && $mode->allowsEmergencyBreak())) {
+                    // A narrower trial must preserve any word that fits on the target line so it cannot create an invalid split.
+                    if ($opportunity || ($cuts === [] && !$preferred && $mode->allowsEmergencyBreak())) {
                         $preferred = $opportunity;
                         $break = [$end, $used - $hanging + $extra, $font, $mode, $spaces, $current === SpaceMode::Collapse,
                             $hung, $candidate instanceof TextRun ? $candidate : null];
@@ -416,6 +521,9 @@ final readonly class LineBreaker
                     $hanging += $advance;
                     ++$hung;
                 } elseif ($used + $advance > $limit && ($break !== null || !$allowOverflow || $end >= $leaderAt)) {
+                    if ($cuts !== [] && $break === null) {
+                        return false;
+                    }
                     if ($end >= $leaderAt && $break === null) {
                         throw new InvalidArgumentException('The leader and its label must fit on one line.');
                     }

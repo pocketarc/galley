@@ -483,6 +483,8 @@ sources:
   - proof/fixtures/text-transform-ref.html
   - proof/fixtures/text-wrap-print.html
   - proof/fixtures/text-wrap-ref.html
+  - proof/fixtures/text-wrap-balance-print.html
+  - proof/fixtures/text-wrap-balance-ref.html
   - proof/fixtures/double-borders-print.html
   - proof/fixtures/double-borders-ref.html
   - proof/fixtures/border-opacity-print.html
@@ -1753,6 +1755,7 @@ sources:
   - tests/TextSpacingTest.php
   - tests/TextTransformTest.php
   - tests/TextWrapTest.php
+  - tests/TextWrapBalanceTest.php
   - tests/TransparentBorderTest.php
   - tests/TransparentPaintTest.php
   - tests/PdfTest.php
@@ -2504,6 +2507,12 @@ PHPUnit checks 15 [WPT parsing examples](https://github.com/web-platform-tests/w
 In `text-wrap-print.html`, the cover fits one line of ten Courier characters. `Go to Gate` would fill that line. The span around `Gate 12` uses [`white-space: nowrap`](/reference/html/#white-space), so the first line ends after `Go to`. The bold digits stay with `Gate`.
 
 The second sheet fits eight characters per line. Both `Gate 12` and `at 9 am` use seven, so right alignment leaves one empty column on the left. The reference starts a new page explicitly and gives both lines a 12-pixel left margin. If Galley used the cover width again, the text would start two columns too far to the right.
+
+## Why the street name stays together
+
+The heading in `text-wrap-balance-print.html` fits 14 Courier characters per line. Filling the first line would leave `St` on its own. With [`text-wrap: balance`](/reference/html/#balanced-lines), the heading breaks after `Next stop`. The nine characters on the first line and seven on the second leave five and seven columns free. Centering puts the second line one column farther from the left edge.
+
+The paragraph below the heading fits three letters and the spaces between them. Seven letters would normally split into groups of three, three and one. Narrowing every line to two letters would add a fourth line. Galley moves one letter from the second line to the third, so both end up with two. The reference sets all three breaks with `<br>` and uses the same widths and alignment.
 
 ## Why the second sheet starts with a blank line
 
@@ -3487,7 +3496,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 628 comparisons. In 357 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 46 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 629 comparisons. In 357 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 46 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

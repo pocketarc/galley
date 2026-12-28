@@ -281,6 +281,8 @@ With `line-height: clamp(1, 3 / 2, 2)`, the lines are 30 pixels apart at a font 
 
 Use `tab-size: calc(5 / 2)` to place tab stops two and a half spaces apart. With a 20-pixel Courier font, the interval is 30 pixels. A child block with a 10-pixel Courier font has a 15-pixel interval. Set `tab-size: calc(2ch + 6px)` on the parent to keep the interval at 30 pixels in both blocks.
 
+Use `text-wrap: balance` to even out lines in a heading or short paragraph. The line count stays the same, and each group of up to ten lines between forced breaks is balanced separately.
+
 Use `white-space: pre-line` to print a mailing address with the line breaks from your HTML. Galley collapses each run of spaces and tabs to a single space and wraps long lines to fit. To treat line breaks inside a nested `<span>` as spaces, set `white-space: normal` on that span.
 
 To keep a gate number on one line, use `<span style="white-space: nowrap">Gate 12</span>`. Galley can put the entire phrase on the next line. By default, `InvalidArgumentException` is raised when a phrase is too wide for an empty line. Galley still starts a new line at `<br>`.
@@ -998,7 +1000,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of the 628 visual comparisons, 357 are test/reference pairs from the original Web Platform Tests (WPT).
+The 629 visual comparisons include 357 test/reference pairs from the original Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

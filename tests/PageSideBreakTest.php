@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\TestWith;
 use PocketArc\Galley\PageLimitExceeded;
 use PocketArc\Galley\Pdf;
@@ -84,6 +86,8 @@ final class PageSideBreakTest extends PaginationTestCase
             .'p{height:60px;break-before:right}</style>A<p>B</p>');
     }
 
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
     public function testTheInsertedSheetCountsTowardThePageLimit(): void
     {
         $this->expectException(PageLimitExceeded::class);

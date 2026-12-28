@@ -202,6 +202,7 @@ final class Stylesheet
             $style['word-spacing'][1] ?? null,
             $style['letter-spacing'][1] ?? null,
             $style['line-break'][1] ?? false,
+            balance: $style['text-wrap-style'][1] ?? false,
         );
     }
 
@@ -2191,7 +2192,7 @@ final class Stylesheet
                     || (($content || $tag === 'html') && in_array($value, self::BLOCK_DISPLAYS, true))
                     || ($content && in_array($value, self::LIST_DISPLAYS, true))),
                 'color-scheme', 'print-color-adjust', 'forced-color-adjust',
-                'writing-mode', 'direction', 'white-space-collapse', 'text-wrap-mode',
+                'writing-mode', 'direction', 'white-space-collapse', 'text-wrap-mode', 'text-wrap-style',
                 'overflow-wrap', 'word-break', 'hyphens', 'hyphenate-character', 'text-transform', 'tab-size', 'color' => $display !== null,
                 'text-decoration-line', 'text-decoration-color', 'text-decoration-style',
                 'text-decoration-thickness', 'text-underline-offset' => $display !== null,
