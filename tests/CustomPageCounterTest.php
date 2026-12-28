@@ -54,9 +54,7 @@ final class CustomPageCounterTest extends TestCase
                 if ($kind === 'valid' && isset($expected[$value])) {
                     $list = $expected[$value];
                     self::assertSame([[$property, $list, false]], Declarations::parse($css, strings: $strings), $value);
-                    if ($increment) {
-                        $list[] = ['page', 1];
-                    }
+                    self::assertSame([[$property, $list, false]], Declarations::marginBox(null, $css, $strings), $value);
                     self::assertSame([[$property, $list, false]], Declarations::parse($css, true, $strings), $value);
                     unset($expected[$value]);
                     continue;
@@ -127,7 +125,6 @@ final class CustomPageCounterTest extends TestCase
     }
 
     #[TestWith(['p {counter-increment:\70 age}'])]
-    #[TestWith(['p {counter-reset:reversed(\70 ages)}'])]
     #[TestWith(['p {counter-reset:reversed(\6e one)}'])]
     #[TestWith(['p {counter-set:a 2\61}'])]
     #[TestWith(['p {counter-set:a \6e one}'])]
@@ -178,9 +175,7 @@ final class CustomPageCounterTest extends TestCase
             $declaration = $property.':Unit '.$input.' Unit calc(3)';
             $list = [['Unit', $expected], ['Unit', 3]];
             self::assertSame([[$property, $list, false]], Declarations::parse($declaration));
-            if ($property === 'counter-increment') {
-                $list[] = ['page', 1];
-            }
+            self::assertSame([[$property, $list, false]], Declarations::marginBox(null, $declaration, []));
             self::assertSame([[$property, $list, false]], Declarations::parse($declaration, page: true));
         }
     }

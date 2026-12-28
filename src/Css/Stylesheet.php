@@ -87,6 +87,7 @@ final class Stylesheet
     private readonly array $rootBox;
     private readonly TextTransform $rootTransform;
     private readonly array $rootQuotes;
+    private array $initialCounters = [];
     private readonly LengthCalculation|string $rootUnderlineOffset;
     private readonly string $rootUnderlinePosition;
     private array $pendingRules = [];
@@ -251,6 +252,11 @@ final class Stylesheet
             widows: isset($style['widows']) ? ($style['widows'][1] ?? 2) : 1,
             orphans: isset($style['orphans']) ? ($style['orphans'][1] ?? 2) : 1,
         );
+    }
+
+    public function initialCounters(): array
+    {
+        return $this->initialCounters;
     }
 
     private static function atKeyword(string $source, int &$offset, array $strings): ?string
@@ -829,6 +835,13 @@ final class Stylesheet
             $this->inheritBoxProperties($rules, $font, $prefix);
             $background = $rules[$prefix.'background-color'][1] ?? null;
             $boxAlignment = $this->pageAlignment($alignment, $rules, $boxFont, $prefix, $horizontal);
+            $counterRules = [];
+            foreach (['counter-reset', 'counter-increment', 'counter-set'] as $counterProperty) {
+                $entry = $rules[$prefix.$counterProperty] ?? null;
+                $counterRules[$counterProperty] = $entry === null
+                    ? []
+                    : ($entry[1] ?? ($rules[$counterProperty][1] ?? []));
+            }
             $indent = $boxAlignment->indent;
             $boxes[$box] = [
                 'font' => $boxFont->face,
@@ -851,6 +864,7 @@ final class Stylesheet
                 'z-index' => $rules[$prefix.'z-index'][1] ?? 0,
                 'outline' => $this->outline($rules, $boxFont, $color, $prefix),
                 'decorations' => $this->marginDecorations($rules, $prefix, $color, $boxFont, $font, $viewport),
+                ...$counterRules,
             ];
             foreach (['width', 'height', 'min-width', 'max-width', 'min-height', 'max-height'] as $property) {
                 $size = $rules[$prefix.$property][1] ?? null;
@@ -870,9 +884,15 @@ final class Stylesheet
             }
         }
 
+        // Only the page gets the automatic increment. Margin boxes can inherit increments declared explicitly on the page.
+        $increments = $rules['counter-increment'][1] ?? [];
+        if (!in_array('page', array_column($increments, 0), true)) {
+            $increments[] = ['page', 1];
+        }
+
         return [
             'reset' => $rules['counter-reset'][1] ?? [],
-            'increment' => $rules['counter-increment'][1] ?? [['page', 1]],
+            'increment' => $increments,
             'set' => $rules['counter-set'][1] ?? [],
             'boxes' => $boxes,
         ];
@@ -1265,6 +1285,9 @@ final class Stylesheet
         $item = $this->isListItem($element);
         if (!$hidden) {
             $counters->apply($properties, $depth, $item);
+            if ($depth === 0 && !$counters->counting && !$this->recordingTargets) {
+                $this->initialCounters = $counters->rootValues();
+            }
             if ($this->recordingTargets && isset($this->counterTargets[$element])) {
                 // Capture only the requested counters after updating the target and before processing its marker or prefix.
                 $names = $this->counterTargets[$element];

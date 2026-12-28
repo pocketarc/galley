@@ -143,7 +143,7 @@ final class ReversedCounterTest extends TestCase
     #[TestWith(['counter-reset:reversed (a)'])]
     #[TestWith(['counter-reset:reversed(reversed(x))'])]
     #[TestWith(['counter-reset:reversed(page)'])]
-    #[TestWith(['counter-reset:reversed(pages)'])]
+    #[TestWith(['counter-reset:reversed(pages) 2147483648'])]
     #[TestWith(['counter-reset:reversed(InHeRiT)'])]
     #[TestWith(['counter-reset:reversed(n) 2147483648'])]
     #[TestWith(['counter-reset:reversed(n) -2147483649'])]

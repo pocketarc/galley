@@ -120,6 +120,11 @@ final class ElementCounters
         unset($this->created[$depth], $this->listDirections[$depth], $this->scopes[$depth]);
     }
 
+    public function rootValues(): array
+    {
+        return array_map(static fn (array $levels) => $levels[0], $this->values);
+    }
+
     public function levels(string $name): array
     {
         return $this->values[$name] ?? [0];

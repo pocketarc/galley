@@ -17,8 +17,8 @@ final class PdfPageLabels
 
     public function add(int $index, int $number, array $boxes): void
     {
-        $style = self::style($boxes);
-        [$format, $start] = self::format($style, $number);
+        [$style, $label] = self::label($boxes, $number);
+        [$format, $start] = self::format($style, $label);
         $continues = $format === $this->previousFormat && ($start === null || $start - 1 === $this->previousNumber);
         $this->previousFormat = $format;
         $this->previousNumber = $start;
@@ -36,24 +36,30 @@ final class PdfPageLabels
         return $this->needed ? $this->ranges : [];
     }
 
-    private static function style(array $boxes): CounterStyle|CounterSymbols|null
+    private static function label(array $boxes, int $number): array
     {
-        $style = null;
+        $style = $label = null;
         foreach ($boxes as $box) {
             if (!$box['visible']) {
                 continue;
             }
             foreach ($box['content']->pageStyles() as $candidate) {
-                // PDF allows only one label per page, even when the margins show the same counter in different styles.
+                // PDF viewers can display only one label per sheet. If the printed page numbers differ, use the running page number in decimal.
+                $value = $box['counters']['page'];
+                if ($label !== null && $label !== $value) {
+                    return [CounterStyle::Decimal, $number];
+                }
+                $label = $value;
                 if ($style !== null && $style !== $candidate
                     && !($style instanceof CounterSymbols && $candidate instanceof CounterSymbols && $style->matches($candidate))) {
-                    return CounterStyle::Decimal;
+                    $style = CounterStyle::Decimal;
+                } else {
+                    $style = $candidate;
                 }
-                $style = $candidate;
             }
         }
 
-        return $style;
+        return [$style, $label ?? $number];
     }
 
     private static function format(CounterStyle|CounterSymbols|null $style, int $number): array

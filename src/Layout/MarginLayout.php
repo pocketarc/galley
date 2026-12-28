@@ -64,8 +64,9 @@ final class MarginLayout
             $letter = $box['letter-spacing'];
             $key = implode(':', [$font->value, $size, $box['line-height'], $word, $letter]);
             $breaker = $this->breakers[$key] ??= new LineBreaker($font, $size, $box['line-height'], $word, $letter);
+            $boxCounters = $box['counters'] ?? PageCounters::forBox($counters + ['page' => $page], $box);
             // A word can span several strings and counter values.
-            $original = $box['content']->text($page, $pages, $counters, $this->strings,
+            $original = $box['content']->text($boxCounters['page'], $pages, $boxCounters, $this->strings,
                 $breaker->maxCharactersPerLine($paper->widthPx) + 2)
                 ?? throw new InvalidArgumentException(self::WIDTH_ERROR);
             if (preg_match(WinAnsi::NONPRINTING, $original) !== 0) {

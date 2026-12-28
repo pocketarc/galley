@@ -252,13 +252,16 @@ final class PdfWriter
         $margins = null;
         $labels = new PdfPageLabels();
         $index = 0;
-        $counters = [];
+        $sequence = new PageCounters($flow->initialCounters());
         foreach ($deferred as $contentId => [$pageId, $name, $backgroundLength]) {
             $paper = $papers[$index];
             $rules = $flow->marginsFor($name, $index);
-            PageCounters::advance($counters, $rules);
+            $counters = $sequence->advance($rules);
             $number = $counters['page'];
             $boxes = $rules['boxes'];
+            foreach ($boxes as $position => $box) {
+                $boxes[$position]['counters'] = PageCounters::forBox($counters, $box);
+            }
             $labels->add($index, $number, $boxes);
             $strings->advance($index, count($papers), $counters, $index === 0 ? $flow->metadataStrings() : []);
             $bookmarks->resolveCounters($pageId, count($papers), $counters);

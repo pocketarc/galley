@@ -59,6 +59,9 @@ final class ListVariablesTest extends PaginationTestCase
     {
         $end = ';@top-left{content:counter(page) "/" counter(part)}}p+p{break-before:page}';
         $body = '<p>A</p><p>B</p>';
+        $this->compare('p{--x:pages;counter-set:var(--x)}@page{@top-left{--x:page;counter-increment:var(--x);'
+            .'content:counter(page) "/" counter(pages)}}p+p{break-before:page}',
+            '@page{@top-left{counter-increment:page;content:counter(page) "/" counter(pages)}}p+p{break-before:page}', $body);
         $this->compare(':root{--step:part 2}@page{counter-increment:var(--step)'.$end,
             '@page{counter-increment:part 2 page 1'.$end, $body);
         $this->compare('@page{--step:page 2;counter-increment:var(--step)'.$end,
@@ -87,11 +90,11 @@ final class ListVariablesTest extends PaginationTestCase
     #[TestWith(['ol{--m:middle;list-style-position:var(--m)}'])]
     #[TestWith(['ol{--m:unknown;list-style-type:var(--m)}'])]
     #[TestWith(['p{--x:page;counter-increment:var(--x)}'])]
-    #[TestWith(['p{--x:pages;counter-set:var(--x)}'])]
+    #[TestWith(['p{--x:pages 2.5;counter-set:var(--x)}'])]
+    #[TestWith(['@page{@top-left{--x:page 2.5;counter-increment:var(--x)}}'])]
     #[TestWith(['p{--x:initial 2;counter-reset:var(--x)}'])]
     #[TestWith(['p::before{--x:3px;counter-set:step var(--x);content:"X"}'])]
     #[TestWith(['@page{--x:reversed(step);counter-reset:var(--x)}'])]
-    #[TestWith(['@page{@top-left{--x:page;counter-increment:var(--x)}}'])]
     #[TestWith(['li::marker{--x:step;counter-increment:var(--x)}'])]
     public function testInvalidListAndCounterValuesFailAfterSubstitution(string $css): void
     {

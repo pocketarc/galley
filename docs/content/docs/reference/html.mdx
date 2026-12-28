@@ -194,6 +194,7 @@ sources:
   - tests/FontShorthandTest.php
   - tests/BoxVariablesTest.php
   - tests/ContentVariablesTest.php
+  - tests/CustomPageCounterTest.php
   - tests/CustomPropertiesTest.php
   - tests/FontVariablesTest.php
   - tests/FontRelativeColorTest.php
@@ -266,6 +267,7 @@ sources:
   - tests/CalculatedCounterStyleTest.php
   - tests/AdditiveCounterStyleTest.php
   - tests/ExtendedCounterStyleTest.php
+  - tests/MarginBoxCounterTest.php
   - tests/MarginBoxCssTest.php
   - tests/MarginBoxDecorationTest.php
   - tests/MarginBoxDimensionTest.php
@@ -2465,7 +2467,7 @@ The paragraphs read `2. Pack` and `1. Ship`. Galley calculates the start of the 
 
 Galley processes each element, its prefix, its children and its suffix in order. It skips elements with `display: none` and suppressed prefixes and suffixes. A block with [hidden contents](#hidden-contents) still updates its own counters. An empty string still creates a box and can change a counter.
 
-Element counters are separate from [page counters](#page-counters). Galley reserves the lowercase names `page` and `pages` for pagination. To reuse a printed number in a [running title](#running-headers-and-footers) or bookmark, use `content(before)` or `content(after)`.
+[Page rules](#custom-page-counters) can read custom counters from `html` before its children change them. On elements, Galley rejects counter declarations that target `page`, including `reversed(page)`. It accepts declarations that target `pages`, including `counter-reset: reversed(pages)`, and ignores changes to the sheet count. To reuse a printed number in a [running title](#running-headers-and-footers) or bookmark, use `content(before)` or `content(after)`.
 
 #### Style containment
 
@@ -2545,7 +2547,7 @@ On the first sheet, the header reads `I. Orders`. The first two bookmarks read `
 
 Both properties read the element counter after its own reset, increment and assignment, before its prefix or children can change the value. If the prefix increments the counter, use `content(before)` to copy the updated number and any punctuation.
 
-Galley uses the element counter while it's in scope. Otherwise it looks for a [page counter](#custom-page-counters) of the same name. If neither exists, the value is zero. In a margin box, `counter(part)` reads the page counter directly. Use `string(chapter)` to retrieve the number from the heading.
+Galley uses the element counter while it's in scope. Otherwise it looks for a [page counter](#custom-page-counters) of the same name. If neither exists, the value is zero. In a margin box, `counter(part)` reads the [box's copy](#counters-in-margin-boxes) of the page counter. Use `string(chapter)` to retrieve the number from the heading.
 
 ### Text resets and inheritance
 
@@ -3898,7 +3900,7 @@ A page inherits [custom properties](#custom-properties) from the root element. E
 
 The first sheet is 220 pixels wide with a navy header. The second is 200 pixels wide with a green header. The page numbers stay maroon and both paragraphs stay navy.
 
-Use `var()` in page and margin box fonts, colors, backgrounds, borders, outlines, [`visibility`](#page-visibility), dimensions, `box-sizing`, margins and padding. Page rules and margin boxes also accept variables for indentation, word and letter spacing, alignment, case and underline offsets. Use variables in `size`, `page-orientation` and [counter declarations](#counter-declarations) on the page and in `text-decoration` in a margin box. A margin box can also take its [content from a variable](#variables-in-generated-text).
+Use `var()` in page and margin box fonts, colors, backgrounds, borders, outlines, [`visibility`](#page-visibility), dimensions, `box-sizing`, margins and padding. Page rules and margin boxes also accept variables for indentation, word and letter spacing, alignment, case, underline offsets and [counter declarations](#counter-declarations). Use variables in `size` and `page-orientation` on the page and in `text-decoration` in a margin box. A margin box can also take its [content from a variable](#variables-in-generated-text).
 
 A missing variable without a fallback has the same effect as `unset`. For example, `size: var(--paper)` uses the supplied paper size when `--paper` is missing. In that case `margin: var(--paper)` sets all four margins to zero.
 
@@ -4927,9 +4929,9 @@ Inside a `<style>` element, `"&nbsp;"` prints six literal characters. In a `styl
 
 ## Page counters
 
-In margin box `content`, `counter(page)` prints the running number. `counter(pages)` prints the total number of sheets, including sheets without labels or body text. Both names are case-sensitive. A [custom counter](#custom-page-counters) can track a separate sequence across selected sheets.
+In margin box `content`, `counter(page)` prints the running page number unless the [box changes it](#counters-in-margin-boxes). `counter(pages)` always prints the total number of physical sheets, including sheets without labels or body text. Both names are case-sensitive. A [custom counter](#custom-page-counters) can track a separate sequence across selected sheets.
 
-The plural form `counters()` takes a counter name, a quoted separator and an optional style. It inserts the separator between nested values of the same name. Each page counter has a single value on each sheet, so `counters(page, ".", lower-roman)` and `counter(page, lower-roman)` give the same result. The separator is required even when it's empty.
+The plural form `counters()` takes a counter name, a quoted separator and an optional style. Each margin box sees one value per counter, even after a local reset. Within that box, `counters(page, ".", lower-roman)` and `counter(page, lower-roman)` give the same result. The separator is required even when it's empty.
 
 ### Counter styles
 
@@ -5105,13 +5107,13 @@ The fallback receives the original counter value and applies its own range, sign
 
 ### Counter declarations
 
-`counter-reset`, `counter-increment` and `counter-set` apply directly inside `@page`. Each accepts `none` or a space-separated list of names. Each name can take a signed integer from `-2147483648` through `2147483647` or an [integer calculation](#integer-calculations). [Element counters](#element-counters) have their own scope. Galley rejects counter declarations inside margin boxes.
+`@page` and each [margin box](#margin-boxes) accept `counter-reset`, `counter-increment` and `counter-set`. Each property accepts `none` or a space-separated list of names. Each name can take a signed integer from `-2147483648` through `2147483647` or an [integer calculation](#integer-calculations).
 
 With `@page { --step: page 2; counter-increment: var(--step) }`, the first three sheets have numbers 2, 4 and 6. If `--step` holds `chapter 2` instead, the chapter counter advances by two and the page number advances by one. As on elements, `initial` and `unset` have the same effect as `none`.
 
 The winning declaration replaces the whole list for that property. If a name occurs more than once in a list, increments add together. The last reset or set for that name wins.
 
-The running number starts at zero. On every sheet, Galley applies the [winning declarations](/reference/html/#page-selectors) in the order below, even when the sheet has no visible label.
+The running page number starts at zero. On every sheet, Galley applies the [winning page declarations](/reference/html/#page-selectors) in the order below, even when the sheet has no visible label.
 
 | Property | Effect on `page` | With `page` alone | When the declaration omits `page` or the property is absent |
 | --- | --- | --- | --- |
@@ -5119,7 +5121,7 @@ The running number starts at zero. On every sheet, Galley applies the [winning d
 | `counter-increment` | Adds the specified amount | Adds 1 | Adds 1 |
 | `counter-set` | Replaces the number after the increment | Sets it to 0 | Keeps the result of the increment |
 
-A declaration targeting `pages` can override an earlier declaration for the same property. The physical sheet count stays fixed. Both `counter-increment: pages 5` and `counter-increment: none` restore the default increment of 1. With `counter-increment: page 0`, Galley adds zero.
+On [elements](#element-counters), pages and margin boxes, Galley accepts all three properties with `pages` and ignores changes to that counter. The declaration can still replace an earlier list. In `@page`, both `counter-increment: pages 5` and `counter-increment: none` restore the default `page` increment of 1. With `counter-increment: page 0`, Galley adds zero.
 
 The result carries over to the next sheet, even across a page name change. A named rule applies to every sheet with that name. Each example assumes no other counter declarations.
 
@@ -5129,11 +5131,46 @@ The result carries over to the next sheet, even across a page name change. A nam
 | `@page Returns { counter-increment: page 2 }` | Only the middle sheet of three | 1, 3, 4 |
 | `@page :first { counter-set: page 10 }` | The first sheet of three | 10, 11, 12 |
 
-Galley checks the sum against [PHP's integer range](/reference/php/#exceptions) before applying `counter-set`. An overflow raises `InvalidArgumentException`.
+#### Counters in margin boxes
+
+Each margin box starts with a copy of the page's final counter values. Galley applies the box's resets, increments and assignments in that order before generating its content. The changes leave the running sequence, other boxes and later sheets unchanged. They have no effect on [page references](#page-numbers-in-cross-references), running titles or bookmarks. A visible `page` value can affect the [PDF page label](#pdf-page-labels).
+
+```css
+@page {
+  @top-left { content: counter(page) }
+  @bottom-right { counter-increment: page; content: "Next " counter(page) }
+}
+```
+
+The first two headers read `1` and `2`. The footers read `Next 2` and `Next 3`.
+
+By default, a box applies no counter declarations of its own. For each of the three properties, `inherit` repeats the page's explicit declaration inside the box. The automatic increment of `page` applies only to the page.
+
+| Page rule | Running numbers | `counter(page)` in a box with `counter-increment: inherit` |
+| --- | --- | --- |
+| `@page { counter-increment: page 3 }` | 3, 6 | 6, 9 |
+| `@page { counter-increment: part 2 }` | 1, 2 | 1, 2 |
+
+On pages and in margin boxes, Galley checks each sum against [PHP's integer range](/reference/php/#exceptions) before applying `counter-set`. An overflow raises `InvalidArgumentException`.
 
 ### Custom page counters
 
-Use a separate counter for a sequence such as appendix letters. Each custom counter starts at zero and keeps its value until a matching rule changes it. Reading a counter in several boxes on the same sheet gives the same number. A name that no rule sets or increments has a value of zero.
+Galley takes the initial values for custom page counters from `html` after applying its counter declarations. Changes by child elements do not affect those values. A custom counter with no initial value starts at zero. Only `page` increments automatically.
+
+If `html` defines a counter, a reset in `@page` hides its running value for that sheet only. The next sheet resumes from the value before the reset.
+
+```css
+html { counter-reset: part 10 }
+@page {
+  counter-increment: part;
+  @top-left { content: counter(part) }
+}
+@page :left { counter-reset: part 5 }
+```
+
+With the first sheet on the right, the first four headers read `11`, `6`, `12` and `6`.
+
+A counter first created in `@page` keeps its value across sheets, including after a reset. Each box can change its own copy.
 
 ```css
 .appendix { page: Appendix }
@@ -5147,7 +5184,7 @@ Use a separate counter for a sequence such as appendix letters. Each custom coun
 }
 ```
 
-If one ordinary sheet precedes a two-sheet appendix, the headers read `Sheet 01`, `Sheet 02` and `Sheet 03`. The two appendix footers read `A / 2` and `B / 3`. Omitting `sheet` from the appendix rule would leave both appendix headers at `Sheet 01`. Only `page` has an automatic increment.
+If one ordinary sheet precedes a two-sheet appendix, the headers read `Sheet 01`, `Sheet 02` and `Sheet 03`. The two appendix footers read `A / 2` and `B / 3`. Omitting `sheet` from the appendix rule would leave both appendix headers at `Sheet 01`.
 
 Counter names are case-sensitive [CSS identifiers](#css-rules). For example, `counter-increment: 番号` advances the value that `counter(番号)` prints. Galley reserves `none`, `default`, `inherit`, `initial`, `unset`, `revert` and `revert-layer` in any case. The names `Page` and `PAGES` refer to custom counters. Galley accepts [`reversed()`](#reversed-counters) only on elements.
 
@@ -5157,7 +5194,9 @@ When you omit an amount, `counter-reset` and `counter-set` use zero and `counter
 
 ### PDF page labels
 
-Galley uses the running number from `counter(page)` or `counters(page, ".")` in the sheet's visible margin boxes to set the page label for PDF viewers. A viewer that supports labels can show `ii` for the second sheet of a preface and `1` for the chapter on the third sheet. The sheet order, [bookmarks](/reference/html/#pdf-bookmarks) and [`$pdf->papers` indexes](/reference/php/#pdf) stay the same.
+Galley sets one viewer label per sheet from `counter(page)` and `counters(page, ".")` in visible margin boxes. It ignores hidden boxes, literal text, `pages` and custom counters. Labels leave the sheet order, [bookmarks](/reference/html/#pdf-bookmarks) and [`$pdf->papers` indexes](/reference/php/#pdf) unchanged.
+
+If all visible `page` values agree, Galley uses that number, even when a box changed it. If only the styles differ, Galley formats the shared number in decimal. If the numbers differ, Galley uses the running page number in decimal.
 
 | Printed margin content | Viewer label |
 | --- | --- |
@@ -5165,13 +5204,15 @@ Galley uses the running number from `counter(page)` or `counters(page, ".")` in 
 | `counter(page, decimal-leading-zero)` on page 7 | `07` |
 | `counter(page, upper-alpha)` on page 28 | `AB` |
 | `counters(page, ".", symbols(alphabetic "A" "B"))` on page 4 | `AB` |
-| Both `counter(page, lower-roman)` and `counter(page, upper-alpha)` on page 7 | `7` |
+| Two boxes show the local number 4 as `IV` on page 1 | `IV` |
+| Two boxes show the local number 4 as `IV` and `4` on page 1 | `4` |
+| Two boxes show `ii` and `viii` on page 7 | `7` |
 
-Only the running number contributes to the label. If a sheet uses more than one style for that number, Galley uses decimal. Aliases such as `upper-alpha` and `upper-latin` count as one style. Two `symbols()` styles agree when the numbering system and all symbol strings match in order. For named styles, the starting value, padding, negative signs, ranges and fallback name must also match.
+Aliases such as `upper-alpha` and `upper-latin` count as one style. Two `symbols()` styles agree when the numbering system and all symbol strings match in order. For named styles, the starting value, padding, negative signs, ranges and fallback name must also match.
 
 The viewer label follows the counter style before [case changes](/reference/html/#letter-case). For example, `@page { @bottom-right { content: "Page " counter(page, lower-roman); text-transform: uppercase } }` prints `PAGE IV` on the fourth sheet. Its PDF page label is `iv`.
 
-In a document with printed page numbers, a sheet without the running number gets an empty label. A cover with `content: none` and a sheet showing only `counter(pages)` both follow this rule. When no sheet prints the running number, or every sheet uses the built-in decimal style at its ordinary position, Galley omits the PDF's `/PageLabels` entry. Some viewers always show sheet positions.
+In a numbered document, a sheet without a visible `page` counter gets an empty label. A cover with `content: none` and a sheet showing only `counter(pages)` both follow this rule. Galley omits the PDF's `/PageLabels` entry when no sheet shows a `page` counter or when every sheet uses the default decimal numbering from 1.
 
 ## Alignment and overflow
 
