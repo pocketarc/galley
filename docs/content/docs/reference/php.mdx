@@ -29,6 +29,7 @@ sources:
   - src/Css/CounterExtension.php
   - src/Css/MarginContent.php
   - src/Html/LinkNames.php
+  - src/Html/ExternalLink.php
   - src/Html/InternalLink.php
   - src/Html/Flow.php
   - src/Layout/LayoutTarget.php
@@ -64,6 +65,7 @@ sources:
   - tests/LatinTextTest.php
   - tests/PrintSymbolTest.php
   - tests/WinAnsiTextTest.php
+  - tests/ExternalLinkTest.php
   - tests/InternalLinkTest.php
   - tests/InlineCounterStyleTest.php
   - tests/NamedCounterStyleTest.php
@@ -104,7 +106,7 @@ Galley requires PHP `^8.4` and `ext-dom`. [Document properties](/reference/html/
 
 ## Pdf
 
-`Pdf::html(string $html, Paper $paper = new Paper(), Font $font = Font::Courier, bool $internalLinks = false, array $namedDestinations = []): self` parses the [HTML input](/reference/html/), lays out all pages and returns a `Pdf` containing the complete PDF 1.4 document. Empty input produces one blank page.
+`Pdf::html(string $html, Paper $paper = new Paper(), Font $font = Font::Courier, bool $internalLinks = false, array $namedDestinations = [], bool $externalLinks = false): self` parses the [HTML input](/reference/html/), lays out all pages and returns a `Pdf` containing the complete PDF 1.4 document. Empty input produces one blank page.
 
 Set `internalLinks` to `true` to make [links within the document](/reference/html/#clickable-links-in-the-pdf) clickable. This table of contents links the title, dots and page number to the heading on the next sheet.
 
@@ -130,6 +132,15 @@ $pdf = Pdf::html($html, internalLinks: true, namedDestinations: ['fees']);
 ```
 
 This example keeps the clickable table of contents and adds the destination `fees`. If you save the PDF as `guide.pdf`, the link to that destination is `guide.pdf#nameddest=fees`. For names that contain spaces or punctuation, apply `rawurlencode()` to the name when building the URL. Short ASCII names work best across viewers.
+
+Set `externalLinks` to `true` to make [absolute HTTP and HTTPS links](/reference/html/#clickable-web-links) clickable. The default is `false`. You can combine this option with `internalLinks` and `namedDestinations`.
+
+```php
+$html = '<p><a href="https://example.org/guide">Open the guide</a></p>';
+$pdf = Pdf::html($html, externalLinks: true);
+```
+
+Galley stores the address in the PDF without fetching it. Use trusted addresses and omit private query parameters. Unsupported addresses leave the text in place without a clickable area.
 
 `$pdf->paper` is the [Paper](/reference/php/#paper) for the first sheet after Galley applies the [page rules](/reference/html/#page-size-and-margins). The `Paper` passed to `Pdf::html()` stays unchanged.
 
@@ -371,6 +382,6 @@ Here `$paper->printableWidthPx` is 180. The right margin becomes 20 pixels, or 1
 | `Pdf::html(...)` | `InvalidArgumentException` | An [encoded PDF property or language tag](/reference/html/#document-metadata) or a [link name supplied by `aria-label` or `aria-labelledby`](/reference/html/#accessible-link-names) exceeds 65,535 bytes. |
 | `Pdf::html(...)` | `InvalidArgumentException` | The document exceeds 8,191 pages or a single page contains more than 8,191 [paragraph and heading tags](/reference/html/#text). |
 | `Pdf::html(..., namedDestinations: ...)` | `InvalidArgumentException` | The argument is not a list of nonempty UTF-8 strings, a string contains a null byte, or an encoded destination name exceeds 65,535 bytes. |
-| `Pdf::html(..., internalLinks: true)` | `InvalidArgumentException` | An array of link annotations or tagged text fragments exceeds 8,191 entries. Each linked line contributes a text reference and an annotation reference to its link tag. |
+| `Pdf::html(...)` with `internalLinks` or `externalLinks` enabled | `InvalidArgumentException` | An array of link annotations or tagged text fragments exceeds 8,191 entries. Each linked line contributes a text reference and an annotation reference to its link tag. |
 | `Pdf::html(...)` | `RuntimeException` | A document property, a destination name or a link name supplied by `aria-label` or `aria-labelledby` contains a character outside printable ASCII and `mb_convert_encoding` is unavailable. |
 | `$pdf->save(...)` | `RuntimeException` | The write returns `false` or a byte count smaller than the PDF. PHP may also emit a warning. |

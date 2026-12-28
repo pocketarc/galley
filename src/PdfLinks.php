@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace PocketArc\Galley;
 
 use InvalidArgumentException;
+use PocketArc\Galley\Html\ExternalLink;
+use PocketArc\Galley\Html\InternalLink;
 use PocketArc\Galley\Html\TextRun;
 use PocketArc\Galley\Layout\LayoutTarget;
 use PocketArc\Galley\Layout\TextLine;
@@ -127,16 +129,33 @@ final class PdfLinks
         }
     }
 
+    private function linkEntry(InternalLink|ExternalLink $source, array &$objects, array &$actions): ?string
+    {
+        // PDF link annotations cannot contain both a web action and a page destination.
+        if ($source instanceof ExternalLink) {
+            // Store one action per address because a long URL can appear on every line of a wrapped link.
+            if (!isset($actions[$source->url])) {
+                $objects[] = '<< /S /URI /URI <'.bin2hex($source->url).'> >>';
+                $actions[$source->url] = count($objects).' 0 R';
+            }
+
+            return '/A '.$actions[$source->url];
+        }
+        $destination = $source->key === null ? $this->start : ($this->destinations[$source->key] ?? null);
+
+        return $destination === null ? null : '/Dest '.$destination;
+    }
+
     public function write(array &$objects, array &$parentTree): void
     {
         // Resolve link destinations after all page objects have numbers.
-        $annotations = [];
+        $actions = $annotations = [];
         $labels = [];
         foreach ($this->links as $id => $link) {
             $source = $link['source'];
-            $dest = $source->key === null ? $this->start : ($this->destinations[$source->key] ?? null);
+            $entry = $this->linkEntry($source, $objects, $actions);
             $alt = '';
-            if ($dest !== null && $source->label !== '') {
+            if ($entry !== null && $source->label !== '') {
                 $key = $source->label;
                 if (!isset($labels[$key])) {
                     $objects[] = '<'.PdfWriter::encodeTextString('Alt', $source->label).'>';
@@ -150,7 +169,7 @@ final class PdfLinks
                     $label = substr($label, 0, PdfWriter::MAX_STRING_BYTES - 3).'...';
                 }
                 $label = '<'.WinAnsi::labelHex($label).'>';
-                if ($dest !== null && count($link['items']) > 1) {
+                if ($entry !== null && count($link['items']) > 1) {
                     $objects[] = $label;
                     $label = count($objects).' 0 R';
                 }
@@ -159,19 +178,19 @@ final class PdfLinks
             foreach ($link['items'] as [$reference, $page, $rect]) {
                 $kids[] = $reference;
                 self::checkCount(count($kids));
-                if ($dest === null) {
+                if ($entry === null) {
                     continue;
                 }
                 $key = count($parentTree);
                 $parentTree[] = "{$key} {$id} 0 R";
                 $objects[] = "<< /Type /Annot /Subtype /Link /P {$page} 0 R /Rect {$rect} /Border [0 0 0]"
-                    ." /Dest {$dest} /Contents {$label} /StructParent {$key} >>";
+                    ." {$entry} /Contents {$label} /StructParent {$key} >>";
                 $annotation = count($objects).' 0 R';
                 $annotations[$page][] = $annotation;
                 $kids[] = "<< /Type /OBJR /Pg {$page} 0 R /Obj {$annotation} >>";
                 self::checkCount(count($kids));
             }
-            $role = $dest === null ? 'Span' : 'Link';
+            $role = $entry === null ? 'Span' : 'Link';
             $objects[$id] = "<< /Type /StructElem /S /{$role} /P {$link['parent']} 0 R{$alt} /K [".implode(' ', $kids).'] >>';
         }
         foreach ($annotations as $page => $refs) {

@@ -60,6 +60,7 @@ final readonly class Flow implements IteratorAggregate
     public static function read(
         string $html, Paper $paper, Font $font = Font::Courier, bool $internalLinks = false,
         array $namedDestinations = [],
+        bool $externalLinks = false,
     ): self {
         $document = Markup::parse($html);
         foreach ($document->querySelectorAll('link') as $link) {
@@ -78,7 +79,7 @@ final readonly class Flow implements IteratorAggregate
             $styles = new Stylesheet($document, $paper, $font, $values);
             $flow = self::compose($document, $styles, $languages);
             if (!$styles->hasLayoutTargets()) {
-                $styles->finishLayoutTargets($internalLinks, $namedDestinations);
+                $styles->finishLayoutTargets($internalLinks, $namedDestinations, $externalLinks);
 
                 return $flow;
             }
@@ -93,7 +94,7 @@ final readonly class Flow implements IteratorAggregate
                 }
             }
             if ($actual === $values) {
-                $styles->finishLayoutTargets($internalLinks, $namedDestinations);
+                $styles->finishLayoutTargets($internalLinks, $namedDestinations, $externalLinks);
 
                 return $flow;
             }
@@ -319,7 +320,7 @@ final readonly class Flow implements IteratorAggregate
         Length|int|null $tabSize = null,
         bool $inParagraph = false,
         ?int $containingHeight = null,
-        ?InternalLink $link = null,
+        InternalLink|ExternalLink|null $link = null,
     ): Generator {
         $empty = true;
         foreach ($this->styles->childNodes($parent) as $node) {
