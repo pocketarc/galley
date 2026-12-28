@@ -338,6 +338,7 @@ sources:
   - tests/TextSpacingTest.php
   - tests/TextTransformTest.php
   - tests/TextWrapTest.php
+  - tests/TextWrapBalanceTest.php
   - tests/TransparentBackgroundTest.php
   - tests/TransparentBorderTest.php
   - tests/TransparentPaintTest.php
@@ -670,7 +671,7 @@ Both `preserve` and `break-spaces` keep spaces, tabs and line feeds. The differe
 
 Use [`tab-size`](/reference/html/#tab-stops) to set the distance between stops for preserved tabs.
 
-The `white-space` shorthand accepts `collapse`, `discard`, `preserve-breaks`, `preserve`, `preserve-spaces` or `break-spaces` alone or combined with `wrap` or `nowrap` in either order. An omitted property gets its initial value. For example, `white-space: wrap` resets line feeds to `collapse`. Use `text-wrap: wrap` or `text-wrap-mode: wrap` to change only wrapping.
+The `white-space` shorthand accepts `collapse`, `discard`, `preserve-breaks`, `preserve`, `preserve-spaces` or `break-spaces` alone or combined with `wrap` or `nowrap` in either order. An omitted property gets its initial value. For example, `white-space: wrap` resets line feeds to `collapse`. Use `text-wrap-mode: wrap` to allow wrapping without changing how Galley treats spaces or balances lines.
 
 ```html
 <p style="width: 10ch; font-size: 20px">Go to <span style="white-space: nowrap">Gate 12</span></p>
@@ -680,7 +681,26 @@ In Courier, the first line has room for `Go to Gate`. The span keeps `Gate 12` t
 
 Inside `nowrap`, Galley skips optional breaks such as `<wbr>` and suppresses splits inside words, even with `line-break: anywhere`. A child can restore wrapping with `text-wrap: wrap`. If the text still cannot fit, Galley throws `InvalidArgumentException` unless a [scroll container](#scroll-containers-in-print) clips it or the block clips the line with a [text overflow marker](#text-overflow).
 
-Galley accepts only `wrap` and `nowrap` for `text-wrap` and `text-wrap-mode` apart from [CSS-wide keywords](/reference/html/#text-resets-and-inheritance). None of these properties is available in `@page` or its margin boxes.
+### Balanced lines
+
+The [`text-wrap` shorthand](https://www.w3.org/TR/css-text-4/#text-wrap) sets two inherited properties. It accepts a mode, a style or one of each in either order. An omitted property takes its initial value. [CSS-wide keywords](/reference/html/#text-resets-and-inheritance) apply to both properties.
+
+| Property | Values | Initial value |
+| --- | --- | --- |
+| `text-wrap-mode` | `wrap`, `nowrap` | `wrap` |
+| `text-wrap-style` | `auto`, `balance` | `auto` |
+
+`text-wrap: balance` allows wrapping. To keep the current mode, set `text-wrap-style: balance`. The `white-space` shorthand resets the mode and leaves the style alone. For example, `text-wrap: nowrap balance` followed by `white-space: normal` enables balanced wrapping.
+
+```html
+<p style="font: 20px Courier; width: 14ch; text-wrap: balance">Next stop Main St</p>
+```
+
+With `auto`, the first line reads `Next stop Main` and the second reads `St`. With `balance`, the first line reads `Next stop` and the second reads `Main St`.
+
+The block's style controls line breaks. Galley balances each group of up to ten lines between forced breaks separately. It keeps the original line count and changes breaks only when they make the unused space more even before justification. The calculation includes indentation and inside list markers. Alignment still uses the full line width.
+
+Galley keeps the ordinary breaks for longer groups, preserved runs of spaces or tabs, lines with `leader()` and groups with overflowing text or a marker on a line by itself. Balancing alone cannot split a word that fits on a line. The [white space](#white-space) and wrapping properties are unavailable in `@page` and its margin boxes.
 
 ### Tab stops
 
@@ -2105,7 +2125,8 @@ The [CSS-wide keywords](https://www.w3.org/TR/css-cascade-5/#defaulting-keywords
 | [`white-space`](/reference/html/#white-space) | `normal` |
 | [`white-space-collapse`](/reference/html/#white-space) | `collapse` |
 | [`tab-size`](/reference/html/#tab-stops) | `8` |
-| [`text-wrap` and `text-wrap-mode`](/reference/html/#white-space) | `wrap` |
+| [`text-wrap-mode`](/reference/html/#balanced-lines) | `wrap` |
+| [`text-wrap-style`](/reference/html/#balanced-lines) | `auto` |
 | [`line-break`](/reference/html/#wrapping-between-characters) | `auto` |
 | [`word-break`](#breaks-within-words) | `normal` |
 | [`hyphens`](#conditional-hyphens) | `manual` |
@@ -2907,7 +2928,7 @@ You can also use `var()` with the following text properties wherever Galley supp
 | [Indentation](#text-indentation) and [spacing](#letter-and-word-spacing) | `text-indent`, `word-spacing`, `letter-spacing` |
 | [Alignment](#text-alignment) | `text-align`, `text-align-all`, `text-align-last`, `text-justify` |
 | [Inline vertical alignment](#inline-vertical-alignment) | `vertical-align`, `baseline-source`, `alignment-baseline`, `baseline-shift` |
-| [White space](#white-space) and [tabs](#tab-stops) | `white-space`, `white-space-collapse`, `text-wrap`, `text-wrap-mode`, `tab-size` |
+| [White space](#white-space), [wrapping](#balanced-lines) and [tabs](#tab-stops) | `white-space`, `white-space-collapse`, `text-wrap`, `text-wrap-mode`, `text-wrap-style`, `tab-size` |
 | [Wrapping](#wrapping-between-characters) and hyphenation | `overflow-wrap`, `word-wrap`, `word-break`, `line-break`, `hyphens`, `hyphenate-character` |
 | Case and [underlining](#text-decorations) | `text-transform`, `text-underline-offset` |
 
@@ -3213,7 +3234,7 @@ An inline text element accepts [block properties](#block-layout) such as `width`
 
 Wherever `list-item` is accepted, it can appear with `block` and either `flow` or `flow-root` in any order. Both additions are optional. For example, `display: flow-root list-item` keeps the marker and the automatic counter step. On `li`, a block value without `list-item` removes the marker and the automatic counter step. Adding `flow` to a display value leaves its behavior unchanged. Any winning `display` declaration overrides the HTML default. Even `p { display: block }` makes a paragraph with `hidden` visible if all its ancestors are visible.
 
-Stylesheet rules that match `head`, `title`, `style`, `meta` or `link` can set `display: none`, `color`, `text-transform`, `white-space`, `white-space-collapse`, `tab-size`, `text-wrap`, `text-wrap-mode`, `overflow-wrap`, `word-wrap`, `word-break`, `hyphens`, `hyphenate-character`, `direction`, `writing-mode` and [text decorations](/reference/html/#text-decorations). These elements take up no space on the page and cannot have a `style` attribute. Galley still reads the stylesheets and document metadata. Rules for `head > title` and `head meta` can also set [`string-set`](#document-metadata-in-page-margins).
+Stylesheet rules that match `head`, `title`, `style`, `meta` or `link` can set `display: none`, `color`, `text-transform`, `white-space`, `white-space-collapse`, `tab-size`, `text-wrap`, `text-wrap-mode`, `text-wrap-style`, `overflow-wrap`, `word-wrap`, `word-break`, `hyphens`, `hyphenate-character`, `direction`, `writing-mode` and [text decorations](/reference/html/#text-decorations). These elements take up no space on the page and cannot have a `style` attribute. Galley still reads the stylesheets and document metadata. Rules for `head > title` and `head meta` can also set [`string-set`](#document-metadata-in-page-margins).
 
 ```html
 <style>

@@ -16,6 +16,7 @@ final readonly class TextAlignment
         public ?TextSpacing $letterSpacing = null,
         public bool $anywhere = false,
         public ?ComputedFont $indentFont = null,
+        public bool $balance = false,
     ) {}
 
     public function forChild(array $style): self
@@ -30,11 +31,12 @@ final readonly class TextAlignment
         $word = isset($style['word-spacing']) ? $style['word-spacing']->declaredOn($font) : $this->wordSpacing;
         $letter = isset($style['letter-spacing']) ? $style['letter-spacing']->declaredOn($font) : $this->letterSpacing;
         $anywhere = $style['line-break'] ?? $this->anywhere;
+        $balance = $style['text-wrap-style'] ?? $this->balance;
 
         return $all === $this->all && $last === $this->last && $method === $this->method && $indent === $this->indent
             && $word === $this->wordSpacing && $letter === $this->letterSpacing && $anywhere === $this->anywhere
-            && $font === $this->font && $indentFont === $this->indentFont
-            ? $this : new self($font, $all, $last, $method, $indent, $word, $letter, $anywhere, $indentFont);
+            && $font === $this->font && $indentFont === $this->indentFont && $balance === $this->balance
+            ? $this : new self($font, $all, $last, $method, $indent, $word, $letter, $anywhere, $indentFont, $balance);
     }
 
     public function offsets(string $line, int|float $free, bool $wraps): array

@@ -6,6 +6,8 @@ namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Html\Flow;
@@ -97,8 +99,11 @@ final class NamedPageTest extends TestCase
         self::assertSame(144, Pdf::html($changed)->papers[1]->widthPx);
     }
 
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
     public function testEmptyChildrenUseLittleMemoryWhileWaitingForTheNextRow(): void
     {
+        Pdf::html('A');
         $style = '<style>@page { size:48px 60px; margin:0 } @page Wide { size:200px 60px }'
             .'.empty { width:80px }</style>';
         foreach (['', 'break-before:page'] as $break) {

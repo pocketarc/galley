@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Font;
@@ -89,6 +91,8 @@ final class HeadingTest extends TestCase
         self::assertSame(1, substr_count($pdf->output(), '/Artifact << /Type /Pagination >> BDC'));
     }
 
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
     public function testHeadingsAndParagraphsShareThePageTagLimit(): void
     {
         $this->expectException(InvalidArgumentException::class);

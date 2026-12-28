@@ -368,7 +368,8 @@ final class Declarations
         return match ($name) {
             'white-space' => ['white-space-collapse' => $initial ? 'collapse' : null, 'text-wrap-mode' => $initial ? false : null],
             'white-space-collapse' => [$name => $initial ? 'collapse' : null],
-            'text-wrap', 'text-wrap-mode' => ['text-wrap-mode' => $initial ? false : null],
+            'text-wrap' => ['text-wrap-mode' => $initial ? false : null, 'text-wrap-style' => $initial ? false : null],
+            'text-wrap-mode', 'text-wrap-style' => [$name => $initial ? false : null],
             'overflow-wrap', 'word-wrap' => ['overflow-wrap' => $initial ? 'normal' : null],
             'word-break' => [$name => $initial ? 'normal' : null],
             'hyphens' => [$name => $initial ? 'manual' : null],
@@ -1285,12 +1286,25 @@ final class Declarations
 
             return ['white-space-collapse' => $collapse ?? 'collapse', 'text-wrap-mode' => $wrap ?? false];
         }
-        if ($name === 'text-wrap' || $name === 'text-wrap-mode') {
-            return match ($value) {
-                'wrap' => ['text-wrap-mode' => false],
-                'nowrap' => ['text-wrap-mode' => true],
-                default => [],
-            };
+        if ($name === 'text-wrap') {
+            $wrap = $balance = null;
+            foreach (preg_split('/\s+/', $value) as $part) {
+                if ($wrap === null && ($part === 'wrap' || $part === 'nowrap')) {
+                    $wrap = $part === 'nowrap';
+                } elseif ($balance === null && ($part === 'auto' || $part === 'balance')) {
+                    $balance = $part === 'balance';
+                } else {
+                    return [];
+                }
+            }
+
+            return ['text-wrap-mode' => $wrap ?? false, 'text-wrap-style' => $balance ?? false];
+        }
+        if ($name === 'text-wrap-mode') {
+            return in_array($value, ['wrap', 'nowrap'], true) ? [$name => $value === 'nowrap'] : [];
+        }
+        if ($name === 'text-wrap-style') {
+            return in_array($value, ['auto', 'balance'], true) ? [$name => $value === 'balance'] : [];
         }
         if ($name === 'white-space-collapse') {
             return in_array($value, self::WHITE_SPACE_COLLAPSE, true) ? [$name => $value] : [];
