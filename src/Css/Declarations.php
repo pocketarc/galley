@@ -873,7 +873,8 @@ final class Declarations
             } elseif ($name === 'box-sizing' || in_array($name, self::ALIGNMENT_PROPERTIES, true)) {
                 $properties = self::element($name, strtolower($value));
             } elseif (preg_match('/\A(?:(?:min|max)-)?(?:width|height)\z/', $name)) {
-                $properties = self::dimension($name, strtolower($value));
+                $value = strtolower($value);
+                $properties = $value === 'max-content' ? [$name => $value] : self::dimension($name, $value);
             } elseif ($name === 'content') {
                 $properties = [$name => MarginContent::parse($value, $strings, $styles)];
             } elseif ($name === 'visibility') {

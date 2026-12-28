@@ -922,6 +922,8 @@ To center a title 100 pixels wide in a 50-pixel top margin, use `@page { margin-
 
 A 31-pixel header in a 100-pixel top margin has 69 pixels left for its margins. With `margin-top: 90px` and `margin-bottom: auto`, Galley leaves 69 pixels above the header and none below. The header sits flush against the page area.
 
+To fit the yellow background to the page label, use `@page { @bottom-right { content: "P" counter(page); font: 20px/24px Courier; width: max-content; height: max-content; background: yellow } }`. The box is 24 pixels wide for `P9` and 36 pixels wide for `P10`. Both boxes are 24 pixels high. Galley adds padding and borders to these dimensions even with `box-sizing: border-box`.
+
 To limit a centered header to 120 pixels wide, use `@page { @top-center { content: "Orders"; max-width: 120px; box-sizing: border-box; padding: 0 8px; border: 2px solid } }`. With 8 pixels of padding and a 2-pixel border on each side, the title has up to 100 pixels of space. The text must fit on one line. You can also set `min-width`, `min-height` and `max-height`.
 
 This rule places the first and last letters of `ORDERS` at opposite ends of a 120-pixel margin box.
@@ -1238,7 +1240,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof runs 655 visual comparisons. In 368 of them, both the test and its reference come unchanged from Web Platform Tests (WPT).
+Proof runs 656 visual comparisons. Of these, 368 use unchanged tests and references from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
@@ -1341,6 +1343,8 @@ The PHPUnit tests include 29 parsing examples and 25 computed values from the [W
 The 9 additional comparisons pair WPT test files with local references. The remaining pairs are entirely local. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
 
 PHPUnit uses the unmodified inputs from [case 001](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-001-print.html) and [case 002](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-002-print.html) to check that the borders and text are in the expected positions along each page edge. Both reference files use Flexbox.
+
+PHPUnit checks all six labels in [CSS Page test 011](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-011-print.html). It adjusts the spacing in Courier to match the width of each label in Ahem. It then compares the dimensions of each background with those in the Grid and Flexbox reference.
 
 The PHPUnit test covers the boxes along the top and right edges in the [WPT margin box test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-012-print.html). It uses Courier with glyph spacing adjusted to match Ahem. On the right edge, it combines two lines into one with twice the line height. The test skips the corner box because its size depends on `fit-content`.
 

@@ -152,11 +152,11 @@ final class MarginLayout
                 if ($spare < 0) {
                     throw new InvalidArgumentException(self::HEIGHT_ERROR);
                 }
-                $content = $numerator - ($insetLeft + $insetRight) * $scale;
+                $content = $numerator - ($insetLeft + $insetRight) * 1000 * $scale;
                 $indent = $box['text-align']->indent?->offsets(
-                    $box['text-indent']->pixels($content, $scale), true, false,
+                    $box['text-indent']->pixels($content, 1000 * $scale), true, false,
                 )[0] ?? 0;
-                $remaining = ($content - $indent * $scale) * 1000 - $advances[$name] * $scale;
+                $remaining = $content - ($indent * 1000 + $advances[$name]) * $scale;
                 if ($remaining < 0) {
                     throw new InvalidArgumentException(self::WIDTH_ERROR);
                 }
@@ -191,14 +191,21 @@ final class MarginLayout
         $subtract = $box['box-sizing'] === 'border-box' ? $edges : 0;
         $sizes = [];
         foreach ([$axis, 'min-'.$axis, 'max-'.$axis] as $property) {
+            // The CSS box-sizing property does not affect intrinsic sizes.
+            if ($box[$property] === 'max-content') {
+                $sizes[] = $measured;
+                continue;
+            }
             $length = self::pixels($box[$property], $basis);
             // Padding and borders can force the border box past its specified size because the content box can't shrink below zero.
-            $sizes[] = $length === null ? null : max(0, $length - $subtract);
+            $sizes[] = $length === null ? null : max(0, $length - $subtract) * 1000;
         }
 
-        return new MarginDimension($sizes[0], $measured, $edges,
-            self::pixels($box['margin'][$start], $basis), self::pixels($box['margin'][$end], $basis),
-            $sizes[1], $sizes[2]);
+        $before = self::pixels($box['margin'][$start], $basis);
+        $after = self::pixels($box['margin'][$end], $basis);
+
+        return new MarginDimension($sizes[0], $measured, $edges * 1000,
+            $before === null ? null : $before * 1000, $after === null ? null : $after * 1000, $sizes[1], $sizes[2]);
     }
 
     private static function pixels(Length|ComputedLength|int|null $length, int $basis): ?int

@@ -299,6 +299,8 @@ sources:
   - proof/fixtures/margin-box-outlines-ref.html
   - proof/fixtures/margin-box-padding-print.html
   - proof/fixtures/margin-box-padding-ref.html
+  - proof/fixtures/margin-box-max-content-print.html
+  - proof/fixtures/margin-box-max-content-ref.html
   - proof/fixtures/margin-box-size-limits-print.html
   - proof/fixtures/margin-box-size-limits-ref.html
   - proof/fixtures/margin-box-z-index-print.html
@@ -1057,6 +1059,8 @@ sources:
   - proof/wpt/css/css-page/margin-boxes/dimensions-001-print-ref.html
   - proof/wpt/css/css-page/margin-boxes/dimensions-002-print.html
   - proof/wpt/css/css-page/margin-boxes/dimensions-002-print-ref.html
+  - proof/wpt/css/css-page/margin-boxes/dimensions-011-print.html
+  - proof/wpt/css/css-page/margin-boxes/dimensions-011-print-ref.html
   - proof/wpt/css/css-page/margin-boxes/dimensions-012-print.html
   - proof/wpt/css/css-page/margin-boxes/dimensions-012-print-ref.html
   - proof/wpt/css/css-page/margin-boxes/paint-order-003-print.html
@@ -1742,6 +1746,7 @@ sources:
   - tests/MarginBoxDecorationTest.php
   - tests/MarginBoxDimensionTest.php
   - tests/MarginBoxMarginTest.php
+  - tests/MarginBoxMaxContentTest.php
   - tests/MarginBoxNegativeMarginTest.php
   - tests/MarginBoxOutlineTest.php
   - tests/MarginBoxPaddingTest.php
@@ -2378,7 +2383,7 @@ The root takes 120 pixels and the body takes 100. The light blue section asks fo
 
 The yellow row takes half the available height plus 8 pixels. The green row takes half minus 8. The reference sets the heights to 48 and 32 pixels. `RootSizingTest.php` compares the PDFs byte for byte and checks that the second row starts 88 pixels from the top of the sheet.
 
-PHPUnit also checks 49 WPT parsing cases for block heights and their limits. Galley accepts 15, rejects 19 invalid declarations and rejects 15 that require intrinsic sizing. For margin boxes, `MarginBoxSizeLimitTest.php` checks five minimum heights and six maximum heights from the WPT computed value tests against a 100-pixel side column. It skips twelve cases that require intrinsic sizing.
+PHPUnit also checks 49 WPT parsing cases for block heights and their limits. Galley accepts 15, rejects 19 invalid declarations and rejects 15 that require intrinsic sizing. For margin boxes, `MarginBoxSizeLimitTest.php` checks six minimum heights and seven maximum heights from the WPT computed value tests against a 100-pixel side column. The empty label gives a `max-content` height of zero. The test skips ten cases that use `min-content` or `fit-content()`.
 
 ## Why the three blocks have different heights
 
@@ -3086,7 +3091,7 @@ In `calculated-widths-print.html`, the page and the paragraph both use `width: c
 
 The minimum of `calc(50% + 48px)` widens the first line. The maximum of `calc(75% + 12px)` narrows the second. The 16 characters in `ready for pickup` fill the second line exactly. The reference fixes both widths in pixels and starts a new paragraph on the second sheet. PHPUnit checks that the original still has one paragraph tag.
 
-The header takes half the distance between the corners plus 20 pixels. Its navy background grows from 100 to 140 pixels wide. Separately, `MarginBoxSizeLimitTest.php` uses a 200-pixel row and the 40-pixel font from the WPT computed value tests. It checks five minimum widths and six maximum widths, including a calculation that gives zero. It skips the twelve cases that depend on intrinsic sizing.
+The header takes half the distance between the corners plus 20 pixels. Its navy background grows from 100 to 140 pixels wide. Separately, `MarginBoxSizeLimitTest.php` uses a 200-pixel row and the 40-pixel font from the WPT computed value tests. It checks six minimum widths and seven maximum widths. Both `max-content` on an empty label and a calculation that subtracts half the font size from 10 pixels give zero. The test skips ten cases that use `min-content` or `fit-content()`.
 
 ### How half a pixel changes a line break
 
@@ -3607,6 +3612,12 @@ In `margin-box-dimensions-print.html`, the [centered title](/reference/html/#mar
 
 At the bottom right, the page number sits in a yellow box three Courier digits wide and one line high. The reference leaves 36 pixels between fixed left and right margins. `MarginBoxDimensionTest.php` checks the title, body text and footer on both sheets.
 
+## Why the footer grows by 12 pixels
+
+In `margin-box-max-content-print.html`, the [page label](/reference/html/#margin-box-dimensions) starts at `P9`. Each character in 20-pixel Courier takes 12 pixels. When the counter reaches 10, the label gains one character. Its right edge stays fixed, so the yellow background extends 12 pixels farther to the left. The reference uses two paragraphs with left margins of 176 and 164 pixels in a 200-pixel row.
+
+The header uses `box-sizing: border-box` with `width: max-content`. The six letters in `Orders` take 72 pixels. Padding and borders add 20 pixels, leaving 54 pixels on each side. The reference sets those gaps directly. `MarginBoxMaxContentTest.php` checks both backgrounds and the text positions on each sheet.
+
 ## How a maximum and a minimum change the page labels
 
 In `margin-box-size-limits-print.html`, the header would fill the 200-pixel row. A [maximum width](/reference/html/#margin-box-size-limits) of 60% brings it down to 120 pixels. The reference leaves 40 pixels of space on each side. If Galley added the padding and border outside the limit, the header would extend another 10 pixels on each side.
@@ -3663,7 +3674,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 655 comparisons. In 368 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 57 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 656 comparisons. In 368 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 57 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Nine more comparisons pair unchanged WPT inputs with local references. Two check [automatic page margins](#where-the-extra-space-goes). Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -4044,6 +4055,12 @@ The [WPT margin box test](https://github.com/web-platform-tests/wpt/blob/d581171
 In the right margin a single nonbreaking space gives the middle box a line height. It takes all 300 pixels because the other two labels are empty. At the bottom the left label contains a nonbreaking space. The empty center box keeps the two ends equal, so the pink and yellow bands each take 225 pixels.
 
 The upstream reference positions these colors with Grid and Flexbox. The local reference uses five blocks, each 100 pixels high, with fixed border widths. `MarginBackgroundTest.php` checks the nine colored rectangles and confirms that both nonbreaking spaces reach the PDF.
+
+## Why the two center labels have different widths
+
+[CSS Page test 011](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-011-print.html) gives both rows 20 character widths. At the top, the right label reserves four, so the left side also gets four to keep the center label in the middle. That leaves twelve for the center. At the bottom, the six characters on the left and four in the middle set the proportions. The center gets five character widths and the left gets seven and a half. The right label keeps its fixed width of two.
+
+The original uses Ahem, where one character fills a square. `MarginBoxMaxContentTest.php` uses a 12-pixel page font and 20-pixel Courier labels with a 12-pixel line height. Each character advances 12 pixels, so the test can compare all six background rectangles with the proportions in the Grid and Flexbox reference. The single-line labels need no whitespace wrapping.
 
 ## Why the same 25% gives four different margins
 

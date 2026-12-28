@@ -1,0 +1,30 @@
+<!doctype html>
+<link rel="match" href="margin-box-max-content-ref.html">
+<style>
+  @page {
+    size: 240px 160px;
+    margin: 50px 20px;
+    font: 20px/24px Courier;
+    @top-center {
+      content: "Orders";
+      width: max-content;
+      height: max-content;
+      box-sizing: border-box;
+      padding: 0 8px;
+      border: 2px solid navy;
+      margin: auto;
+      background: #fc9;
+    }
+    @bottom-right {
+      content: "P" counter(page);
+      width: max-content;
+      height: max-content;
+      background: yellow;
+    }
+  }
+  @page :first { counter-set: page 9; }
+  body { font: 20px/24px Courier; }
+  p + p { break-before: page; }
+</style>
+<p>North</p>
+<p>South</p>
