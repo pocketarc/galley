@@ -1,0 +1,11 @@
+<!doctype html>
+<link rel="match" href="nth-empty-break-ref.html">
+<style>
+  html { font: 20px/24px Courier }
+  @page { size: 144px 96px; margin: 24px }
+  @page :nth(4) { margin-right: 72px }
+  section { border-bottom: 2px solid red }
+  div { break-before: page; margin-top: 12.5%; padding-top: calc(12px - 12.5%); background: green }
+</style>
+A<br>B<br>C<br>D
+<section>E<br>F<div></div></section>G
