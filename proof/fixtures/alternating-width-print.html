@@ -1,0 +1,15 @@
+<!doctype html>
+<link rel="match" href="alternating-width-ref.html">
+<style>
+  html { font: 20px/24px Courier }
+  @page { size: 180px 96px; margin: 24px 12px 24px 24px }
+  @page :right { margin-right: 60px }
+  p {
+    width: 75%;
+    margin-left: auto;
+    background: yellow;
+    text-indent: 1ch hanging;
+  }
+  span { color: navy }
+</style>
+<p>ABCDEF<span>GHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuv</span>wxyz</p>

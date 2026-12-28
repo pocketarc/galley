@@ -1,0 +1,15 @@
+<!doctype html>
+<style>
+  html { font: 20px/24px Courier }
+  @page { size: 200px 96px; margin: 0 }
+  div { padding: 24px 0 0 52px }
+  div + div { break-before: page }
+  p { width: 96px; background: lime }
+  .narrow { width: 60px }
+  .last { padding-left: 24px; width: 36px }
+</style>
+<div><p>ABCDEFG-</p></div>
+<div><p>HIJKLMN-</p></div>
+<div><p class="narrow">OPQR-</p></div>
+<div><p>STUVWXY-</p></div>
+<div><p class="last">Z12</p></div>
