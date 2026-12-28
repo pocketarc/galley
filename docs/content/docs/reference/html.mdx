@@ -15,6 +15,7 @@ sources:
   - src/Css/Selector.php
   - src/Css/SelectorParser.php
   - src/Css/LocalLink.php
+  - src/Css/CascadeLayer.php
   - src/Css/Stylesheet.php
   - src/Css/Supports.php
   - src/Css/Tokenizer.php
@@ -243,6 +244,7 @@ sources:
   - tests/MarginBoxTest.php
   - tests/MaximumHeightTest.php
   - tests/MediaConditionTest.php
+  - tests/CascadeLayerTest.php
   - tests/SupportsTest.php
   - tests/MediaFeatureTest.php
   - tests/NoscriptTest.php
@@ -1502,7 +1504,7 @@ Use [`:link` or `:any-link`](#anchors) to select anchors with `href`. Use [`:loc
 
 You can select content based on document metadata. For example, `html:has(> head > meta[name="author"]) body { color: green }` makes the body text green when the head contains an author entry. The [PDF document properties](/reference/html/#document-metadata) keep the author's name.
 
-Galley chooses a value for each property separately. `!important` beats a normal declaration. At equal importance, inline styles beat selectors. Galley compares the number of IDs first, then the number of classes, attribute selectors and pseudo-classes, then the number of types and pseudo-elements. For example, `p:only-child` has the same specificity as `p.note`. [Logical pseudo-classes](/reference/html/#logical-pseudo-classes) have their own rules. Combinators and `*` add no specificity. The last declaration wins a tie, even if it appears in a later `<style>` element after the text it affects.
+Galley chooses a value for each property separately. `!important` beats a normal declaration. At equal importance, inline styles beat selectors. For stylesheet rules, Galley compares [cascade layers](#cascade-layers) before selector specificity. Within a layer, Galley compares the number of IDs first, then the number of classes, attribute selectors and pseudo-classes, then the number of types and pseudo-elements. For example, `p:only-child` has the same specificity as `p.note`. [Logical pseudo-classes](/reference/html/#logical-pseudo-classes) have their own rules. Combinators and `*` add no specificity. The last declaration wins a tie, even if it appears in a later `<style>` element after the text it affects.
 
 You can use [CSS escapes](https://www.w3.org/TR/css-syntax-3/#escaping) in property names, [counter style descriptors](#named-counter-styles) and the word `important`. All three ignore ASCII case. [Custom property names](#custom-properties) keep their case.
 
@@ -1528,6 +1530,36 @@ Function names in declarations accept escapes too. In the following example, `\6
 ```
 
 The line reads `17. Apples` and starts 12 pixels from the left content edge of the parent. Put the opening parenthesis immediately after the name. In `ma\78 (2px, 8px)`, the space ends the escape for `x`, so this calls `max()`. A second space would separate the name from the parenthesis. A comment between the name and the parenthesis also prevents a function call.
+
+### Cascade layers
+
+Use [`@layer`](https://www.w3.org/TR/css-cascade-5/#layering) to set the order of groups of rules. A statement lists layer names in order. A block adds rules to one layer.
+
+```html
+<style>
+  @layer base, print;
+  @layer print {
+    p { color: navy; font-weight: normal !important }
+  }
+  @layer base {
+    #total { color: red; font-weight: bold !important }
+  }
+</style>
+<p id="total">Total</p>
+```
+
+The word `Total` prints in bold navy. The normal color in `print` wins because that layer comes last in the statement. The important font weight in `base` wins because that layer comes first.
+
+| Declaration | Highest priority first |
+| --- | --- |
+| Normal | Inline style, unlayered rules, last layer through first layer |
+| `!important` | Inline style, first layer through last layer, unlayered rules |
+
+The first appearance of a name sets its position, even in an empty block. Another block with the same name adds rules to that layer, including across `<style>` elements. Names are case-sensitive and accept CSS escapes. Each anonymous block, such as `@layer { p { color: navy } }`, creates a separate layer.
+
+`@layer base.tables` opens the `tables` layer inside `base`. Write the dot without spaces. A nested layer stays within its parent’s position in the order. Direct declarations in the parent’s style rules take precedence over normal declarations in its nested layers. The order reverses for important declarations.
+
+Only matching [media queries](#media-queries) and [feature queries](#feature-queries) establish layer order. Layer order also applies to [generated text](#generated-text), [page rules](#page-selectors), [margin boxes](#margin-boxes) and [named counter styles](#named-counter-styles).
 
 ### Element namespaces
 
@@ -2844,7 +2876,7 @@ Galley skips a group if its condition is false or the query syntax is invalid. A
 
 ### At-rule queries
 
-[`at-rule()`](https://www.w3.org/TR/css-conditional-5/#at-supports-ext) takes one rule name, including the `@`. Galley recognizes `@page`, `@media`, `@supports`, `@counter-style` and all 16 [page margin boxes](#margin-boxes). The name ignores ASCII case.
+[`at-rule()`](https://www.w3.org/TR/css-conditional-5/#at-supports-ext) takes one rule name, including the `@`. Galley recognizes `@page`, `@media`, `@supports`, `@layer`, `@counter-style` and all 16 [page margin boxes](#margin-boxes). The name ignores ASCII case.
 
 ```css
 @supports at-rule(@page) and at-rule(@bottom-center) {
@@ -3150,10 +3182,11 @@ In a comma-separated list, Galley uses the most specific selector that matches e
 Galley chooses a value for each page property separately, including each margin and each [counter property](/reference/html/#page-counters). The same rules apply to each property of each margin box. Galley compares matching declarations in this order.
 
 1. An `!important` declaration beats a normal one, even in a general `@page` rule.
-2. A named selector beats an unnamed selector. For example, `Report` outranks `:first:first`.
-3. More occurrences of `:first` or `:blank` win. For example, `Report:first` outranks `Report`, and `:blank` outranks `:left:left`.
-4. More occurrences of `:left` or `:right` win. For example, `Report:right:right` outranks `Report:right`, and `:first:right` outranks `:first`.
-5. The last declaration wins a tie.
+2. [Layer order](#cascade-layers) applies before page selector specificity.
+3. A named selector beats an unnamed selector. For example, `Report` outranks `:first:first`.
+4. More occurrences of `:first` or `:blank` win. For example, `Report:first` outranks `Report`, and `:blank` outranks `:left:left`.
+5. More occurrences of `:left` or `:right` win. For example, `Report:right:right` outranks `Report:right`, and `:first:right` outranks `:first`.
+6. The last declaration wins a tie.
 
 ### Blank pages
 
@@ -4190,7 +4223,7 @@ Use a quoted string or an identifier for each symbol. For example, `pad: 3 \30` 
 
 Both parentheses count toward the minimum length. With `pad: 4 "0"`, the same numbers print as `0001` and `(02)`. Galley counts grapheme clusters before it collapses whitespace. A padding symbol with two characters adds both characters for each missing position. Longer numbers keep all their digits. If the style cannot represent the value or the result exceeds 60 Unicode code points including padding and signs, Galley tries the [fallback style](#counter-ranges-and-fallbacks).
 
-With repeated descriptors, the last value wins. With repeated definitions of the same name, the last matching rule replaces the whole definition. Galley rejects `!important`, images, other descriptors and other systems.
+With repeated descriptors, the last value wins. For repeated definitions of the same name, Galley selects the [layer](#cascade-layers) with the highest priority for normal declarations. The last matching rule in that layer supplies the whole definition. Galley rejects `!important`, images, other descriptors and other systems.
 
 Custom style names use [CSS identifiers](#css-rules) and keep their case. The same escapes work in `@counter-style`, `system: extends`, `fallback`, list markers and counter functions. For example, `counter(page, \53 ide)` selects `Side`. The same [reserved words](#custom-page-counters) apply. For example, `Side` and `side` are different styles. The [predefined names](https://www.w3.org/TR/css-counter-styles-3/#predefined-counters) ignore case. You can redefine a predefined name except `decimal`, `disc`, `square`, `circle`, `disclosure-open` and `disclosure-closed`. A name outside the [built-in table](#counter-styles) needs a matching definition.
 

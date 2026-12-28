@@ -90,6 +90,8 @@ sources:
   - proof/fixtures/escaped-positions-ref.html
   - proof/fixtures/escaped-pseudos-print.html
   - proof/fixtures/escaped-pseudos-ref.html
+  - proof/fixtures/cascade-layers-print.html
+  - proof/fixtures/cascade-layers-ref.html
   - proof/fixtures/escaped-supports-print.html
   - proof/fixtures/escaped-supports-ref.html
   - proof/fixtures/escaped-at-rules-print.html
@@ -1466,6 +1468,7 @@ sources:
   - src/Css/SelectorParser.php
   - src/Css/LocalLink.php
   - src/Css/SrgbGamut.php
+  - src/Css/CascadeLayer.php
   - src/Css/Stylesheet.php
   - src/Css/Supports.php
   - src/Css/TextAlign.php
@@ -1663,6 +1666,7 @@ sources:
   - tests/MarginBoxTest.php
   - tests/MaximumHeightTest.php
   - tests/MediaConditionTest.php
+  - tests/CascadeLayerTest.php
   - tests/SupportsTest.php
   - tests/MediaFeatureTest.php
   - tests/NoscriptTest.php
@@ -3297,6 +3301,12 @@ The footers read `Page 1` and `Page 2`. The function follows a quoted string wit
 
 `EscapedDeclarationTest.php` also substitutes `v\61 r(` for each `var(` in copies of the 64 [CSS Custom Properties tests](#why-the-variable-tests-share-one-green-paragraph). Each PDF must match the one from the original input.
 
+## Why the invoice prints in bold navy
+
+In `cascade-layers-print.html`, the statement `@layer base, print;` puts the print layer last. Its normal declarations win even though the base rules come later and use more specific selectors. The result is an `Invoice` header and a navy paragraph that reads `Due today`. A wrong choice for either the first sheet or the generated prefix would print an `X`.
+
+Both layers mark the font weight as important. That reverses the [layer order](/reference/html/#cascade-layers), so the base layer’s bold weight wins. The reference sets the header, paragraph text, color and weight directly.
+
 ## Why the packing list shows a quantity
 
 In `escaped-supports-print.html`, the first [feature query](/reference/html/#feature-queries) checks `selector(p.item)` and a choice between `at-rule(@top-left)` and `(display: grid)`. Galley accepts the selector and the margin box, so the header reads `Packing list` and the item prints in navy.
@@ -3427,7 +3437,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 622 comparisons. In 357 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 46 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 623 comparisons. In 357 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 46 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
