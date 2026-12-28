@@ -118,7 +118,8 @@ final class Declarations
             }
             // Bookmark labels do not require glyphs from the page fonts. Only text rendered on the page does.
             if (!$custom && !in_array($name, ['font', 'font-family', 'bookmark-label'], true)) {
-                Tokenizer::checkStrings($value, $strings);
+                $references = ($name === 'content' || $name === 'string-set') && stripos($value, 'target-') !== false;
+                Tokenizer::checkStrings($references ? TargetReference::withoutUrls($value) : $value, $strings);
             }
             if (!$custom && !preg_match('/\A(?:border|margin|padding)(?:-|\z)/', $name) && !in_array($name, [
                 'word-spacing', 'letter-spacing', 'text-indent', 'tab-size', 'overflow-clip-margin',

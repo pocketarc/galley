@@ -78,6 +78,82 @@ final class TargetTextTest extends PaginationTestCase
         self::assertSame(Pdf::html($body.$link.'[]</a>')->output(), Pdf::html($input.$body.$link.'</a>')->output());
     }
 
+    #[TestWith(['target-text("#東京")'])]
+    #[TestWith(['target-text( url( "#東京" ) )'])]
+    #[TestWith(['target-text("#\6771\4eac")'])]
+    #[TestWith(['target-text("#%E6%9D%B1%E4%BA%AC")'])]
+    #[TestWith(['target-text("#東京", content)'])]
+    #[TestWith(['TaRgEt-TeXt( URL( "#東京" ), CoNtEnT )'])]
+    #[TestWith(['t\61rget-\74 ext("\23 東京")'])]
+    #[TestWith(['attr(title, target-text("#東京"))'])]
+    #[TestWith(['target-text(var(--id))'])]
+    #[TestWith(['target-text(url(var(--id)))'])]
+    #[TestWith(['target-text(var(--missing, "#東京"))'])]
+    #[TestWith(['target-text(var(--missing, url("#東京")))'])]
+    #[TestWith(['target-text(url(var(--missing, var(--other, "#東京"))))'])]
+    #[TestWith(['var(--missing, target-text("#東京"))'])]
+    public function testQuotedUnicodeTargetsMatchUnquotedUrls(string $value): void
+    {
+        $body = '<nav></nav><h2 id="東京">Tokyo</h2>';
+        $style = '<style>nav::after{--id:"#東京";content:'.$value.'}</style>';
+        $reference = '<style>nav::after{content:target-text(url(#東京))}</style>';
+        $actual = Pdf::html($style.$body)->output();
+        self::assertSame(Pdf::html($reference.$body)->output(), $actual);
+        self::assertSame(2, substr_count($actual, '<546f6b796f> Tj'));
+    }
+
+    public function testCrossReferencesPreserveExactTargetSpelling(): void
+    {
+        $body = '<p id="é">One</p><p id="e&#x301;">Two</p><p id="e&#x304;">Three</p><p id="🚩">Four</p>';
+        $style = '<style>nav::before{content:target-text("#é") " " target-text("#e\301")'
+            .' " " target-text("#e\304") " " target-text("#\1f6a9")}</style>';
+        self::assertSame(Pdf::html('<nav>One Two Three Four</nav>'.$body)->output(),
+            Pdf::html($style.'<nav></nav>'.$body)->output());
+    }
+
+    #[TestWith(['<p id="東京">City</p><p id="%E6%9D%B1%E4%BA%AC">Encoded</p>', 'Encoded'])]
+    #[TestWith(['<a name="東京">Anchor</a><p id="東京">City</p>', 'City'])]
+    #[TestWith(['<a name="東京">Anchor</a>', 'Anchor'])]
+    #[TestWith(['<p hidden id="東京">Hidden</p><a name="東京">Anchor</a>', ''])]
+    #[TestWith(['<p id="京都">Kyoto</p>', ''])]
+    public function testUnicodeFragmentsUseTheSameLookupOrder(string $body, string $expected): void
+    {
+        $style = '<style>nav::before{content:"[" target-text("#東京") "]"}</style>';
+        self::assertSame(Pdf::html('<nav>['.$expected.']</nav>'.$body)->output(),
+            Pdf::html($style.'<nav></nav>'.$body)->output());
+    }
+
+    public function testUnicodeTargetsWorkInMarkersAndRunningTitles(): void
+    {
+        $body = '<h1>Index</h1><ul style="list-style-position:inside"><li>Fees</li></ul><p id="東京">Tokyo</p>';
+        $css = '<style>@page{margin:40px;@top-center{content:string(Title)}}'
+            .'h1{string-set:Title target-text(url("#東京"));bookmark-label:target-text("#東京")}'
+            .'li::marker{content:target-text("#東京") ". "}</style>';
+        $reference = '<style>@page{margin:40px;@top-center{content:"Tokyo"}}'
+            .'h1{bookmark-label:"Tokyo"} li::marker{content:"Tokyo. "}</style>';
+        self::assertSame(Pdf::html($reference.$body)->output(), Pdf::html($css.$body)->output());
+    }
+
+    #[TestWith(['target-text("#東京") "東京"'])]
+    #[TestWith(['"東京" target-text("#東京")'])]
+    #[TestWith(['target-text(var(--id, "#東京")) "東京"'])]
+    #[TestWith(['target-counters(url("#東京"), Part, "東京")'])]
+    #[TestWith(['target-counter("#東京", Part, symbols(cyclic "東京"))'])]
+    #[TestWith(['target-text("#東京") attr(title, "東京")'])]
+    public function testUnsupportedCharactersInPrintedTextFailEvenInInactiveRules(string $value): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("The CSS string contains a character outside Galley's supported text range.");
+        Pdf::html('<style media="screen">nav::after{content:'.$value.'}</style><nav>Index</nav>');
+    }
+
+    public function testLabelsMustHaveGlyphsEvenWhenAlsoUsedAsTargets(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>nav::after{--id:"#東京";content:target-text(var(--id)) var(--id)}</style>'
+            .'<nav></nav><p id="東京">Tokyo</p>');
+    }
+
     public function testReferencesDoNotExpandEachOther(): void
     {
         $css = '<style>p::after {content:" / " target-text(attr(data-ref)) " / " target-text(attr(data-ref))}</style>';
