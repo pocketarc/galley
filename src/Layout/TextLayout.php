@@ -918,9 +918,10 @@ final class TextLayout
             }
         }
 
-        yield from $this->lines($inline, $parent, false, $name, $firstInBlock);
+        yield from $this->lines($inline, $parent, false, $name, $firstInBlock, endsBlock: true);
         if ($this->pendingMarkers !== [] && $parent !== null && isset($this->pendingMarkers[spl_object_id($parent)])) {
-            yield from $this->lines(new InlineText($color, $language, $base), $parent, true, $name, $firstInBlock);
+            yield from $this->lines(new InlineText($color, $language, $base), $parent, true, $name, $firstInBlock,
+                endsBlock: true);
         }
         if ($this->rowCount > $start && $this->afterBreak !== []) {
             $this->previousRow->error ??= $this->measureEmpty($this->afterBreak, $this->previousRow->paper);
@@ -1368,6 +1369,7 @@ final class TextLayout
         bool $keepEmpty,
         string $name,
         bool $firstInBlock,
+        bool $endsBlock = false,
         int $start = 0,
         bool $continuation = false,
     ): Generator {
@@ -1394,7 +1396,8 @@ final class TextLayout
                 yield from $this->nextTextSheet();
             }
         }
-        yield from $this->wrapLines($text, $parent, $keepEmpty, $name, $inline, $firstInBlock, $start, $continuation);
+        yield from $this->wrapLines($text, $parent, $keepEmpty, $name, $inline, $firstInBlock, $endsBlock, $start,
+            $continuation);
     }
 
     private function lineHeight(LineBreaker $breaker, ?array $styles = null): int
@@ -1576,6 +1579,7 @@ final class TextLayout
         string $name,
         InlineText $inline,
         bool $firstInBlock,
+        bool $endsBlock,
         int $start,
         bool $continuation,
     ): Generator {
@@ -1632,8 +1636,8 @@ final class TextLayout
                 if ($lines === null) {
                     yield from $this->nextTextSheet();
                     if ($firstLine) {
-                        yield from $this->wrapLines($text, $parent, $keepEmpty, $name, $inline, $firstInBlock, $start,
-                            $continuation);
+                        yield from $this->wrapLines($text, $parent, $keepEmpty, $name, $inline, $firstInBlock,
+                            $endsBlock, $start, $continuation);
                         return;
                     }
                     $paper = $this->paper;
@@ -1665,12 +1669,19 @@ final class TextLayout
                 $wraps = $next < strlen($text);
                 $hyphen = $result[5] ?? null;
                 $length = strlen($line);
+                $bottomInset = 0;
+                // If the last line wraps onto several lines on a narrower sheet, reserve space for the bottom
+                // padding and border only on the final line.
+                if ($this->sheetBottom !== null && $endsBlock && !$wraps && $parent !== null) {
+                    $parent->measureBottomPadding($paper);
+                    $bottomInset = $parent->bottomInset;
+                }
                 // Each trial must start at the same style positions because different spans may fit at the next width.
-                $trial = $this->sheetBottom !== null && ($inline->variableHeight || $hyphen !== null);
+                $trial = $this->sheetBottom !== null && ($inline->variableHeight || $hyphen !== null || $bottomInset > 0);
                 $candidate = $trial ? clone $inline : $inline;
                 $styles = $line === '' && $wraps ? null : $candidate->takeStyles($lineStart, $length, !$wraps, $hyphen);
                 if ($trial && $styles !== null && $this->cursor + $this->gapBeforeLine()
-                    + $this->lineHeight($breaker, $styles) > $this->sheetBottom) {
+                    + $this->lineHeight($breaker, $styles) + $bottomInset > $this->sheetBottom) {
                     $lines = null;
                     continue;
                 }
@@ -1747,7 +1758,7 @@ final class TextLayout
                 }
                 if ($this->rowCount === $this->resumeAfter && $row->softWrapAfter) {
                     // For text-indent: each-line, a soft wrap does not start a new indent, even across a page break.
-                    yield from $this->lines($inline, $parent, $keepEmpty, $name, false, $start + $offset, true);
+                    yield from $this->lines($inline, $parent, $keepEmpty, $name, false, $endsBlock, $start + $offset, true);
                     return;
                 }
                 if (!$row->softWrapAfter || $this->sheetBottom === null

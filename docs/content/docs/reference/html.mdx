@@ -4252,7 +4252,7 @@ For an automatic width change onto sheet three or later, the document must meet 
 - The text flows continuously. All sheets use the same [page name](#named-pages) or all are unnamed. The first block can [select the starting side](#block-breaks). There are no later forced page breaks or `avoid` rules for page breaks.
 - `widows` and `orphans` are both 1.
 - Blocks with text or child rows have automatic height and no minimum height. The sheet can have its own margins, padding and borders.
-- The bottom padding and border must fit on the same sheet as the block's last row. Include any bottom margin that stays inside the block, as it does with [`display: flow-root`](#display).
+- The last row must fit with the block's bottom padding, bottom border and any margin that stays inside the block. For example, [`display: flow-root`](#display) keeps the last child's bottom margin inside its parent.
 - Each line must fit the printable height of the sheet where it starts. For a [leader](#leaders-in-a-table-of-contents), at least one complete copy of the pattern and the following label must fit on the same line.
 
 Galley recalculates percentage block widths, horizontal spacing and indentation on each sheet. Under the same conditions, [`@page :nth()`](#selecting-sheets-by-position) can change the printable width or height at any sheet position.
@@ -4311,7 +4311,7 @@ After `C`, the second sheet has 20 pixels left. The paragraph needs 32 pixels fo
 
 When a calculation makes the top padding zero, the parent's and first child's top margins can collapse. A top border or a separate formatting context keeps them apart.
 
-The bottom padding and border appear only on the sheet with the last line. Percentage bottom padding uses the containing block's content width on that sheet.
+The bottom padding and border appear only on the sheet where the block ends. Percentage bottom padding uses the containing block's content width on that sheet.
 
 ```html
 <style>
@@ -4325,7 +4325,23 @@ Z
 
 The paragraph starts on a 20-pixel-wide sheet with 2 pixels of top padding. It ends on the fourth sheet, where the width is 40 pixels. The line with `Q`, the 10 pixels of bottom padding and the line with `Z` fill all 50 pixels. Adding `border-bottom: 1px solid` to the paragraph moves `Z` to sheet five.
 
-Galley rejects a layout if the bottom padding, border or enclosed margins would push the block's last row onto another sheet. This limit also applies when the last row holds an empty child block. In the example, changing the bottom padding to `80%` would leave only 18 pixels for the 20-pixel line with `Q`.
+The last line must fit with the bottom padding and border even on an empty sheet. In this example, changing the bottom padding to `80%` leaves only 18 pixels for the 20-pixel line with `Q`. Galley rejects that layout.
+
+When a block ends with text, Galley checks whether the last line fits with the block's bottom padding and border. If they don't fit in the remaining space, Galley wraps that line again at the next sheet's printable width. If the line splits, only the final line needs room for the padding and border.
+
+```html
+<style>
+  @page { size: 40px 50px; margin: 0 }
+  @page :right { width: 20px }
+  p { padding-bottom: 50%; border-bottom: 1px solid navy }
+</style>
+<p>ABCDEFGHIJKLMNOP</p>
+Z
+```
+
+The first two sheets hold `A` through `L`. On sheet three, the lines `MN` and `OP` would take 40 pixels. The padding adds 10 pixels and the border adds one, exceeding the sheet height by one pixel. Galley moves `OP` to sheet four, where the padding grows to 20 pixels. The line, padding and border take 41 pixels, so `Z` starts sheet five.
+
+If a block ends with a child block, Galley checks the child's own bottom padding and border when it wraps the child's text. The parent's bottom padding, border and any enclosed margin must fit in the space left below the child's last row. Galley rejects the layout if the parent's bottom edge would push that row onto another sheet. This limit also applies to an empty child block.
 
 A [horizontal rule](#horizontal-rules) can start a sheet. An empty block also takes up a row if it has a positive height, top or bottom padding, a top or bottom border, or child margins held inside a separate formatting context.
 
