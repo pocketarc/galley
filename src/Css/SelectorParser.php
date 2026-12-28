@@ -237,6 +237,11 @@ final class SelectorParser
                 // Galley has no user interaction, browsing history, or document URL fragment.
                 $allowedTags = [];
                 ++$specificity[2];
+            } elseif (preg_match('/:open(?![a-z0-9_-])/Ai', $selector, $token, 0, $this->offset)) {
+                $tags = ['details' => true];
+                $allowedTags = $allowedTags === null ? $tags : array_intersect_key($allowedTags, $tags);
+                $attributes[] = AttributeSelector::presence('open');
+                ++$specificity[2];
             } elseif (preg_match('/:(any-link|link|local-link)/Ai', $selector, $token, 0, $this->offset)) {
                 $name = strtolower($token[1]);
                 $tags = ['a' => true, 'area' => true];

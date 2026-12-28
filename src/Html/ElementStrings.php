@@ -83,8 +83,7 @@ final readonly class ElementStrings
         string $collapse,
         bool $original = false,
     ): void {
-        $children = $needsInitial ? $styles->childNodes($parent) : $parent->childNodes;
-        foreach ($children as $node) {
+        foreach ($styles->childNodes($parent, generated: $needsInitial) as $node) {
             if ($node instanceof Text) {
                 $data = SpaceMode::convert(WinAnsi::compose($node->data), $collapse);
                 if ($original) {
