@@ -236,8 +236,16 @@ final class Length
         };
     }
 
-    public function fraction(int $size, Font $face, int $lineHeight, ?ComputedFont $root, ?Paper $viewport): LengthScale
-    {
+    public function fraction(
+        int $size, Font $face, int $lineHeight, ?ComputedFont $root, Paper|ExactViewport|null $viewport,
+    ): LengthScale {
+        if ($viewport instanceof ExactViewport) {
+            if ($this->usesViewport()) {
+                return $viewport->pixels($this->fractionOf(1, 1), $this->unit)
+                    ?? throw new InvalidArgumentException(self::PIXEL_ERROR);
+            }
+            $viewport = null;
+        }
         [$basis, $divisor] = $this->basis($size, null, $viewport, $lineHeight, $face,
             $root?->face, $root?->sizePx, $root?->lineHeightPx);
 

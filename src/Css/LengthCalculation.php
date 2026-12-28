@@ -35,7 +35,10 @@ abstract readonly class LengthCalculation
 
     abstract public function usesViewport(): bool;
 
-    abstract public function fractions(int $size, Font $face, int $lineHeight, ?ComputedFont $root, ?Paper $viewport, bool $coefficient = false): ComputedFraction;
+    abstract public function fractions(
+        int $size, Font $face, int $lineHeight, ?ComputedFont $root, Paper|ExactViewport|null $viewport,
+        bool $coefficient = false,
+    ): ComputedFraction;
 
     public function compute(ComputedFont $font, ComputedFont $root, ?Paper $viewport): ComputedLength
     {

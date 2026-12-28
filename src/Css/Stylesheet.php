@@ -84,6 +84,7 @@ final class Stylesheet
     public private(set) bool $needsViewportCheck = false;
     public private(set) bool $startsLeft = false;
     private readonly Paper $pageViewport;
+    private readonly ExactViewport $exactPageViewport;
     private readonly ComputedFont $rootFont;
     private readonly array $rootBox;
     private readonly TextTransform $rootTransform;
@@ -139,6 +140,7 @@ final class Stylesheet
         private readonly ?array $targetValues = null,
     ) {
         $this->pageViewport = new Paper($defaults->widthPx, $defaults->heightPx, 0);
+        $this->exactPageViewport = new ExactViewport($defaults->exactWidthPx, $defaults->exactHeightPx);
         $this->mayHideElements = $document->querySelector('[hidden]') !== null;
         $this->styles = new SplObjectStorage();
         // A variable can carry a quoted family name or an escape across style elements. Keep each token number
@@ -1132,7 +1134,7 @@ final class Stylesheet
 
     private function pageFraction(ComputedFont $font, LengthCalculation $length): LengthScale
     {
-        return $length->fractions($font->sizePx, $font->face, $font->lineHeightPx, $this->rootFont, $this->pageViewport)
+        return $length->fractions($font->sizePx, $font->face, $font->lineHeightPx, $this->rootFont, $this->exactPageViewport)
             ->evaluate(null, 1);
     }
 

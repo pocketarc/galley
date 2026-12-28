@@ -1124,6 +1124,8 @@ Galley has no size containers. Container units are relative to the same dimensio
 
 In `@page` and its margin boxes, viewport units are relative to the full default paper size you pass to Galley, before any CSS changes to the sheet size. The CSS Working Group is [discussing this tentative rule](https://github.com/w3c/csswg-drafts/issues/5437).
 
+When you pass an A4 `Paper` to `Pdf::html()` and use `@page { size: 100vw 100vh }`, the PDF page measures 210 by 297 mm. In `@page`, Galley resolves viewport units in `size` and `bleed` against the exact input dimensions. For margins and padding, Galley uses those dimensions when the value contains no percentages. Galley still uses whole pixels for text and layout. On A4 paper, the layout measures 794 by 1,123 pixels.
+
 With `new Paper(480, 288, 48)` and `@page { size: 200vh 100vw; margin: 10vw }`, Galley produces a sheet 576 pixels wide and 480 pixels tall with 48-pixel margins.
 
 On HTML elements, viewport units are relative to the first sheet's printable area. In this example, `100vw` in a paragraph is 480 pixels (576 pixels minus 48 pixels on each side).

@@ -55,8 +55,10 @@ final readonly class LengthComparison extends LengthCalculation
         return array_any($this->arguments, static fn (LengthCalculation $arg) => $arg->usesViewport());
     }
 
-    public function fractions(int $size, Font $face, int $lineHeight, ?ComputedFont $root, ?Paper $viewport, bool $coefficient = false): ComputedFraction
-    {
+    public function fractions(
+        int $size, Font $face, int $lineHeight, ?ComputedFont $root, Paper|ExactViewport|null $viewport,
+        bool $coefficient = false,
+    ): ComputedFraction {
         $terms = array_map(
             static fn (LengthCalculation $arg) => [1, $arg->fractions($size, $face, $lineHeight, $root, $viewport, $coefficient)],
             $this->arguments,

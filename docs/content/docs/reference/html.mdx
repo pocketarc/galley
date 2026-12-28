@@ -51,6 +51,7 @@ sources:
   - src/Css/ListStyle.php
   - src/Css/CounterReference.php
   - src/Css/ElementCounters.php
+  - src/Css/ExactViewport.php
   - src/Css/ReversedCounter.php
   - src/Css/CounterValue.php
   - src/Css/CounterSymbols.php
@@ -2942,7 +2943,11 @@ In a parent 120 pixels wide on that first sheet, `width: 50%` gives 60 pixels an
 
 In `@page` and its [margin boxes](#margin-boxes), Galley uses the full width and height in CSS pixels of the [`Paper`](/reference/php/#paper) passed to `Pdf::html()`. Without an explicit paper size, the dimensions are 816 by 1,056 pixels. Margins, padding, borders and CSS changes to the sheet size leave this calculation unchanged. Galley follows the [tentative Web Platform Tests](/explanation/visual-tests/#why-the-header-matches-the-cyan-block) while the [CSS Working Group discusses the rule](https://github.com/w3c/csswg-drafts/issues/5437).
 
-Use viewport units for `size` and `bleed` in `@page`. On pages and margin boxes, you can also use them for width, height, size limits, margins, padding, border widths, outline width and outline offset. A margin box can inherit these lengths from its page. Galley rejects viewport lengths inherited from `html` for these properties.
+In `@page`, viewport units in [`size`](#page-size-and-margins) and [`bleed`](#page-bleed) use the exact input dimensions. Page margins and padding also use those dimensions when the value contains no percentages. Galley rounds each completed margin or padding length to the nearest pixel.
+
+For example, with an A4 `Paper`, `@page { size: 100vw 100vh; bleed: 1vw }` gives a trim size of 210 by 297 mm with 2.1 mm of bleed on each edge. The layout measures 794 by 1,123 pixels. The PDF keeps the [physical sheet dimensions](/reference/php/#paper) of 595.275591 by 841.889764 points inside the trim box.
+
+For other page properties and for [margin boxes](#margin-boxes), viewport units use the input dimensions in whole pixels. You can use these units for width, height, size limits, margins, padding, border widths, outline width and outline offset. A margin box can inherit these lengths from its page. Galley rejects viewport lengths inherited from `html` for these properties.
 
 In `@page` and its margin boxes, [`font-size` and `line-height`](#font-size-and-line-height-in-page-margins) accept viewport units, including in the [`font` shorthand](#font-shorthand).
 
