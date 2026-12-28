@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\TestWith;
 use PocketArc\Galley\Layout\Rectangle;
 use PocketArc\Galley\PageLimitExceeded;
@@ -133,6 +135,8 @@ final class NthPageSizeTest extends PaginationTestCase
         $this->assertPdfPages($rules, 'A<p>B<br>C</p>D', ['A', 'BC', 'D']);
     }
 
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
     public function testTheLastAllowedSheetCanHaveADifferentPrintableWidth(): void
     {
         $rules = self::PAGES.'@page {width:10px} @page:nth(8191) {width:20px}';

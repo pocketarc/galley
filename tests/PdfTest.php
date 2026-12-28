@@ -257,6 +257,8 @@ final class PdfTest extends TestCase
         Pdf::html('<style>:root { font-size: 1px }</style>'.str_repeat('<p>X</p>', 8192), new Paper(100, 19200, 0));
     }
 
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
     public function testPageParentTreeSplitsAtThePairLimit(): void
     {
         $pdf = Pdf::html(str_repeat('X', 8191), new Paper(10, 20, 0))->output();

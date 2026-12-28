@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Tests;
 
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Pdf;
@@ -126,6 +128,8 @@ final class PdfPageLabelsTest extends TestCase
         $this->assertMargins(['2147483647', '4294967294'], $pdf);
     }
 
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
     public function testLabelAndParentTreesHaveIndependentLeavesAtThePageLimit(): void
     {
         $pdf = Pdf::html('<style>@page {size:96px 40px;margin:0 0 20px;counter-increment:page 2;'

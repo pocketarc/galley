@@ -6,6 +6,8 @@ namespace PocketArc\Galley\Tests;
 
 use Dom\Text;
 use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Css\PageBreak;
@@ -283,6 +285,8 @@ final class PageCapacityTest extends TestCase
         }
     }
 
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
     public function testAWiderSecondSheetCanBringTheOpeningSectionWithinThePageLimit(): void
     {
         $html = '<style>@page { size:20px 40px; margin:0 } @page :right { height:60px }'
