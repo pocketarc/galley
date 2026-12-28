@@ -1,0 +1,14 @@
+<!doctype html>
+<style>
+  @page { size: 160px 100px; margin: 0; }
+  @page Blue { size: 200px 100px; background: #def; }
+  section + section { break-before: page; }
+  .wide { page: Blue; }
+  p { height: 20px; text-align: center; }
+  div { height: 60px; }
+</style>
+<section><p>N</p><div>A</div><p>1</p></section>
+<section><p></p><div></div><p>7</p></section>
+<section><p></p><div>B</div><p>8</p></section>
+<section class="wide"><p>N</p><div></div><p>9</p></section>
+<section><p></p><div>C</div><p>10</p></section>

@@ -1,0 +1,16 @@
+<!doctype html>
+<link rel="match" href="nth-page-ref.html">
+<style>
+  @page {
+    size: 160px 100px;
+    margin: 20px 0;
+    @bottom-center { content: counter(page); }
+  }
+  @page :nth(2) { counter-set: page 7; }
+  @page :nth(3n + 1) { @top-center { content: "N"; } }
+  @page :blank:nth(4) { size: 200px 100px; background: #def; }
+  p + p { break-before: right; }
+</style>
+<p>A</p>
+<p>B</p>
+<p>C</p>

@@ -1,0 +1,27 @@
+<!doctype html>
+<link rel="match" href="page-label-viewport-ref.html">
+<style>
+  @page {
+    size: 240px 120px;
+    margin: 30px 20px;
+    font: 5vw/6.25vw Courier;
+    word-spacing: 1.25vw;
+    text-underline-offset: calc(5vw / 8);
+    @top-left {
+      content: "A B";
+      vertical-align: top;
+      text-indent: 5vw;
+      text-decoration: underline navy calc(5vw / 12);
+    }
+    @bottom-left {
+      content: "C D";
+      font-size: 6.25vh;
+    }
+  }
+  @page :left { size: 300px 140px; }
+  html { text-indent: 5vw; letter-spacing: 1vw; }
+  body { text-indent: 0; letter-spacing: normal; }
+  p + p { break-before: page; }
+</style>
+<p>X</p>
+<p>Y</p>
