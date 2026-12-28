@@ -76,6 +76,7 @@ final class Stylesheet
     private ?SplObjectStorage $links = null;
     private bool $recordingTargets = false;
     private array $counterStyles = [];
+    private BookmarkCounterStyles $bookmarkStyles;
     private array $inactiveStyles = [];
     private array $pageRules = [];
     // Sheets with the same size and margins can have different backgrounds and margin labels.
@@ -129,7 +130,8 @@ final class Stylesheet
                 static fn (string $name) => self::reservesBorderWidth($style[$name][1] ?? null))));
         foreach ($document->querySelectorAll('[style]') as $element) {
             $css = Tokenizer::prepare($element->getAttribute('style') ?? '', $strings);
-            $declarations = Declarations::parse($css, strings: $strings, styles: $this->counterStyles);
+            $declarations = Declarations::parse($css, strings: $strings, styles: $this->counterStyles,
+                bookmarks: $this->bookmarkStyles);
             $this->apply($element, $declarations, [1, 0, 0, 0]);
         }
         $reverted = null;
@@ -140,6 +142,7 @@ final class Stylesheet
             }
         }
 
+        unset($this->bookmarkStyles);
         foreach ($pseudoBlockProperties as [$element, $side, $property]) {
             $rules = $pseudo[$element][$side];
             if (isset($rules[$property])
@@ -1409,9 +1412,10 @@ final class Stylesheet
     {
         // Substitution results are inherited by child elements. If a child dependency changes, the inherited
         // value remains the parent's value.
-        $parse = fn (string $css) => Declarations::parse($css, strings: $strings, styles: $this->counterStyles);
+        $parse = fn (string $css) => Declarations::parse($css, strings: $strings,
+            styles: $this->counterStyles, bookmarks: $this->bookmarkStyles);
         $parsePseudo = fn (string $css) => Declarations::parse($css, strings: $strings,
-            styles: $this->counterStyles, pseudo: true);
+            styles: $this->counterStyles, pseudo: true, bookmarks: $this->bookmarkStyles);
         $reverted = new SplObjectStorage();
         $inherited = new SplObjectStorage();
         foreach ($this->document->querySelectorAll('*') as $element) {
@@ -2013,25 +2017,32 @@ final class Stylesheet
             }
         }
         $this->pendingCounters = [];
+        // Resolve bookmark label styles against the digits available in the current output.
+        $this->bookmarkStyles = new BookmarkCounterStyles($this->counterStyles);
+        $allBookmarks = $this->inactiveStyles === [] ? $this->bookmarkStyles
+            : new BookmarkCounterStyles($this->counterStyles + $this->inactiveStyles);
         $this->counterStyles = CounterExtension::resolve($this->counterStyles);
         $allStyles = $this->inactiveStyles === [] ? $this->counterStyles
             : CounterExtension::resolve($this->counterStyles + $this->inactiveStyles);
         foreach ($this->pendingRules as [$list, $blocks, $media, $layer]) {
             $styles = $media === MediaMatch::None ? $allStyles : $this->counterStyles;
+            $bookmarks = $media === MediaMatch::None ? $allBookmarks : $this->bookmarkStyles;
             if (is_string($blocks)) {
                 $declarations = $generated = null;
                 $deferred = [];
                 foreach (Selector::listFromTokens($list, $strings) as $selector) {
                     $side = $selector->pseudoElement;
                     if ($side === null) {
-                        $declarations ??= Declarations::parse($blocks, strings: $strings, styles: $styles);
+                        $declarations ??= Declarations::parse($blocks, strings: $strings, styles: $styles,
+                            bookmarks: $bookmarks);
                         foreach ($selector->elements($this->document) as $element) {
                             $this->apply($element, $declarations, $selector->specificity, $media, $layer->rank);
                         }
                         continue;
                     }
                     if ($generated === null) {
-                        $generated = Declarations::parse($blocks, strings: $strings, styles: $styles, pseudo: true);
+                        $generated = Declarations::parse($blocks, strings: $strings, styles: $styles,
+                            pseudo: true, bookmarks: $bookmarks);
                         $deferred = self::validate($generated, null, $media !== MediaMatch::None);
                     }
                     foreach ($generated as [, $value]) {

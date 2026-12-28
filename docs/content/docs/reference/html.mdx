@@ -43,6 +43,7 @@ sources:
   - src/Css/ColorDecimal.php
   - src/Css/SrgbGamut.php
   - src/Css/CounterStyle.php
+  - src/Css/BookmarkCounterStyles.php
   - src/Css/ListSymbol.php
   - src/Css/ListStyle.php
   - src/Css/CounterReference.php
@@ -294,6 +295,7 @@ sources:
   - tests/PdfOutlineTest.php
   - tests/BookmarkVariablesTest.php
   - tests/BookmarkLabelTest.php
+  - tests/BookmarkCounterStyleTest.php
   - tests/GeneratedBlockTest.php
   - tests/GeneratedListItemTest.php
   - tests/GeneratedContentTest.php
@@ -1562,7 +1564,47 @@ h2 { bookmark-label: content() " / p. " counter(page) " of " counter(pages) }
 
 For a heading `Returns` on the third of five sheets, the bookmark reads `Returns / p. 3 of 5`. The footer and [PDF viewer label](#pdf-page-labels) both read `iii`. Removing the footer leaves the bookmark unchanged.
 
-Both `counter()` and `counters()` accept the same [counter styles](#counter-styles) and [custom page counters](#custom-page-counters) as margin boxes. The bookmark uses page counter values after the page's resets, increments and assignments. [Element counters](#numbers-in-titles-and-bookmarks) take precedence when the names match. Each counter contributes to the [length limit](#headings) on the combined label.
+Both `counter()` and `counters()` accept all the [counter styles](#counter-styles) and [custom page counters](#custom-page-counters) available in margin boxes. The bookmark uses page counter values after the page's resets, increments and assignments. [Element counters](#numbers-in-titles-and-bookmarks) take precedence when the names match. Each counter contributes to the [length limit](#headings) on the combined label.
+
+#### Digits in bookmark labels
+
+In `bookmark-label`, the functions `counter()`, `counters()`, `target-counter()` and `target-counters()` also accept the [numeric styles](https://www.w3.org/TR/css-counter-styles-3/#numeric-styles) below. They change the digits in the bookmark. The printed page and the [PDF page label](#pdf-page-labels) keep their own formatting.
+
+```html
+<style>
+  h2 { break-before: page; bookmark-label: counter(page, devanagari) ". " content() }
+</style>
+<h1>Index</h1>
+<h2>Orders</h2>
+<h2>Returns</h2>
+```
+
+The bookmarks read `Index`, `२. Orders` and `३. Returns`. The headings on the page read `Index`, `Orders` and `Returns`.
+
+| Style | Digits from 0 to 9 |
+| --- | --- |
+| `arabic-indic` | `٠١٢٣٤٥٦٧٨٩` |
+| `bengali` | `০১২৩৪৫৬৭৮৯` |
+| `cambodian`, `khmer` | `០១២៣៤៥៦៧៨៩` |
+| `cjk-decimal` | `〇一二三四五六七八九` |
+| `devanagari` | `०१२३४५६७८९` |
+| `gujarati` | `૦૧૨૩૪૫૬૭૮૯` |
+| `gurmukhi` | `੦੧੨੩੪੫੬੭੮੯` |
+| `kannada` | `೦೧೨೩೪೫೬೭೮೯` |
+| `lao` | `໐໑໒໓໔໕໖໗໘໙` |
+| `malayalam` | `൦൧൨൩൪൫൬൭൮൯` |
+| `mongolian` | `᠐᠑᠒᠓᠔᠕᠖᠗᠘᠙` |
+| `myanmar` | `၀၁၂၃၄၅၆၇၈၉` |
+| `oriya` | `୦୧୨୩୪୫୬୭୮୯` |
+| `persian` | `۰۱۲۳۴۵۶۷۸۹` |
+| `tamil` | `௦௧௨௩௪௫௬௭௮௯` |
+| `telugu` | `౦౧౨౩౪౫౬౭౮౯` |
+| `thai` | `๐๑๒๓๔๕๖๗๘๙` |
+| `tibetan` | `༠༡༢༣༤༥༦༧༨༩` |
+
+For negative values, `cjk-decimal` falls back to `decimal`. For example, `-12`, `0` and `100` appear as `-12`, `〇` and `一〇〇`. The other styles put a hyphen before the digits.
+
+A [named counter style](#named-counter-styles) can override any of these names. By default, `khmer` extends `cambodian`, so redefining `cambodian` also changes `khmer`. Galley resolves [extensions](#extending-a-counter-style) and [fallbacks](#counter-ranges-and-fallbacks) separately for bookmarks and printed text. For example, a style that extends `thai` uses Thai digits in a bookmark and decimal digits in a footer unless you define `thai` for the page.
 
 #### Bookmark labels from attributes
 
@@ -4402,7 +4444,7 @@ The optional second argument of `counter()` and third argument of `counters()` a
 | `lower-alpha`, `upper-alpha` | Letters for positive values. After `z` or `Z` comes `aa` or `AA`. Zero and negative values print in decimal. |
 | `lower-latin`, `upper-latin` | Aliases for `lower-alpha` and `upper-alpha`, respectively. |
 
-An unknown style raises `InvalidArgumentException`.
+In `bookmark-label`, Galley also supports [additional digit sets](#digits-in-bookmark-labels). An unknown style raises `InvalidArgumentException`.
 
 ### Inline counter styles
 
@@ -4480,7 +4522,7 @@ Both parentheses count toward the minimum length. With `pad: 4 "0"`, the same nu
 
 With repeated descriptors, the last value wins. For repeated definitions of the same name, Galley selects the [layer](#cascade-layers) with the highest priority for normal declarations. The last matching rule in that layer supplies the whole definition. Galley rejects `!important`, images, other descriptors and other systems.
 
-Custom style names use [CSS identifiers](#css-rules) and keep their case. The same escapes work in `@counter-style`, `system: extends`, `fallback`, list markers and counter functions. For example, `counter(page, \53 ide)` selects `Side`. The same [reserved words](#custom-page-counters) apply. For example, `Side` and `side` are different styles. The [predefined names](https://www.w3.org/TR/css-counter-styles-3/#predefined-counters) ignore case. You can redefine a predefined name except `decimal`, `disc`, `square`, `circle`, `disclosure-open` and `disclosure-closed`. A name outside the [built-in table](#counter-styles) needs a matching definition.
+Custom style names use [CSS identifiers](#css-rules) and keep their case. The same escapes work in `@counter-style`, `system: extends`, `fallback`, list markers and counter functions. For example, `counter(page, \53 ide)` selects `Side`. The same [reserved words](#custom-page-counters) apply. For example, `Side` and `side` are different styles. The [predefined names](https://www.w3.org/TR/css-counter-styles-3/#predefined-counters) ignore case. You can redefine a predefined name except `decimal`, `disc`, `square`, `circle`, `disclosure-open` and `disclosure-closed`. A name outside the [built-in table](#counter-styles) needs a matching definition unless it selects a [digit set in a bookmark](#digits-in-bookmark-labels).
 
 ### Extending a counter style
 
@@ -4502,7 +4544,7 @@ The first three labels are `I`, `II` and `03`. A definition can extend a style t
 
 A new range replaces the inherited one. For example, `upper-roman` normally covers 1 through 3999. With `system: extends upper-roman` and `range: 1 4000`, the value 4000 prints as `MMMM`. Setting `range: auto` restores the numbering system's automatic range.
 
-If the base name has no definition in the document or the [built-in table](#counter-styles), Galley uses `decimal` as the base. If styles extend each other in a cycle, each member of the cycle extends `decimal` directly and keeps its own descriptors. A style outside that cycle still inherits from the style it names.
+If the base name has no definition in the document or the built-in styles for the [page](#counter-styles) or [bookmark](#digits-in-bookmark-labels) being formatted, Galley uses `decimal` as the base. If styles extend each other in a cycle, each member of the cycle extends `decimal` directly and keeps its own descriptors. A style outside that cycle still inherits from the style it names.
 
 ### Additive counter styles
 

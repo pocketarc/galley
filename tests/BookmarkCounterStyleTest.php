@@ -1,0 +1,167 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PocketArc\Galley\Tests;
+
+use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Pdf;
+
+final class BookmarkCounterStyleTest extends TestCase
+{
+    private static function labels(string $html): array
+    {
+        preg_match_all('~/Title <([0-9a-f]*)> /Parent ~', Pdf::html($html)->output(), $matches);
+
+        return array_map(static function (string $hex): string {
+            $bytes = hex2bin($hex);
+
+            return str_starts_with($bytes, "\xfe\xff")
+                ? mb_convert_encoding(substr($bytes, 2), 'UTF-8', 'UTF-16BE') : $bytes;
+        }, $matches[1]);
+    }
+
+    #[TestWith(['arabic-indic', '١٢٣٤٥٦٧٨٩٠'])]
+    #[TestWith(['bengali', '১২৩৪৫৬৭৮৯০'])]
+    #[TestWith(['cambodian', '១២៣៤៥៦៧៨៩០'])]
+    #[TestWith(['cjk-decimal', '一二三四五六七八九〇'])]
+    #[TestWith(['devanagari', '१२३४५६७८९०'])]
+    #[TestWith(['gujarati', '૧૨૩૪૫૬૭૮૯૦'])]
+    #[TestWith(['gurmukhi', '੧੨੩੪੫੬੭੮੯੦'])]
+    #[TestWith(['kannada', '೧೨೩೪೫೬೭೮೯೦'])]
+    #[TestWith(['lao', '໑໒໓໔໕໖໗໘໙໐'])]
+    #[TestWith(['malayalam', '൧൨൩൪൫൬൭൮൯൦'])]
+    #[TestWith(['mongolian', '᠑᠒᠓᠔᠕᠖᠗᠘᠙᠐'])]
+    #[TestWith(['myanmar', '၁၂၃၄၅၆၇၈၉၀'])]
+    #[TestWith(['oriya', '୧୨୩୪୫୬୭୮୯୦'])]
+    #[TestWith(['persian', '۱۲۳۴۵۶۷۸۹۰'])]
+    #[TestWith(['tamil', '௧௨௩௪௫௬௭௮௯௦'])]
+    #[TestWith(['telugu', '౧౨౩౪౫౬౭౮౯౦'])]
+    #[TestWith(['thai', '๑๒๓๔๕๖๗๘๙๐'])]
+    #[TestWith(['tibetan', '༡༢༣༤༥༦༧༨༩༠'])]
+    #[TestWith(['khmer', '១២៣៤៥៦៧៨៩០'])]
+    public function testBookmarkStylesCoverAllTenDigits(string $style, string $expected): void
+    {
+        $css = '<style>h2{counter-reset:n 1234567890;bookmark-label:counter(n,'.strtoupper($style).')}</style>';
+        self::assertSame([$expected], self::labels($css.'<h2>Orders</h2>'));
+    }
+
+    #[TestWith(['cjk-decimal', -12, '-12'])]
+    #[TestWith(['cjk-decimal', 0, '〇'])]
+    #[TestWith(['cjk-decimal', 100, '一〇〇'])]
+    #[TestWith(['devanagari', -2147483648, '-२१४७४८३६४८'])]
+    #[TestWith(['persian', -10, '-۱۰'])]
+    public function testNegativeBookmarkNumbersUseTheStyleRange(string $style, int $number, string $expected): void
+    {
+        $html = '<h2 style="counter-set:n '.$number.'; bookmark-label:counter(n,'.$style.')">Orders</h2>';
+        self::assertSame([$expected], self::labels($html));
+    }
+
+    public function testBookmarkNumbersFollowPageBreaksAndCrossReferences(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              h1 {bookmark-label:target-counter("#東京", page, cjk-decimal) "/" counter(pages, thai)}
+              h2 {break-before:page;bookmark-label:counter(page, devanagari) ". " content()}
+            </style>
+            <h1>Index</h1><h2>Orders</h2><h2 id="東京">Returns</h2>
+            HTML;
+        self::assertSame(['三/๓', '२. Orders', '३. Returns'], self::labels($html));
+    }
+
+    public function testBookmarkStylesRespectOverridesAndFallbacks(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @counter-style Order {system:extends Code; pad:3 "0"}
+              @counter-style Code {system:extends thai; range:1 9; fallback:persian}
+              h2 {counter-reset:n 12; bookmark-label:counter(page, Order) "/" counter(n, Order)}
+            </style>
+            <h2>Orders</h2>
+            HTML;
+        self::assertSame(['00๑/۱۲'], self::labels($html));
+    }
+
+    #[TestWith(['', '១/១'])]
+    #[TestWith(['@counter-style cambodian {symbols:X}', 'X/X'])]
+    #[TestWith(['@counter-style KHMER {symbols:Y}', '១/Y'])]
+    #[TestWith(['@counter-style cambodian {system:extends khmer}', '1/1'])]
+    public function testKhmerExtendsCambodianUnlessRedefined(string $rules, string $expected): void
+    {
+        $html = '<style>'.$rules.'h1{bookmark-label:counter(page,cambodian) "/" counter(page,khmer)}</style>';
+        self::assertSame([$expected], self::labels($html.'<h1>Orders</h1>'));
+    }
+
+    #[TestWith(['@page{@top-left{content:counter(page,thai)}}'])]
+    #[TestWith(['h2::before{content:counter(n,thai)}'])]
+    #[TestWith(['h2::after{content:target-counter("#orders",n,thai)}'])]
+    #[TestWith(['h2{string-set:Title counter(n,thai)}'])]
+    #[TestWith(['li{list-style-type:thai}'])]
+    public function testPrintedTextStillRequiresSupportedDigits(string $rule): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>h2{bookmark-label:counter(page,thai)}'.$rule.'</style><h2 id="orders">Orders</h2>');
+    }
+
+    public function testVariablesAndEscapesSelectBookmarkStyles(): void
+    {
+        $html = '<style>:root{--style:\64 evanagari} h2{bookmark-label:var(--label,counter(page,var(--style)))}</style>';
+        self::assertSame(['१'], self::labels($html.'<h2>Orders</h2>'));
+    }
+
+    public function testStyleQueriesDistinguishBookmarksFromPrintedText(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @supports (bookmark-label:counter(page,thai)) {
+                h2 {bookmark-label:counter(page,thai)}
+              }
+              @supports (content:counter(n,thai)) {
+                h2 {bookmark-label:"Printed"}
+              }
+            </style>
+            <h2>Orders</h2>
+            HTML;
+        self::assertSame(['๑'], self::labels($html));
+    }
+
+    public function testBookmarkStylesDoNotAffectPrintedCounterStyles(): void
+    {
+        $common = '<style>@counter-style Code {system:extends thai}'
+            .'@page{@top-left{content:counter(page,Code)}}</style>';
+        $actual = $common.'<h2 style="bookmark-label:counter(page,Code)">Orders</h2>';
+        $expected = str_replace('extends thai', 'extends decimal', $common).'<h2 style=\'bookmark-label:"๑"\'>Orders</h2>';
+        self::assertSame(Pdf::html($expected)->output(), Pdf::html($actual)->output());
+    }
+
+    public function testBookmarkStylesRespectTheCascade(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @layer first, second;
+              @layer second {@counter-style THAI {symbols:T}}
+              @layer first {@counter-style thai {symbols:U}}
+              @media screen {@counter-style thai {symbols:S}}
+              h2 {bookmark-label:counter(page,thai)}
+            </style>
+            <h2>Orders</h2>
+            HTML;
+        self::assertSame(['T'], self::labels($html));
+        self::assertSame(['๑'], self::labels('<h2 style="bookmark-label:counter(page,thai)">Orders</h2>'));
+    }
+
+    public function testNestedCountersUseBookmarkDigits(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              body {counter-reset:n 12}
+              h1 {bookmark-label:target-counters("#orders",n,".",bengali)}
+              h2 {counter-reset:n 3;bookmark-label:counters(n,".",arabic-indic)}
+            </style>
+            <h1>Index</h1><h2 id="orders">Orders</h2>
+            HTML;
+        self::assertSame(['১২.৩', '١٢.٣'], self::labels($html));
+    }
+}
