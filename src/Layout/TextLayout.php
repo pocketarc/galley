@@ -1430,8 +1430,8 @@ final class TextLayout
         $top = $this->applyMargins();
         $breaker = $parent->breaker ?? $this->breaker;
         $base = $breaker->base;
-        [$color, $colors, $languages, $font, $faces, $decorations, $sizes, $boxes, $struts] = $styles
-            ?? [$parent->color ?? Color::BLACK, [], [], $base, [], [], [], [], []];
+        [$color, $colors, $languages, $font, $faces, $decorations, $sizes, $boxes, $struts, $links] = $styles
+            ?? [$parent->color ?? Color::BLACK, [], [], $base, [], [], [], [], [], []];
         $metrics = new LineMetrics($base);
         foreach ($this->pendingMarkers as [, $markerBreaker]) {
             $metrics->include($markerBreaker->base);
@@ -1461,7 +1461,7 @@ final class TextLayout
             $parent->role ?? TextRole::P, $parent?->bookmark, $parent?->language,
             $font->face, $above, $colors, $languages, $faces, $decorations, $sizes, $rises, $below, $tabs,
             $this->stringBlocks, structure: $this->structure, hyphenLength: $hyphenLength,
-            spacingChanges: $changes);
+            spacingChanges: $changes, linkChanges: $links);
 
         $row = new Row($top, $this->cursor, $this->paper, $this->pageName,
             $this->takeBreak(), $this->boxes, $line, $error, $constraint);

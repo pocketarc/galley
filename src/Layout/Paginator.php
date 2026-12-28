@@ -373,6 +373,14 @@ final class Paginator
                 }
                 $clip = $painted[$id];
             }
+            foreach ([$row->stringsBefore, $row->stringsAfter] as $items) {
+                foreach ($items as $item) {
+                    if ($item->target !== null) {
+                        $item->target->topPx = $printableTop + $row->top - $top;
+                        $item->target->bottomPx = $printableTop + $row->bottom - $top;
+                    }
+                }
+            }
             foreach ($row->stringsBefore as $strings) {
                 $page[] = $strings;
             }

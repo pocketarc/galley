@@ -46,6 +46,7 @@ final readonly class TextLine
         public ?Clip $clip = null,
         public int $hyphenLength = 0,
         public array $spacingChanges = [],
+        public array $linkChanges = [],
     ) {}
 
     public function at(
@@ -62,7 +63,7 @@ final readonly class TextLine
             $this->role, $this->bookmark, $this->language, $this->font, $this->baselineOffsetPx,
             $this->colorChanges, $this->languageChanges, $this->fontChanges, $this->decorationChanges,
             $this->sizeChanges, $this->riseChanges, $this->belowBaselinePx, $this->tabAdjustments, $this->stringBlocks, $markers,
-            $this->structure, $clip, $this->hyphenLength, $this->spacingChanges);
+            $this->structure, $clip, $this->hyphenLength, $this->spacingChanges, $this->linkChanges);
     }
 
     public function sourceText(): string
@@ -78,20 +79,15 @@ final readonly class TextLine
             $this->languageChanges, glyphOffsets: true);
     }
 
-    public function decorations(): array
+    private function positions(array $changes): iterable
     {
-        if ($this->decorationChanges === []) {
-            return [];
-        }
-
         $font = $this->font;
         $size = $this->fontSizePx;
         $advance = $spaces = $i = 0;
         $tabs = 0;
         $wordDelta = $letterDelta = $adjustment = 0;
-        $starts = $layers = [];
         // At a line wrap, the space must survive copying without affecting layout.
-        foreach ($this->decorationChanges + [strlen($this->text) => []] as $at => $active) {
+        foreach ($changes as $at => $active) {
             for (; $i < $at; ++$i) {
                 $font = $this->fontChanges[$i] ?? $font;
                 $size = $this->sizeChanges[$i] ?? $size;
@@ -106,12 +102,39 @@ final readonly class TextLine
             }
             $x = $this->leftPx + $advance / 1000 + $tabs + $adjustment
                 + $spaces * $this->wordSpacingPx + $at * $this->letterSpacingPx;
+            yield $at => [$active, $x, $this->letterSpacingPx + $letterDelta];
+        }
+    }
+
+    public function linkRanges(): iterable
+    {
+        $offset = 0;
+        $start = $this->leftPx;
+        $link = null;
+        foreach ($this->positions($this->linkChanges + [strlen($this->text) => null]) as $at => [$next, $x, $gap]) {
+            if ($at > $offset) {
+                yield $offset => [$link, $start, $x - $gap, $at];
+            }
+            $offset = $at;
+            $link = $next;
+            $start = $x;
+        }
+    }
+
+    public function decorations(): array
+    {
+        if ($this->decorationChanges === []) {
+            return [];
+        }
+
+        $starts = $layers = [];
+        foreach ($this->positions($this->decorationChanges + [strlen($this->text) => []]) as [$active, $x, $gap]) {
             foreach ($starts as $depth => [$start, $decoration]) {
                 if ($decoration->matches($active[$depth] ?? null)) {
                     continue;
                 }
                 $continues = ($active[$depth]->kind ?? null) === $decoration->kind;
-                $width = $x - $start - ($continues ? 0 : $this->letterSpacingPx + $letterDelta);
+                $width = $x - $start - ($continues ? 0 : $gap);
                 if ($width > 0) {
                     foreach ($decoration->shapes($start, $width, $this->baselinePx) as $shape) {
                         $layers[$depth][] = [$decoration->kind, $shape];

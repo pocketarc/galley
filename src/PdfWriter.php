@@ -31,7 +31,7 @@ final class PdfWriter
 
     // Acrobat limits strings to 65,535 decoded bytes (PDF Reference 1.4, Table C.1).
     public const int MAX_STRING_BYTES = 65535;
-    private const int MAX_ARRAY_ITEMS = 8191;
+    public const int MAX_ARRAY_ITEMS = 8191;
     public const int MAX_PAGES = self::MAX_ARRAY_ITEMS;
 
     private bool $usesWave = false;
@@ -70,6 +70,7 @@ final class PdfWriter
         }
 
         $bookmarks = new PdfOutline();
+        $links = new PdfLinks();
         $strings = new RunningStrings();
         $kids = [];
         $parentTree = [];
@@ -136,7 +137,12 @@ final class PdfWriter
                 } elseif ($item instanceof Bullet) {
                     $stream .= self::clipped(self::drawBullet($item, $paper), $item->clip, $paper);
                 } elseif ($item instanceof ElementStrings || $item instanceof BlockStrings) {
-                    $strings->collect($pageIndex, $paragraphs === [], $item);
+                    if ($item->target !== null) {
+                        $links->destination($item->target, $paper, $pageId);
+                    }
+                    if ($item->assignments !== []) {
+                        $strings->collect($pageIndex, $paragraphs === [], $item);
+                    }
                 } else {
                     if ($item->stringBlocks !== []) {
                         $strings->append($item, $defaultLanguage);
@@ -166,11 +172,17 @@ final class PdfWriter
                     $objects[] = '';
                 }
                 $id = $paragraphIds[$paragraph];
-                $mcid = count($parents);
-                $parents[] = "{$id} 0 R";
-                $parts[$id]['fragments'][] = "<< /Type /MCR /Pg {$pageId} 0 R /MCID {$mcid} >>";
                 [$behind, $strikes] = $this->drawDecorations($lines, $paper);
-                $stream .= $behind."/{$role} << /MCID {$mcid} >> BDC\n";
+                $stream .= $behind;
+                $linked = array_any($lines, static fn (TextLine $line) => $line->linkChanges !== []);
+                if (!$linked) {
+                    $mcid = count($parents);
+                    $parents[] = "{$id} 0 R";
+                    $parts[$id]['fragments'][] = "<< /Type /MCR /Pg {$pageId} 0 R /MCID {$mcid} >>";
+                    PdfLinks::checkCount(count($parents));
+                    PdfLinks::checkCount(count($parts[$id]['fragments']));
+                    $stream .= "/{$role} << /MCID {$mcid} >> BDC\n";
+                }
                 // PDF clipping paths must be set outside a text object. A single tagged paragraph can have different clips on successive lines.
                 $text = '';
                 $clip = null;
@@ -192,10 +204,13 @@ final class PdfWriter
                             $text = '';
                         }
                         $clip = $part->clip;
-                        $text .= self::drawLine($part, $paper, $fontIds, $mapped, $part === $line && $endOfBlock);
+                        $tags = $linked
+                            ? $links->tags($part, $paper, $pageId, $id, $objects, $parents, $parts[$id]['fragments'])
+                            : [];
+                        $text .= self::drawLine($part, $paper, $fontIds, $mapped, $part === $line && $endOfBlock, $tags);
                     }
                 }
-                $stream .= self::clipped("BT\n".$text."ET\n", $clip, $paper)."EMC\n".$strikes;
+                $stream .= self::clipped("BT\n".$text."ET\n", $clip, $paper).($linked ? '' : "EMC\n").$strikes;
             }
             // Outlines paint after all text on each sheet and can overlap nearby text.
             foreach ($outlines as $item) {
@@ -252,6 +267,8 @@ final class PdfWriter
         }
         unset($deferred);
 
+        $links->write($objects, $parentTree);
+        unset($links);
         $fonts = self::fontResources($objects, $fontIds, $mapped);
         $xObjects = [];
         if ($this->usesWave) {
@@ -278,6 +295,8 @@ final class PdfWriter
         $outlineEntry = $bookmarks->write($objects);
         $objects[1] = "<< /Type /Catalog /Pages 2 0 R{$lang}{$preferences}{$outlineEntry}{$labelEntry}"
             .' /MarkInfo << /Marked true >> /StructTreeRoot 4 0 R >>';
+
+        unset($parts, $parentTree, $kids, $paragraphIds, $labels, $ranges, $bookmarks, $strings);
 
         return [self::serialize($objects, $infoId), $papers];
     }
@@ -920,7 +939,7 @@ final class PdfWriter
     }
 
     private static function drawLine(
-        TextLine $line, Paper $paper, array &$fontIds, array &$mapped, bool $endOfBlock = false,
+        TextLine $line, Paper $paper, array &$fontIds, array &$mapped, bool $endOfBlock = false, array $tags = [],
     ): string {
         $fontId = $fontIds[$line->font->value] ??= 2 * count($fontIds) + 1;
         $stream = sprintf(
@@ -936,7 +955,7 @@ final class PdfWriter
         if ($line->letterSpacingPx !== 0.0 && !isset($line->spacingChanges[0])) {
             $stream .= sprintf('%.6F Tc ', $line->letterSpacingPx * self::POINTS_PER_PX);
         }
-        $stream .= self::showText($line, $fontId, $fontIds, $mapped, $line->spaceAfter || $endOfBlock);
+        $stream .= self::showText($line, $fontId, $fontIds, $mapped, $line->spaceAfter || $endOfBlock, $tags);
         if ($line->color !== Color::BLACK) {
             $stream = self::colorOperator($line->color).$stream;
         }
@@ -945,7 +964,7 @@ final class PdfWriter
     }
 
     private static function showText(
-        TextLine $line, int $fontId, array &$fontIds, array &$mappedFonts, bool $spaceAfter,
+        TextLine $line, int $fontId, array &$fontIds, array &$mappedFonts, bool $spaceAfter, array $tags,
     ): string {
         $fontSizePx = $line->fontSizePx;
         $text = $line->text;
@@ -988,7 +1007,21 @@ final class PdfWriter
         $offset = 0;
         $mapped = false;
         $marked = false;
+        $language = null;
         do {
+            if (key($tags) === $offset) {
+                // A language span cannot cross the boundary between a link and the surrounding text.
+                if ($offset > 0) {
+                    $stream .= $marked ? "EMC\nEMC\n" : "EMC\n";
+                }
+                $stream .= $tags[$offset];
+                next($tags);
+                if ($language !== null && key($languages) !== $offset) {
+                    $stream .= "/Span << /Lang ({$language->tag}) >> BDC\n";
+                } else {
+                    $marked = false;
+                }
+            }
             if ($offset === $resetAt) {
                 if ($mapped) {
                     $stream .= sprintf("/F%d %.2F Tf\n", $fontId, $fontSizePx * self::POINTS_PER_PX);
@@ -1039,6 +1072,7 @@ final class PdfWriter
             $tab = key($tabs);
             $end = min($offset + self::MAX_STRING_BYTES, strlen($text), $resetAt ?? PHP_INT_MAX,
                 key($colors) ?? PHP_INT_MAX, key($languages) ?? PHP_INT_MAX, key($fonts) ?? PHP_INT_MAX,
+                key($tags) ?? PHP_INT_MAX,
                 key($sizes) ?? PHP_INT_MAX, key($rises) ?? PHP_INT_MAX, key($spacing) ?? PHP_INT_MAX,
                 $tab === null ? PHP_INT_MAX : $tab + 1);
             if ($line->hyphenLength > 0 && $offset < strlen($line->text)) {
@@ -1096,22 +1130,28 @@ final class PdfWriter
         }
 
         // Consecutive lines can fall on different sheets.
-        return $marked ? $stream."EMC\n" : $stream;
+        return $stream.($marked ? "EMC\n" : '').($tags === [] ? '' : "EMC\n");
     }
 
-    private static function serialize(array $objects, ?int $infoId): string
+    private static function serialize(array &$objects, ?int $infoId): string
     {
         $pdf = "%PDF-1.4\n";
         $size = count($objects) + 1;
         $xref = "xref\n0 {$size}\n0000000000 65535 f \n";
-        foreach ($objects as $id => $object) {
+        for ($id = 1; $id < $size; ++$id) {
             $xref .= sprintf("%010d 00000 n \n", strlen($pdf));
-            $pdf .= "{$id} 0 obj\n{$object}\nendobj\n";
+            $pdf .= "{$id} 0 obj\n";
+            $pdf .= $objects[$id];
+            unset($objects[$id]);
+            $pdf .= "\nendobj\n";
         }
 
         $offset = strlen($pdf);
         $info = $infoId === null ? '' : " /Info {$infoId} 0 R";
 
-        return $pdf.$xref."trailer\n<< /Size {$size} /Root 1 0 R{$info} >>\nstartxref\n{$offset}\n%%EOF\n";
+        $pdf .= $xref;
+        $pdf .= "trailer\n<< /Size {$size} /Root 1 0 R{$info} >>\nstartxref\n{$offset}\n%%EOF\n";
+
+        return $pdf;
     }
 }

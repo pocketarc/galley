@@ -30,7 +30,7 @@ final class Leader
             if ($source !== null) {
                 $source = substr_replace($source, str_repeat(substr($source, $at, $length), $copies), $at, 0);
             }
-            foreach ([1, 2, 4, 5, 6, 7] as $index) {
+            foreach ([1, 2, 4, 5, 6, 7, 9] as $index) {
                 $shifted = [];
                 foreach ($styles[$index] as $offset => $value) {
                     $shifted[$offset > $at ? $offset + $extra : $offset] = $value;

@@ -35,6 +35,7 @@ sources:
   - src/Layout/Paginator.php
   - src/Layout/TextLayout.php
   - src/PdfPageLabels.php
+  - src/PdfLinks.php
   - src/PdfWriter.php
   - tests/BlockFontTest.php
   - tests/BlockFontSizeTest.php
@@ -54,6 +55,7 @@ sources:
   - tests/LatinTextTest.php
   - tests/PrintSymbolTest.php
   - tests/WinAnsiTextTest.php
+  - tests/InternalLinkTest.php
   - tests/InlineCounterStyleTest.php
   - tests/NamedCounterStyleTest.php
   - tests/PaddedCounterStyleTest.php
@@ -90,7 +92,24 @@ Galley requires PHP `^8.4` and `ext-dom`. [Document properties](/reference/html/
 
 ## Pdf
 
-`Pdf::html(string $html, Paper $paper = new Paper(), Font $font = Font::Courier): self` parses the [HTML input](/reference/html/), lays out all pages and returns a `Pdf` containing the complete PDF 1.4 document. Empty input produces one blank page.
+`Pdf::html(string $html, Paper $paper = new Paper(), Font $font = Font::Courier, bool $internalLinks = false): self` parses the [HTML input](/reference/html/), lays out all pages and returns a `Pdf` containing the complete PDF 1.4 document. Empty input produces one blank page.
+
+Set `internalLinks` to `true` to make [links within the document](/reference/html/#clickable-links-in-the-pdf) clickable. This table of contents links the title, dots and page number to the heading on the next sheet.
+
+```php
+use PocketArc\Galley\Pdf;
+
+$html = <<<'HTML'
+<style>
+  nav a::after { content: leader(dotted) target-counter(attr(href), page) }
+  h2 { break-before: page }
+</style>
+<nav><a href="#fees">Fees</a></nav>
+<h2 id="fees">Fees</h2>
+HTML;
+
+$pdf = Pdf::html($html, internalLinks: true);
+```
 
 `$pdf->paper` is the [Paper](/reference/php/#paper) for the first sheet after Galley applies the [page rules](/reference/html/#page-size-and-margins). The `Paper` passed to `Pdf::html()` stays unchanged.
 
@@ -331,5 +350,6 @@ Here `$paper->printableWidthPx` is 180. The right margin becomes 20 pixels, or 1
 | `Pdf::html(...)` | `InvalidArgumentException` | Galley rejects markup, an attribute, a media query, a style, a language tag or a character in the page text. [CSS validation](/reference/html/#rejected-input) includes inactive media groups. Galley skips rules inside a failed [feature query](/reference/html/#feature-queries). |
 | `Pdf::html(...)` | `InvalidArgumentException` | An [encoded PDF property or language tag](/reference/html/#document-metadata) exceeds 65,535 bytes. |
 | `Pdf::html(...)` | `InvalidArgumentException` | The document exceeds 8,191 pages or a single page contains more than 8,191 [paragraph and heading tags](/reference/html/#text). |
+| `Pdf::html(..., internalLinks: true)` | `InvalidArgumentException` | An array of link annotations or tagged text fragments exceeds 8,191 entries. Each linked line contributes a text reference and an annotation reference to its link tag. |
 | `Pdf::html(...)` | `RuntimeException` | A document property contains a character outside printable ASCII and `mb_convert_encoding` is unavailable. |
 | `$pdf->save(...)` | `RuntimeException` | The write returns `false` or a byte count smaller than the PDF. PHP may also emit a warning. |

@@ -13,9 +13,13 @@ final readonly class Pdf
 {
     private function __construct(private string $bytes, public Paper $paper, public array $papers) {}
 
-    public static function html(string $html, Paper $paper = new Paper(), Font $font = Font::Courier): self
-    {
-        $flow = Flow::read($html, $paper, $font);
+    public static function html(
+        string $html,
+        Paper $paper = new Paper(),
+        Font $font = Font::Courier,
+        bool $internalLinks = false,
+    ): self {
+        $flow = Flow::read($html, $paper, $font, $internalLinks);
         try {
             return self::render($flow);
         } catch (PageLimitExceeded $limit) {

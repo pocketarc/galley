@@ -107,7 +107,7 @@ Use `vertical-align: text-top` to align the top edges of text at different font 
 
 Use `vertical-align: top`, `center` or `bottom` to position a span within its line. A wrapped span is positioned separately on each line. Its position can differ between lines when a neighboring span is taller.
 
-To print a link destination after its text, use `a:link::after { content: " (" attr(href) ")" }`. For `<a href="/guide">Guide</a>`, the printed text is `Guide (/guide)`. Every hyperlink matches `:link`, and none matches `:visited`. Galley does not fetch link destinations or add clickable links to the PDF.
+To print a link destination after its text, use `a:link::after { content: " (" attr(href) ")" }`. For `<a href="/guide">Guide</a>`, the printed text is `Guide (/guide)`. Every hyperlink matches `:link`, and none matches `:visited`. Galley does not fetch link destinations. Links print as text by default. Pass `internalLinks: true` to `Pdf::html()` to create a link from `<a href="#fees">Fees</a>` to `<h2 id="fees">Fees</h2>` in the PDF output. You can also use `<a name="fees">` as a target. External URLs and links to hidden or missing targets remain inactive.
 
 Galley parses `:hover`, `:active`, `:focus`, `:focus-visible`, `:focus-within` and `:target` selectors. Print output does not match any of these selectors. In print, `a:not(:hover)` matches every anchor. In print, a heading with `id="fees"` does not match `:target` merely because an internal link points to `#fees`.
 

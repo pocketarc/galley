@@ -116,6 +116,7 @@ sources:
   - src/Pdf.php
   - src/PdfOutline.php
   - src/PdfPageLabels.php
+  - src/PdfLinks.php
   - src/PdfWriter.php
   - tests/AbbreviationTest.php
   - tests/AnchorTest.php
@@ -172,6 +173,7 @@ sources:
   - tests/FontWeightTest.php
   - tests/FunctionalColorParsingTest.php
   - tests/HeadingSelectorTest.php
+  - tests/InternalLinkTest.php
   - tests/HeadingTest.php
   - tests/HorizontalRuleTest.php
   - tests/HelveticaTest.php
@@ -855,7 +857,7 @@ Use `:link` or `:any-link` to select anchors with `href`. Both match the same an
 
 This prints `Guide (/guide) and Notes` in the paragraph's color without an underline. [Generated text](#generated-text) uses the attribute value as written after HTML character references are decoded. A relative path stays relative.
 
-Anchors also accept `target`, `download`, `ping`, `rel`, `hreflang`, `type` and `referrerpolicy`. You can match them with [attribute selectors](#attribute-selectors). Galley sends no requests and adds no clickable links to the PDF.
+Anchors also accept `target`, `download`, `ping`, `rel`, `hreflang`, `type` and `referrerpolicy`. You can match them with [attribute selectors](#attribute-selectors). Galley sends no requests. By default, anchors print as text.
 
 #### Links within the document
 
@@ -876,6 +878,14 @@ The first link reads `Fees / 2`. The second reads `Guide (/guide#fees)`. Both UR
 Matching depends on the URL alone. A link to a missing destination still matches, but its [page number](#page-numbers-in-cross-references) contributes an empty string. Galley trims surrounding spaces and ASCII control characters and removes tabs and line breaks before matching. [`attr(href)`](#generated-text) still prints the attribute value.
 
 The selector has the specificity of one class. Galley rejects the form with a path level, such as `:local-link(1)`.
+
+#### Clickable links in the PDF
+
+With [`internalLinks: true`](/reference/php/#pdf), a reader can click the text of a link to jump to its destination in the PDF. Galley uses the same [fragment lookup](#cross-references) as `target-text()`. The destination can be an ID or a [named anchor](#named-anchors). An empty `href`, a bare `#`, an external URL or a reference to a hidden or missing element produces no clickable area.
+
+In the example above, the whole `Fees / 2` label takes the reader to the second sheet. The link still goes to that sheet if a page counter reset changes the printed number. `Guide (/guide#fees)` stays plain text.
+
+Each visible line of a wrapped link has its own clickable area. The areas follow the text across page breaks and stop at [clipping edges](#clipping-text-and-decorations).
 
 #### Named anchors
 
