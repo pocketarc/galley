@@ -137,13 +137,12 @@ final class BookmarkLabelTest extends TestCase
         self::assertSame(['A!', 'B!'], self::labels(Pdf::html($html)));
     }
 
-    public function testUnusedAttributesSkipTextValidation(): void
+    public function testUnusedAttributeValuesDoNotChangeTheEncoding(): void
     {
         $css = '<style>h2 {bookmark-label:attr(data-short, attr(title))}</style>';
         $heading = '<h2 title="Cafē" data-short="Orders">Other</h2>';
         self::assertSame(['Orders'], self::labels(Pdf::html($css.$heading)));
-        $this->expectException(InvalidArgumentException::class);
-        Pdf::html($css.'<h2 title="Cafē">Orders</h2>');
+        self::assertSame([hex2bin('feff0043006100660113')], self::labels(Pdf::html($css.'<h2 title="Cafē">Orders</h2>')));
     }
 
     #[TestWith(['attr(title)', ''])]
@@ -273,14 +272,113 @@ final class BookmarkLabelTest extends TestCase
         self::assertSame([$prefix.'x...'], self::labels($pdf));
     }
 
-    public function testOnlyTheWinningAttributeValueNeedsSupportedCharacters(): void
+    #[TestWith(['"東京"', '東京'])]
+    #[TestWith(['"\6771\4eac"', '東京'])]
+    #[TestWith(['"\2027"', '‧'])]
+    #[TestWith(['attr(data-label)', '注文'])]
+    #[TestWith(['attr(data-missing, "文書")', '文書'])]
+    #[TestWith(['attr(data-missing, attr(data-label))', '注文'])]
+    #[TestWith(['attr(title)', '₩'])]
+    #[TestWith(['var(--short)', '🌱'])]
+    #[TestWith(['"A\a0 B\200b \ad \1f331"', 'A B🌱'])]
+    #[TestWith(['counter(page, symbols(cyclic "🌱"))', '🌱'])]
+    #[TestWith(['"किताब"', 'किताब'])]
+    public function testBookmarksAcceptUnicodeFromCssAndHtml(string $label, string $expected): void
+    {
+        $html = '<style>h2{--short:"🌱";bookmark-label:'.$label.'}</style>'
+            .'<h2 data-label="&#x6ce8;文" title="₩">Orders</h2>';
+        self::assertSame(["\xfe\xff".mb_convert_encoding($expected, 'UTF-16BE', 'UTF-8')], self::labels(Pdf::html($html)));
+    }
+
+    public function testTheWholeLabelUsesOneEncoding(): void
+    {
+        $css = '<style>h1 {text-transform:uppercase; bookmark-label:content(first-letter) " / " content() " " attr(title) " €"}</style>';
+        $pdf = Pdf::html($css.'<h1 title="東京🌱">Straße</h1>');
+        self::assertSame(["\xfe\xff".mb_convert_encoding('S / Straße 東京🌱 €', 'UTF-16BE', 'UTF-8')], self::labels($pdf));
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testTheLabelKeepsItsDestinationAndPrintedHeading(bool $compress): void
+    {
+        $html = '<style>@page{size:160px 48px;margin:0}</style><h1>First</h1>'
+            .'<h2 data-label="注文">Orders<br>by region<br>and date</h2>';
+        $control = Pdf::html($html, compress: $compress);
+        $pdf = Pdf::html('<style>h2{bookmark-label:attr(data-label)}</style>'.$html, compress: $compress);
+        self::assertGreaterThan(1, count($pdf->papers));
+        self::assertSame(['First', hex2bin('feff6ce86587')], self::labels($pdf));
+        foreach (['~/Dest \[.*?\]~', '~^stream\n(.*?)endstream~ms', '~^<< /Type /StructElem .*~m'] as $pattern) {
+            preg_match_all($pattern, $control->output(), $before);
+            preg_match_all($pattern, $pdf->output(), $after);
+            self::assertNotEmpty($before[0]);
+            self::assertSame($before[0], $after[0]);
+        }
+    }
+
+    public function testBookmarkLabelsCombineUnicodeWithPageNumbers(): void
+    {
+        $html = '<style>html,body,h2{counter-reset:n 1}h2{break-before:page;'
+            .'bookmark-label:counters(n,"章") " " counter(page) "/" counter(pages)}</style><p>A</p><h2>B</h2>';
+        self::assertSame(["\xfe\xff".mb_convert_encoding('1章1章1 2/2', 'UTF-16BE', 'UTF-8')], self::labels(Pdf::html($html)));
+    }
+
+    public function testAUnicodeLabelCanReferToAnotherHeading(): void
+    {
+        $html = '<style>h1{bookmark-label:"注文 " target-text("#東京")}</style><h1>See</h1><h2 id="東京">Café</h2>';
+        self::assertSame([hex2bin('feff6ce86587002000430061006600e9'), "Caf\xe9"], self::labels(Pdf::html($html)));
+    }
+
+    #[TestWith(['東', 32766])]
+    #[TestWith(['🌱', 16383])]
+    public function testUnicodeLabelsCanFillTheLastCodeUnit(string $character, int $count): void
+    {
+        $label = str_repeat($character, $count);
+        $html = '<style>h2{bookmark-label:attr(title)}</style><h2 title="'.$label.'">Orders</h2>';
+        [$bytes] = self::labels(Pdf::html($html));
+        self::assertSame(65534, strlen($bytes));
+        self::assertSame("\xfe\xff".mb_convert_encoding($label, 'UTF-16BE', 'UTF-8'), $bytes);
+    }
+
+    #[TestWith(['東', 32766, 32763])]
+    #[TestWith(['🌱', 16383, 16381])]
+    public function testLongLabelsEndAfterACompleteCharacter(string $character, int $count, int $kept): void
+    {
+        $css = '<style>h2{bookmark-label:attr(title) content()}</style>';
+        $pdf = Pdf::html($css.'<h2 title="'.str_repeat($character, $count).'">A</h2>');
+        $expected = str_repeat($character, $kept).'...';
+        self::assertSame(["\xfe\xff".mb_convert_encoding($expected, 'UTF-16BE', 'UTF-8')], self::labels($pdf));
+    }
+
+    #[TestWith([65534])]
+    #[TestWith([65535])]
+    #[TestWith([65536])]
+    public function testEscapedCharactersMatchLiteralText(int $count): void
+    {
+        $prefix = str_repeat('€', $count);
+        $body = '<h2 data-a="'.$prefix.'" title="'.$prefix.'東">A</h2>';
+        $one = Pdf::html('<style>h2{bookmark-label:attr(title)}</style>'.$body);
+        $two = Pdf::html('<style>h2{bookmark-label:attr(data-a) "\6771"}</style>'.$body);
+        self::assertSame($one->output(), $two->output());
+        $expected = $count < 65535
+            ? "\xfe\xff".str_repeat("\x20\xac", 32763)."\x00.\x00.\x00."
+            : str_repeat("\xa0", 65532).'...';
+        self::assertSame([$expected], self::labels($one));
+    }
+
+    public function testLongLabelsStopExpandingAtThePdfLimit(): void
+    {
+        $css = '<style>h2{bookmark-label:'.str_repeat('attr(title) ', 500).'}</style>';
+        $pdf = Pdf::html($css.'<h2 title="'.str_repeat('文', 20000).'">A</h2>');
+        self::assertSame(["\xfe\xff".str_repeat("\x65\x87", 32763)."\x00.\x00.\x00."], self::labels($pdf));
+    }
+
+    public function testHeadingTextKeepsItsOriginalBytes(): void
     {
         $html = '<h1 title="Cafē">Orders</h1>';
         $style = '<style>h1 {bookmark-label:attr(title);bookmark-label:content()}</style>';
         self::assertSame(['Orders'], self::labels(Pdf::html($style.$html)));
-        $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('bookmark labels');
-        Pdf::html('<style>h1 {bookmark-label:attr(title)}</style>'.$html);
+        $active = '<style>h1 {bookmark-label:attr(title)}</style>';
+        self::assertSame([hex2bin('feff0043006100660113')], self::labels(Pdf::html($active.$html)));
     }
 
     #[TestWith(['string-set-005', '1'])]

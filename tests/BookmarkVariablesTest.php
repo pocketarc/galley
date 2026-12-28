@@ -89,7 +89,7 @@ final class BookmarkVariablesTest extends TestCase
     #[TestWith(['p{--s:close;bookmark-state:var(--s)}'])]
     #[TestWith(['p{--s:t content(marker);string-set:var(--s)}'])]
     #[TestWith(['p{--s:none "X";string-set:var(--s)}'])]
-    #[TestWith(['p{--s:"明";bookmark-label:var(--s)}'])]
+    #[TestWith(['p{--s:"明" invalid;bookmark-label:var(--s)}'])]
     #[TestWith(['p{--s:"明";string-set:t var(--s)}'])]
     #[TestWith(['p::before{--s:t content();string-set:var(--s);content:"A"}'])]
     #[TestWith(['span{--s:closed;bookmark-state:var(--s)}'])]
@@ -109,6 +109,8 @@ final class BookmarkVariablesTest extends TestCase
 
     public function testBookmarkVariablesFollowTheCascade(): void
     {
+        $this->compare('p{--s:"明";bookmark-level:1;bookmark-label:var(--s)}',
+            'p{bookmark-level:1;bookmark-label:"明"}');
         $this->compare('h2{--head:"A";bookmark-label:var(--head)!important;bookmark-label:"B"}',
             'h2{bookmark-label:"A"}', '<h2>Title</h2>');
         $this->compare('h2{--bad:invalid;bookmark-label:var(--bad);bookmark-label:var(--missing,content())}',

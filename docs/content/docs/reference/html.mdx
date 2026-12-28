@@ -1497,7 +1497,11 @@ Galley nests each bookmark under the nearest preceding bookmark with a smaller l
 
 Here `Orders` and `Shipping` appear at the top level. Both `Returns` and `Refunds` sit directly under `Orders`. Skipping level 2 before `Returns` leaves its PDF structure tag at `H3`.
 
-The default label keeps the original capitalization even with [`text-transform`](/reference/html/#letter-case). Line breaks between words become spaces. A word that wraps in the middle stays intact, even across pages. Most labels can contain up to 65,535 characters. When a label starts with `þÿ`, `ÿþ` or `ï»¿`, its first bytes can look like a Unicode byte order mark. Galley uses UTF-16BE for these labels, which limits them to 32,766 characters. If a label exceeds its limit, Galley replaces the last three characters that fit with `...` and omits the rest. The full heading still prints.
+The default label keeps the original capitalization even with [`text-transform`](/reference/html/#letter-case). Line breaks between words become spaces. A word that wraps in the middle stays intact, even across pages. The full heading prints even if Galley shortens the bookmark.
+
+The combined bookmark label has a limit of 65,535 encoded bytes. Galley uses one byte per character for text in the [built-in fonts](#text). If the first 65,535 characters include a character outside that range, Galley uses UTF-16BE for the whole label. It also uses UTF-16BE for labels that begin with `þÿ`, `ÿþ` or `ï»¿` because those bytes can look like a Unicode byte order mark.
+
+In UTF-16BE, the byte order mark leaves room for 32,766 code units. For example, `東` takes one unit and `🌱` takes two. If a label exceeds its limit, Galley keeps the longest prefix that leaves room for `...` and appends those three periods. It keeps surrogate pairs together.
 
 #### Bookmark properties
 
@@ -1588,7 +1592,18 @@ Use a [CSS identifier](#css-rules) for the attribute name. HTML attribute names 
 
 For example, `bookmark-label: attr(data-short, attr(title, content()))` uses the first attribute present, even if its value is empty. If both are missing, the bookmark uses the heading text. To number only the headings that lack a short label, use `bookmark-label: attr(data-short, counter(Part) ". " content())`.
 
-The HTML parser decodes character references before Galley reads the value. CSS escapes in an attribute value stay literal. The value must use the [supported characters](#text). The [length limit](#headings) applies to the combined label.
+The HTML parser decodes character references before Galley reads the value. CSS escapes in an attribute value stay literal. Both attribute values and quoted strings in `bookmark-label` accept Unicode text without `mbstring`. The [length limit](#headings) applies to the combined label.
+
+For example, the following heading prints as `Orders`. Its bookmark reads `注文 / Orders`.
+
+```html
+<style>
+  h2 { bookmark-label: attr(data-label) " / " content() }
+</style>
+<h2 data-label="注文">Orders</h2>
+```
+
+The [page fonts](#text) still limit which characters you can print in the heading or a running title.
 
 ## CSS rules
 
@@ -4347,9 +4362,9 @@ A negative value puts the box behind the body background, page border, document 
 
 ### CSS strings
 
-Use single or double quotes for CSS strings. [Attribute selectors](#attribute-selectors) and [font family lists](#root-font-family) accept Unicode strings, including characters outside the built-in fonts. For example, `[title="📦"]` can select a paragraph even though `content: "📦"` would fail.
+Use single or double quotes for CSS strings. [Attribute selectors](#attribute-selectors), [font family lists](#root-font-family) and [bookmark labels](#bookmark-properties) accept Unicode strings, including characters outside the built-in fonts. For example, `[title="📦"]` can select a paragraph even though `content: "📦"` would fail.
 
-For generated text, margin box `content` and [bookmark labels](#bookmark-properties), Galley accepts printable ASCII, [Latin letters](#latin-letters), [print symbols](#print-symbols), [typographic punctuation](#typographic-punctuation), [currency signs](#currency-signs), tabs, nonbreaking spaces (`\A0`), soft hyphens (`\AD`) and zero-width spaces (`\200B`). You can also escape a line feed, carriage return or form feed as `\A`, `\D` or `\C`.
+For generated page text and margin box `content`, Galley accepts printable ASCII, [Latin letters](#latin-letters), [print symbols](#print-symbols), [typographic punctuation](#typographic-punctuation), [currency signs](#currency-signs), tabs, nonbreaking spaces (`\A0`), soft hyphens (`\AD`) and zero-width spaces (`\200B`). You can also escape a line feed, carriage return or form feed as `\A`, `\D` or `\C`.
 
 A [hexadecimal escape](https://www.w3.org/TR/css-syntax-3/#consume-escaped-code-point) consumes up to six digits and one optional whitespace character. Zero, surrogate code points and values above `U+10FFFF` become the replacement character `U+FFFD`. For example, `"A\A0 B"` and `"A\0000A0B"` both put a nonbreaking space between `A` and `B`. Without the space after `\A0`, the `B` would count as another hex digit.
 

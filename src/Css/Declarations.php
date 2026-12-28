@@ -116,8 +116,8 @@ final class Declarations
                     static fn (array $token) => Tokenizer::keyword($token[0], $strings), $value)
                     ?? throw Tokenizer::unsupportedDeclaration($declaration, $strings);
             }
-            // Characters in selectors and font-family names do not need glyphs in the PDF fonts.
-            if (!$custom && $name !== 'font' && $name !== 'font-family') {
+            // Bookmark labels do not require glyphs from the page fonts. Only text rendered on the page does.
+            if (!$custom && !in_array($name, ['font', 'font-family', 'bookmark-label'], true)) {
                 Tokenizer::checkStrings($value, $strings);
             }
             if (!$custom && !preg_match('/\A(?:border|margin|padding)(?:-|\z)/', $name) && !in_array($name, [

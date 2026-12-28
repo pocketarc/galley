@@ -69,9 +69,14 @@ final readonly class TextLine
 
     public function sourceText(): string
     {
+        return WinAnsi::decode($this->sourceBytes());
+    }
+
+    public function sourceBytes(): string
+    {
         $source = $this->original === null ? $this->text : str_replace(TextRun::CONTINUATION, '', $this->original);
 
-        return WinAnsi::decode($this->hyphenLength === 0 ? $source : substr($source, 0, -$this->hyphenLength));
+        return $this->hyphenLength === 0 ? $source : substr($source, 0, -$this->hyphenLength);
     }
 
     public function firstLetter(string $defaultLanguage): string

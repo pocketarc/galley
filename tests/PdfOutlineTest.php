@@ -231,7 +231,6 @@ final class PdfOutlineTest extends TestCase
     #[TestWith(['bookmark-label:content (text)'])]
     #[TestWith(['bookmark-label:content(marker)'])]
     #[TestWith(['bookmark-label:"A" invalid "B"'])]
-    #[TestWith(['bookmark-label:"\2027"'])]
     public function testUnsupportedDeclarationsAreRejectedEvenInInactiveRules(string $css): void
     {
         $this->expectException(InvalidArgumentException::class);

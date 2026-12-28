@@ -247,6 +247,8 @@ Use CSS to control PDF bookmarks for headings and paragraphs without changing th
 
 Use `h2 { bookmark-label: attr(data-short, content()) }` to set a short bookmark label for a heading. For `<h2 data-short="Rates">Shipping rates by region</h2>`, Galley displays `Rates` in the bookmarks panel and prints `Shipping rates by region`. If `data-short` is missing, Galley uses the heading text as the bookmark label.
 
+Use `h2 { bookmark-label: attr(data-label) }` with `<h2 data-label="注文">Orders</h2>`. The bookmarks panel shows `注文`, and the page shows `Orders`. Quoted bookmark labels and attribute values can contain Unicode characters that the built-in fonts do not support.
+
 Use `h2 { --short: attr(data-short, content()); string-set: title var(--short); bookmark-label: var(--short) }` with `@page { @top-left { content: string(title) } }`. For `<h2 data-short="Stock">Inventory</h2>`, the header and bookmark both show `Stock`. The printed heading still shows `Inventory`.
 
 Use `h2 { bookmark-label: attr(data-short, attr(title, content())) }` to try `data-short` first, then `title`, then the heading text. The next choice is used only when the current attribute is missing. The bookmark label is empty when `data-short` is empty.

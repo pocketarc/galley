@@ -115,7 +115,7 @@ final class CurrencyTest extends PaginationTestCase
     #[TestWith(['<p>€ē</p>'])]
     #[TestWith(['<style>p::before{content:"\20B9"}</style><p>5</p>'])]
     #[TestWith(['<style>p::before{content:"\80"}</style><p>5</p>'])]
-    #[TestWith(['<style>p{bookmark-label:attr(title);bookmark-level:1}</style><p title="₩">5</p>'])]
+    #[TestWith(['<style>p{string-set:price attr(title)}</style><p title="₩">5</p>'])]
     public function testUnsupportedCharactersStillFail(string $html): void
     {
         $this->expectException(InvalidArgumentException::class);
