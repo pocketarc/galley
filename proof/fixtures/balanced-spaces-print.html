@@ -1,0 +1,12 @@
+<!doctype html>
+<link rel="match" href="balanced-spaces-ref.html">
+<style>
+  @page { size: 192px 144px; margin: 0; }
+  html { font: 20px/24px Courier; }
+  p { text-wrap: balance; white-space: pre-wrap; text-align: right; }
+  .split { width: 14ch; white-space: break-spaces; }
+  .stops { width: 15ch; tab-size: 4; }
+</style>
+<p>Next  stop  Main St</p>
+<p class="split">AA    BB    CC    DD</p>
+<p class="stops">Next stop Main&#9;St</p>

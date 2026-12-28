@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Layout;
 
+use Closure;
 use Generator;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Length;
@@ -182,20 +183,23 @@ final readonly class LineBreaker
             : $this->measuredLines($text, $first - $markerAdvance, $limit, $breaks, $wrapModes, $spaceModes,
                 $firstIndent * 1000 + $markerAdvance, $restIndent * 1000, $markerAdvance > 0 && $breakAfterMarker,
                 $leader, $allowOverflow);
-        if ($balance && $leader === null && $spaceModes === []) {
-            $lines = $this->balancedLines($lines, $text, $first - $markerAdvance, $limit, $breaks, $wrapModes);
+        if ($balance && $leader === null) {
+            $measure = fn (array $cuts): Generator => $this->measuredLines(
+                $text, $first - $markerAdvance, $limit, $breaks, $wrapModes, $spaceModes,
+                $firstIndent * 1000 + $markerAdvance, $restIndent * 1000, false, null, false, $cuts,
+            );
+            $lines = $this->balancedLines($lines, ($firstWidth ?? $width) * 1000 - $markerAdvance, $width * 1000, $measure);
         }
         $offset = 0;
         foreach ($lines as $result) {
-            [$line, $advance] = $result;
+            $line = $result[0];
             $offset += strlen($line);
             $spaceAfter = $result[2] ?? (($text[$offset] ?? null) === ' ');
             if ($spaceAfter) {
                 ++$offset;
             }
             $spaceAfter = $spaceAfter || ($keepEmpty && $line !== '' && $offset === strlen($text));
-            $widthPx = $line === '' || ($result[4] ?? 0) === strlen($line)
-                ? 0 : ($advance - 1000 * $this->letterSpacingPx) / 1000;
+            $widthPx = $this->lineAdvance($result) / 1000;
             if (isset($result[6])) {
                 yield [$line, $spaceAfter, $widthPx, $result[3], $result[4], null, $result[6]];
                 continue;
@@ -327,9 +331,18 @@ final readonly class LineBreaker
         }
     }
 
-    private function balancedLines(
-        Generator $lines, string $text, int $first, int $rest, array $breaks, array $wrapModes,
-    ): Generator {
+    private function lineAdvance(array $line): int
+    {
+        // Do not subtract trailing letter spacing when a line contains only hanging spaces because it has no final glyph.
+        if (($line[4] ?? 0) === strlen($line[0])) {
+            return 0;
+        }
+
+        return $line[1] - 1000 * $this->letterSpacingPx;
+    }
+
+    private function balancedLines(Generator $lines, int $first, int $rest, Closure $measure): Generator
+    {
         $best = [];
         $gaps = [];
         try {
@@ -338,7 +351,7 @@ final readonly class LineBreaker
                     yield $line;
                     continue;
                 }
-                $gap = ($best === [] ? $first : $rest) - $line[1];
+                $gap = ($best === [] ? $first : $rest) - $this->lineAdvance($line);
                 $best[] = $line;
                 $gaps[] = $gap;
                 // The ten-line limit bounds balancing and lets longer groups use ordinary wrapping while the remaining lines stream.
@@ -362,7 +375,7 @@ final readonly class LineBreaker
         $high = max($gaps);
         while ($low <= $high && $score > 0) {
             $cut = intdiv($low + $high, 2);
-            $trial = $this->trial($text, $first, $rest, $breaks, $wrapModes, array_fill(0, $count, $cut));
+            $trial = $this->trial($measure(array_fill(0, $count, $cut)), $first, $rest, $count);
             if ($trial === null) {
                 $high = $cut - 1;
                 continue;
@@ -380,7 +393,7 @@ final readonly class LineBreaker
             }
             $cuts = array_pad(array_slice($gaps, 0, $i), $count, 0);
             $cuts[$i] = $gaps[$i] + 1;
-            $trial = $this->trial($text, $first, $rest, $breaks, $wrapModes, $cuts);
+            $trial = $this->trial($measure($cuts), $first, $rest, $count);
             if ($trial === null) {
                 continue;
             }
@@ -394,16 +407,15 @@ final readonly class LineBreaker
         yield from $best;
     }
 
-    private function trial(string $text, int $first, int $rest, array $breaks, array $wrapModes, array $cuts): ?array
+    private function trial(Generator $lines, int $first, int $rest, int $count): ?array
     {
-        $lines = $this->measuredLines($text, $first, $rest, $breaks, $wrapModes, [], 0, 0, false, null, false, $cuts);
         $candidate = $gaps = [];
         foreach ($lines as $i => $line) {
             $candidate[] = $line;
-            $gaps[] = ($i === 0 ? $first : $rest) - $line[1];
+            $gaps[] = ($i === 0 ? $first : $rest) - $this->lineAdvance($line);
         }
 
-        return count($candidate) === count($cuts) && $lines->getReturn() !== false ? [$candidate, $gaps] : null;
+        return count($candidate) === $count && $lines->getReturn() !== false ? [$candidate, $gaps] : null;
     }
 
     // When line count is fixed, summed squared gap differences favor the most even layout.
@@ -440,7 +452,7 @@ final readonly class LineBreaker
         $spaces = [SpaceMode::Collapse, null];
         $index = 0;
         do {
-            $limit = $first;
+            $limit = $full = $first;
             if ($cuts !== []) {
                 if (!isset($cuts[$index])) {
                     return false;
@@ -548,7 +560,8 @@ final readonly class LineBreaker
             }
             // With pre-wrap, trailing spaces affect alignment only when they fit before a forced line break.
             if ($end === strlen($text) && $hung > 0) {
-                $used = min($used, $limit);
+                // Forced-break trailing space uses the full line width because the trial width only selects candidate breaks.
+                $used = min($used, $full);
                 $hung = 0;
             }
             $fill = $end > $leaderAt ? [$leaderAt - $start, $patternLength, $limit - $used, $period, $used - $patternEnd] : null;
