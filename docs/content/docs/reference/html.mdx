@@ -343,6 +343,7 @@ sources:
   - tests/TransparentPaintTest.php
   - tests/VariablePageHeightTest.php
   - tests/VerticalMarginTest.php
+  - tests/MarginBreakTest.php
   - tests/VerticalPaddingTest.php
   - tests/ViewportUnitTest.php
   - tests/PreformattedTest.php
@@ -4583,7 +4584,17 @@ With `p { margin-block: 8px 12px }`, the first paragraph has 8 pixels above it. 
 
 The margins of `html` and `body` stay separate. In other blocks, a first child's top margin can collapse with its parent's top margin. A last child's bottom margin can collapse with the bottom margin of a parent whose height is `auto`. A border, padding or a line of text between the margins keeps them separate. Set [`display: flow-root`](#display) on the parent to keep both margins of its children inside the parent.
 
-At an [automatic page break](https://www.w3.org/TR/css-break-3/#break-margins), both adjoining margins disappear. A forced break keeps the following block's top margin. For example, `h2 { break-before: page; margin-top: 12px }` places the heading 12 pixels below the top of the printable area.
+[Margin-break](https://drafts.csswg.org/css-break-4/#propdef-margin-break) controls a block's top margin at the start of a page. Galley supports the block-start part of this draft property. It has no effect on bottom margins, page margins or the gap between blocks on the same page.
+
+| `margin-break` | First page | After an automatic break | After a forced break or page name change |
+| --- | --- | --- | --- |
+| `auto` (default) | Keep | Drop | Keep |
+| `keep` | Keep | Keep | Keep |
+| `discard` | Drop | Drop | Drop |
+
+For example, `h2 { margin-top: 12px; margin-break: keep }` leaves 12 pixels above the heading even when it moves to the next sheet. Those pixels count toward the space needed to fit the heading on the sheet. A block that spans several pages gets this margin only on its first page.
+
+Only margins adjoining the page break follow this rule. If a parent's top padding separates a child's margin from the break, the child keeps its margin. When several top margins collapse at the break, Galley uses the largest one that survives. Children default to `auto`. Use `inherit` to copy the parent's value. `initial` and `unset` both select `auto`.
 
 Margins and padding accept [comparison functions](#size-comparisons). For example, `padding-inline: clamp(8px, 5%, 10px)` sets 8 pixels on each side in a 120-pixel column, 9 pixels in a 180-pixel column and 10 pixels in a 240-pixel column. In `margin-inline: auto min(10%, 18px)`, the right margin takes at most 18 pixels. The left margin gets any space left after sizing.
 

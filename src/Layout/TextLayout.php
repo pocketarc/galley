@@ -31,7 +31,10 @@ final class TextLayout
     private int $cursor = 0;
     private int $pendingMargin = 0;
     private int $pendingTop = 0;
+    private int $pendingKeptTop = 0;
     private ?int $leadingMargin = null;
+    private int $keptMargin = 0;
+    private bool $forcedBreak = false;
     private array $percentageMargins = [];
     private array $openingMargins = [];
     private ?string $marginError = null;
@@ -673,6 +676,7 @@ final class TextLayout
         if ($this->rowCount > 0 && ($name !== $this->pageName || $before->forcesPage())) {
             // A preceding block can span several sheets and change which side the next section starts on.
             yield $before->forcesPage() ? $before : PageBreak::Forced;
+            $this->forcedBreak = true;
             $this->forcedSheets[] = $this->sheetIndex;
         } elseif ($this->resumeAfter === 0 || $this->rowCount !== $this->resumeAfter) {
             return;
@@ -704,17 +708,14 @@ final class TextLayout
     {
         $skip = $this->resumeAfter;
         $opening = true;
-        $forced = false;
         foreach ($this->contents($this->flow, null, $this->pageName) as $row) {
             if ($this->openingOnly && $row instanceof PageBreak) {
                 return;
             }
-            if ($row instanceof PageBreak) {
-                $forced = true;
-            } elseif ($opening || $forced) {
-                // A forced break preserves the next row's top margin. An automatic break starts it at the sheet's top.
+            if ($row instanceof Row) {
+                // A page break discards part of a collapsed gap, so only the surviving portion contributes to the next row's height.
                 $row->top = $opening ? 0 : $row->top - $row->leadingMargin;
-                $opening = $forced = false;
+                $opening = false;
             }
             if ($skip > 0) {
                 --$skip;
@@ -761,8 +762,10 @@ final class TextLayout
         $this->pendingStrings = [];
         $row->error ??= $this->marginError;
         $this->marginError = null;
-        $row->leadingMargin = $this->leadingMargin ?? 0;
+        $row->leadingMargin = $this->forcedBreak ? ($this->leadingMargin ?? 0) : $this->keptMargin;
+        $this->forcedBreak = false;
         $this->leadingMargin = null;
+        $this->keptMargin = 0;
         $this->previousRow = $row;
         ++$this->rowCount;
 
@@ -883,7 +886,7 @@ final class TextLayout
     private function resolveMargins(array $margins, bool $leading): int
     {
         $gap = 0;
-        foreach ($margins as [$constraint, $length, $top]) {
+        foreach ($margins as [$constraint, $length, $marginBreak]) {
             try {
                 $pixels = $constraint->verticalMargin($length, $this->paper->printableWidthPx);
             } catch (InvalidArgumentException $error) {
@@ -892,9 +895,15 @@ final class TextLayout
                 $this->marginError ??= $error->getMessage();
                 continue;
             }
+            if ($leading && $marginBreak === 'discard' && $this->rowCount === 0) {
+                continue;
+            }
             $gap = max($gap, $pixels);
-            if ($leading && $top) {
+            if ($leading && ($marginBreak === 'auto' || $marginBreak === 'keep')) {
                 $this->leadingMargin = max($this->leadingMargin ?? 0, $pixels);
+                if ($marginBreak === 'keep') {
+                    $this->keptMargin = max($this->keptMargin, $pixels);
+                }
             }
         }
 
@@ -924,6 +933,7 @@ final class TextLayout
         $first = $leading && $this->leadingMargin === null;
         if ($first) {
             $this->leadingMargin = $this->pendingTop;
+            $this->keptMargin = $this->pendingKeptTop;
         }
         if ($opening !== null && ($opening->variablePadding || $this->percentageMargins !== [] || $this->openingMargins !== [])) {
             $this->openingMargins[] = [$opening, $this->pendingMargin, $this->percentageMargins, $first];
@@ -931,7 +941,7 @@ final class TextLayout
             $this->pendingMargin = max($this->pendingMargin, $this->resolveMargins($this->percentageMargins, $first));
         }
         $this->cursor += $this->pendingMargin;
-        $this->pendingMargin = $this->pendingTop = 0;
+        $this->pendingMargin = $this->pendingTop = $this->pendingKeptTop = 0;
         $this->percentageMargins = [];
 
         return $this->cursor;
@@ -963,12 +973,20 @@ final class TextLayout
         $afterBreak = $this->pendingBefore->forcesPage() || $this->pendingAfter->forcesPage();
         $start = $this->rowCount;
         $outerTop = $this->pendingTop;
+        $outerKeptTop = $this->pendingKeptTop;
         $top = null;
         if (is_int($block->marginTop)) {
-            $this->pendingTop = max($outerTop, $block->marginTop);
-            $this->pendingMargin = max($this->pendingMargin, $block->marginTop);
+            if ($box->marginBreak !== 'discard') {
+                $this->pendingTop = max($outerTop, $block->marginTop);
+                if ($box->marginBreak === 'keep') {
+                    $this->pendingKeptTop = max($outerKeptTop, $block->marginTop);
+                }
+            }
+            if ($start > 0 || $this->leadingMargin !== null || $box->marginBreak !== 'discard') {
+                $this->pendingMargin = max($this->pendingMargin, $block->marginTop);
+            }
         } else {
-            $this->percentageMargins[] = [$box->constraint, $block->marginTop, true];
+            $this->percentageMargins[] = [$box->constraint, $block->marginTop, $box->marginBreak];
             $top = array_key_last($this->percentageMargins);
         }
         $capture = false;
@@ -988,6 +1006,10 @@ final class TextLayout
             $owner = $block->paints ? $box : ($this->boxes === [] ? null : $this->boxes[array_key_last($this->boxes)]);
             $this->pendingMarkers[spl_object_id($box)] = [$box, $this->breakerFor($block->marker->font), $owner];
         }
+        if ($block->flowRoot && !$reservesSpace) {
+            $outerMargins = [$this->cursor, $this->pendingMargin, $this->percentageMargins,
+                $this->leadingMargin, $this->keptMargin, count($this->openingMargins)];
+        }
         $children = $this->contents($box->children(), $box, $block->pageName);
         if (!$reservesSpace && !$box->variablePadding && !$block->paints && !$block->flowRoot && $block->height === null
             && $block->maximumHeight === null && $block->breakInside === PageBreak::Auto) {
@@ -999,18 +1021,25 @@ final class TextLayout
             array_pop($this->stringBlocks);
         }
         if ($start === $this->rowCount) {
+            // An empty sibling's top margin cannot cross a page break, so it enlarges only the gap on the current page.
+            if (isset($outerMargins)) {
+                [$this->cursor, $this->pendingMargin, $this->percentageMargins,
+                    $this->leadingMargin, $this->keptMargin, $openings] = $outerMargins;
+                unset($outerMargins);
+                while (count($this->openingMargins) > $openings) {
+                    array_pop($this->openingMargins);
+                }
+            }
             $this->pendingTop = $outerTop;
-            // After a forced break, the top margins of blocks that start on the new sheet are retained. The
-            // collapsed gap can increase when an empty sibling is present, but the leading margin is
-            // unchanged.
-            if ($top !== null && isset($this->percentageMargins[$top])) {
-                $this->percentageMargins[$top][2] = false;
+            $this->pendingKeptTop = $outerKeptTop;
+            if ($top !== null && isset($this->percentageMargins[$top]) && $box->marginBreak !== 'discard') {
+                $this->percentageMargins[$top][2] = null;
             }
         }
         if (is_int($block->marginBottom)) {
             $this->pendingMargin = max($this->pendingMargin, $block->marginBottom);
         } elseif ($start === $this->rowCount) {
-            $this->percentageMargins[] = [$box->constraint, $block->marginBottom, false];
+            $this->percentageMargins[] = [$box->constraint, $block->marginBottom, null];
         } else {
             try {
                 $bottom = $box->constraint->verticalMargin($block->marginBottom, $this->paper->printableWidthPx);

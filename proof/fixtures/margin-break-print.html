@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<link rel="match" href="margin-break-ref.html">
+<style>
+  @page { size: 160px 60px; margin: 0 }
+  header { margin-top: 13px; margin-break: discard }
+  p { margin-block: 8px 19px }
+  section { margin-top: 5%; margin-break: keep; background: yellow }
+  footer { break-before: page; margin-top: 13px; margin-break: discard }
+</style>
+<header>Orders</header>
+<p>Packing</p>
+<section>Dispatch</section>
+<footer>Receipt</footer>
