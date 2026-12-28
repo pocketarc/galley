@@ -309,4 +309,23 @@ final class OverflowClipMarginTest extends PaginationTestCase
         $this->expectException(InvalidArgumentException::class);
         Pdf::html('<style>'.$css.'</style><div><span>A</span></div>');
     }
+
+    #[TestWith(['-.2em', [14, 14, 146, 34]])]
+    #[TestWith(['content-box calc(1px - .25em)', [18, 18, 142, 30]])]
+    #[TestWith(['padding-box -5vw', [17, 17, 143, 31]])]
+    public function testInheritedClipMarginUsesParentFontSizeAndChildBox(string $value, array $expected): void
+    {
+        $css = 'section{font-size:20px;overflow-clip-margin:'.$value.'}div{overflow-clip-margin:inherit}'
+            .'p{font:10px/20px Courier;padding:4px;overflow:clip;overflow-clip-margin:var(--cut,inherit)}';
+        [[$line]] = $this->pages('<section><div><p>A</p></div></section>', $css, self::SHEET);
+        self::assertEquals(new Clip(...$expected), $line->clip);
+    }
+
+    public function testScrollContainerLimitsDoNotChangeTheInheritedClipMargin(): void
+    {
+        $css = 'div{overflow:hidden;overflow-clip-margin:border-box 2px;padding:8px}'
+            .'p{overflow:clip;overflow-clip-margin:inherit;border:2px solid}';
+        [$page] = $this->pages('<div><p>A</p></div>', $css, self::SHEET);
+        self::assertEquals(new Clip(16, 16, 144, 44), $page[4]->clip);
+    }
 }

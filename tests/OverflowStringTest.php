@@ -222,6 +222,8 @@ final class OverflowStringTest extends PaginationTestCase
     #[TestWith(['CLIP/**/ElLiPsIs', 'ellipsis'])]
     #[TestWith(['\63 lip \65 llipsis', 'ellipsis'])]
     #[TestWith(['"clip" "ellipsis"', '"ellipsis"'])]
+    #[TestWith(['\63 lip"MiX"', '"MiX"'])]
+    #[TestWith(['"LEFT"\65 llipsis', 'ellipsis'])]
     public function testRightMarkerMatchesSingleValueOutputInPrint(string $pair, string $right): void
     {
         $html = '<style>'.self::SHEET.self::LABEL.'p{text-overflow:%s}</style><p><mark>BOX-123456</mark><br>OK</p>';
@@ -291,5 +293,15 @@ final class OverflowStringTest extends PaginationTestCase
         self::assertNull($pages[0][0]->ellipsis);
         self::assertSame(2, $pages[1][0]->ellipsis->offset);
         self::assertNull($pages[1][1]->ellipsis);
+    }
+
+    public function testTextOverflowMarkerIsNotInheritedThroughAnInlineParent(): void
+    {
+        $css = 'p{font-size:20px;text-overflow:clip ellipsis}'
+            .'b{display:block;width:6ch;white-space:nowrap;overflow:hidden;text-overflow:inherit}';
+        $body = '<p><b>BOX-123456</b><span><b>BOX-123456</b></span></p>';
+        [[$direct, $nested]] = $this->pages($body, $css, self::SHEET);
+        self::assertSame("\x85", $direct->ellipsis->text);
+        self::assertNull($nested->ellipsis);
     }
 }

@@ -515,6 +515,10 @@ Use `overflow: clip` on a block inside `body` to clip parts of letters, decorati
 
 Use `overflow: hidden`, `auto` or `scroll` to clip a block and keep its children's margins inside it. Printed output contains no scrollbars. `overflow-clip-margin` can shrink the visible area. The visible area ends at or inside the padding edge.
 
+Set `overflow: inherit` on a child block to copy the parent's computed `overflow-x` and `overflow-y` values. To copy just one value, set `overflow-x: inherit` or `overflow-y: inherit`.
+
+Use `overflow-clip-margin: inherit` to copy the parent's box keyword and computed distance in pixels. Galley applies that distance to the corresponding box on the child. For example, set `font-size: 20px` and `overflow-clip-margin: -.2em` on the parent. The inherited inset is 4 pixels even if the child's font size is `10px`.
+
 For a label that may be too wide, use `<p style="width: 6ch; font-size: 20px; white-space: nowrap; overflow: hidden">BOX-123456</p>`. In Courier, the reader sees `BOX-12`. The full label remains in the PDF. Clipping cannot redact text. Height limits still apply.
 
 Add `text-overflow: ellipsis` to that paragraph to render `BOX-1…`. The ellipsis marks the cut after the visible prefix and uses the paragraph's font and color. Line breaks and the text stored in the PDF remain unchanged. Use `text-overflow: clip` to restore the default.

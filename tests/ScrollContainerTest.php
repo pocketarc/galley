@@ -176,4 +176,85 @@ final class ScrollContainerTest extends PaginationTestCase
         [[$line]] = $this->pages('<div><p>A</p></div>', $css, self::SHEET);
         self::assertEquals(new Clip(14, 14, 146, 26), $line->clip);
     }
+
+    #[TestWith(['overflow:clip visible', 'overflow:inherit', 'clip visible'])]
+    #[TestWith(['overflow:visible clip', 'overflow:INHERIT', 'visible clip'])]
+    #[TestWith(['overflow:hidden', 'overflow-inline:inherit', 'hidden auto'])]
+    #[TestWith(['overflow-y:scroll', 'overflow-x:inherit;overflow-y:clip', 'auto clip'])]
+    #[TestWith(['overflow-inline:overlay', 'overflow-block:inherit;overflow-x:clip', 'clip auto'])]
+    #[TestWith(['overflow:clip hidden', 'overflow-x:inherit', 'clip visible'])]
+    #[TestWith(['overflow:visible clip', 'overflow-y:inherit;overflow-x:scroll', 'scroll clip'])]
+    #[TestWith(['overflow:scroll clip', 'overflow:var(--missing,inherit);overflow-block:visible', 'scroll auto'])]
+    #[TestWith(['overflow:hidden clip', 'overflow:inherit!important;overflow-inline:visible', 'hidden clip'])]
+    #[TestWith(['overflow:clip', 'overflow:inherit;overflow-block:unset', 'clip visible'])]
+    #[TestWith(['contain:paint', 'overflow:inherit', 'visible visible'])]
+    public function testChildInheritsBothComputedOverflowValues(string $parent, string $child, string $expected): void
+    {
+        $doc = Markup::parse('<div style="'.$parent.'"><p style="'.$child.'">A</p></div>');
+        $p = $doc->querySelector('p');
+        self::assertNotNull($p);
+        $paper = new Paper();
+        $sheet = new Stylesheet($doc, $paper);
+        self::assertNotNull($p->parentElement);
+        $outer = $sheet->properties($p->parentElement, $paper);
+        $style = $sheet->properties($p, $paper, parentStyle: $outer);
+        self::assertSame(explode(' ', $expected), [$style['overflow-x'] ?? 'visible', $style['overflow-y'] ?? 'visible']);
+    }
+
+    public function testChildInheritsOnlyTheParentsOverflowValues(): void
+    {
+        $css = 'div{contain:paint;padding:6px;overflow-clip-margin:2px}p{overflow:inherit;padding:4px}';
+        [[$line]] = $this->pages('<div><p>X</p></div>', $css, self::SHEET);
+        self::assertEquals(new Clip(8, 8, 152, 52), $line->clip);
+    }
+
+    public function testGeneratedBlocksCanInheritClipping(): void
+    {
+        $css = 'p{overflow:clip visible;overflow-clip-margin:-2px;padding:4px}'
+            .'p::before{display:block;content:"A";overflow:inherit;overflow-clip-margin:inherit}';
+        [[$prefix, $line]] = $this->pages('<p>B</p>', $css, self::SHEET);
+        self::assertEquals(new Clip(16, 0, 144, 120), $prefix->clip);
+        self::assertEquals(new Clip(12, 0, 148, 120), $line->clip);
+    }
+
+    public function testChildrenCanInheritClippingFromDisclosureContent(): void
+    {
+        $css = 'details{overflow:clip;overflow-clip-margin:-2px}details::details-content{padding:4px;'
+            .'overflow:inherit;overflow-clip-margin:inherit}p{overflow:inherit;overflow-clip-margin:inherit}';
+        $body = '<details open><summary>A</summary><p>B</p></details>';
+        [$page] = $this->pages($body, $css, self::SHEET);
+        self::assertEquals(new Clip(16, 36, 144, 52), $page[array_key_last($page)]->clip);
+    }
+
+    public function testInheritedClippingKeepsLinksWithinTheVisibleArea(): void
+    {
+        $css = self::SHEET.'div{overflow:hidden;padding:4px;overflow-clip-margin:-3px}'
+            .'p{overflow:inherit;overflow-clip-margin:inherit}';
+        $body = '<div><p><a href="#x">Fees</a></p></div><p id=x>X</p>';
+        $pdf = Pdf::html('<style>'.$css.'</style>'.$body, internalLinks: true)->output();
+        self::assertStringContainsString('/Rect [12.750000 66.750000 39.300000 77.250000]', $pdf);
+        self::assertStringContainsString('/Contents <46656573>', $pdf);
+    }
+
+    public function testInheritedClippingAppliesToTheChildOnEachPage(): void
+    {
+        $rules = '@page{size:120px 66px;margin:10px}@page:left{margin-left:14px;margin-right:6px}';
+        $css = 'div{overflow:clip visible}p{overflow:inherit;margin:0 4px}';
+        $pages = $this->pages('<div><p>A<br>B<br>C<br>D</p></div>', $css, $rules);
+        self::assertCount(2, $pages);
+        self::assertEquals(new Clip(14, 0, 106, 66), $pages[0][0]->clip);
+        self::assertEquals(new Clip(18, 0, 110, 66), $pages[1][0]->clip);
+    }
+
+    #[TestWith(['overflow:inherit clip'])]
+    #[TestWith(['overflow:clip inherit'])]
+    #[TestWith(['overflow-x:inherit inherit'])]
+    #[TestWith(['overflow-block:inherit visible'])]
+    #[TestWith(['overflow-clip-margin:inherit 2px'])]
+    #[TestWith(['overflow-clip-margin:content-box inherit'])]
+    public function testInvalidOverflowInheritanceIsRejected(string $rule): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<p style="'.$rule.'">A</p>');
+    }
 }

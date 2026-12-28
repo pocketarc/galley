@@ -309,13 +309,13 @@ final readonly class Flow implements IteratorAggregate
 
     public function getIterator(): Generator
     {
-        yield from $this->children($this->document, '', $this->styles->rootColor, $this->rootAlignment);
+        yield from $this->children($this->document, '', ['color' => $this->styles->rootColor], $this->rootAlignment);
     }
 
     private function children(
         HTMLDocument|Element $parent,
         string $name,
-        string $color,
+        array $parentStyle,
         TextAlignment $alignment,
         string $collapse = 'collapse',
         TextTransform $transform = TextTransform::None,
@@ -328,6 +328,7 @@ final readonly class Flow implements IteratorAggregate
         ?int $containingHeight = null,
         InternalLink|ExternalLink|null $link = null,
     ): Generator {
+        $color = $parentStyle['color'];
         $empty = true;
         foreach ($this->styles->childNodes($parent) as $node) {
             if ($node instanceof Text) {
@@ -396,13 +397,13 @@ final readonly class Flow implements IteratorAggregate
             }
             $textElement = Markup::isInlineText($tag);
             if ($textElement || $tag === 'html' || $tag === 'body' || Markup::isContentBlock($tag)) {
-                $style = $this->styles->properties($node, $this->paper, $color, $alignment, $collapse);
+                $style = $this->styles->properties($node, $this->paper, $color, $alignment, $collapse, $parentStyle);
                 $inlineChild = $textElement && !$this->styles->isBlock($node);
                 $childWrapping = WrapContext::child($wrapping, $style);
                 $childTabSize = $style['tab-size'] ?? $tabSize;
                 if ($tag === 'html') {
                     $pageName = $style['page'] ?? $name;
-                    $children = fn (?int $height) => $this->children($node, $pageName, $color, $alignment,
+                    $children = fn (?int $height) => $this->children($node, $pageName, $style, $alignment,
                         transform: $style['text-transform'] ?? $transform,
                         decoration: TextDecoration::forElement($tag, $style, $alignment->font->sizePx, null),
                         wrapping: $childWrapping, tabSize: $childTabSize, containingHeight: $height);
@@ -444,7 +445,7 @@ final readonly class Flow implements IteratorAggregate
                                 $language, $box, $childDecoration->active ?? [], $childWrapping, leader: true, link: $childLink);
                         }
                     }
-                    yield from $this->children($node, $name, $style['color'], $childAlignment,
+                    yield from $this->children($node, $name, $style, $childAlignment,
                         $childCollapse, $style['text-transform'] ?? $transform,
                         $language, $childDecoration, $box, $childWrapping, $childTabSize, $inParagraph, $containingHeight, $childLink);
                     continue;
@@ -455,7 +456,7 @@ final readonly class Flow implements IteratorAggregate
                 }
                 $role = TextRole::tryFrom($tag);
                 $continues = $textElement && $inParagraph;
-                $children = fn (?int $height) => $this->children($node, $pageName, $style['color'], $childAlignment,
+                $children = fn (?int $height) => $this->children($node, $pageName, $style, $childAlignment,
                     $this->styles->whiteSpaceCollapse($node, $collapse), $style['text-transform'] ?? $transform,
                     $continues ? $language : null, $childDecoration, wrapping: $childWrapping, tabSize: $childTabSize,
                     inParagraph: $continues || $role !== null, containingHeight: $height, link: $childLink);

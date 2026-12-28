@@ -50,6 +50,10 @@ final class Stylesheet
         'left-top' => [TextAlign::Center, 'top'],
     ];
 
+    private const array OVERFLOW_DEFAULTS = [
+        'overflow-x' => 'visible', 'overflow-y' => 'visible',
+        'overflow-clip-margin' => ['padding-box', 0], 'text-overflow' => 'clip',
+    ];
     private const array BLOCK_DISPLAYS = ['block', 'flow-root'];
     private const array LIST_DISPLAYS = ['list-item', 'flow-root list-item'];
 
@@ -1941,6 +1945,7 @@ final class Stylesheet
         string $parentColor = Color::BLACK,
         ?TextAlignment $parent = null,
         string $collapse = 'collapse',
+        array $parentStyle = [],
     ): array {
         $properties = [];
         $style = $this->elementStyle($element);
@@ -1986,6 +1991,9 @@ final class Stylesheet
             } elseif ($value instanceof GeneratedText) {
                 $generated ??= $this->generatedLabels($element);
                 $value = $value->resolve($element, $this, $generated) ?? [TextSource::Text];
+            } elseif ($value === 'inherit' && isset(self::OVERFLOW_DEFAULTS[$name])) {
+                // Paint containment and scroll container limits do not change the computed value a child gets with `inherit`.
+                $value = $parentStyle[$name] ?? self::OVERFLOW_DEFAULTS[$name];
             } elseif ($name === 'overflow-clip-margin') {
                 [$edge, $length] = $value;
                 $value = [$edge, $length?->pixels($font, $this->rootFont, null, $paper) ?? 0];

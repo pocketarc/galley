@@ -14,7 +14,6 @@ final class BlockWidth
 {
     public readonly bool $allowsTextOverflow;
     public readonly ?string $overflowMarker;
-    private readonly ?string $textOverflow;
     public private(set) int $content;
     public private(set) int $outerWidth;
     public private(set) int|float $borderOffset;
@@ -34,12 +33,8 @@ final class BlockWidth
 
     public function __construct(Block $block, private readonly ?self $parent, private readonly LineBreaker $breaker)
     {
-        $this->textOverflow = match (true) {
-            $block->textOverflow instanceof OverflowMarker => $block->textOverflow->text,
-            $block->textOverflow === 'inherit' => $parent?->textOverflow,
-            default => null,
-        };
-        $this->overflowMarker = $block->clipX ? $this->textOverflow : null;
+        $this->overflowMarker = $block->clipX && $block->textOverflow instanceof OverflowMarker
+            ? $block->textOverflow->text : null;
         $this->allowsTextOverflow = $block->scrollContainer || $this->overflowMarker !== null
             || ($parent->allowsTextOverflow ?? false);
         $this->width = $block->width;
