@@ -1,0 +1,14 @@
+<!doctype html>
+<link rel="match" href="facing-leaders-ref.html">
+<style>
+  html { font: 20px/24px Courier }
+  @page { size: 180px 72px; margin: 24px 24px 24px 36px }
+  @page :right { margin: 24px 84px 24px 24px }
+  @page :first { counter-set: page 10 }
+  a::after {
+    content: leader(dotted) target-counter(attr(href), page);
+    color: navy;
+  }
+</style>
+<a href="#end">ABCDEFGHIJKLMNOPQ</a>
+<p id="end">End</p>
