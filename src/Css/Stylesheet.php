@@ -52,7 +52,7 @@ final class Stylesheet
 
     private const array BOX_KEYWORD_DEFAULTS = [
         'break-before' => PageBreak::Auto, 'break-after' => PageBreak::Auto, 'break-inside' => PageBreak::Auto,
-        'margin-break' => 'auto', 'contain' => 'none',
+        'margin-break' => 'auto', 'page' => null, 'contain' => 'none',
     ];
     private const array OVERFLOW_DEFAULTS = [
         'overflow-x' => 'visible', 'overflow-y' => 'visible',

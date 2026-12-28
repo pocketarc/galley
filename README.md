@@ -709,6 +709,8 @@ Use `break-before: p\61 ge` to start a new page. In `@page :\66 irst`, the escap
 
 To print an appendix in landscape, add `@page appendix { size: landscape }` and `.appendix { page: appendix }` to your stylesheet. Wrap the appendix in `<div class="appendix">`. Galley starts a new sheet when the page name changes. The first paragraph after the appendix uses the surrounding page style again. Page names are case-sensitive.
 
+To keep paragraphs on the appendix's landscape sheets, override their usual page name with `.appendix p { page: inherit }`. If the parent's computed `page` value is `auto`, the paragraph inherits `auto`. Galley then uses the page name of the nearest ancestor with a named page to select the sheet.
+
 Use `page: report\:paid` with `@page report\:paid` to name a page `report:paid`. The escaped colon is part of the name.
 
 To center a page number such as "Page 2 of 5" in the bottom margin, use `@page { @bottom-center { content: "Page " counter(page) " of " counter(pages) } }`. To hide the number on the cover, add `@page :first { @bottom-center { content: none } }`. The cover still counts as page 1. Each header or footer must fit on one line within its margin.
