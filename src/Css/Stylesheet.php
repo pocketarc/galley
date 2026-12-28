@@ -86,6 +86,7 @@ final class Stylesheet
     private readonly ComputedFont $rootFont;
     private readonly array $rootBox;
     private readonly TextTransform $rootTransform;
+    private readonly array $rootQuotes;
     private readonly LengthCalculation|string $rootUnderlineOffset;
     private readonly string $rootUnderlinePosition;
     private array $pendingRules = [];
@@ -230,6 +231,7 @@ final class Stylesheet
         $this->rootBox = array_intersect_key($style, self::BOX_DEFAULTS);
         $this->rootColor = Color::resolve($style['color'][1] ?? null, Color::BLACK);
         $this->rootTransform = $style['text-transform'][1] ?? TextTransform::None;
+        $this->rootQuotes = $style['quotes'][1] ?? QuoteMark::DEFAULT_PAIRS;
         $this->rootUnderlineOffset = $style['text-underline-offset'][1] ?? 'auto';
         $this->rootUnderlinePosition = $style['text-underline-position'][1] ?? 'auto';
         // For text-align-last on the root, 'match-parent' resolves to 'start'
@@ -813,6 +815,7 @@ final class Stylesheet
         $pageColor = $this->pageColor($rules);
         $alignment = $this->pageAlignment($this->rootAlignment, $rules, $font);
         $transform = $rules['text-transform'][1] ?? $this->rootTransform;
+        $quotes = $rules['quotes'][1] ?? $this->rootQuotes;
         $boxes = [];
         foreach (self::MARGIN_BOXES as $box => [$horizontal, $vertical]) {
             $prefix = '@'.$box.'.';
@@ -831,7 +834,7 @@ final class Stylesheet
                 'font' => $boxFont->face,
                 'font-size' => $boxFont->sizePx,
                 'line-height' => $boxFont->lineHeightPx,
-                'content' => $content,
+                'content' => $content->withQuotes($rules[$prefix.'quotes'][1] ?? $quotes),
                 'text-align' => $boxAlignment,
                 'word-spacing' => $boxAlignment->wordSpacing?->pixels($this->rootFont, $boxFont->sizePx, $viewport) ?? 0,
                 'letter-spacing' => $boxAlignment->letterSpacing?->pixels($this->rootFont, $boxFont->sizePx, $viewport) ?? 0,

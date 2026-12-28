@@ -866,6 +866,8 @@ To center a page number such as "Page 2 of 5" in the bottom margin, use `@page {
 
 Each page has 16 margin boxes for single-line labels. Use `@page { @right-middle { content: counter(page) } }` to center the page number in the right margin. Use `@bottom-right-corner` to put it where the bottom and right margins meet. Text in the side margins stays horizontal. Galley lays out body text independently of margin labels.
 
+To print `[Orders]` in the top center margin box, add `<h2>Orders</h2>` to the page. Store the heading text with `h2 { string-set: section content() }`. Print it in square brackets with `@page { quotes: "[" "]"; @top-center { content: open-quote string(section) close-quote } }`. Each margin box starts at the outermost quotation level on every page.
+
 To print a white heading on a navy band between the two top corners, use `@page { @top-center { content: "Orders"; background: navy; color: white } }`. Set `content: ""` to keep the band without the heading. Set `content: none` to remove both.
 
 To repeat the current section title at the top of each page, use `h2 { string-set: section content() }` and `@page { @top-center { content: string(section) } }`. Galley prints the text of the first `h2` on each page. If a page has no new `h2`, Galley repeats the most recent title from an earlier page. Use `string(section, first-except)` to hide the title on pages where a new section begins.
@@ -1240,7 +1242,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof runs 658 visual comparisons. Of these, 368 use unchanged tests and references from Web Platform Tests (WPT).
+Proof runs 659 visual comparisons. Of these, 368 use unchanged tests and references from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
@@ -1340,7 +1342,7 @@ The PHPUnit tests check how Galley parses heading selectors in all 28 [WPT examp
 
 The PHPUnit tests include 29 parsing examples and 25 computed values from the [WPT overflow tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-overflow/parsing). Galley accepts all 48 valid examples, including 14 calculations, and rejects all six invalid declarations.
 
-Another 11 comparisons use WPT tests with local references. The remaining 279 use local tests and references. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
+Another 12 comparisons use WPT tests with local references. The remaining 279 use local tests and references. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
 
 PHPUnit uses the unmodified inputs from [case 001](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-001-print.html) and [case 002](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-002-print.html) to check that the borders and text are in the expected positions along each page edge. Both reference files use Flexbox.
 
@@ -1353,6 +1355,8 @@ PHPUnit checks the position of each of the 16 letters in the WPT [margin box ali
 PHPUnit checks how Galley parses `display` in 163 cases from the [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-display/parsing). These cases and the margin box alignment check run separately from Proof.
 
 The [empty margin box test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-010-print.html) checks how much space each box occupies when it contains only an empty string or a nonbreaking space. In the local reference, block backgrounds and borders reproduce the colored areas of the WPT reference's Grid and Flexbox layout.
+
+The [margin box quotation test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/content-002-print.html) generates straight double and single quotation marks in the header and square brackets and braces in the footer. The local reference uses literal text for both lines.
 
 In the [page background test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-002-print.html), Galley paints translucent red over a blue sheet. The local reference uses a full-height translucent red block over a blue body. In the [page selector test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-005-print.html), `:first` takes precedence over `:right` on the first sheet. The local reference uses a fixed-size block on each sheet. The background and dotted border colors vary across the three sheets. The text stays black throughout.
 

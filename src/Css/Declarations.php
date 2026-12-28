@@ -180,13 +180,8 @@ final class Declarations
                 $properties = $overflow === null ? [] : [$name => $overflow];
             } elseif (!$page && $name === 'hyphenate-character') {
                 $properties = self::hyphenateCharacter($value, $strings);
-            } elseif (!$page && $name === 'quotes') {
-                $properties = match ($value) {
-                    'inherit', 'unset', 'match-parent' => [$name => null],
-                    'initial', 'auto' => [$name => QuoteMark::DEFAULT_PAIRS],
-                    'none' => [$name => []],
-                    default => self::quotes($value, $strings),
-                };
+            } elseif ($name === 'quotes') {
+                $properties = self::quotes($value, $strings);
             } elseif (!$page && $name === 'contain') {
                 $properties = match ($value) {
                     'inherit' => [$name => $value],
@@ -340,6 +335,16 @@ final class Declarations
     }
 
     private static function quotes(string $value, array $strings): array
+    {
+        return match ($value) {
+            'inherit', 'unset', 'match-parent' => ['quotes' => null],
+            'initial', 'auto' => ['quotes' => QuoteMark::DEFAULT_PAIRS],
+            'none' => ['quotes' => []],
+            default => self::quotePairs($value, $strings),
+        };
+    }
+
+    private static function quotePairs(string $value, array $strings): array
     {
         $pairs = [];
         $offset = 0;
@@ -877,6 +882,8 @@ final class Declarations
                 $properties = $value === 'max-content' ? [$name => $value] : self::dimension($name, $value);
             } elseif ($name === 'content') {
                 $properties = [$name => MarginContent::parse($value, $strings, $styles)];
+            } elseif ($name === 'quotes') {
+                $properties = self::quotes(strtolower($value), $strings);
             } elseif ($name === 'visibility') {
                 $properties = self::visibility(strtolower($value));
             } elseif ($name === 'vertical-align' && in_array(strtolower($value), ['initial', 'unset'], true)) {

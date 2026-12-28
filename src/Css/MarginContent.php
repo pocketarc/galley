@@ -13,7 +13,12 @@ final readonly class MarginContent
     private const string NAMED_STRING = '~(*UTF)string\(\s*('.Tokenizer::ESCAPABLE_IDENTIFIER.')\s*'
         .'(?:,\s*(first-except|first|last|start)\s*)?\)\s*~Air';
 
-    private function __construct(private array $parts) {}
+    private function __construct(private array $parts, private array $quotes = QuoteMark::DEFAULT_PAIRS) {}
+
+    public function withQuotes(array $pairs): self
+    {
+        return $pairs === $this->quotes ? $this : new self($this->parts, $pairs);
+    }
 
     public static function parse(string $value, array $strings, array $styles = []): ?self
     {
@@ -42,7 +47,8 @@ final readonly class MarginContent
                 $parts[] = ['string' => $name, 'position' => strtolower($token[2] ?? 'first')];
                 $offset += strlen($token[0]);
             } else {
-                $parts[] = CounterReference::read($value, $offset, $strings, $styles)
+                $parts[] = QuoteMark::read($value, $offset)
+                    ?? CounterReference::read($value, $offset, $strings, $styles)
                     ?? throw new InvalidArgumentException('Galley does not support this content in a page margin box.');
             }
         }
@@ -70,9 +76,18 @@ final readonly class MarginContent
     ): ?string {
         $text = '';
         $length = 0;
+        $depth = 0;
+        $quoteBytes = 0;
         foreach ($this->parts as $part) {
             if (is_string($part)) {
                 $text .= $part;
+            } elseif ($part instanceof QuoteMark) {
+                $mark = $part->insert($this->quotes, $depth);
+                $quoteBytes += strlen($mark);
+                if ($quoteBytes > 65535) {
+                    throw new InvalidArgumentException('Galley supports up to 65,535 bytes of generated quotation marks per page margin box.');
+                }
+                $text .= $mark;
             } elseif (is_array($part)) {
                 foreach ($strings?->fragments($part['string'], $part['position']) ?? [] as $fragment) {
                     if (str_ends_with($text, ' ')) {
