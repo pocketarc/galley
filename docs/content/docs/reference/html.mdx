@@ -265,6 +265,7 @@ sources:
   - tests/NoscriptTest.php
   - tests/MediaRangeTest.php
   - tests/MetadataTest.php
+  - tests/PdfTextStringTest.php
   - tests/HtmlInputTest.php
   - tests/MirroredMarginsTest.php
   - tests/NamedPageCssTest.php
@@ -430,7 +431,7 @@ Galley combines each pair before it measures the letter, wraps the line or chang
 
 Composition applies to printed text. HTML IDs, CSS selectors, named pages and link targets keep their original spelling. For example, `id="é"` and `id="e&#x301;"` identify separate elements.
 
-A mark on its own, a pair split across elements such as `e<span>&#x301;</span>`, or an unsupported combination such as `e&#x304;` raises `InvalidArgumentException`. Letters outside the tables, including `ē` and `ẞ`, also raise this exception. [Document properties](#document-metadata) have separate character and extension requirements.
+A mark on its own, a pair split across elements such as `e<span>&#x301;</span>`, or an unsupported combination such as `e&#x304;` raises `InvalidArgumentException`. Letters outside the tables, including `ē` and `ẞ`, also raise this exception. [Document properties](#document-metadata) accept Unicode text beyond the built-in fonts.
 
 ### Print symbols
 
@@ -5790,7 +5791,7 @@ These properties appear in the PDF's document information dictionary. They add n
 
 Each property can occupy up to 65,535 encoded bytes, including any separators between values. Each language tag has a separate limit of 65,535 bytes.
 
-A property containing only printable ASCII uses one byte per character. If any character falls outside that range, Galley requires `mbstring` to encode the entire property as UTF-16BE. The byte order mark counts as two bytes. Each code unit adds two bytes, so a surrogate pair adds four.
+A property containing only printable ASCII uses one byte per character. If any character falls outside that range, Galley encodes the entire property as UTF-16BE. The byte order mark counts as two bytes. Each code unit adds two bytes, so a surrogate pair adds four. For example, `A🌱` takes eight bytes. [Named destinations](#named-pdf-destinations) and [link names supplied by `aria-label` or `aria-labelledby`](#accessible-link-names) use the same encoding rules.
 
 For the document, [blocks](/reference/html/#block-languages) and [inline text](/reference/html/#inline-languages), Galley accepts a primary tag of two to eight ASCII letters, or `i` or `x` followed by a subtag. Each subtag consists of a hyphen and one to eight ASCII letters or digits. For example, `en-GB` is accepted and `en_GB` is rejected. Galley checks only the format and length. See [Set the PDF title and language](/how-to/metadata/).
 

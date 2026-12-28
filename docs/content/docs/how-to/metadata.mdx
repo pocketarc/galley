@@ -14,6 +14,7 @@ sources:
   - tests/HeadingTest.php
   - tests/InlineLanguageTest.php
   - tests/MetadataTest.php
+  - tests/PdfTextStringTest.php
   - tests/PdfOutlineTest.php
   - tests/PdfTest.php
   - composer.json
@@ -39,7 +40,9 @@ Look for `Order 1042 & returns` in the document properties. Galley asks the view
 
 Open the viewer's [bookmarks panel](/reference/html/#pdf-bookmarks). It should contain a single entry, `Packing slip`. To set the document title without printing a heading or adding a bookmark, omit the `<h1>` from the example.
 
-If Galley rejects the language, use a hyphen as in `en-GB`. Enable PHP's `mbstring` extension if a document property contains characters outside printable ASCII. For [page text](/reference/html/#text), you can use [Latin letters](/reference/html/#latin-letters), [print symbols](/reference/html/#print-symbols), [typographic punctuation](/reference/html/#typographic-punctuation) and [currency signs](/reference/html/#currency-signs) without `mbstring`.
+If Galley rejects the language, use a hyphen as in `en-GB`.
+
+To use Unicode in the title, try `<title>注文 1042</title>` and check the title in the viewer's document properties. This works without `mbstring`. Keep the printed heading within the [characters supported by the page fonts](/reference/html/#text).
 
 ## Add an author and search terms
 

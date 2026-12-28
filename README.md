@@ -961,7 +961,9 @@ In this example, only "bonjour" is tagged as French. Galley uses a single paragr
 
 Use `lang=""` to clear the language inherited from the surrounding text.
 
-Galley uses the text in `<title>` as the PDF title and asks PDF viewers to display it in place of the file name. To set the author, add `<meta name="author" content="Ada Reed">` to `<head>`. Galley uses `description` for Subject, `keywords` for Keywords and `generator` for Creator. These details appear in your PDF viewer's document properties and take up no space on the page. Install PHP's `mbstring` extension if your metadata contains characters outside the printable ASCII range.
+Galley uses the text in `<title>` as the PDF title and asks PDF viewers to display it in place of the file name. To set the author, add `<meta name="author" content="Ada Reed">` to `<head>`. Galley uses `description` for Subject, `keywords` for Keywords and `generator` for Creator. These details appear in your PDF viewer's document properties and take up no space on the page.
+
+Document properties, named destinations and accessible link names can contain Unicode characters without PHP's `mbstring` extension. Built-in fonts limit which characters can appear on the page.
 
 In `<head>`, add `<title>Stock report</title>` and `<meta name="author" content="North Shop">`.
 
