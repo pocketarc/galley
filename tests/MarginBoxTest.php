@@ -41,6 +41,27 @@ final class MarginBoxTest extends TestCase
         self::assertSame(1, substr_count($pdf->output(), '/P << /MCID '));
     }
 
+    public function testGalleyPrintsTheYellowBottomLeftBoxAndOmitsAllThreeRedCornerBoxes(): void
+    {
+        $path = dirname(__DIR__).'/proof/wpt/with-local-references/margin-boxes/content-001-print.html';
+        $html = file_get_contents($path);
+        self::assertIsString($html);
+        $pdf = Pdf::html($html, new Paper(480, 288, 48), Font::TimesRoman);
+        self::assertEquals([new Paper(400, 400, 100)], $pdf->papers);
+        $this->assertMargins($pdf, [[['75.00 289.50', 'PASS'], ['150.00 289.50', 'PASS']]]);
+        preg_match_all('/([\d.]+ [\d.]+ [\d.]+) rg\n([\d.]+ [\d.]+ [\d.]+ [\d.]+) re f/', $pdf->output(), $fills);
+        self::assertSame([
+            '1.000000 0.411765 0.705882',
+            '1.000000 1.000000 0.000000',
+            '1.000000 1.000000 0.000000',
+        ], $fills[1]);
+        self::assertSame([
+            '75.00 225.00 75.00 75.00',
+            '150.00 225.00 75.00 75.00',
+            '75.00 0.00 150.00 75.00',
+        ], $fills[2]);
+    }
+
     public function testUpstreamAlignmentLettersFollowTheReferenceRowsAndPaintClockwise(): void
     {
         $path = dirname(__DIR__).'/proof/wpt/css/css-page/margin-boxes/alignment-001-print';
