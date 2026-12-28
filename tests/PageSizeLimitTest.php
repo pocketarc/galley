@@ -61,6 +61,127 @@ final class PageSizeLimitTest extends TestCase
         self::assertSame([], $expected);
     }
 
+    #[TestWith(['80%', '80%', 635, 898])]
+    #[TestWith(['160mm', '210mm', 605, 794])]
+    #[TestWith(['calc(160 * 1mm)', 'calc(210 * 1mm)', 605, 794])]
+    public function testGalleyCentersPageBoxesSizedInPercentagesOrMetricUnitsInBothA4Orientations(
+        string $width, string $height, int $x, int $y,
+    ): void {
+        $render = static fn (string $w, string $h) => Pdf::html(
+            '<style>@page{size:A4;width:'.$w.';height:'.$h.';margin:auto}'
+            .'@page Report{size:A4 landscape;inline-size:'.$h.';block-size:'.$w.'}'
+            .'p{background:yellow}p+p{page:Report}</style><p>A</p><p>B</p>',
+        );
+        $pdf = $render($width, $height);
+        self::assertSame([$x, $y], array_column($pdf->papers, 'printableWidthPx'));
+        self::assertSame([$y, $x], array_column($pdf->papers, 'printableHeightPx'));
+        self::assertSame([595.275591, 841.889764], array_column($pdf->papers, 'widthPt'));
+        self::assertSame([841.889764, 595.275591], array_column($pdf->papers, 'heightPt'));
+        self::assertSame($render($x.'px', $y.'px')->output(), $pdf->output());
+    }
+
+    #[TestWith(['max-inline-size:25%;max-height:80%', 198, 898])]
+    #[TestWith(['width:20%;min-width:25%;height:100px;min-block-size:80%', 198, 898])]
+    #[TestWith(['max-width:10%;min-width:25%;max-block-size:50%;min-height:80%', 198, 898])]
+    #[TestWith(['max-width:52.5mm;min-height:10mm;max-block-size:calc(100% - 59.4mm)', 198, 898])]
+    public function testGalleyCalculatesPageBoxSizeLimitsFromExactSheetDimensions(string $rule, int $width, int $height): void
+    {
+        $paper = Pdf::html('<style>@page{size:A4;margin:auto;'.$rule.'}</style>X')->paper;
+        self::assertSame([$width, $height], [$paper->printableWidthPx, $paper->printableHeightPx]);
+    }
+
+    public function testGalleyUsesSheetDimensionsForPercentagesAndInputDimensionsForViewportUnits(): void
+    {
+        $input = Pdf::html('<style>@page{size:199.75px 200.25px;margin:0}</style>X')->paper;
+        $css = '@page{size:landscape;margin:auto;width:calc(10% + 10vw + .5px);height:calc(10% + 10vw + .5px)}';
+        $paper = Pdf::html('<style>'.$css.'</style>X', $input)->paper;
+        self::assertSame([41, 40], [$paper->printableWidthPx, $paper->printableHeightPx]);
+        self::assertSame([150.1875, 149.8125], [$paper->widthPt, $paper->heightPt]);
+    }
+
+    public function testGalleyRoundsInheritedPageDimensionsAfterResolvingPercentages(): void
+    {
+        $css = 'html{width:50%;font-size:20px}'
+            .'@page{size:203px 150px;margin:auto;width:inherit}';
+        $paper = Pdf::html('<style>'.$css.'</style>X')->paper;
+        self::assertSame([102, 51, 50], [$paper->printableWidthPx, $paper->marginLeftPx, $paper->marginRightPx]);
+
+        $css = 'html{font-size:20px;max-width:calc(50% + 1em)}'
+            .'@page{size:203px 150px;margin:auto;max-width:inherit;font-size:10px}';
+        self::assertSame(122, Pdf::html('<style>'.$css.'</style>X')->paper->printableWidthPx);
+    }
+
+    public function testGalleyUsesTheFinalPixelCountOnlyForTheResizedPdfSheetAxis(): void
+    {
+        $pdf = Pdf::html('<style>@page{size:A4;margin:0;max-width:25%}</style>X');
+        self::assertSame([198, 1123], [$pdf->paper->widthPx, $pdf->paper->heightPx]);
+        self::assertStringContainsString('/MediaBox [0 0 148.50 841.889764]', $pdf->output());
+    }
+
+    #[TestWith(['content-box', 198, 898])]
+    #[TestWith(['border-box', 174, 874])]
+    public function testGalleyIncludesBordersAndPaddingInFractionalBorderBoxDimensions(string $sizing, int $width, int $height): void
+    {
+        $css = '@page{size:A4;width:25%;height:80%;padding:10px;border:2px solid;margin:auto;box-sizing:'.$sizing.'}';
+        $paper = Pdf::html('<style>'.$css.'</style>X')->paper;
+        self::assertSame([$width, $height], [$paper->printableWidthPx, $paper->printableHeightPx]);
+    }
+
+    #[TestWith(['max-width:50.1%;height:10px;min-height:50.1%', 100, 50])]
+    #[TestWith(['min-block-size:50%;max-height:0.25%', 200, 50])]
+    #[TestWith(['min-height:20vh', 200, 211])]
+    #[TestWith(['max-block-size:calc(1vh + 20px)', 200, 31])]
+    #[TestWith(['width:.1px;min-width:80px', 80, 100])]
+    #[TestWith(['width:5.125em;height:2.525lh', 82, 51])]
+    public function testGalleyRoundsFractionalWidthsAndSizeLimitsOnSmallSheets(string $rule, int $width, int $height): void
+    {
+        $paper = Pdf::html('<style>@page{size:200px 100px;margin:auto;'.$rule.'}</style>X')->paper;
+        self::assertSame([$width, $height], [$paper->printableWidthPx, $paper->printableHeightPx]);
+    }
+
+    #[TestWith(['100.499999999999999px', 100])]
+    #[TestWith(['calc(100px + .5px)', 101])]
+    #[TestWith(['calc(50% + .499999999999999px)', 100])]
+    #[TestWith(['min(100.5px, 51%)', 101])]
+    public function testGalleyRoundsPageBoxDimensionsOnceAtTheHalfPixelBoundary(string $width, int $expected): void
+    {
+        $paper = Pdf::html('<style>@page{size:200px;margin:auto;width:'.$width.'}</style>X')->paper;
+        self::assertSame($expected, $paper->printableWidthPx);
+    }
+
+    #[TestWith(['margin:10%', 'width:80%;height:80%'])]
+    #[TestWith(['margin:10%;padding:5%', 'width:70%;height:70%'])]
+    #[TestWith(['margin:10%;padding:5%;border:1px solid', 'width:calc(70% - 2px);height:calc(70% - 2px)'])]
+    #[TestWith(['margin:10%;padding:5%;border:1px solid;box-sizing:border-box', 'width:80%;height:80%'])]
+    #[TestWith(['margin:29.7mm 21mm', 'width:168mm;height:237.6mm'])]
+    #[TestWith(['margin:5% 15% 10% 5%', 'width:80%;height:85%'])]
+    public function testKeepsSheetSizeWhenBoxAndFixedMarginsFitExactly(string $edges, string $dimensions): void
+    {
+        $html = '<style>@page{size:A4;'.$edges.'}body{background:yellow}</style>A';
+        $explicit = str_replace('size:A4;', 'size:A4;'.$dimensions.';', $html);
+        $pdf = Pdf::html($explicit);
+        self::assertSame([595.275591, 841.889764], [$pdf->paper->widthPt, $pdf->paper->heightPt]);
+        self::assertSame(Pdf::html($html)->output(), $pdf->output());
+    }
+
+    #[TestWith(['79%', 785])]
+    #[TestWith(['81%', 801])]
+    public function testResizesSheetWhenSpecifiedWidthDiffersFromSpaceBetweenMargins(string $width, int $pixels): void
+    {
+        $paper = Pdf::html('<style>@page{size:A4;margin:10%;width:'.$width.'}</style>X')->paper;
+        self::assertSame([$pixels, $pixels * Paper::POINTS_PER_PX, 841.889764],
+            [$paper->widthPx, $paper->widthPt, $paper->heightPt]);
+    }
+
+    #[TestWith(['width:90%;max-width:80%'])]
+    #[TestWith(['width:20%;min-width:80%'])]
+    #[TestWith(['max-inline-size:80%'])]
+    public function testKeepsSheetSizeWhenSizeLimitMatchesSpaceBetweenMargins(string $rule): void
+    {
+        $paper = Pdf::html('<style>@page{size:A4;margin:10%;'.$rule.'}</style>X')->paper;
+        self::assertSame([794, 636, 595.275591], [$paper->widthPx, $paper->printableWidthPx, $paper->widthPt]);
+    }
+
     public function testCalculatedWidthsUseThePageFontBeforeSharingSpace(): void
     {
         $html = '<style>@page {size:400px 200px; margin:20px auto; width:calc(80% - 2em); font-size:20px}'
@@ -146,8 +267,8 @@ final class PageSizeLimitTest extends TestCase
     #[TestWith(['max-width:0'])]
     #[TestWith(['max-height:0'])]
     #[TestWith(['min-inline-size:19200px'])]
-    #[TestWith(['min-block-size:50%; max-height:0.25%'])]
-    #[TestWith(['min-height:20vh'])]
+    #[TestWith(['min-block-size:50%; max-height:19200.01px'])]
+    #[TestWith(['min-height:2000vh'])]
     #[TestWith(['max-inline-size:auto'])]
     public function testLimitsMustUseSupportedLengthsAndLeaveRoomOnTheSheet(string $rule): void
     {

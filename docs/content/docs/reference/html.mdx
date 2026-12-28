@@ -320,6 +320,7 @@ sources:
   - tests/PageFontTest.php
   - tests/PageFontSizeTest.php
   - tests/PageGeometryTest.php
+  - tests/PageSizeLimitTest.php
   - tests/PageNumberingTest.php
   - tests/PageMarksTest.php
   - tests/PageOrientationTest.php
@@ -2848,7 +2849,7 @@ The list can contain [combinators](/reference/html/#combinators) and other filte
 
 ## Lengths
 
-A length consists of a number followed immediately by a unit. Only zero can omit the unit. For example, `0`, `.0` and `0e2` all give zero pixels. Most layout lengths must resolve to whole CSS pixels. [Sheet dimensions, page margins and page padding](#page-size-and-margins) can fall between pixels. Galley [snaps border widths, outline widths and outline offsets](#block-borders) to its pixel grid. [Calculations](#calculations-for-text) can use fractions of a pixel along the way. [Media queries](#paper-features) can compare sheet dimensions with fractions of a pixel. The usual range is 0 through 19,200 (`200in`). [Margins on page margin boxes](/reference/html/#spacing-between-margin-boxes), [`outline-offset`](/reference/html/#page-outlines), [`vertical-align`](/reference/html/#inline-vertical-alignment), [`text-indent`](/reference/html/#text-indentation) and [media query](/reference/html/#media-queries) lengths accept a leading `+` or `-` and can go as low as `-19200px`. [Letter and word spacing](/reference/html/#letter-and-word-spacing) also accept signs. The lower limits depend on the font.
+A length consists of a number followed immediately by a unit. Only zero can omit the unit. For example, `0`, `.0` and `0e2` all give zero pixels. Most layout lengths must resolve to whole CSS pixels. [Sheet dimensions, page box dimensions, size limits, margins and padding in `@page`](#page-size-and-margins) can fall between pixels. Galley [snaps border widths, outline widths and outline offsets](#block-borders) to its pixel grid. [Calculations](#calculations-for-text) can use fractions of a pixel along the way. [Media queries](#paper-features) can compare sheet dimensions with fractions of a pixel. The usual range is 0 through 19,200 (`200in`). [Margins on page margin boxes](/reference/html/#spacing-between-margin-boxes), [`outline-offset`](/reference/html/#page-outlines), [`vertical-align`](/reference/html/#inline-vertical-alignment), [`text-indent`](/reference/html/#text-indentation) and [media query](/reference/html/#media-queries) lengths accept a leading `+` or `-` and can go as low as `-19200px`. [Letter and word spacing](/reference/html/#letter-and-word-spacing) also accept signs. The lower limits depend on the font.
 
 A [CSS number](https://www.w3.org/TR/css-values-4/#numbers) can include a decimal point and a base-ten exponent. Write `e` or `E` followed by an optional sign and at least one digit. For example, `9.6e1px` gives 96 pixels, `15e-1em` gives `1.5em` and `5E+1%` gives `50%`. The `e` in `1em` or `1ex` starts the unit. Keep the number, exponent and unit together without spaces or comments.
 
@@ -2944,11 +2945,11 @@ In a parent 120 pixels wide on that first sheet, `width: 50%` gives 60 pixels an
 
 In `@page` and its [margin boxes](#margin-boxes), Galley uses the full width and height in CSS pixels of the [`Paper`](/reference/php/#paper) passed to `Pdf::html()`. Without an explicit paper size, the dimensions are 816 by 1,056 pixels. Margins, padding, borders and CSS changes to the sheet size leave this calculation unchanged. Galley follows the [tentative Web Platform Tests](/explanation/visual-tests/#why-the-header-matches-the-cyan-block) while the [CSS Working Group discusses the rule](https://github.com/w3c/csswg-drafts/issues/5437).
 
-In `@page`, viewport units in [`size`, margins and padding](#page-size-and-margins) and in [`bleed`](#page-bleed) use the exact input dimensions. In `padding-left: calc(10% + 1vw)`, `10%` uses the width set by `size` and `1vw` uses the original input width. With the default paper and `@page { size: 205px 105px; margin: 0; padding-left: calc(10% + 1vw) }`, Galley adds 20.5 and 8.16 pixels, then rounds the result to 29 pixels.
+In `@page`, viewport units use the exact input dimensions for [`size`, width, height, size limits, margins and padding](#page-size-and-margins) and for [`bleed`](#page-bleed). In `padding-left: calc(10% + 1vw)`, `10%` uses the width set by `size` and `1vw` uses the original input width. With the default paper and `@page { size: 205px 105px; margin: 0; padding-left: calc(10% + 1vw) }`, Galley adds 20.5 and 8.16 pixels, then rounds the result to 29 pixels.
 
 For example, with an A4 `Paper`, `@page { size: 100vw 100vh; bleed: 1vw }` gives a trim size of 210 by 297 mm with 2.1 mm of bleed on each edge. The layout measures 794 by 1,123 pixels. The PDF keeps the [physical sheet dimensions](/reference/php/#paper) of 595.275591 by 841.889764 points inside the trim box.
 
-For other page properties and for [margin boxes](#margin-boxes), viewport units use the input dimensions in whole pixels. You can use these units for width, height, size limits, margins, padding, border widths, outline width and outline offset. A margin box can inherit these lengths from its page. Galley rejects viewport lengths inherited from `html` for these properties.
+In [margin boxes](#margin-boxes), viewport units for width, height, size limits, margins and padding use the input dimensions in whole pixels. The same whole-pixel dimensions apply to border widths, outline width and outline offset on both pages and margin boxes. A margin box can inherit these lengths from its page. Galley rejects viewport lengths inherited from `html` for these properties.
 
 In `@page` and its margin boxes, [`font-size` and `line-height`](#font-size-and-line-height-in-page-margins) accept viewport units, including in the [`font` shorthand](#font-shorthand).
 
@@ -4036,7 +4037,7 @@ All ten [named paper sizes](https://www.w3.org/TR/css-page-3/#typedef-page-size-
 
 Size keywords are case-insensitive. In `@page letter { size: legal }`, `letter` is a case-sensitive [page selector](/reference/html/#page-selectors). The rule sets the paper size to Legal only for sheets named `letter`.
 
-For `size`, page margins and page padding, Galley rounds each [length](#lengths) to the nearest CSS pixel for layout. Half a pixel rounds up. Galley evaluates the entire expression before rounding, including any percentages in margins or padding. [Page margin boxes](#margin-boxes) and [content blocks](#content-blocks) have separate length rules.
+For `size`, page dimensions, size limits, margins and padding, Galley rounds each [length](#lengths) to the nearest CSS pixel for layout. Half a pixel rounds up. Galley evaluates each expression in full before rounding. [Page margin boxes](#margin-boxes) and [content blocks](#content-blocks) have separate length rules.
 
 ```html
 <style>
@@ -4093,7 +4094,11 @@ The paper size and the choice of portrait or landscape cascade together as one `
 
 With `@page { size: A4; margin: 10% }`, the side margins measure 21 mm each and the top and bottom margins measure 29.7 mm each. Galley rounds these to 79 and 112 pixels for layout, leaving a printable area of 636 by 899 pixels. With `padding-left: 25%` on A4, Galley takes a quarter of 210 mm and rounds the result to 198 pixels. Starting with the rounded width of 794 pixels would give 199 pixels.
 
-Percentage widths, heights and size limits use the starting width or height in whole pixels. Each result must be a whole number of pixels.
+Percentage widths and width limits use the exact starting width. Percentage heights and height limits use the exact starting height. With `@page { size: A4; width: 80%; height: 80%; margin: auto }`, Galley rounds 80% of 210 mm to 635 pixels and 80% of 297 mm to 898 pixels. The [automatic margins](#automatic-page-margins) take 80 pixels on the left, 79 on the right, 113 at the top and 112 at the bottom. The PDF sheet stays A4.
+
+With fixed margins, Galley checks each axis before rounding. If the box and its margins exactly fill the sheet, Galley preserves that sheet dimension. It includes padding and borders outside the specified dimension for [`content-box`](#page-box-sizing). With `border-box`, they already count toward that dimension.
+
+For example, `@page { size: A4; width: 80%; height: 80%; margin: 10% }` fills the sheet on both axes. The side margins round to 79 pixels each, leaving 794 − 158 = 636 pixels for text. The top and bottom margins round to 112 pixels each, leaving 1,123 − 224 = 899 pixels. Changing `width` to `81%` makes the sheet 801 pixels wide and keeps its original height.
 
 Page margins and padding accept [calculations](#calculations-for-text) and [comparisons](#size-comparisons) with lengths and percentages. In `margin: min(10%, 24px)`, the top and bottom use 10% of the sheet height and the sides use 10% of the width. Each margin stops at 24 pixels. On a 200 by 100 pixel sheet, `padding: calc(10% - 6px)` leaves 4 pixels above and below the content and 14 pixels on each side. On the same size sheet with no padding or borders, `margin: calc(10% + 4px) auto` and `width: 120px` give top and bottom margins of 14 pixels each. The side margins split the remaining 80 pixels equally.
 

@@ -1090,21 +1090,15 @@ final class Stylesheet
             [$width, $height] = [$height, $width];
             [$exactWidth, $exactHeight] = [$exactHeight, $exactWidth];
         }
-        $top = $this->pageMargin($font, $page, 'margin-top', $exactHeight, $defaults->marginTopPx);
-        $right = $this->pageMargin($font, $page, 'margin-right', $exactWidth, $defaults->marginRightPx);
-        $bottom = $this->pageMargin($font, $page, 'margin-bottom', $exactHeight, $defaults->marginBottomPx);
-        $left = $this->pageMargin($font, $page, 'margin-left', $exactWidth, $defaults->marginLeftPx);
-        $paddingTop = max(0, $this->pageSpacing($font, $page['padding-top'] ?? null, $exactHeight) ?? $defaults->paddingTopPx);
-        $paddingRight = max(0, $this->pageSpacing($font, $page['padding-right'] ?? null, $exactWidth) ?? $defaults->paddingRightPx);
-        $paddingBottom = max(0, $this->pageSpacing($font, $page['padding-bottom'] ?? null, $exactHeight) ?? $defaults->paddingBottomPx);
-        $paddingLeft = max(0, $this->pageSpacing($font, $page['padding-left'] ?? null, $exactWidth) ?? $defaults->paddingLeftPx);
         [$borderTop, $borderRight, $borderBottom, $borderLeft] = $this->pageBorderWidths($page, $font);
         $initialWidth = $width;
         $initialHeight = $height;
-        [$width, $left, $right] = $this->pageAxis($font, $page, 'width', $width, $left, $right,
-            $borderLeft + $paddingLeft + $paddingRight + $borderRight);
-        [$height, $top, $bottom] = $this->pageAxis($font, $page, 'height', $height, $top, $bottom,
-            $borderTop + $paddingTop + $paddingBottom + $borderBottom);
+        [$width, $left, $right, $paddingLeft, $paddingRight] = $this->pageAxis(
+            $font, $page, 'width', $width, $exactWidth, $borderLeft + $borderRight,
+        );
+        [$height, $top, $bottom, $paddingTop, $paddingBottom] = $this->pageAxis(
+            $font, $page, 'height', $height, $exactHeight, $borderTop + $borderBottom,
+        );
 
         $bleed = $page['bleed'] ?? ($defaults->automaticBleed ? 'auto' : $defaults->bleedPt);
         if ($bleed instanceof LengthCalculation) {
@@ -1139,51 +1133,74 @@ final class Stylesheet
             ->evaluate($basis);
     }
 
-    private function pageSpacing(
-        ComputedFont $font, Length|LengthCalculation|int|null $length, LengthScale $size, bool $margin = false,
-    ): ?int {
+    private function pageLength(
+        ComputedFont $font, Length|LengthCalculation|int|null $length, LengthScale $basis,
+    ): ?LengthScale {
+        if ($length === null || is_int($length)) {
+            return $length === null ? null : new LengthScale($length);
+        }
         if ($length instanceof Length && $length->isPercentage()) {
             $length = LengthSum::single($length);
         }
         if ($length instanceof LengthCalculation) {
-            $exact = $this->pageFraction($font, $length, $size);
-            if ($margin) {
-                // Check the sign before rounding so negative margins below half a pixel are rejected instead of becoming zero.
-                Length::nonnegativeMargin($exact->sign * $exact->numerator);
-            }
-            $length = Length::pageLength($exact);
+            return $this->pageFraction($font, $length, $basis);
         }
 
-        return $this->pixels($font, $length, viewport: $this->pageViewport);
+        return $length->pagePixels ?? new LengthScale($font->pixels($length, $this->rootFont, viewport: $this->pageViewport));
     }
 
-    private function pageMargin(
-        ComputedFont $font, array $page, string $edge, LengthScale $size, int $default,
-    ): ?int {
-        if (!array_key_exists($edge, $page)) {
-            return $default;
+    private function pageEdge(
+        ComputedFont $font, array $page, string $edge, LengthScale $basis, int $margin, int $padding,
+    ): array {
+        $outer = array_key_exists('margin-'.$edge, $page)
+            ? $this->pageLength($font, $page['margin-'.$edge], $basis) : new LengthScale($margin);
+        if ($outer !== null) {
+            // Check the sign before rounding so negative margins below half a pixel are rejected instead of becoming zero.
+            Length::nonnegativeMargin($outer->sign * $outer->numerator);
         }
-        $margin = $this->pageSpacing($font, $page[$edge], $size, margin: true);
+        $inner = $this->pageLength($font, $page['padding-'.$edge] ?? $padding, $basis);
 
-        return $margin === null ? null : Length::nonnegativeMargin($margin);
+        return [$outer, $inner === null || $inner->sign < 0 ? new LengthScale(0) : $inner];
     }
 
     private function pageAxis(
-        ComputedFont $font, array $page, string $axis, int $size, ?int $start, ?int $end, int $paddingAndBorders,
+        ComputedFont $font, array $page, string $axis, int $size, LengthScale $basis, int $borders,
     ): array {
-        $margins = ($start ?? 0) + ($end ?? 0);
-        // Percentage margins remain relative to the original sheet size when a size limit applies.
-        $outside = $margins + (($page['box-sizing'] ?? 'content-box') === 'border-box' ? 0 : $paddingAndBorders);
-        $length = $this->pixels($font, $page[$axis] ?? null, $size, $this->pageViewport) ?? $size - $outside;
-        $maximum = $this->pixels($font, $page['max-'.$axis] ?? null, $size, $this->pageViewport);
-        $minimum = $this->pixels($font, $page['min-'.$axis] ?? null, $size, $this->pageViewport) ?? 0;
-        if ($maximum !== null) {
-            $length = min($length, $maximum);
+        $defaults = $this->defaults;
+        if ($axis === 'width') {
+            [$first, $before] = $this->pageEdge($font, $page, 'left', $basis, $defaults->marginLeftPx, $defaults->paddingLeftPx);
+            [$last, $after] = $this->pageEdge($font, $page, 'right', $basis, $defaults->marginRightPx, $defaults->paddingRightPx);
+        } else {
+            [$first, $before] = $this->pageEdge($font, $page, 'top', $basis, $defaults->marginTopPx, $defaults->paddingTopPx);
+            [$last, $after] = $this->pageEdge($font, $page, 'bottom', $basis, $defaults->marginBottomPx, $defaults->paddingBottomPx);
         }
 
-        $required = $outside + max(0, $length, $minimum);
+        $start = $first?->rounded();
+        $end = $last?->rounded();
+        $paddingStart = $before->rounded();
+        $paddingEnd = $after->rounded();
+        $borderBox = ($page['box-sizing'] ?? 'content-box') === 'border-box';
+        $outside = ($start ?? 0) + ($end ?? 0) + ($borderBox ? 0 : $borders + $paddingStart + $paddingEnd);
+        $available = $borderBox || $borders === 0 ? $basis : $basis->plus(new LengthScale($borders), -1);
+        foreach ($borderBox ? [$first, $last] : [$first, $last, $before, $after] as $edge) {
+            if ($edge !== null && $edge->numerator !== 0) {
+                $available = $available?->plus($edge, -1);
+            }
+        }
+        $available ??= new LengthScale(max(0, $size - $outside));
+        $length = $this->pageLength($font, $page[$axis] ?? null, $basis) ?? $available;
+        $maximum = $this->pageLength($font, $page['max-'.$axis] ?? null, $basis);
+        $minimum = $this->pageLength($font, $page['min-'.$axis] ?? null, $basis) ?? new LengthScale(0);
+        if ($maximum !== null) {
+            $length = LengthScale::choose('min', [$length, $maximum]);
+        }
+        $length = LengthScale::choose('max', [$length, $minimum, new LengthScale(0)]);
+
+        // On portrait A4, an 80% box and two 10% margins fit exactly, but their rounded widths total 793 pixels
+        // on a 794-pixel sheet.
+        $required = $length->compare($available) === 0 ? $size : $outside + $length->rounded();
         if ($start !== null && $end !== null) {
-            return [$required, $start, $end];
+            return [$required, $start, $end, $paddingStart, $paddingEnd];
         }
 
         $free = max(0, $size - $required);
@@ -1193,7 +1210,7 @@ final class Stylesheet
             $end = $free - $start;
         }
 
-        return [max($required, $size), $start ?? $free, $end ?? $free];
+        return [max($required, $size), $start ?? $free, $end ?? $free, $paddingStart, $paddingEnd];
     }
 
     public function visibleTarget(Element $target): bool

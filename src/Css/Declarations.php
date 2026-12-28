@@ -487,7 +487,7 @@ final class Declarations
         }
         $name = self::physicalDimension($name);
         if (preg_match('/\A(?:(?:min|max)-)?(?:width|height)\z/', $name)) {
-            return self::dimension($name, $value, allowZero: $name !== 'width' && $name !== 'height');
+            return self::dimension($name, $value, page: true);
         }
         if (preg_match('/\A(margin|padding)(?:-(.+))?\z/', $name, $parts)) {
             return self::spacing($parts[1], $parts[2] ?? null, $value, page: true);
@@ -625,7 +625,7 @@ final class Declarations
         };
     }
 
-    private static function dimension(string $name, string $value, bool $allowZero = true): array
+    private static function dimension(string $name, string $value, bool $page = false): array
     {
         if ($value === 'inherit') {
             return [$name => $value];
@@ -634,18 +634,24 @@ final class Declarations
         if ($value === 'initial' || $value === 'unset' || $value === $default) {
             return [$name => null];
         }
-        if (str_contains($value, '(')) {
-            $length = LengthComparison::parse($value, viewport: true);
-
-            return $length === null ? [] : [$name => $length];
+        $length = match (true) {
+            $page => self::pageLength($value, percentage: true),
+            str_contains($value, '(') => LengthComparison::parse($value, viewport: true),
+            default => Length::parse($value, percentage: true, viewport: true),
+        };
+        if ($page && ($name === 'width' || $name === 'height') && $length instanceof Length
+            && $length->isZero() && ($length->pagePixels->numerator ?? 0) === 0) {
+            return [];
         }
-        $length = Length::parse($value, percentage: true, viewport: true);
 
-        return $length === null || (!$allowZero && $length->isZero()) ? [] : [$name => $length];
+        return $length === null ? [] : [$name => $length];
     }
 
-    private static function pageLiteral(string $value, bool $percentage = false): Length|LengthCalculation|null
+    private static function pageLength(string $value, bool $percentage = false): Length|LengthCalculation|null
     {
+        if (str_contains($value, '(')) {
+            return self::fractionalCalculation($value, $percentage);
+        }
         $length = Length::parse($value, percentage: $percentage, viewport: true, physical: true);
         if ($length === null || $length->isPercentage() || $length->isZero() || $length->pagePixels !== null) {
             return $length;
@@ -679,9 +685,7 @@ final class Declarations
         }
         $sizes = [];
         foreach ($dimensions as $dimension) {
-            $length = str_contains($dimension, '(')
-                ? self::fractionalCalculation($dimension)
-                : self::pageLiteral($dimension);
+            $length = self::pageLength($dimension);
             if ($length === null || ($length instanceof Length && $length->isZero())) {
                 return [];
             }
@@ -1505,9 +1509,9 @@ final class Declarations
         return self::fractionalCalculation($value);
     }
 
-    private static function fractionalCalculation(string $value): ?LengthCalculation
+    private static function fractionalCalculation(string $value, bool $percentage = false): ?LengthCalculation
     {
-        if (str_contains($value, '%')) {
+        if (!$percentage && str_contains($value, '%')) {
             return null;
         }
         $length = CalculationParser::parse($value, viewport: true, fractional: true);
@@ -1737,10 +1741,9 @@ final class Declarations
                 continue;
             }
             $length = match (true) {
-                $page && !str_contains($token, '(') => self::pageLiteral($token, percentage: true),
+                $page => self::pageLength($token, percentage: true),
                 !str_contains($token, '(') => Length::parse($token, percentage: true, viewport: true,
                     signed: $marginBox && $property === 'margin'),
-                $page && !str_contains($token, '%') => self::fractionalCalculation($token),
                 default => LengthComparison::parse($token, viewport: true),
             };
             if ($length === null) {
