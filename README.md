@@ -147,6 +147,8 @@ On `<ins>` and `<del>`, use `datetime` to style edits by date and `cite` to styl
 
 To draw a solid navy underline under a heading, use `h2 { text-decoration: underline navy }`. The underline stays navy even if you change the color of a word in the heading.
 
+Use `u { text-underline-position: under }` to place the underline below letters such as g and y. The underline position is based on the lowest text on each line, including subscripts. Add `text-underline-offset: 2px` to increase clearance by two pixels. With `from-font`, the offset starts at the font's preferred underline position.
+
 To double-underline a total, use `.total { text-decoration: underline double 1px navy }`. Galley draws two navy lines with a one-pixel gap between them. Each line is one pixel thick. Use `text-underline-offset` to move both lines together.
 
 Use `text-decoration: underline dashed 2px` for a dashed underline. Each dash is six pixels long, with six pixels between dashes. Use `text-decoration: underline dotted 2px` for round dots two pixels in diameter.
@@ -1016,7 +1018,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of 633 visual comparisons, 357 are test/reference pairs from the original Web Platform Tests (WPT).
+Of 634 visual comparisons, 357 are test/reference pairs from the original Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

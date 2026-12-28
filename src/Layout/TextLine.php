@@ -144,6 +144,39 @@ final readonly class TextLine
         yield [[], $this->leftPx + ($ellipsis->advance + $ellipsis->width) / 1000, 0];
     }
 
+    private function underlineEdges(): array
+    {
+        $end = $this->ellipsis->offset ?? strlen($this->text);
+        $size = $this->fontSizePx;
+        $rise = 0;
+        $edges = $active = [];
+        for ($i = 0; $i < $end; ++$i) {
+            if (!isset($this->decorationChanges[$i]) && !isset($this->sizeChanges[$i]) && !isset($this->riseChanges[$i])) {
+                continue;
+            }
+            $size = $this->sizeChanges[$i] ?? $size;
+            $rise = $this->riseChanges[$i] ?? $rise;
+            $active = $this->decorationChanges[$i] ?? $active;
+            $bottom = $size / 4 - $rise;
+            foreach ($active as $paint) {
+                if ($paint->position === 'under') {
+                    $id = spl_object_id($paint);
+                    $edges[$id] = max($edges[$id] ?? $bottom, $bottom);
+                }
+            }
+        }
+        // The empty marker has no height, so it must not affect the underline position.
+        if ($this->ellipsis !== null && $this->ellipsis->text !== '') {
+            $bottom = $this->ellipsis->font->sizePx / 4;
+            foreach ($this->ellipsis->decorations as $paint) {
+                $id = spl_object_id($paint);
+                $edges[$id] = max($edges[$id] ?? $bottom, $bottom);
+            }
+        }
+
+        return $edges;
+    }
+
     public function decorations(): array
     {
         if ($this->decorationChanges === []) {
@@ -159,7 +192,12 @@ final readonly class TextLine
                 $continues = ($active[$depth]->kind ?? null) === $decoration->kind;
                 $width = $x - $start - ($continues ? 0 : $gap);
                 if ($width > 0) {
-                    foreach ($decoration->shapes($start, $width, $this->baselinePx) as $shape) {
+                    $edge = null;
+                    if ($decoration->position === 'under') {
+                        $edges ??= $this->underlineEdges();
+                        $edge = $edges[spl_object_id($decoration)] ?? null;
+                    }
+                    foreach ($decoration->shapes($start, $width, $this->baselinePx, $edge) as $shape) {
                         $layers[$depth][] = [$decoration->kind, $shape];
                     }
                 }

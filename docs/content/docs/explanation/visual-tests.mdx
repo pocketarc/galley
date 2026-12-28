@@ -109,6 +109,8 @@ sources:
   - proof/fixtures/decoration-opacity-ref.html
   - proof/fixtures/decoration-metrics-print.html
   - proof/fixtures/decoration-metrics-ref.html
+  - proof/fixtures/underline-position-print.html
+  - proof/fixtures/underline-position-ref.html
   - proof/fixtures/calculated-decorations-print.html
   - proof/fixtures/calculated-decorations-ref.html
   - proof/fixtures/description-list-print.html
@@ -1754,6 +1756,7 @@ sources:
   - tests/TextAlignTest.php
   - tests/TextColorTest.php
   - tests/TextDecorationTest.php
+  - tests/UnderlinePositionTest.php
   - tests/ErrorDecorationTest.php
   - tests/DecorationOpacityTest.php
   - tests/TextDefaultsTest.php
@@ -2815,6 +2818,19 @@ The reference sets the paragraph widths to 48 and 72 pixels and uses bottom bord
 
 In the unmodified WPT pair `text-underline-offset-decorating-element.html` and its reference, one underline crosses two font sizes. The element that starts the underline uses 20-pixel text and sets an offset of 100%. The word `bar` inside a span uses 40-pixel text. The underline stays 20 pixels below the baseline across both words. The reference specifies that distance in pixels.
 
+## Why a subscript lowers the whole underline
+
+In `underline-position-print.html`, three paragraphs inherit [`text-underline-position: under`](/reference/html/#underline-position). The reference sets a fixed distance from each paragraph's baseline. If the renderer measured every letter separately, the line would step down at the subscript and back up at the next letter.
+
+| Text | What determines the distance | Reference offset |
+| --- | --- | --- |
+| `gypsum` | One quarter of the 20-pixel font size | 5 pixels |
+| H₂O | The subscript's 4-pixel baseline shift and 3-pixel descent, plus 2 pixels of clearance before the first stroke | 9 pixels |
+| `24 kg` | One quarter of the 32-pixel font size of the digits, across the whole dashed line | 8 pixels |
+| `Sample` | The paragraph switches to `from-font` and adds one pixel to Courier's 2-pixel offset | 3 pixels |
+
+`UnderlinePositionTest.php` also checks that two adjacent underlines can sit at different heights and that a subscript on one sheet leaves the next sheet's underline in place.
+
 ## How a parent and child share an underline calculation
 
 In `calculated-decorations-print.html`, both paragraphs inherit `calc(10% + .05em)` for thickness and `calc(10% + .1em)` for offset. The body uses 20-pixel type, so it contributes one pixel to the thickness and two to the offset. Each paragraph adds 10% of its own font size to both measurements.
@@ -3537,7 +3553,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 633 comparisons. In 357 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 46 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 634 comparisons. In 357 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 46 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
