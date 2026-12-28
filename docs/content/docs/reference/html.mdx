@@ -2943,7 +2943,7 @@ In a parent 120 pixels wide on that first sheet, `width: 50%` gives 60 pixels an
 
 In `@page` and its [margin boxes](#margin-boxes), Galley uses the full width and height in CSS pixels of the [`Paper`](/reference/php/#paper) passed to `Pdf::html()`. Without an explicit paper size, the dimensions are 816 by 1,056 pixels. Margins, padding, borders and CSS changes to the sheet size leave this calculation unchanged. Galley follows the [tentative Web Platform Tests](/explanation/visual-tests/#why-the-header-matches-the-cyan-block) while the [CSS Working Group discusses the rule](https://github.com/w3c/csswg-drafts/issues/5437).
 
-In `@page`, viewport units in [`size`](#page-size-and-margins) and [`bleed`](#page-bleed) use the exact input dimensions. Page margins and padding also use those dimensions when the value contains no percentages. Galley rounds each completed margin or padding length to the nearest pixel.
+In `@page`, viewport units in [`size`, margins and padding](#page-size-and-margins) and in [`bleed`](#page-bleed) use the exact input dimensions. In `padding-left: calc(10% + 1vw)`, `10%` uses the width set by `size` and `1vw` uses the original input width. With the default paper and `@page { size: 205px 105px; margin: 0; padding-left: calc(10% + 1vw) }`, Galley adds 20.5 and 8.16 pixels, then rounds the result to 29 pixels.
 
 For example, with an A4 `Paper`, `@page { size: 100vw 100vh; bleed: 1vw }` gives a trim size of 210 by 297 mm with 2.1 mm of bleed on each edge. The layout measures 794 by 1,123 pixels. The PDF keeps the [physical sheet dimensions](/reference/php/#paper) of 595.275591 by 841.889764 points inside the trim box.
 
@@ -4002,7 +4002,7 @@ From the trim line inward, each side has a margin, a [page border](/reference/ht
 | `min-width`, `min-height` | `auto` (default), a nonnegative length, a nonnegative percentage, a calculation or `inherit` | Sets a lower limit on the selected dimension. `auto` removes the limit. |
 | `max-width`, `max-height` | `none` (default), a nonnegative length, a nonnegative percentage, a calculation or `inherit` | Sets an upper limit on the selected dimension. `none` removes the limit. |
 
-Use `size` to set the starting sheet dimensions. For example, `size: min(12em, 240px) 160px` makes the sheet 192 pixels wide with a 16-pixel page font. The width stops growing at 240 pixels when the page font reaches 20 pixels. A [calculation](https://www.w3.org/TR/css-page-3/#page-size-prop) can combine absolute lengths, [viewport units](#viewport-units-in-page-rules) and units based on the page or root font. Galley rejects percentages in `size`. Each dimension must be positive. Galley calculates margins from the sheet dimensions in whole CSS pixels.
+Use `size` to set the starting sheet dimensions. For example, `size: min(12em, 240px) 160px` makes the sheet 192 pixels wide with a 16-pixel page font. The width stops growing at 240 pixels when the page font reaches 20 pixels. A [calculation](https://www.w3.org/TR/css-page-3/#page-size-prop) can combine absolute lengths, [viewport units](#viewport-units-in-page-rules) and units based on the page or root font. Galley rejects percentages in `size`. Each dimension must be positive.
 
 ```css
 @page {
@@ -4035,7 +4035,7 @@ All ten [named paper sizes](https://www.w3.org/TR/css-page-3/#typedef-page-size-
 
 Size keywords are case-insensitive. In `@page letter { size: legal }`, `letter` is a case-sensitive [page selector](/reference/html/#page-selectors). The rule sets the paper size to Legal only for sheets named `letter`.
 
-For `size`, page margins and page padding, Galley rounds absolute and font-relative [lengths](#lengths) to the nearest CSS pixel for layout. Half a pixel rounds up. Direct lengths and calculations without percentages round once, after Galley resolves the page and root fonts. Percentage margins, percentage padding and calculations that include percentages must give whole pixels. [Page margin boxes](#margin-boxes) and [content blocks](#content-blocks) have separate length rules.
+For `size`, page margins and page padding, Galley rounds each [length](#lengths) to the nearest CSS pixel for layout. Half a pixel rounds up. Galley evaluates the entire expression before rounding, including any percentages in margins or padding. [Page margin boxes](#margin-boxes) and [content blocks](#content-blocks) have separate length rules.
 
 ```html
 <style>
@@ -4088,11 +4088,15 @@ Each side cascades separately. An earlier `margin-left: 7px !important` survives
 
 In `@page`, `margin: inherit` and `padding: inherit` take their values from `html`. An inherited zero overrides the corresponding [Paper](/reference/php/#paper) value. Inherited percentages use the starting sheet width for left and right and the starting sheet height for top and bottom.
 
-The paper size and the choice of portrait or landscape cascade together as one `size` value. If `size: letter` wins over `size: legal landscape`, the sheet starts in Letter portrait. Galley calculates percentages once per sheet. The starting width determines percentage widths, width limits and horizontal margins and padding. The starting height determines percentage heights, height limits and vertical margins and padding.
+The paper size and the choice of portrait or landscape cascade together as one `size` value. If `size: letter` wins over `size: legal landscape`, the sheet starts in Letter portrait. For [percentage margins and padding](https://www.w3.org/TR/css-page-3/#page-model), Galley uses the exact starting dimensions of each sheet after applying `size`. Left and right use the width. Top and bottom use the height.
+
+With `@page { size: A4; margin: 10% }`, the side margins measure 21 mm each and the top and bottom margins measure 29.7 mm each. Galley rounds these to 79 and 112 pixels for layout, leaving a printable area of 636 by 899 pixels. With `padding-left: 25%` on A4, Galley takes a quarter of 210 mm and rounds the result to 198 pixels. Starting with the rounded width of 794 pixels would give 199 pixels.
+
+Percentage widths, heights and size limits use the starting width or height in whole pixels. Each result must be a whole number of pixels.
 
 Page margins and padding accept [calculations](#calculations-for-text) and [comparisons](#size-comparisons) with lengths and percentages. In `margin: min(10%, 24px)`, the top and bottom use 10% of the sheet height and the sides use 10% of the width. Each margin stops at 24 pixels. On a 200 by 100 pixel sheet, `padding: calc(10% - 6px)` leaves 4 pixels above and below the content and 14 pixels on each side. On the same size sheet with no padding or borders, `margin: calc(10% + 4px) auto` and `width: 120px` give top and bottom margins of 14 pixels each. The side margins split the remaining 80 pixels equally.
 
-For page margins and padding, `em` uses the page font size when set in `@page` and the root font size when inherited from `html`. [Viewport units](#viewport-units-in-page-rules) use the full input sheet. Inheriting a margin or padding in viewport units from `html` raises `InvalidArgumentException`. A negative padding result becomes zero. A negative page margin raises an `InvalidArgumentException`.
+For page margins and padding, `em` uses the page font size when set in `@page` and the root font size when inherited from `html`. [Viewport units](#viewport-units-in-page-rules) use the full input sheet. Inheriting a margin or padding in viewport units from `html` raises `InvalidArgumentException`. A negative padding result becomes zero. A negative page margin raises an `InvalidArgumentException` even when it would round to zero.
 
 Both page dimensions and all four size limits accept `calc()` and [comparison functions](#size-comparisons). On a 400-pixel sheet with a 20-pixel page font, `width: calc(80% - 2em)` gives 280 pixels before limits apply. Adding `max-width: calc(50% + 2em)` limits that width to 240 pixels. With `margin: 20px auto`, the side margins take 80 pixels each. On a 200-pixel-tall sheet, `height: calc(80% - 20px)` sets the height to 140 pixels. Without padding or borders, `margin-block: auto` leaves 30 pixels at each end.
 

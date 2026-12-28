@@ -169,7 +169,7 @@ final class CalculationParser
     {
         $size = Length::INITIAL_FONT_SIZE;
 
-        return $length->fractions($size, $font, Length::normalLineHeight($size), null, null)->evaluate(null, 1);
+        return $length->fractions($size, $font, Length::normalLineHeight($size), null, null)->evaluate();
     }
 
     private function resolve(LengthCalculation|CalculatedDimension|null $argument): ?CalculatedDimension
@@ -189,7 +189,7 @@ final class CalculationParser
         // A shared relative unit cancels in a ratio.
         $value = $argument->fractions(1, Font::Courier, 1, null, null, coefficient: $unit !== 'px');
 
-        return new CalculatedDimension($value->evaluate(null, 1), $unit);
+        return new CalculatedDimension($value->evaluate(), $unit);
     }
 
     private function sign(LengthCalculation|LengthScale|CalculatedDimension $argument, int $start): ?LengthScale

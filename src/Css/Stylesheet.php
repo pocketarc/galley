@@ -1034,7 +1034,7 @@ final class Stylesheet
         }
 
         $value = $length->fractions($font->sizePx, $font->face, $font->lineHeightPx, $this->rootFont, $viewport)
-            ->evaluate(null, 1);
+            ->evaluate();
 
         // Evaluate the full expression before snapping because fractional terms can combine or cancel.
         return $value->numerator === 0 ? 0 : $value->sign * max(1, intdiv($value->numerator, $value->denominator));
@@ -1090,14 +1090,14 @@ final class Stylesheet
             [$width, $height] = [$height, $width];
             [$exactWidth, $exactHeight] = [$exactHeight, $exactWidth];
         }
-        $top = $this->pageMargin($font, $page, 'margin-top', $height, $defaults->marginTopPx);
-        $right = $this->pageMargin($font, $page, 'margin-right', $width, $defaults->marginRightPx);
-        $bottom = $this->pageMargin($font, $page, 'margin-bottom', $height, $defaults->marginBottomPx);
-        $left = $this->pageMargin($font, $page, 'margin-left', $width, $defaults->marginLeftPx);
-        $paddingTop = max(0, $this->pageSpacing($font, $page['padding-top'] ?? null, $height) ?? $defaults->paddingTopPx);
-        $paddingRight = max(0, $this->pageSpacing($font, $page['padding-right'] ?? null, $width) ?? $defaults->paddingRightPx);
-        $paddingBottom = max(0, $this->pageSpacing($font, $page['padding-bottom'] ?? null, $height) ?? $defaults->paddingBottomPx);
-        $paddingLeft = max(0, $this->pageSpacing($font, $page['padding-left'] ?? null, $width) ?? $defaults->paddingLeftPx);
+        $top = $this->pageMargin($font, $page, 'margin-top', $exactHeight, $defaults->marginTopPx);
+        $right = $this->pageMargin($font, $page, 'margin-right', $exactWidth, $defaults->marginRightPx);
+        $bottom = $this->pageMargin($font, $page, 'margin-bottom', $exactHeight, $defaults->marginBottomPx);
+        $left = $this->pageMargin($font, $page, 'margin-left', $exactWidth, $defaults->marginLeftPx);
+        $paddingTop = max(0, $this->pageSpacing($font, $page['padding-top'] ?? null, $exactHeight) ?? $defaults->paddingTopPx);
+        $paddingRight = max(0, $this->pageSpacing($font, $page['padding-right'] ?? null, $exactWidth) ?? $defaults->paddingRightPx);
+        $paddingBottom = max(0, $this->pageSpacing($font, $page['padding-bottom'] ?? null, $exactHeight) ?? $defaults->paddingBottomPx);
+        $paddingLeft = max(0, $this->pageSpacing($font, $page['padding-left'] ?? null, $exactWidth) ?? $defaults->paddingLeftPx);
         [$borderTop, $borderRight, $borderBottom, $borderLeft] = $this->pageBorderWidths($page, $font);
         $initialWidth = $width;
         $initialHeight = $height;
@@ -1132,17 +1132,21 @@ final class Stylesheet
         return [$font->pixels($length, $this->rootFont), $length->pagePixels];
     }
 
-    private function pageFraction(ComputedFont $font, LengthCalculation $length): LengthScale
-    {
+    private function pageFraction(
+        ComputedFont $font, LengthCalculation $length, ?LengthScale $basis = null,
+    ): LengthScale {
         return $length->fractions($font->sizePx, $font->face, $font->lineHeightPx, $this->rootFont, $this->exactPageViewport)
-            ->evaluate(null, 1);
+            ->evaluate($basis);
     }
 
     private function pageSpacing(
-        ComputedFont $font, Length|LengthCalculation|int|null $length, int $size, bool $margin = false,
+        ComputedFont $font, Length|LengthCalculation|int|null $length, LengthScale $size, bool $margin = false,
     ): ?int {
-        if ($length instanceof LengthCalculation && !$length->containsPercentage()) {
-            $exact = $this->pageFraction($font, $length);
+        if ($length instanceof Length && $length->isPercentage()) {
+            $length = LengthSum::single($length);
+        }
+        if ($length instanceof LengthCalculation) {
+            $exact = $this->pageFraction($font, $length, $size);
             if ($margin) {
                 // Check the sign before rounding so negative margins below half a pixel are rejected instead of becoming zero.
                 Length::nonnegativeMargin($exact->sign * $exact->numerator);
@@ -1150,11 +1154,12 @@ final class Stylesheet
             $length = Length::pageLength($exact);
         }
 
-        return $this->pixels($font, $length, $size, $this->pageViewport);
+        return $this->pixels($font, $length, viewport: $this->pageViewport);
     }
 
-    private function pageMargin(ComputedFont $font, array $page, string $edge, int $size, int $default): ?int
-    {
+    private function pageMargin(
+        ComputedFont $font, array $page, string $edge, LengthScale $size, int $default,
+    ): ?int {
         if (!array_key_exists($edge, $page)) {
             return $default;
         }

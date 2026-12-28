@@ -91,6 +91,14 @@ final readonly class LengthScale
         return new self($numerator * $top, $denominator * $bottom, $negative ? -$this->sign : $this->sign);
     }
 
+    public function percentageOf(self $basis): ?self
+    {
+        // Dividing by 100 first can overflow the denominator for tiny lengths.
+        // Multiplying first can overflow the numerator for precise sheet dimensions.
+        return $this->multiply(1, 100)?->multiply($basis->numerator, $basis->denominator)
+            ?? $this->multiply($basis->numerator, $basis->denominator)?->multiply(1, 100);
+    }
+
     public function plus(self $other, int $sign): ?self
     {
         $common = self::gcd($this->denominator, $other->denominator);
