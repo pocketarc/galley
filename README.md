@@ -281,6 +281,8 @@ Use `h2 { bookmark-label: content() " / p. " counter(page) }` to include the des
 
 Use `h2 { bookmark-label: counter(page, devanagari) ". " content() }` for a `Returns` heading on page 3. The bookmarks panel shows `३. Returns`. Printed output shows `Returns`.
 
+Use `h2 { counter-increment: part; bookmark-label: counter(part, lower-greek) ". " content() }` to label successive bookmarks `α. Orders` and `β. Returns`. The sequence continues with `αα` after `ω`.
+
 Set the paper size with an `@page` rule in a `<style>` element. You can set the page margins and padding in the same rule. To control text wrapping, spacing and page breaks, put the CSS in the `<style>` element or in a block's `style` attribute.
 
 Use `<pre>` to print code in Courier with the spaces and line breaks you typed. By default, Galley throws `InvalidArgumentException` if a line is too wide to fit. To wrap lines after a run of spaces, use `pre { white-space: pre-wrap }`. To wrap after any space, even in the middle of an indent, use `white-space: break-spaces`.

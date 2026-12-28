@@ -152,6 +152,116 @@ final class BookmarkCounterStyleTest extends TestCase
         self::assertSame(['๑'], self::labels('<h2 style="bookmark-label:counter(page,thai)">Orders</h2>'));
     }
 
+    #[TestWith(['lower-greek', 24, 'ω', 'αα', 'αβ'])]
+    #[TestWith(['hiragana', 48, 'ん', 'ああ', 'あい'])]
+    #[TestWith(['hiragana-iroha', 47, 'す', 'いい', 'いろ'])]
+    #[TestWith(['katakana', 48, 'ン', 'アア', 'アイ'])]
+    #[TestWith(['katakana-iroha', 47, 'ス', 'イイ', 'イロ'])]
+    public function testAlphabeticBookmarksContinueAfterTheLastLetter(
+        string $style, int $size, string $last, string $next, string $second,
+    ): void {
+        $html = '<style>body{counter-reset:n '.($size - 1).'}h2{counter-increment:n;'
+            .'bookmark-label:counter(n,'.$style.')}</style><h2>A</h2><h2>B</h2><h2>C</h2>';
+        self::assertSame([$last, $next, $second], self::labels($html));
+    }
+
+    #[TestWith(['cjk-heavenly-stem', 0, '〇'])]
+    #[TestWith(['cjk-heavenly-stem', 1, '甲'])]
+    #[TestWith(['cjk-heavenly-stem', 10, '癸'])]
+    #[TestWith(['cjk-heavenly-stem', 11, '一一'])]
+    #[TestWith(['cjk-earthly-branch', 1, '子'])]
+    #[TestWith(['cjk-earthly-branch', 12, '亥'])]
+    #[TestWith(['cjk-earthly-branch', 13, '一三'])]
+    #[TestWith(['cjk-earthly-branch', -1, '-1'])]
+    public function testFixedBookmarkStylesFallBackToCjkDecimal(string $style, int $value, string $expected): void
+    {
+        $html = '<h2 style="counter-set:n '.$value.';bookmark-label:counter(n,'.$style.')">Orders</h2>';
+        self::assertSame([$expected], self::labels($html));
+    }
+
+    public function testFixedStylesUseTheAuthorsCjkDecimalFallback(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @counter-style cjk-decimal {system:extends upper-roman}
+              h2 {counter-reset:n 13;bookmark-label:counter(n,cjk-heavenly-stem) "/" counter(n,cjk-earthly-branch)}
+            </style>
+            <h2>Orders</h2>
+            HTML;
+        self::assertSame(['XIII/XIII'], self::labels($html));
+    }
+
+    #[TestWith(['armenian', 'Ա', 9999, 'ՔՋՂԹ'])]
+    #[TestWith(['UPPER-ARMENIAN', 'Ա', 9999, 'ՔՋՂԹ'])]
+    #[TestWith(['lower-armenian', 'ա', 9999, 'քջղթ'])]
+    #[TestWith(['georgian', 'ა', 19999, 'ჵჰშჟთ'])]
+    #[TestWith(['hebrew', 'א', 10999, 'י׳תתקצט'])]
+    public function testTraditionalNumbersUseTheDefinedRange(
+        string $style, string $first, int $maximum, string $last,
+    ): void {
+        $html = '<style>h2{bookmark-label:counter(n,'.$style.')}</style>';
+        foreach ([-1, 0, 1, $maximum, $maximum + 1] as $value) {
+            $html .= '<h2 style="counter-set:n '.$value.'">Orders</h2>';
+        }
+        self::assertSame(['-1', '0', $first, $last, strval($maximum + 1)], self::labels($html));
+    }
+
+    public function testHebrewBookmarksUseSpecialFormsForFifteenAndSixteen(): void
+    {
+        $html = '<style>h1{bookmark-label:counter(n,hebrew)}</style>';
+        foreach ([14, 15, 16, 17, 115, 416, 1015] as $value) {
+            $html .= '<h1 style="counter-set:n '.$value.'">Part</h1>';
+        }
+        self::assertSame(['יד', 'טו', 'טז', 'יז', 'קטו', 'תטז', 'א׳טו'], self::labels($html));
+    }
+
+    public function testUpperArmenianInheritsTheArmenianStyle(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @counter-style Armenian {system:cyclic;symbols:X}
+              h1 {bookmark-label:counter(page,upper-armenian) "/" counter(page,lower-armenian)}
+            </style>
+            <h1>Orders</h1>
+            HTML;
+        self::assertSame(['X/ա'], self::labels($html));
+    }
+
+    public function testExtendedStylesKeepTheirSymbolsAndRanges(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @counter-style Part {system:extends lower-greek;pad:2 "0"}
+              @counter-style Code {system:extends armenian;fallback:Part}
+              h2 {bookmark-label:counter(n,Code) "/" counter(n,Part)}
+            </style>
+            <h2 style="counter-set:n 2">Orders</h2>
+            <h2 style="counter-set:n 10000">Returns</h2>
+            HTML;
+        self::assertSame(['Բ/0β', 'ρθπ/ρθπ'], self::labels($html));
+    }
+
+    public function testNumberingLeavesPrintedHeadingsAndPageLabelsUnchanged(): void
+    {
+        $base = '<style>@page{@top-left{content:counter(page,upper-roman)}} h2{break-before:page}</style>';
+        $body = '<h1>Index</h1><h2>Returns</h2>';
+        $css = '<style>h2{bookmark-label:counter(page,katakana) " " content()}</style>';
+        $literal = '<style>h2{bookmark-label:"イ Returns"}</style>';
+        self::assertSame(Pdf::html($base.$literal.$body)->output(), Pdf::html($base.$css.$body)->output());
+    }
+
+    public function testBookmarkLettersWorkInCrossReferences(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              h1 {bookmark-label:target-counter("#orders",n,hiragana-iroha) "/" target-counter("#orders",page,hebrew)}
+              h2 {counter-reset:n 3;break-before:page}
+            </style>
+            <h1>Index</h1><h2 id="orders">Orders</h2>
+            HTML;
+        self::assertSame(['は/ב', 'Orders'], self::labels($html));
+    }
+
     public function testNestedCountersUseBookmarkDigits(): void
     {
         $html = <<<'HTML'
