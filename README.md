@@ -840,6 +840,8 @@ With `box-sizing: border-box` in `@page`, the specified width and height include
 
 To center a 240 × 120 pixel printable area on a 400 × 200 pixel sheet, use `@page { size: 400px 200px; width: 240px; height: 120px; margin: auto }`. The left and right margins are 80 pixels each. The top and bottom margins are 40 pixels each.
 
+When two opposite `auto` margins in `@page` share an odd number of pixels, Galley rounds up the left or top margin to the next whole pixel. For a 201-pixel-wide page box on a 400-pixel-wide sheet, Galley sets the left margin to 100 pixels and the right margin to 99 pixels.
+
 Use `@page :first` to set the size or margins of the first sheet. For example, `@page { size: landscape } @page :first { size: portrait }` makes the first sheet portrait and all subsequent sheets landscape. `$pdf->paper` describes the first sheet. `$pdf->papers` lists all sheets in page order. If you specify a block's width as a percentage, Galley calculates it from the parent's content width on each page.
 
 Set `:root { --sheet: Notes; --keep: avoid }` and `@page Notes { size: letter landscape }`. With `section { page: var(--sheet) }` and `figure { break-inside: var(--keep) }`, sections use landscape Letter sheets. In Galley, each figure stays together when it fits on one sheet.

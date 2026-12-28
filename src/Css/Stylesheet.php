@@ -1188,13 +1188,9 @@ final class Stylesheet
 
         $free = max(0, $size - $required);
         if ($start === null && $end === null) {
-            if ($free % 2 !== 0) {
-                throw new InvalidArgumentException(
-                    'To split the remaining space equally between two automatic page margins, the number of pixels must be even.'
-                    .' Adjust the sheet or content size by one pixel.',
-                );
-            }
-            $free = intdiv($free, 2);
+            // When centering on whole pixels, Galley assigns the extra pixel to the left or top margin.
+            $start = intdiv($free + 1, 2);
+            $end = $free - $start;
         }
 
         return [max($required, $size), $start ?? $free, $end ?? $free];

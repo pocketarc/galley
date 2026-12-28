@@ -145,6 +145,7 @@ sources:
   - tests/AccessibleLinkTest.php
   - tests/AttributeSelectorTest.php
   - tests/AutomaticOutlineTest.php
+  - tests/AutomaticPageMarginTest.php
   - tests/BlockBackgroundClipTest.php
   - tests/BlockOutlineTest.php
   - tests/BlockFontTest.php
@@ -4147,7 +4148,9 @@ Use `auto` on opposite sides to center the page box on the sheet.
 
 The left and right margins are 80 pixels each. The top and bottom margins are 40 pixels each. Adding `margin-right: 20px` gives the left margin all 140 remaining pixels. The top and bottom margins stay the same.
 
-Galley starts each automatic margin at zero, then applies the dimensions, size limits, borders and padding. On each axis, one automatic margin takes any space left on the sheet. Two split it equally. If the split would give half a pixel on each side, Galley throws `InvalidArgumentException`. Set one margin explicitly or adjust the size by one pixel.
+Galley starts each automatic margin at zero, then applies the dimensions, size limits, borders and padding. On each axis, one automatic margin takes all the remaining space. Two automatic margins [center the page box](https://www.w3.org/TR/css-page-3/#page-model). Galley uses whole pixels for page margins. If the space divides unevenly, the left or top margin gets the extra pixel.
+
+For example, changing `width` to `201px` in the rule above leaves 199 pixels to split. The left margin takes 100 pixels and the right margin takes 99. The sheet stays 400 pixels wide.
 
 With `margin: auto` alone, the printable area fills the space inside the padding and all four margins are zero. If the box and fixed margins need more room, the sheet grows and the automatic margins on that axis stay at zero. With two fixed margins, the sheet can also shrink to fit the box.
 

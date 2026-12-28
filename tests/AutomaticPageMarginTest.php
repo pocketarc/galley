@@ -161,15 +161,48 @@ final class AutomaticPageMarginTest extends TestCase
         }
     }
 
-    #[TestWith(['width:201px'])]
-    #[TestWith(['max-block-size:99px'])]
-    public function testEqualMarginsMustUseWholePixelsOnTheSheetThatNeedsThem(string $rule): void
+    #[TestWith(['width:201px', [0, 99, 0, 100], [201, 200]])]
+    #[TestWith(['max-block-size:99px', [51, 0, 50, 0], [400, 99]])]
+    #[TestWith(['width:399px;height:199px', [1, 0, 0, 1], [399, 199]])]
+    public function testGalleyCentersThePageBoxOnTheSecondSheetWithOnePixelLeftOver(
+        string $rule, array $margins, array $content,
+    ): void {
+        $html = '<style>@page {size:400px 200px; margin:auto} @page :left {'.$rule.'}</style>A';
+        $sheets = Pdf::html($html.'<p style="break-before:page">B</p>')->papers;
+        self::assertCount(2, $sheets);
+        self::assertEquals(new Paper(400, 200, 0), $sheets[0]);
+        self::assertEquals(new Paper(400, 200, 0, ...$margins), $sheets[1]);
+        self::assertSame($content, [$sheets[1]->printableWidthPx, $sheets[1]->printableHeightPx]);
+    }
+
+    public function testGalleyPreservesTheA4SheetSizeWhenCenteringOnBothAxes(): void
     {
-        $html = '<style>@page {size:400px 200px; margin:auto} @page :left {'.$rule.'}</style>X';
-        self::assertCount(1, Pdf::html($html)->papers);
-        $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('two automatic page margins');
-        Pdf::html($html.'<p style="break-before:page">Y</p>');
+        $pdf = Pdf::html('<style>@page{size:A4;width:501px;height:800px;margin:auto}</style>A');
+        $paper = $pdf->paper;
+        self::assertSame([162, 146, 161, 147],
+            [$paper->marginTopPx, $paper->marginRightPx, $paper->marginBottomPx, $paper->marginLeftPx]);
+        self::assertSame([501, 800], [$paper->printableWidthPx, $paper->printableHeightPx]);
+        self::assertStringContainsString('/MediaBox [0 0 595.275591 841.889764]', $pdf->output());
+    }
+
+    public function testLabelAndContentPositionsMatchWithAutoAndExplicitMargins(): void
+    {
+        $html = '<style>@page{size:400px 200px;width:201px;height:99px;margin:auto;border:2px solid navy;padding:5px;'
+            .'@top-left{content:"Header"}@bottom-right{content:"Footer"}}body{background:yellow}</style>A';
+        $fixed = str_replace('margin:auto', 'margin:44px 92px 43px 93px', $html);
+        self::assertSame(Pdf::html($fixed)->output(), Pdf::html($html)->output());
+    }
+
+    #[TestWith(['content-box', [48, 96, 47, 97], [202, 100]])]
+    #[TestWith(['border-box', [50, 99, 50, 99], [197, 95]])]
+    public function testGalleySplitsTheSpaceLeftAfterBordersAndPaddingBetweenAutoPageMargins(
+        string $sizing, array $margins, array $content,
+    ): void {
+        $css = '@page{size:400px 200px;width:202px;height:100px;margin:auto;box-sizing:'.$sizing
+            .';padding:1px 1px 0 0;border:2px solid}';
+        $paper = Pdf::html('<style>'.$css.'</style>A')->paper;
+        self::assertSame($margins, [$paper->marginTopPx, $paper->marginRightPx, $paper->marginBottomPx, $paper->marginLeftPx]);
+        self::assertSame($content, [$paper->printableWidthPx, $paper->printableHeightPx]);
     }
 
     public function testAutomaticMarginsMustStillLeaveEnoughSpaceForALabel(): void
