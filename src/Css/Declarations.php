@@ -22,7 +22,7 @@ final class Declarations
         'baseline-source' => 'auto', 'alignment-baseline' => 'baseline', 'baseline-shift' => 0,
     ];
 
-    private const array WRAP_STYLES = ['auto', 'balance', 'stable', 'avoid-short-last-line'];
+    private const array WRAP_STYLES = ['auto', 'balance', 'stable', 'pretty', 'avoid-short-last-line'];
 
     private const array WHITE_SPACE_COLLAPSE = [
         'collapse', 'discard', 'preserve-breaks', 'preserve', 'preserve-spaces', 'break-spaces',

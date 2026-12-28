@@ -183,7 +183,7 @@ final readonly class LineBreaker
             : $this->measuredLines($text, $first - $markerAdvance, $limit, $breaks, $wrapModes, $spaceModes,
                 $firstIndent * 1000 + $markerAdvance, $restIndent * 1000, $markerAdvance > 0 && $breakAfterMarker,
                 $leader, $allowOverflow);
-        if ($leader === null && ($wrapStyle === 'balance' || $wrapStyle === 'avoid-short-last-line')) {
+        if ($leader === null && in_array($wrapStyle, ['balance', 'pretty', 'avoid-short-last-line'], true)) {
             $measure = fn (array $cuts, int $start = 0): Generator => $this->measuredLines(
                 $text, $start === 0 ? $first - $markerAdvance : $limit, $limit, $breaks, $wrapModes, $spaceModes,
                 $start === 0 ? $firstIndent * 1000 + $markerAdvance : $restIndent * 1000,
@@ -192,7 +192,7 @@ final readonly class LineBreaker
             $available = ($firstWidth ?? $width) * 1000 - $markerAdvance;
             $lines = $wrapStyle === 'balance'
                 ? $this->balancedLines($lines, $available, $width * 1000, $measure)
-                : $this->avoidShortLastLine($lines, $available, $width * 1000, $measure);
+                : $this->endingLines($lines, $available, $width * 1000, $measure, $wrapStyle === 'pretty');
         }
         $offset = 0;
         foreach ($lines as $result) {
@@ -357,58 +357,115 @@ final readonly class LineBreaker
         return $active ?? null;
     }
 
-    private function avoidShortLastLine(Generator $lines, int $first, int $rest, Closure $measure): Generator
-    {
-        $pair = [];
+    private function endingLines(
+        Generator $lines, int $first, int $rest, Closure $measure, bool $pretty,
+    ): Generator {
+        $limit = $pretty ? 4 : 2;
+        $tail = [];
         try {
             foreach ($lines as $start => $line) {
-                if ($pair === null) {
+                if ($tail === null) {
                     yield $line;
                     continue;
                 }
                 if ($line[0] === '') {
-                    yield from $pair;
-                    $pair = null;
+                    yield from $tail;
+                    $tail = null;
                     yield $line;
                     continue;
                 }
-                if (count($pair) === 2) {
-                    $earliest = array_key_first($pair);
-                    yield $pair[$earliest];
-                    unset($pair[$earliest]);
+                if (count($tail) === $limit) {
+                    $earliest = array_key_first($tail);
+                    yield $tail[$earliest];
+                    unset($tail[$earliest]);
                 }
-                $pair[$start] = $line;
+                $tail[$start] = $line;
             }
         } catch (InvalidArgumentException $failure) {
-            yield from $pair ?? [];
+            yield from $tail ?? [];
             throw $failure;
         }
 
-        if ($pair === null) {
+        if ($tail === null || count($tail) < 2) {
+            yield from $tail ?? [];
             return;
         }
-        if (count($pair) === 2) {
-            $start = array_key_first($pair);
-            $available = $start === 0 ? $first : $rest;
-            $previous = $this->lineAdvance($pair[$start]);
-            $last = $this->lineAdvance($pair[array_key_last($pair)]);
-            $missing = intdiv($rest + 2, 3) - $last;
-            if ($missing > 0 && $previous <= $available && 2 * $previous > $available) {
-                // If the previous line is 0.001 pixels shorter, the current break is rejected.
-                foreach ([$missing, 1] as $move) {
-                    $trial = $measure([$available - $previous + $move, 0], $start);
-                    $candidate = iterator_to_array($trial, false);
-                    if (count($candidate) === 2 && $trial->getReturn() !== false && !isset($candidate[0][5])
-                        && 2 * $this->lineAdvance($candidate[0]) >= $available
-                        && $this->lineAdvance($candidate[1]) > $last) {
-                        yield from $candidate;
-                        return;
-                    }
+
+        $best = [array_pop($tail)];
+        foreach (array_reverse($tail, true) as $start => $line) {
+            array_unshift($best, $line);
+            $width = $start === 0 ? $first : $rest;
+            $best = $this->improveEnding($best, $start, $width, $rest, $measure, $pretty);
+        }
+        yield from $best;
+    }
+
+    private function improveEnding(
+        array $best, int $start, int $width, int $rest, Closure $measure, bool $pretty,
+    ): array {
+        $count = count($best);
+        $previous = $this->lineAdvance($best[0]);
+        $last = $this->lineAdvance($best[$count - 1]);
+        $missing = intdiv($rest + 2, 3) - $last;
+        if ((!$pretty && $missing <= 0) || $previous > $width || 2 * $previous <= $width) {
+            return $best;
+        }
+
+        if ($count === 2 && $missing <= 0 && !isset($best[0][5])) {
+            return $best;
+        }
+
+        $gap = $width - $previous;
+        // If the previous line is 0.001 pixels shorter, the current break is rejected.
+        $moves = [$missing, 1];
+        if ($pretty && $count > 2) {
+            $moves[] = intdiv($rest - $this->lineAdvance($best[1]) - $gap, 2);
+        }
+        $score = $pretty ? $this->endingScore($best, $width, $rest) : null;
+        $cuts = array_fill(0, $count, 0);
+        foreach (array_unique($moves) as $move) {
+            if ($move <= 0 || 2 * ($previous - $move) < $width) {
+                continue;
+            }
+            $cuts[0] = $gap + $move;
+            $lines = $measure($cuts, $start);
+            $candidate = iterator_to_array($lines, false);
+            if (count($candidate) !== $count || $lines->getReturn() === false
+                || 2 * $this->lineAdvance($candidate[0]) < $width) {
+                continue;
+            }
+            if ($score === null) {
+                if (!isset($candidate[0][5]) && $this->lineAdvance($candidate[1]) > $last) {
+                    return $candidate;
                 }
+                continue;
+            }
+            $next = $this->endingScore($candidate, $width, $rest);
+            // Prefer fewer hyphens only when that does not make short lines worse.
+            if ($next < $score && $next[1] <= $score[1]) {
+                $best = $candidate;
+                $score = $next;
             }
         }
 
-        yield from $pair;
+        return $best;
+    }
+
+    private function endingScore(array $lines, int $first, int $rest): array
+    {
+        // Exclude the final line from the squared-gap sum so it can be shorter.
+        $last = array_pop($lines);
+        $shortfall = max(0, intdiv($rest + 2, 3) - $this->lineAdvance($last));
+        $hyphens = $raggedness = 0;
+        foreach ($lines as $i => $line) {
+            $width = $i === 0 ? $first : $rest;
+            $advance = $this->lineAdvance($line);
+            $shortfall += max(0, intdiv($width + 1, 2) - $advance);
+            $hyphens += isset($line[5]) ? 1 : 0;
+            $raggedness += ($width - $advance) ** 2;
+        }
+
+        return [$hyphens, $shortfall, $raggedness];
     }
 
     private function balancedLines(Generator $lines, int $first, int $rest, Closure $measure): Generator

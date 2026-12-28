@@ -343,6 +343,7 @@ sources:
   - tests/TextWrapTest.php
   - tests/TextWrapBalanceTest.php
   - tests/ShortLastLineTest.php
+  - tests/PrettyWrappingTest.php
   - tests/TransparentBackgroundTest.php
   - tests/TransparentBorderTest.php
   - tests/TransparentPaintTest.php
@@ -692,7 +693,7 @@ The [`text-wrap` shorthand](https://www.w3.org/TR/css-text-4/#text-wrap) sets tw
 | Property | Values | Initial value |
 | --- | --- | --- |
 | `text-wrap-mode` | `wrap`, `nowrap` | `wrap` |
-| `text-wrap-style` | `auto`, `balance`, `stable`, [`avoid-short-last-line`](#short-final-lines) | `auto` |
+| `text-wrap-style` | `auto`, `balance`, `stable`, [`pretty`](#paragraph-endings), [`avoid-short-last-line`](#short-final-lines) | `auto` |
 
 `text-wrap: balance` allows wrapping. To keep the current mode, set `text-wrap-style: balance`. The `white-space` shorthand resets the mode and leaves the style alone. For example, `text-wrap: nowrap balance` followed by `white-space: normal` enables balanced wrapping.
 
@@ -725,6 +726,26 @@ The first two lines read `Next stop Main` and `St by the park`. On the third lin
 The [CSS Text draft](https://drafts.csswg.org/css-text-4/#text-wrap-style) leaves the threshold to the renderer. Galley tries an earlier break when the last line fills less than a third of its available width. The break must lengthen that line, keep the preceding line at least half full and preserve the number of lines. Galley skips a new break that would print a hyphen or split a word that already fits.
 
 Each group between forced line breaks has its own last line. Only the last two lines can change, even in a long paragraph. Groups with `leader()` or a list marker on a line by itself keep their ordinary breaks. To control how many lines cross a page break, use [`widows` and `orphans`](#widows-and-orphans).
+
+### Paragraph endings
+
+[`text-wrap: pretty`](https://drafts.csswg.org/css-text-4/#valdef-text-wrap-style-pretty) allows wrapping and adjusts the last four lines of each group between forced breaks. The style inherits. To keep the current wrapping mode, set `text-wrap-style: pretty`.
+
+```html
+<p style="font: 20px Courier; width: 17ch; text-wrap: pretty">
+  We are all at the same train station
+</p>
+```
+
+| Style | First line | Second line | Last line |
+| --- | --- | --- | --- |
+| `auto`, `stable`, `avoid-short-last-line` | We are all at the | same train | station |
+| `pretty` | We are all at | the same train | station |
+| `balance` | We are all at | the same | train station |
+
+The [CSS Text draft](https://drafts.csswg.org/css-text-4/#text-wrap-style) leaves the choice of breaks to the renderer. Galley tries to keep the last line at least a third full and the preceding lines at least half full. It looks for fewer visible hyphens without increasing the total distance below those thresholds. When those measures tie, it prefers smaller gaps at the ends of the preceding lines. The last line can stay shorter.
+
+Galley keeps the same number of lines at the current width and leaves any lines before the last four unchanged. A new break cannot split a word that fits. Groups with `leader()` or a list marker on a line by itself keep their ordinary breaks.
 
 ### Tab stops
 
