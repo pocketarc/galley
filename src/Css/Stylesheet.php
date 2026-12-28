@@ -52,6 +52,8 @@ final class Stylesheet
 
     private const array BOX_DEFAULTS = [
         ...Declarations::BACKGROUND_DEFAULTS,
+        'margin-top' => 0, 'margin-right' => 0, 'margin-bottom' => 0, 'margin-left' => 0,
+        'padding-top' => 0, 'padding-right' => 0, 'padding-bottom' => 0, 'padding-left' => 0,
         'border-top-width' => Declarations::MEDIUM_LINE_WIDTH_PX, 'border-right-width' => Declarations::MEDIUM_LINE_WIDTH_PX,
         'border-bottom-width' => Declarations::MEDIUM_LINE_WIDTH_PX, 'border-left-width' => Declarations::MEDIUM_LINE_WIDTH_PX,
         'outline-width' => Declarations::MEDIUM_LINE_WIDTH_PX, 'outline-offset' => null,
@@ -911,8 +913,11 @@ final class Stylesheet
         return TextDecoration::forElement($prefix, $style, $font->sizePx, null)->active ?? [];
     }
 
-    private function boxLength(ComputedFont $font, Length|LengthCalculation|null $length): Length|ComputedLength|int|null
+    private function boxLength(ComputedFont $font, Length|LengthCalculation|int|null $length): Length|ComputedLength|int|null
     {
+        if (is_int($length)) {
+            return $length;
+        }
         if ($length instanceof LengthCalculation) {
             return $length->compute($font, $this->rootFont, null);
         }
@@ -921,8 +926,11 @@ final class Stylesheet
     }
 
     private function pixels(
-        ComputedFont $font, Length|LengthCalculation|null $length, ?int $percentOf = null, ?Paper $viewport = null,
+        ComputedFont $font, Length|LengthCalculation|int|null $length, ?int $percentOf = null, ?Paper $viewport = null,
     ): ?int {
+        if (is_int($length)) {
+            return $length;
+        }
         if ($length instanceof LengthCalculation) {
             return $length->pixels($font, $this->rootFont, $percentOf, $viewport);
         }
@@ -931,7 +939,7 @@ final class Stylesheet
     }
 
     private function lineWidth(
-        ComputedFont $font, Length|LengthCalculation|InheritedLineLength|int|null $width, ?Paper $viewport = null,
+        ComputedFont $font, Length|LengthCalculation|int|null $width, ?Paper $viewport = null,
     ): int {
         return match (true) {
             $width === null => Declarations::MEDIUM_LINE_WIDTH_PX,
@@ -940,12 +948,8 @@ final class Stylesheet
         };
     }
 
-    private function linePixels(ComputedFont $font, Length|LengthCalculation|InheritedLineLength $length, ?Paper $viewport): int
+    private function linePixels(ComputedFont $font, Length|LengthCalculation $length, ?Paper $viewport): int
     {
-        if ($length instanceof InheritedLineLength) {
-            $font = $length->font;
-            $length = $length->length;
-        }
         if ($length instanceof Length) {
             return $font->pixels($length, $this->rootFont, viewport: $viewport);
         }
@@ -1056,7 +1060,7 @@ final class Stylesheet
     }
 
     private function pageSpacing(
-        ComputedFont $font, Length|LengthCalculation|null $length, int $size, bool $margin = false,
+        ComputedFont $font, Length|LengthCalculation|int|null $length, int $size, bool $margin = false,
     ): ?int {
         if ($length instanceof LengthCalculation && !$length->containsPercentage()) {
             $exact = $this->pageFraction($font, $length);
@@ -1698,9 +1702,18 @@ final class Stylesheet
         };
         $page = $source instanceof ComputedFont;
         $paperDefaults = [];
-        if ($prefix !== '' && $this->defaults->hasBorder()) {
-            $paperDefaults = array_combine(Declarations::BORDER_WIDTHS, $this->defaultBorderWidths())
-                + array_fill_keys(Declarations::BORDER_STYLES, 'solid');
+        if ($prefix !== '') {
+            $paper = $this->defaults;
+            $paperDefaults = [
+                'margin-top' => $paper->marginTopPx, 'margin-right' => $paper->marginRightPx,
+                'margin-bottom' => $paper->marginBottomPx, 'margin-left' => $paper->marginLeftPx,
+                'padding-top' => $paper->paddingTopPx, 'padding-right' => $paper->paddingRightPx,
+                'padding-bottom' => $paper->paddingBottomPx, 'padding-left' => $paper->paddingLeftPx,
+            ];
+            if ($paper->hasBorder()) {
+                $paperDefaults += array_combine(Declarations::BORDER_WIDTHS, $this->defaultBorderWidths())
+                    + array_fill_keys(Declarations::BORDER_STYLES, 'solid');
+            }
         }
         foreach (self::BOX_DEFAULTS as $name => $initial) {
             if (($style[$prefix.$name][1] ?? null) !== 'inherit') {
@@ -1709,20 +1722,21 @@ final class Stylesheet
             $value = match (true) {
                 $parent === null => $initial,
                 $name === 'outline-color' => self::outlineColor($parent),
-                default => $parent[$name][1] ?? $paperDefaults[$name] ?? $initial,
+                isset($parent[$name]) => $parent[$name][1],
+                default => $paperDefaults[$name] ?? $initial,
             };
             if ($source !== null && ($value instanceof Length || $value instanceof LengthCalculation)) {
                 if ($page && $value->usesViewport()) {
                     throw new InvalidArgumentException(
-                        'Pages cannot inherit border widths, outline widths or outline offsets in viewport units. Use an absolute or font-relative length instead.'
+                        'Pages cannot inherit margins, padding, border widths, outline widths or outline offsets in viewport units. Use an absolute or font-relative length instead.'
                     );
                 }
                 if ($value->usesPageFont()) {
-                    // Galley cannot resolve viewport units until it selects the first sheet.
+                    // Viewport units depend on which sheet Galley selects first.
                     if ($source instanceof Element) {
                         $source = $this->elementFont($source);
                     }
-                    $value = new InheritedLineLength($value, $source);
+                    $value = new InheritedLength($value, $source);
                 }
             }
             $style[$prefix.$name][1] = $value;
@@ -1835,7 +1849,8 @@ final class Stylesheet
             if (($style['box-sizing'][1] ?? null) === 'border-box') {
                 foreach (['top', 'bottom'] as $side) {
                     $padding = $style['padding-'.$side][1] ?? null;
-                    $basis = $padding !== null && self::percentageHeight($padding) ? $this->containingWidth($element, $paper) : null;
+                    $basis = $padding !== null && !is_int($padding) && self::percentageHeight($padding)
+                        ? $this->containingWidth($element, $paper) : null;
                     $height -= max(0, $this->pixels($font, $padding, $basis, $paper) ?? 0);
                     if (self::reservesBorderWidth($style['border-'.$side.'-style'][1] ?? null)) {
                         $height -= $this->lineWidth($font, $style['border-'.$side.'-width'][1] ?? null, $paper);
@@ -1957,9 +1972,7 @@ final class Stylesheet
             }
             $style = $this->elementStyle($parent);
             $pixels = function (string $name) use ($style, $font, $basis, $paper): ?int {
-                $length = $style[$name][1] ?? null;
-
-                return is_int($length) ? $length : $this->pixels($font, $length, $basis, $paper);
+                return $this->pixels($font, $style[$name][1] ?? null, $basis, $paper);
             };
             $edges = $margins = 0;
             foreach (['left', 'right'] as $side) {
@@ -1978,14 +1991,10 @@ final class Stylesheet
     }
 
     private function reservesInset(
-        Length|LengthCalculation|InheritedLineLength|int $length, ComputedFont $font, string $pageName, ?Element $element = null,
+        Length|LengthCalculation|int $length, ComputedFont $font, string $pageName, ?Element $element = null,
     ): bool {
         if (is_int($length)) {
             return $length > 0;
-        }
-        if ($length instanceof InheritedLineLength) {
-            $font = $length->font;
-            $length = $length->length;
         }
         if ($length instanceof Length) {
             return !$length->isZero();

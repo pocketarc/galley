@@ -557,6 +557,17 @@ The reset removes the default indentation from lists and descriptions. Galley re
 
 Galley rejects nonzero margins or padding on inline text.
 
+Use `margin: inherit` or `padding: inherit` to copy the parent's margins or padding. You can also inherit spacing on one side or both sides of an axis.
+
+```css
+section { width: 200px; font-size: 20px; padding-inline: calc(10% + 0.5em) }
+section > p { font-size: 12px; padding-inline: inherit }
+```
+
+The paragraph has 30 pixels of padding on the left and right. Galley calculates `10%` of the section's 200-pixel content width (20 pixels) and adds `0.5em` at the section's 20-pixel font size (10 pixels).
+
+For an inherited `auto` margin, Galley uses the space available to the child.
+
 `padding-inline: calc(10% + 4px)` resolves to 16 pixels per side in a 120-pixel column and 24 pixels per side in a 200-pixel column on the next sheet.
 
 When you use `padding-inline: clamp(8px, 5%, 10px)`, each side is 8 pixels in a 120-pixel column and 10 pixels in a 240-pixel column. You can use `min()` and `max()` for `margin` and `padding`.

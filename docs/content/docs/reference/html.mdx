@@ -55,7 +55,7 @@ sources:
   - src/Css/CounterSymbols.php
   - src/Css/CounterExtension.php
   - src/Css/MarginContent.php
-  - src/Css/InheritedLineLength.php
+  - src/Css/InheritedLength.php
   - src/Css/Length.php
   - src/Css/CalculationParser.php
   - src/Css/LengthCalculation.php
@@ -161,6 +161,7 @@ sources:
   - tests/InheritedBorderStyleTest.php
   - tests/InheritedBorderWidthTest.php
   - tests/InheritedOutlineOffsetTest.php
+  - tests/InheritedSpacingTest.php
   - tests/BorderWidthTest.php
   - tests/BoxSizingTest.php
   - tests/UniversalBoxSizingTest.php
@@ -2546,7 +2547,7 @@ The [CSS-wide keywords](https://www.w3.org/TR/css-cascade-5/#defaulting-keywords
 
 The heading prints as `ORDER ab-17`, all in navy. The code takes its color from the heading and keeps its original case. Changing `color: inherit` to `color: initial` makes only `ab-17` black.
 
-The keywords work wherever Galley accepts the property. A page inherits the root's color, case, spacing and alignment. Its margin boxes inherit the color, case, spacing and justification method. Each box has its own [default alignment](/reference/html/#margin-boxes). An inherited spacing length keeps the pixel value calculated in the font where the length was specified.
+The keywords work wherever Galley accepts the property. A page inherits the root's color, case, [letter and word spacing](#letter-and-word-spacing) and alignment. Margin boxes inherit the page's color, case, letter and word spacing, and justification method. Each box has its own [default alignment](/reference/html/#margin-boxes). Lengths in `letter-spacing` and `word-spacing` keep the pixel value calculated in the original font. [Margins and padding](#inherited-margins-and-padding) require an explicit `inherit`.
 
 ### Document root and empty elements
 
@@ -2822,7 +2823,7 @@ Galley accepts all seven absolute units wherever a length is allowed. Unit names
 
 For `width`, Galley accepts `12.7mm` (48 pixels) and `12pt` (16 pixels). It rejects `10mm` and `10pt` for this property because both give fractional pixels. For `border-width`, those two lengths snap to 37 and 13 pixels. To round a length explicitly, use [`round()`](#rounding-and-remainders). For example, `round(10pt, 1px)` gives 13 pixels.
 
-The available relative units depend on where the length appears. Galley measures character widths and letter heights at the font size in the second column. Media queries and the root element's `font-size` use the [initial font](/reference/php/#font). Page dimensions and margins use the [page font](/reference/html/#page-fonts). A [block](/reference/html/#block-fonts) can use its own font for local units.
+The table shows how Galley resolves relative units where you set a length. Galley measures character widths and letter heights at the font size in the second column. Media queries and the root element's `font-size` use the [initial font](/reference/php/#font). Page dimensions and margins set directly in `@page` use the [page font](/reference/html/#page-fonts). A [block](/reference/html/#block-fonts) can use its own font for local units. [Inherited margins and padding](#inherited-margins-and-padding) keep the font and line height where the length was specified.
 
 | Context | `1em` | `1lh` | Other relative units |
 | --- | --- | --- | --- |
@@ -2835,7 +2836,7 @@ The available relative units depend on where the length appears. Galley measures
 | [Margin box borders](/reference/html/#margin-box-borders), [outline width and offset](/reference/html/#margin-box-outlines) | Box font size | Box line height | None |
 | [Margin box dimensions](/reference/html/#margin-box-dimensions), [padding](/reference/html/#margin-box-padding) and [margins](/reference/html/#spacing-between-margin-boxes) | Box font size | Box line height | `%` of the margin's width or height between the corners, or of the corner itself |
 | `@page` margins, padding, width, height and size limits | Page font size | Page line height | `%` of the [sheet dimension](/reference/html/#page-size-and-margins) |
-| Block dimensions, spacing, borders and [outlines](#block-outlines) | Local font size | Local line height | [Viewport units](/reference/html/#viewport-units) use the first sheet's printable area. [Widths and their limits](/reference/html/#width-limits) and [horizontal margins and padding](/reference/html/#block-margins-and-padding) accept `%` of the parent's content width on the current sheet. [Percentage heights](#percentage-heights) use the containing block's content height. |
+| Block dimensions, spacing, borders and [outlines](#block-outlines) | Local font size | Local line height | [Viewport units](/reference/html/#viewport-units) use the first sheet's printable area. [Widths and their limits](/reference/html/#width-limits) and [margins and padding on all four sides](/reference/html/#block-margins-and-padding) accept `%` of the parent's content width on the current sheet. [Percentage heights](#percentage-heights) use the containing block's content height. |
 | [Text indentation](/reference/html/#text-indentation) | Local font size | Local line height | Viewport units on HTML elements use the first sheet's printable area. Percentages use the block's or [margin box's](/reference/html/#margin-label-indentation) own content width on the current sheet. |
 | [Letter and word spacing](/reference/html/#letter-and-word-spacing) on elements | Local font size | Local line height | Percentages use the font size of the text. Viewport units use the first sheet's printable area. |
 | Letter and word spacing in `@page` or a margin box | Local font size | Local line height | None |
@@ -3829,11 +3830,11 @@ From the trim line inward, each side has a margin, a [page border](/reference/ht
 | [`marks`](#printer-marks) | `none`, `crop`, `cross` or both kinds of mark | Adds trim guides or registration crosses outside the page. |
 | [`bleed`](#page-bleed) | `auto` or one length | Sets the distance from the trim line to the edge of the printed area. |
 | [`page-orientation`](/reference/html/#page-rotation) | `upright`, `rotate-left` or `rotate-right` | Turns the entire sheet after layout. |
-| `margin` | One to four lengths, percentages, calculations or `auto` values | Sets all four page margins. |
-| `margin-top`, `margin-right`, `margin-bottom`, `margin-left` | A length, percentage, calculation or `auto` | Sets the margin on that edge. |
+| `margin` | One to four lengths, percentages, calculations or `auto` values, or [`inherit`](#inherited-margins-and-padding) alone | Sets all four page margins. |
+| `margin-top`, `margin-right`, `margin-bottom`, `margin-left` | A length, percentage, calculation, `auto` or `inherit` | Sets the margin on that edge. |
 | [`border`](/reference/html/#page-borders) | A width, style or color, or any combination in any order | Sets all four page borders. |
-| `padding` | One to four lengths, percentages or calculations | Sets the padding inside the page borders. Each side defaults to zero on a new `Paper`. |
-| `padding-top`, `padding-right`, `padding-bottom`, `padding-left` | One length, percentage or calculation | Sets the page padding on that edge. |
+| `padding` | One to four lengths, percentages or calculations, or [`inherit`](#inherited-margins-and-padding) alone | Sets the padding inside the page borders. Each side defaults to zero on a new `Paper`. |
+| `padding-top`, `padding-right`, `padding-bottom`, `padding-left` | One length, percentage, calculation or `inherit` | Sets the page padding on that edge. |
 | [`box-sizing`](/reference/html/#page-box-sizing) | `content-box` (default) or `border-box` | Selects the edges used for dimensions and limits. |
 | `width`, `height` | `auto`, a positive length, a positive percentage or a calculation | Sets the selected dimension before limits apply. With `auto`, the content takes the space left inside the padding. |
 | `min-width`, `min-height` | `auto` (default), a nonnegative length, a nonnegative percentage or a calculation | Sets a lower limit on the selected dimension. `auto` removes the limit. |
@@ -3923,11 +3924,13 @@ The `margin` and `padding` shorthands expand to four values in the same order.
 
 Each side cascades separately. An earlier `margin-left: 7px !important` survives a later `margin: 0`. Unspecified margins and padding keep the values on the corresponding edges of the supplied paper, even when the orientation changes.
 
+In `@page`, `margin: inherit` and `padding: inherit` take their values from `html`. An inherited zero overrides the corresponding [Paper](/reference/php/#paper) value. Inherited percentages use the starting sheet width for left and right and the starting sheet height for top and bottom.
+
 The paper size and the choice of portrait or landscape cascade together as one `size` value. If `size: letter` wins over `size: legal landscape`, the sheet starts in Letter portrait. Galley calculates percentages once per sheet. The starting width determines percentage widths, width limits and horizontal margins and padding. The starting height determines percentage heights, height limits and vertical margins and padding.
 
 Page margins and padding accept [calculations](#calculations-for-text) and [comparisons](#size-comparisons) with lengths and percentages. In `margin: min(10%, 24px)`, the top and bottom use 10% of the sheet height and the sides use 10% of the width. Each margin stops at 24 pixels. On a 200 by 100 pixel sheet, `padding: calc(10% - 6px)` leaves 4 pixels above and below the content and 14 pixels on each side. On the same size sheet with no padding or borders, `margin: calc(10% + 4px) auto` and `width: 120px` give top and bottom margins of 14 pixels each. The side margins split the remaining 80 pixels equally.
 
-`em` uses the page font size. Galley rejects viewport units in page margins and padding. A negative padding result becomes zero. A negative page margin raises an `InvalidArgumentException`.
+For page margins and padding, `em` uses the page font size when set in `@page` and the root font size when inherited from `html`. Galley throws `InvalidArgumentException` for [viewport units](#viewport-units) in page margins or padding, including calculations inherited from `html`. A negative padding result becomes zero. A negative page margin raises an `InvalidArgumentException`.
 
 Both page dimensions and all four size limits accept `calc()` and [comparison functions](#size-comparisons). On a 400-pixel sheet with a 20-pixel page font, `width: calc(80% - 2em)` gives 280 pixels before limits apply. Adding `max-width: calc(50% + 2em)` limits that width to 240 pixels. With `margin: 20px auto`, the side margins take 80 pixels each. On a 200-pixel-tall sheet, `height: calc(80% - 20px)` sets the height to 140 pixels. Without padding or borders, `margin-block: auto` leaves 30 pixels at each end. The calculation can include percentages and lengths other than viewport units.
 
@@ -4204,7 +4207,7 @@ html { font-family: serif }
 
 The body prints in Times-Roman, the heading in Helvetica and the page number in Helvetica-Bold. A relative weight in a margin box uses the page's numeric weight. With `@page { font-weight: 900 }`, a box set to `lighter` still prints in bold at 700.
 
-In page dimensions, margins, padding, borders and outlines, `ch`, `ex` and `cap` use the page font. The units `rch`, `rex` and `rcap` always use the root font. For example, a sheet with `size: 30ch 80px` at 16 pixels measures 240 pixels across in Times and 288 pixels in Courier. If the printable width changes after the second sheet, use an explicit page break or change the page name.
+For dimensions, margins, padding, borders and outlines set directly in `@page`, `ch`, `ex` and `cap` use the page font. The units `rch`, `rex` and `rcap` always use the root font. For example, a sheet with `size: 30ch 80px` at 16 pixels measures 240 pixels across in Times and 288 pixels in Courier. If the printable width changes after the second sheet, use an explicit page break or change the page name.
 
 ### Font size and line height in page margins
 
@@ -4225,7 +4228,7 @@ The body has 20-pixel text on 30-pixel lines. The page uses 16-pixel text on 24-
 A unitless line height passes down as a multiplier. A length or percentage passes down as the computed height in pixels. For example, changing the root line height to `150%` gives both labels 30-pixel lines. Setting `line-height: normal` in a box restores the [default calculation](/reference/html/#root-line-height) for that box's font size.
 
 - In `font-size`, percentages and local font units use the parent's font. In `line-height`, percentages and character measurements use the new font.
-- In either property, `lh` uses the parent's line height. In page dimensions and margins it uses the page's own line height.
+- In either property, `lh` uses the parent's line height. In dimensions, margins and padding set directly in `@page`, it uses the page's own line height.
 - Root units such as `rem`, `rch` and `rlh` keep the root element's measurements.
 
 Each explicit size or line height must resolve to a positive whole number of pixels. At the default root size of 16 pixels, Galley accepts `@page { font-size: 75% }` (12 pixels) and rejects `@page { font-size: 70% }` (11.2 pixels).
@@ -4271,10 +4274,10 @@ Each box accepts the properties in this table and their [logical equivalents](/r
 | [`width`, `height`](/reference/html/#margin-box-dimensions) | One nonnegative length, a percentage, a calculation or `auto` | `auto` |
 | [`min-width`, `min-height`](/reference/html/#margin-box-size-limits) | One nonnegative length, a percentage, a calculation or `auto` | `auto` |
 | [`max-width`, `max-height`](/reference/html/#margin-box-size-limits) | One nonnegative length, a percentage, a calculation or `none` | `none` |
-| [`margin`](/reference/html/#spacing-between-margin-boxes) | One to four signed lengths, percentages, calculations or `auto`, or one value per physical side with `margin-top`, `margin-right`, `margin-bottom` and `margin-left` | `0` on every side |
+| [`margin`](/reference/html/#spacing-between-margin-boxes) | One to four signed lengths, percentages, calculations or `auto`, or [`inherit`](#inherited-margins-and-padding) alone. `margin-top`, `margin-right`, `margin-bottom` and `margin-left` each take one value | `0` on every side |
 | [`outline`](/reference/html/#margin-box-outlines) | Width, style and color in any order, or `outline-width`, `outline-style` and `outline-color` separately | `medium none auto` |
 | [`outline-offset`](/reference/html/#margin-box-outlines) | A signed length, a length calculation, `inset` or `inherit` | `0` |
-| [`padding`](/reference/html/#margin-box-padding) | One to four lengths, percentages or calculations, or one value per physical side with `padding-top`, `padding-right`, `padding-bottom` and `padding-left` | `0` on every side |
+| [`padding`](/reference/html/#margin-box-padding) | One to four lengths, percentages or calculations, or [`inherit`](#inherited-margins-and-padding) alone. `padding-top`, `padding-right`, `padding-bottom` and `padding-left` each take one value | `0` on every side |
 | [`text-align`](/reference/html/#text-alignment) | A position, `justify`, `justify-all` or `match-parent` | See the table above |
 | `text-align-all` | A position, `justify` or `match-parent` | The box's default horizontal alignment |
 | `text-align-last` | A position, `auto`, `justify` or `match-parent` | `auto` |
@@ -4611,7 +4614,9 @@ Use `margin` to leave a gap outside a label's border and background. Adjacent ma
 
 The outer `margin` reserves space for all the page labels. The inner declarations use part of that space. They leave the page dimensions, body text and page breaks unchanged.
 
-The shorthand follows the [page margin order](/reference/html/#page-size-and-margins). Each side accepts a length, a percentage, a [calculation](#calculations-for-text), a [comparison](#size-comparisons) or `auto`. A margin can be positive, zero or negative. With automatic box dimensions, `auto` gives zero on that side. Percentages use the same [widths and heights as padding](/reference/html/#margin-box-padding). Font units use the box's font. Galley rejects fractional pixel results and viewport units.
+The shorthand follows the [page margin order](/reference/html/#page-size-and-margins). Each side accepts a length, a percentage, a [calculation](#calculations-for-text), a [comparison](#size-comparisons), `auto` or `inherit`. A margin can be positive, zero or negative. With automatic box dimensions, `auto` gives zero on that side. Percentages use the same [widths and heights as padding](/reference/html/#margin-box-padding). Font units set directly on the box use the box's font. Galley rejects fractional pixel results and viewport units.
+
+With `margin: inherit`, the box takes each margin from the selected page, including any [Paper](/reference/php/#paper) defaults. An inherited `auto` margin stays automatic. The box resolves percentages against its own containing block. For example, on a 400 by 300 pixel sheet with `margin: 20% 10%`, the top row is 320 pixels wide and 60 pixels high. The `@top-left` box with `margin: inherit` gets 12 pixels above and below and 32 pixels on each side.
 
 A negative margin lets a box reach into the space of a neighbor or into the document. With 140 pixels between the top corners, `margin-inline: calc(10px - 20%)` extends an automatic header 18 pixels into each corner. For example, this header fills both corners as well as the space between them.
 
@@ -4645,7 +4650,9 @@ Percentage padding uses the dimensions of the [containing block](https://www.w3.
 
 For example, on a 240-pixel sheet with 30-pixel side margins, `@top-right { content: "Orders"; padding-right: 10% }` leaves 18 pixels to the right of the text. Adding a label to `@top-left` leaves that padding unchanged. With `padding-right: calc(10% + 4px)`, the label gets 22 pixels of right padding. In `@top-right-corner`, the same calculation gives 7 pixels because the corner is 30 pixels wide.
 
-Font units such as `em`, `ch` and `lh` use the box's own [font and line height](/reference/html/#page-fonts). The box does not inherit padding from `@page`. Changing its padding leaves the body text and page breaks in place.
+Padding defaults to zero. With `padding: inherit`, the box takes the selected page's padding, including any [Paper](/reference/php/#paper) defaults. The percentage bases in the table still apply. Changing the box's padding leaves the body text and page breaks in place.
+
+For margins and padding set on the box, `em`, `ch` and `lh` use the box's [font and line height](/reference/html/#page-fonts). [Inherited lengths](#inherited-margins-and-padding) use the font and line height of the page or root where the length was set.
 
 ### Margin box borders
 
@@ -5039,11 +5046,11 @@ Use these properties on `body` and [content blocks](/reference/html/#content-blo
 | `width` | `auto` (default), a length, a percentage or a calculation | Sets the width before limits apply. With `auto`, the content takes the width left after margins, borders and padding. |
 | `min-width` | `auto` (default), a length, a percentage or a calculation | Sets a lower limit. `auto` removes the explicit minimum. |
 | `max-width` | `none` (default), a length, a percentage or a calculation | Sets an upper limit. `none` removes the maximum. |
-| `margin-left`, `margin-right` | `auto`, a length, a percentage or a calculation | Leave space outside the border. Automatic margins take up any remaining width. |
-| `padding-left`, `padding-right` | A length, percentage or calculation | Leave space between the content and the border. |
-| `margin-top`, `margin-bottom` | A nonnegative length, a percentage, a calculation or `auto` | Leave space outside the border. `auto` gives zero space. Adjoining margins collapse to the largest value. |
-| `padding-top`, `padding-bottom` | A nonnegative length, a percentage or a calculation | Reserve space above or below the content. Percentages use the containing block's content width. |
-| `margin`, `padding` | One to four values | Set all four sides. Each value must be valid for every side it sets. |
+| `margin-left`, `margin-right` | `auto`, a length, a percentage, a calculation or `inherit` | Leave space outside the border. Automatic margins take up any remaining width. |
+| `padding-left`, `padding-right` | A length, percentage, calculation or `inherit` | Leave space between the content and the border. |
+| `margin-top`, `margin-bottom` | A nonnegative length, a percentage, a calculation, `auto` or `inherit` | Leave space outside the border. `auto` gives zero space. Adjoining margins collapse to the largest value. |
+| `padding-top`, `padding-bottom` | A nonnegative length, a percentage, a calculation or `inherit` | Reserve space above or below the content. Percentages use the containing block's content width. |
+| `margin`, `padding` | One to four values or [`inherit`](#inherited-margins-and-padding) alone | Set all four sides. Each value must be valid for every side it sets. |
 | `height` | `auto` (default), a length, a [percentage](#percentage-heights) or a calculation | `auto` grows with the contents. A fixed height reserves space on one page. |
 | `min-height` | `auto` (default), a length, a [percentage](#percentage-heights) or a calculation | Reserves space even for an empty block. It can raise a smaller fixed height. `auto` removes the minimum. |
 | `max-height` | `none` (default), a length, a [percentage](#percentage-heights) or a calculation | Caps the [height](#height-limits). `none` removes the maximum. |
@@ -5082,17 +5089,19 @@ In Galley's [writing mode](/reference/html/#writing-mode-and-direction), the inl
 | `margin-block-start`, `margin-block-end` | `margin-top`, `margin-bottom` |
 | `padding-block-start`, `padding-block-end` | `padding-top`, `padding-bottom` |
 
-The shorthands `margin-inline`, `margin-block`, `padding-inline` and `padding-block` take one or two values. One sets both ends of the axis. Two set the start and end, in that order. For example, `margin-inline: auto` centers a block with spare width. `padding-block: 4px 6px` adds 4 pixels above the content and 6 below.
+The shorthands `margin-inline`, `margin-block`, `padding-inline` and `padding-block` take one or two values or [`inherit`](#inherited-margins-and-padding) alone. One sets both ends of the axis. Two set the start and end, in that order. With `inherit`, each end takes the value of the matching end on the parent. For example, `margin-inline: auto` centers a block with spare width. `padding-block: 4px 6px` adds 4 pixels above the content and 6 below.
 
 The logical and physical names for each dimension or side share a [cascade](/reference/html/#css-rules). With `padding-inline: 8px 16px; padding-left: 12px`, the left padding becomes 12 pixels and the right stays at 16.
 
 - On `html`, `body` and content blocks, percentage margins and padding on all four sides use the containing block's content width.
-- In [`@page`](/reference/html/#page-size-and-margins), `inline-size` and `block-size` set the width and height of the [selected page box](/reference/html/#page-box-sizing). Their `min-` and `max-` forms limit those dimensions. Page margins and padding accept nonnegative lengths, percentages and calculations. Page margins also accept [`auto`](/reference/html/#automatic-page-margins).
+- In [`@page`](/reference/html/#page-size-and-margins), `inline-size` and `block-size` set the width and height of the [selected page box](/reference/html/#page-box-sizing). Their `min-` and `max-` forms limit those dimensions. Page margins and padding accept nonnegative lengths, percentages, calculations and `inherit`. Page margins also accept [`auto`](/reference/html/#automatic-page-margins).
 - In [margin boxes](/reference/html/#margin-box-dimensions), all six size properties apply. For example, `max-block-size: 1lh` limits the height to one line. The [box sizing rules](/reference/html/#margin-box-size-limits) determine whether that height includes padding and borders. Margins accept `auto` and negative values.
 
 ### Block margins and padding
 
-Each side [cascades](/reference/html/#css-rules) independently. Margins and padding default to zero with three exceptions. [Ordered lists](/reference/html/#ordered-lists) and [bulleted lists](#bulleted-lists) have 40 pixels of left padding. [Descriptions](/reference/html/#description-lists) have a 40-pixel left margin. [Horizontal rules](/reference/html/#horizontal-rules) have automatic left and right margins. Children inherit neither margins nor padding. The `margin` and `padding` shorthands use the same order as [page margins](/reference/html/#page-size-and-margins). One value sets all sides. Two set top and bottom, then left and right. Three set top, both sides and bottom. Four set top, right, bottom and left.
+Each side [cascades](/reference/html/#css-rules) independently. Margins and padding default to zero with three exceptions. [Ordered lists](/reference/html/#ordered-lists) and [bulleted lists](#bulleted-lists) have 40 pixels of left padding. [Descriptions](/reference/html/#description-lists) have a 40-pixel left margin. [Horizontal rules](/reference/html/#horizontal-rules) have automatic left and right margins. Children inherit margins and padding only with [an explicit `inherit`](#inherited-margins-and-padding).
+
+The `margin` and `padding` shorthands use the same order as [page margins](/reference/html/#page-size-and-margins). One value sets all sides. Two set top and bottom, then left and right. Three set top, both sides and bottom. Four set top, right, bottom and left.
 
 A universal reset can clear margins and padding on every element, including inline text. The following rule also resets `::before` and `::after` and includes padding and borders in each block's [specified dimensions](#box-sizing).
 
@@ -5106,7 +5115,7 @@ A universal reset can clear margins and padding on every element, including inli
 
 This removes the default indentation from lists and descriptions. Galley rejects the layout if an [outside marker](#list-markers) extends past the left edge of the sheet. To restore the default list padding, add `ol, ul, menu { padding-left: 40px }`. To restore the indentation of descriptions, add `dd { margin-left: 40px }`.
 
-On inline text, each margin and padding value must be zero. Galley accepts `0`, zero lengths such as `0px`, `0%`, `initial` and `unset`. In rules that apply to the printed document, a variable can supply the zero, as in `padding: var(--gap, 0)`. Galley rejects `auto` and calculations such as `calc(0px)` on inline text. Setting only zero margins or padding on `html` leaves page breaks and text positions unchanged.
+On inline text, each margin and padding value must be zero. Galley accepts `0`, zero lengths such as `0px`, `0%`, `initial` and `unset`. In rules that apply to the printed document, a variable can supply the zero, as in `padding: var(--gap, 0)`. Galley rejects `inherit`, `auto` and calculations such as `calc(0px)` on inline text, including inline `::before` and `::after` boxes. Setting only zero margins or padding on `html` leaves page breaks and text positions unchanged.
 
 A [custom property](#custom-properties) can supply several sides at once. With `--spacing: 4px 8px`, `padding: var(--spacing)` gives a block 4 pixels above and below its content and 8 pixels on each side. A later `padding-inline-start: 12px` changes only the left side. A percentage uses the width of the containing block where the value applies. For example, `padding-inline: var(--gutter, 5%)` gives 6 pixels per side in a 120-pixel column when `--gutter` is missing.
 
@@ -5151,6 +5160,33 @@ Galley treats automatic margins as zero when calculating the block's width. Afte
 ```
 
 In a 200-pixel parent the paragraph fills the width. In a 300-pixel parent it stops at 240 pixels, leaving 30 pixels on each side. The block moves as a unit. [Text alignment](/reference/html/#text-alignment) controls where each line sits inside it.
+
+### Inherited margins and padding
+
+`margin: inherit` and `padding: inherit` copy all four sides. A [logical shorthand](#logical-sizes-margins-and-padding) such as `padding-inline: inherit` copies the left and right values separately. A longhand such as `margin-top: inherit` or `margin-block-start: inherit` copies only the top margin. Each side follows the [cascade](#css-rules) independently. For example, `padding: inherit; padding-left: 9px` keeps the inherited padding on the other three sides.
+
+| Where `inherit` applies | Source of each margin or padding value |
+| --- | --- |
+| `html` | The initial value, zero |
+| `body` or a [content block](#content-blocks) | The immediate parent, including defaults such as a list's 40-pixel left padding |
+| Block generated by `::before` or `::after` | The element that generates the block |
+| Direct child of [`::details-content`](#disclosure-content) | The disclosure content box |
+| [`@page`](#page-size-and-margins) | The root element (`html`) |
+| [Margin box](#margin-boxes) | The selected page, including any defaults from [Paper](/reference/php/#paper) |
+
+Font-relative lengths keep the font and line height where the value was specified, even through several levels of inheritance. On a child block, percentages on all four sides use the containing block's content width on the current sheet. [Viewport units](#viewport-units) still use the first sheet's printable area. An inherited `auto` margin uses the space available to the child.
+
+```html
+<style>
+  section { width: 200px; font-size: 20px; padding-inline: calc(10% + 0.5em) }
+  section > p { font-size: 12px; padding-inline: inherit }
+</style>
+<section><p>Orders</p></section>
+```
+
+The paragraph has 30 pixels of padding on the left and right. The section's 200-pixel content width gives 20 pixels for `10%`. Its 20-pixel font gives 10 pixels for `0.5em`, even though the paragraph's font size is 12 pixels.
+
+`inherit` must be the entire value. A [variable fallback](#custom-properties) can supply it, as in `margin-inline: var(--gap, inherit)`. Galley throws `InvalidArgumentException` for `padding: inherit 4px`, `margin-inline: inherit auto` and `margin-left: calc(inherit + 1px)`.
 
 ### Block outlines
 
@@ -5800,7 +5836,7 @@ The divisor must be nonzero. Galley rejects ratios of percentages, angles that m
 | `text-decoration: underline min(3px, 10%)` | Use 10% of the font size, up to 3 pixels. Underline offsets also use the font size. |
 | `tab-size: max(24px, 2em)` | Use twice the declaring font size, with a minimum of 24 pixels. Tab widths exclude percentages. |
 
-A child that inherits a calculation keeps the declaring element's font units. Percentages in spacing and indentation still use the child's font size and content width respectively.
+A child that inherits a calculation keeps the declaring element's font units. Percentages in `letter-spacing` and `word-spacing` use the child's font size. Percentages in `text-indent` use its content width. [Inherited margins and padding](#inherited-margins-and-padding) use the containing block's width for percentages on child blocks.
 
 ## Text alignment
 
@@ -6343,7 +6379,7 @@ Galley skips rules inside a [feature query](#feature-queries) that fails. It che
 
 Galley rejects transparent text. Partially transparent [colors](/reference/html/#color) such as `#639E`, `#663399FE` and `rgb(0 0 0 / 50%)` work on [backgrounds](#partially-transparent-backgrounds), [borders](#block-borders), [outlines](#page-outlines) and [text decorations](#partially-transparent-lines). Galley accepts calculations in [RGB channels](#rgb-functions), [hue and opacity](#calculated-hue-and-opacity), [HSL](#hsl-functions), [HWB](#hwb-colors), [color coordinates](#calculated-color-coordinates) and [color mix percentages](#mixing-colors). It rejects color spaces outside the [supported set](#color). The same limits apply in `@page` and its margin boxes.
 
-Page selectors reject the names `initial`, `inherit`, `unset`, `revert`, `revert-layer` and `default` regardless of case. In a `page` declaration, `initial` and `unset` select `auto`. Use [`page: revert-layer`](#restoring-a-value-from-an-earlier-layer) to restore the earlier page selection. Use `page: revert` to discard the author’s page selection on this element. Galley rejects `inherit` and `default` as values of `page`. Quoted names, names starting with a digit and lists such as `page: Report, Notes` are invalid. The `page` property is invalid inside an `@page` rule.
+Page selectors reject the names `initial`, `inherit`, `unset`, `revert`, `revert-layer` and `default` regardless of case. In a `page` declaration, `initial` and `unset` select `auto`. Use [`page: revert-layer`](#restoring-a-value-from-an-earlier-layer) to restore the earlier page selection. Use `page: revert` to discard the author’s page selection on this element. [`page: inherit`](#named-pages) copies the immediate parent's computed value. Galley rejects `page: default`. Quoted names, names starting with a digit and lists such as `page: Report, Notes` are invalid. The `page` property is invalid inside an `@page` rule.
 
 Whitespace separates `@page` from a page name. The name and any pseudo-classes must stay together, as in `@page Report:first:right`. Galley rejects `@pageReport`, `@page Report :first`, `@page Report:right :first`, unsupported pseudo-classes such as `:empty` and empty entries in a selector list.
 
