@@ -441,6 +441,8 @@ Galley lays out text from left to right, so `start` means `left` and `end` means
 
 Use `@page :first { background: #eef }` to shade the entire first sheet, including its margins. A background on `body` covers the area inside the page margins, including any page padding. You can set separate borders on `body` and on individual blocks.
 
+If the `contain` property on `html` or `body` includes `layout`, `style` or `paint`, Galley paints the body background only inside the body box. The page background remains visible below a short body. To color the whole sheet, set `background` in `@page`.
+
 To draw a line under a paragraph, use `<p style="border-bottom: 2px solid navy">Total</p>`.
 
 On blocks and in `@page`, use `border-top`, `border-right`, `border-bottom` or `border-left` to set the width, style and color of one border.
