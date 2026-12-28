@@ -124,7 +124,6 @@ final class ContentVisibilityTest extends PaginationTestCase
         $this->assertPdfPages($css, '<p hidden=Until-Found>Hidden</p><p>Total</p>', ['+Total']);
     }
 
-    #[TestWith(['p{content-visibility:auto}'])]
     #[TestWith(['p{content-visibility:collapse}'])]
     #[TestWith(['span{content-visibility:hidden}'])]
     #[TestWith(['p::after{content-visibility:hidden}'])]

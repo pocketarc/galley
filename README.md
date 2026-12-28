@@ -1104,6 +1104,8 @@ Use `<p hidden>Draft</p>` to hide a paragraph by default. Galley also hides elem
 
 A content block with `hidden="until-found"` hides its contents while preserving its borders, padding, and explicit sizes. Automatic heights use an empty box. Use `@media print { .receipt { content-visibility: visible } }` to print the contents of `<p class="receipt" hidden="until-found">Total 42</p>`. Hidden text omitted from the PDF cannot appear in search results.
 
+With `section { content-visibility: auto }`, Galley prints the contents of each section, even if the section starts on a later page. Galley applies the same layout, style and paint containment as `contain: content`. It calculates the section's height from the printed contents. `contain-intrinsic-height` adds no extra space.
+
 Set `section { contain-intrinsic-size: none 32px }` to reserve 32 pixels of content height for `<section hidden="until-found">Fees</section>`. The section keeps its usual width. The fallback applies only while the content is hidden and its height is automatic. To reserve the same space in a closed disclosure, use `details::details-content { contain-intrinsic-height: 32px }`.
 
 A block with `display: flow-root` keeps its margins separate from its children's margins. With `display: flow-root list-item`, the item also keeps its marker and automatic numbering. Galley does not support floats.

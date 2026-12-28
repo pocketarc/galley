@@ -12,10 +12,17 @@ final readonly class Containment
         public bool $paint,
     ) {}
 
+    public static function content(): self
+    {
+        static $content = new self(true, true, true);
+
+        return $content;
+    }
+
     public static function parse(string $value): ?self
     {
         if ($value === 'content') {
-            return new self(true, true, true);
+            return self::content();
         }
 
         $types = [];

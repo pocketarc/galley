@@ -60,7 +60,8 @@ final class Stylesheet
         'border-bottom-width' => Declarations::MEDIUM_LINE_WIDTH_PX, 'border-left-width' => Declarations::MEDIUM_LINE_WIDTH_PX,
         'outline-width' => Declarations::MEDIUM_LINE_WIDTH_PX, 'outline-offset' => null,
         'break-before' => PageBreak::Auto, 'break-after' => PageBreak::Auto, 'break-inside' => PageBreak::Auto,
-        'margin-break' => 'auto', 'page' => null, 'contain' => null, 'box-sizing' => 'content-box',
+        'margin-break' => 'auto', 'page' => null, 'contain' => null, 'content-visibility' => 'visible',
+        'box-sizing' => 'content-box',
         'border-top-style' => 'none', 'border-right-style' => 'none', 'border-bottom-style' => 'none',
         'border-left-style' => 'none', 'outline-style' => 'none',
         'border-top-color' => Color::CURRENT, 'border-right-color' => Color::CURRENT,
@@ -1239,7 +1240,7 @@ final class Stylesheet
         if ($hidden || $this->skipsContent($element)) {
             return false;
         }
-        if ($properties['contain'][1]->style ?? false) {
+        if (self::usedContainment($properties)?->style) {
             // The element's own counter changes apply in the surrounding scope before
             // descendants and generated content enter the nested scope.
             $counters->containStyle($depth + 1);
@@ -1509,14 +1510,19 @@ final class Stylesheet
         ), $this->generated[$element] ?? []);
     }
 
+    private static function usedContainment(array $style): ?Containment
+    {
+        return ($style['content-visibility'][1] ?? null) === 'auto' ? Containment::content() : ($style['contain'][1] ?? null);
+    }
+
     public function hasContainment(Element $element): bool
     {
-        return isset($this->styles[$element]['contain'][1]);
+        return self::usedContainment($this->styles[$element] ?? []) !== null;
     }
 
     public function containsLayout(Element $element): bool
     {
-        return ($this->styles[$element]['contain'][1]->layout ?? false) && $this->isBlock($element);
+        return self::usedContainment($this->styles[$element] ?? [])?->layout && $this->isBlock($element);
     }
 
     public function pageBreak(Element $element, string $property): PageBreak
@@ -2134,6 +2140,9 @@ final class Stylesheet
                 $value = $font->pixels($value, $this->rootFont, viewport: $paper);
             }
             $properties[$name] = $value;
+        }
+        if (isset($properties['content-visibility'])) {
+            $properties['contain'] = self::usedContainment($style);
         }
         if (Declarations::scrollContainer($properties)) {
             foreach (['overflow-x', 'overflow-y'] as $axis) {
