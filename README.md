@@ -815,6 +815,8 @@ Use `@page { margin: 24px; padding: 8px 12px }` to leave space between the page 
 
 Use `@page { margin: 24px; border: 2px solid navy; padding: 8px }` to draw a navy border on every sheet. The outer edge of the border is 24 pixels from the edge of the sheet. With a 2-pixel border and 8 pixels of padding, the text starts 34 pixels from the sheet edge. On a fixed-size sheet, thicker borders leave less room for text. A border on `body` extends across page breaks. Its top edge appears only on the first sheet and its bottom edge only on the last.
 
+In `@page`, use `size: 3.35in 2.15in` to print a card that measures 241.2 by 154.8 points. Galley uses 322 by 206 pixels for layout. A `0.1in` page margin is rounded to 10 pixels on each side.
+
 Use `@page { size: A4; bleed: 3mm; background: navy }` to print a navy background 3 mm past each edge. The printed sheet measures 216 by 303 mm. Trimming it to A4 leaves the text and margins in their original positions.
 
 Use `@page { marks: crop cross }` to add crop lines and registration crosses outside the bleed area. Crop lines show where to trim the page. Printers use the crosses to align color separations. When crop marks are enabled, the default bleed is 6 points. Set `bleed: 0` to keep the marks and disable automatic bleed.
@@ -958,7 +960,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The test run has 619 visual comparisons, including 357 test/reference pairs from the original Web Platform Tests (WPT).
+The 620 visual comparisons include 357 test/reference pairs from the original Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

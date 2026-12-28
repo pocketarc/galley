@@ -119,7 +119,7 @@ final class LineHeightUnitTest extends TestCase
 
     #[TestWith(['html {font-size:0lh}'])]
     #[TestWith(['html {font-size:.01rlh}'])]
-    #[TestWith(['@page {margin:1.00000000000000001lh}'])]
+    #[TestWith(['p {margin:1.00000000000000001lh}'])]
     #[TestWith(['p {width:960.05rlh}'])]
     #[TestWith(['p {padding-left:9999999999999999999999lh}'])]
     #[TestWith(['p {height:1rlhh}'])]

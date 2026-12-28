@@ -72,7 +72,12 @@ final class Length
         if ($unit === null) {
             return null;
         }
-        if ($physical && in_array($unit, ['mm', 'cm', 'q', 'pt', 'pc'], true)) {
+        if ($physical && $unit !== '%') {
+            if (!isset(self::PIXELS_PER_UNIT[$unit])) {
+                $scale = (new LengthScale())->by($parts[1], negative: $sign < 0, divide: false);
+
+                return $scale === null ? null : self::product($scale, $unit, $viewport);
+            }
             [$basis, $divisor] = self::PIXELS_PER_UNIT[$unit];
             $exact = (new LengthScale($basis, $divisor))->by($parts[1], negative: $sign < 0, divide: false);
             if ($exact === null || $exact->absolute()->compare(new LengthScale(self::MAX_PIXELS)) > 0) {

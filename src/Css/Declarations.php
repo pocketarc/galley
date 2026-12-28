@@ -519,6 +519,16 @@ final class Declarations
         return $length === null || (!$allowZero && $length->isZero()) ? [] : [$name => $length];
     }
 
+    private static function pageLiteral(string $value, bool $percentage = false): Length|LengthCalculation|null
+    {
+        $length = Length::parse($value, percentage: $percentage, physical: true);
+        if ($length === null || $length->isPercentage() || $length->isZero() || $length->pagePixels !== null) {
+            return $length;
+        }
+
+        return LengthSum::single($length);
+    }
+
     private static function pageSize(string $value): array
     {
         if ($value === 'initial' || $value === 'unset') {
@@ -546,7 +556,7 @@ final class Declarations
         foreach ($dimensions as $dimension) {
             $length = str_contains($dimension, '(')
                 ? self::fractionalCalculation($dimension, viewport: false)
-                : Length::parse($dimension, physical: true);
+                : self::pageLiteral($dimension);
             if ($length === null || ($length instanceof Length && $length->isZero())) {
                 return [];
             }
@@ -1538,8 +1548,9 @@ final class Declarations
             }
             $block = !$page && !$marginBox;
             $length = match (true) {
+                $page && !str_contains($token, '(') => self::pageLiteral($token, percentage: true),
                 !str_contains($token, '(') => Length::parse($token, percentage: true, viewport: $block,
-                    signed: $marginBox && $property === 'margin', physical: $page),
+                    signed: $marginBox && $property === 'margin'),
                 $page && !str_contains($token, '%') => self::fractionalCalculation($token, viewport: false),
                 default => LengthComparison::parse($token, viewport: $block),
             };
