@@ -185,6 +185,12 @@ final class Declarations
                     'none' => [$name => []],
                     default => self::quotes($value, $strings),
                 };
+            } elseif ($pseudo && $name === 'content-visibility') {
+                $properties = match ($value) {
+                    'hidden' => [$name => 'hidden'],
+                    'visible', 'initial', 'unset', 'inherit' => [$name => 'visible'],
+                    default => [],
+                };
             } elseif ($pseudo && $name === 'content') {
                 // On ::marker, set content to normal to restore the default label or to none to hide it.
                 $content = match (strtolower($value)) {
@@ -287,7 +293,7 @@ final class Declarations
         if ($name === 'all') {
             return $page && !$marginBox ? ['all' => $pending, 'size' => $pending] : ['all' => $pending];
         }
-        if ($name === 'content' && ($pseudo || $marginBox)) {
+        if (($name === 'content' && ($pseudo || $marginBox)) || ($pseudo && $name === 'content-visibility')) {
             return [$name => $pending];
         }
 

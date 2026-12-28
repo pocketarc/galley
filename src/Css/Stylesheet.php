@@ -12,6 +12,7 @@ use Dom\Text;
 use InvalidArgumentException;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Block;
+use PocketArc\Galley\Html\Disclosure;
 use PocketArc\Galley\Html\ElementStrings;
 use PocketArc\Galley\Html\ExternalLink;
 use PocketArc\Galley\Html\InternalLink;
@@ -84,7 +85,7 @@ final class Stylesheet
     private array $papers = [];
     private SplObjectStorage $styles;
     private SplObjectStorage $generated;
-    private ?SplObjectStorage $summaries = null;
+    private ?SplObjectStorage $disclosures = null;
     private ?SplObjectStorage $discardingSubtrees = null;
     private bool $mayHideElements;
     private bool $hasInheritedBackground = false;
@@ -123,6 +124,12 @@ final class Stylesheet
             $match = MediaMatch::evaluate($media, $defaults, $font, $strings);
             $source = Tokenizer::prepare($style->textContent, $strings);
             $this->read($source, $match, $font, $strings, $layers);
+        }
+        $sections = $document->querySelectorAll('details');
+        foreach ($sections as $details) {
+            $disclosure = new Disclosure($document, $details);
+            $this->disclosures ??= new SplObjectStorage();
+            $this->disclosures[$details] = $this->disclosures[$disclosure->content] = $disclosure;
         }
         $layers->order();
         [$pseudo, $pseudoBlockProperties] = $this->applyRules($strings);
@@ -164,8 +171,8 @@ final class Stylesheet
             $this->styles[$element] = $properties;
             $this->checkCounterReset($properties);
         }
-        foreach ($document->querySelectorAll('details') as $details) {
-            $this->prepareSummary($details);
+        foreach ($sections as $details) {
+            $this->prepareDisclosure($this->disclosures[$details]);
         }
         $root = $document->documentElement;
         $style = $root === null ? [] : ($this->styles[$root] ?? []);
@@ -175,10 +182,10 @@ final class Stylesheet
         // An inherited background color depends on the parent's font size, but inherited currentColor depends
         // on the child's text color.
         if ($this->hasInheritedBackground) {
-            foreach ($document->querySelectorAll('*') as $element) {
+            foreach ($this->styleElements() as $element) {
                 $style = $this->styles[$element] ?? [];
                 if (self::inheritsBackground($style)) {
-                    $parent = $element->parentElement;
+                    $parent = $this->styleParent($element);
                     self::inheritBackground($style, $parent === null ? [] : $this->inheritableStyle($parent));
                     $this->styles[$element] = $style;
                 }
@@ -479,21 +486,14 @@ final class Stylesheet
         return in_array($display, [...self::BLOCK_DISPLAYS, ...self::LIST_DISPLAYS], true);
     }
 
-    private function prepareSummary(Element $details): void
+    private function prepareDisclosure(Disclosure $disclosure): void
     {
-        $summary = $details->firstElementChild;
-        while ($summary !== null && $summary->localName !== 'summary') {
-            $summary = $summary->nextElementSibling;
-        }
-        if ($summary === null) {
-            // Author selectors do not match the default summary in the browser's shadow tree.
-            $summary = $this->document->createElement('summary');
-            $summary->textContent = 'Details';
-        }
-        $this->summaries ??= new SplObjectStorage();
-        $this->summaries[$details] = $summary;
-        $open = $details->hasAttribute('open');
-        $this->mayHideElements = $this->mayHideElements || !$open;
+        $summary = $disclosure->summary;
+        $open = $disclosure->details->hasAttribute('open');
+        $content = $this->styles[$disclosure->content] ?? [];
+        $content['content-visibility'] ??= [[], $open ? 'visible' : 'hidden'];
+        $this->styles[$disclosure->content] = $content;
+        $this->mayHideElements = $this->mayHideElements || $content['content-visibility'][1] === 'hidden';
         $this->hasListItems = true;
 
         $properties = $this->styles[$summary] ?? [];
@@ -521,15 +521,24 @@ final class Stylesheet
             return false;
         }
 
-        if ($this->summaries !== null && $element->parentElement?->localName === 'details'
-            && !$element->parentElement->hasAttribute('open') && $this->summaries[$element->parentElement] !== $element) {
-            return true;
+        if ($this->disclosures !== null && $element->parentElement?->localName === 'details') {
+            $disclosure = $this->disclosures[$element->parentElement];
+            if ($element !== $disclosure->summary && $this->skipsContent($disclosure->content)) {
+                return true;
+            }
         }
 
         // Authors must be able to override [hidden] with a type selector alone.
         $display = $this->styles[$element]['display'][1] ?? null;
 
         return $display === 'none' || ($display === null && $element->hasAttribute('hidden'));
+    }
+
+    private function skipsContent(Element $box): bool
+    {
+        $rules = $this->styles[$box];
+
+        return ($rules['display'][1] ?? null) === 'none' || $rules['content-visibility'][1] === 'hidden';
     }
 
     private function layoutStyles(): iterable
@@ -546,8 +555,8 @@ final class Stylesheet
 
     private function visibleStyles(HTMLDocument|Element $parent): iterable
     {
-        for ($child = $parent->firstElementChild; $child !== null; $child = $child->nextElementSibling) {
-            if ($this->hidesSubtree($child)) {
+        foreach ($this->childNodes($parent, generated: false) as $child) {
+            if (!$child instanceof Element || $this->hidesSubtree($child)) {
                 continue;
             }
             if (isset($this->styles[$child])) {
@@ -560,7 +569,7 @@ final class Stylesheet
                     yield $this->styles[$side];
                 }
             }
-            if ($child->firstElementChild !== null) {
+            if ($child->firstElementChild !== null || isset($this->disclosures[$child])) {
                 yield from $this->visibleStyles($child);
             }
         }
@@ -1105,7 +1114,8 @@ final class Stylesheet
             $properties = $this->styles[$element];
             if ($this->needsPageNumbers && ($properties['white-space-collapse'][1] ?? null) === 'discard') {
                 $this->discardingSubtrees ??= new SplObjectStorage();
-                for ($parent = $element; $parent !== null && !isset($this->discardingSubtrees[$parent]); $parent = $parent->parentElement) {
+                for ($parent = $element; $parent !== null && !isset($this->discardingSubtrees[$parent]);
+                    $parent = $this->styleParent($parent)) {
                     $this->discardingSubtrees[$parent] = true;
                 }
             }
@@ -1193,7 +1203,7 @@ final class Stylesheet
                 $counters, $depth + 1, $quotes, $listType, $position);
         }
         $hasGeneratedChild = false;
-        if ($element->firstElementChild !== null || isset($this->summaries[$element])) {
+        if ($element->firstElementChild !== null || isset($this->disclosures[$element])) {
             foreach ($this->childNodes($element, generated: false) as $child) {
                 if ($child instanceof Element
                     && $this->generateSubtree($child, $pseudo, $counters, $depth + 1, $quotes, $listType, $position)) {
@@ -1392,26 +1402,26 @@ final class Stylesheet
     public function childNodes(HTMLDocument|Element $parent, bool $generated = true): iterable
     {
         $sides = $generated ? ($this->generated[$parent] ?? []) : [];
-        $summary = $this->summaries[$parent] ?? null;
+        $disclosure = $this->disclosures[$parent] ?? null;
+        if ($disclosure === null) {
+            $children = $parent->childNodes;
+        } elseif ($parent === $disclosure->details) {
+            $children = [$disclosure->summary, $disclosure->content];
+        } else {
+            // Hidden content leaves the content box's borders and padding visible.
+            $children = $this->skipsContent($disclosure->content) ? [] : $disclosure->contents();
+        }
 
-        return $sides === [] && $summary === null ? $parent->childNodes : $this->renderedNodes($parent, $sides, $summary);
+        return $sides === [] ? $children : $this->withGeneratedText($children, $sides);
     }
 
-    private function renderedNodes(HTMLDocument|Element $parent, array $sides, ?Element $summary): iterable
+    private function withGeneratedText(iterable $children, array $sides): iterable
     {
         if (isset($sides['before'])) {
             yield $this->generatedNode($sides['before']);
         }
-        // Preserve source order for selector matching and ID lookup.
-        if ($summary !== null) {
-            yield $summary;
-        }
-        if ($summary === null || ($parent instanceof Element && $parent->hasAttribute('open'))) {
-            foreach ($parent->childNodes as $child) {
-                if ($child !== $summary) {
-                    yield $child;
-                }
-            }
+        foreach ($children as $child) {
+            yield $child;
         }
         if (isset($sides['after'])) {
             yield $this->generatedNode($sides['after']);
@@ -1458,6 +1468,33 @@ final class Stylesheet
         return !($this->styles[$element]['text-wrap-mode'][1] ?? $inheritedNoWrap);
     }
 
+    private function styleElements(): iterable
+    {
+        foreach ($this->document->querySelectorAll('*') as $element) {
+            yield $element;
+            if ($element->localName === 'details') {
+                yield $this->disclosures[$element]->content;
+            }
+        }
+    }
+
+    private function styleParent(Element $element): ?Element
+    {
+        $parent = $element->parentElement;
+        if ($this->disclosures === null) {
+            return $parent;
+        }
+        if ($parent === null) {
+            return $this->disclosures[$element]->details ?? null;
+        }
+        // The summary inherits from the disclosure. Its siblings inherit through the content box.
+        if ($parent->localName === 'details' && $this->disclosures[$parent]->summary !== $element) {
+            return $this->disclosures[$parent]->content;
+        }
+
+        return $parent;
+    }
+
     private function computeVariables(SplObjectStorage $pseudo, array $strings): SplObjectStorage
     {
         // Substitution results are inherited by child elements. If a child dependency changes, the inherited
@@ -1468,24 +1505,30 @@ final class Stylesheet
             styles: $this->counterStyles, pseudo: true, bookmarks: $this->bookmarkStyles);
         $reverted = new SplObjectStorage();
         $inherited = new SplObjectStorage();
-        foreach ($this->document->querySelectorAll('*') as $element) {
-            $parent = $element->parentElement;
+        foreach ($this->styleElements() as $element) {
+            $parent = $this->styleParent($element);
             $values = $parent === null ? [] : ($inherited[$parent] ?? []);
-            if ($parent !== null && $element->nextElementSibling === null && isset($inherited[$parent])) {
-                unset($inherited[$parent]);
+            $source = $element->parentElement;
+            if ($source !== null && $element->nextElementSibling === null) {
+                unset($inherited[$source]);
+                if ($source->localName === 'details') {
+                    unset($inherited[$this->disclosures[$source]->content]);
+                }
             }
+            $contentBox = $parent !== null && $source === null;
             if (isset($this->styles[$element])) {
                 $style = $this->styles[$element];
                 $display = $style['display'][1] ?? null;
                 $variableDisplay = $display instanceof VariableValue || $display instanceof Rollback
                     || isset($style['all']);
                 $ignored = [];
-                $values = $this->computeSubstitutions($style, $values, $parse, $ignored, $element->localName);
+                $values = $this->computeSubstitutions($style, $values, $contentBox ? $parsePseudo : $parse,
+                    $ignored, $element->localName);
                 if ($ignored !== [] && in_array($element->localName, ['ol', 'ul', 'menu', 'li'], true)) {
                     $reverted[$element] = $ignored;
                 }
                 if ($variableDisplay && isset($style['display'])) {
-                    self::validate([['display', $style['display'][1]]], $element, true);
+                    $this->validate([['display', $style['display'][1]]], $element, true);
                 }
                 $this->styles[$element] = $style;
                 $this->checkElementStyle($style);
@@ -1493,7 +1536,10 @@ final class Stylesheet
             if ($parent === null && $this->hasPageVariables) {
                 $this->rootVariables = $values;
             }
-            if ($values !== [] && $element->firstElementChild !== null) {
+            if ($contentBox && $parent->firstElementChild === null) {
+                unset($inherited[$parent]);
+            } elseif ($values !== []
+                && ($contentBox || $element->firstElementChild !== null || $element->localName === 'details')) {
                 $inherited[$element] = $values;
             }
             if (!isset($pseudo[$element])) {
@@ -1549,7 +1595,7 @@ final class Stylesheet
         $background = $style['background-color'][1] ?? null;
         if ($background instanceof FontRelativeColor) {
             $path = [];
-            for ($node = $element; $node !== null && $node !== $this->document->documentElement; $node = $node->parentElement) {
+            for ($node = $element; $node !== null && $node !== $this->document->documentElement; $node = $this->styleParent($node)) {
                 $path[] = $node;
             }
             $font = $this->rootFont;
@@ -1763,7 +1809,7 @@ final class Stylesheet
     private function containingWidth(Element $element, Paper $paper): int
     {
         $ancestors = [];
-        for ($parent = $element->parentElement; $parent !== null; $parent = $parent->parentElement) {
+        for ($parent = $this->styleParent($element); $parent !== null; $parent = $this->styleParent($parent)) {
             $ancestors[] = $parent;
         }
         $font = $this->rootFont;
@@ -2078,7 +2124,7 @@ final class Stylesheet
             $styles = $media === MediaMatch::None ? $allStyles : $this->counterStyles;
             $bookmarks = $media === MediaMatch::None ? $allBookmarks : $this->bookmarkStyles;
             if (is_string($blocks)) {
-                $declarations = $generated = null;
+                $declarations = $generated = $contentRules = null;
                 $deferred = [];
                 foreach (Selector::listFromTokens($list, $strings) as $selector) {
                     $side = $selector->pseudoElement;
@@ -2090,10 +2136,21 @@ final class Stylesheet
                         }
                         continue;
                     }
+                    if ($side === 'details-content') {
+                        $contentRules ??= Declarations::parse($blocks, strings: $strings, styles: $styles,
+                            pseudo: true, bookmarks: $bookmarks);
+                        foreach ($selector->elements($this->document) as $element) {
+                            if ($element->localName === 'details') {
+                                $box = $this->disclosures[$element]->content;
+                                $this->apply($box, $contentRules, $selector->specificity, $media, $layer->rank);
+                            }
+                        }
+                        continue;
+                    }
                     if ($generated === null) {
                         $generated = Declarations::parse($blocks, strings: $strings, styles: $styles,
                             pseudo: true, bookmarks: $bookmarks);
-                        $deferred = self::validate($generated, null, $media !== MediaMatch::None);
+                        $deferred = $this->validate($generated, null, $media !== MediaMatch::None);
                     }
                     foreach ($generated as [, $value]) {
                         if ($value instanceof GeneratedText && $value->leader !== null) {
@@ -2248,7 +2305,7 @@ final class Stylesheet
             || str_starts_with($property, 'border-') || $property === 'outline' || str_starts_with($property, 'outline-');
     }
 
-    private static function validate(array $declarations, ?Element $element, bool $active): array
+    private function validate(array $declarations, ?Element $element, bool $active): array
     {
         $deferred = [];
         $tag = $element->localName ?? 'span';
@@ -2264,6 +2321,7 @@ final class Stylesheet
             }
             $supported = match ($property) {
                 'content' => $element === null,
+                'content-visibility' => $element !== null && ($this->disclosures[$element]->content ?? null) === $element,
                 'quotes', 'counter-reset', 'counter-increment', 'counter-set' => $display === 'block' || $display === 'inline',
                 'list-style-type', 'list-style-position', 'list-style-image' => $display === 'block' || $inline,
                 'display' => $display !== null && ($value instanceof VariableValue || $value instanceof Rollback
@@ -2293,8 +2351,9 @@ final class Stylesheet
                 continue;
             }
             if (!$supported) {
-                if ($element === null) {
-                    throw new InvalidArgumentException("Galley does not support {$property} on ::before or ::after.");
+                if ($element === null || ($this->disclosures[$element]->content ?? null) === $element) {
+                    $where = $element === null ? '::before or ::after' : '::details-content';
+                    throw new InvalidArgumentException("Galley does not support {$property} on {$where}.");
                 }
                 throw new InvalidArgumentException("Unsupported CSS property on <{$tag}>: {$property}.");
             }
@@ -2310,7 +2369,7 @@ final class Stylesheet
         MediaMatch $media = MediaMatch::AnySize,
         int $layer = 0,
     ): void {
-        $deferred = self::validate($declarations, $element, $media !== MediaMatch::None);
+        $deferred = $this->validate($declarations, $element, $media !== MediaMatch::None);
         if ($media === MediaMatch::None) {
             return;
         }

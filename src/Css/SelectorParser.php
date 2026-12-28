@@ -15,6 +15,7 @@ final class SelectorParser
     private const string NTH = '/(*UTF):nth-((?:last-)?(?:child|of-type))\(\s*+((?:\+\x0b*+)?+[^()]*?)(?:\)|\s('
         .Tokenizer::ESCAPABLE_IDENTIFIER.'))/Air';
 
+    private const string PSEUDO_ELEMENT = '/(?|::(marker|details-content)|::?((?:before|after)(?:::marker)?))(?![a-z0-9_-])/Ai';
     private const string TYPE = '/(?:(?:\*\x0b*+)?\|\x0b*+)?('.Tokenizer::ESCAPABLE_IDENTIFIER.'|\*)/Au';
     private const string CLASS_OR_ID = '/[.#]'.Tokenizer::ESCAPABLE_IDENTIFIER.'/Au';
     private const string DIRECTION = '/:[dD][iI][rR]\([\x09-\x0d ]*+('.Tokenizer::ESCAPABLE_IDENTIFIER.')[\x09-\x0d ]*+\)/Au';
@@ -178,7 +179,7 @@ final class SelectorParser
         $allowedTags = null;
         $empty = false;
         while ($this->offset < strlen($selector)) {
-            if (preg_match('/(?|::(marker)|::?((?:before|after)(?:::marker)?))(?![a-z0-9_-])/Ai', $selector, $token, 0, $this->offset)) {
+            if (preg_match(self::PSEUDO_ELEMENT, $selector, $token, 0, $this->offset)) {
                 $this->offset += strlen($token[0]);
                 if ($depth !== 0 || $this->offset !== strlen($selector)) {
                     throw Selector::unsupported($selector, $this->strings);

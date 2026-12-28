@@ -77,6 +77,7 @@ sources:
   - src/Html/Bookmark.php
   - src/Html/BreakType.php
   - src/Html/Direction.php
+  - src/Html/Disclosure.php
   - src/Html/Language.php
   - src/Html/ListHints.php
   - src/Html/ListMarker.php
@@ -327,6 +328,7 @@ sources:
   - tests/OrderedListTest.php
   - tests/BulletedListTest.php
   - tests/DetailsTest.php
+  - tests/DetailsContentTest.php
   - tests/ListMarkerTest.php
   - tests/ListCounterStyleTest.php
   - tests/ListVariablesTest.php
@@ -1224,7 +1226,40 @@ Galley prints the first direct `<summary>` child first. Selectors and ID lookup 
 
 The first summary defaults to `display: list-item` with an [inside triangle](#bulleted-lists) pointing down for an open section and right for a closed one. It adds zero to the surrounding `list-item` counter. Use `summary::marker` to style the marker or `summary { display: block }` to remove it.
 
-Closed content adds no page breaks, bookmarks or link destinations. [Cross-references](#cross-references) and running titles that read the section text include only the visible text in print order. Galley still checks the markup inside a closed section.
+By default, the hidden children of a closed section add no page breaks, bookmarks or link destinations. [Cross-references](#cross-references) and running titles that read the section text include only the visible text in print order. Galley still checks the markup inside a closed section.
+
+### Disclosure content
+
+The [`::details-content` pseudo-element](https://drafts.csswg.org/css-pseudo-4/#details-content-pseudo) selects the block that holds everything in a `<details>` element except its first direct summary. The block inherits text styles and custom properties from `<details>` and passes them to its children. The summary inherits directly from `<details>`.
+
+```html
+<style>
+  @media print {
+    details::details-content {
+      content-visibility: visible;
+      padding-left: 16px;
+      border-left: 2px solid navy;
+    }
+  }
+</style>
+<details>
+  <summary>Returns</summary>
+  <p>Keep the receipt.</p>
+</details>
+```
+
+The paragraph prints beside a navy rule. The triangle still points right. Changing `content-visibility` leaves the `open` attribute, [`:open`](#interaction-and-target-selectors) and named groups unchanged.
+
+| Rule on `::details-content` | Printed result |
+| --- | --- |
+| No override | The block shows its contents when the section is open and hides them when it is closed. |
+| `content-visibility: visible` | The contents print even when the section is closed. |
+| `content-visibility: hidden` | The block keeps its own borders, padding and background. Its text and child elements disappear. |
+| `display: none` | The entire block disappears, including its borders and padding. |
+
+To give only open sections a border, use `details:open::details-content { border-left: 2px solid navy }`. To remove the whole block from closed sections, use `details:not(:open)::details-content { display: none }`.
+
+Galley accepts `content-visibility` only on `::details-content`. The values `initial`, `unset` and `inherit` give `visible` here. Use `revert` to restore the default for the section’s state. Galley rejects `auto`, the single-colon spelling `:details-content` and chained selectors such as `::details-content::before`.
 
 ### Preformatted text
 
