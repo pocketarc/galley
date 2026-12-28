@@ -305,7 +305,7 @@ final class SupportsTest extends PaginationTestCase
     public function testEverySupportedAtRuleMatches(): void
     {
         $rules = [
-            'media', 'supports', 'page', 'counter-style',
+            'media', 'supports', 'page', 'counter-style', 'layer',
             'top-left-corner', 'top-left', 'top-center', 'top-right', 'top-right-corner',
             'right-top', 'right-middle', 'right-bottom',
             'bottom-right-corner', 'bottom-right', 'bottom-center', 'bottom-left', 'bottom-left-corner',
@@ -334,7 +334,6 @@ final class SupportsTest extends PaginationTestCase
     #[TestWith(['at-rule(@top-middle)'])]
     #[TestWith(['at-rule(@bottom)'])]
     #[TestWith(['at-rule(@font-face)'])]
-    #[TestWith(['at-rule(@layer)'])]
     #[TestWith(['at-rule(@)'])]
     #[TestWith(['at-rule()'])]
     public function testUnsupportedAndMalformedAtRuleQueriesUseTheFallback(string $query): void

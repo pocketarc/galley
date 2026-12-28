@@ -63,6 +63,7 @@ final class Stylesheet
     private readonly TextTransform $rootTransform;
     private readonly LengthCalculation|string $rootUnderlineOffset;
     private array $pendingRules = [];
+    private array $pendingCounters = [];
     private array $targetTexts = [];
     private ?array $namedAnchors = null;
     private array $pendingLabels = [];
@@ -107,6 +108,7 @@ final class Stylesheet
         // A variable can carry a quoted family name or an escape across style elements. Keep each token number
         // associated with the same string throughout the document.
         $strings = [];
+        $layers = new CascadeLayer();
         foreach ($document->querySelectorAll('style') as $style) {
             $type = $style->getAttribute('type') ?? '';
             if ($type !== '' && strcasecmp($type, 'text/css') !== 0) {
@@ -115,8 +117,9 @@ final class Stylesheet
             $media = Tokenizer::prepare($style->getAttribute('media') ?? '', $strings);
             $match = MediaMatch::evaluate($media, $defaults, $font, $strings);
             $source = Tokenizer::prepare($style->textContent, $strings);
-            $this->read($source, $match, $font, $strings);
+            $this->read($source, $match, $font, $strings, $layers);
         }
+        $layers->order();
         [$pseudo, $pseudoBlockProperties] = $this->applyRules($strings);
         $this->mayHavePageBorder = $defaults->hasBorder() || array_any($this->pageRules, static fn (array $rules) =>
             array_any($rules, static fn (array $style) => array_any(Declarations::BORDER_STYLES,
@@ -214,7 +217,7 @@ final class Stylesheet
         $name = self::atKeyword($keyword, $offset, $strings);
 
         return $name !== null && $offset === strlen($keyword)
-            && (in_array($name, ['media', 'supports', 'page', 'counter-style'], true) || isset(self::MARGIN_BOXES[$name]));
+            && (in_array($name, ['media', 'supports', 'page', 'counter-style', 'layer'], true) || isset(self::MARGIN_BOXES[$name]));
     }
 
     public function paperFor(?string $name, int $index): Paper
@@ -648,7 +651,7 @@ final class Stylesheet
         $byPosition = false;
         $bySide = false;
         $usesFont = false;
-        foreach ($style as $property => [[, $byName, $positionCount, $sideCount], $value]) {
+        foreach ($style as $property => [[, , , $byName, $positionCount, $sideCount], $value]) {
             if (!$this->affectsPaper($property)) {
                 continue;
             }
@@ -1863,13 +1866,28 @@ final class Stylesheet
         }
     }
 
-    private function read(string $source, MediaMatch $media, Font $initialFont, array $strings): void
+    private function read(string $source, MediaMatch $media, Font $initialFont, array $strings, CascadeLayer $layer): void
     {
         $offset = 0;
         $parents = [];
         while ($offset < strlen($source)) {
             $afterName = $offset;
             $keyword = self::atKeyword($source, $afterName, $strings);
+            if ($keyword === 'layer') {
+                $offset = $afterName + strcspn($source, ';{}', $afterName);
+                $end = $source[$offset] ?? '';
+                $prelude = trim(substr($source, $afterName, $offset - $afterName));
+                $child = $layer->declare($prelude, $end === '{', $strings, $media !== MediaMatch::None);
+                if ($end === '{') {
+                    $parents[] = $layer;
+                    $layer = $child;
+                }
+                if ($end === ';' || $end === '{') {
+                    ++$offset;
+                }
+                $offset += strspn($source, " \t\r\n\v", $offset);
+                continue;
+            }
             if ($keyword === 'supports') {
                 $offset = $afterName;
                 if (Supports::open($source, $offset, $strings)) {
@@ -1890,7 +1908,12 @@ final class Stylesheet
                 if ($parents === []) {
                     throw new InvalidArgumentException('Invalid CSS rule.');
                 }
-                $media = array_pop($parents) ?? $media;
+                $parent = array_pop($parents);
+                if ($parent instanceof CascadeLayer) {
+                    $layer = $parent;
+                } elseif ($parent instanceof MediaMatch) {
+                    $media = $parent;
+                }
                 continue;
             }
             $tail = substr($rule[1], $afterName - $start);
@@ -1903,7 +1926,7 @@ final class Stylesheet
 
             if ($keyword === 'page' && preg_match('/\A(?:\s|:|\z)/', $tail)) {
                 $blocks = self::pageBlocks($source, $offset, $strings);
-                $this->pendingRules[] = [trim($tail), $blocks, $media];
+                $this->pendingRules[] = [trim($tail), $blocks, $media, $layer];
                 continue;
             }
             $body = self::declarationBlock($source, $offset);
@@ -1913,12 +1936,12 @@ final class Stylesheet
                 if ($media === MediaMatch::None) {
                     $this->inactiveStyles[$name] = $style;
                 } else {
-                    $this->counterStyles[$name] = $style;
+                    $this->pendingCounters[] = [$name, $style, $layer];
                 }
                 continue;
             }
 
-            $this->pendingRules[] = [$rule[1], $body, $media];
+            $this->pendingRules[] = [$rule[1], $body, $media, $layer];
         }
         if ($parents !== []) {
             throw new InvalidArgumentException('Invalid CSS rule.');
@@ -1929,11 +1952,19 @@ final class Stylesheet
     {
         $pseudo = new SplObjectStorage();
         $blockProperties = [];
-        // A later style element can declare the counter style.
+        // A later style element can add a nested layer. The final order is known only after all stylesheets are read.
+        $priorities = [];
+        foreach ($this->pendingCounters as [$name, $style, $layer]) {
+            if (!isset($priorities[$name]) || $layer->rank >= $priorities[$name]) {
+                $this->counterStyles[$name] = $style;
+                $priorities[$name] = $layer->rank;
+            }
+        }
+        $this->pendingCounters = [];
         $this->counterStyles = CounterExtension::resolve($this->counterStyles);
         $allStyles = $this->inactiveStyles === [] ? $this->counterStyles
             : CounterExtension::resolve($this->counterStyles + $this->inactiveStyles);
-        foreach ($this->pendingRules as [$list, $blocks, $media]) {
+        foreach ($this->pendingRules as [$list, $blocks, $media, $layer]) {
             $styles = $media === MediaMatch::None ? $allStyles : $this->counterStyles;
             if (is_string($blocks)) {
                 $declarations = $generated = $blockProperty = null;
@@ -1942,7 +1973,7 @@ final class Stylesheet
                     if ($side === null) {
                         $declarations ??= Declarations::parse($blocks, strings: $strings, styles: $styles);
                         foreach ($selector->elements($this->document) as $element) {
-                            $this->apply($element, $declarations, $selector->specificity, $media);
+                            $this->apply($element, $declarations, $selector->specificity, $media, $layer->rank);
                         }
                         continue;
                     }
@@ -1975,7 +2006,7 @@ final class Stylesheet
                         if ($media !== MediaMatch::None) {
                             $sides = $pseudo[$element] ?? [];
                             $sides[$side] ??= [];
-                            $this->cascade($sides[$side], $generated, $selector->specificity);
+                            $this->cascade($sides[$side], $generated, $selector->specificity, $layer->rank);
                             $pseudo[$element] = $sides;
                             if ($blockProperty !== null) {
                                 $blockProperties[spl_object_id($element).$side] ??= [$element, $side, $blockProperty];
@@ -1991,7 +2022,7 @@ final class Stylesheet
                     : Declarations::marginBox($box, $css, $strings, $styles);
                 array_push($declarations, ...$parsed);
             }
-            $this->readPage($list, $declarations, $media, $strings);
+            $this->readPage($list, $declarations, $media, $strings, $layer->rank);
         }
         $this->pendingRules = $this->inactiveStyles = [];
 
@@ -2049,7 +2080,7 @@ final class Stylesheet
         throw new InvalidArgumentException('The CSS @page rule is invalid.');
     }
 
-    private function readPage(string $list, array $declarations, MediaMatch $media, array $strings): void
+    private function readPage(string $list, array $declarations, MediaMatch $media, array $strings, int $layer): void
     {
         if ($media === MediaMatch::BySize) {
             $declarations = array_filter($declarations, static fn (array $entry) => $entry[0] !== 'size');
@@ -2090,7 +2121,8 @@ final class Stylesheet
             $this->hasVariableMarginContent = $this->hasVariableMarginContent || $variableContent;
             $this->needsPageNumbers = $this->needsPageNumbers || $needsNumbers;
             $this->pageRules[$name][$kind] ??= [];
-            $this->cascade($this->pageRules[$name][$kind], $declarations, [$name !== '', $first + $blank, $left + $right]);
+            $this->cascade($this->pageRules[$name][$kind], $declarations,
+                [0, $name !== '', $first + $blank, $left + $right], $layer);
         }
     }
 
@@ -2159,6 +2191,7 @@ final class Stylesheet
         array $declarations,
         array $specificity,
         MediaMatch $media = MediaMatch::AnySize,
+        int $layer = 0,
     ): void {
         $blockProperty = self::validate($declarations, $element, $media !== MediaMatch::None);
         if ($media === MediaMatch::None) {
@@ -2169,7 +2202,7 @@ final class Stylesheet
         }
 
         $properties = $this->styles[$element] ?? [];
-        $this->cascade($properties, $declarations, $specificity);
+        $this->cascade($properties, $declarations, $specificity, $layer);
         $this->styles[$element] = $properties;
         $this->checkElementStyle($properties);
         $this->hasElementCounters = $this->hasElementCounters || isset($properties['counter-reset'])
@@ -2193,10 +2226,11 @@ final class Stylesheet
         }
     }
 
-    private function cascade(array &$properties, array $declarations, array $specificity): void
+    private function cascade(array &$properties, array $declarations, array $specificity, int $layer): void
     {
+        [$inline, $ids, $classes, $types] = $specificity;
         foreach ($declarations as [$property, $value, $important]) {
-            $rank = [$important, ...$specificity];
+            $rank = [$important, $inline, $important ? -$layer : $layer, $ids, $classes, $types];
             if (!isset($properties[$property]) || $rank >= $properties[$property][0]) {
                 $properties[$property] = [$rank, $value];
                 $this->hasVariables = $this->hasVariables || $value instanceof VariableValue || str_starts_with($property, '--');

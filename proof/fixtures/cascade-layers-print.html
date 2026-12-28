@@ -1,0 +1,17 @@
+<!doctype html>
+<link rel="match" href="cascade-layers-ref.html">
+<style>
+  @layer base, print;
+  @page { size: 240px 128px; margin: 32px 16px }
+  @layer print {
+    @page { @top-left { content: "Invoice" } }
+    p { color: navy; font-weight: normal !important }
+    p::before { content: "Due " }
+  }
+  @layer base {
+    @page :first { @top-left { content: "X" } }
+    #total { color: red; font-weight: bold !important }
+    #total::before { content: "X" }
+  }
+</style>
+<p id="total">today</p>

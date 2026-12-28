@@ -857,6 +857,8 @@ Galley uses the first sheet's printable area as the fallback for container units
 
 For block dimensions, `100vw` and `100vi` equal the first sheet's printable width. `100vh` and `100vb` equal its printable height. Use `50vmin` for half the shorter side of the printable area and `50vmax` for half the longer side. These lengths stay the same even if a later sheet has a different size. In print, the small, large and dynamic variants of each viewport unit equal the base unit. For example, `svh`, `lvh` and `dvh` all equal `vh`.
 
+Put `@layer base, print;` before your rules. With `@layer base { #total { color: red } }` and `@layer print { p { color: navy } }`, `<p id="total">Total</p>` prints in navy. Layer order is evaluated before selector specificity. Normal declarations outside all layers take precedence over layered declarations. For `!important` declarations, the order reverses. The first layer takes precedence. At equal importance, inline styles take precedence over both.
+
 Use `@supports (display: grid)` to keep grid rules in a shared stylesheet. Galley skips that group. Put the print fallback in `@supports not (display: grid)`. Use `@supports selector(p:has(> strong))` to test a selector. Galley checks whether it can parse the selector, even when no paragraph matches it.
 
 In `@supports s\65 lector(p) \61 nd (color: navy)`, the escaped names stand for `selector` and `and`. The query matches when both the selector and the color declaration are supported by Galley.
@@ -972,7 +974,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 622 visual comparisons include 357 test/reference pairs from the original Web Platform Tests (WPT).
+The 623 visual comparisons include 357 test/reference pairs from the original Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
