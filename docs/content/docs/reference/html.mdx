@@ -215,6 +215,7 @@ sources:
   - tests/PrintSymbolTest.php
   - tests/WinAnsiTextTest.php
   - tests/HiddenAttributeTest.php
+  - tests/HiddenRootTest.php
   - tests/HslColorTest.php
   - tests/LabColorTest.php
   - tests/LchColorTest.php
@@ -3693,7 +3694,12 @@ Stylesheet rules that match `head`, `title`, `style`, `meta` or `link` can set `
 
 The print rule restores the receipt, so the PDF shows `Order 17` and `Total 42` on separate lines. The space before `17` comes from the space after `Order`. Hiding a span or a line break inserts no space.
 
-Galley still checks the markup and CSS inside hidden elements. A `<style>` element supplies its rules even when it or an ancestor has `hidden`. The [character limit](/reference/html/#text) applies only to text that reaches layout. Hiding `html` or `body` leaves one sheet with no body content, body border or body background. Hiding only `body` leaves the [background of `html`](#body-backgrounds) visible. The PDF keeps its title, language and any applicable page background, [page border](/reference/html/#page-borders), [outline](/reference/html/#page-outlines) and margin labels.
+Galley still checks the markup and CSS inside hidden elements. A `<style>` element supplies its rules even when it or an ancestor has `hidden`. The [character limit](/reference/html/#text) applies only to text that reaches layout. Hiding `html` or `body` leaves one sheet. The PDF keeps its [metadata](#document-metadata) and language.
+
+- With `html { display: none }`, the area inside the trim line is blank. The sheet keeps its dimensions, [rotation](#page-rotation) and [printer marks](#printer-marks). Galley skips the page background, border, outline and all margin boxes, including boxes with [`visibility: visible`](#page-visibility).
+- With only `body { display: none }`, the body content, border and background disappear. The [background of `html`](#body-backgrounds), page decorations and margin labels can still print.
+
+The same rules apply when the `hidden` attribute hides either element. A print rule such as `@media print { html { display: block } }` can restore a hidden root and its page decorations.
 
 Directly inside `@page`, Galley accepts all the `display` values in the table above and ignores them. Even `@page { display: none }` leaves the sheet and its content visible. Galley rejects `display` inside a margin box.
 

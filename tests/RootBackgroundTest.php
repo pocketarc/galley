@@ -89,15 +89,15 @@ final class RootBackgroundTest extends PaginationTestCase
         }
     }
 
-    #[TestWith(['html {display:none;background:red}body {background:lime}', false])]
-    #[TestWith(['html {background:red}body {display:none;background:lime}', true])]
-    #[TestWith(['html {background:transparent}body {display:none;background:red}', false])]
-    #[TestWith(['html {background:red}', true])]
-    public function testCanvasUsesBackgroundsOnlyFromVisibleElements(string $css, bool $visible): void
+    #[TestWith(['html {display:none;background:red}body {background:lime}', false, 0])]
+    #[TestWith(['html {background:red}body {display:none;background:lime}', true, 2])]
+    #[TestWith(['html {background:transparent}body {display:none;background:red}', false, 1])]
+    #[TestWith(['html {background:red}', true, 2])]
+    public function testCanvasUsesBackgroundsOnlyFromVisibleElements(string $css, bool $visible, int $fills): void
     {
         $bytes = Pdf::html('<style>'.self::PAGE.$css.'</style>')->output();
         self::assertSame($visible, str_contains($bytes, self::CANVAS));
-        self::assertSame($visible ? 2 : 1, substr_count($bytes, ' re f'));
+        self::assertSame($fills, substr_count($bytes, ' re f'));
     }
 
     public function testCanvasClippingUsesEachSheetsPageGeometry(): void

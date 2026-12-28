@@ -125,7 +125,8 @@ final class ContainedBodyBackgroundTest extends PaginationTestCase
     public function testBodyBackgroundPropagatesOnlyWhenTheBodyIsVisible(string $tag): void
     {
         $html = '<style>'.self::PAGE.$tag.' {display:none} body {contain:paint;background:red}</style>A';
-        self::assertSame(Pdf::html('<style>'.self::PAGE.'</style>')->output(), Pdf::html($html)->output());
+        $expected = $tag === 'html' ? Pdf::html('', new Paper(160, 100, 10)) : Pdf::html('<style>'.self::PAGE.'</style>');
+        self::assertSame($expected->output(), Pdf::html($html)->output());
     }
 
     #[TestWith(['background:red'])]
