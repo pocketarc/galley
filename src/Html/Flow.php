@@ -38,6 +38,7 @@ final readonly class Flow implements IteratorAggregate
     public TextAlignment $rootAlignment;
     public ?string $language;
     public bool $startsLeft;
+    private SplObjectStorage $separateOpenings;
 
     private function __construct(
         private HTMLDocument $document,
@@ -50,6 +51,7 @@ final readonly class Flow implements IteratorAggregate
         private bool $ignoreAvoidance = false,
     ) {
         $this->startsLeft = $styles->startsLeft;
+        $this->separateOpenings = new SplObjectStorage();
         $this->font = $styles->font;
         $this->fontSizePx = $styles->fontSizePx;
         $this->lineHeightPx = $styles->lineHeightPx;
@@ -125,13 +127,20 @@ final readonly class Flow implements IteratorAggregate
         $name = $body === null ? $rootName : ($styles->pageName($body) ?? $rootName);
         // A nested block can supply the page name that determines the first sheet's dimensions for viewport units.
         if ($body !== null) {
-            $rootHeight = $styles->definiteHeight($root, $styles->rootAlignment->font,
-                static fn (Paper $paper) => $paper->printableHeightPx);
-            $opening = $styles->pageBreak($root, 'break-before')->combine($styles->pageBreak($body, 'break-before'));
-            $select = static function (?string $viewport = null) use ($body, $styles, $name, $rootHeight, $opening): array {
+            $parentHeight = static fn (Paper $paper) => $paper->printableHeightPx;
+            $opening = $styles->pageBreak($root, 'break-before');
+            $container = $styles->containsLayout($root) ? $root : $body;
+            $containerName = $container === $root ? $rootName : $name;
+            if ($container === $body) {
+                $parentHeight = $styles->definiteHeight($root, $styles->rootAlignment->font, $parentHeight);
+                $opening = $opening->combine($styles->pageBreak($body, 'break-before'));
+            }
+            $select = static function (?string $viewport = null) use (
+                $container, $styles, $containerName, $name, $parentHeight, $opening,
+            ): array {
                 $before = $opening;
-                $first = self::firstPageName($body, $styles, $name, $styles->rootAlignment->font,
-                    parentHeight: $rootHeight, viewportName: $viewport, before: $before, opening: true);
+                $first = self::firstPageName($container, $styles, $containerName, $styles->rootAlignment->font,
+                    parentHeight: $parentHeight, viewportName: $viewport, before: $before, opening: true);
 
                 return [$first ?? $name, $before];
             };
@@ -160,11 +169,16 @@ final readonly class Flow implements IteratorAggregate
         ?Closure $parentHeight = null,
         ?string $viewportName = null,
         bool $opening = false,
+        ?SplObjectStorage $separateOpenings = null,
     ): ?string {
+        $contained = $styles->containsLayout($parent);
+        if ($contained && $separateOpenings !== null) {
+            $separateOpenings[$parent] = false;
+        }
         if ($styles->hasInsideMarker($parent)) {
             return $name;
         }
-        $font = $styles->childFont($parent, $parentFont);
+        $font = $parent->localName === 'html' ? $parentFont : $styles->childFont($parent, $parentFont);
         $definite = $styles->isBlock($parent) ? $styles->definiteHeight($parent, $font, $parentHeight) : $parentHeight;
         $collapse = $styles->whiteSpaceCollapse($parent, $collapse);
         $content = match ($collapse) {
@@ -183,15 +197,27 @@ final readonly class Flow implements IteratorAggregate
             if ($node->localName === 'br') {
                 return $name;
             }
-            if (Markup::isInlineText($node->localName) || Markup::isContentBlock($node->localName)) {
-                $before = $before->combine($styles->pageBreak($node, 'break-before'));
+            if ($node->localName === 'body' || Markup::isInlineText($node->localName) || Markup::isContentBlock($node->localName)) {
+                // The child's requested page side applies only to the child's page.
+                $childBreak = ($contained ? PageBreak::Auto : $before)->combine($styles->pageBreak($node, 'break-before'));
                 $first = self::firstPageName(
-                    $node, $styles, $styles->pageName($node) ?? $name, $font, $before, $collapse, $definite, $viewportName, $opening,
+                    $node, $styles, $styles->pageName($node) ?? $name, $font, $childBreak, $collapse, $definite, $viewportName,
+                    $opening && !$contained, $separateOpenings,
                 );
+                if ($first === null) {
+                    $childBreak = $childBreak->combine($styles->pageBreak($node, 'break-after'));
+                }
+                if ($contained && $childBreak->forcesPage()) {
+                    if ($separateOpenings !== null) {
+                        $separateOpenings[$parent] = true;
+                    }
+
+                    return $name;
+                }
+                $before = $before->combine($childBreak);
                 if ($first !== null) {
                     return $first;
                 }
-                $before = $before->combine($styles->pageBreak($node, 'break-after'));
             }
         }
 
@@ -401,16 +427,24 @@ final readonly class Flow implements IteratorAggregate
                 $inlineChild = $textElement && !$this->styles->isBlock($node);
                 $childWrapping = WrapContext::child($wrapping, $style);
                 $childTabSize = $style['tab-size'] ?? $tabSize;
+                $pageName = $style['page'] ?? $name;
+                if (!$inlineChild && ($style['contain']->layout ?? false) && !isset($this->separateOpenings[$node])) {
+                    $before = PageBreak::Auto;
+                    $basis = $tag === 'html' ? $this->paper->printableHeightPx : $containingHeight;
+                    self::firstPageName($node, $this->styles, $pageName, $alignment->font, $before, $collapse,
+                        $basis === null ? null : static fn () => $basis, $this->firstPageName,
+                        separateOpenings: $this->separateOpenings);
+                }
+                $separateOpening = $this->separateOpenings[$node] ?? false;
                 if ($tag === 'html') {
-                    $pageName = $style['page'] ?? $name;
                     $children = fn (?int $height) => $this->children($node, $pageName, $style, $alignment,
                         transform: $style['text-transform'] ?? $transform,
                         decoration: TextDecoration::forElement($tag, $style, $alignment->font->sizePx, null),
                         wrapping: $childWrapping, tabSize: $childTabSize, containingHeight: $height);
-                    if (Block::containsPaint($style) || array_any($style, static fn ($value, string $name) =>
-                        Stylesheet::rootBoxProperty($name, $value))) {
+                    if (($style['contain']->paint ?? false) || ($style['contain']->layout ?? false)
+                        || array_any($style, static fn ($value, string $name) => Stylesheet::rootBoxProperty($name, $value))) {
                         yield new Block($style, $children, $pageName, $alignment, TextRole::P,
-                            containingHeight: $this->paper->printableHeightPx, root: true);
+                            containingHeight: $this->paper->printableHeightPx, root: true, separateOpening: $separateOpening);
                     } else {
                         yield from $children(null);
                     }
@@ -451,7 +485,6 @@ final readonly class Flow implements IteratorAggregate
                         $language, $childDecoration, $box, $childWrapping, $childTabSize, $inParagraph, $containingHeight, $childLink);
                     continue;
                 }
-                $pageName = $style['page'] ?? $name;
                 if ($tag === 'body') {
                     unset($style['background-color']);
                 }
@@ -473,7 +506,8 @@ final readonly class Flow implements IteratorAggregate
                 }
                 yield new Block($style, $children, $pageName, $childAlignment, $role ?? TextRole::P,
                     $continues ? null : $language, $childWrapping->mode ?? WrapMode::AllowSplits, $continues,
-                    $containingHeight, target: $target, openingPage: $openingPage, decorations: $childDecoration->active ?? []);
+                    $containingHeight, target: $target, openingPage: $openingPage, decorations: $childDecoration->active ?? [],
+                    separateOpening: $separateOpening);
             } elseif ($tag === 'br') {
                 $empty = false;
                 if ($inline !== null) {

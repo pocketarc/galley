@@ -31,6 +31,7 @@ sources:
   - src/Css/ComputedLength.php
   - src/Css/ComputedFraction.php
   - src/Css/Declarations.php
+  - src/Css/Containment.php
   - src/Css/CustomProperties.php
   - src/Css/VariableValue.php
   - src/Css/FontRelativeColor.php
@@ -222,6 +223,7 @@ sources:
   - tests/LinearSrgbTest.php
   - tests/HwbColorTest.php
   - tests/InkClippingTest.php
+  - tests/LayoutContainmentTest.php
   - tests/PaintContainmentTest.php
   - tests/TextOverflowTest.php
   - tests/OverflowStringTest.php
@@ -2456,7 +2458,7 @@ A prefix on the aside can read the outer value with `counter(chapter)`. The firs
 
 Quotation marks start at the surrounding depth. After the element, Galley restores that depth even if `open-quote`, `close-quote`, `no-open-quote` or `no-close-quote` changed it inside. A page break leaves the scope intact.
 
-Galley accepts `contain` on `html`, `body`, [content blocks](#content-blocks), [inline text elements](#inline-fonts), `br`, `wbr` and [`::details-content`](#disclosure-content). Use `none` (the default), `initial` or `unset` to leave the surrounding scope in effect. With `inherit`, a child of an element with `contain: style` starts another scope. Use `style paint` or `paint style` to add [paint containment](#paint-containment). Galley rejects other containment types and combinations such as `style layout`.
+Galley accepts `contain` on `html`, `body`, [content blocks](#content-blocks), [inline text elements](#inline-fonts), `br`, `wbr` and [`::details-content`](#disclosure-content). Use `none` (the default), `initial` or `unset` to leave the surrounding scope in effect. With `inherit`, a child of an element with `contain: style` starts another scope. Combine `style` with [`layout`](#layout-containment), [`paint`](#paint-containment) or both. Use `content` for all three.
 
 #### Reversed counters
 
@@ -5537,6 +5539,25 @@ Each axis accepts `visible`, `clip`, `hidden`, `auto`, `scroll` or `overlay`. Us
 
 Both `initial` and `unset` restore `visible`. If a [variable](#custom-properties) has no value or fallback, `overflow` resets both axes and a longhand resets only its own axis. Galley rejects overflow properties on `html`, `body`, inline boxes, pages and margin boxes.
 
+### Layout containment
+
+[`contain: layout`](https://drafts.csswg.org/css-contain-2/#containment-layout) starts an independent formatting context on a block. Its children's top and bottom margins stay inside it. Layout containment alone leaves overflow visible and keeps the surrounding counter and quote scopes in effect.
+
+```html
+<style>
+  section { contain: layout; border-top: 2px solid navy; padding-top: 4px }
+  section p { break-before: page }
+</style>
+<p>Orders</p>
+<section><p>Fees</p></section>
+```
+
+The navy rule and four pixels of padding follow `Orders` on the first sheet. The paragraph containing `Fees` starts at the top of the printable area on the second sheet. Without `contain: layout`, the rule and padding move to the second sheet with `Fees`.
+
+A [forced break](#block-breaks) before the first child or after the last child stops at the nearest block with layout containment. A break after the last child puts the block's bottom padding and border on the next sheet. These breaks can leave a sheet empty if the block has no border or padding. The block's own `break-before` and `break-after` still apply outside its borders.
+
+An inline box with `contain: layout` keeps its inline layout. A block inside it can copy that value with `contain: inherit`.
+
 ### Paint containment
 
 [`contain: paint`](https://drafts.csswg.org/css-contain-2/#containment-paint) clips a block’s contents at the padding edge on both axes. It also starts an independent formatting context, so a child’s top and bottom margins stay inside the block. A block that spans several sheets gets a separate clip on each sheet.
@@ -5556,10 +5577,13 @@ The top of the line containing `Fees` sits 12 pixels below the preceding line bo
 | Value of `contain` | Effect |
 | --- | --- |
 | `none` (default), `initial`, `unset` | The element adds no containment. |
+| `layout` | A block keeps child margins and [forced breaks](#layout-containment) inside its borders. |
 | `paint` | A block clips its contents and keeps its child margins separate. An inline box adds no clip. |
 | `style` | The element scopes [counter changes and quote nesting](#style-containment). |
-| `paint style`, `style paint` | Both effects apply. |
+| `content` | Applies `layout`, `style` and `paint` together. |
 | `inherit` | The element uses its parent’s value. A block inside an inline element can inherit `paint`. |
+
+Combine `layout`, `style` and `paint` in any order, using each keyword at most once. All other values must stand alone. Galley rejects `size`, `inline-size` and `strict`.
 
 Paint containment leaves the `overflow` declarations in effect. A block with `overflow: visible` still clips its contents. An [overflow clip margin](#overflow-clip-margin) can extend that clip. On a [scroll container](#scroll-containers-in-print), the padding edge still limits the visible area.
 
@@ -5681,7 +5705,7 @@ section { break-before: right }
 section > article { break-before: inherit }
 ```
 
-Each `section` starts on a right-hand page, as does each `article` directly inside it. If the section starts with an article, they share a single break. Galley may insert a blank left-hand page before a later article.
+Each `section` starts on a right-hand page, as does each `article` directly inside it. If the section starts with an article, they share a single break unless the section has [layout containment](#layout-containment). Galley may insert a blank left-hand page before a later article.
 
 On `break-before` and `break-after`, `page`, `always` and `all` each force a page break. The legacy properties `page-break-before` and `page-break-after` accept `always` for the same effect. Neither `break-inside` nor `page-break-inside` can force a break. Galley supports no column or region breaks.
 
@@ -5697,7 +5721,7 @@ The values `avoid` and `avoid-page` have the same effect.
 
 - `break-after: avoid` on one block or `break-before: avoid` on the next asks Galley to keep the last line of the first block with the first line of the second.
 - `break-inside: avoid` applies to all the lines and child blocks inside the element. A group [too tall for the next sheet](/explanation/pagination/#why-a-line-that-fits-can-move) can still split.
-- At the same boundary, a [forced page break](/how-to/page-breaks/) takes precedence over either form of avoidance. A page name change, `break-after: page` and `break-before: page` together produce a single break. A forced break before the first row or after the last adds no page.
+- At the same boundary, a [forced page break](/how-to/page-breaks/) takes precedence over either form of avoidance. A page name change, `break-after: page` and `break-before: page` together produce a single break. A forced break before the first row or after the last adds no page. With [layout containment](#layout-containment), a block’s opening or closing edge can occupy a row of its own.
 
 ### Widows and orphans
 

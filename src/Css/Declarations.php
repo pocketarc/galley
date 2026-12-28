@@ -188,11 +188,10 @@ final class Declarations
                     default => self::quotes($value, $strings),
                 };
             } elseif (!$page && $name === 'contain') {
-                $properties = match (implode(' ', preg_split('/\s+/', $value, 3))) {
-                    'style', 'paint', 'inherit' => [$name => $value],
-                    'style paint', 'paint style' => [$name => 'style paint'],
-                    'none', 'initial', 'unset' => [$name => 'none'],
-                    default => [],
+                $properties = match ($value) {
+                    'inherit' => [$name => $value],
+                    'none', 'initial', 'unset' => [$name => null],
+                    default => ($types = Containment::parse($value)) === null ? [] : [$name => $types],
                 };
             } elseif (!$page && $name === 'content-visibility') {
                 $properties = match ($value) {

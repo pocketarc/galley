@@ -136,7 +136,7 @@ final class PaintContainmentTest extends PaginationTestCase
     #[TestWith(['none style'])]
     #[TestWith(['style paint style'])]
     #[TestWith(['inherit paint'])]
-    #[TestWith(['paint layout'])]
+    #[TestWith(['paint layout paint'])]
     public function testInvalidCombinationsAreRejected(string $value): void
     {
         $this->expectException(InvalidArgumentException::class);

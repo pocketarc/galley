@@ -1098,6 +1098,29 @@ final class TextLayout
             : $block->breakAfter->combine($this->pendingAfter);
     }
 
+    private function containedRows(Block $block, iterable $children, BlockBox $box): Generator
+    {
+        // A forced break can separate a block's edge from its first or last child even without a border or padding.
+        $start = $this->rowCount;
+        if ($block->separateOpening) {
+            yield from $this->containmentEdge($block, $box);
+        }
+        yield from $children;
+        if ($this->rowCount > $start && ($this->pendingBefore->forcesPage() || $this->pendingAfter->forcesPage())) {
+            yield from $this->containmentEdge($block, $box);
+        }
+    }
+
+    private function containmentEdge(Block $block, BlockBox $box): Generator
+    {
+        $before = $this->takeBreak();
+        yield from $this->selectPage($block->pageName, $before);
+        $this->resolveOpeningMargins();
+        $error = $box->measure($this->paper);
+        yield $this->advance(new Row($this->cursor, $this->cursor, $this->paper, $this->pageName, $before,
+            $this->boxes, error: $error));
+    }
+
     private function blockRows(Block $block, iterable $children, BlockBox $box): Generator
     {
         $first = $this->measuringCover ? max(0, $this->rowCount - $this->resumeAfter) : null;
@@ -1116,6 +1139,9 @@ final class TextLayout
         $spanning = false;
         $beforeBreak = null;
         $last = null;
+        if ($block->containsLayout) {
+            $children = $this->containedRows($block, $children, $box);
+        }
         foreach ($children as $row) {
             if ($row instanceof PageBreak) {
                 if ($last !== null) {
