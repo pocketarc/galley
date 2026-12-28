@@ -61,6 +61,7 @@ final class Stylesheet
         'outline-width' => Declarations::MEDIUM_LINE_WIDTH_PX, 'outline-offset' => null,
         'break-before' => PageBreak::Auto, 'break-after' => PageBreak::Auto, 'break-inside' => PageBreak::Auto,
         'margin-break' => 'auto', 'page' => null, 'contain' => null, 'content-visibility' => 'visible',
+        'contain-intrinsic-width' => null, 'contain-intrinsic-height' => null,
         'box-sizing' => 'content-box',
         'border-top-style' => 'none', 'border-right-style' => 'none', 'border-bottom-style' => 'none',
         'border-left-style' => 'none', 'outline-style' => 'none',
@@ -1158,11 +1159,15 @@ final class Stylesheet
     {
         $this->generated = new SplObjectStorage();
         foreach ($pseudo as $element) {
-            foreach ($pseudo[$element] as $side => $rules) {
+            $sides = $pseudo[$element];
+            foreach ($sides as $side => $rules) {
                 $content = $rules['content'][1] ?? null;
                 if ($content instanceof GeneratedText) {
                     $content->validateLeader($side);
-                    $this->registerTargets($element, $content);
+                    $owner = explode('::', $side, 2)[0];
+                    if (($sides[$owner]['content-visibility'][1] ?? null) !== 'hidden') {
+                        $this->registerTargets($element, $content);
+                    }
                 }
             }
         }
@@ -1363,7 +1368,8 @@ final class Stylesheet
         }
         // If a typed attr() refers to a missing attribute and has no fallback,
         // Galley omits the box and skips its counter changes.
-        $parts = $content->pseudoParts($element, $this);
+        $hidden = ($rules['content-visibility'][1] ?? null) === 'hidden';
+        $parts = $content->pseudoParts($element, $this, $hidden);
         if ($parts === null) {
             return null;
         }
@@ -1375,14 +1381,15 @@ final class Stylesheet
         if (self::inheritsBoxProperties($rules)) {
             $this->inheritBoxProperties($rules, $element);
         }
+        $this->mayHideElements = $this->mayHideElements || $hidden;
         $quotes = $rules['quotes'][1] ?? $quotes;
         // A generated item's marker can change the quote depth before the item's text is rendered.
-        if ($item) {
+        if ($item && !$hidden) {
             $beforeMarker = $this->quoteDepth;
             $this->attachMarker($rules, $element, $markerRules, $rules['list-style-type'][1] ?? $listType,
                 $rules['list-style-position'][1] ?? $position, $counters, $depth + 1, $quotes);
             $counters->leave($depth + 1);
-            if ($rules['contain'][1]->style ?? false) {
+            if (self::usedContainment($rules)?->style) {
                 $this->quoteDepth = $beforeMarker;
             }
         }
@@ -1958,19 +1965,9 @@ final class Stylesheet
         if (!$this->skipsContent($element)) {
             return 0;
         }
-        $source = $element;
-        while (($length = $this->styles[$source]['contain-intrinsic-height'][1] ?? null) === 'inherit') {
-            $source = $this->styleParent($source);
-            if ($source === null) {
-                return 0;
-            }
-        }
+        $length = $this->styles[$element]['contain-intrinsic-height'][1] ?? null;
         if ($length === null) {
             return 0;
-        }
-        if ($source !== $element) {
-            // Inherited lengths resolve against the font of the element that specified them.
-            $font = $this->elementFont($source);
         }
         if ($paper === null && $length->usesViewport()) {
             $paper = $this->paperFor($pageName, 0);
@@ -2552,8 +2549,6 @@ final class Stylesheet
             }
             $supported = match ($property) {
                 'content' => $element === null,
-                'content-visibility', 'contain-intrinsic-height', 'contain-intrinsic-width'
-                    => $element !== null && Markup::isContentBlock($tag),
                 'contain', 'quotes', 'counter-reset', 'counter-increment', 'counter-set' => $display === 'block' || $display === 'inline',
                 'list-style-type', 'list-style-position', 'list-style-image' => $display === 'block' || $inline,
                 'display' => $display !== null && ($value instanceof VariableValue || $value instanceof Rollback
@@ -2567,6 +2562,7 @@ final class Stylesheet
                 'text-decoration-thickness', 'text-underline-offset', 'text-underline-position' => $display !== null,
                 'baseline-source', 'alignment-baseline', 'baseline-shift' => $inline,
                 'background-color', 'background-clip' => $content,
+                'content-visibility', 'contain-intrinsic-height', 'contain-intrinsic-width',
                 'overflow-x', 'overflow-y', 'overflow-clip-margin', 'text-overflow'
                     => $tag === 'html' || $tag === 'body' ? false : $block,
                 'bookmark-level', 'bookmark-label', 'bookmark-state' => TextRole::tryFrom($tag) !== null,

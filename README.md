@@ -298,6 +298,23 @@ p::before {
 
 If the code exceeds 60px, Galley clips it and adds two dots at the end. The paragraph text below the label spans the full width of the paragraph.
 
+Use `content-visibility: hidden` to hide a label's text. Set `contain-intrinsic-height` to reserve space for the label.
+
+In this example, Galley reserves 24 pixels above the paragraph text if the paragraph has a `data-code` attribute.
+
+```css
+p::before {
+    content: attr(data-code raw-string);
+    display: block;
+    content-visibility: hidden;
+    contain-intrinsic-height: 24px;
+}
+```
+
+If the attribute is missing, Galley omits the `::before` box. Galley excludes the hidden text from bookmarks and running titles.
+
+You can also use these properties on a `span` with `display: block`.
+
 To put a code before the heading text, use `bookmark-label: attr(data-code) " - " content()`.
 
 Use `h2 { bookmark-label: content() " / p. " counter(page) }` to include the destination page number in the bookmarks panel. If the `Returns` heading starts on page 3, the bookmark label is `Returns / p. 3`. The printed heading is still `Returns`.

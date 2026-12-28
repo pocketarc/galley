@@ -320,6 +320,7 @@ sources:
   - tests/BookmarkCounterStyleTest.php
   - tests/GeneratedBlockTest.php
   - tests/GeneratedContainmentTest.php
+  - tests/GeneratedVisibilityTest.php
   - tests/GeneratedListItemTest.php
   - tests/GeneratedContentTest.php
   - tests/TargetCounterTest.php
@@ -2110,6 +2111,7 @@ Both the heading and the page header read `3. Returns`. The default PDF bookmark
 | `display` | `inline` (default), `inline flow`, `flow inline`, `block`, `flow`, `block flow`, `flow block`, `flow-root`, `block flow-root`, `flow-root block`, [`list-item` and its block variants](#css-list-items) or `none` |
 | [List styles](#list-markers) | `list-style`, `list-style-position`, `list-style-type` and `list-style-image: none` |
 | [Block layout](#block-layout) | With block display, the same dimensions, spacing, borders, alignment and page breaks as a block `span`. |
+| [`content-visibility`](#hidden-contents) and [intrinsic size](#intrinsic-size-of-hidden-contents) | With block display, the same values as on a content block. |
 | Text styles | The same [fonts](#inline-fonts), [colors](#color), [backgrounds](#inline-backgrounds), [decorations](#text-decorations), [vertical alignment](#inline-vertical-alignment), [letter case](#letter-case), [white space](#white-space) and wrapping rules as a `span`. |
 
 Galley joins the parts without adding spaces. In this context, `attr()` reads the element's own attribute. Its fallback accepts the same parts as generated text, including nested attributes, quotation marks and element counters. For example, `li::marker { content: attr(data-code, counter(list-item) ")") " " }` prints the item number followed by a closing parenthesis when `data-code` is missing. A missing attribute gives an empty string unless you supply a fallback or specify `raw-string`. With `raw-string` and no fallback, a missing attribute suppresses the entire prefix or suffix. Each side can produce up to 65,535 bytes after expansion.
@@ -3714,7 +3716,7 @@ The paragraph prints `Total 42`. Changing the rule to `display: block` leaves th
 
 A block with hidden contents keeps its own page breaks, counter changes and link destination. A list item still takes a number, but its marker disappears. Galley omits generated prefixes and suffixes. Descendants add no page breaks, bookmarks, PDF tags or link destinations.
 
-Galley accepts [`content-visibility`](https://drafts.csswg.org/css-contain-2/#content-visibility) on content blocks and [`::details-content`](#disclosure-content). The default on an ordinary block is `visible`. The property does not inherit automatically. The values `initial` and `unset` give `visible`. Use `revert` to restore the HTML default.
+Galley accepts [`content-visibility`](https://drafts.csswg.org/css-contain-2/#content-visibility) on content blocks and [`::details-content`](#disclosure-content). On [inline text elements](#inline-fonts), `::before` and `::after`, it requires a [block, flow root or list item](#display) after the cascade. The default on an ordinary block is `visible`. The property does not inherit automatically. The values `initial` and `unset` give `visible`. Use `revert` to restore the HTML default.
 
 With `auto`, [layout containment](#layout-containment) keeps child margins and forced breaks inside the block. [Style containment](#style-containment) gives its contents a separate scope for counters and quotes. [Paint containment](#paint-containment) clips overflow. These effects apply even with `contain: none`.
 
@@ -3730,9 +3732,26 @@ At the default line height, `Fees` takes 20 pixels and `Total` starts on the nex
 
 With `content-visibility: inherit`, a child of this section gets `auto` and starts its own containment. With only `contain: inherit`, the child gets the section’s `contain` value, which defaults to `none`.
 
+A [generated prefix or suffix](#generated-text) with hidden contents keeps its box and counter changes. Its text and list marker disappear. `content(before)`, `content(after)` and [`target-text()`](#cross-references) return an empty string for the hidden side.
+
+```html
+<style>
+  p::before {
+    content: attr(data-code raw-string);
+    display: block;
+    content-visibility: hidden;
+    contain-intrinsic-height: 24px;
+  }
+</style>
+<p data-code="A4">Orders</p>
+<p>Fees</p>
+```
+
+The prefix reserves 24 pixels above `Orders`. The second paragraph has no `data-code` attribute, so `attr(data-code raw-string)` generates no box above `Fees`. Change `hidden` to `visible` to print `A4` on a line of its own. At the default line height, the label then takes 20 pixels.
+
 ### Intrinsic size of hidden contents
 
-[`contain-intrinsic-size`](https://www.w3.org/TR/css-sizing-4/#intrinsic-size-override) reserves space for [hidden contents](#hidden-contents) on a content block or [`::details-content`](#disclosure-content). It has no effect on visible contents or a block with `display: none`.
+[`contain-intrinsic-size`](https://www.w3.org/TR/css-sizing-4/#intrinsic-size-override) reserves space for [hidden contents](#hidden-contents). It applies to the same boxes as `content-visibility`. It has no effect on visible contents or a block with `display: none`.
 
 ```html
 <style>
