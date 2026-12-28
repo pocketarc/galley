@@ -34,6 +34,7 @@ sources:
   - tests/BorderWidthTest.php
   - tests/CharacterWidthTest.php
   - tests/ContainedBodyBackgroundTest.php
+  - tests/RootBackgroundTest.php
   - tests/CssTest.php
   - tests/FirstPageTest.php
   - tests/HelveticaTest.php
@@ -183,11 +184,13 @@ On page two, the background and sides resume at the top margin. There is no hori
 
 Now add [`padding: 7px 0 11px`](/reference/html/#block-margins-and-padding) to the paragraph. The seven pixels above `The Tempest` leave 11 pixels unused on page one. Page two still starts with `King Lear` at the top margin. The 11 pixels of bottom padding go between `Macbeth` and the bottom border. The two sheets show parts of one paragraph, so the padding appears only at its outer edges.
 
-Galley decides which lines belong on a page before it draws that part of the block. If a line moves to the next sheet, its background goes with it. By default, a [body background](/reference/html/#body-backgrounds) covers the space between the margins on every sheet, including any page padding and any space the paragraph leaves unused.
+Galley decides which lines belong on a page before it draws that part of the block. If a line moves to the next sheet, its background goes with it. A [body background](/reference/html/#body-backgrounds) can extend farther. By default, `html` is transparent, so the body supplies the background for the whole area between the page margins. That includes the space the paragraph leaves unused.
 
 The page background extends under both the body and the margins. With `@page :first { background: navy }` and `body { background: white }`, the first sheet has a navy frame around the white printable area. The frame takes up no extra space, so the same two titles still fit above the break.
 
-Add `html { contain: style }` to the padded example. When either `html` or `body` has containment, Galley draws the white background only behind the part of the body on each sheet. On page one, the white stops just below `Twelfth Night`. The 11 unused pixels above the bottom margin now show the navy page background.
+Add `html { background: #eef }` to the padded example. The root now supplies the document background, so the white stops where the body ends on each sheet. On page one, the 11 unused pixels below `Twelfth Night` form a pale blue strip above the navy margin.
+
+Replace that rule with `html { contain: style }`. Containment on either `html` or `body` also keeps the white inside the body box. This time the root is transparent, so the same 11 pixels show the navy page background. The titles still break in the same place.
 
 A [page border](/reference/html/#page-borders) takes space on every sheet it frames. For example, a two-pixel border on all four sides of a fixed sheet leaves four fewer pixels for lines on each page. The top and bottom edges repeat because each sheet has its own border. A border on `body` follows the same rule as the paragraph border. The body spans both sheets, so only the first gets the top edge and only the second gets the bottom edge.
 

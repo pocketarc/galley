@@ -471,9 +471,9 @@ Use `text-justify: inter-character` with `text-align: justify-all` to spread the
 
 Galley lays out text from left to right, so `start` means `left` and `end` means `right`.
 
-Use `@page :first { background: #eef }` to shade the entire first sheet, including its margins. A background on `body` covers the area inside the page margins, including any page padding. You can set separate borders on `body` and on individual blocks.
+Use `@page :first { background: #eef }` to shade the entire first sheet, including its margins. Use `html { background: ivory }` to fill the area inside the margins on every sheet. To leave the page border and padding clear, set `background-clip: content-box` on `html`.
 
-If `html` or `body` has any type of containment, Galley paints the body background only inside the body box. If the body is shorter than the page, the page background remains visible below it. To color the whole sheet, set `background` in `@page`.
+When `html` has a nontransparent background color, Galley paints the `body` background only inside the body box. When the background color of `html` is transparent, Galley uses the background color and `background-clip` value of `body` for each page's canvas unless `html` or `body` has containment.
 
 To draw a line under a paragraph, use `<p style="border-bottom: 2px solid navy">Total</p>`.
 

@@ -1560,9 +1560,17 @@ final class Stylesheet
             ? Containment::content($contain->inlineSize ?? false) : $contain;
     }
 
-    public function hasContainment(Element $element): bool
+    public function canvasSource(Element $root, ?Element $body): ?Element
     {
-        return self::usedContainment($this->styles[$element] ?? []) !== null;
+        if (isset($this->rootBox['background-color'][1])) {
+            return $root;
+        }
+        if ($body === null || !isset($this->styles[$body]['background-color'][1])
+            || self::usedContainment($this->rootBox) !== null || self::usedContainment($this->styles[$body]) !== null) {
+            return null;
+        }
+
+        return $body;
     }
 
     public function containsLayout(Element $element): bool
@@ -2592,7 +2600,7 @@ final class Stylesheet
                 'text-decoration-line', 'text-decoration-color', 'text-decoration-style',
                 'text-decoration-thickness', 'text-underline-offset', 'text-underline-position' => $display !== null,
                 'baseline-source', 'alignment-baseline', 'baseline-shift' => $inline,
-                'background-color', 'background-clip' => $content,
+                'background-color', 'background-clip' => $content || $tag === 'html',
                 'content-visibility', 'contain-intrinsic-height', 'contain-intrinsic-width',
                 'overflow-x', 'overflow-y', 'overflow-clip-margin', 'text-overflow'
                     => $tag === 'html' || $tag === 'body' ? false : $block,

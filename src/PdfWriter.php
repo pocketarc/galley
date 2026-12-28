@@ -63,7 +63,6 @@ final class PdfWriter
         $font = $flow->font;
         $defaultLanguage = $flow->language ?? '';
         $lang = $defaultLanguage === '' ? '' : " /Lang ({$defaultLanguage})";
-        $bodyBackground = $flow->background;
         // Pages inherit the first sheet's MediaBox from the page tree.
         $mediaBox = self::pageBox($flow->paper, $flow->paper->mediaExtensionPt);
         $papers = [];
@@ -135,12 +134,11 @@ final class PdfWriter
                     $paper->heightPt / self::POINTS_PER_PX + 2 * $extension), $paper);
             }
             $backgroundLength = strlen($stream);
-            if ($bodyBackground !== null) {
-                $body = new Rectangle($bodyBackground, $paper->marginLeftPx, $paper->marginTopPx,
-                    $paper->widthInsideMarginsPx, $paper->heightInsideMarginsPx);
+            if ($flow->background !== null) {
+                $canvas = self::canvasBackground($paper, $flow->background, $flow->backgroundClip);
                 $trim = $paper->bleedPt > 0 ? new Clip(0, 0, $paper->widthPt / self::POINTS_PER_PX,
                     $paper->heightPt / self::POINTS_PER_PX) : null;
-                $stream .= $this->drawPaint($body, $paper, $trim);
+                $stream .= $this->drawPaint($canvas, $paper, $trim);
             }
             if ($paper->hasBorder()) {
                 $stream .= $this->drawPageBorder($paper, $flow->pageBorderColorsFor($pageName, $pageIndex),
@@ -655,6 +653,20 @@ final class PdfWriter
             hexdec(substr($color, 4, 2)) / 255,
             $stroke ? 'RG' : 'rg',
         );
+    }
+
+    private static function canvasBackground(Paper $paper, string $color, string $clip): Rectangle
+    {
+        return match ($clip) {
+            'content-box' => new Rectangle($color, $paper->printableLeftPx, $paper->printableTopPx,
+                $paper->printableWidthPx, $paper->printableHeightPx),
+            'padding-box' => new Rectangle($color,
+                $paper->marginLeftPx + $paper->borderLeftPx, $paper->marginTopPx + $paper->borderTopPx,
+                $paper->widthInsideMarginsPx - $paper->borderLeftPx - $paper->borderRightPx,
+                $paper->heightInsideMarginsPx - $paper->borderTopPx - $paper->borderBottomPx),
+            default => new Rectangle($color, $paper->marginLeftPx, $paper->marginTopPx,
+                $paper->widthInsideMarginsPx, $paper->heightInsideMarginsPx),
+        };
     }
 
     private function drawPageBorder(Paper $paper, array $colors, array $styles): string
