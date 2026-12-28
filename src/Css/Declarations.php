@@ -1705,6 +1705,10 @@ final class Declarations
         }
         foreach (self::edgeValues(self::edges($side), $value) as $edge => $token) {
             $name = $property.'-'.$edge;
+            if ($value === 'inherit') {
+                $declarations[$name] = 'inherit';
+                continue;
+            }
             if ($property === 'margin' && $token === 'auto') {
                 $declarations[$name] = null;
                 continue;
