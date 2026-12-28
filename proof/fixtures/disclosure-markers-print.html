@@ -1,0 +1,13 @@
+<!doctype html>
+<link rel="match" href="disclosure-markers-ref.html">
+<style>
+  @page { size: 180px 80px; margin: 10px; }
+  ul { list-style: disclosure-closed outside; }
+  li:first-child { list-style-type: disclosure-open; }
+  li::marker { color: navy; }
+  li + li::marker { color: green; }
+</style>
+<ul>
+  <li>Orders</li>
+  <li>Returns</li>
+</ul>

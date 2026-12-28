@@ -53,6 +53,73 @@ final class BulletedListTest extends PaginationTestCase
         self::assertSame(6, substr_count($pdf, " Tj\n"));
     }
 
+    public function testDisclosureMarkersPointDownAndRight(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/disclosure-markers-print.html');
+        self::assertIsString($html);
+        $page = $this->pages($html, '', '')[0];
+        self::assertSame([
+            ['disclosure-open', 35, 16, 6, '000080'],
+            ['disclosure-closed', 35, 36, 6, '008000'],
+        ], $this->bullets($page));
+        $pdf = Pdf::html($html)->output();
+        self::assertStringContainsString("2.25 0 0 2.25 28.50 45.75 cm\n-1 1 m 0 -1 l 1 1 l h W n\n-1 -1 2 2 re\nf*", $pdf);
+        self::assertStringContainsString("2.25 0 0 2.25 28.50 30.75 cm\n-1 1 m 1 0 l -1 -1 l h W n\n-1 -1 2 2 re\nf*", $pdf);
+        self::assertSame(2, substr_count($pdf, '/Artifact BMC'));
+    }
+
+    public function testTrianglesInheritTheListStyleAndUseTheMarkerFontSize(): void
+    {
+        $css = 'section{--shape:DISCLOSURE-OPEN;list-style:inside var(--shape)}'
+            .'p{display:list-item}p::marker{font-size:32px;color:navy}';
+        $page = $this->pages('<section><p>Orders</p></section>', $css, '@page{size:200px 100px;margin:10px}')[0];
+        self::assertSame([['disclosure-open', 12, 22, 12, '000080']], $this->bullets($page));
+        self::assertSame([[['Orders', 42, 38]]], $this->lines([$page]));
+    }
+
+    #[TestWith(['disclosure-open'])]
+    #[TestWith(['DISCLOSURE-CLOSED'])]
+    public function testHtmlTypeHintsDoNotSelectDisclosureTriangles(string $type): void
+    {
+        $html = '<ul type="'.$type.'"><li>A</li><li type="'.$type.'">B</li></ul>';
+        $page = $this->pages($html, '', '')[0];
+        self::assertSame(['disc', 'disc'], array_column($this->bullets($page), 0));
+    }
+
+    public function testDisclosureTrianglesLeaveTextAndBookmarksUnchanged(): void
+    {
+        $html = '<style>@supports (list-style-type:disclosure-closed) {'
+            .'h2 {display:list-item;list-style:d\69 sclosure-closed inside}}</style><h2>Returns</h2>';
+        $pdf = Pdf::html($html)->output();
+        self::assertStringContainsString('-1 1 m 1 0 l -1 -1 l h', $pdf);
+        self::assertStringContainsString('/Title <'.bin2hex('Returns').'> /Parent', $pdf);
+        self::assertSame(1, substr_count($pdf, " Tj\n"));
+        self::assertStringContainsString('<'.bin2hex('Returns').'> Tj', $pdf);
+    }
+
+    public function testGeneratedListItemsCanUseDisclosureTriangles(): void
+    {
+        $css = 'ol::before{display:list-item;list-style:disclosure-closed;content:"Orders"}'
+            .'ol::before::marker{color:green}';
+        $page = $this->pages('<ol><li>Returns</li></ol>', $css, '')[0];
+        self::assertSame([['disclosure-closed', 73, 54, 6, '008000']], $this->bullets($page));
+        $lines = array_values(array_filter($page, static fn ($item) => $item instanceof TextLine));
+        self::assertSame(['Orders', 'Returns'], array_column($lines, 'text'));
+        self::assertSame('2.', $lines[1]->markers[0]->text);
+    }
+
+    public function testDisclosureMarkersRespectOverridesAndPageBreaks(): void
+    {
+        $css = 'ul{list-style-type:disclosure-open}li:first-child::marker{content:none}'
+            .'li+li{break-before:page}li:last-child::marker{content:"X "}';
+        $pages = $this->pages('<ul><li>A<li>B<li>C</ul>', $css);
+        self::assertCount(3, $pages);
+        self::assertSame([], $this->bullets($pages[0]));
+        self::assertSame([['disclosure-open', 29, 14, 6, '000000']], $this->bullets($pages[1]));
+        self::assertSame([], $this->bullets($pages[2]));
+        self::assertSame('X', $pages[2][0]->markers[0]->text);
+    }
+
     public function testUpstreamListTypeHints(): void
     {
         $html = file_get_contents(__DIR__.'/../proof/wpt/html/rendering/non-replaced-elements/lists/lists-styles.html');

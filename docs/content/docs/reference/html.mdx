@@ -1294,6 +1294,22 @@ Use `list-style-type` on a list or an individual item. All three list elements a
 
 By default, a bullet uses the item's text color and font size. At 16 pixels, the bullet is 6 pixels across. Its center sits 12 pixels to the left of the item's border and 5 pixels above the first baseline. These distances scale with the font size. The PDF draws each [bullet as a shape](https://www.w3.org/TR/css-counter-styles-3/#simple-symbolic). Copying the text omits the shape. The `list-item` counter still advances, so `li::before { content: counter(list-item) }` can show the number alongside the bullet.
 
+The [disclosure markers](https://www.w3.org/TR/css-counter-styles-3/#simple-symbolic) are solid triangles. In Galley’s horizontal, left-to-right layout, `disclosure-closed` points right and `disclosure-open` points down. Both use the same size and position as the other bullets. Set them in CSS. The HTML `type` attribute accepts neither name as a marker style.
+
+```html
+<style>
+  ul { list-style: disclosure-closed inside }
+  li:first-child { list-style-type: disclosure-open }
+  li::marker { color: navy }
+</style>
+<ul>
+  <li>Orders</li>
+  <li>Returns</li>
+</ul>
+```
+
+A navy triangle points down before `Orders` and right before `Returns`. These markers are static. The names also work as [bookmark symbols](#symbols-in-bookmark-labels), where Galley uses text characters.
+
 ### CSS list items
 
 Set [`display: list-item`](https://www.w3.org/TR/css-display-3/#list-items) on `body`, a [content block](#content-blocks), an [inline text element](#inline-fonts) or a [generated prefix or suffix](#generated-text). Galley lays out each item as a block. The item takes a step in the `list-item` counter even when its [marker](#list-markers) is hidden. An element with `display: none` takes no step.
