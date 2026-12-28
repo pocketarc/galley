@@ -40,6 +40,9 @@ final class PdfPageLabels
     {
         $style = null;
         foreach ($boxes as $box) {
+            if (!$box['visible']) {
+                continue;
+            }
             foreach ($box['content']->pageStyles() as $candidate) {
                 // PDF allows only one label per page, even when the margins show the same counter in different styles.
                 if ($style !== null && $style !== $candidate

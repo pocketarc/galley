@@ -1146,6 +1146,8 @@ sources:
   - proof/wpt/css/css-page/page-size-013-print-ref.html
   - proof/wpt/css/css-page/page-size-014-print.html
   - proof/wpt/css/css-page/page-size-014-print-ref.html
+  - proof/wpt/css/css-page/page-visibility-hidden-001-print.html
+  - proof/wpt/css/css-page/page-visibility-hidden-001-print-ref.html
   - proof/wpt/css/css-page/parsing/size-invalid.html
   - proof/wpt/css/css-page/parsing/size-valid.html
   - proof/wpt/css/css-sizing/parsing/box-sizing-invalid.html
@@ -1757,6 +1759,7 @@ sources:
   - tests/PageBreakAliasTest.php
   - tests/WidowsOrphansTest.php
   - tests/PageVariablesTest.php
+  - tests/PageVisibilityTest.php
   - tests/PageFontTest.php
   - tests/PageFontSizeTest.php
   - tests/PageLabelIndentationTest.php
@@ -3533,7 +3536,7 @@ In `escaped-at-rules-print.html`, a print media query contains a [feature query]
 
 Both sheets measure 220 by 120 pixels and show `Order 17` at the top left. The test defines a cyclic [counter style](/reference/html/#named-counter-styles) called `Side`. The page number selects `Front` on the first sheet and `Back` on the second. The reference sets the footer text directly and uses `@page :left` to change it on the second sheet.
 
-The pixels show the footer text, but a PDF viewer also reads page labels from the document catalog. `SupportsTest.php` checks that the labels there agree with the footers. It also compares PDFs before and after escaping at-rule names in copies of 40 CSS Page tests, two margin box tests and 37 CSS Conditional Rules tests. These 79 checks run outside Proof.
+The pixels show the footer text, but a PDF viewer also reads page labels from the document catalog. `SupportsTest.php` checks that the labels there agree with the footers. It also compares PDFs before and after escaping at-rule names in copies of 41 CSS Page tests, two margin box tests and 37 CSS Conditional Rules tests. These 80 checks run outside Proof.
 
 ## Why both fruit names print in navy
 
@@ -3649,11 +3652,11 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 654 comparisons. In 367 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 56 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 655 comparisons. In 368 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 57 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Nine more comparisons pair unchanged WPT inputs with local references. Two check [automatic page margins](#where-the-extra-space-goes). Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
-Of the 56 CSS Page pairs, 17 check named pages, five check pagination, eleven check page sizing, three check orientation after the first page and five check [page rotation](#how-the-rotation-test-distinguishes-left-from-right). Seven check margins, including four that use the root font size and one that uses a custom property. The remaining eight check [facing pages](#why-the-yellow-squares-change-corners), a print media query, [a background across body margins](#why-yellow-reaches-the-edges), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [page padding](/explanation/visual-tests/#why-the-pink-strips-have-four-different-widths), [page outlines](/explanation/visual-tests/#why-the-green-line-reaches-the-sheet-edge) and [a page border with `display: none`](/explanation/visual-tests/#why-the-page-stays-visible).
+Of the 57 CSS Page pairs, 17 check named pages, five check pagination, eleven check page sizing, three check orientation after the first page and five check [page rotation](#how-the-rotation-test-distinguishes-left-from-right). Seven check margins, including four that use the root font size and one that uses a custom property. One checks [a hidden page border](#why-the-hidden-border-still-takes-up-space). The remaining eight check [facing pages](#why-the-yellow-squares-change-corners), a print media query, [a background across body margins](#why-yellow-reaches-the-edges), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [page padding](/explanation/visual-tests/#why-the-pink-strips-have-four-different-widths), [page outlines](/explanation/visual-tests/#why-the-green-line-reaches-the-sheet-edge) and [a page border with `display: none`](/explanation/visual-tests/#why-the-page-stays-visible).
 
 ### Named pages
 
@@ -4150,6 +4153,12 @@ In [`page-box-011`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf
 The [reference](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-011-print-ref.html) puts the border, padding and yellow background on `body`. With `height: 100vh` and `box-sizing: border-box`, the body reaches the bottom of the sheet. Its border should line up with the page border in the test.
 
 Both files leave 440 pixels across for text on a 480-pixel sheet. `PageBorderTest.php` checks the sentence, both line positions and all four black strips in each PDF. A missing line or border in both files could otherwise pass the pixel comparison.
+
+## Why the hidden border still takes up space
+
+In [the page visibility test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-visibility-hidden-001-print.html), `@page` sets a solid red border and `visibility: hidden`. The reference keeps the border solid and makes its color transparent. Both sheets should show the same sentence in the same place. Removing the border would move the sentence up and to the left. Hiding the document would erase it.
+
+`PageVisibilityTest.php` checks a similar distinction in the [page margins](/reference/html/#page-visibility). A hidden 80-pixel box on the left of a 200-pixel row leaves 40 pixels for the centered box. The other 80 pixels keep that box centered. The test checks that only the center background prints and that it spans exactly 40 pixels.
 
 ## Why the end alignment reference uses padding
 

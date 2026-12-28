@@ -178,7 +178,9 @@ final class MarginLayout
             if (isset($box['outline'])) {
                 $items[] = new Outline($left, $top, $width, $height, ...$box['outline']);
             }
-            yield [$box['z-index'], $items];
+            if ($box['visible']) {
+                yield [$box['z-index'], $items];
+            }
         }
     }
 

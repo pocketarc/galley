@@ -127,7 +127,8 @@ final class PdfWriter
             $delta = $paper->heightPt - $paper->heightPx * self::POINTS_PER_PX;
             $stream = $delta === 0.0 ? '' : sprintf("1 0 0 1 0 %.6F cm\n", $delta);
             $pageBackground = $flow->pageBackgroundFor($pageName, $pageIndex);
-            if ($pageBackground !== null) {
+            $pageVisible = $flow->pageVisible($pageName, $pageIndex);
+            if ($pageVisible && $pageBackground !== null) {
                 $extension = max(0.0, $paper->bleedPt) / self::POINTS_PER_PX;
                 $stream .= $this->drawPaint(new Rectangle($pageBackground, -$extension, -$extension,
                     $paper->widthPt / self::POINTS_PER_PX + 2 * $extension,
@@ -140,7 +141,7 @@ final class PdfWriter
                     $paper->heightPt / self::POINTS_PER_PX) : null;
                 $stream .= $this->drawPaint($canvas, $paper, $trim);
             }
-            if ($paper->hasBorder()) {
+            if ($pageVisible && $paper->hasBorder()) {
                 $stream .= $this->drawPageBorder($paper, $flow->pageBorderColorsFor($pageName, $pageIndex),
                     $flow->pageBorderStylesFor($pageName, $pageIndex));
             }
@@ -234,7 +235,7 @@ final class PdfWriter
                 $stream .= $this->drawOutline($paper, $item);
             }
             $outline = $flow->pageOutlineFor($pageName, $pageIndex);
-            if ($outline !== null) {
+            if ($pageVisible && $outline !== null) {
                 $stream .= $this->drawOutline($paper, new Outline($paper->marginLeftPx, $paper->marginTopPx,
                     $paper->widthInsideMarginsPx, $paper->heightInsideMarginsPx, ...$outline));
             }

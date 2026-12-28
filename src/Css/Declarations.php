@@ -462,8 +462,21 @@ final class Declarations
         return $offset === null ? [] : [$name => $offset];
     }
 
+    private static function visibility(string $value): array
+    {
+        return match ($value) {
+            'visible', 'hidden', 'collapse' => ['visibility' => $value],
+            'initial' => ['visibility' => 'visible'],
+            'inherit', 'unset' => ['visibility' => null],
+            default => [],
+        };
+    }
+
     private static function page(string $name, string $value): array
     {
+        if ($name === 'visibility') {
+            return self::visibility($value);
+        }
         if ($name === 'box-sizing' || in_array($name, self::ALIGNMENT_PROPERTIES, true)) {
             return self::element($name, $value);
         }
@@ -863,6 +876,8 @@ final class Declarations
                 $properties = self::dimension($name, strtolower($value));
             } elseif ($name === 'content') {
                 $properties = [$name => MarginContent::parse($value, $strings, $styles)];
+            } elseif ($name === 'visibility') {
+                $properties = self::visibility(strtolower($value));
             } elseif ($name === 'vertical-align' && in_array(strtolower($value), ['initial', 'unset'], true)) {
                 $properties = [$name => null];
             } else {

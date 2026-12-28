@@ -1058,6 +1058,8 @@ Use `@page { margin: 24px; padding: 8px 12px }` to leave space between the page 
 
 Use `@page { margin: 24px; border: 2px solid navy; padding: 8px }` to draw a navy border on every sheet. The outer edge of the border is 24 pixels from the edge of the sheet. With a 2-pixel border and 8 pixels of padding, the text starts 34 pixels from the sheet edge. On a fixed-size sheet, thicker borders leave less room for text. A border on `body` extends across page breaks. Its top edge appears only on the first sheet and its bottom edge only on the last.
 
+Use `@page :first { visibility: hidden }` to hide the first page's background, border, outline and margin boxes. The border still takes up space. The document text and its background stay visible. To keep the page number visible, set `visibility: visible` on the margin box that contains it.
+
 In `@page`, use `size: 3.35in 2.15in` to print a card that measures 241.2 by 154.8 points. Galley uses 322 by 206 pixels for layout. A `0.1in` page margin is rounded to 10 pixels on each side.
 
 Use `@page { size: A4; bleed: 3mm; background: navy }` to print a navy background 3 mm past each edge. The printed sheet measures 216 by 303 mm. Trimming it to A4 leaves the text and margins in their original positions.
@@ -1232,11 +1234,11 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof runs 654 visual comparisons. In 367 of them, both the test and its reference come unchanged from Web Platform Tests (WPT).
+Proof runs 655 visual comparisons. In 368 of them, both the test and its reference come unchanged from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
-| [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) | 56 |
+| [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) | 57 |
 | CSS Color | 181 |
 | CSS Custom Properties | 64 |
 | CSS Conditional Rules | 37 |
@@ -1259,6 +1261,7 @@ Proof uses its default print settings for the CSS Page tests.
 - 4 check how the root font size affects page margins.
 - Two tests check where the page margins end. One has [a different margin on each edge](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-margin-001-print.html). In the other, [the page inherits a half-inch margin from the root](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-margin-006-print.html). The yellow root background starts at the inner edge of the page margin. On the first sheet, the cyan body background starts another half inch in.
 - In one test, [the page inherits a custom property from the root](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-context-inherits-from-root-custom-property-print.html). Its value sets the margins on both sheets.
+- The [page visibility test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-visibility-hidden-001-print.html) compares a hidden page border in the test PDF with a transparent border in the reference PDF. The sentence must appear in the same position in both PDFs.
 - Five cover page rotation. In three, Proof compares the second sheet with a reference that has borders on different edges. In the other two, only the rotated sheet should differ from the reference. A black border is cyan on that sheet.
 - 1 covers print media queries.
 - The [facing pages test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-left-right-001-print.html) uses different margins on its left and right pages. Its WPT reference clips four yellow squares with `overflow: clip` and positions them with block margins.
