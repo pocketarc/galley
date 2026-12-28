@@ -175,6 +175,7 @@ sources:
   - tests/FontWeightTest.php
   - tests/FunctionalColorParsingTest.php
   - tests/HeadingSelectorTest.php
+  - tests/DocumentStartLinkTest.php
   - tests/InternalLinkTest.php
   - tests/HeadingTest.php
   - tests/HorizontalRuleTest.php
@@ -883,11 +884,30 @@ The selector has the specificity of one class. Galley rejects the form with a pa
 
 #### Clickable links in the PDF
 
-With [`internalLinks: true`](/reference/php/#pdf), a reader can click the text of a link to jump to its destination in the PDF. Galley uses the same [fragment lookup](#cross-references) as `target-text()`. The destination can be an ID or a [named anchor](#named-anchors). An empty `href`, a bare `#`, an external URL or a reference to a hidden or missing element produces no clickable area.
+With [`internalLinks: true`](/reference/php/#pdf), a reader can click the text of a link to jump to its destination in the PDF. Galley uses the same [fragment lookup](#cross-references) as `target-text()`. The destination can be an ID or a [named anchor](#named-anchors). An empty `href`, an external URL or a reference to a hidden element produces no clickable area. A missing element leaves the link inactive unless the fragment identifies the [start of the document](#links-to-the-start-of-the-document).
 
 In the example above, the whole `Fees / 2` label takes the reader to the second sheet. The link still goes to that sheet if a page counter reset changes the printed number. `Guide (/guide#fees)` stays plain text.
 
 Each visible line of a wrapped link has its own clickable area. The areas follow the text across page breaks and stop at [clipping edges](#clipping-text-and-decorations).
+
+#### Links to the start of the document
+
+With `internalLinks: true`, `href="#"` takes the reader to the top of the first sheet at the current zoom. The link works even when the cover has no ID or page number.
+
+```html
+<style>section { break-before: page }</style>
+<h1>Terms</h1>
+<section>
+  <h2>Fees</h2>
+  <p><a href="#">Back to top</a></p>
+</section>
+```
+
+The link on the second sheet returns to the cover. Replacing `#` with `#top` gives the same result here. If you add `id="top"` to the `<h2>`, `#top` goes to that heading instead. A hidden match leaves the link inactive.
+
+Galley checks IDs and anchor names first, with case-sensitive comparisons. If neither matches, it follows the [HTML rule for the top of the document](https://html.spec.whatwg.org/multipage/browsing-the-web.html#the-indicated-part-of-the-document). After one round of percent decoding, any ASCII capitalization of `top` works, including `#TOP` and `#%74op`.
+
+A link to the start of the document has no target element. In this case, [`target-text()`](#cross-references) and [`target-counter()`](#page-numbers-in-cross-references) contribute an empty string.
 
 #### Accessible link names
 

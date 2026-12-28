@@ -109,7 +109,6 @@ final class InternalLinkTest extends TestCase
     #[TestWith(['#missing'])]
     #[TestWith(['#hidden'])]
     #[TestWith(['#none'])]
-    #[TestWith(['#'])]
     #[TestWith([''])]
     #[TestWith(['#%ZZ'])]
     #[TestWith(['/guide#t'])]

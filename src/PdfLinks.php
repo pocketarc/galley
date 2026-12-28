@@ -11,16 +11,29 @@ use PocketArc\Galley\Layout\TextLine;
 
 final class PdfLinks
 {
+    private ?string $start = null;
     private array $destinations = [];
     private array $lastLink = [];
     private array $links = [];
 
+    public function start(Paper $paper, int $page): void
+    {
+        $top = $paper->orientation === PageOrientation::RotateRight ? 0 : $paper->heightPt;
+        $this->start = self::position($paper, $page, $top);
+    }
+
     public function destination(LayoutTarget $target, Paper $paper, int $page): void
     {
-        $left = $paper->orientation === PageOrientation::RotateLeft ? $paper->widthPt : 0;
         $edge = $paper->orientation === PageOrientation::RotateRight ? $target->bottomPx : $target->topPx;
         $top = $paper->heightPt - $edge * Paper::POINTS_PER_PX;
-        $this->destinations[$target->key] ??= sprintf('[%d 0 R /XYZ %.6F %.6F null]', $page, $left, $top);
+        $this->destinations[$target->key] ??= self::position($paper, $page, $top);
+    }
+
+    private static function position(Paper $paper, int $page, float $top): string
+    {
+        $left = $paper->orientation === PageOrientation::RotateLeft ? $paper->widthPt : 0;
+
+        return sprintf('[%d 0 R /XYZ %.6F %.6F null]', $page, $left, $top);
     }
 
     public function tags(
@@ -100,7 +113,7 @@ final class PdfLinks
         $labels = [];
         foreach ($this->links as $id => $link) {
             $source = $link['source'];
-            $dest = $this->destinations[$source->key] ?? null;
+            $dest = $source->key === null ? $this->start : ($this->destinations[$source->key] ?? null);
             $alt = '';
             if ($dest !== null && $source->label !== '') {
                 $key = spl_object_id($source);

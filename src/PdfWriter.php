@@ -91,6 +91,9 @@ final class PdfWriter
             }
             $pageId = count($objects) + 1;
             $contentId = $pageId + 1;
+            if ($pageIndex === 0) {
+                $links->start($paper, $pageId);
+            }
             $kids[] = "{$pageId} 0 R";
             $papers[] = $paper;
             $sheet = self::pageBox($paper, $paper->mediaExtensionPt);
