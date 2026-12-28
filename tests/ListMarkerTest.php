@@ -17,6 +17,125 @@ use PocketArc\Galley\Pdf;
 
 final class ListMarkerTest extends PaginationTestCase
 {
+    private const string FACING = '@page {size:120px 24px; margin:0} @page :right {width:72px}'
+        .'html {font:20px/24px Courier}';
+    private const string INSIDE = 'ol {padding:0; list-style:decimal inside}';
+    private const string TALL = '@page {height:48px} ol {padding-left:36px} li::marker {font:20px/36px Courier}';
+    private const string MARGINS = '@page {width:144px; margin-left:24px} @page :right {width:84px; margin-left:12px}';
+
+    public function testAnOutsideMarkerAppearsOnlyOnTheFirstSheetOfEachItem(): void
+    {
+        $pages = $this->pages('<ol><li>ABCDEFGHIJKL<li>A</ol>', 'ol {padding-left:36px}', self::FACING);
+        self::assertSame([
+            [['ABC', 36, 18]],
+            [['DEFGHIJ', 36, 18]],
+            [['KL', 36, 18]],
+            [['A', 36, 18]],
+        ], $this->lines($pages));
+        self::assertSame('1.', $pages[0][0]->markers[0]->text);
+        self::assertSame([], $pages[1][0]->markers);
+        self::assertSame([], $pages[2][0]->markers);
+        self::assertSame('2.', $pages[3][0]->markers[0]->text);
+    }
+
+    public function testOnlyTheFirstLineReservesSpaceForAnInsideMarker(): void
+    {
+        $pages = $this->pages('<ol><li>AB CDEFGHIJ KLMN<li>A</ol>', self::INSIDE, self::FACING);
+        self::assertSame([
+            [['AB', 36, 18]],
+            [['CDEFGHIJ', 0, 18]],
+            [['KLMN', 0, 18]],
+            [['A', 36, 18]],
+        ], $this->lines($pages));
+    }
+
+    public function testAnInsideMarkerCanOccupyALineByItselfOnANarrowSheet(): void
+    {
+        $this->assertPdfPages(self::FACING.self::INSIDE.'@page :right {width:36px}',
+            '<ol><li>ABCDEFGHIJKLMN<li>B</ol>', ['1.', 'ABCDEFGHIJ', 'KLM', 'N', '2.', 'B']);
+    }
+
+    public function testTheFirstLineStartsOnTheNextSheetIfTheMarkerIsTooTallForTheRemainingSpace(): void
+    {
+        $pages = $this->pages('A<br>B<br>C<ol><li>ABCDEFGHIJKL</ol>', self::TALL, self::FACING);
+        self::assertSame([
+            [['A', 0, 18], ['B', 0, 42]],
+            [['C', 0, 18]],
+            [['ABC', 36, 24]],
+            [['DEFGHIJ', 36, 18], ['KL', 36, 42]],
+        ], $this->lines($pages));
+        self::assertSame('1.', $pages[2][0]->markers[0]->text);
+        self::assertSame(24, $pages[2][0]->markers[0]->baselinePx);
+    }
+
+    public function testTheMarkerAndTextMustFitOnTheNextSheet(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('does not fit in the printable area');
+        $this->pages('A<br>B<ol><li>D</ol>', self::TALL.'@page :right {height:30px}', self::FACING);
+    }
+
+    public function testEachNestedMarkerSharesABaselineWithTheFirstLineOfItsItem(): void
+    {
+        $css = '@page {width:144px} @page :right {width:108px} ol {padding-left:36px} ol ol {list-style:upper-alpha}';
+        $pages = $this->pages('A<br>B<ol><li><ol><li>ABCDEF</ol></ol>', $css, self::FACING);
+        self::assertSame([[['ABC', 72, 18]], [['DEF', 72, 18]]], $this->lines(array_slice($pages, 2)));
+        $markers = $pages[2][0]->markers;
+        self::assertSame(['1.', 'A.'], array_column($markers, 'text'));
+        self::assertSame([0, 36], array_column($markers, 'leftPx'));
+        self::assertSame([18, 18], array_column($markers, 'baselinePx'));
+        self::assertSame([], $pages[3][0]->markers);
+    }
+
+    public function testEmptyItemsAreNumberedOnAlternatingSheets(): void
+    {
+        $this->assertPdfPages(self::FACING.'ol {padding-left:36px}', '<ol><li><li><li><li></ol>', ['1.', '2.', '3.', '4.']);
+    }
+
+    public function testBulletPositionsAreRelativeToTheContentEdgeOnFacingPages(): void
+    {
+        $pages = $this->pages('<ul><li>A<li>B<li>C<li>D</ul>', self::MARGINS.'ul {padding-left:24px}', self::FACING);
+        self::assertSame([[['A', 36, 18]], [['B', 48, 18]], [['C', 36, 18]], [['D', 48, 18]]], $this->lines($pages));
+        foreach ([17.25, 29.25, 17.25, 29.25] as $i => $left) {
+            $bullet = $pages[$i][0];
+            self::assertInstanceOf(Bullet::class, $bullet);
+            self::assertSame($left, $bullet->bounds->leftPx);
+            self::assertSame(8.0, $bullet->bounds->topPx);
+        }
+    }
+
+    public function testContinuationSheetsReserveNoExtraHeightForATallMarker(): void
+    {
+        $this->assertPdfPages(self::FACING.self::TALL, 'A<br>B<br>C<ol><li>A<br>B<br>C<br>D</ol>',
+            ['AB', 'C', '1.A', 'BC', 'D']);
+    }
+
+    public function testAnInsideMarkerMustFitOnTheSheetWhereItsItemStarts(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The inside list marker is too wide for the first line.');
+        $this->pages('A<br>B<ol><li>C</ol>', self::INSIDE.'@page :right {width:24px}', self::FACING);
+    }
+
+    public function testAnOutsideMarkerCanAppearInTheMarginOfTheSheetWhereItsItemStarts(): void
+    {
+        $pages = $this->pages('<ol><li>A<li>B<li>C<li>D</ol>', self::MARGINS.'ol {padding-left:24px}', self::FACING);
+        self::assertSame([0, 12, 0, 12], array_map(static fn (array $page) => $page[0]->markers[0]->leftPx, $pages));
+    }
+
+    public function testMarkersAndLeadersShareTheFirstLineOnEachSheet(): void
+    {
+        $css = self::INSIDE.'li::after {content:leader(dotted) "1"} @page {width:144px} @page :right {width:96px}';
+        $pages = $this->pages('<ol><li>A<li>B<li>C<li>D</ol>', $css, self::FACING);
+        self::assertSame([
+            [['A...1', 36, 18]],
+            [['B.......1', 36, 18]],
+            [['C...1', 36, 18]],
+            [['D.......1', 36, 18]],
+        ], $this->lines($pages));
+        self::assertSame(['1.', '2.', '3.', '4.'], array_map(static fn (array $page) => $page[0]->markers[0]->text, $pages));
+    }
+
     private function linesFor(string $css, string $html = '<ol><li>A<li>B</ol>'): array
     {
         $lines = [];

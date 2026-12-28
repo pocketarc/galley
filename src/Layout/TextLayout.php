@@ -1008,7 +1008,6 @@ final class TextLayout
     {
         if ($this->wrapPerSheet && ($block->height !== null || $block->minimumHeight > 0 || $block->intrinsicHeight > 0
             || $block->paddingTop !== 0 || $block->paddingBottom !== 0 || $block->borderTop > 0 || $block->borderBottom > 0
-            || $block->marker !== null
             || $block->breakBefore === PageBreak::Avoid || $block->breakAfter === PageBreak::Avoid
             || $block->breakInside === PageBreak::Avoid)) {
             throw new InvalidArgumentException(Paginator::WIDTH_CHANGE);
@@ -1336,12 +1335,33 @@ final class TextLayout
                 throw new InvalidArgumentException(Paginator::WIDTH_CHANGE);
             }
             // If the line and the gap above it don't fit, the line must wrap at the next sheet's width.
-            if ($this->sheetBottom !== null && $this->cursor + $this->gapBeforeLine() + $alignment->font->lineHeightPx
-                > $this->sheetBottom) {
+            if ($this->sheetBottom !== null && $this->cursor + $this->gapBeforeLine()
+                + $this->firstLineHeight($parent->breaker ?? $this->breaker) > $this->sheetBottom) {
                 yield from $this->nextTextSheet();
             }
         }
         yield from $this->wrapLines($text, $parent, $keepEmpty, $name, $inline, $firstInBlock, $start, $continuation);
+    }
+
+    private function firstLineHeight(LineBreaker $breaker): int
+    {
+        if ($this->pendingMarkers === []) {
+            return $breaker->lineHeight;
+        }
+
+        [$above, $below] = $this->lineMetrics($breaker->base)->place([], []);
+
+        return $above + $below;
+    }
+
+    private function lineMetrics(InlineBox $base): LineMetrics
+    {
+        $metrics = new LineMetrics($base);
+        foreach ($this->pendingMarkers as [, $markerBreaker]) {
+            $metrics->include($markerBreaker->base);
+        }
+
+        return $metrics;
     }
 
     private function gapBeforeLine(): int
@@ -1634,10 +1654,7 @@ final class TextLayout
         $base = $breaker->base;
         [$color, $colors, $languages, $font, $faces, $decorations, $sizes, $boxes, $struts, $links] = $styles
             ?? [$parent->color ?? Color::BLACK, [], [], $base, [], [], [], [], [], []];
-        $metrics = new LineMetrics($base);
-        foreach ($this->pendingMarkers as [, $markerBreaker]) {
-            $metrics->include($markerBreaker->base);
-        }
+        $metrics = $this->lineMetrics($base);
         foreach ($struts as $strut) {
             $metrics->include($strut);
         }

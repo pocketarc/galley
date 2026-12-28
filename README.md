@@ -1047,8 +1047,8 @@ Galley can rewrap text when the printable width changes at an automatic page bre
 - Use automatic block heights with no minimum height.
 - Omit padding and borders at the top and bottom of each block. Vertical margins can collapse between blocks. Use `margin-break: keep` to keep a top margin at an automatic page break.
 - In a separate formatting context (for example, with `display: flow-root`), any enclosed bottom margin must fit on the same sheet as the last line. Margins alone must not occupy a row, even in an empty block.
-- Omit list markers. The `leader()` pattern and the following label must fit together on one line. Galley uses the printable width of the sheet where they appear.
-- Keep the line height uniform within each run, even when inline styles change. Line heights can differ between paragraphs.
+- The `leader()` pattern and the following label must fit together on one line. Galley uses the printable width of the sheet where they appear.
+- You can use list markers when the printable width alternates at automatic page breaks after sheet two. Text height must be uniform within each run but can differ between paragraphs. Both inside and outside markers can be taller than the surrounding text. If the first line and its marker don't fit in the remaining space, Galley starts the item on the next sheet.
 
 For other layouts, Galley uses the regular break planner. The printable width can change automatically between the first and second sheets. To change it after the second sheet, force a page break or change the page name.
 
