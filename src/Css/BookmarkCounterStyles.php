@@ -35,6 +35,14 @@ final class BookmarkCounterStyles
         'katakana-iroha' => 'イロハニホヘトチリヌルヲワカヨタレソツネナラムウヰノオクヤマケフコエテアサキユメミシヱヒモセス',
     ];
 
+    private const array CYCLIC = [
+        'disc' => '•',
+        'circle' => '◦',
+        'square' => '▪',
+        'disclosure-open' => '▾',
+        'disclosure-closed' => '▸',
+    ];
+
     private const array FIXED = [
         'cjk-earthly-branch' => '子丑寅卯辰巳午未申酉戌亥',
         'cjk-heavenly-stem' => '甲乙丙丁戊己庚辛壬癸',
@@ -101,6 +109,9 @@ final class BookmarkCounterStyles
         }
         foreach (self::ALPHABETIC as $name => $letters) {
             $styles[$name] = CounterSymbols::create('alphabetic', self::symbols($letters));
+        }
+        foreach (self::CYCLIC as $name => $symbol) {
+            $styles[$name] = CounterSymbols::create('cyclic', [$symbol]);
         }
         foreach (self::FIXED as $name => $symbols) {
             $styles[$name] = CounterSymbols::create('fixed', self::symbols($symbols), fallback: 'cjk-decimal');

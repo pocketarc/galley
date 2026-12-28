@@ -1644,6 +1644,33 @@ The [additive styles](#additive-counter-styles) below use `decimal` outside thei
 | `georgian` | 1–19999 | `ა` | `იბ` | `ცკვ` |
 | `hebrew` | 1–10999 | `א` | `יב` | `ב׳כו` |
 
+#### Symbols in bookmark labels
+
+Each of these [predefined counter styles](https://www.w3.org/TR/css-counter-styles-3/#predefined-counters) produces one symbol for any counter value, including zero and negative numbers. In `bookmark-label`, use them with `counter()`, `counters()`, `target-counter()` or `target-counters()`. The functions add no space after the symbol.
+
+| Style | Symbol |
+| --- | --- |
+| `disc` | `•` |
+| `circle` | `◦` |
+| `square` | `▪` |
+| `disclosure-open` | `▾` |
+| `disclosure-closed` | `▸` |
+
+```html
+<style>
+  h1 {
+    bookmark-label: counter(page, disclosure-closed) " " content();
+    bookmark-state: closed;
+  }
+</style>
+<h1>Orders</h1>
+<h2>Returns</h2>
+```
+
+The label reads `▸ Orders`. The [`bookmark-state` property](#pdf-bookmarks) initially hides the child bookmark `Returns`. Expanding the bookmark in a PDF viewer reveals `Returns` and leaves the triangle in the label unchanged. The viewer supplies its own control for expanding and collapsing the bookmark.
+
+You can [extend](#extending-a-counter-style) these five styles or use them as [fallbacks](#counter-ranges-and-fallbacks). Galley rejects an `@counter-style` rule that redefines any of the five names.
+
 #### Bookmark labels from attributes
 
 Use [`attr()`](https://drafts.csswg.org/css-values-5/#attr-notation) to read a value from the heading or paragraph that creates the bookmark.
@@ -4482,7 +4509,7 @@ The optional second argument of `counter()` and third argument of `counters()` a
 | `lower-alpha`, `upper-alpha` | Letters for positive values. After `z` or `Z` comes `aa` or `AA`. Zero and negative values print in decimal. |
 | `lower-latin`, `upper-latin` | Aliases for `lower-alpha` and `upper-alpha`, respectively. |
 
-In `bookmark-label`, Galley also supports [additional digit sets](#digits-in-bookmark-labels) and [letters and traditional numerals](#letters-and-traditional-numerals-in-bookmark-labels). An unknown style raises `InvalidArgumentException`.
+In `bookmark-label`, Galley also supports [additional digit sets](#digits-in-bookmark-labels), [letters and traditional numerals](#letters-and-traditional-numerals-in-bookmark-labels) and [symbols](#symbols-in-bookmark-labels). An unknown style raises `InvalidArgumentException`.
 
 ### Inline counter styles
 
