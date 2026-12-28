@@ -55,7 +55,7 @@ final class Row
     public function breakPenalty(): int
     {
         return match ($this->breakBefore) {
-            PageBreak::Forced => 0,
+            PageBreak::Forced, PageBreak::Left, PageBreak::Right => 0,
             PageBreak::Auto => $this->avoidInsideDepth,
             PageBreak::Avoid => $this->avoidInsideDepth + 1,
         };

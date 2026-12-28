@@ -91,7 +91,7 @@ final class PaginationVariablesTest extends PaginationTestCase
     #[TestWith(['p{break-inside:var(--x,page)}'])]
     #[TestWith(['p{page-break-before:var(--x,page)}'])]
     #[TestWith(['p{page-break-after:var(--x,avoid-page)}'])]
-    #[TestWith(['p{break-after:var(--x,right)}'])]
+    #[TestWith(['p{break-after:var(--x,column)}'])]
     #[TestWith(['@page{page:var(--x,Notes)}'])]
     #[TestWith(['@page{@top-left{break-before:var(--x,page)}}'])]
     #[TestWith(['span{page:var(--x,Report)}'])]

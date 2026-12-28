@@ -95,6 +95,10 @@ final class TextLayout
         $limits = [];
         $used = 0;
         foreach ($layout->groups($sections) as $rows) {
+            if ($rows === null) {
+                yield [$flow->paperFor('', $layout->sheetIndex), [], ''];
+                continue;
+            }
             if ($rows !== []) {
                 $offset = $used - $rows[0]->top;
                 foreach ($rows as $row) {
@@ -149,11 +153,13 @@ final class TextLayout
         }
         // The innermost block's minimum height must be on top of the stack.
         yield array_reverse($this->openedMinimums);
-        $this->sheetIndex = $side === 0 ? 2 : 1;
-        while ($rows->current() === PageBreak::Forced) {
+        while (($break = $rows->current()) instanceof PageBreak) {
+            // A blank page can follow either ending side.
+            $start = $break->parity($this->flow->startsLeft) ?? $side;
+            $this->sheetIndex = $start === 0 ? 2 : 1;
             $this->openedMinimums = $this->closedMinimums = [];
             $this->sectionError = null;
-            yield $this->measureSection($rows, $side);
+            yield $this->measureSection($rows, $start);
             // Both page-side iterators must reach the same forced break, even if one side has failed.
             $this->skippingSection = true;
             while ($rows->current() instanceof Row) {
@@ -305,7 +311,7 @@ final class TextLayout
 
             return [$plan, $rows->getReturn() === SectionFailure::PageLimit];
         };
-        foreach (Paginator::groups($this->rows(), $nextPaper, $planFrom, $resume, $coverProgress, $sections) as $rows) {
+        foreach (Paginator::groups($this->rows(), $nextPaper, $planFrom, $resume, $coverProgress, $sections, $this->flow->startsLeft) as $rows) {
             yield $rows;
             ++$this->sheetIndex;
         }
@@ -639,7 +645,7 @@ final class TextLayout
     private function remainingRows(self $probe, Generator $rows, int $top, PageCapacity $capacity): Generator
     {
         while (($row = $rows->current()) !== null) {
-            if ($row === PageBreak::Forced) {
+            if ($row instanceof PageBreak) {
                 // Earlier forced breaks must fall on the same sheets in both iterators.
                 $index = $this->forcedSheets[count($probe->forcedSheets)] ?? null;
                 if ($index === null) {
@@ -662,9 +668,9 @@ final class TextLayout
 
     private function selectPage(string $name, PageBreak $before): Generator
     {
-        if ($this->rowCount > 0 && ($name !== $this->pageName || $before === PageBreak::Forced)) {
+        if ($this->rowCount > 0 && ($name !== $this->pageName || $before->forcesPage())) {
             // A preceding block can span several sheets and change which side the next section starts on.
-            yield PageBreak::Forced;
+            yield $before->forcesPage() ? $before : PageBreak::Forced;
             $this->forcedSheets[] = $this->sheetIndex;
         } elseif ($this->resumeAfter === 0 || $this->rowCount !== $this->resumeAfter) {
             return;
@@ -698,10 +704,10 @@ final class TextLayout
         $opening = true;
         $forced = false;
         foreach ($this->contents($this->flow, null, $this->pageName) as $row) {
-            if ($this->openingOnly && $row === PageBreak::Forced) {
+            if ($this->openingOnly && $row instanceof PageBreak) {
                 return;
             }
-            if ($row === PageBreak::Forced) {
+            if ($row instanceof PageBreak) {
                 $forced = true;
             } elseif ($opening || $forced) {
                 // A forced break preserves the next row's top margin. An automatic break starts it at the sheet's top.
@@ -787,7 +793,7 @@ final class TextLayout
                     // A hidden block can change the running title without interrupting the surrounding text.
                     $inline->addStrings($part);
                 } elseif ($part->inline || $this->rowCount === $start || $this->pendingStrings !== []
-                    || $this->pendingAfter === PageBreak::Forced || $this->pendingBefore === PageBreak::Forced) {
+                    || $this->pendingAfter->forcesPage() || $this->pendingBefore->forcesPage()) {
                     // Applying a hidden heading's title before paginating the section's first row can put the title on the previous page.
                     $this->pendingStrings[] = $part;
                 } else {
@@ -840,8 +846,11 @@ final class TextLayout
         if ($this->resumeAfter > 0 && $this->rowCount === $this->resumeAfter) {
             return $this->flow->paperFor($name, $this->sheetIndex);
         }
-        if ($this->rowCount > 0 && ($name !== $this->pageName || $before === PageBreak::Forced)) {
-            return $this->flow->paperFor($name, $this->sheetIndex + 1);
+        if ($this->rowCount > 0 && ($name !== $this->pageName || $before->forcesPage())) {
+            $parity = $before->parity($this->flow->startsLeft);
+            $offset = $parity === $this->sheetIndex % 2 ? 2 : 1;
+
+            return $this->flow->paperFor($name, $this->sheetIndex + $offset);
         }
 
         return $this->paper;
@@ -946,9 +955,10 @@ final class TextLayout
             $box->measurePadding($paper);
         }
         $reservesSpace = $box->reservesSpace();
-        $incoming = $reservesSpace || $block->flowRoot ? $this->takeBreak() : $this->pendingBefore;
+        $incoming = $reservesSpace || $block->flowRoot || $block->breakBefore->specifiesSide()
+            ? $this->takeBreak() : $this->pendingBefore;
         $this->pendingBefore = $incoming->combine($block->breakBefore);
-        $afterBreak = $this->pendingBefore === PageBreak::Forced || $this->pendingAfter === PageBreak::Forced;
+        $afterBreak = $this->pendingBefore->forcesPage() || $this->pendingAfter->forcesPage();
         $start = $this->rowCount;
         $outerTop = $this->pendingTop;
         $top = null;
@@ -1019,7 +1029,9 @@ final class TextLayout
                 $box->constraint->defer($this->empty);
             }
         }
-        $this->pendingAfter = $this->pendingAfter->combine($block->breakAfter);
+        $this->pendingAfter = $start === $this->rowCount
+            ? $this->pendingAfter->combine($block->breakAfter)
+            : $block->breakAfter->combine($this->pendingAfter);
     }
 
     private function blockRows(Block $block, iterable $children, BlockBox $box): Generator
@@ -1041,7 +1053,7 @@ final class TextLayout
         $beforeBreak = null;
         $last = null;
         foreach ($children as $row) {
-            if ($row === PageBreak::Forced) {
+            if ($row instanceof PageBreak) {
                 if ($last !== null) {
                     if ($block->height !== null) {
                         throw new InvalidArgumentException("The content exceeds the block's fixed height.");

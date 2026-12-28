@@ -1,0 +1,10 @@
+<!doctype html>
+<style>
+  @page { size: 180px 100px; margin: 20px 10px; @bottom-center { content: counter(page) "/4" } }
+  @page :left { background: #def; size: 160px 100px }
+  div { height: 1px; break-before: page }
+  @page Notes { margin-left: 20px }
+  section { page: Notes }
+  p { break-before: page }
+</style>
+<nav>A</nav><div></div><section>B</section><p>C</p>

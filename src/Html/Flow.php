@@ -36,6 +36,7 @@ final readonly class Flow implements IteratorAggregate
     public int $lineHeightPx;
     public TextAlignment $rootAlignment;
     public ?string $language;
+    public bool $startsLeft;
 
     private function __construct(
         private HTMLDocument $document,
@@ -47,6 +48,7 @@ final readonly class Flow implements IteratorAggregate
         public ?string $background,
         private bool $ignoreAvoidance = false,
     ) {
+        $this->startsLeft = $styles->startsLeft;
         $this->font = $styles->font;
         $this->fontSizePx = $styles->fontSizePx;
         $this->lineHeightPx = $styles->lineHeightPx;
@@ -119,12 +121,18 @@ final readonly class Flow implements IteratorAggregate
         if ($body !== null) {
             $rootHeight = $styles->definiteHeight($root, $styles->rootAlignment->font,
                 static fn (Paper $paper) => $paper->printableHeightPx);
-            $select = static fn (?string $viewport = null) => self::firstPageName(
-                $body, $styles, $name, $styles->rootAlignment->font, parentHeight: $rootHeight, viewportName: $viewport,
-            ) ?? $name;
-            $name = $select();
+            $opening = $styles->pageBreak($root, 'break-before')->combine($styles->pageBreak($body, 'break-before'));
+            $select = static function (?string $viewport = null) use ($body, $styles, $name, $rootHeight, $opening): array {
+                $before = $opening;
+                $first = self::firstPageName($body, $styles, $name, $styles->rootAlignment->font,
+                    parentHeight: $rootHeight, viewportName: $viewport, before: $before, opening: true);
+
+                return [$first ?? $name, $before];
+            };
+            [$name, $before] = $select();
+            $styles->startOn($before);
             // An empty block can disappear from its named sheet, take up space on a replacement sheet and encounter a different viewport.
-            if ($styles->needsViewportCheck && $select($name) !== $name) {
+            if ($styles->needsViewportCheck && $select($name) !== [$name, $before]) {
                 throw new InvalidArgumentException(
                     "Selecting the first sheet changes the empty block's size. Set a fixed height, fixed border width or padding on the empty block."
                 );
@@ -141,10 +149,11 @@ final readonly class Flow implements IteratorAggregate
         Stylesheet $styles,
         string $name,
         ComputedFont $parentFont,
+        PageBreak &$before,
         string $collapse = 'collapse',
         ?Closure $parentHeight = null,
         ?string $viewportName = null,
-        ?PageBreak &$before = null,
+        bool $opening = false,
     ): ?string {
         if ($styles->hasInsideMarker($parent)) {
             return $name;
@@ -169,25 +178,24 @@ final readonly class Flow implements IteratorAggregate
                 return $name;
             }
             if (Markup::isInlineText($node->localName) || Markup::isContentBlock($node->localName)) {
-                if ($before !== null) {
-                    $before = $before->combine($styles->pageBreak($node, 'break-before'));
-                }
+                $before = $before->combine($styles->pageBreak($node, 'break-before'));
                 $first = self::firstPageName(
-                    $node, $styles, $styles->pageName($node) ?? $name, $font, $collapse, $definite, $viewportName, $before,
+                    $node, $styles, $styles->pageName($node) ?? $name, $font, $before, $collapse, $definite, $viewportName, $opening,
                 );
                 if ($first !== null) {
                     return $first;
                 }
-                if ($before !== null) {
-                    $before = $before->combine($styles->pageBreak($node, 'break-after'));
-                }
+                $before = $before->combine($styles->pageBreak($node, 'break-after'));
             }
         }
 
+        if ($opening && $viewportName === null) {
+            $styles->startOn($before);
+        }
         try {
             return $styles->reservesSpace($parent, $parentHeight, $font, $viewportName ?? $name) ? $name : null;
         } catch (InvalidArgumentException $error) {
-            if ($before === null) {
+            if ($opening) {
                 throw $error;
             }
 
@@ -442,7 +450,7 @@ final readonly class Flow implements IteratorAggregate
                     $openingPage = function (PageBreak $before) use ($node, $pageName, $alignment, $collapse, $containingHeight): array {
                         $parent = $containingHeight === null ? null : static fn () => $containingHeight;
                         $first = self::firstPageName($node, $this->styles, $pageName, $alignment->font,
-                            $collapse, $parent, $this->firstPageName, $before);
+                            $before, $collapse, $parent, $this->firstPageName);
 
                         return [$first ?? $pageName, $before];
                     };

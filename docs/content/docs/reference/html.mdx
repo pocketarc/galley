@@ -252,6 +252,7 @@ sources:
   - tests/PageBorderTest.php
   - tests/PaginationVariablesTest.php
   - tests/NamedPageProofTest.php
+  - tests/PageSideBreakTest.php
   - tests/PageBreakAliasTest.php
   - tests/PageVariablesTest.php
   - tests/PageFontTest.php
@@ -3044,20 +3045,21 @@ The [first row](/explanation/pagination/#which-block-names-the-sheet) determines
 | --- | --- |
 | `@page` | Every sheet |
 | `@page :first` | The first sheet of the document |
-| `@page :right` | Physical sheets 1, 3, 5 and so on |
-| `@page :left` | Physical sheets 2, 4, 6 and so on |
-| `@page :first:right` | The first sheet of the document |
+| `@page :right` | Right-hand sheets, by default 1, 3, 5 and so on |
+| `@page :left` | Left-hand sheets, by default 2, 4, 6 and so on |
+| `@page :first:right` | The first sheet if it starts on the right |
+| `@page :first:left` | The first sheet if it starts on the left |
 | `@page Report` | Every sheet named `Report` |
 | `@page Report:first` | The first sheet of the document if its name is `Report` |
 | `@page Report:left` | Every left-hand sheet named `Report` |
 | `@page Report:first, Notes` | The first sheet if named `Report`, plus every sheet named `Notes` |
 | `@page auto` | No sheets |
 
-The first physical sheet is always on the right. Neither a page name change nor a change to the running number restarts the sequence. A [landscape appendix](/how-to/page-breaks/#print-an-appendix-in-landscape) that starts on the second sheet begins on the left. None of its sheets match `:first`.
+The first physical sheet starts on the right by default. A [side break](#block-breaks) before the first row can put that sheet on the left. Neither a page name change nor a change to the running number restarts the sequence. With the default start, a [landscape appendix](/how-to/page-breaks/#print-an-appendix-in-landscape) on the second sheet begins on the left. None of its sheets match `:first`.
 
 Rules with `:left` or `:right` accept all supported `@page` declarations, including [`size`, margins, `width` and `height`](/reference/html/#page-size-and-margins), [text and background colors](/reference/html/#color) and [page counters](/reference/html/#counter-declarations). They also accept [margin boxes](/reference/html/#margin-boxes). The same applies to named selectors and selector lists.
 
-Page pseudo-classes are case-insensitive and can repeat in any order. Repetition increases specificity without changing which sheets match. Both `:right:first` and `:first:right` match the first sheet. A selector combining `:left` with `:first` or `:right` is valid but never matches.
+Page pseudo-classes are case-insensitive and can repeat in any order. Repetition increases specificity without changing which sheets match. Both `:right:first` and `:first:right` match the first sheet when it starts on the right. A selector combining `:left` with `:right` is valid but never matches.
 
 In a comma-separated list, Galley uses the most specific selector that matches each sheet. For example, `@page Report:left, :right` matches left-hand sheets named `Report` and all right-hand sheets.
 
@@ -4289,9 +4291,9 @@ Use these properties on `body` and [content blocks](/reference/html/#content-blo
 | `height` | `auto` (default), a length, a [percentage](#percentage-heights) or a calculation | `auto` grows with the contents. A fixed height reserves space on one page. |
 | `min-height` | `auto` (default), a length, a [percentage](#percentage-heights) or a calculation | Reserves space even for an empty block. It can raise a smaller fixed height. `auto` removes the minimum. |
 | `max-height` | `none` (default), a length, a [percentage](#percentage-heights) or a calculation | Caps the [height](#height-limits). `none` removes the maximum. |
-| `break-before`, `break-after` | `auto`, `avoid`, `avoid-page`, `page`, `always` or `all` | Allow, discourage or force a break at the start or end of the block. |
+| `break-before`, `break-after` | `auto`, `avoid`, `avoid-page`, `page`, `always`, `all`, `left`, `right`, `recto` or `verso` | Allow, discourage or force a break at the start or end of the block. |
 | `break-inside` | `auto`, `avoid` or `avoid-page` | Allow or discourage breaks between lines or child blocks. |
-| `page-break-before`, `page-break-after` | `auto`, `avoid` or `always` | Legacy aliases for `break-before` and `break-after`. |
+| `page-break-before`, `page-break-after` | `auto`, `avoid`, `always`, `left` or `right` | Legacy aliases for `break-before` and `break-after`. |
 | `page-break-inside` | `auto` or `avoid` | Legacy alias for `break-inside`. |
 
 ### Percentage heights
@@ -4637,9 +4639,15 @@ A block's own background and border stay visible. The clip applies to its conten
 
 All three break properties default to `auto`. Each legacy alias and its modern name count as one property in the [cascade](/reference/html/#css-rules). At equal importance and specificity, the last declaration wins under either name.
 
-On `break-before` and `break-after`, `page`, `always` and `all` each force a page break. On `page-break-before` and `page-break-after`, only `always` forces a break. Neither `break-inside` nor `page-break-inside` can force a break. Galley rejects `left` and `right` as break values and supports no column or region breaks.
+On `break-before` and `break-after`, `page`, `always` and `all` each force a page break. The legacy properties `page-break-before` and `page-break-after` accept `always` for the same effect. Neither `break-inside` nor `page-break-inside` can force a break. Galley supports no column or region breaks.
 
-All six properties accept `var()`. The value must work with the property that uses it. For example, `--new: page` works in `break-before: var(--new)`. The legacy `page-break-before` requires `always` for a forced break. With either spelling, `initial`, `unset` and a missing variable without a fallback restore `auto`.
+Both spellings accept `left` and `right`. The next block starts on the requested [side](#page-selectors). Galley uses left-to-right page order, so `recto` means `right` and `verso` means `left`. Only the modern properties accept `recto` and `verso`.
+
+- Before the first row, `left` or `verso` makes the first printed sheet match `:first:left`. No empty sheet precedes it.
+- Between blocks, Galley inserts one blank sheet if the current sheet is already on the requested side. The blank sheet has no page name. It uses the general and matching side rules, including [margin boxes](#margin-boxes) and counters. It counts toward `counter(pages)`.
+- When two blocks request different sides at the same break, the [later request in document order](https://www.w3.org/TR/css-break-3/#forced-breaks) wins. For example, `break-after: left` followed by `break-before: right` puts the second block on the right. A simple `page` break leaves the side request in effect.
+
+All six properties accept `var()`. The value must work with the property that uses it. For example, `--new: page` works in `break-before: var(--new)`. For the legacy `page-break-before`, use `--new: always` instead. With either spelling, `initial`, `unset` and a missing variable without a fallback restore `auto`.
 
 The values `avoid` and `avoid-page` have the same effect.
 
