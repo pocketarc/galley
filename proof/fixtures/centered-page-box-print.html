@@ -1,0 +1,11 @@
+<!doctype html>
+<link rel="match" href="centered-page-box-ref.html">
+<style>
+  @page { size: A4; margin: auto; width: 80%; max-height: 80%; }
+  @page :left { size: A4 landscape; max-block-size: 25%; }
+  body { background: #def; }
+  p { background: navy; color: white; text-align: right; }
+  p + p { break-before: page; }
+</style>
+<p>B</p>
+<p>C</p>
