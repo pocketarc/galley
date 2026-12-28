@@ -213,7 +213,7 @@ final class Declarations
                 $keywords = preg_split('/\s+/', $value, 4);
                 sort($keywords, SORT_STRING);
                 $properties = match (implode(' ', $keywords)) {
-                    'none' => [$name => 'none'],
+                    'none', 'inherit' => [$name => $value],
                     'block', 'flow', 'block flow' => [$name => 'block'],
                     'inline', 'flow inline', 'initial', 'unset' => [$name => 'inline'],
                     'flow-root', 'block flow-root' => [$name => 'flow-root'],

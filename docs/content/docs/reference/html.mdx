@@ -181,6 +181,7 @@ sources:
   - tests/CssWordBreakTest.php
   - tests/DiscardSpacesTest.php
   - tests/DisplayTest.php
+  - tests/InheritedDisplayTest.php
   - tests/DoubleBorderTest.php
   - tests/DocumentSelectorTest.php
   - tests/FilteredSiblingTest.php
@@ -3596,6 +3597,19 @@ The HTML forms `hidden`, `hidden=""` and `hidden="hidden"` set the default displ
 | [Inline text elements](#inline-fonts) | `inline` | `none`, `inline flow`, `flow inline`, the values for `html` and [`list-item`](#css-list-items) |
 | `br`, `wbr` | `inline` | `none`, `inline flow`, `flow inline` |
 | `head`, `title`, `style`, `meta`, `link` | `none` | None |
+
+The `display` property does not inherit by default. With `display: inherit`, an element takes its immediate parent's computed display value. Galley checks that value against the row for the child. For example, a `span` can inherit `block` from a paragraph. A `br` in the same paragraph cannot.
+
+```html
+<style>
+  section > span { display: inherit }
+</style>
+<section><span>Orders</span><span>Fees</span></section>
+```
+
+The section defaults to `block`, so `Orders` and `Fees` print on separate lines. If the section uses `display: flow-root list-item`, each span also starts a new block formatting context and gets its own list marker.
+
+On `html`, `display: inherit` gives `block`. On `::before` and `::after`, it copies the display value of the originating element. The first direct `summary` of a `details` element inherits from `details` when you set `display: inherit` on the summary. Other direct children inherit through [`::details-content`](#disclosure-content), which defaults to `block`.
 
 A [variable](#custom-properties) can supply all or part of a `display` value. Galley checks the result against the table above. The same rule applies to [generated prefixes and suffixes](#generated-text), which accept the display values for inline text elements.
 
