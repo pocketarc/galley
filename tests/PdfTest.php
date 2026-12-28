@@ -412,6 +412,8 @@ final class PdfTest extends TestCase
         $this->assertPageLimitWithBoundedMemory($html);
     }
 
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
     #[TestWith([''])]
     #[TestWith(['@page :first { width:20px }'])]
     public function testRejectingTheFirstSectionOverThePageLimitUsesBoundedMemory(string $cover): void
@@ -428,6 +430,8 @@ final class PdfTest extends TestCase
         $this->assertPageLimitWithBoundedMemory($html);
     }
 
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
     public function testAnEarlierCoverFitErrorCannotHideThePageLimit(): void
     {
         $html = '<style>@page { size:10px 20px; margin:0 } @page :left { height:40px }'
@@ -438,6 +442,8 @@ final class PdfTest extends TestCase
         $this->assertPageLimitWithBoundedMemory($html.'Z');
     }
 
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
     #[TestWith([10, 4])]
     #[TestWith([20, 8])]
     public function testTheCoverAndAlternatingHeightsCanFillExactly8191Sheets(int $width, int $coverCharacters): void

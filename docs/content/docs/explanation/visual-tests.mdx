@@ -6,6 +6,7 @@ audience: contributors deciding how to test a rendering change
 sources:
   - README.md
   - proof/run.php
+  - proof/Options.php
   - proof/Reftest.php
   - proof/Rasterizer.php
   - proof/fixtures/abbreviation-print.html
@@ -1779,6 +1780,8 @@ The reference describes that same result differently. It uses `<br>` between the
 ## What counts as a match
 
 Galley renders both documents. Proof uses Poppler's `pdftoppm` by default or Ghostscript's `gs` with [`--ghostscript`](/how-to/visual-test/#check-a-font-warning). The same program converts both PDFs to images at 96 dpi. Proof expects one image for each entry in [`$pdf->papers`](/reference/php/#pdf) and checks its dimensions against that sheet. With Proof's default paper and `@page :first { size: portrait }`, the first image measures 288 by 480 pixels. Later images measure 480 by 288 pixels.
+
+With [`--compress`](/how-to/visual-test/#check-pdf-compression), Proof also generates the test PDF with compression enabled. Identical files need only one render. When the files differ, Proof checks the images of all sheets against the uncompressed test. This catches a change on a page the reference skips. It also catches changes in a `rel="mismatch"` test where both versions still differ from the reference.
 
 Proof then [selects pages](/how-to/visual-test/#compare-only-the-returns-page) independently in each file. By default it takes every page. It pairs the first selected page in the test with the first selected page in the reference, and so on.
 

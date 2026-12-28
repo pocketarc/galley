@@ -990,6 +990,8 @@ Proof compares images of the letter `W` in all twelve built-in fonts. If two ima
 
 To rerun the tests with Ghostscript, install the `gs` command and run `php proof/run.php --ghostscript`. Galley uses Poppler and Ghostscript only for tests.
 
+Run `php proof/run.php --compress` to compare each test PDF with a copy generated using `compress: true`. Proof checks every page before applying the fixture's page selection. Proof also compares the original PDF with the HTML reference. The `--compress` option requires PHP's zlib extension and `gzcompress()`. Add `--ghostscript` to run the compression check with Ghostscript.
+
 In CI, Proof runs the same fixtures with Poppler and Ghostscript. The two programs can render the same PDF differently, so Proof uses the same program to render both the test PDF and the reference PDF for each comparison.
 
 Proof compares the number of selected pages, their dimensions and their pixels at 96 dpi. By default, Proof compares all pages and uses 5-by-3-inch sheets with half-inch margins. Use `@page` to change the sheet size or margins. To compare only the second page of a file, add `<meta name="reftest-pages" content="2">` to that file.

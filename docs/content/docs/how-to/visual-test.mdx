@@ -6,6 +6,8 @@ audience: contributors testing a change to Galley
 sources:
   - composer.json
   - proof/run.php
+  - proof/Options.php
+  - src/PdfWriter.php
   - proof/Reftest.php
   - proof/Rasterizer.php
   - proof/fixtures/two-pages-ref.html
@@ -73,6 +75,18 @@ php proof/run.php --ghostscript
 ```
 
 Check that the warning for those faces disappears. Change only the weight in your reference and verify that the test fails. Restore the weight and run the comparison again. If both renderers give the same warning, check the selected font directly in a PHPUnit test.
+
+## Check PDF compression
+
+Enable PHP's zlib extension and make sure `gzcompress()` is available. Run the same fixtures with [PDF stream compression](/reference/php/#pdf) enabled for a second copy of each test.
+
+```sh
+php proof/run.php --compress
+```
+
+Proof checks the page count, dimensions and pixels against the original test PDF. It checks every page, including pages outside a `reftest-pages` selection. The reference comparison still uses the original PDF. If Proof reports `Compression changed page 2.`, inspect the second sheet of the test, even if the reference has just one page.
+
+To check with Ghostscript too, run `php proof/run.php --ghostscript --compress`. The two flags work in either order.
 
 ## Compare only the returns page
 
