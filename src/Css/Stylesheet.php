@@ -1372,12 +1372,19 @@ final class Stylesheet
         if ($counters->counting) {
             return null;
         }
+        if (self::inheritsBoxProperties($rules)) {
+            $this->inheritBoxProperties($rules, $element);
+        }
         $quotes = $rules['quotes'][1] ?? $quotes;
         // A generated item's marker can change the quote depth before the item's text is rendered.
         if ($item) {
+            $beforeMarker = $this->quoteDepth;
             $this->attachMarker($rules, $element, $markerRules, $rules['list-style-type'][1] ?? $listType,
                 $rules['list-style-position'][1] ?? $position, $counters, $depth + 1, $quotes);
             $counters->leave($depth + 1);
+            if ($rules['contain'][1]->style ?? false) {
+                $this->quoteDepth = $beforeMarker;
+            }
         }
         if ($this->recordingTargets) {
             $counters->observeReads($parts, $depth);
@@ -1394,9 +1401,6 @@ final class Stylesheet
         unset($rules['content'], $rules['quotes'], $rules['counter-reset'], $rules['counter-increment'], $rules['counter-set']);
         if (!$item && !in_array($rules['display'][1] ?? null, self::BLOCK_DISPLAYS, true)) {
             unset($rules['display']);
-        }
-        if (self::inheritsBoxProperties($rules)) {
-            $this->inheritBoxProperties($rules, $element);
         }
 
         return is_array($text) ? [$text, $rules] : $this->makeSide($text, $rules);
@@ -2548,10 +2552,9 @@ final class Stylesheet
             }
             $supported = match ($property) {
                 'content' => $element === null,
-                'contain' => $element !== null && ($display === 'block' || $display === 'inline'),
                 'content-visibility', 'contain-intrinsic-height', 'contain-intrinsic-width'
                     => $element !== null && Markup::isContentBlock($tag),
-                'quotes', 'counter-reset', 'counter-increment', 'counter-set' => $display === 'block' || $display === 'inline',
+                'contain', 'quotes', 'counter-reset', 'counter-increment', 'counter-set' => $display === 'block' || $display === 'inline',
                 'list-style-type', 'list-style-position', 'list-style-image' => $display === 'block' || $inline,
                 'display' => $display !== null && ($value instanceof VariableValue || $value instanceof Rollback
                     || $value === 'inherit' || $value === 'none' || $value === $display
