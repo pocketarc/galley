@@ -508,6 +508,8 @@ sources:
   - proof/fixtures/percentage-block-margins-ref.html
   - proof/fixtures/vertical-margins-print.html
   - proof/fixtures/vertical-margins-ref.html
+  - proof/fixtures/margin-break-print.html
+  - proof/fixtures/margin-break-ref.html
   - proof/fixtures/vertical-padding-print.html
   - proof/fixtures/vertical-padding-ref.html
   - proof/wpt/css/CSS2/normal-flow/containing-block-percent-padding-top.html
@@ -1755,6 +1757,7 @@ sources:
   - tests/PdfTest.php
   - tests/PrintMediaTest.php
   - tests/VerticalMarginTest.php
+  - tests/MarginBreakTest.php
   - tests/VerticalPaddingTest.php
   - tests/ViewportUnitTest.php
   - tests/PreformattedTest.php
@@ -3071,6 +3074,10 @@ In `vertical-margins-print.html`, the header ends 26 pixels from the top of the 
 
 The remaining 14 pixels can't fit another line. The automatic break drops both adjoining margins, so `Dispatch` starts at the top of the second sheet. The forced break before `Receipt` keeps its 9-pixel top margin on the third sheet. The reference uses padding and two explicit breaks.
 
+In `margin-break-print.html`, the first and last blocks use [`margin-break: discard`](/reference/html/#block-margins-and-padding). Both start at the top of their sheets. The paragraph in between ends 48 pixels down the first sheet. Its 19-pixel bottom margin would push the yellow section past the 60-pixel page height.
+
+The yellow section uses `margin-break: keep`, so its own top margin survives the move to page two. At 5% of 160 pixels, that leaves an 8-pixel white strip above the yellow background. The reference recreates the strip with padding on a wrapper. `MarginBreakTest.php` compares the complete PDF files and checks where the background and each line start.
+
 In `percentage-block-margins-print.html`, the printable width doubles from 100 pixels to 200. The navy section’s top margin is 5% of that width, so it grows from 5 to 10 pixels. The yellow paragraph’s top margin is 10% of the section’s width, so it grows from 8 to 16 pixels. The fixed margins in the reference put the yellow backgrounds 13 and 26 pixels from the tops of the sheets.
 
 The WPT examples for [top](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/CSS2/normal-flow/containing-block-percent-margin-top.html) and [bottom](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/CSS2/normal-flow/containing-block-percent-margin-bottom.html) margins resize a container with JavaScript. `VerticalMarginTest.php` reads the final width, the child rule and the expected dimensions. It uses `display: flow-root` to contain the margins. The 50-pixel child and its 50% margin fill a 100-pixel square. These checks cover the final layout and skip the browser resize.
@@ -3477,7 +3484,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 627 comparisons. In 357 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 46 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 628 comparisons. In 357 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 46 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

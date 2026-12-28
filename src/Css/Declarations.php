@@ -1159,6 +1159,13 @@ final class Declarations
             }
             $name = substr($name, 5);
         }
+        if ($name === 'margin-break') {
+            return match ($value) {
+                'auto', 'initial', 'unset' => [$name => 'auto'],
+                'keep', 'discard', 'inherit' => [$name => $value],
+                default => [],
+            };
+        }
         if (in_array($name, ['break-before', 'break-after', 'break-inside'], true)) {
             $break = match ($value) {
                 'initial', 'unset' => PageBreak::Auto,

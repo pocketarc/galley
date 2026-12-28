@@ -194,7 +194,7 @@ final class BreakPlan
                 $this->precedingHeight = $previousHeight;
             }
             $height = $row->bottom - $row->top;
-            // The adjoining gap consumes space only when both rows share a sheet. A page break removes it.
+            // A page break removes the remaining gap, so it contributes space only when both rows share a page.
             $gap = $row->top - ($bottom ?? $row->top);
             $bottom = $row->bottom;
             if ($gap > 0) {

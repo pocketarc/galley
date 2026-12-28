@@ -50,6 +50,7 @@ final readonly class Block
     public ?int $height;
     public int $minimumHeight;
     public ?int $maximumHeight;
+    public string $marginBreak;
     public PageBreak $breakBefore;
     public PageBreak $breakAfter;
     public PageBreak $breakInside;
@@ -112,6 +113,7 @@ final readonly class Block
         $this->minimumHeight = $minimum;
         $this->height = $height === null ? null : $minimum;
         $this->children = $children;
+        $this->marginBreak = $style['margin-break'] ?? 'auto';
         $this->breakBefore = $style['break-before'] ?? PageBreak::Auto;
         $this->breakAfter = $style['break-after'] ?? PageBreak::Auto;
         $this->breakInside = $style['break-inside'] ?? PageBreak::Auto;
