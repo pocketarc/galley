@@ -140,6 +140,7 @@ sources:
   - tests/ReferencedLinkNameTest.php
   - tests/AccessibleLinkTest.php
   - tests/AttributeSelectorTest.php
+  - tests/AutomaticOutlineTest.php
   - tests/BlockBackgroundClipTest.php
   - tests/BlockOutlineTest.php
   - tests/BlockFontTest.php
@@ -154,6 +155,7 @@ sources:
   - tests/BorderResetTest.php
   - tests/BorderShorthandTest.php
   - tests/BorderStyleTest.php
+  - tests/InheritedBorderStyleTest.php
   - tests/BorderWidthTest.php
   - tests/BoxSizingTest.php
   - tests/UniversalBoxSizingTest.php
@@ -4108,6 +4110,8 @@ Page borders accept [physical](/reference/html/#block-borders) and [logical](/re
 
 With the default paper, a width alone draws nothing. Use `border-style: solid` for a 3-pixel line or specify the width in `border`. A [Paper with border widths](/reference/php/#css-overrides) supplies its own defaults. Setting `border-style: none` removes all four borders and frees the space they occupied.
 
+In `@page`, `border-style: inherit` takes the four styles from the root `html` element. The page keeps its own widths and colors. For example, with `html { border-style: none dashed; border-width: 0 }` and `@page :left { border-style: inherit; border-width: 5px }`, each left page has a 5-pixel dashed border on the left and right. The root element draws no border.
+
 `@page :first { border: unset }` removes the borders on the first sheet even when PHP supplies positive border widths. On that sheet, a later `border-style: solid` in the same rule draws four 3-pixel borders in the page's text color. Use `border-style: unset` alone to hide the borders and keep the specified widths and colors for a later style change.
 
 ```css
@@ -4128,10 +4132,12 @@ These properties apply to `@page`, individual [margin boxes](#margin-box-outline
 
 | Property | Values | Default |
 | --- | --- | --- |
-| `outline-style` | `auto`, `solid`, `double`, `dotted`, `dashed`, `groove`, `ridge`, `inset`, `outset` or `none` | `none` |
+| `outline-style` | `auto`, `solid`, `double`, `dotted`, `dashed`, `groove`, `ridge`, `inset`, `outset`, `none` or `inherit` | `none` |
 | `outline-width` | A nonnegative [length](/reference/html/#lengths), a [calculation](#calculations-for-text), a [comparison](#size-comparisons), `thin` (1 pixel), `medium` (3 pixels) or `thick` (5 pixels) | `medium` |
 | `outline-color` | `auto` or one [color](/reference/html/#color) | `auto` |
 | `outline-offset` | A signed length, a calculation, a [comparison](#size-comparisons) or `inset` | `0` |
+
+With `outline-style: inherit`, a page takes its style from `html` and a margin box takes its style from the selected page. Each keeps its own outline width, color and offset. Galley rejects `outline: inherit`.
 
 The `outline` shorthand takes a width, style or color, or any combination of the three in any order. It resets omitted values to their defaults and leaves `outline-offset` unchanged. `outline-style: none` or `outline-color: transparent` hides the outline. A zero width hides it for every style except `auto`. Galley rejects percentages for both width and offset. It accepts viewport units on blocks only.
 
@@ -4640,6 +4646,8 @@ Use a border on the bottom of a header or the top of a footer to separate it fro
 
 Margin boxes accept the same physical and logical properties and width units as [page borders](/reference/html/#page-borders). In `border-block-end: double calc(.5ch) green`, the width is half the advance of a zero in the margin box's font. With 20-pixel Courier the border takes up 6 pixels, even if the page uses a different font. A box starts with no visible border, even on a sheet with a page border. If you specify only `border-style: solid`, Galley draws a 3-pixel border in the box's text color.
 
+With `border-style: inherit`, the box takes its styles from the selected page. For example, a header with `border-bottom-style: inherit` and `border-bottom-width: 1px` draws a one-pixel line when the page has a solid bottom border. A page with `border-bottom-style: none` leaves the header's bottom edge bare.
+
 All [border styles](#block-borders) except `none` and `hidden` take up the specified width, even with a transparent color. The border and [padding](/reference/html/#margin-box-padding) must fit alongside the text. The page margins and body dimensions stay the same.
 
 ### Margin box outlines
@@ -5123,7 +5131,7 @@ In a 200-pixel parent the paragraph fills the width. In a 300-pixel parent it st
 
 ### Block outlines
 
-Use [`outline`](https://www.w3.org/TR/css-ui-4/#outline-props) on `html`, `body` and [content blocks](#content-blocks). The [outline properties](#page-outlines) use the block's own text color, font size and line height. Widths and offsets can also use [viewport units](#viewport-units). Children do not inherit outlines.
+Use [`outline`](https://www.w3.org/TR/css-ui-4/#outline-props) on `html`, `body` and [content blocks](#content-blocks). The [outline properties](#page-outlines) use the block's own text color, font size and line height. Widths and offsets can also use [viewport units](#viewport-units). Outlines do not inherit by default. With `outline-style: inherit`, a block takes the style from its immediate parent. On `html`, `inherit` gives `none`.
 
 ```css
 section { border: 2px solid maroon; outline: 2px solid navy; outline-offset: 4px }
@@ -5137,12 +5145,12 @@ Block outlines appear above the document text in document order. A child's outli
 
 ### Block borders
 
-On `html`, `body` and each [content block](/reference/html/#content-blocks), you can set the width, style and [color](/reference/html/#color) of each border separately. Children inherit none of the border properties. [Horizontal rules](/reference/html/#horizontal-rules) start with 1-pixel solid borders on all four sides.
+On `html`, `body` and each [content block](/reference/html/#content-blocks), you can set the width, style and [color](/reference/html/#color) of each border separately. Border properties do not inherit by default. [Horizontal rules](/reference/html/#horizontal-rules) start with 1-pixel solid borders on all four sides.
 
 | Property | Values | Effect |
 | --- | --- | --- |
-| `border-style` | One to four values of `none` (default), `hidden`, `solid`, `double`, `dotted`, `dashed`, `groove`, `ridge`, `inset` or `outset` | Sets the styles in the same order as `border-width`. A side with `none` or `hidden` takes up zero space. |
-| `border-top-style`, `border-right-style`, `border-bottom-style`, `border-left-style` | One style each | Sets the style of one side without changing its specified width. |
+| `border-style` | One to four values of `none` (default), `hidden`, `solid`, `double`, `dotted`, `dashed`, `groove`, `ridge`, `inset` or `outset`, or `inherit` on its own | Sets the styles in the same order as `border-width`. A side with `none` or `hidden` takes up zero space. |
+| `border-top-style`, `border-right-style`, `border-bottom-style`, `border-left-style` | One style or `inherit` | Sets the style of one side without changing its specified width. |
 | `border-color` | One to four colors, including `transparent`. The default is `currentColor`. | Sets the colors in the same order as `border-width`. |
 | `border-top-color`, `border-right-color`, `border-bottom-color`, `border-left-color` | One color each, including `transparent` | Changes the color of one border without changing its width or style. |
 | `border-width` | One to four widths | Sets all four widths in the same order as [padding](/reference/html/#block-margins-and-padding). |
@@ -5170,6 +5178,15 @@ section.note { border-left-style: solid }
 ```
 
 Every section has a navy line at the top and bottom. A section with the `note` class also has a two-pixel line on the left. The width from `border` still applies when the left edge becomes visible again.
+
+With `border-style: inherit`, each side takes the style of the corresponding side on the immediate parent. On `html`, each side gets `none`. A block generated by [`::before` or `::after`](#generated-text) takes the styles from the element that generates it.
+
+```css
+section { border: 4px dashed navy }
+section > p { border-style: inherit; border-width: 1px; border-color: green }
+```
+
+Each paragraph directly inside the section has a one-pixel dashed green border. To copy only the left and right styles, replace `border-style: inherit` with `border-inline-style: inherit`. Use `border-left-style: inherit` for the left side alone. Galley rejects `border: inherit`, `border-left: inherit` and combinations such as `border-style: inherit solid`.
 
 Use `initial` or `unset` as the entire value of any supported border property. Both keywords restore the CSS defaults for the components that property sets. The width defaults to `medium` (3 pixels), the style to `none` and the color to `currentColor`. For example, `border-left-color: unset` leaves the width and style alone. `border-inline: initial` resets all three components on the left and right in horizontal left-to-right text.
 
