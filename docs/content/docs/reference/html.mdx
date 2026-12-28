@@ -5325,7 +5325,9 @@ The underline disappears if it falls entirely below the bottom padding edge. A d
 
 Clipping affects what the reader sees. It leaves text in the PDF, so it cannot redact sensitive information. With `overflow: clip`, margins, line breaks and page breaks stay the same. Galley rejects content that exceeds the block's layout limits, including its [height limits](#height-limits).
 
-Each axis accepts `visible`, `clip`, `hidden`, `auto`, `scroll` or `overlay`. Both `initial` and `unset` restore `visible`. If a [variable](#custom-properties) has no value or fallback, `overflow` resets both axes and a longhand resets only its own axis. Galley rejects overflow properties on `html`, `body`, inline boxes, pages and margin boxes.
+Each axis accepts `visible`, `clip`, `hidden`, `auto`, `scroll` or `overlay`. Use `overflow: inherit` to copy both computed values from the parent. A longhand such as `overflow-inline: inherit` copies only its own axis. Use `inherit` on its own. Galley rejects `overflow: inherit clip`.
+
+Both `initial` and `unset` restore `visible`. If a [variable](#custom-properties) has no value or fallback, `overflow` resets both axes and a longhand resets only its own axis. Galley rejects overflow properties on `html`, `body`, inline boxes, pages and margin boxes.
 
 ### Paint containment
 
@@ -5371,6 +5373,8 @@ The light blue section is 36 pixels high. Its height includes the 20-pixel line 
 
 When one axis is scrollable, `visible` on the other axis computes to `auto`. For example, `overflow-x: hidden` with the default vertical value gives `hidden auto`. An explicit `clip` stays `clip`. Use `overflow: clip visible` for horizontal clipping alone.
 
+For example, if the parent sets only `overflow-y: scroll`, its horizontal value becomes `auto`. A child with `overflow-x: inherit` gets `auto`, so it becomes a scroll container too. [Paint containment](#paint-containment) on the parent adds a clip without changing the values the child can inherit.
+
 A scroll container clips unbreakable text in its own lines and in descendant blocks. Galley still uses the available [line breaks](#long-words) first. Use [`white-space: nowrap`](#white-space) to keep a label on one line.
 
 ```html
@@ -5408,13 +5412,13 @@ Each quoted marker accepts up to 256 supported characters after Galley decodes C
 
 The marker uses the block’s font, color, baseline, word spacing, letter spacing and decorations. Inline backgrounds and decorations end with the last visible character. The PDF retains the full label, including the hidden suffix. The marker contributes no replacement text when copied. Link rectangles, bookmarks and page breaks follow the original text.
 
-`text-overflow` also accepts `inherit`, `revert`, `revert-layer` and [variables](#custom-properties). Child blocks default to `clip`. Use `inherit` on a child with its own horizontal clip to reuse the parent’s setting. With `overflow: clip`, setting `text-overflow` to `ellipsis` or a string lets unbreakable text exceed the line width. The default `text-overflow: clip` keeps the usual [layout limits](#block-layout).
+`text-overflow` also accepts `inherit`, `revert`, `revert-layer` and [variables](#custom-properties). Child blocks default to `clip`. Use `text-overflow: inherit` on a child with its own horizontal clip to reuse the parent’s marker. If an inline element sits between two blocks, the inner block inherits `clip` from that inline parent. With `overflow: clip`, setting `text-overflow` to `ellipsis` or a string lets unbreakable text exceed the line width. The default `text-overflow: clip` keeps the usual [layout limits](#block-layout).
 
 Use `initial`, `unset`, `inherit`, `revert` or `revert-layer` only as the entire value. Galley rejects `fade`, `fade()` and lists of three or more markers. The property is unavailable on `html`, `body`, inline boxes, pages and margin boxes.
 
 ### Overflow clip margin
 
-Use [`overflow-clip-margin`](https://drafts.csswg.org/css-overflow-3/#overflow-clip-margin) to change the clipping edge. It takes a box keyword, a signed [length](#lengths) or both in either order. Percentages are invalid. The default is `padding-box 0px`. Children do not inherit it.
+Use [`overflow-clip-margin`](https://drafts.csswg.org/css-overflow-3/#overflow-clip-margin) to change the clipping edge. It takes a box keyword, a signed [length](#lengths) or both in either order. Percentages are invalid. The default is `padding-box 0px`. Children use this default unless they have their own declaration.
 
 | Value | Clipping edge |
 | --- | --- |
@@ -5441,6 +5445,16 @@ A [custom property](#custom-properties) can supply the box, the length or both. 
 ```
 
 Both blocks inherit `--cut` from the section. Each block uses its own font size to convert `-0.5em` to pixels. The light blue strips at the left and right edges measure 8 pixels on the first block and 10 on the second. Both navy bars keep their full height.
+
+With `overflow-clip-margin: inherit`, the child copies the parent’s box keyword and the distance in pixels. Galley measures from the corresponding edge of the child’s box.
+
+```html
+<section style="font-size: 20px; overflow-clip-margin: -.2em">
+  <p style="font-size: 10px; overflow: clip; overflow-clip-margin: inherit">Orders</p>
+</section>
+```
+
+The paragraph clips 4 pixels inside its padding edge because `-.2em` uses the section’s 20-pixel font. Setting `-.2em` directly on the paragraph would give a 2-pixel inset.
 
 Galley follows the editor's draft for negative offsets. The [published Level 3 specification](https://www.w3.org/TR/css-overflow-3/#overflow-clip-margin) rejects them.
 

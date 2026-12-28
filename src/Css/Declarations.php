@@ -57,8 +57,8 @@ final class Declarations
     private const string PRIORITY = '/(*UTF)!\s*('.Tokenizer::ESCAPABLE_IDENTIFIER.')\s*(?:;|\z)/A';
     private const string FUNCTION_NAME = '(?<![a-zA-Z0-9_#@\x1e\x80-\x{10ffff}-])'
         .Tokenizer::ESCAPABLE_IDENTIFIER.'(?=\()';
-    private const string VALUE_KEYWORD = '(?:\A|(?<=[\s(),/%*+]))'.Tokenizer::ESCAPABLE_IDENTIFIER
-        .'(?=[\s(),/#%*+]|\z)';
+    private const string VALUE_KEYWORD = '(?:\A|(?<=[\s(),/%*+\x1f]))'.Tokenizer::ESCAPABLE_IDENTIFIER
+        .'(?=[\s(),/#%*+\x1f]|\z)';
 
     private const string REVERSED_COUNTER = '/(*UTF)reversed\(\s*('.Tokenizer::ESCAPABLE_IDENTIFIER.')\s*\)\s*/Air';
     private const string DESCRIPTOR_PART = '/(*UTF)\A(?:\x1f\d++\x1f|[+-]?\d++(?=\s|[+\x1f]|-\d)|'
@@ -1295,6 +1295,9 @@ final class Declarations
             };
         }
         if ($name === 'overflow-clip-margin') {
+            if ($value === 'inherit') {
+                return [$name => $value];
+            }
             if ($value === 'initial' || $value === 'unset') {
                 return [$name => ['padding-box', null]];
             }
@@ -1318,14 +1321,14 @@ final class Declarations
 
             return [$name => [$box ?? 'padding-box', $length]];
         }
-        if (($value === 'initial' || $value === 'unset')
-            && ($name === 'overflow' || in_array($name, self::OVERFLOW_AXES, true))) {
-            $value = 'visible';
-        }
         if ($name === 'overflow' || in_array($name, self::OVERFLOW_AXES, true)) {
-            $axes = preg_split('/\s+/', $value, 3);
-            if (count($axes) > ($name === 'overflow' ? 2 : 1) || array_diff($axes, self::OVERFLOW_VALUES) !== []) {
-                return [];
+            if (in_array($value, ['initial', 'unset', 'inherit'], true)) {
+                $axes = [$value === 'inherit' ? 'inherit' : 'visible'];
+            } else {
+                $axes = preg_split('/\s+/', $value, 3);
+                if (count($axes) > ($name === 'overflow' ? 2 : 1) || array_diff($axes, self::OVERFLOW_VALUES) !== []) {
+                    return [];
+                }
             }
             $x = $axes[0] === 'overlay' ? 'auto' : $axes[0];
             if ($name === 'overflow') {
