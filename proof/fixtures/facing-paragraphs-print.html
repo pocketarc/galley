@@ -1,0 +1,19 @@
+<!doctype html>
+<link rel="match" href="facing-paragraphs-ref.html">
+<style>
+  html { font: 20px/24px Courier }
+  @page { size: 180px 124px; margin: 24px 36px 24px 24px }
+  @page Report:left { @top-left { content: "L" } }
+  @page Report:right {
+    margin-right: 60px;
+    @top-left { content: "R" }
+  }
+  body { page: Report; break-before: left }
+  p { margin: 12.5% 0 14px; margin-break: keep; background: yellow }
+</style>
+<p>Atlas</p>
+<p>Bays</p>
+<p>Cedar</p>
+<p>Dunes</p>
+<p>Elm</p>
+<p>Fern</p>
