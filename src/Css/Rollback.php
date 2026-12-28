@@ -44,6 +44,31 @@ enum Rollback: string
         }
     }
 
+    public static function expandAll(array &$style, ?string $tag): void
+    {
+        $all = $style['all'];
+        unset($style['all']);
+
+        // Only properties with author declarations or HTML hints are eligible for these rollback values.
+        // Expand them after matching rules so the reset overrides later rules with lower priority.
+        $names = array_keys($style);
+        if (in_array($tag, ['ol', 'ul', 'menu', 'li'], true)) {
+            $names[] = 'list-style-type';
+            $names[] = $tag === 'li' ? 'counter-set' : 'counter-reset';
+        }
+        foreach (array_unique($names) as $name) {
+            if ($name === 'direction' || $name === 'size' || str_starts_with($name, '--') || str_starts_with($name, '@')) {
+                continue;
+            }
+            foreach ($all[2] ?? [$all] as [$rank, $value]) {
+                self::add($style, $name, $rank, $value);
+            }
+        }
+        if ($all[1] instanceof VariableValue) {
+            $style['all'] = $all;
+        }
+    }
+
     public static function candidates(array $entry): iterable
     {
         if ($entry[1] !== self::Layer) {

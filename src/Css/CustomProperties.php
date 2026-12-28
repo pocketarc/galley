@@ -48,7 +48,7 @@ final class CustomProperties
                         }
                         $parsed[$key] = array_column($parse($value->property.':'.$source), 1, 0);
                     }
-                    $value = $parsed[$key][$name];
+                    $value = $parsed[$key][$value->property === 'all' ? 'all' : $name];
                     if ($value === Rollback::Layer) {
                         continue;
                     }

@@ -63,6 +63,7 @@ final class Stylesheet
     private readonly TextTransform $rootTransform;
     private readonly LengthCalculation|string $rootUnderlineOffset;
     private array $pendingRules = [];
+    private int $declarationOrder = 0;
     private array $pendingCounters = [];
     private array $targetTexts = [];
     private ?array $namedAnchors = null;
@@ -122,7 +123,7 @@ final class Stylesheet
         $layers->order();
         [$pseudo, $pseudoBlockProperties] = $this->applyRules($strings);
         $this->mayHavePageBorder = $defaults->hasBorder() || array_any($this->pageRules, static fn (array $rules) =>
-            array_any($rules, static fn (array $style) => array_any(Declarations::BORDER_STYLES,
+            array_any($rules, static fn (array $style) => isset($style['all']) || array_any(Declarations::BORDER_STYLES,
                 static fn (string $name) => self::reservesBorderWidth($style[$name][1] ?? null))));
         foreach ($document->querySelectorAll('[style]') as $element) {
             $css = Tokenizer::prepare($element->getAttribute('style') ?? '', $strings);
@@ -138,13 +139,15 @@ final class Stylesheet
         }
 
         foreach ($pseudoBlockProperties as [$element, $side, $property]) {
-            if (!in_array($pseudo[$element][$side]['display'][1] ?? null, [...self::BLOCK_DISPLAYS, ...self::LIST_DISPLAYS], true)) {
+            $rules = $pseudo[$element][$side];
+            if (isset($rules[$property])
+                && !in_array($rules['display'][1] ?? null, [...self::BLOCK_DISPLAYS, ...self::LIST_DISPLAYS], true)) {
                 throw new InvalidArgumentException("Galley does not support {$property} on ::before or ::after.");
             }
         }
 
         foreach ($this->blockProperties as [$element, $property]) {
-            if (!$this->isBlock($element)) {
+            if (isset($this->styles[$element][$property]) && !$this->isBlock($element)) {
                 throw new InvalidArgumentException("Unsupported CSS property on <{$element->localName}>: {$property}.");
             }
         }
@@ -558,7 +561,7 @@ final class Stylesheet
     {
         foreach ($this->pageRules as $rules) {
             if (isset($rules[$kind]) && array_any(array_keys($rules[$kind]), fn (string $property) =>
-                $this->affectsPaper($property) || $property === 'line-height' || str_starts_with($property, 'font-')
+                $property === 'all' || $this->affectsPaper($property) || $property === 'line-height' || str_starts_with($property, 'font-')
                 || str_starts_with($property, '--'))) {
                 return true;
             }
@@ -587,14 +590,12 @@ final class Stylesheet
     private function computePageVariables(array &$style): bool
     {
         $boxes = [];
-        $variablePaper = false;
+        $variablePaper = isset($style['all']);
         foreach ($style as $property => $entry) {
             if (str_starts_with($property, '@')) {
                 [$box, $name] = explode('.', $property, 2);
-                if ($entry[1] instanceof VariableValue || $entry[1] instanceof Rollback || str_starts_with($name, '--')) {
-                    $boxes[$box][$name] = $entry;
-                    unset($style[$property]);
-                }
+                $boxes[$box][$name] = $entry;
+                unset($style[$property]);
             } elseif (($entry[1] instanceof VariableValue || $entry[1] instanceof Rollback) && $this->affectsPaper($property)) {
                 $variablePaper = true;
             }
@@ -1393,9 +1394,10 @@ final class Stylesheet
             if (isset($this->styles[$element])) {
                 $style = $this->styles[$element];
                 $display = $style['display'][1] ?? null;
-                $variableDisplay = $display instanceof VariableValue || $display instanceof Rollback;
+                $variableDisplay = $display instanceof VariableValue || $display instanceof Rollback
+                    || isset($style['all']);
                 $ignored = [];
-                $values = $this->computeSubstitutions($style, $values, $parse, $ignored);
+                $values = $this->computeSubstitutions($style, $values, $parse, $ignored, $element->localName);
                 if ($ignored !== [] && in_array($element->localName, ['ol', 'ul', 'menu', 'li'], true)) {
                     $reverted[$element] = $ignored;
                 }
@@ -1430,8 +1432,12 @@ final class Stylesheet
         return $reverted;
     }
 
-    private function computeSubstitutions(array &$style, array $inherited, Closure $parse, array &$reverted = []): array
-    {
+    private function computeSubstitutions(
+        array &$style, array $inherited, Closure $parse, array &$reverted = [], ?string $tag = null,
+    ): array {
+        if (isset($style['all'])) {
+            Rollback::expandAll($style, $tag);
+        }
         $values = CustomProperties::compute($style, $inherited, $parse, $reverted);
         $this->checkCounterReset($style);
         $this->hasFontRelativeColors = $this->hasFontRelativeColors
@@ -1977,7 +1983,8 @@ final class Stylesheet
         foreach ($this->pendingRules as [$list, $blocks, $media, $layer]) {
             $styles = $media === MediaMatch::None ? $allStyles : $this->counterStyles;
             if (is_string($blocks)) {
-                $declarations = $generated = $blockProperty = null;
+                $declarations = $generated = null;
+                $deferred = [];
                 foreach (Selector::listFromTokens($list, $strings) as $selector) {
                     $side = $selector->pseudoElement;
                     if ($side === null) {
@@ -1989,7 +1996,7 @@ final class Stylesheet
                     }
                     if ($generated === null) {
                         $generated = Declarations::parse($blocks, strings: $strings, styles: $styles, pseudo: true);
-                        $blockProperty = self::validate($generated, null, $media !== MediaMatch::None);
+                        $deferred = self::validate($generated, null, $media !== MediaMatch::None);
                     }
                     foreach ($generated as [, $value]) {
                         if ($value instanceof GeneratedText && $value->leader !== null) {
@@ -2000,7 +2007,7 @@ final class Stylesheet
                     if ($marker) {
                         foreach ($generated as [$property]) {
                             if (!str_starts_with($property, '--')
-                                && !in_array($property, ['content', 'color', 'quotes', ...Declarations::FONT_LONGHANDS], true)) {
+                                && !in_array($property, ['all', 'content', 'color', 'quotes', ...Declarations::FONT_LONGHANDS], true)) {
                                 throw new InvalidArgumentException("Galley does not support {$property} on ::marker.");
                             }
                         }
@@ -2018,8 +2025,8 @@ final class Stylesheet
                             $sides[$side] ??= [];
                             $this->cascade($sides[$side], $generated, $selector->specificity, $layer->rank);
                             $pseudo[$element] = $sides;
-                            if ($blockProperty !== null) {
-                                $blockProperties[spl_object_id($element).$side] ??= [$element, $side, $blockProperty];
+                            foreach ($deferred as $property) {
+                                $blockProperties[spl_object_id($element).$side.':'.$property] ??= [$element, $side, $property];
                             }
                         }
                     }
@@ -2144,9 +2151,9 @@ final class Stylesheet
             || str_starts_with($property, 'border-') || $property === 'outline' || str_starts_with($property, 'outline-');
     }
 
-    private static function validate(array $declarations, ?Element $element, bool $active): ?string
+    private static function validate(array $declarations, ?Element $element, bool $active): array
     {
-        $blockProperty = null;
+        $deferred = [];
         $tag = $element->localName ?? 'span';
         $display = Markup::defaultDisplay($tag);
         $inline = Markup::isInlineText($tag);
@@ -2155,7 +2162,7 @@ final class Stylesheet
         // Inspect block properties after the cascade.
         $block = $active && $inline ? null : $display === 'block';
         foreach ($declarations as [$property, $value]) {
-            if (str_starts_with($property, '--')) {
+            if ($property === 'all' || str_starts_with($property, '--')) {
                 continue;
             }
             $supported = match ($property) {
@@ -2184,7 +2191,7 @@ final class Stylesheet
                 default => $tag === 'html' ? self::rootBoxProperty($property) : $block,
             };
             if ($supported === null) {
-                $blockProperty ??= $property;
+                $deferred[] = $property;
                 continue;
             }
             if (!$supported) {
@@ -2195,7 +2202,7 @@ final class Stylesheet
             }
         }
 
-        return $blockProperty;
+        return $deferred;
     }
 
     private function apply(
@@ -2205,12 +2212,12 @@ final class Stylesheet
         MediaMatch $media = MediaMatch::AnySize,
         int $layer = 0,
     ): void {
-        $blockProperty = self::validate($declarations, $element, $media !== MediaMatch::None);
+        $deferred = self::validate($declarations, $element, $media !== MediaMatch::None);
         if ($media === MediaMatch::None) {
             return;
         }
-        if ($blockProperty !== null) {
-            $this->blockProperties[spl_object_id($element)] ??= [$element, $blockProperty];
+        foreach ($deferred as $property) {
+            $this->blockProperties[spl_object_id($element).':'.$property] ??= [$element, $property];
         }
 
         $properties = $this->styles[$element] ?? [];
@@ -2242,7 +2249,7 @@ final class Stylesheet
     {
         [$inline, $ids, $classes, $types] = $specificity;
         foreach ($declarations as [$property, $value, $important]) {
-            $rank = [$important, $inline, $important ? -$layer : $layer, $ids, $classes, $types];
+            $rank = [$important, $inline, $important ? -$layer : $layer, $ids, $classes, $types, ++$this->declarationOrder];
             Rollback::add($properties, $property, $rank, $value);
             $this->hasVariables = $this->hasVariables || $value instanceof VariableValue
                 || $value instanceof Rollback || str_starts_with($property, '--');

@@ -248,6 +248,7 @@ sources:
   - tests/CascadeLayerTest.php
   - tests/LayerRollbackTest.php
   - tests/RevertTest.php
+  - tests/AllRollbackTest.php
   - tests/SupportsTest.php
   - tests/MediaFeatureTest.php
   - tests/NoscriptTest.php
@@ -1588,7 +1589,7 @@ In an unlayered rule, `revert-layer` skips the other unlayered rules. In a style
 
 Galley resolves each longhand separately. For example, `margin: revert-layer` can restore four margins from different layers. Logical and physical names that refer to the same side share a value. A [custom property](#custom-properties) can also roll back, and a fallback such as `color: var(--ink, revert-layer)` requests the earlier color when `--ink` is unavailable.
 
-The same rules apply to pseudo-elements, pages and margin boxes. The property must be valid in that context. Galley does not support the `all` shorthand.
+The same rules apply to pseudo-elements, pages and margin boxes. The property must be valid in that context.
 
 #### Restoring the default style
 
@@ -1611,6 +1612,28 @@ Use [`revert`](https://www.w3.org/TR/css-cascade-5/#revert) to discard the autho
 The same distinction applies to [HTML list attributes](https://html.spec.whatwg.org/multipage/rendering.html#lists). On `<ol type="I" start="4">`, `list-style-type: revert` changes the first marker from `IV.` to `4.`. Add `counter-reset: revert` to start at `1.` and ignore `reversed`. On an item, `counter-set: revert` ignores its `value` attribute. With no earlier CSS declarations, `revert-layer` preserves these attributes.
 
 You can also use `revert` in shorthands, on custom properties and in a `var()` fallback. For example, `margin: var(--space, revert)` restores the default margins when `--space` is unavailable.
+
+#### Resetting several properties at once
+
+The [`all` shorthand](https://www.w3.org/TR/css-cascade-5/#all-shorthand) accepts `revert-layer` and `revert`. It leaves `direction` and [custom properties](#custom-properties) unchanged.
+
+```html
+<style>
+  @layer base { p { color: navy; margin-left: 12px } }
+  @layer print {
+    p { color: red; font-weight: bold; margin-left: 24px }
+    .note { all: revert-layer; font-style: italic }
+  }
+</style>
+<p>Balance due</p>
+<p class="note">Pay by Friday</p>
+```
+
+The first paragraph prints in bold red with a 24-pixel left margin. The note prints in italic navy with a 12-pixel left margin. The reset removes the bold weight from `print` and restores the color and margin from `base`. The later `font-style` declaration applies because it follows the reset in the same rule.
+
+Use `all: revert` to discard author styles across all layers on the selected element. Each property still follows the cascade. For example, `color: navy !important` takes precedence over `all: revert` at normal importance. The reset applies to the selected element, pseudo-element, page or margin box. Resetting a page leaves rules on its individual margin boxes in place.
+
+A variable fallback such as `all: var(--reset, revert-layer)` works when it supplies one of the two supported keywords. Galley rejects `all: initial`, `all: inherit` and `all: unset`.
 
 ### Element namespaces
 
