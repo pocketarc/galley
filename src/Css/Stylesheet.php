@@ -50,6 +50,10 @@ final class Stylesheet
         'left-top' => [TextAlign::Center, 'top'],
     ];
 
+    private const array BOX_KEYWORD_DEFAULTS = [
+        'break-before' => PageBreak::Auto, 'break-after' => PageBreak::Auto, 'break-inside' => PageBreak::Auto,
+        'margin-break' => 'auto', 'contain' => 'none',
+    ];
     private const array OVERFLOW_DEFAULTS = [
         'overflow-x' => 'visible', 'overflow-y' => 'visible',
         'overflow-clip-margin' => ['padding-box', 0], 'text-overflow' => 'clip',
@@ -94,7 +98,7 @@ final class Stylesheet
     private ?SplObjectStorage $discardingSubtrees = null;
     private bool $mayHideElements;
     private bool $hasInheritedBackground = false;
-    private bool $hasInheritedContainment = false;
+    private bool $hasInheritedBoxKeywords = false;
     private bool $hasVariables = false;
     private bool $hasPageVariables = false;
     private bool $hasVariableMarginContent = false;
@@ -187,21 +191,18 @@ final class Stylesheet
         $this->rootFont = ComputedFont::root($style, $font);
         // An inherited background color depends on the parent's font size, but inherited currentColor depends
         // on the child's text color.
-        if ($this->hasInheritedBackground || $this->hasInheritedContainment) {
+        // The size of the first sheet can depend on the page side a child inherits.
+        if ($this->hasInheritedBackground || $this->hasInheritedBoxKeywords) {
             foreach ($this->styleElements() as $element) {
-                $style = $this->styles[$element] ?? [];
-                $contain = ($style['contain'][1] ?? null) === 'inherit';
-                $background = self::inheritsBackground($style);
-                if (!$contain && !$background) {
+                if (!isset($this->styles[$element])) {
                     continue;
                 }
+                $style = $this->styles[$element];
                 $parent = $this->styleParent($element);
-                if ($contain) {
-                    // Inline boxes have no paint clip. An explicit `contain: inherit` carries the parent's paint value
-                    // to descendants.
-                    $style['contain'][1] = $parent === null ? 'none' : ($this->styles[$parent]['contain'][1] ?? 'none');
+                if ($this->hasInheritedBoxKeywords) {
+                    self::inheritBoxKeywords($style, $parent === null ? [] : ($this->styles[$parent] ?? []));
                 }
-                if ($background) {
+                if (self::inheritsBackground($style)) {
                     self::inheritBackground($style, $parent === null ? [] : $this->inheritableStyle($parent));
                 }
                 $this->styles[$element] = $style;
@@ -1361,6 +1362,7 @@ final class Stylesheet
         if (!$item && !in_array($rules['display'][1] ?? null, self::BLOCK_DISPLAYS, true)) {
             unset($rules['display']);
         }
+        self::inheritBoxKeywords($rules, $this->styles[$element] ?? []);
         if (self::inheritsBackground($rules)) {
             self::inheritBackground($rules, $this->inheritableStyle($element));
         }
@@ -1653,6 +1655,15 @@ final class Stylesheet
         }
 
         return $style;
+    }
+
+    private static function inheritBoxKeywords(array &$style, array $parent): void
+    {
+        foreach (self::BOX_KEYWORD_DEFAULTS as $name => $initial) {
+            if (($style[$name][1] ?? null) === 'inherit') {
+                $style[$name][1] = $parent[$name][1] ?? $initial;
+            }
+        }
     }
 
     private static function inheritsBackground(array $style): bool
@@ -2477,7 +2488,14 @@ final class Stylesheet
             || ($properties['content-visibility'][1] ?? null) === 'hidden';
         $this->hasListItems = $this->hasListItems || in_array($display, self::LIST_DISPLAYS, true);
         $this->hasInheritedBackground = $this->hasInheritedBackground || self::inheritsBackground($properties);
-        $this->hasInheritedContainment = $this->hasInheritedContainment || ($properties['contain'][1] ?? null) === 'inherit';
+        if (!$this->hasInheritedBoxKeywords) {
+            foreach (self::BOX_KEYWORD_DEFAULTS as $name => $initial) {
+                if (($properties[$name][1] ?? null) === 'inherit') {
+                    $this->hasInheritedBoxKeywords = true;
+                    break;
+                }
+            }
+        }
         $this->needsPageNumbers = $this->needsPageNumbers || ($properties['bookmark-label'][1]->hasCounters ?? false);
     }
 

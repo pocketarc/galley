@@ -699,6 +699,8 @@ Use `p { orphans: 2; widows: 2 }` to keep at least two lines of a paragraph on e
 
 Use `break-before: page` to start a section on a new page. If your template already uses `page-break-before: always`, you can keep it. Galley treats both declarations as the same property and value in the CSS cascade. You can also use `page-break-after` and `page-break-inside`.
 
+To start each section on a right-hand page, set `section { break-before: right }`. Set `section > article { break-before: inherit }` to start each article directly inside the section on a right-hand page too. If the section starts with an article, Galley inserts only one break. Before a later article, Galley may insert a blank left-hand page.
+
 Use `section + section { break-before: right }` to start each new section on a right-hand page. If the previous section ends on the right, Galley inserts a blank left-hand page. The blank page counts toward the page total and can show a page number. Use `left` to start on the left. In Galley, `recto` means `right` and `verso` means `left`.
 
 Use `@page :blank { @top-center { content: none } }` to hide the centered header on pages that Galley inserts when a left or right break occurs. The footer is still printed. Use `@page :blank:left` to select only blank left-hand pages. A page containing an empty block with a fixed height does not match `:blank`.

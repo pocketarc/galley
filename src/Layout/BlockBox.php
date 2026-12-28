@@ -46,7 +46,6 @@ final class BlockBox
             ? $this->block->minimumHeight + $this->topInset + $this->bottomInset
             : $this->block->minimumHeight;
     }
-    public readonly string $marginBreak;
     public readonly BlockWidth $constraint;
     public readonly ?Language $language;
     public string $color { get => $this->block->color; }
@@ -66,7 +65,6 @@ final class BlockBox
         ?self $parent,
         public readonly LineBreaker $breaker,
     ) {
-        $this->marginBreak = $block->marginBreak === 'inherit' ? ($parent->marginBreak ?? 'auto') : $block->marginBreak;
         $this->constraint = new BlockWidth($block, $parent?->constraint, $breaker);
         $this->topInset = $block->borderTop + (is_int($block->paddingTop) ? $block->paddingTop : 0);
         $this->bottomInset = $block->borderBottom + (is_int($block->paddingBottom) ? $block->paddingBottom : 0);

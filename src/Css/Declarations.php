@@ -1254,7 +1254,7 @@ final class Declarations
             return self::intrinsicSize($name, $value);
         }
         if (str_starts_with($name, 'page-break-')) {
-            if (!in_array($value, ['auto', 'avoid', 'always', 'left', 'right', 'initial', 'unset'], true)) {
+            if (!in_array($value, ['auto', 'avoid', 'always', 'left', 'right', 'initial', 'unset', 'inherit'], true)) {
                 return [];
             }
             $name = substr($name, 5);
@@ -1267,6 +1267,9 @@ final class Declarations
             };
         }
         if (in_array($name, ['break-before', 'break-after', 'break-inside'], true)) {
+            if ($value === 'inherit') {
+                return [$name => $value];
+            }
             $break = match ($value) {
                 'initial', 'unset' => PageBreak::Auto,
                 'always', 'all' => PageBreak::Forced,

@@ -6,6 +6,7 @@ namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
@@ -76,6 +77,84 @@ final class PageBreakAliasTest extends PaginationTestCase
             self::assertStringContainsString("0.000000 0.501961 0.000000 rg\n0.00 150.00 150.00 150.00 re f", $streams[1][1]);
             self::assertStringNotContainsString(' Tj', $streams[1][1]);
         }
+    }
+
+    #[TestWith(['break-before:page', 'page-break-before:inherit', ['A', 'B', 'C', 'D']])]
+    #[TestWith(['page-break-before:always', 'break-before:INHERIT', ['A', 'B', 'C', 'D']])]
+    #[TestWith(['break-before:recto', 'page-break-before:var(--side, inherit)', ['A', '', 'B', '', 'C', '', 'D']])]
+    #[TestWith(['page-break-before:left', 'break-before:\69 nherit', ['A', 'B', '', 'C', '', 'D']])]
+    public function testChildBlocksInheritBreaksWithModernAndLegacyPropertyNames(
+        string $parent, string $child, array $pages,
+    ): void {
+        $body = 'A<section>B<article>C</article><article>D</article></section>';
+        $this->assertPdfPages('section{'.$parent.'}article{'.$child.'}', $body, $pages);
+    }
+
+    #[TestWith(['div{break-after:page}p{page-break-after:inherit}', ['A', 'B', 'C', 'D']])]
+    #[TestWith(['div{page-break-after:always}p{break-after:inherit;page-break-after:unset}', ['ABC', 'D']])]
+    #[TestWith(['div{break-after:page}p{break-after:inherit!important;page-break-after:auto}', ['A', 'B', 'C', 'D']])]
+    #[TestWith(['@layer a{div{break-after:page}p{break-after:inherit}}p{break-after:revert-layer}', ['A', 'B', 'C', 'D']])]
+    #[TestWith(['div{break-after:page}p{break-after:inherit;break-after:var(--missing)}', ['ABC', 'D']])]
+    public function testInheritedBreaksUseTheWinningDeclaration(string $css, array $pages): void
+    {
+        $this->assertPdfPages($css, '<div><p>A</p><p>B</p>C</div>D', $pages);
+    }
+
+    public function testFirstSheetSelectionUsesTheInheritedPageSide(): void
+    {
+        $css = '@page{size:100px 60px;margin:0}@page:first:left{width:140px}@page:right{width:80px}'
+            .'div{break-before:left}section{break-after:right}';
+        $body = '<div><section></section><p>A</p></div>';
+        self::assertSame([80], array_column(Pdf::html('<style>'.$css.'</style>'.$body)->papers, 'widthPx'));
+        $html = '<style>'.$css.'p{page-break-before:inherit}</style>'.$body;
+        self::assertSame([140], array_column(Pdf::html($html)->papers, 'widthPx'));
+    }
+
+    public function testGeneratedBlocksInheritPageBreaks(): void
+    {
+        $css = 'p{break-after:page}p::before{display:block;content:"A";page-break-after:inherit}';
+        $this->assertPdfPages($css, '<p>B</p>C', ['A', 'B', 'C']);
+        $css = 'p{page-break-before:always}p::after{display:block;content:"C";break-before:inherit}';
+        $this->assertPdfPages($css, 'A<p>B</p>', ['A', 'B', 'C']);
+    }
+
+    public function testDisclosureChildrenInheritBreaksFromTheContentBox(): void
+    {
+        $css = 'details::details-content{break-before:page}summary{list-style:none}p{break-before:inherit}';
+        $body = '<details open><summary>A</summary><p>B</p><p>C</p></details>';
+        $this->assertPdfPages($css, $body, ['A', 'B', 'C']);
+    }
+
+    #[TestWith(['break-inside:avoid-page', 'page-break-inside:inherit'])]
+    #[TestWith(['page-break-inside:avoid', 'break-inside:inherit'])]
+    public function testChildLinesStayTogetherWithInheritedBreakAvoidance(string $outer, string $inner): void
+    {
+        $css = '@page{size:100px 60px;margin:0}div{'.$outer.'}';
+        $body = '<div>A<p>B<br>B<br>B</p>C</div>';
+        $this->assertPdfPages($css, $body, ['ABB', 'BC']);
+        $this->assertPdfPages($css.'p{'.$inner.'}', $body, ['A', 'BBB', 'C']);
+        $this->assertPdfPages($css.'p{'.$inner.';break-inside:initial}', $body, ['ABB', 'BC']);
+        $forcedBody = '<div>A<p>B<b>C</b></p>D</div>';
+        $this->assertPdfPages($css.'p{'.$inner.'}b{display:block;break-before:page}', $forcedBody, ['AB', 'CD']);
+    }
+
+    public function testNestedBlocksInheritTheParentBreakValue(): void
+    {
+        $css = 'section{break-before:right}article,div,p{break-before:inherit}';
+        $body = 'A<section><article>B</article><article><div>C<p>D</p></div></article></section>';
+        $this->assertPdfPages($css, $body, ['A', '', 'B', '', 'C', '', 'D']);
+    }
+
+    public function testInheritedBreakOnTheRootDefaultsToAuto(): void
+    {
+        $css = 'html,body,p{break-before:inherit;page-break-after:inherit}';
+        $this->assertPdfPages($css, '<p>A</p><p>B</p>', ['AB']);
+    }
+
+    public function testFeatureQueriesSupportInheritForPageBreakProperties(): void
+    {
+        $css = '@supports (page-break-inside:inherit) and (break-before:inherit){div{break-before:page}p{break-before:inherit}}';
+        $this->assertPdfPages($css, '<div>A<p>B</p></div>', ['A', 'B']);
     }
 
     #[DataProvider('invalidBreaks')]

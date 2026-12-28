@@ -196,4 +196,11 @@ final class MarginBreakTest extends PaginationTestCase
         ], $this->lines($pages));
         self::assertEquals(new Rectangle('ffff00', 0, 8, 160, 20), $pages[1][0]);
     }
+
+    public function testMarginBreakInheritanceUsesTheImmediateInlineParent(): void
+    {
+        $css = 'div{margin-break:keep}b{display:block;margin-top:7px;margin-break:inherit}';
+        $pages = $this->pages('<div>A<span><b>B</b></span></div>', $css, self::SHEET);
+        self::assertSame([[['A', 0, 14]], [['B', 0, 14]]], $this->lines($pages));
+    }
 }
