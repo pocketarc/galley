@@ -1,0 +1,23 @@
+<!doctype html>
+<style>
+  html { font: 20px/24px Courier }
+  @page { size: 180px 96px; margin: 24px }
+  p + p { break-before: page }
+  @page Shifted {
+    margin: 62px 60px 0 36px;
+    @top-left-corner {
+      content: "D";
+      color: green;
+      text-align: right;
+      padding-top: 24px;
+      vertical-align: top;
+    }
+    @top-left { content: "E"; color: navy; vertical-align: bottom }
+    @top-right { content: "FGHIJK"; padding-top: 32px; vertical-align: top }
+  }
+  .shifted { page: Shifted; height: 1px }
+</style>
+<p>A<br>B</p>
+<p>C</p>
+<p class="shifted"></p>
+<p>LMN</p>
