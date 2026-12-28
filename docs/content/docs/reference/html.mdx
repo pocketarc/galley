@@ -328,6 +328,7 @@ sources:
   - tests/OrderedListTest.php
   - tests/BulletedListTest.php
   - tests/DetailsTest.php
+  - tests/ContentVisibilityTest.php
   - tests/DetailsContentTest.php
   - tests/ListMarkerTest.php
   - tests/ListCounterStyleTest.php
@@ -1259,7 +1260,7 @@ The paragraph prints beside a navy rule. The triangle still points right. Changi
 
 To give only open sections a border, use `details:open::details-content { border-left: 2px solid navy }`. To remove the whole block from closed sections, use `details:not(:open)::details-content { display: none }`.
 
-Galley accepts `content-visibility` only on `::details-content`. The values `initial`, `unset` and `inherit` give `visible` here. Use `revert` to restore the default for the section’s state. Galley rejects `auto`, the single-colon spelling `:details-content` and chained selectors such as `::details-content::before`.
+The [`content-visibility` property](#hidden-contents) also applies to content blocks. The values `initial`, `unset` and `inherit` give `visible` here. Use `revert` to restore the default for the section’s state. Galley rejects `auto`, the single-colon spelling `:details-content` and chained selectors such as `::details-content::before`.
 
 ### Preformatted text
 
@@ -3542,15 +3543,13 @@ The first query matches and the second does not, so the text prints in navy. Gal
 
 `display: none` hides an element and all its descendants. They take up no space, force no breaks and add no paragraph or heading tags to the PDF. A hidden block's `page` value cannot select the first sheet or change the dimensions used for [viewport units](/reference/html/#viewport-units). A block with `display: none` can still supply a [running title](#titles-that-appear-only-in-the-margin).
 
-The HTML `hidden` attribute sets the default display to `none`. The forms `hidden`, `hidden=""` and `hidden="hidden"` all hide the element. Unrecognized values such as `hidden="false"` also hide it. Remove the attribute to restore the usual default.
-
-Galley rejects `hidden="until-found"` in any combination of uppercase and lowercase letters. That [HTML state](https://html.spec.whatwg.org/multipage/interaction.html#the-hidden-attribute) keeps a box in the layout even when its contents are hidden.
+The HTML forms `hidden`, `hidden=""` and `hidden="hidden"` set the default display to `none`. Unrecognized values such as `hidden="false"` do the same. The [special value `hidden="until-found"`](#hidden-contents) keeps the block in the layout.
 
 | Elements | Default without `hidden` | Other accepted values |
 | --- | --- | --- |
 | `html` | `block` | `none`, `flow`, `block flow`, `flow block`, `flow-root`, `block flow-root`, `flow-root block` |
-| `body` and [content blocks](#content-blocks) except `li` | `block` | The values for `html` and [`list-item`](#css-list-items) |
-| `li` | `list-item` | The values for `html`, including `block` |
+| `body` and [content blocks](#content-blocks) except the list items below | `block` | The values for `html` and [`list-item`](#css-list-items) |
+| `li` and the [first direct `summary` child of `details`](#disclosure-sections) | `list-item` | The values for `html`, including `block` |
 | [Inline text elements](#inline-fonts) | `inline` | `none`, `inline flow`, `flow inline`, the values for `html` and [`list-item`](#css-list-items) |
 | `br`, `wbr` | `inline` | `none`, `inline flow`, `flow inline` |
 | `head`, `title`, `style`, `meta`, `link` | `none` | None |
@@ -3605,6 +3604,31 @@ The print rule restores the receipt, so the PDF shows `Order 17` and `Total 42` 
 Galley still checks the markup and CSS inside hidden elements. A `<style>` element supplies its rules even when it or an ancestor has `hidden`. The [character limit](/reference/html/#text) applies only to text that reaches layout. Hiding `html` or `body` leaves one sheet with no body content, body border or body background. The PDF keeps its title, language and any applicable page background, [page border](/reference/html/#page-borders), [outline](/reference/html/#page-outlines) and margin labels.
 
 Directly inside `@page`, Galley accepts all the `display` values in the table above and ignores them. Even `@page { display: none }` leaves the sheet and its content visible. Galley rejects `display` inside a margin box.
+
+### Hidden contents
+
+On a [content block](#content-blocks), [`hidden="until-found"`](https://html.spec.whatwg.org/multipage/interaction.html#the-hidden-attribute) sets the default `content-visibility` to `hidden`. The value is case-insensitive. Spaces around it make it an unrecognized value, so the whole element disappears. Galley rejects `hidden="until-found"` on other elements.
+
+| Rule on a content block | Printed result |
+| --- | --- |
+| `content-visibility: hidden` | The block keeps its background, borders, padding and explicit dimensions. Galley calculates its automatic height as if the block were empty. |
+| `content-visibility: visible` | The contents print if the block and its ancestors are visible. |
+| `display: none` | The block and its contents take up no space, regardless of `content-visibility`. |
+
+```html
+<style>
+  @media print {
+    .receipt { content-visibility: visible }
+  }
+</style>
+<p class="receipt" hidden="until-found">Total 42</p>
+```
+
+The paragraph prints `Total 42`. Changing the rule to `display: block` leaves the paragraph empty. Searching the PDF or following a link cannot reveal text that Galley omitted.
+
+A block with hidden contents keeps its own page breaks, counter changes and link destination. A list item still takes a number, but its marker disappears. Galley omits generated prefixes and suffixes. Descendants add no page breaks, bookmarks, PDF tags or link destinations.
+
+Galley accepts `content-visibility` on content blocks and [`::details-content`](#disclosure-content). The default on an ordinary block is `visible`. The property does not inherit automatically. The values `initial` and `unset` give `visible`. With `inherit`, a visible parent gives `visible` and a parent with hidden contents hides the entire subtree. Use `revert` to restore the HTML default. Galley rejects `auto`.
 
 ## Named pages
 
@@ -6057,7 +6081,7 @@ For the document, [blocks](/reference/html/#block-languages) and [inline text](/
 
 `Pdf::html()` throws `InvalidArgumentException` for unsupported elements, duplicate or unsupported attributes, unsupported styles, invalid dimensions, invalid language tags and unsupported page text. It also throws this exception if the document exceeds the [page or tag limits](/reference/html/#text) or a [metadata limit](/reference/html/#document-metadata).
 
-Examples of unsupported input include `<img>`, `<table>`, `<p hidden="until-found">`, `<p align="right">`, `<p style="display: inline">` and `<style>p { display: grid }</style>`. Galley checks the original markup before parsing so that even a stray `<td>` cannot disappear silently.
+Examples of unsupported input include `<img>`, `<table>`, `<span hidden="until-found">`, `<p align="right">`, `<p style="display: inline">` and `<style>p { display: grid }</style>`. Galley checks the original markup before parsing so that even a stray `<td>` cannot disappear silently.
 
 When an error names an unsupported declaration or [media query](#media-queries), the message keeps the spelling of [escapes](#css-rules) in identifiers. In a comma-separated list, the message shows the invalid query. An invalid priority appears with its declaration.
 

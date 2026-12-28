@@ -125,6 +125,8 @@ sources:
   - proof/fixtures/details-ref.html
   - proof/fixtures/details-content-print.html
   - proof/fixtures/details-content-ref.html
+  - proof/fixtures/hidden-content-print.html
+  - proof/fixtures/hidden-content-ref.html
   - proof/fixtures/list-markers-print.html
   - proof/fixtures/list-markers-ref.html
   - proof/fixtures/list-counter-styles-print.html
@@ -1755,6 +1757,7 @@ sources:
   - tests/OrderedListTest.php
   - tests/BulletedListTest.php
   - tests/DetailsTest.php
+  - tests/ContentVisibilityTest.php
   - tests/DetailsContentTest.php
   - tests/ListMarkerTest.php
   - tests/ListCounterStyleTest.php
@@ -3360,6 +3363,12 @@ In `details-content-print.html`, the print rule makes the [contents of both sect
 
 The reference uses two ordinary blocks with an aqua background and a green left border. The second block is empty. Its four pixels of padding above and below leave an eight-pixel strip. Removing the whole block would move `Total` up eight pixels. Printing the hidden heading would move it down.
 
+## Why the empty frame takes up 24 pixels
+
+In `hidden-content-print.html`, a section with [`hidden="until-found"`](/reference/html/#hidden-contents) sits between `Orders` and a green strip. The section has a height of 12 pixels, four pixels of padding on each side and a two-pixel navy border. Its heading would start a new page if it printed. The section keeps all 24 pixels of height on the first page, even though the heading and the generated prefix disappear.
+
+The green block below it has an automatic height. With its text hidden, only the top and bottom padding give it height. The reference uses an empty frame with a 20-pixel interior and an eight-pixel green strip. The print rule reveals `Fees` in the test, so the reference includes that line above `Total`.
+
 ## Why the second sheet starts with C
 
 In `ordered-list-print.html`, the outer [ordered list](/reference/html/#ordered-lists) counts down. The hidden item takes no number, so the three visible items read `3. Box`, `2. Send` and `1. Done`. The nested list under `Send` counts up in letters. Its first item fits on the last line of the first sheet. Its second item adds two to the counter, so the next sheet starts with `C. Sea`. The outer list then resumes at 1.
@@ -3586,7 +3595,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 638 comparisons. In 357 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 46 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 639 comparisons. In 357 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 46 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 37 [CSS Conditional Rules](#how-a-feature-query-selects-print-styles) pairs, 64 [CSS Custom Properties](#why-the-variable-tests-share-one-green-paragraph) pairs, 181 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Media Queries](#why-the-fallback-stays-visible) pair, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, three [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) pairs, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, nine [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

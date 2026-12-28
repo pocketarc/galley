@@ -1,0 +1,15 @@
+<!doctype html>
+<link rel="match" href="hidden-content-ref.html">
+<style>
+  @page { size: 200px 144px; margin: 10px; }
+  section { display: block; height: 12px; padding: 4px; border: 2px solid navy; }
+  section::before { content: "Hidden"; }
+  section h2 { break-before: page; }
+  div { content-visibility: hidden; background: green; padding: 4px; }
+  @media print { .fees { content-visibility: visible; } }
+</style>
+<p>Orders</p>
+<section hidden="Until-Found"><h2>Hidden</h2></section>
+<div>Hidden</div>
+<p hidden="until-found" class="fees">Fees</p>
+<p>Total</p>
