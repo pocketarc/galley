@@ -63,7 +63,7 @@ final readonly class CounterSymbols
                 $symbols[] = $strings[$token[1]];
             } elseif ($identifiers && preg_match(Tokenizer::ESCAPABLE_IDENTIFIER_TOKEN, $value, $token, 0, $offset)) {
                 $symbol = Declarations::customIdentifier($token[1], $strings);
-                if ($symbol === null || preg_match(WinAnsi::UNSUPPORTED_TEXT, $symbol) !== 0) {
+                if ($symbol === null || preg_match(WinAnsi::UNSUPPORTED_TEXT, WinAnsi::compose($symbol)) !== 0) {
                     return null;
                 }
                 $symbols[] = $symbol;
@@ -176,15 +176,11 @@ final readonly class CounterSymbols
         return self::fits($result) ? $result : null;
     }
 
-    private static function length(string $value): int
+    private static function length(string $value, bool $graphemes = true): int
     {
-        // CRLF is the only pair of control characters that forms a single grapheme cluster.
-        return self::codePoints(str_replace("\r\n", "\n", $value));
-    }
+        $length = preg_match_all($graphemes ? '/\X/u' : '/./us', $value);
 
-    private static function codePoints(string $value): int
-    {
-        return strlen(WinAnsi::encode(str_replace(["\u{00a0}", "\u{00ad}", "\u{200b}"], ' ', $value)));
+        return $length === false ? self::LIMIT + 1 : $length;
     }
 
     private function initial(int $number): ?string
@@ -277,6 +273,6 @@ final readonly class CounterSymbols
     private static function fits(string $symbol, int $copies = 1): bool
     {
         return strlen($symbol) <= 3 * self::LIMIT
-            && self::codePoints($symbol) <= intdiv(self::LIMIT, $copies);
+            && self::length($symbol, graphemes: false) <= intdiv(self::LIMIT, $copies);
     }
 }

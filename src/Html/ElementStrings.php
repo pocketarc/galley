@@ -11,6 +11,7 @@ use PocketArc\Galley\Css\GeneratedText;
 use PocketArc\Galley\Css\Stylesheet;
 use PocketArc\Galley\Css\TextSource;
 use PocketArc\Galley\Layout\LayoutTarget;
+use PocketArc\Galley\WinAnsi;
 
 final readonly class ElementStrings
 {
@@ -85,7 +86,7 @@ final readonly class ElementStrings
         $children = $needsInitial ? $styles->childNodes($parent) : $parent->childNodes;
         foreach ($children as $node) {
             if ($node instanceof Text) {
-                $data = SpaceMode::convert($node->data, $collapse);
+                $data = SpaceMode::convert(WinAnsi::compose($node->data), $collapse);
                 if ($original) {
                     $value = str_replace(["\u{00ad}", "\u{200b}"], '', $data);
                     $text .= match ($collapse) {

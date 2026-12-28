@@ -1224,6 +1224,7 @@ final class Stylesheet
 
     private static function markerText(string $text): string
     {
+        $text = WinAnsi::compose($text);
         if (preg_match(WinAnsi::NONPRINTING, $text) !== 0) {
             throw new InvalidArgumentException('Keep the list marker on one line and use only supported printable characters.');
         }
