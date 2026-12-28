@@ -691,7 +691,7 @@ The [`text-wrap` shorthand](https://www.w3.org/TR/css-text-4/#text-wrap) sets tw
 | Property | Values | Initial value |
 | --- | --- | --- |
 | `text-wrap-mode` | `wrap`, `nowrap` | `wrap` |
-| `text-wrap-style` | `auto`, `balance` | `auto` |
+| `text-wrap-style` | `auto`, `balance`, `stable` | `auto` |
 
 `text-wrap: balance` allows wrapping. To keep the current mode, set `text-wrap-style: balance`. The `white-space` shorthand resets the mode and leaves the style alone. For example, `text-wrap: nowrap balance` followed by `white-space: normal` enables balanced wrapping.
 
@@ -699,7 +699,9 @@ The [`text-wrap` shorthand](https://www.w3.org/TR/css-text-4/#text-wrap) sets tw
 <p style="font: 20px Courier; width: 14ch; text-wrap: balance">Next stop Main St</p>
 ```
 
-With `auto`, the first line reads `Next stop Main` and the second reads `St`. With `balance`, the first line reads `Next stop` and the second reads `Main St`.
+With `auto` or `stable`, the first line reads `Next stop Main` and the second reads `St`. With `balance`, the first line reads `Next stop` and the second reads `Main St`.
+
+[`stable`](https://www.w3.org/TR/css-text-4/#valdef-text-wrap-style-stable) fills each line in order. Appending ` by the park` after `St` leaves the first line unchanged. Galley uses the same wrapping algorithm for `auto`. To turn off inherited balancing while keeping `nowrap`, set `text-wrap-style: stable`. The shorthand `text-wrap: stable` also sets `text-wrap-mode` to `wrap`.
 
 The block's style controls line breaks. Galley balances each group of up to ten lines between forced breaks separately. It keeps the original line count and changes breaks only when they make the unused space more even before justification. The calculation includes indentation and inside list markers. Alignment still uses the full line width.
 

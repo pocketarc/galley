@@ -202,7 +202,7 @@ final class Stylesheet
             $style['word-spacing'][1] ?? null,
             $style['letter-spacing'][1] ?? null,
             $style['line-break'][1] ?? false,
-            balance: $style['text-wrap-style'][1] ?? false,
+            wrapStyle: $style['text-wrap-style'][1] ?? 'auto',
             // Existing page breaks remain unless a minimum is set in the stylesheet.
             widows: isset($style['widows']) ? ($style['widows'][1] ?? 2) : 1,
             orphans: isset($style['orphans']) ? ($style['orphans'][1] ?? 2) : 1,

@@ -285,6 +285,8 @@ Use `tab-size: calc(5 / 2)` to place tab stops two and a half spaces apart. With
 
 Use `text-wrap: balance` to even out lines in a heading or short paragraph. The line count stays the same, and each group of up to ten lines between forced breaks is balanced separately.
 
+Set `text-wrap-style: stable` to disable inherited balancing. The `nowrap` value is unchanged. Galley fills each line in order for both `stable` and `auto`.
+
 Use `white-space: pre-wrap` with `text-wrap: balance` to preserve repeated spaces and tab stops. At a soft line break, spaces hang past the text and do not affect alignment. With `white-space: break-spaces`, each space counts toward the line width.
 
 Use `white-space: pre-line` to print a mailing address with the line breaks from your HTML. Galley collapses each run of spaces and tabs to a single space and wraps long lines to fit. To treat line breaks inside a nested `<span>` as spaces, set `white-space: normal` on that span.

@@ -1358,9 +1358,10 @@ final class TextLayout
                 }
                 $breakAfterMarker = isset($breaks[0]) || $mode->allowsEmergencyBreak();
             }
+            $balance = $alignment->wrapStyle === 'balance';
             $lines = $breaker->wrap($text, $width - $restIndent, $keepEmpty, $width - $firstIndent,
                 $breaks, $wrapModes, $spaceModes, $firstIndent, $restIndent, $markerAdvance, $breakAfterMarker, $leader,
-                $allowOverflow, $alignment->balance);
+                $allowOverflow, $balance);
             $firstLine = true;
             foreach ($lines as $result) {
                 [$line, $spaceAfter, $lineWidth] = $result;
@@ -1434,7 +1435,7 @@ final class TextLayout
                 $row->unboundedLineLength = $unbounded;
                 $row->markerAdvance = $advance;
                 // Balancing can move earlier breaks, so wrapped lines cannot be predicted by scanning backward.
-                $row->canMeasureSuffix = !$alignment->balance && $deltas === [] && $advance === 0 && $indent === $restIndent
+                $row->canMeasureSuffix = !$balance && $deltas === [] && $advance === 0 && $indent === $restIndent
                     && !$inline->variableHeight && $wrapModes === [] && !$unbounded && !$inline->hasHyphens;
                 if ($this->wrappedText !== null && !$row->softWrapAfter && $line !== $text) {
                     // Rows from several paragraphs can be buffered at once.

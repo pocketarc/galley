@@ -22,6 +22,8 @@ final class Declarations
         'baseline-source' => 'auto', 'alignment-baseline' => 'baseline', 'baseline-shift' => 0,
     ];
 
+    private const array WRAP_STYLES = ['auto', 'balance', 'stable'];
+
     private const array WHITE_SPACE_COLLAPSE = [
         'collapse', 'discard', 'preserve-breaks', 'preserve', 'preserve-spaces', 'break-spaces',
     ];
@@ -368,8 +370,9 @@ final class Declarations
         return match ($name) {
             'white-space' => ['white-space-collapse' => $initial ? 'collapse' : null, 'text-wrap-mode' => $initial ? false : null],
             'white-space-collapse' => [$name => $initial ? 'collapse' : null],
-            'text-wrap' => ['text-wrap-mode' => $initial ? false : null, 'text-wrap-style' => $initial ? false : null],
-            'text-wrap-mode', 'text-wrap-style' => [$name => $initial ? false : null],
+            'text-wrap' => ['text-wrap-mode' => $initial ? false : null, 'text-wrap-style' => $initial ? 'auto' : null],
+            'text-wrap-mode' => [$name => $initial ? false : null],
+            'text-wrap-style' => [$name => $initial ? 'auto' : null],
             'overflow-wrap', 'word-wrap' => ['overflow-wrap' => $initial ? 'normal' : null],
             'word-break' => [$name => $initial ? 'normal' : null],
             'hyphens' => [$name => $initial ? 'manual' : null],
@@ -1288,24 +1291,24 @@ final class Declarations
             return ['white-space-collapse' => $collapse ?? 'collapse', 'text-wrap-mode' => $wrap ?? false];
         }
         if ($name === 'text-wrap') {
-            $wrap = $balance = null;
+            $wrap = $style = null;
             foreach (preg_split('/\s+/', $value) as $part) {
                 if ($wrap === null && ($part === 'wrap' || $part === 'nowrap')) {
                     $wrap = $part === 'nowrap';
-                } elseif ($balance === null && ($part === 'auto' || $part === 'balance')) {
-                    $balance = $part === 'balance';
+                } elseif ($style === null && in_array($part, self::WRAP_STYLES, true)) {
+                    $style = $part;
                 } else {
                     return [];
                 }
             }
 
-            return ['text-wrap-mode' => $wrap ?? false, 'text-wrap-style' => $balance ?? false];
+            return ['text-wrap-mode' => $wrap ?? false, 'text-wrap-style' => $style ?? 'auto'];
         }
         if ($name === 'text-wrap-mode') {
             return in_array($value, ['wrap', 'nowrap'], true) ? [$name => $value === 'nowrap'] : [];
         }
         if ($name === 'text-wrap-style') {
-            return in_array($value, ['auto', 'balance'], true) ? [$name => $value === 'balance'] : [];
+            return in_array($value, self::WRAP_STYLES, true) ? [$name => $value] : [];
         }
         if ($name === 'white-space-collapse') {
             return in_array($value, self::WHITE_SPACE_COLLAPSE, true) ? [$name => $value] : [];

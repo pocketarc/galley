@@ -16,7 +16,7 @@ final readonly class TextAlignment
         public ?TextSpacing $letterSpacing = null,
         public bool $anywhere = false,
         public ?ComputedFont $indentFont = null,
-        public bool $balance = false,
+        public string $wrapStyle = 'auto',
         public int $widows = 1,
         public int $orphans = 1,
     ) {}
@@ -33,15 +33,15 @@ final readonly class TextAlignment
         $word = isset($style['word-spacing']) ? $style['word-spacing']->declaredOn($font) : $this->wordSpacing;
         $letter = isset($style['letter-spacing']) ? $style['letter-spacing']->declaredOn($font) : $this->letterSpacing;
         $anywhere = $style['line-break'] ?? $this->anywhere;
-        $balance = $style['text-wrap-style'] ?? $this->balance;
+        $wrapStyle = $style['text-wrap-style'] ?? $this->wrapStyle;
         $widows = $style['widows'] ?? $this->widows;
         $orphans = $style['orphans'] ?? $this->orphans;
 
         return $all === $this->all && $last === $this->last && $method === $this->method && $indent === $this->indent
             && $word === $this->wordSpacing && $letter === $this->letterSpacing && $anywhere === $this->anywhere
-            && $font === $this->font && $indentFont === $this->indentFont && $balance === $this->balance
+            && $font === $this->font && $indentFont === $this->indentFont && $wrapStyle === $this->wrapStyle
             && $widows === $this->widows && $orphans === $this->orphans
-            ? $this : new self($font, $all, $last, $method, $indent, $word, $letter, $anywhere, $indentFont, $balance,
+            ? $this : new self($font, $all, $last, $method, $indent, $word, $letter, $anywhere, $indentFont, $wrapStyle,
                 $widows, $orphans);
     }
 
