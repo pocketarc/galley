@@ -272,4 +272,151 @@ final class FacingPageTrailingMarginTest extends PaginationTestCase
         self::assertSame([[['MN', 0, 14]], [['OP', 0, 14]]], $this->lines(array_slice($pages, 2)));
         self::assertEquals(new Rectangle('ff0000', 0, 0, 40, 31), $pages[3][0]);
     }
+
+    public function testAnEmptyFlowRootWithEmptyChildrenAddsNoRowAfterTheLastLine(): void
+    {
+        $css = self::ROOT.'div {display:flow-root; margin-bottom:11px}';
+        $pages = $this->pages(self::NESTED, $css, self::PAGES);
+        self::assertSame([[['E', 0, 14]], [['F', 0, 14]]], $this->lines(array_slice($pages, 2)));
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 40, 31), $pages[3][0]);
+    }
+
+    public function testTheLastLineIncludesTheOuterMarginOfAnEmptyScrollContainer(): void
+    {
+        $css = self::ROOT.'div {overflow:hidden; margin-bottom:11px}';
+        $pages = $this->pages(self::NESTED, $css, self::PAGES);
+        self::assertSame([[['E', 0, 14]], [['F', 0, 14]]], $this->lines(array_slice($pages, 2)));
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 40, 31), $pages[3][0]);
+    }
+
+    public function testTheLastLineMovesWithACollapsedMarginWhenPaddingResolvesToZero(): void
+    {
+        $css = self::ROOT.'p {padding-top:calc(25% - 10px); margin-bottom:11px}';
+        $pages = $this->pages(self::LINE, $css, self::PAGES);
+        self::assertSame([[['E', 0, 14]], [['F', 0, 14]]], $this->lines(array_slice($pages, 2)));
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 40, 31), $pages[3][0]);
+    }
+
+    public function testAnEmptyBlockGainsPaddingAfterTheLineMoves(): void
+    {
+        $css = self::ROOT.'p {padding-bottom:calc(25% - 5px); margin-bottom:11px; background:lime}';
+        $pages = $this->pages(self::LINE, $css, self::PAGES);
+        self::assertSame([[['E', 0, 14]], [['F', 0, 14]]], $this->lines(array_slice($pages, 2)));
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 40, 36), $pages[3][0]);
+        self::assertEquals(new Rectangle('00ff00', 0, 20, 40, 5), $pages[3][2]);
+    }
+
+    public function testANestedChildGainsARowOnAWiderSheet(): void
+    {
+        $css = self::ROOT.'div {margin-bottom:11px} p {padding-top:calc(25% - 5px); background:lime}';
+        $pages = $this->pages(self::NESTED, $css, self::PAGES);
+        self::assertSame([[['E', 0, 14]], [['F', 0, 14]]], $this->lines(array_slice($pages, 2)));
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 40, 36), $pages[3][0]);
+        self::assertEquals(new Rectangle('00ff00', 0, 20, 40, 5), $pages[3][2]);
+    }
+
+    public function testAnEmptyFlowRootGainsARowWhenAChildMarginBecomesPositive(): void
+    {
+        $css = self::ROOT.'div {display:flow-root; margin-bottom:11px; background:lime}'
+            .'p {margin-top:calc(25% - 5px)}';
+        $pages = $this->pages(self::NESTED, $css, self::PAGES);
+        self::assertSame([[['E', 0, 14]], [['F', 0, 14]]], $this->lines(array_slice($pages, 2)));
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 40, 36), $pages[3][0]);
+        self::assertEquals(new Rectangle('00ff00', 0, 20, 40, 5), $pages[3][2]);
+    }
+
+    public function testAnEmptyFlowRootWithAPositiveChildMarginHasItsOwnRow(): void
+    {
+        $css = self::ROOT.'div {display:flow-root; margin-bottom:11px; background:lime} p {margin-top:25%}';
+        $pages = $this->pages(self::NESTED, $css, self::PAGES);
+        self::assertSame([['E', 0, 14], ['F', 0, 34]], $this->lines($pages)[2]);
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 40, 21), $pages[3][0]);
+        self::assertEquals(new Rectangle('00ff00', 0, 0, 40, 10), $pages[3][1]);
+    }
+
+    public function testOnlyMarginsAfterTheLastPaddedSiblingCountTowardItsRow(): void
+    {
+        $body = self::FIRST.'<section>F<p></p><div></div><p></p></section>';
+        $css = self::ROOT.'div {padding-bottom:10%; background:lime}'
+            .'p {padding-top:calc(25% - 10px); margin-block:2px 8px}';
+        $pages = $this->pages($body, $css, self::PAGES);
+        self::assertSame([['E', 0, 14], ['F', 0, 34]], $this->lines($pages)[2]);
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 40, 12), $pages[3][0]);
+        self::assertEquals(new Rectangle('00ff00', 0, 0, 40, 4), $pages[3][1]);
+    }
+
+    public function testTheLastLineOfAChildMovesWithALaterEmptySibling(): void
+    {
+        $body = self::FIRST.'<section><p>F</p><div></div></section>';
+        $css = self::ROOT.'div {padding-top:calc(25% - 10px); margin-bottom:11px}';
+        $pages = $this->pages($body, $css, self::PAGES);
+        self::assertSame([[['E', 0, 14]], [['F', 0, 14]]], $this->lines(array_slice($pages, 2)));
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 40, 31), $pages[3][0]);
+    }
+
+    public function testAForcedLineBreakPrecedesAnEmptyBlockWithZeroPadding(): void
+    {
+        $body = self::FIRST.'<section>F<br><p></p></section>';
+        $css = self::ROOT.'p {padding-top:calc(25% - 10px); margin-bottom:11px}';
+        $pages = $this->pages($body, $css, self::PAGES);
+        self::assertSame([[['E', 0, 14]], [['F', 0, 14]]], $this->lines(array_slice($pages, 2)));
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 40, 31), $pages[3][0]);
+    }
+
+    public function testAHorizontalRuleMovesWithAChildWhosePaddingIsZero(): void
+    {
+        $body = self::FIRST.'<section><hr><p></p></section>';
+        $css = self::BORDER.'p {padding-top:calc(25% - 10px); margin-bottom:28px}';
+        $pages = $this->pages($body, $css, self::PAGES);
+        self::assertCount(1, $pages[2]);
+        self::assertEquals(new Rectangle('000080', 0, 30, 40, 1), $pages[3][0]);
+        self::assertEquals(new Rectangle('808080', 0, 1, 40, 1), $pages[3][3]);
+    }
+
+    public function testTheLastLineSplitsBeforeAnEmptyBlockGainsPadding(): void
+    {
+        $css = self::ROOT.'p {padding-bottom:calc(8px - 20%); margin-bottom:30%; background:lime}';
+        $pages = $this->pages('A<br>B<br>C<section>ABCD<p></p></section>', $css, self::PAGES);
+        self::assertSame([[['C', 0, 14]], [['AB', 0, 14], ['CD', 0, 34]]], $this->lines(array_slice($pages, 1)));
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 20, 50), $pages[2][0]);
+        self::assertEquals(new Rectangle('00ff00', 0, 40, 20, 4), $pages[2][3]);
+    }
+
+    public function testManyEmptyBlocksWithCalculatedPaddingCanFollowTheLastRow(): void
+    {
+        $body = self::FIRST.'<section>F'.str_repeat('<p></p>', 1000).'</section>';
+        $css = self::ROOT.'p {padding-top:calc(25% - 10px); margin-bottom:11px}';
+        $pages = $this->pages($body, $css, self::PAGES);
+        self::assertSame([[['E', 0, 14]], [['F', 0, 14]]], $this->lines(array_slice($pages, 2)));
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 40, 31), $pages[3][0]);
+    }
+
+    public function testTheSectionBorderStaysWithTheLastPaddedBlock(): void
+    {
+        $body = self::FIRST.'<section>F<p></p><div></div></section>';
+        $css = self::BORDER.'p {padding-top:10%; background:lime}'
+            .'div {padding-top:calc(25% - 10px); margin-bottom:8px}';
+        $pages = $this->pages($body, $css, self::PAGES);
+        self::assertSame([['E', 0, 14], ['F', 0, 34]], $this->lines($pages)[2]);
+        self::assertEquals(new Rectangle('000080', 0, 12, 40, 1), $pages[3][0]);
+        self::assertEquals(new Rectangle('00ff00', 0, 0, 40, 4), $pages[3][2]);
+    }
+
+    public function testTheFirstLineStaysInPlaceAfterAWidthDependentEmptyBlock(): void
+    {
+        $body = self::FIRST.'<section>F<p></p>G</section>';
+        $css = self::ROOT.'p {padding-top:calc(25% - 10px); margin-bottom:11px}';
+        $pages = $this->pages($body, $css, self::PAGES);
+        self::assertSame([[['E', 0, 14], ['F', 0, 34]], [['G', 0, 14]]], $this->lines(array_slice($pages, 2)));
+    }
+
+    public function testTheParentWidthDeterminesThePercentageMarginInANestedFlowRoot(): void
+    {
+        $css = self::ROOT.'div {display:flow-root; width:50%; margin-bottom:11px; background:lime}'
+            .'p {margin-top:calc(50% - 5px)}';
+        $pages = $this->pages(self::NESTED, $css, self::PAGES);
+        self::assertSame([[['E', 0, 14]], [['F', 0, 14]]], $this->lines(array_slice($pages, 2)));
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 40, 36), $pages[3][0]);
+        self::assertEquals(new Rectangle('00ff00', 0, 20, 20, 5), $pages[3][2]);
+    }
 }

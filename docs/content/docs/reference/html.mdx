@@ -4376,6 +4376,10 @@ The third sheet has 30 pixels left below `E`. The empty paragraph's margins coll
 
 If you wrap the empty paragraph in a `div`, its margins collapse through the wrapper. `F` still starts sheet four. With `div { display: flow-root }`, the wrapper keeps the 11-pixel margin inside it. `F` stays below `E` on sheet three, and the empty `div` takes up 11 pixels on sheet four.
 
+If you remove both paragraph margins and set `div { display: flow-root; margin-bottom: 11px }`, the flow root takes up no row. Its own margin moves `F` to sheet four.
+
+An empty block can gain a row when the printable width changes. In the original example without the `div`, replace the paragraph rule with `p { margin-bottom: 11px; padding-bottom: calc(25% - 5px) }`. On sheet three, the padding is zero. The 11-pixel margin moves `F` to sheet four, where the paragraph gains 5 pixels of padding. The yellow section is now 36 pixels tall.
+
 A [horizontal rule](#horizontal-rules) can start a sheet. An empty block also takes up a row if it has a positive height, top or bottom padding, a top or bottom border, or child margins held inside a separate formatting context.
 
 ```html

@@ -100,11 +100,11 @@ final class BlockWidth
         return Length::nonnegativeMargin($this->verticalLength($margin, $printableWidth));
     }
 
-    public function childMargin(Length|ComputedLength $margin, int $printableWidth): int
+    public function childLength(Length|ComputedLength $length, int $printableWidth): int
     {
         $this->measure($printableWidth);
 
-        return Length::nonnegativeMargin(self::pixels($margin, $this->content));
+        return self::pixels($length, $this->content);
     }
 
     public function verticalLength(Length|ComputedLength $length, int $printableWidth): int
