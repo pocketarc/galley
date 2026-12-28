@@ -197,7 +197,7 @@ final class RootSizingTest extends PaginationTestCase
     #[TestWith(['body {height:99px} p {height:calc(50% + 1em)}'])]
     #[TestWith(['p {block-size:calc(1em/**/+ 2px)}'])]
     #[TestWith(['p {min-height:calc(1em +/**/2px)}'])]
-    #[TestWith(['@page {max-block-size:calc(1vh + 20px)}'])]
+    #[TestWith(['@page {max-block-size:calc(1vh + 1px)}'])]
     #[TestWith(['html {height:100%;border:1px solid}'])]
     #[TestWith(['html {height:0%}'])]
     #[TestWith(['html {height:100%; padding:1px}'])]

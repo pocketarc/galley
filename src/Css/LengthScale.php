@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
+use InvalidArgumentException;
 use LogicException;
 
 final readonly class LengthScale
@@ -119,6 +120,16 @@ final readonly class LengthScale
         $factor = self::gcd(abs($numerator), $denominator);
 
         return new self(intdiv(abs($numerator), $factor), intdiv($denominator, $factor), $numerator < 0 ? -1 : 1);
+    }
+
+    public function rounded(): int
+    {
+        if ($this->denominator === 1) {
+            return $this->sign * $this->numerator;
+        }
+        $integer = $this->stepped('nearest', new self()) ?? throw new InvalidArgumentException(Length::PIXEL_ERROR);
+
+        return $integer->sign * $integer->numerator;
     }
 
     public function absolute(): self

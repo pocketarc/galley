@@ -243,8 +243,8 @@ final class NamedPaperSizeTest extends TestCase
         Pdf::html('<style>@page{margin:0;'.$rule.'}</style>X');
     }
 
-    #[TestWith(['@page{size:200px 100px;margin:0;max-width:50.1%}'])]
-    #[TestWith(['@page{size:200px 100px;margin:0;min-height:50.1%}'])]
+    #[TestWith(['@page{size:200px 100px;margin:0}p{max-width:50.1%}'])]
+    #[TestWith(['@page{size:200px 100px;margin:0}p{min-height:50.1px}'])]
     #[TestWith(['@page{size:200px 100px;margin:0}p{padding:.1%}'])]
     #[TestWith(['@page{size:200px 100px;margin:0}p{margin:.1%}'])]
     #[TestWith(['@page{size:200px 100px;margin:10px;@top-left{content:"X";padding:.1%}}'])]

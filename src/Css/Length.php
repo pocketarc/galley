@@ -96,9 +96,7 @@ final class Length
     public static function pageLength(LengthScale $exact): self
     {
         // Keep the physical sheet size until PDF output because rounding A4 to whole pixels changes its printed dimensions.
-        $pixels = $exact->stepped('nearest', new LengthScale()) ?? throw new InvalidArgumentException(self::PIXEL_ERROR);
-
-        return new self($pixels->numerator, '', 'px', $exact->sign, pagePixels: $exact);
+        return new self(abs($exact->rounded()), '', 'px', $exact->sign, pagePixels: $exact);
     }
 
     public static function product(LengthScale $scale, string $unit, bool $viewport): ?self
