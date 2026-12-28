@@ -590,11 +590,11 @@ final class Stylesheet
         foreach ($style as $property => $entry) {
             if (str_starts_with($property, '@')) {
                 [$box, $name] = explode('.', $property, 2);
-                if ($entry[1] instanceof VariableValue || str_starts_with($name, '--')) {
+                if ($entry[1] instanceof VariableValue || $entry[1] instanceof Rollback || str_starts_with($name, '--')) {
                     $boxes[$box][$name] = $entry;
                     unset($style[$property]);
                 }
-            } elseif ($entry[1] instanceof VariableValue && $this->affectsPaper($property)) {
+            } elseif (($entry[1] instanceof VariableValue || $entry[1] instanceof Rollback) && $this->affectsPaper($property)) {
                 $variablePaper = true;
             }
         }
@@ -639,8 +639,8 @@ final class Stylesheet
         $style = [];
         foreach ($matches as $rules) {
             foreach ($rules as $property => $entry) {
-                if (!isset($style[$property]) || $entry[0] > $style[$property][0]) {
-                    $style[$property] = $entry;
+                foreach ($entry[2] ?? [$entry] as [$rank, $value]) {
+                    Rollback::add($style, $property, $rank, $value);
                 }
             }
         }
@@ -835,9 +835,10 @@ final class Stylesheet
         return $value->numerator === 0 ? 0 : $value->sign * max(1, intdiv($value->numerator, $value->denominator));
     }
 
-    private static function reservesBorderWidth(VariableValue|string|null $style): bool
+    private static function reservesBorderWidth(VariableValue|Rollback|string|null $style): bool
     {
-        return $style instanceof VariableValue || in_array($style, Declarations::VISIBLE_LINE_STYLES, true);
+        return $style instanceof Rollback || $style instanceof VariableValue
+            || in_array($style, Declarations::VISIBLE_LINE_STYLES, true);
     }
 
     private function pageBorderWidths(array $page, ComputedFont $font): array
@@ -1389,9 +1390,10 @@ final class Stylesheet
             }
             if (isset($this->styles[$element])) {
                 $style = $this->styles[$element];
-                $variableDisplay = ($style['display'][1] ?? null) instanceof VariableValue;
+                $display = $style['display'][1] ?? null;
+                $variableDisplay = $display instanceof VariableValue || $display instanceof Rollback;
                 $values = $this->computeSubstitutions($style, $values, $parse);
-                if ($variableDisplay) {
+                if ($variableDisplay && isset($style['display'])) {
                     self::validate([['display', $style['display'][1]]], $element, true);
                 }
                 $this->styles[$element] = $style;
@@ -2117,7 +2119,8 @@ final class Stylesheet
             $side = $left > 0 ? 'left' : ($right > 0 ? 'right' : null);
             $kind = $position !== null && $side !== null ? $position.':'.$side : ($position ?? $side ?? 'all');
             $this->hasPageVariables = $this->hasPageVariables
-                || array_any($declarations, static fn (array $entry) => $entry[1] instanceof VariableValue);
+                || array_any($declarations, static fn (array $entry) =>
+                    $entry[1] instanceof VariableValue || $entry[1] instanceof Rollback);
             $this->hasVariableMarginContent = $this->hasVariableMarginContent || $variableContent;
             $this->needsPageNumbers = $this->needsPageNumbers || $needsNumbers;
             $this->pageRules[$name][$kind] ??= [];
@@ -2151,7 +2154,8 @@ final class Stylesheet
                 'content' => $element === null,
                 'quotes', 'counter-reset', 'counter-increment', 'counter-set' => $display === 'block' || $display === 'inline',
                 'list-style-type', 'list-style-position', 'list-style-image' => $display === 'block' || $inline,
-                'display' => $display !== null && ($value instanceof VariableValue || $value === 'none' || $value === $display
+                'display' => $display !== null && ($value instanceof VariableValue || $value instanceof Rollback
+                    || $value === 'none' || $value === $display
                     || (($content || $tag === 'html') && in_array($value, self::BLOCK_DISPLAYS, true))
                     || ($content && in_array($value, self::LIST_DISPLAYS, true))),
                 'color-scheme', 'print-color-adjust', 'forced-color-adjust',
@@ -2231,13 +2235,12 @@ final class Stylesheet
         [$inline, $ids, $classes, $types] = $specificity;
         foreach ($declarations as [$property, $value, $important]) {
             $rank = [$important, $inline, $important ? -$layer : $layer, $ids, $classes, $types];
-            if (!isset($properties[$property]) || $rank >= $properties[$property][0]) {
-                $properties[$property] = [$rank, $value];
-                $this->hasVariables = $this->hasVariables || $value instanceof VariableValue || str_starts_with($property, '--');
-                $this->hasFontRelativeColors = $this->hasFontRelativeColors || $value instanceof FontRelativeColor;
-                if ($property === 'counter-reset') {
-                    $this->checkCounterReset($properties);
-                }
+            Rollback::add($properties, $property, $rank, $value);
+            $this->hasVariables = $this->hasVariables || $value instanceof VariableValue
+                || $value instanceof Rollback || str_starts_with($property, '--');
+            $this->hasFontRelativeColors = $this->hasFontRelativeColors || $value instanceof FontRelativeColor;
+            if ($property === 'counter-reset') {
+                $this->checkCounterReset($properties);
             }
         }
     }

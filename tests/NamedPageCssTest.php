@@ -294,11 +294,11 @@ final class NamedPageCssTest extends TestCase
     public static function invalidRules(): iterable
     {
         foreach (['1Page', '-1', '-', 'A.B', 'A B', 'A/**/B', "é\u{a0}B", "A\u{202e}", '"Report"', 'inherit',
-            'revert', 'Revert-layer', 'Default', '\49 nherit', '\64 efault', 'a\ b c'] as $name) {
+            'revert', 'Default', '\49 nherit', '\64 efault', 'a\ b c'] as $name) {
             yield ['@page '.$name.' { margin: 0 }'];
             yield ['p { page: '.$name.' }'];
         }
-        foreach (['INITIAL', 'unset', 'in\69 tial'] as $keyword) {
+        foreach (['INITIAL', 'unset', 'in\69 tial', 'Revert-layer'] as $keyword) {
             yield ['@page '.$keyword.' { margin: 0 }'];
         }
         foreach (['@pageReport', '@page-Report', '@page Report :first', '@page :first :first',

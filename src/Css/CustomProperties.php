@@ -19,14 +19,10 @@ final class CustomProperties
     public static function compute(array &$style, array $inherited, Closure $parse): array
     {
         $scope = new self($inherited);
-        foreach ($style as $name => [, $value]) {
+        foreach ($style as $name => $entry) {
             if (str_starts_with($name, '--')) {
                 unset($style[$name]);
-                if ($value instanceof VariableValue) {
-                    $scope->definitions[$name] = $value;
-                } elseif ($value === 'initial') {
-                    unset($scope->values[$name]);
-                }
+                $scope->definitions[$name] = $entry;
             }
         }
         foreach ($scope->definitions as $name => $_) {
@@ -38,19 +34,29 @@ final class CustomProperties
         // Resolve each longhand in the cascade before resolving the shorthand. Parse the shorthand once and
         // use only the longhands from declarations selected by the cascade.
         $parsed = [];
-        foreach ($style as $name => [, $value]) {
-            if (!$value instanceof VariableValue) {
+        foreach ($style as $name => $entry) {
+            if (!$entry[1] instanceof VariableValue && !$entry[1] instanceof Rollback) {
                 continue;
             }
-            $key = spl_object_id($value);
-            if (!isset($parsed[$key])) {
-                $source = trim($value->substitute($scope->values) ?? '');
-                if ($source === '') {
-                    $source = 'unset';
+            foreach (Rollback::candidates($entry) as [$rank, $value]) {
+                if ($value instanceof VariableValue) {
+                    $key = spl_object_id($value);
+                    if (!isset($parsed[$key])) {
+                        $source = trim($value->substitute($scope->values) ?? '');
+                        if ($source === '') {
+                            $source = 'unset';
+                        }
+                        $parsed[$key] = array_column($parse($value->property.':'.$source), 1, 0);
+                    }
+                    $value = $parsed[$key][$name];
+                    if ($value === Rollback::Layer) {
+                        continue;
+                    }
                 }
-                $parsed[$key] = array_column($parse($value->property.':'.$source), 1, 0);
+                $style[$name] = [$rank, $value];
+                continue 2;
             }
-            $style[$name][1] = $parsed[$key][$name];
+            unset($style[$name]);
         }
 
         return $scope->values;
@@ -64,29 +70,44 @@ final class CustomProperties
         $index = count($this->indices);
         $this->indices[$name] = $this->lowest[$name] = $index;
         $this->stack[$name] = true;
-        $value = $this->definitions[$name];
-        // Unused fallback references still count toward a cycle. Only properties in the cycle lose their
-        // values.
-        foreach ($value->references as $target => $_) {
-            if (!isset($this->definitions[$target])) {
-                continue;
+        $result = $this->values[$name] ?? null;
+        foreach (Rollback::candidates($this->definitions[$name]) as [, $value]) {
+            if (!$value instanceof VariableValue) {
+                if ($value === 'initial') {
+                    $result = null;
+                }
+                break;
             }
-            if (!isset($this->indices[$target])) {
-                $this->resolve($target);
-                $this->lowest[$name] = min($this->lowest[$name], $this->lowest[$target]);
-            } elseif (isset($this->stack[$target])) {
-                $this->lowest[$name] = min($this->lowest[$name], $this->indices[$target]);
+
+            // Unused fallback references still count toward a cycle. Only properties in the cycle lose their
+            // values.
+            foreach ($value->references as $target => $_) {
+                if (!isset($this->definitions[$target])) {
+                    continue;
+                }
+                if (!isset($this->indices[$target])) {
+                    $this->resolve($target);
+                    $this->lowest[$name] = min($this->lowest[$name], $this->lowest[$target]);
+                } elseif (isset($this->stack[$target])) {
+                    $this->lowest[$name] = min($this->lowest[$name], $this->indices[$target]);
+                }
             }
-        }
-        if ($this->lowest[$name] !== $index) {
-            return;
+            if ($this->lowest[$name] !== $index) {
+                return;
+            }
+
+            $cyclic = isset($value->references[$name]) || array_key_last($this->stack) !== $name;
+            $substitution = $cyclic ? null : $value->substitute($this->values);
+            if (strcasecmp(trim($substitution ?? ''), 'revert-layer') !== 0) {
+                $result = $substitution;
+                break;
+            }
         }
 
-        $cyclic = isset($value->references[$name]) || array_key_last($this->stack) !== $name;
         do {
             $member = array_key_last($this->stack);
             unset($this->stack[$member]);
-            $this->values[$member] = $cyclic ? null : $value->substitute($this->values);
+            $this->values[$member] = $result;
         } while ($member !== $name);
     }
 }
