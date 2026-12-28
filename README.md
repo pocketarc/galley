@@ -283,6 +283,21 @@ To print a heading number in bold navy type, use `h2::before { content: attr(dat
 
 Use `h2::before { display: block; content: attr(data-code) }` to print a code above a heading. A generated block can be empty. With `h2::after { display: block; content: ""; border-top: 1px solid }`, a line appears below the heading. The default bookmark contains only the heading text.
 
+Apply `contain: paint` to a generated block to clip only the label.
+
+```css
+p::before {
+  display: block;
+  content: attr(data-code);
+  width: 60px;
+  white-space: nowrap;
+  contain: paint;
+  text-overflow: "..";
+}
+```
+
+If the code exceeds 60px, Galley clips it and adds two dots at the end. The paragraph text below the label spans the full width of the paragraph.
+
 To put a code before the heading text, use `bookmark-label: attr(data-code) " - " content()`.
 
 Use `h2 { bookmark-label: content() " / p. " counter(page) }` to include the destination page number in the bookmarks panel. If the `Returns` heading starts on page 3, the bookmark label is `Returns / p. 3`. The printed heading is still `Returns`.

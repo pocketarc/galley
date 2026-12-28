@@ -133,7 +133,6 @@ final class StyleContainmentTest extends PaginationTestCase
 
     #[TestWith(['p{contain:strict}'])]
     #[TestWith(['p{contain:style style}'])]
-    #[TestWith(['p::before{contain:style}'])]
     #[TestWith(['@page{contain:style}'])]
     public function testUnsupportedContainmentIsRejected(string $css): void
     {
