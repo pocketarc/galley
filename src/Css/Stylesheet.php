@@ -1596,19 +1596,26 @@ final class Stylesheet
         }
     }
 
+    private function elementFont(Element $element): ComputedFont
+    {
+        $path = [];
+        for ($node = $element; $node !== null && $node !== $this->document->documentElement; $node = $this->styleParent($node)) {
+            $path[] = $node;
+        }
+        $font = $this->rootFont;
+        foreach (array_reverse($path) as $node) {
+            $font = $this->childFont($node, $font);
+        }
+
+        return $font;
+    }
+
     private function inheritableStyle(Element $element): array
     {
         $style = $this->elementStyle($element);
         $background = $style['background-color'][1] ?? null;
         if ($background instanceof FontRelativeColor) {
-            $path = [];
-            for ($node = $element; $node !== null && $node !== $this->document->documentElement; $node = $this->styleParent($node)) {
-                $path[] = $node;
-            }
-            $font = $this->rootFont;
-            foreach (array_reverse($path) as $node) {
-                $font = $this->childFont($node, $font);
-            }
+            $font = $this->elementFont($element);
             $color = $background->atSize($font->sizePx);
             $style['background-color'][1] = $color === Color::TRANSPARENT ? null : $color;
             $rules = $this->styles[$element];
@@ -1767,9 +1774,14 @@ final class Stylesheet
             return true;
         }
         $font ??= $this->rootFont;
-        if ($this->positiveHeight($style['min-height'][1] ?? null, $font, $parentHeight, $pageName)
-            || ($this->positiveHeight($style['height'][1] ?? null, $font, $parentHeight, $pageName)
-                && $this->positiveHeight($style['max-height'][1] ?? null, $font, $parentHeight, $pageName) !== false)) {
+        if ($this->positiveHeight($style['min-height'][1] ?? null, $font, $parentHeight, $pageName)) {
+            return true;
+        }
+        $positive = $this->positiveHeight($style['height'][1] ?? null, $font, $parentHeight, $pageName);
+        if ($positive === null && isset($style['contain-intrinsic-height'])) {
+            $positive = $this->intrinsicHeight($element, $font, null, $pageName) > 0;
+        }
+        if ($positive && $this->positiveHeight($style['max-height'][1] ?? null, $font, $parentHeight, $pageName) !== false) {
             return true;
         }
 
@@ -1787,6 +1799,33 @@ final class Stylesheet
         }
 
         return false;
+    }
+
+    private function intrinsicHeight(Element $element, ComputedFont $font, ?Paper $paper, string $pageName = ''): int
+    {
+        if (!$this->skipsContent($element)) {
+            return 0;
+        }
+        $source = $element;
+        while (($length = $this->styles[$source]['contain-intrinsic-height'][1] ?? null) === 'inherit') {
+            $source = $this->styleParent($source);
+            if ($source === null) {
+                return 0;
+            }
+        }
+        if ($length === null) {
+            return 0;
+        }
+        if ($source !== $element) {
+            // Inherited lengths resolve against the font of the element that specified them.
+            $font = $this->elementFont($source);
+        }
+        if ($paper === null && $length->usesViewport()) {
+            $paper = $this->paperFor($pageName, 0);
+            $this->needsViewportCheck = true;
+        }
+
+        return max(0, $this->pixels($font, $length, viewport: $paper) ?? 0);
     }
 
     private function positiveHeight(
@@ -1912,6 +1951,10 @@ final class Stylesheet
                 $value = $font->style;
             } elseif ($name === 'line-height') {
                 $value = $font->lineHeightPx;
+            } elseif ($name === 'contain-intrinsic-width') {
+                continue;
+            } elseif ($name === 'contain-intrinsic-height') {
+                $value = $this->intrinsicHeight($element, $font, $paper);
             } elseif ($name === 'string-set') {
                 $generated ??= $this->generatedLabels($element);
                 $value = GeneratedText::resolveAssignments($value, $element, $this, $generated);
@@ -2328,7 +2371,8 @@ final class Stylesheet
             }
             $supported = match ($property) {
                 'content' => $element === null,
-                'content-visibility' => $element !== null && Markup::isContentBlock($tag),
+                'content-visibility', 'contain-intrinsic-height', 'contain-intrinsic-width'
+                    => $element !== null && Markup::isContentBlock($tag),
                 'quotes', 'counter-reset', 'counter-increment', 'counter-set' => $display === 'block' || $display === 'inline',
                 'list-style-type', 'list-style-position', 'list-style-image' => $display === 'block' || $inline,
                 'display' => $display !== null && ($value instanceof VariableValue || $value instanceof Rollback

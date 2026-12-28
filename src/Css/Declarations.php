@@ -130,6 +130,8 @@ final class Declarations
                 'outline', 'outline-width', 'outline-offset', 'size', 'bleed',
                 'width', 'min-width', 'max-width', 'inline-size', 'min-inline-size', 'max-inline-size',
                 'height', 'min-height', 'max-height', 'block-size', 'min-block-size', 'max-block-size',
+                'contain-intrinsic-size', 'contain-intrinsic-width', 'contain-intrinsic-height',
+                'contain-intrinsic-inline-size', 'contain-intrinsic-block-size',
             ], true)) {
                 $value = Color::normalizeComments($value);
             }
@@ -557,6 +559,49 @@ final class Declarations
         }
 
         return $counters;
+    }
+
+    private static function intrinsicSize(string $name, string $value): array
+    {
+        $width = 'contain-intrinsic-width';
+        $height = 'contain-intrinsic-height';
+        $shorthand = $name === 'contain-intrinsic-size';
+        if (in_array($value, ['initial', 'unset', 'inherit'], true)) {
+            return array_fill_keys($shorthand ? [$width, $height] : [$name], $value === 'inherit' ? 'inherit' : null);
+        }
+
+        $tokens = Tokenizer::components($value, $shorthand ? 4 : 2);
+        if (!$tokens) {
+            return [];
+        }
+        $sizes = [];
+        while ($tokens !== []) {
+            $token = array_shift($tokens);
+            if ($token === 'auto') {
+                // Static PDF rendering has no previously rendered size for `auto` to reuse.
+                $token = array_shift($tokens) ?? '';
+            }
+            if ($token === 'none') {
+                $sizes[] = null;
+                continue;
+            }
+            $length = str_contains($token, '(')
+                ? LengthComparison::parse($token, viewport: true, percentage: false)
+                : Length::parse($token, viewport: true, signed: true);
+            if ($length === null || ($length instanceof Length && str_starts_with($token, '-') && !$length->isZero())) {
+                return [];
+            }
+            $sizes[] = $length;
+        }
+        if (!$shorthand) {
+            return count($sizes) === 1 ? [$name => $sizes[0]] : [];
+        }
+
+        return match (count($sizes)) {
+            1 => [$width => $sizes[0], $height => $sizes[0]],
+            2 => [$width => $sizes[0], $height => $sizes[1]],
+            default => [],
+        };
     }
 
     private static function dimension(string $name, string $value, bool $allowZero = true, bool $viewport = false): array
@@ -1198,6 +1243,9 @@ final class Declarations
         }
 
         $name = self::physicalDimension($name);
+        if (in_array($name, ['contain-intrinsic-size', 'contain-intrinsic-width', 'contain-intrinsic-height'], true)) {
+            return self::intrinsicSize($name, $value);
+        }
         if (str_starts_with($name, 'page-break-')) {
             if (!in_array($value, ['auto', 'avoid', 'always', 'left', 'right', 'initial', 'unset'], true)) {
                 return [];
@@ -1386,6 +1434,8 @@ final class Declarations
     {
         // Mapping logical properties during parsing assumes every element uses horizontal-tb and ltr.
         return match ($name) {
+            'contain-intrinsic-inline-size' => 'contain-intrinsic-width',
+            'contain-intrinsic-block-size' => 'contain-intrinsic-height',
             'inline-size' => 'width',
             'min-inline-size' => 'min-width',
             'max-inline-size' => 'max-width',

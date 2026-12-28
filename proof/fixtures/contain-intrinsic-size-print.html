@@ -1,0 +1,23 @@
+<!doctype html>
+<link rel="match" href="contain-intrinsic-size-ref.html">
+<style>
+  @page { size: 200px 144px; margin: 10px; }
+  section {
+    box-sizing: border-box;
+    contain-intrinsic-size: auto 24px auto 16px;
+    padding: 4px;
+    border: 2px solid navy;
+  }
+  div {
+    content-visibility: hidden;
+    contain-intrinsic-block-size: 18px;
+    max-height: 10px;
+    background: green;
+  }
+  p { contain-intrinsic-height: 60px; }
+</style>
+<p>Orders</p>
+<section hidden="until-found">Hidden</section>
+<div>Hidden</div>
+<p>Fees</p>
+<p>Total</p>

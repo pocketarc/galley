@@ -957,6 +957,8 @@ Use `<p hidden>Draft</p>` to hide a paragraph by default. Galley also hides elem
 
 A content block with `hidden="until-found"` hides its contents while preserving its borders, padding, and explicit sizes. Automatic heights use an empty box. Use `@media print { .receipt { content-visibility: visible } }` to print the contents of `<p class="receipt" hidden="until-found">Total 42</p>`. Hidden text omitted from the PDF cannot appear in search results.
 
+Set `section { contain-intrinsic-size: none 32px }` to reserve 32 pixels of content height for `<section hidden="until-found">Fees</section>`. The section keeps its usual width. The fallback applies only while the content is hidden and its height is automatic. To reserve the same space in a closed disclosure, use `details::details-content { contain-intrinsic-height: 32px }`.
+
 A block with `display: flow-root` keeps its margins separate from its children's margins. With `display: flow-root list-item`, the item also keeps its marker and automatic numbering. Galley does not support floats.
 
 Use `display: block` to put part of a heading on a separate line. For example, `h2 span { display: block }` places the span below the preceding text in the PDF. The heading remains one PDF tag and one bookmark. Use `display: inline` to restore the span's inline layout.
@@ -1038,7 +1040,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-The 639 visual comparisons include 357 test/reference pairs from the original Web Platform Tests (WPT).
+The 640 visual comparisons include 357 test/reference pairs from the original Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
