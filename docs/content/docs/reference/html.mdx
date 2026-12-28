@@ -44,6 +44,7 @@ sources:
   - src/Css/SrgbGamut.php
   - src/Css/CounterStyle.php
   - src/Css/BookmarkCounterStyles.php
+  - src/Css/ComplexCounterStyle.php
   - src/Css/ListSymbol.php
   - src/Css/ListStyle.php
   - src/Css/CounterReference.php
@@ -1670,6 +1671,49 @@ Each of these [predefined counter styles](https://www.w3.org/TR/css-counter-styl
 The label reads `▸ Orders`. The [`bookmark-state` property](#pdf-bookmarks) initially hides the child bookmark `Returns`. Expanding the bookmark in a PDF viewer reveals `Returns` and leaves the triangle in the label unchanged. The viewer supplies its own control for expanding and collapsing the bookmark.
 
 You can [extend](#extending-a-counter-style) these five styles or use them as [fallbacks](#counter-ranges-and-fallbacks). Galley rejects an `@counter-style` rule that redefines any of the five names.
+
+#### Japanese, Korean and Chinese numbers in bookmark labels
+
+In `bookmark-label`, the [longhand styles](https://drafts.csswg.org/css-counter-styles-3/#limited-chinese) spell out place values. For example, `japanese` represents 12 as `十二` (ten, two). [`cjk-decimal`](#digits-in-bookmark-labels) represents the same number as `一二` (one, two).
+
+```html
+<style>
+  h2 { bookmark-label: counter(part, japanese) ". " content() }
+</style>
+<h2 style="counter-set: part 12">Returns</h2>
+```
+
+The bookmarks panel shows `十二. Returns`. The printed heading reads `Returns`. The same styles work in `counters()`, `target-counter()` and `target-counters()` inside `bookmark-label`.
+
+| Style | −12 | 0 | 101 | 6001 |
+| --- | --- | --- | --- | --- |
+| `japanese` | `マイナス十二` | `〇` | `百一` | `六千一` |
+| `japanese-formal` | `マイナス壱拾弐` | `零` | `壱百壱` | `六阡壱` |
+| `korean-hangul` | `마이너스 일십이` | `영` | `일백일` | `육천일` |
+| `korean-hanja` | `마이너스 十二` | `零` | `百一` | `六千一` |
+| `korean-hanja-formal` | `마이너스 壹拾貳` | `零` | `壹百壹` | `六仟壹` |
+| `simp-chinese` | `负十二` | `零` | `一百零一` | `六千零一` |
+| `simp-chinese-formal` | `负壹拾贰` | `零` | `壹佰零壹` | `陆仟零壹` |
+| `trad-chinese` | `負十二` | `零` | `一百零一` | `六千零一` |
+| `trad-chinese-formal` | `負壹拾貳` | `零` | `壹佰零壹` | `陸仟零壹` |
+
+Galley uses longhand forms from −9999 through 9999. Outside that range, these styles fall back to `cjk-decimal`, which in turn uses `decimal` for negative values. For example, 10000 appears as `一〇〇〇〇` and −10000 as `-10000`.
+
+Galley treats each alias as another name for the same style. A [named counter style](#named-counter-styles) defined under either name applies to both.
+
+| Style | Aliases |
+| --- | --- |
+| `japanese` | `japanese-informal` |
+| `korean-hangul` | `korean-hangul-formal` |
+| `korean-hanja` | `korean-hanja-informal` |
+| `simp-chinese` | `simp-chinese-informal` |
+| `trad-chinese` | `trad-chinese-informal`, `cjk-ideographic` |
+
+#### Ethiopic numerals and N’Ko ordinals in bookmark labels
+
+With `bookmark-label: counter(part, ethiopic-numeric)`, the values 1, 100, 101 and 10000 appear as `፩`, `፻`, `፻፩` and `፼`. Zero and negative values use `decimal`.
+
+With `bookmark-label: counter(part, nko-ordinal)`, the last digit carries a dot above it for 1 and a dot below it for every other digit. For example, 11 appears as `߁߁̇` and 12 as `߁߂̣`. The digit and its dot count as one character for [padding](#named-counter-styles).
 
 #### Bookmark labels from attributes
 
