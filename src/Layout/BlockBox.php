@@ -159,6 +159,16 @@ final class BlockBox
         $right = $outer->right ?? $paper->widthPx;
         $top = $outer->top ?? 0;
         $bottom = $outer->bottom ?? $paper->heightPx;
+        // For scroll containers, the clipping area may shrink, the clipping edge stays within the padding edge,
+        // and border-box offsets have no effect.
+        if ($block->scrollContainer && $block->clipMargin > 0) {
+            $left = max($left, $this->left + $block->borderLeft);
+            $right = min($right, $this->left + $this->width - $block->borderRight);
+            $offset = $paper->printableTopPx - $pageTop;
+            $end = $this->bottom === null ? $pageBottom : min($pageBottom, $this->bottom - $block->borderBottom);
+            $top = max($top, $offset + max($pageTop, $this->top + $block->borderTop));
+            $bottom = min($bottom, $offset + $end);
+        }
         $margin = $block->clipMargin;
         if ($block->clipX) {
             [$start, $end] = match ($block->clipEdge) {

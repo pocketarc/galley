@@ -33,6 +33,7 @@ final readonly class Block
     public array $borderStyles;
     public bool $paints;
     public ?array $outline;
+    public bool $scrollContainer;
     public bool $clipX;
     public bool $clipY;
     public string $clipEdge;
@@ -68,7 +69,9 @@ final readonly class Block
         public ?LayoutTarget $target = null,
         public ?Closure $openingPage = null,
     ) {
-        $this->flowRoot = $root || in_array($style['display'] ?? null, ['flow-root', 'flow-root list-item'], true);
+        $this->scrollContainer = Declarations::scrollContainer($style);
+        $this->flowRoot = $root || $this->scrollContainer
+            || in_array($style['display'] ?? null, ['flow-root', 'flow-root list-item'], true);
         $this->marginTop = $style['margin-top'] ?? 0;
         $this->marginBottom = $style['margin-bottom'] ?? 0;
         $this->marginLeft = array_key_exists('margin-left', $style) ? $style['margin-left'] : 0;
@@ -88,9 +91,11 @@ final readonly class Block
         $this->color = $style['color'] ?? Color::BLACK;
         $this->background = $style['background-color'] ?? null;
         $this->backgroundClip = $style['background-clip'] ?? 'border-box';
-        $this->clipX = ($style['overflow-x'] ?? 'visible') === 'clip';
-        $this->clipY = ($style['overflow-y'] ?? 'visible') === 'clip';
-        [$this->clipEdge, $this->clipMargin] = $style['overflow-clip-margin'] ?? ['padding-box', 0];
+        $this->clipX = $this->scrollContainer || ($style['overflow-x'] ?? 'visible') === 'clip';
+        $this->clipY = $this->scrollContainer || ($style['overflow-y'] ?? 'visible') === 'clip';
+        [$edge, $margin] = $style['overflow-clip-margin'] ?? ['padding-box', 0];
+        [$this->clipEdge, $this->clipMargin] = $this->scrollContainer && $edge === 'border-box'
+            ? ['padding-box', 0] : [$edge, $margin];
         $this->outline = $style['outline'] ?? null;
         $this->paints = $this->clipX || $this->clipY || $this->background !== null || $this->outline !== null
             || $this->borderTop + $this->borderRight + $this->borderBottom + $this->borderLeft > 0;

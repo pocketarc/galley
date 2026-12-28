@@ -199,6 +199,7 @@ sources:
   - tests/LinearSrgbTest.php
   - tests/HwbColorTest.php
   - tests/InkClippingTest.php
+  - tests/ScrollContainerTest.php
   - tests/OverflowClipMarginTest.php
   - tests/InheritedBackgroundTest.php
   - tests/InlineBackgroundTest.php
@@ -4801,13 +4802,31 @@ p { overflow: visible clip; text-decoration: underline; text-underline-offset: 1
 
 The underline disappears if it falls entirely below the bottom padding edge. A descendant with `overflow: visible` still has to fit inside the ancestor's clip. On a block that spans several sheets, Galley clips each fragment separately.
 
-Clipping affects what the reader sees. It leaves text in the PDF, so it cannot redact sensitive information. It also preserves margins, line breaks and page breaks. Galley rejects content that exceeds the block's layout limits, including its [height limits](#height-limits).
+Clipping affects what the reader sees. It leaves text in the PDF, so it cannot redact sensitive information. With `overflow: clip`, margins, line breaks and page breaks stay the same. Galley rejects content that exceeds the block's layout limits, including its [height limits](#height-limits).
 
-Each axis accepts `visible` or `clip`. Both `initial` and `unset` restore `visible`. If a [variable](#custom-properties) has no value or fallback, `overflow` resets both axes and a longhand resets only its own axis. Galley rejects overflow properties on `html`, `body`, inline boxes, pages and margin boxes.
+Each axis accepts `visible`, `clip`, `hidden`, `auto`, `scroll` or `overlay`. Both `initial` and `unset` restore `visible`. If a [variable](#custom-properties) has no value or fallback, `overflow` resets both axes and a longhand resets only its own axis. Galley rejects overflow properties on `html`, `body`, inline boxes, pages and margin boxes.
+
+### Scroll containers in print
+
+A content block becomes a [scroll container](https://drafts.csswg.org/css-overflow-3/#overflow-properties) when either axis uses `hidden`, `auto` or `scroll`. The legacy spelling `overlay` means `auto`. Galley clips both axes and prints each fragment without scrollbars. The block establishes an independent formatting context, so its first and last child margins stay inside it.
+
+```html
+<style>
+  section { overflow: hidden; background: lightblue }
+  p { margin: 8px 0; line-height: 20px }
+</style>
+<section><p>Paid</p></section>
+```
+
+The light blue section is 36 pixels high. Its height includes the 20-pixel line and both 8-pixel margins. With `overflow: clip`, the paragraph’s margins collapse with the section’s margins, leaving 20 pixels of light blue.
+
+When one axis is scrollable, `visible` on the other axis computes to `auto`. For example, `overflow-x: hidden` with the default vertical value gives `hidden auto`. An explicit `clip` stays `clip`. Use `overflow: clip visible` for horizontal clipping alone.
+
+Scroll containers have the same layout limits as other blocks. For example, `overflow: hidden` cannot make an unbreakable line fit a narrower block.
 
 ### Overflow clip margin
 
-Use [`overflow-clip-margin`](https://drafts.csswg.org/css-overflow-3/#overflow-clip-margin) to change the edge on axes set to `clip`. It takes a box keyword, a signed [length](#lengths) or both in either order. Percentages are invalid. The default is `padding-box 0px`. Children do not inherit it.
+Use [`overflow-clip-margin`](https://drafts.csswg.org/css-overflow-3/#overflow-clip-margin) to change the clipping edge. It takes a box keyword, a signed [length](#lengths) or both in either order. Percentages are invalid. The default is `padding-box 0px`. Children do not inherit it.
 
 | Value | Clipping edge |
 | --- | --- |
@@ -4836,6 +4855,8 @@ A [custom property](#custom-properties) can supply the box, the length or both. 
 Both blocks inherit `--cut` from the section. Each block uses its own font size to convert `-0.5em` to pixels. The light blue strips at the left and right edges measure 8 pixels on the first block and 10 on the second. Both navy bars keep their full height.
 
 Galley follows the editor's draft for negative offsets. The [published Level 3 specification](https://www.w3.org/TR/css-overflow-3/#overflow-clip-margin) rejects them.
+
+On a [scroll container](#scroll-containers-in-print), the edge stays within the padding box. A negative padding-box offset shrinks the visible area. A positive content-box offset can expose some or all of the padding. With `border-box`, Galley ignores the offset and clips at the padding edge. These rules follow the [editor’s draft](https://drafts.csswg.org/css-overflow-3/#overflow-clip-margin).
 
 A block's own background and border stay visible. The clip applies to its contents, including child backgrounds and borders. A child can narrow an ancestor's clip but cannot expand it. If an inset closes the entire opening, the content still occupies space and the text stays in the PDF.
 

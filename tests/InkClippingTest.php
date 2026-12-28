@@ -134,8 +134,6 @@ final class InkClippingTest extends PaginationTestCase
     #[TestWith(['body {overflow-x:visible}'])]
     #[TestWith(['span {overflow-inline:clip}'])]
     #[TestWith(['p {overflow:clip visible clip}'])]
-    #[TestWith(['p {overflow:scroll}'])]
-    #[TestWith(['p {overflow-block:hidden}'])]
     #[TestWith(['p {overflow-y:clip visible}'])]
     #[TestWith(['@page {overflow:clip}'])]
     public function testOnlySupportedValuesAndTargetsAreAccepted(string $css): void

@@ -46,6 +46,8 @@ final class Declarations
     private const array ALIGNMENT_PROPERTIES = ['text-align', 'text-align-all', 'text-align-last', 'text-justify'];
     public const array BACKGROUND_DEFAULTS = ['background-color' => null, 'background-clip' => 'border-box'];
     private const array BACKGROUND_PROPERTIES = ['background', 'background-color', 'background-clip'];
+    private const array SCROLLABLE = ['hidden', 'auto', 'scroll'];
+    private const array OVERFLOW_VALUES = ['visible', 'clip', 'overlay', ...self::SCROLLABLE];
     private const array OVERFLOW_AXES = ['overflow-x', 'overflow-y', 'overflow-inline', 'overflow-block'];
     private const array VISUAL_BOXES = ['border-box', 'padding-box', 'content-box'];
 
@@ -1120,6 +1122,12 @@ final class Declarations
         return $schemes !== [];
     }
 
+    public static function scrollContainer(array $properties): bool
+    {
+        return in_array($properties['overflow-x'] ?? null, self::SCROLLABLE, true)
+            || in_array($properties['overflow-y'] ?? null, self::SCROLLABLE, true);
+    }
+
     private static function element(string $name, string $value): array
     {
         if ($name === 'vertical-align' || isset(self::VERTICAL_DEFAULTS[$name])) {
@@ -1200,17 +1208,20 @@ final class Declarations
             && ($name === 'overflow' || in_array($name, self::OVERFLOW_AXES, true))) {
             $value = 'visible';
         }
-        if ($name === 'overflow') {
-            if (!preg_match('/\A(clip|visible)(?:\s+(clip|visible))?\z/', $value, $axes)) {
+        if ($name === 'overflow' || in_array($name, self::OVERFLOW_AXES, true)) {
+            $axes = preg_split('/\s+/', $value, 3);
+            if (count($axes) > ($name === 'overflow' ? 2 : 1) || array_diff($axes, self::OVERFLOW_VALUES) !== []) {
                 return [];
             }
+            $x = $axes[0] === 'overlay' ? 'auto' : $axes[0];
+            if ($name === 'overflow') {
+                $y = $axes[1] ?? $x;
 
-            return ['overflow-x' => $axes[1], 'overflow-y' => $axes[2] ?? $axes[1]];
-        }
-        if (in_array($name, self::OVERFLOW_AXES, true)) {
+                return ['overflow-x' => $x, 'overflow-y' => $y === 'overlay' ? 'auto' : $y];
+            }
             $axis = $name === 'overflow-x' || $name === 'overflow-inline' ? 'overflow-x' : 'overflow-y';
 
-            return in_array($value, ['clip', 'visible'], true) ? [$axis => $value] : [];
+            return [$axis => $x];
         }
         if ($name === 'overflow-wrap' || $name === 'word-wrap') {
             return in_array($value, ['normal', 'anywhere', 'break-word'], true) ? ['overflow-wrap' => $value] : [];
