@@ -1,0 +1,27 @@
+<!doctype html>
+<link rel="match" href="section-blocks-ref.html">
+<style>
+  @page {
+    size: 200px 160px;
+    margin: 20px 10px;
+    @bottom-center { content: "Page " counter(page); }
+  }
+  main { color: navy; }
+  main > header { background: #eef; padding-left: 12px; }
+  article + article { break-before: page; }
+  section + aside { padding-left: 12px; color: green; }
+  footer { text-align: right; }
+</style>
+<main>
+  <header>Stock report</header>
+  <nav hidden>Jump to region</nav>
+  <article>
+    <section>North</section>
+    <aside>12 books</aside>
+  </article>
+  <article>
+    <section>South</section>
+    <aside>7 books</aside>
+  </article>
+  <footer>Total 19</footer>
+</main>

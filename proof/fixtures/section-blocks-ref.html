@@ -1,0 +1,15 @@
+<!doctype html>
+<style>
+  @page {
+    size: 200px 160px;
+    margin: 20px 10px;
+    @bottom-center { content: "Page 2"; }
+  }
+  @page :first { @bottom-center { content: "Page 1"; } }
+</style>
+<p style="color: navy; background: #eef; padding-left: 12px">Stock report</p>
+<p style="color: navy">North</p>
+<p style="color: green; padding-left: 12px">12 books</p>
+<p style="color: navy; break-before: page">South</p>
+<p style="color: green; padding-left: 12px">7 books</p>
+<p style="color: navy; text-align: right">Total 19</p>

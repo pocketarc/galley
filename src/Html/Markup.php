@@ -16,8 +16,6 @@ final class Markup
         'meta' => ['charset', 'name', 'content'],
         'link' => ['rel', 'href'],
         'body' => ['style'],
-        'p' => ['style'],
-        'div' => ['style'],
         'span' => ['style'],
         'br' => ['style'],
     ];
@@ -28,6 +26,22 @@ final class Markup
             (?| "([^"]*)" | '([^']*)' | ([^ \t\n\f\r"'`=<>]+) )
         )?~Ax
         REGEX;
+
+    public static function isContentBlock(string $tag): bool
+    {
+        return in_array($tag, [
+            'p', 'div', 'main', 'article', 'section', 'aside', 'nav', 'header', 'footer', 'hgroup', 'search',
+        ], true);
+    }
+
+    public static function defaultDisplay(string $tag): ?string
+    {
+        return match ($tag) {
+            'html', 'body' => 'block',
+            'span', 'br' => 'inline',
+            default => self::isContentBlock($tag) ? 'block' : null,
+        };
+    }
 
     public static function validate(string $html): void
     {
@@ -54,7 +68,8 @@ final class Markup
             $offset += strlen($opening[0]);
             $closing = $opening[1] === '/';
             $tag = strtolower($opening[2]);
-            if (!isset(self::ATTRIBUTES[$tag])) {
+            $allowed = self::isContentBlock($tag) ? ['style'] : (self::ATTRIBUTES[$tag] ?? null);
+            if ($allowed === null) {
                 throw new InvalidArgumentException("Unsupported HTML element: <{$tag}>.");
             }
 
@@ -65,7 +80,7 @@ final class Markup
                     }
                     $seen[$tag] = true;
                 }
-                $offset = self::attributes($html, $offset, $tag);
+                $offset = self::attributes($html, $offset, $tag, $allowed);
             }
 
             $void = in_array($tag, ['br', 'link', 'meta'], true);
@@ -84,7 +99,7 @@ final class Markup
         }
     }
 
-    private static function attributes(string $html, int $offset, string $tag): int
+    private static function attributes(string $html, int $offset, string $tag, array $allowed): int
     {
         $seen = [];
         while (preg_match(self::ATTRIBUTE, $html, $attribute, 0, $offset)) {
@@ -92,7 +107,7 @@ final class Markup
             if (isset($seen[$name])) {
                 throw new InvalidArgumentException("Duplicate HTML attribute: {$name}.");
             }
-            if (!in_array($name, self::ATTRIBUTES[$tag], true)
+            if (!in_array($name, $allowed, true)
                 && !in_array($name, ['id', 'class', 'title', 'hidden'], true) && !str_starts_with($name, 'data-')) {
                 throw new InvalidArgumentException("Unsupported HTML attribute: {$name} on <{$tag}>.");
             }

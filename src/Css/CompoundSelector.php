@@ -6,6 +6,7 @@ namespace PocketArc\Galley\Css;
 
 use Dom\Element;
 use LogicException;
+use PocketArc\Galley\Html\Markup;
 
 final readonly class CompoundSelector
 {
@@ -26,8 +27,11 @@ final readonly class CompoundSelector
 
         $start = $offset;
         $tag = '';
-        if (preg_match('/(?:html|body|p|div|span|br|\*)/Ai', $selector, $type, 0, $offset)) {
+        if (preg_match('/[a-z][a-z0-9_-]*|\*/Ai', $selector, $type, 0, $offset)) {
             $tag = $type[0] === '*' ? '' : strtolower($type[0]);
+            if ($tag !== '' && Markup::defaultDisplay($tag) === null) {
+                throw Selector::unsupported($selector, $strings);
+            }
             $offset += strlen($type[0]);
         }
         $qualifiers = '';

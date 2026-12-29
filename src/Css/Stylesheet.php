@@ -7,6 +7,7 @@ namespace PocketArc\Galley\Css;
 use Dom\Element;
 use Dom\HTMLDocument;
 use InvalidArgumentException;
+use PocketArc\Galley\Html\Markup;
 use PocketArc\Galley\Paper;
 use SplObjectStorage;
 
@@ -450,17 +451,14 @@ final class Stylesheet
         MediaMatch $media = MediaMatch::AnySize,
     ): void {
         $tag = $element->localName;
+        $display = Markup::defaultDisplay($tag);
         foreach ($declarations as [$property, $value]) {
             $supported = match ($property) {
-                'display' => match ($tag) {
-                    'html', 'body', 'p', 'div' => $value === 'none' || $value === 'block',
-                    'span', 'br' => $value === 'none' || $value === 'inline',
-                    default => false,
-                },
-                'page', 'color', 'text-align' => in_array($tag, ['html', 'body', 'p', 'div'], true),
+                'display' => $display !== null && ($value === 'none' || $value === $display),
+                'page', 'color', 'text-align' => $display === 'block',
                 'print-color-adjust', 'font-size' => $tag === 'html',
-                'border' => $tag === 'p' || $tag === 'div',
-                default => in_array($tag, ['body', 'p', 'div'], true),
+                'border' => Markup::isContentBlock($tag),
+                default => $display === 'block' && $tag !== 'html',
             };
             if (!$supported) {
                 throw new InvalidArgumentException("Unsupported CSS property on <{$tag}>: {$property}.");
