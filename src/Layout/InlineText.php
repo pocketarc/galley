@@ -10,8 +10,9 @@ use PocketArc\Galley\Html\TextRun;
 final class InlineText
 {
     public private(set) string $text = '';
-    public private(set) ?string $original = null;
-    private array $breaks = [];
+    public private(set) array $breaks = [];
+    public private(set) int $start = 0;
+    private ?string $original = null;
     private bool $pendingBreak = false;
     private array $styles = [];
     private string $activeColor;
@@ -32,7 +33,7 @@ final class InlineText
         $raw = is_string($part) ? $part : $part->text;
         $display = is_string($part) ? $part : $part->display($this->original ?? $this->text, $this->language);
         $trim = $this->text === '' || str_ends_with($this->text, ' ');
-        $piece = preg_replace('/\s+/', ' ', $trim ? ltrim($display) : $display);
+        $piece = self::collapse($display, $trim);
         if ($piece === '') {
             return;
         }
@@ -56,18 +57,27 @@ final class InlineText
         }
         if ($display !== $raw) {
             $this->original ??= $this->text;
-            $this->original .= preg_replace('/\s+/', ' ', $trim ? ltrim($raw) : $raw);
+            $this->original .= self::collapse($raw, $trim);
         } elseif ($this->original !== null) {
             $this->original .= $piece;
         }
         $this->text .= $piece;
     }
 
-    public function breaksFrom(int $offset): array
+    private static function collapse(string $text, bool $trim): string
     {
-        if ($offset === 0) {
-            return $this->breaks;
-        }
+        $collapsed = preg_replace('/\s+/', ' ', $text);
+
+        return $trim ? ltrim($collapsed, ' ') : $collapsed;
+    }
+
+    public function trimEnd(): void
+    {
+        $this->text = rtrim($this->text, ' ');
+    }
+
+    public function slice(int $offset): self
+    {
         $remaining = [];
         foreach ($this->breaks as $at => $_) {
             if ($at > $offset) {
@@ -75,12 +85,28 @@ final class InlineText
             }
         }
 
-        return $remaining;
+        $slice = clone $this;
+        $slice->text = substr($this->text, $offset);
+        $slice->breaks = $remaining;
+        $slice->start += $offset;
+
+        return $slice;
+    }
+
+    public function originalFor(int $offset, string $line): ?string
+    {
+        if ($this->original === null) {
+            return null;
+        }
+        $source = substr($this->original, $this->start + $offset, strlen($line));
+
+        return $source === $line ? null : $source;
     }
 
     public function takeStyles(int $offset, int $length): array
     {
-        // A change in sheet width can force rewrapping mid-span.
+        // When the sheet width changes, wrapping can resume mid-span.
+        $offset += $this->start;
         while (($at = key($this->styles)) !== null && $at <= $offset) {
             [$this->activeColor, $this->activeLanguage] = $this->styles[$at];
             next($this->styles);

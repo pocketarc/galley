@@ -83,11 +83,7 @@ final class TextTransformTest extends TestCase
             self::assertStringStartsWith("%PDF-1.4\n", $bytes);
             self::assertSame(3, substr_count($bytes, '/S /P '));
             self::assertSame(2, substr_count($bytes, '/BaseFont /'.$font->value.' '));
-            self::assertSame(1, preg_match('~/F2 (\d+) 0 R~', $bytes, $fontId));
-            self::assertSame(1, preg_match('~\n'.$fontId[1].' 0 obj\n<< [^\n]+ /ToUnicode (\d+) 0 R >>~', $bytes, $map));
-            self::assertStringContainsString("\n".$map[1]." 0 obj\n<< /Length ", $bytes);
-            self::assertStringContainsString("2 beginbfrange\n<41> <5A> <0061>\n<61> <7A> <0041>\nendbfrange", $bytes);
-            self::assertSame(['ORDER idBookshop Saletotal', 'order idbookshop saleTOTAL'], $this->pdfText($bytes));
+            self::assertSame(['ORDER idBookshop Saletotal', 'order idbookshop saleTOTAL'], $this->pdfText($bytes, $font));
         }
     }
 
@@ -175,12 +171,10 @@ final class TextTransformTest extends TestCase
         $bytes = $pdf->output();
         self::assertSame(6, substr_count($bytes, '/Type /Pagination'));
         self::assertStringContainsString('/PageLabels << /Nums [0 << /S /r >>] >>', $bytes);
-        self::assertSame(1, preg_match('~/F4 (\d+) 0 R~', $bytes, $fontId));
-        self::assertMatchesRegularExpression('~\n'.$fontId[1].' 0 obj\n<< [^\n]+ /BaseFont /Helvetica [^\n]+ /ToUnicode \d+ 0 R >>~', $bytes);
         self::assertSame([
             'Order 17ORDERSPaidPAGE I OF IIPaidordersPaidpage ii of ii',
             'Order 17ordersPaidpage i of iiPaidordersPaidpage ii of ii',
-        ], $this->pdfText($bytes));
+        ], $this->pdfText($bytes, Font::Helvetica));
         self::assertStringContainsString('94.97 4.50 Tm', $bytes);
         self::assertStringContainsString('107.64 4.50 Tm', $bytes);
     }
@@ -225,14 +219,45 @@ final class TextTransformTest extends TestCase
         return array_column(array_merge(...$pages), 'text');
     }
 
-    private function pdfText(string $bytes): array
+    private function fontMappings(string $bytes): array
     {
-        preg_match_all('~/F(\d+) [\d.]+ Tf|<([0-9a-f]*)> Tj~', $bytes, $matches, PREG_SET_ORDER);
+        preg_match_all('~^(\d+) 0 obj\n(.+?)\nendobj~ms', $bytes, $matches);
+        $objects = array_combine($matches[1], $matches[2]);
+        self::assertSame(1, preg_match('~/Resources << /Font << ([^>]+) >>~', $bytes, $dictionary));
+        preg_match_all('~/(F\d+) (\d+) 0 R~', $dictionary[1], $resources, PREG_SET_ORDER);
+        $fonts = [];
+        foreach ($resources as [, $name, $id]) {
+            self::assertArrayHasKey($id, $objects);
+            $font = $objects[$id];
+            self::assertSame(1, preg_match('~/Type /Font /Subtype /Type1 /BaseFont /(\S+)~', $font, $face));
+            $fonts[$name] = null;
+            if (!str_contains($font, '/ToUnicode')) {
+                continue;
+            }
+            self::assertSame(1, preg_match('~/ToUnicode (\d+) 0 R~', $font, $map));
+            self::assertArrayHasKey($map[1], $objects);
+            self::assertSame(1, preg_match('~\A<< /Length (\d+) >>\nstream\n(.*)endstream\z~s', $objects[$map[1]], $stream));
+            self::assertSame(sprintf('%d', strlen($stream[2])), $stream[1]);
+            self::assertStringContainsString("2 beginbfrange\n<41> <5A> <0061>\n<61> <7A> <0041>\nendbfrange", $stream[2]);
+            $fonts[$name] = $face[1];
+        }
+
+        return $fonts;
+    }
+
+    private function pdfText(string $bytes, ?Font $mappedFace = null): array
+    {
+        $fonts = $this->fontMappings($bytes);
+        if ($mappedFace !== null) {
+            self::assertSame([$mappedFace->value], array_values(array_filter($fonts)));
+        }
+        preg_match_all('~/(F\d+) [\d.]+ Tf|<([0-9a-f]*)> Tj~', $bytes, $matches, PREG_SET_ORDER);
         $mapped = false;
         $display = $original = '';
         foreach ($matches as $match) {
             if (!isset($match[2])) {
-                $mapped = intval($match[1]) % 2 === 0;
+                self::assertArrayHasKey($match[1], $fonts);
+                $mapped = $fonts[$match[1]] !== null;
                 continue;
             }
             $text = hex2bin($match[2]);
