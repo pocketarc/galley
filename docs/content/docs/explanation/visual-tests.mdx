@@ -460,6 +460,7 @@ sources:
   - src/Layout/BlockWidth.php
   - src/Layout/InlineText.php
   - src/Layout/LineBreaker.php
+  - src/Layout/LineStyle.php
   - src/Layout/MarginLayout.php
   - src/Layout/Paginator.php
   - src/Layout/Row.php
@@ -849,6 +850,8 @@ The reference puts each part in a separate [top margin box](/reference/html/#mar
 The first line in `inline-fonts-print.html` fits exactly in 140 pixels. At 20 pixels, the four digits in Times Bold take 40 pixels, `CASE-` in Courier Oblique takes 60 and the four digits in Times Italic take 40. The next ten digits wrap together onto a second line in Times Bold Italic.
 
 The reference puts the first three strings in separate [margin boxes](/reference/html/#margin-boxes) and the last ten digits in a paragraph below them. This places every string independently of the [inline font changes](/reference/html/#inline-fonts) in the test. `InlineFontTest.php` also checks the PDF font names and verifies that only the font used for the capitalized letters needs a Unicode map for copying.
+
+Two PDFs can look identical and still give readers different text when they copy a word. In a separate test, `TextExtractionTest.php` uses `pdftotext` to copy text across three pages. The first page ends partway through `abcDefg` in Courier. The second page is wider and shows `BCDE` on the first line. The copied line must read `bcDe`, with only the original `D` in uppercase.
 
 ## Why the order summary fits exactly
 

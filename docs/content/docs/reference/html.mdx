@@ -46,6 +46,7 @@ sources:
   - src/Html/TextRun.php
   - src/Layout/InlineText.php
   - src/Layout/LineBreaker.php
+  - src/Layout/LineStyle.php
   - src/Layout/MarginLayout.php
   - src/Layout/TextLine.php
   - src/Layout/TextLayout.php
@@ -229,9 +230,9 @@ The `white-space` shorthand also accepts `collapse` or `preserve-breaks`, alone 
 | `lowercase` | `red id` |
 | `capitalize` | `Red ID` |
 
-`capitalize` changes the initial letter of each word and preserves the case of the remaining letters. Letters, digits and underscores belong to the same word. An apostrophe inside a word keeps it together. A hyphen starts a new word. For example, `john's red-book_id` prints as `John's Red-Book_id`. A span boundary or a line break caused by wrapping leaves a word intact.
+`capitalize` changes the initial letter of each word and preserves the case of the remaining letters. Letters, digits and underscores belong to the same word. An apostrophe inside a word keeps it together. A hyphen starts a new word. For example, `john's red-book_id` prints as `John's Red-Book_id`. A change of font or a line break caused by wrapping leaves a word intact.
 
-In a Dutch [block](/reference/html/#block-languages) or [span](/reference/html/#inline-languages), `capitalize` changes an initial `ij` to `IJ`. If a span boundary separates the letters, both must be in Dutch text. For example, `i<span lang="nl">js</span>` prints as `Ijs` in an English paragraph and `IJs` in a Dutch paragraph.
+In a Dutch [block](/reference/html/#block-languages) or [inline text element](/reference/html/#inline-languages), `capitalize` changes an initial `ij` to `IJ`. If the letters belong to different elements, both must be in Dutch text. For example, `i<em lang="nl">js</em>` prints as `Ijs` in an English paragraph and `IJs` in a Dutch paragraph.
 
 For Turkish (`tr`) and Azerbaijani (`az`), Galley rejects a case change that would require a dotted capital I or a dotless small i. Both characters fall outside [printable ASCII](/reference/html/#text).
 
@@ -293,7 +294,7 @@ The paragraph prints as `Ijs IJs Ijs`. The [language selector](/reference/html/#
 
 The PDF keeps one paragraph tag. Galley marks the Dutch word with a [`/Span` sequence](https://www.w3.org/WAI/WCAG21/Techniques/pdf/PDF19.html). In this example, `/Span /L1 BDC` refers to `/L1 << /Lang (nl) >>` in the shared `/Properties` dictionary. When a phrase wraps, each line refers to the same entry, even across pages. The document language and bookmark text stay the same.
 
-Galley accepts up to 4,095 distinct inline language overrides per PDF. A span that matches the block language uses no entry, regardless of case. Otherwise, each spelling counts separately. For example, `fr` and `FR` use two entries in an English paragraph. Clearing a known block language with `lang=""` uses one entry.
+Galley accepts up to 4,095 distinct inline language overrides per PDF. An inline element that matches the block language uses no entry, regardless of case. Otherwise, each spelling counts separately. For example, `fr` and `FR` use two entries in an English paragraph. Clearing a known block language with `lang=""` uses one entry.
 
 ### Content blocks
 

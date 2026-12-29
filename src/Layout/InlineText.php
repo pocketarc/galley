@@ -132,7 +132,7 @@ final class InlineText
         return $remaining;
     }
 
-    public function takeStyles(int $offset, int $length): array
+    public function takeStyles(int $offset, int $length): LineStyle
     {
         // When the sheet width changes, wrapping can resume mid-span.
         $offset += $this->start;
@@ -150,7 +150,7 @@ final class InlineText
             [$this->activeColor, $this->activeLanguage] = $this->styles[$at];
             next($this->styles);
         }
-        $first = $this->activeColor;
+        $firstColor = $this->activeColor;
         $colors = [];
         $languages = $this->activeLanguage === null ? [] : [0 => $this->activeLanguage];
         while (($at = key($this->styles)) !== null && $at < $offset + $length) {
@@ -166,6 +166,7 @@ final class InlineText
             next($this->styles);
         }
 
-        return [$first, $colors, $languages, $firstFont, $fonts];
+        return new LineStyle($firstColor, $firstFont,
+            colorChanges: $colors, languageChanges: $languages, fontChanges: $fonts);
     }
 }
