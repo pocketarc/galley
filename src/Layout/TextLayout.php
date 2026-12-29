@@ -718,9 +718,7 @@ final class TextLayout
                 continue;
             }
             if ($part === BreakType::Opportunity) {
-                if (!($parent->alignment ?? $this->flow->rootAlignment)->anywhere) {
-                    $inline->opportunity();
-                }
+                $inline->opportunity();
                 continue;
             }
 

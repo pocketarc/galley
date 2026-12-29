@@ -40,7 +40,8 @@ final class InlineText
 
     private function strut(InlineBox $box): void
     {
-        $at = strlen($this->text);
+        // A zero-width box after a soft break belongs on the same line as the next character.
+        $at = strlen($this->text) + ($this->pendingBreak ? 1 : 0);
         [$above, $below] = $this->struts[$at] ?? [$this->baseFont->above, $this->baseFont->below];
         $this->struts[$at] = [max($above, $box->above), max($below, $box->below)];
     }
@@ -48,13 +49,12 @@ final class InlineText
     public function append(string|TextRun|InlineBox $part): void
     {
         $font = $part instanceof InlineBox ? $part : ($part->box ?? $this->baseFont);
-        if ($font->above > $this->baseFont->above || $font->below > $this->baseFont->below) {
-            $this->variableHeight = true;
-            if ($part instanceof InlineBox) {
+        $addsHeight = $font->above > $this->baseFont->above || $font->below > $this->baseFont->below;
+        $this->variableHeight = $this->variableHeight || $addsHeight;
+        if ($part instanceof InlineBox) {
+            if ($addsHeight) {
                 $this->strut($font);
             }
-        }
-        if ($part instanceof InlineBox) {
             return;
         }
         $raw = is_string($part) ? $part : $part->text;
@@ -64,10 +64,11 @@ final class InlineText
             : $part->display($this->original ?? $this->text, $this->language, $previousLanguage->tag ?? $this->language);
         $trim = $this->text === '' || str_ends_with($this->text, ' ');
         $piece = self::collapse($display, $trim);
+        // A trailing space's inline box still contributes to line height when the space is trimmed to zero width.
+        if ($addsHeight && ($piece === '' || $piece === ' ')) {
+            $this->strut($font);
+        }
         if ($piece === '') {
-            if ($font !== $this->baseFont) {
-                $this->strut($font);
-            }
             return;
         }
 

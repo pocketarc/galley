@@ -59,6 +59,38 @@ final class InlineFontSizeTest extends PaginationTestCase
         self::assertSame(54, $next->baselinePx);
     }
 
+    #[TestWith(['<p>A<span> </span></p><p>C</p>', false])]
+    #[TestWith(['<p>A<span> </span>C</p>', true])]
+    #[TestWith(['<p>A<span>   </span><br>C</p>', true])]
+    public function testATrimmedSpaceKeepsItsInlineHeight(string $body, bool $spaceAfter): void
+    {
+        $css = '@page {size:10px 40px; margin:0} span {line-height:40px}';
+        $pages = $this->pages($body, $css, '');
+        self::assertSame([[['A', 0, 24]], [['C', 0, 14]]], $this->lines($pages));
+        self::assertSame($spaceAfter, $pages[0][0]->spaceAfter);
+        $this->assertPdfPages($css, $body, ['A', 'C']);
+    }
+
+    #[TestWith(['A<wbr><span><i></i>B</span>', 14, 44])]
+    #[TestWith(['A<wbr><span></span>B', 14, 44])]
+    #[TestWith(['A<span></span><wbr>B', 24, 54])]
+    public function testEmptyBoxesStayOnTheirSideOfASoftBreak(string $body, int $first, int $second): void
+    {
+        foreach (['auto', 'anywhere'] as $mode) {
+            $css = '@page {size:10px 60px; margin:0} span {line-height:40px} p {line-break:'.$mode.'}';
+            $pages = $this->pages('<p>'.$body.'</p>', $css, '');
+            self::assertSame([[['A', 0, $first], ['B', 0, $second]]], $this->lines($pages), $mode);
+        }
+    }
+
+    public function testEmptyBoxesOnBothSidesOfOneBreakEachContributeHeight(): void
+    {
+        $css = '@page {size:10px 60px; margin:0} span {line-height:40px} i {line-height:30px}';
+        $html = '<p>A<span></span><wbr><i></i>B</p>';
+        self::assertSame([[['A', 0, 24]], [['B', 0, 19]]], $this->lines($this->pages($html, $css, '')));
+        $this->assertPdfPages($css, $html, ['A', 'B']);
+    }
+
     public function testSmallTextCannotShrinkTheBlockAndHiddenTextTakesNoSpace(): void
     {
         $pages = $this->pages('<p><span>A</span><em hidden style="font-size:100px">X</em><br>B</p>',
@@ -98,6 +130,16 @@ final class InlineFontSizeTest extends PaginationTestCase
         self::assertEquals([
             new Rectangle('000080', 0, 20, 42, 1),
             new Rectangle('008000', 14, 19, 14, 0.5),
+        ], $line->decorations()['underline']);
+    }
+
+    public function testADecoratedBlockStartingWithSmallerTextKeepsBothUnderlineSizes(): void
+    {
+        $css = 'section {text-decoration:underline} p {font:20px monospace} u {font-size:10px}';
+        [[$line]] = $this->pages('<section><p><u>AB</u>C</p></section>', $css, '@page {margin:0}');
+        self::assertEquals([
+            new Rectangle('000000', 0, 20, 24, 1),
+            new Rectangle('000000', 0, 19, 12, 0.5),
         ], $line->decorations()['underline']);
     }
 
