@@ -1,0 +1,17 @@
+<!doctype html>
+<style>
+  html { font: 20px/24px Courier }
+  @page { size: 144px 96px; margin: 24px }
+  @page Tall { size: 144px 120px }
+  @page Taller { size: 144px 144px }
+  article { break-before: page }
+  article.tall { page: Tall }
+  article.taller { page: Taller }
+  p { background: yellow }
+  section { background: aqua }
+  div { background: lime; height: 48px }
+</style>
+A<br>B
+<article>C<br>D</article>
+<article class="tall">E<p>X</p></article>
+<article class="taller"><p>Y</p><section>W</section><div>Z</div></article>

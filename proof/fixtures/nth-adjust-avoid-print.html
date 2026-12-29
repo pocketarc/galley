@@ -1,0 +1,17 @@
+<!doctype html>
+<link rel="match" href="nth-adjust-avoid-ref.html">
+<style>
+  html { font: 20px/24px Courier }
+  @page { size: 144px 96px; margin: 24px }
+  @page :nth(4) { size: 144px 120px }
+  @page :nth(5) { size: 144px 72px }
+  p { background: yellow; break-inside: avoid }
+  div { background: lime; height: 48px }
+</style>
+A
+<p>B<br>C</p>
+E
+<p>X<br>Y</p>
+<div>Z</div>
+W<br>A
+<p>B<br>C</p>
