@@ -47,8 +47,11 @@ jobs:
                   extensions: dom, mbstring
                   coverage: none
             - run: sudo apt-get update
-            - run: sudo apt-get install --yes --no-install-recommends poppler-utils
+            - run: sudo apt-get install --yes --no-install-recommends poppler-utils ghostscript
             - run: composer install --no-interaction --no-progress
             - run: vendor/bin/phpunit proof/TextExtractionTest.php
             - run: composer analyse
-            - run: composer proof
+            - id: poppler
+              run: composer proof
+            - if: success() || (failure() && steps.poppler.outcome == 'failure')
+              run: php proof/run.php --ghostscript

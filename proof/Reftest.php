@@ -12,8 +12,25 @@ use RuntimeException;
 
 final class Reftest
 {
-    public static function run(string $path, Font $font = Font::Courier, ?Paper $paper = null): void
+    public static function matchingFonts(array $samples): array
     {
+        $groups = [];
+        foreach ($samples as $font => $digest) {
+            if ($digest === null) {
+                throw new RuntimeException("The font sample for {$font} is blank.");
+            }
+            $groups[$digest][] = $font;
+        }
+
+        return array_values(array_filter($groups, static fn (array $fonts) => count($fonts) > 1));
+    }
+
+    public static function run(
+        string $path,
+        Font $font = Font::Courier,
+        ?Paper $paper = null,
+        Rasterizer $rasterizer = Rasterizer::Poppler,
+    ): void {
         $html = self::read($path);
         $document = HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8');
         $links = $document->querySelectorAll('link[rel="match"], link[rel="mismatch"]');
@@ -35,8 +52,8 @@ final class Reftest
         $control = Pdf::html($referenceHtml, $paper, $font);
 
         self::compare(
-            self::selectPages($document, Rasterizer::pages($test->output(), $test->papers)),
-            self::selectPages($referenceDocument, Rasterizer::pages($control->output(), $control->papers)),
+            self::selectPages($document, $rasterizer->pages($test->output(), $test->papers)),
+            self::selectPages($referenceDocument, $rasterizer->pages($control->output(), $control->papers)),
             $link->getAttribute('rel') === 'match',
         );
     }

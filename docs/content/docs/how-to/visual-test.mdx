@@ -58,6 +58,18 @@ If the two documents should differ, use `rel="mismatch"`. A different number of 
 
 The test and its reference both use Galley's page break code. To catch a mistake shared by both, also check the page contents in a layout test. See [What a visual test proves](/explanation/visual-tests/).
 
+## Check a font warning
+
+Before running the fixtures, Proof prints a warning for each group of [fonts that look identical](/explanation/visual-tests/#why-proof-checks-a-single-letter). If the warning names fonts your test uses, repeat the comparison with another renderer.
+
+For example, if `pdftoppm` draws Courier and Courier Bold alike, install Ghostscript and make sure `gs` is on your `PATH`. From the repository root, run
+
+```sh
+php proof/run.php --ghostscript
+```
+
+Check that the warning for those faces disappears. Change only the weight in your reference and verify that the test fails. Restore the weight and run the comparison again. If both renderers give the same warning, check the selected font directly in a PHPUnit test.
+
 ## Compare only the returns page
 
 To check the layout after the break against a one-page reference, insert this line after the reference link in `returns-print.html`.

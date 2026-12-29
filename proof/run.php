@@ -4,9 +4,38 @@ declare(strict_types=1);
 
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Paper;
+use PocketArc\Galley\Pdf;
+use PocketArc\Galley\Proof\Rasterizer;
 use PocketArc\Galley\Proof\Reftest;
 
 require dirname(__DIR__).'/vendor/autoload.php';
+
+$arguments = isset($argv) ? array_slice($argv, 1) : null;
+$rasterizer = match ($arguments) {
+    [] => Rasterizer::Poppler,
+    ['--ghostscript'] => Rasterizer::Ghostscript,
+    default => null,
+};
+if ($rasterizer === null) {
+    fwrite(STDERR, "Usage: php proof/run.php [--ghostscript]\n");
+    exit(2);
+}
+
+try {
+    $samples = [];
+    foreach (Font::cases() as $face) {
+        // Different advance widths can shift a second glyph even when the outlines match.
+        $pdf = Pdf::html('<html style="font-size:48px">W', new Paper(96, 96, 8), $face);
+        $samples[$face->value] = $rasterizer->pages($pdf->output(), $pdf->papers)[0]['digest'];
+    }
+    foreach (Reftest::matchingFonts($samples) as $group) {
+        fprintf(STDERR, "[Warning] %s rendered identical images of 'W' for %s. Changes in font weight or style may go undetected.\n",
+            $rasterizer->value, implode(', ', $group));
+    }
+} catch (Throwable $error) {
+    fprintf(STDERR, "FAIL %s: %s\n", $rasterizer->value, $error->getMessage());
+    exit(1);
+}
 
 $suites = [
     'Local fixtures' => ['fixtures/*-print.html', Font::Courier, null],
@@ -38,7 +67,7 @@ foreach ($suites as $name => [$pattern, $font, $paper]) {
     printf("%s\n", $name);
     foreach ($tests as $path) {
         try {
-            Reftest::run($path, $font, $paper);
+            Reftest::run($path, $font, $paper, $rasterizer);
             printf("PASS %s\n", basename($path));
             $passed++;
         } catch (Throwable $error) {
