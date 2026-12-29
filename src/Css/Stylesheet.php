@@ -458,6 +458,11 @@ final class Stylesheet
         return $this->layoutTargets !== null || $this->needsPageTotal;
     }
 
+    public function needsOnlyPageTotal(): bool
+    {
+        return $this->needsPageTotal && $this->layoutTargets === null;
+    }
+
     public function hasChangedInitial(array $initials): bool
     {
         $previous = $this->targetValues['initials'] ?? [];

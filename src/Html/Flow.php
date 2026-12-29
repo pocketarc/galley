@@ -89,12 +89,13 @@ final readonly class Flow implements IteratorAggregate
 
                 return $flow;
             }
+            $totalOnly = $styles->needsOnlyPageTotal();
             try {
-                $actual = PageCounters::targets($flow);
+                $actual = PageCounters::targets($flow, $totalOnly);
             } catch (PageLimitExceeded $limit) {
                 $flow = $flow->withoutAvoidance() ?? throw $limit;
                 try {
-                    $actual = PageCounters::targets($flow);
+                    $actual = PageCounters::targets($flow, $totalOnly);
                 } catch (InvalidArgumentException) {
                     throw $limit;
                 }
