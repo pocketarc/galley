@@ -7,6 +7,7 @@ namespace PocketArc\Galley\Layout;
 use Generator;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Color;
+use PocketArc\Galley\Html\TextRun;
 use PocketArc\Galley\Paper;
 
 final class MarginLayout
@@ -15,6 +16,8 @@ final class MarginLayout
     private const string HEIGHT_ERROR = 'The margin label must fit within the height of its box without overlapping adjacent boxes.';
 
     private array $breakers = [];
+
+    public function __construct(private readonly ?string $language) {}
 
     public function lines(Paper $paper, array $boxes, int $page, int $pages): Generator
     {
@@ -28,9 +31,12 @@ final class MarginLayout
         ];
         $rowWidth = $paper->widthInsideMarginsPx;
         $columnHeight = $paper->heightInsideMarginsPx;
-        $texts = $advances = $heights = $baselines = [];
+        $texts = $originals = $advances = $heights = $baselines = [];
         foreach ($boxes as $name => $box) {
-            $text = $box['content']->text($page, $pages);
+            // A word can span several strings and counter values.
+            $original = $box['content']->text($page, $pages);
+            $text = (new TextRun($original, $box['text-transform']))->display('', $this->language);
+            $originals[$name] = $text === $original ? null : $original;
             $texts[$name] = $text;
             $heights[$name] = $text === '' ? 0 : $box['line-height'];
             $font = $box['font'];
@@ -95,7 +101,7 @@ final class MarginLayout
                 default => throw new InvalidArgumentException('Galley does not support this declaration in a page margin box.'),
             };
             yield new TextLine($texts[$name], $x, $y, $box['font-size'],
-                color: $box['color'] ?? Color::BLACK, font: $box['font']);
+                color: $box['color'] ?? Color::BLACK, original: $originals[$name], font: $box['font']);
         }
     }
 
