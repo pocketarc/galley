@@ -17,6 +17,7 @@ final readonly class TextAlignment
         public int $letterSpacingPx = 0,
         public bool $anywhere = false,
         public Font $font = Font::Courier,
+        public string $weight = '400',
     ) {}
 
     public function forChild(array $style): self
@@ -25,6 +26,7 @@ final readonly class TextAlignment
         $last = $style['text-align-last'] ?? $this->last;
         $method = $style['text-justify'] ?? $this->method;
         $font = $style['font-family'] ?? $this->font;
+        $weight = $style['font-weight'] ?? $this->weight;
         $indent = $style['text-indent'] ?? $this->indent;
         $word = $style['word-spacing'] ?? $this->wordSpacingPx;
         $letter = $style['letter-spacing'] ?? $this->letterSpacingPx;
@@ -32,8 +34,8 @@ final readonly class TextAlignment
 
         return $all === $this->all && $last === $this->last && $method === $this->method && $indent === $this->indent
             && $word === $this->wordSpacingPx && $letter === $this->letterSpacingPx
-            && $anywhere === $this->anywhere && $font === $this->font
-            ? $this : new self($all, $last, $method, $indent, $word, $letter, $anywhere, $font);
+            && $anywhere === $this->anywhere && $font === $this->font && $weight === $this->weight
+            ? $this : new self($all, $last, $method, $indent, $word, $letter, $anywhere, $font, $weight);
     }
 
     public function offsets(string $line, int|float $free, bool $wraps): array

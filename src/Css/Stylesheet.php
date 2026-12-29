@@ -40,6 +40,7 @@ final class Stylesheet
     public readonly int $lineHeightPx;
     public readonly string $rootColor;
     public private(set) bool $needsPageNumbers = false;
+    private readonly TextAlignment $rootDefaults;
     private array $pageRules = [];
     // Sheets with the same size and margins can have different backgrounds and margin labels.
     private array $pageStyles = [];
@@ -70,7 +71,9 @@ final class Stylesheet
         $root = $document->documentElement;
         $style = $root === null ? [] : ($this->styles[$root] ?? []);
         // Media queries and the root element's font-size use the initial font. Other lengths use the cascaded font-family.
-        $this->font = $style['font-family'][1] ?? $font;
+        $weight = FontWeight::resolve($style['font-weight'][1] ?? null, $font->isBold() ? '700' : '400');
+        $this->font = FontWeight::face($style['font-family'][1] ?? $font, $weight);
+        $this->rootDefaults = new TextAlignment(font: $this->font, weight: $weight);
         $this->fontSizePx = $style['font-size'][1] ?? Length::INITIAL_FONT_SIZE;
         // Because the root has no parent, lh and rlh in its line-height use the initial line height.
         $height = $style['line-height'][1] ?? null;
@@ -83,8 +86,11 @@ final class Stylesheet
         $this->rootColor = Color::resolve($style['color'][1] ?? null, Color::BLACK);
     }
 
-    public function rootAlignment(Element $root, Paper $paper): TextAlignment
+    public function rootAlignment(?Element $root, Paper $paper): TextAlignment
     {
+        if ($root === null || $this->hidesSubtree($root)) {
+            return $this->rootDefaults;
+        }
         $style = $this->properties($root, $paper);
         // On the root element, match-parent means start for both
         // text-align-all and text-align-last.
@@ -92,7 +98,7 @@ final class Stylesheet
             $style['text-align-last'] ??= TextAlign::Left;
         }
 
-        return (new TextAlignment(font: $this->font))->forChild($style);
+        return $this->rootDefaults->forChild($style);
     }
 
     public function paperFor(string $name, int $index): Paper
@@ -441,11 +447,18 @@ final class Stylesheet
         Element $element,
         Paper $paper,
         string $parentColor = Color::BLACK,
-        ?Font $parentFont = null,
+        ?TextAlignment $parent = null,
     ): array {
         $properties = [];
         $style = $this->styles[$element] ?? [];
-        $font = $style['font-family'][1] ?? $parentFont ?? $this->font;
+        $parent ??= $this->rootDefaults;
+        $font = $parent->font;
+        $weight = $parent->weight;
+        $setsFont = isset($style['font-family']) || isset($style['font-weight']);
+        if ($setsFont && $element !== $this->document->documentElement) {
+            $weight = FontWeight::resolve($style['font-weight'][1] ?? null, $weight);
+            $font = FontWeight::face($style['font-family'][1] ?? $font, $weight);
+        }
         $solid = ($style['border-style'][1] ?? null) === 'solid';
         foreach ($style as $name => [, $value]) {
             if (!$solid && str_starts_with($name, 'border-')) {
@@ -464,6 +477,10 @@ final class Stylesheet
                     font: $font, rootFont: $this->font);
             }
             $properties[$name] = $value;
+        }
+        if ($setsFont) {
+            $properties['font-family'] = $font;
+            $properties['font-weight'] = $weight;
         }
         $properties['color'] = Color::resolve($properties['color'] ?? null, $parentColor);
         if (($properties['background-color'] ?? null) === Color::CURRENT) {
@@ -608,7 +625,7 @@ final class Stylesheet
                 'writing-mode', 'direction', 'white-space-collapse', 'text-transform' => $display !== null,
                 'bookmark-level', 'bookmark-label', 'bookmark-state' => TextRole::tryFrom($tag) !== null,
                 'page', 'color', 'text-align-all', 'text-align-last', 'text-justify', 'text-indent',
-                'letter-spacing', 'word-spacing', 'line-break', 'font-family' => $display === 'block',
+                'letter-spacing', 'word-spacing', 'line-break', 'font-family', 'font-weight' => $display === 'block',
                 'print-color-adjust', 'font-size', 'line-height' => $tag === 'html',
                 default => $display === 'block' && $tag !== 'html',
             };
