@@ -1,0 +1,18 @@
+<!doctype html>
+<link rel="match" href="target-sheet-count-ref.html">
+<style>
+  html { font: 20px/24px Courier }
+  @page { size: 264px 120px; margin: 24px }
+  @page :blank { background: yellow; counter-increment: page 0 }
+  @page Notes { counter-set: page 7 }
+  a::after {
+    content: " " target-counter(attr(href), page)
+             " / " target-counters(attr(href), pages, ".", upper-roman)
+  }
+  h2 { page: Notes; break-before: right }
+  ol { page: Notes; list-style-position: inside }
+  li::marker { content: counter(list-item) "/" counter(pages) " " }
+</style>
+<a href="#東京">Fees</a>
+<h2 id="東京">Fees</h2>
+<ol><li>Terms</li></ol>
