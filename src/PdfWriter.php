@@ -49,7 +49,6 @@ final class PdfWriter
         }
 
         $bookmarks = new PdfOutline();
-        $baseline = null;
         $kids = [];
         $parentTree = [];
         $paragraphIds = [];
@@ -113,8 +112,8 @@ final class PdfWriter
                 $stream .= "/{$role} << /MCID {$mcid} >> BDC\nBT\n";
                 foreach ($lines as $line) {
                     if ($level !== null) {
-                        $baseline ??= (new LineBreaker($font, $flow->fontSizePx, $flow->lineHeightPx))->baseline;
-                        $top = ($paper->heightPx - $line->baselinePx + $baseline) * self::POINTS_PER_PX;
+                        $textTop = max(0, $line->baselinePx - LineBreaker::normalBaseline($line->fontSizePx));
+                        $top = ($paper->heightPx - $textTop) * self::POINTS_PER_PX;
                         $bookmarks->add($id, $level, $pageId, $line->leftPx * self::POINTS_PER_PX, $top, $line);
                     }
                     $caseMapping = $caseMapping || $line->original !== null;
