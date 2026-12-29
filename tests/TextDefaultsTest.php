@@ -88,6 +88,20 @@ final class TextDefaultsTest extends PaginationTestCase
         self::assertEquals([12, 12, 12, 24], array_column($lines, 'leftPx'));
     }
 
+    #[TestWith(['text-align:match-parent', '0.00', '18.00'])]
+    #[TestWith(['text-align:inherit', '9.00', '18.00'])]
+    #[TestWith(['text-align-last:match-parent', '0.00', '0.00'])]
+    #[TestWith(['text-align-last:inherit', '9.00', '0.00'])]
+    public function testOneRuleAlignsTheRootAndAChildInThePdf(string $rule, string $rootLast, string $childFirst): void
+    {
+        $html = '<style>@page {size:60px 100px; margin:0} .note {text-align:left}'
+            .'html, .note {'.$rule.'} html {font:20px Courier; text-align-all:center}'
+            .'div {text-align:right; text-align-last:center}</style>'
+            .'<p>abc def</p><div><p class="note">ghi jkl</p></div>';
+        preg_match_all('/1 0 0 1 ([\d.]+) [\d.]+ Tm /', Pdf::html($html)->output(), $lines);
+        self::assertSame(['9.00', $rootLast, $childFirst, '9.00'], $lines[1]);
+    }
+
     public function testInlineInheritanceAndResetsAcrossPreservedNewlines(): void
     {
         $css = 'p {color:green; text-transform:uppercase; white-space:pre-line}'
