@@ -67,9 +67,7 @@ final class AlternatingWidthTest extends PaginationTestCase
 
     #[TestWith(['body {page:Report} p {page:Notes}', 'ABCDEFGHIJKL<p>Z</p>'])]
     #[TestWith(['p {page:Report}', '<p>ABCDEFGHIJKL</p>Z'])]
-    #[TestWith(['body {break-before:left} p {break-before:page}', 'ABCDEFGHIJKL<p>Z</p>'])]
-    #[TestWith(['body {page:Report} p {break-after:right}', '<p>ABCDEFGHIJKL</p>Z'])]
-    public function testGalleyRejectsSectionChangesOnceRewrappingStarts(string $rules, string $body): void
+    public function testGalleyUsesTheRegularPlannerWhenThePageNameChangesAfterRewrapping(string $rules, string $body): void
     {
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('automatic page break');
@@ -99,11 +97,226 @@ final class AlternatingWidthTest extends PaginationTestCase
         $this->assertPdfPages($rules, '<section><p>ABCDEFGHIJ</p></section>', ['AB', 'CDE', 'FG', 'HIJ']);
     }
 
-    public function testGalleyRejectsAnAutomaticWidthChangeAfterAForcedBreak(): void
+    public function testAForcedBreakBeforeAParagraphCanPrecedeAnAutomaticWidthChange(): void
+    {
+        $rules = self::PAGES.'body {page:Report} p {break-before:page}';
+        $this->assertPdfPages($rules, 'AB<p>ABCDEFGHIJKL</p>', ['AB', 'ABCD', 'EF', 'GHIJ', 'KL']);
+    }
+
+    public function testAForcedBreakCanFollowAnAutomaticWidthChangeWhenTheDocumentStartsOnTheLeft(): void
+    {
+        $rules = self::PAGES.'body {break-before:left} p {break-before:page}';
+        $this->assertPdfPages($rules, 'ABCDEFGHIJKL<p>Z</p>', ['ABCD', 'EF', 'GHIJ', 'KL', 'Z']);
+    }
+
+    public function testASectionCanEndWithARightBreakAfterAnAutomaticWidthChange(): void
+    {
+        $rules = self::PAGES.'body {page:Report} p {break-after:right}';
+        $this->assertPdfPages($rules, '<p>ABCDEFGHIJKL</p>Z', ['AB', 'CDEF', 'GH', 'IJKL', 'Z']);
+    }
+
+    public function testFacingPagesStayInOrderAcrossAForcedBreak(): void
+    {
+        $css = 'p {break-before:page} section {background:yellow}';
+        $pages = $this->pages('<section>A<p>ABCDEFGHIJKL</p></section>', $css, self::PAGES);
+        self::assertSame([20, 40, 20, 40, 20], array_map(static fn (array $page) => $page[0]->widthPx, $pages));
+        self::assertSame([['EF', 0, 14]], $this->lines($pages)[2]);
+    }
+
+    #[TestWith(['left'])]
+    #[TestWith(['verso'])]
+    public function testGalleyInsertsABlankSheetAtALeftBreakAfterAnAutomaticBreak(string $side): void
+    {
+        $rules = self::PAGES.'p {break-before:'.$side.'}';
+        $this->assertPdfPages($rules, 'ABCDEFGHIJKL<p>Z</p>', ['AB', 'CDEF', 'GH', 'IJKL', '', 'Z']);
+    }
+
+    #[TestWith(['right'])]
+    #[TestWith(['recto'])]
+    public function testGalleyInsertsABlankSheetAtARightBreakAfterAnAutomaticBreak(string $side): void
+    {
+        $rules = self::PAGES.'p {break-before:'.$side.'}';
+        $this->assertPdfPages($rules, 'ABCDEFGH<p>Z</p>', ['AB', 'CDEF', 'GH', '', 'Z']);
+    }
+
+    public function testGalleyWrapsAnotherParagraphAfterABlankSheet(): void
+    {
+        $rules = self::PAGES.'p {break-before:right}';
+        $this->assertPdfPages($rules, 'A<p>ABCDEFGHIJKL</p>', ['A', '', 'AB', 'CDEF', 'GH', 'IJKL']);
+    }
+
+    public function testPrintableWidthsCanAlternateBySheetPosition(): void
+    {
+        $rules = '@page {size:40px 20px; margin:0} @page:nth(odd) {width:20px} p {break-before:right}';
+        $this->assertPdfPages($rules, 'A<p>ABCDEFGHIJKL</p>', ['A', '', 'AB', 'CDEF', 'GH', 'IJKL']);
+    }
+
+    public function testGalleyDoesNotReuseTheCoverWidthAfterABreak(): void
+    {
+        $rules = self::PAGES.'@page:first {width:10px} p {break-before:page}';
+        $pdf = Pdf::html('<style>'.$rules.'</style>A<p>ABCDEFGHIJKL</p>');
+        self::assertSame([10, 40, 20, 40, 20], array_column($pdf->papers, 'printableWidthPx'));
+    }
+
+    public function testGalleyKeepsTheTopMarginAtAForcedBreakBetweenFacingPages(): void
+    {
+        $pages = $this->pages('A<p>ABCDEFGHIJKL</p>', 'p {break-before:page; margin-top:1px}', self::TWO_LINES);
+        self::assertSame([
+            [['A', 0, 14]], [['ABCD', 0, 15]], [['EF', 0, 14], ['GH', 0, 34]], [['IJKL', 0, 14]],
+        ], $this->lines($pages));
+    }
+
+    public function testGalleyCanDiscardTheTopMarginAtAForcedBreakBetweenFacingPages(): void
+    {
+        $css = 'p {break-before:page; margin-top:1px; margin-break:discard}';
+        $pages = $this->pages('A<p>ABCDEFGHIJKL</p>', $css, self::TWO_LINES);
+        self::assertSame([
+            [['A', 0, 14]], [['ABCD', 0, 14], ['EFGH', 0, 34]], [['IJ', 0, 14], ['KL', 0, 34]],
+        ], $this->lines($pages));
+    }
+
+    public function testNamedPageHeadersAppearOnBothSidesOfAForcedBreak(): void
+    {
+        $rules = self::PAGES.'@page {size:40px 40px; margin:20px 0 0}'
+            .'@page Report:left {@top-center {content:"L"}} @page Report:right {@top-center {content:"R"}}'
+            .'body {page:Report} p {break-after:right}';
+        $this->assertPdfPages($rules, '<p>ABCDEFGHIJKL</p>Z', ['ABR', 'CDEFL', 'GHR', 'IJKLL', 'ZR']);
+    }
+
+    public function testANewSheetCanStartWithAnEmptyBlockAfterAForcedBreak(): void
+    {
+        $css = 'div {height:20px; break-before:left; background:lime}';
+        $pages = $this->pages('ABCDEFGHIJKL<div></div>Z', $css, self::PAGES);
+        self::assertSame([], $pages[4]);
+        self::assertEquals([new Rectangle('00ff00', 0, 0, 40, 20)], $pages[5]);
+        self::assertSame([['Z', 0, 14]], $this->lines($pages)[6]);
+    }
+
+    public function testGalleyCanForceABreakAtAGeneratedBlockBetweenFacingPages(): void
+    {
+        $rules = self::PAGES.'p::before {display:block; content:"A"; break-after:page}';
+        $this->assertPdfPages($rules, '<p>ABCDEFGHIJKL</p>', ['A', 'ABCD', 'EF', 'GHIJ', 'KL']);
+    }
+
+    public function testGalleyUsesTheRegularPlannerWhenThePageNameChangesAfterAForcedBreak(): void
+    {
+        $rules = self::PAGES.'p {break-before:page} div {page:Notes}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('automatic page break');
+        Pdf::html('<style>'.$rules.'</style>A<p>ABCDEFGHIJKL</p><div>Z</div>');
+    }
+
+    #[TestWith(['break-inside:avoid'])]
+    #[TestWith(['break-after:avoid'])]
+    #[TestWith(['widows:2'])]
+    #[TestWith(['orphans:2'])]
+    public function testBreakRestrictionsOnFacingPagesStillApplyAfterAForcedBreak(string $rule): void
     {
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('automatic page break');
-        Pdf::html('<style>'.self::PAGES.'body {page:Report} p {break-before:page}</style>AB<p>ABCDEFGHIJKL</p>');
+        Pdf::html('<style>'.self::PAGES.'p {break-before:page; '.$rule.'}</style>A<p>ABCDEFGHIJKL</p>');
+    }
+
+    public function testGalleyUsesTheRegularPlannerWhenAForcedBreakIsUnused(): void
+    {
+        $this->assertPdfPages(self::PAGES.'p {break-after:page; break-inside:avoid}', '<p>A</p>', ['A']);
+    }
+
+    public function testAnAutomaticBreakCanFollowAnEmptyBlockOnANarrowerSheet(): void
+    {
+        $rules = self::PAGES.'div {height:20px; break-before:right; background:lime}';
+        $body = 'A<div></div>ABCDEFGHIJKL';
+        $this->assertPdfPages($rules, $body, ['A', '', '', 'ABCD', 'EF', 'GHIJ', 'KL']);
+        self::assertEquals([new Rectangle('00ff00', 0, 0, 20, 20)], $this->pages($body, '', $rules)[2]);
+    }
+
+    public function testPageHeightCanChangeAfterAForcedBreak(): void
+    {
+        $rules = self::PAGES.'@page:left {height:40px} p {break-before:page}';
+        $this->assertPdfPages($rules, 'A<p>ABCDEFGHIJKL</p>', ['A', 'ABCDEFGH', 'IJ', 'KL']);
+    }
+
+    public function testANamedPageCanStartOnTheLeftAndContinueAfterARightBreak(): void
+    {
+        $rules = self::PAGES.'body {page:Report; break-before:left} p {break-before:right}';
+        $this->assertPdfPages($rules, 'A<p>ABCDEFGHIJKL</p>', ['A', 'AB', 'CDEF', 'GH', 'IJKL']);
+    }
+
+    public function testPageReferencesIncludeBlankSheetsBetweenFacingPages(): void
+    {
+        $rules = self::PAGES.'nav::before {content:target-counter("#t",page)} p {break-before:right}';
+        $this->assertPdfPages($rules, '<nav></nav><p>ABCDEFGHIJKL</p><div id=t>Z</div>',
+            ['7', '', 'AB', 'CDEF', 'GH', 'IJKL', 'Z']);
+    }
+
+    public function testPageNumbersIncludeBlankSheetsAfterAnAutomaticWidthChange(): void
+    {
+        $rules = self::PAGES.'@page {size:40px 40px; margin:0 0 20px; @bottom-center {content:counter(page)}}'
+            .'p {break-before:right}';
+        $this->assertPdfPages($rules, 'ABCDEFGH<p>Z</p>', ['AB1', 'CDEF2', 'GH3', '4', 'Z5']);
+    }
+
+    public function testANewSheetCanStartAtAForcedBreakOnTheLastParagraph(): void
+    {
+        $rules = self::PAGES.'p {break-before:page}';
+        $this->assertPdfPages($rules, 'A<p>ABCDEFGHIJKL</p><p>Z</p>', ['A', 'ABCD', 'EF', 'GHIJ', 'KL', 'Z']);
+    }
+
+    public function testGalleyDoesNotAddASheetForATrailingBreak(): void
+    {
+        $this->assertPdfPages(self::PAGES.'p {break-after:page}', '<p>ABCDEFGHIJKL</p>', ['AB', 'CDEF', 'GH', 'IJKL']);
+    }
+
+    public function testABlankSheetCanHaveItsOwnPrintableWidth(): void
+    {
+        $rules = self::PAGES.'p {break-before:right} @page:blank {width:10px}';
+        $pdf = Pdf::html('<style>'.$rules.'</style>A<p>ABCDEFGHIJKL</p>');
+        self::assertSame([20, 10, 20, 40, 20, 40], array_column($pdf->papers, 'printableWidthPx'));
+    }
+
+    public function testPrintableWidthsCanAlternateAtAutomaticAndForcedBreaks(): void
+    {
+        $rules = self::PAGES.'p {break-before:left} div {break-before:right}';
+        $this->assertPdfPages($rules, 'ABCDEFGHIJKL<p>ABCDEFGHIJKL</p><div>ABCDEFGHIJKL</div>',
+            ['AB', 'CDEF', 'GH', 'IJKL', '', 'ABCD', 'EF', 'GHIJ', 'KL', '', 'AB', 'CDEF', 'GH', 'IJKL']);
+    }
+
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testBlankSheetsCountTowardThePageLimitWhenTextWrapsAcrossFacingPages(): void
+    {
+        $start = '<style>'.self::PAGES.'p {break-before:right}</style>A<p>'.str_repeat('ABCDEF', 4094).'AB';
+        self::assertCount(8191, Pdf::html($start.'</p>')->papers);
+
+        $this->expectException(PageLimitExceeded::class);
+        Pdf::html($start.'X</p>');
+    }
+
+    #[TestWith(['break-inside:avoid'])]
+    #[TestWith(['widows:2'])]
+    #[TestWith(['height:20px'])]
+    #[TestWith(['min-height:20px'])]
+    public function testGalleyUsesTheRegularPlannerForABreakRestrictionOnALaterBlock(string $rule): void
+    {
+        $rules = self::PAGES.'p {break-before:page} div {'.$rule.'}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('automatic page break');
+        Pdf::html('<style>'.$rules.'</style>A<p>ABCDEFGHIJKL</p><div>Z</div>');
+    }
+
+    public function testGalleyUsesOneRuleToSetTheStartingSideAndForceALaterPageBreak(): void
+    {
+        $rules = self::PAGES.'p {break-before:right}';
+        $this->assertPdfPages($rules, '<p>A</p><p>ABCDEFGHIJKL</p>', ['A', '', 'AB', 'CDEF', 'GH', 'IJKL']);
+    }
+
+    public function testGalleyCalculatesTheRetainedPercentageMarginFromThePrintableWidthAfterTheBlankSheet(): void
+    {
+        $css = 'p {break-before:right; margin-top:25%}';
+        $pages = $this->pages('A<p>ABCDEFGHIJKL</p>', $css, self::TWO_LINES);
+        self::assertSame([], $pages[1]);
+        self::assertSame([['AB', 0, 19]], $this->lines($pages)[2]);
+        self::assertSame([['CDEF', 0, 14], ['GHIJ', 0, 34]], $this->lines($pages)[3]);
     }
 
     public function testWidthCanChangeForTheFirstTimeOnTheThirdSheet(): void

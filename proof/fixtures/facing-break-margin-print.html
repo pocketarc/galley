@@ -1,0 +1,11 @@
+<!doctype html>
+<link rel="match" href="facing-break-margin-ref.html">
+<style>
+  html { font: 20px/24px Courier }
+  @page { size: 144px 96px; margin: 24px }
+  @page :nth(even) { margin-right: 72px }
+  body { break-before: left }
+  p { break-before: right; margin-top: 25%; background: yellow }
+  span { color: red }
+</style>
+A<p>ABCD<span>EFGHIJKLMNOPQRST</span>UVWX</p>

@@ -328,6 +328,19 @@ final readonly class Flow implements IteratorAggregate
         return $this->styles->mayVaryByPosition;
     }
 
+    public function mayForceBreakAtAlternatingWidths(): bool
+    {
+        if (!$this->styles->mayForceLaterBreak()) {
+            return false;
+        }
+        try {
+            return $this->paperFor($this->firstPageName, 1)->printableWidthPx
+                !== $this->paperFor($this->firstPageName, 2)->printableWidthPx;
+        } catch (InvalidArgumentException) {
+            return false;
+        }
+    }
+
     public function needsSectionPlan(): bool
     {
         return $this->styles->needsSectionPlan($this->firstPageName);

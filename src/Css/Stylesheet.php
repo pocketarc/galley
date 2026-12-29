@@ -671,6 +671,25 @@ final class Stylesheet
         return false;
     }
 
+    public function mayForceLaterBreak(): bool
+    {
+        // If the only break is before the first block, Galley can set the starting side in one pass without adding a sheet.
+        $opening = $this->openingBreak->forcesPage();
+        foreach ($this->layoutStyles() as $style) {
+            if (($style['break-after'][1] ?? PageBreak::Auto)->forcesPage()) {
+                return true;
+            }
+            if (($style['break-before'][1] ?? PageBreak::Auto)->forcesPage()) {
+                if (!$opening) {
+                    return true;
+                }
+                $opening = false;
+            }
+        }
+
+        return false;
+    }
+
     public function needsSectionPlan(string $firstPageName = ''): bool
     {
         $sides = $this->nthAffectsPaper || $this->hasPaperRule('left') || $this->hasPaperRule('right');

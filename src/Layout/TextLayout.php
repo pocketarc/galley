@@ -99,8 +99,9 @@ final class TextLayout
     {
         // A forced break can change which side the next section starts on.
         // Once we yield a page, we can't revise its breaks.
-        $layout = self::forFlow($flow);
-        $sections = !$layout->wrapPerSheet && $flow->needsSectionPlan() ? $layout->planSections() : null;
+        $needsSections = $flow->needsSectionPlan();
+        $layout = self::forFlow($flow, $needsSections);
+        $sections = !$layout->wrapPerSheet && $needsSections ? $layout->planSections() : null;
         // Final page breaks are required to determine which margins disappear and how much space the rewrapped lines use.
         $limits = [];
         $used = 0;
@@ -130,20 +131,23 @@ final class TextLayout
         }
     }
 
-    private static function forFlow(Flow $flow): self
+    private static function forFlow(Flow $flow, bool $needsSections): self
     {
-        if (!$flow->sizeMayVaryByPosition()) {
+        $positional = $flow->sizeMayVaryByPosition();
+        $alternating = $needsSections && $flow->mayForceBreakAtAlternatingWidths();
+        if (!$positional && !$alternating) {
             return new self($flow);
         }
         // Even if the first three sheets fit an alternating pattern, a later sheet in this flow can change
         // which lines stay on the cover. The first printable width or height that differs from
         // the reference for that page name and side rules out the pattern.
         $probe = new self($flow, wrapPerSheet: true);
+        $rewrap = false;
         try {
             foreach ($probe->rows() as $row) {
                 if ($row instanceof Row) {
                     if ($row->error !== null) {
-                        break;
+                        return new self($flow);
                     }
                     continue;
                 }
@@ -152,9 +156,17 @@ final class TextLayout
                 if ($probe->sheetIndex >= PdfWriter::MAX_PAGES) {
                     break;
                 }
-                if ($probe->sheetIndex >= 3) {
+                if ($positional && $probe->sheetIndex >= 3) {
                     $flow->paperFor($probe->pageName, $probe->sheetIndex);
                 }
+                // The section planner handles different printable widths on sheets 1 and 2.
+                if ($alternating && $probe->sheetIndex >= 2 && $row === PageBreak::Auto) {
+                    $rewrap = true;
+                }
+            }
+            // A later page name change or break restriction rules out per-sheet layout for the entire flow.
+            if ($rewrap) {
+                return new self($flow, wrapPerSheet: true);
             }
         } catch (NonRepeatingPageSize $change) {
             return new self($flow, wrapPerSheet: true, sizeError: $change->getMessage());
@@ -1564,7 +1576,7 @@ final class TextLayout
 
     private function nextTextSheet(): Generator
     {
-        yield PageBreak::Forced;
+        yield PageBreak::Auto;
         $this->paper = $this->paperFor($this->pageName, $this->sheetIndex);
         $this->sheetBottom = null;
     }
