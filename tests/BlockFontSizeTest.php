@@ -25,7 +25,7 @@ final class BlockFontSizeTest extends PaginationTestCase
         ], $this->lines($pages));
         self::assertSame([24, 20, 20, 12], array_column(array_merge(...$pages), 'fontSizePx'));
         $bytes = Pdf::html($html)->output();
-        self::assertStringContainsString('/XYZ 0 69.00 null', $bytes);
+        self::assertStringContainsString('/XYZ 15.00 66.75 null', $bytes);
         self::assertSame(1, substr_count($bytes, '/S /H1 '));
         self::assertSame(2, substr_count($bytes, '/S /P '));
         foreach ([
@@ -84,7 +84,7 @@ final class BlockFontSizeTest extends PaginationTestCase
             .'<h4 id="a" style="font-size:18px">Stock</h4>B<article>Text</article></section><footer>X</footer>C';
         $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
         self::assertSame([24, 12, 24, 20, 20, 16], array_column($pages[0], 'fontSizePx'));
-        self::assertStringContainsString('/XYZ 0 733.50 null', Pdf::html($html)->output());
+        self::assertStringContainsString('/XYZ 36.00 727.50 null', Pdf::html($html)->output());
     }
 
     public function testRewrappingOnAWiderSheetUsesTheParagraphsOwnMetrics(): void
