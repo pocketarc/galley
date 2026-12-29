@@ -13,6 +13,12 @@ use PocketArc\Galley\Pdf;
 
 final class LayoutContainmentTest extends PaginationTestCase
 {
+    private const string FACING = '@page {size:40px 48px;margin:0} @page :right {width:20px}';
+    private const string FOURTH = '@page {size:40px 48px;margin:0} @page :nth(4) {width:20px}';
+    private const string SECTION = '<section><p>ABCDEFGHIJKLMNOPQRSTUVWX</p></section>';
+    private const string PADDED = 'section {contain:layout;border-top:2px solid red;padding-top:10%;'
+        .'border-bottom:4px solid blue;padding-bottom:10%;background:yellow}';
+    private const string BOTTOM = 'section {contain:layout;border-bottom:10px solid blue}';
     private const string SHEET = '@page {size:160px 120px;margin:10px}';
     private const string FRAME = 'section {contain:layout;border-top:2px solid red;border-bottom:4px solid blue;padding:3px 0}';
     private const string NUMBERS = 'body {counter-reset:n} p {counter-increment:n} p::before {content:counters(n,".")}';
@@ -149,6 +155,127 @@ final class LayoutContainmentTest extends PaginationTestCase
         self::assertCount($count, $pdf->papers);
         self::assertSame(120, $pdf->paper->widthPx);
         self::assertSame($side === 'left' ? 150 : 120, $pdf->papers[$count - 1]->widthPx);
+    }
+
+    #[TestWith([self::FACING, 20, 2])]
+    #[TestWith([self::FOURTH, 40, 4])]
+    public function testTopPaddingIsBasedOnThePrintableWidthOfTheSheetBeforeTheBreak(string $rules, int $width, int $padding): void
+    {
+        $pages = $this->pages(self::SECTION, self::PADDED.'p {break-before:page}', $rules);
+        self::assertEquals([
+            new Rectangle('ff0000', 0, 0, $width, 2),
+            new Rectangle('ffff00', 0, 2, $width, $padding),
+        ], $pages[0]);
+        self::assertSame(['ABCD', 0, 14], $this->lines($pages)[1][0]);
+    }
+
+    #[TestWith(['30%', 0, 40, 20, 6])]
+    #[TestWith(['35%', 1, 0, 40, 14])]
+    public function testOpeningEdgeStaysOnTheCurrentSheetIfItFits(
+        string $padding, int $page, int $top, int $width, int $height,
+    ): void {
+        $css = self::PADDED.'section {padding-top:'.$padding.'} p {break-before:page}';
+        $pages = $this->pages('X<br>Y'.self::SECTION, $css, self::FACING);
+        self::assertEquals([
+            new Rectangle('ff0000', 0, $top, $width, 2),
+            new Rectangle('ffff00', 0, $top + 2, $width, $height),
+        ], array_slice($pages[$page], -2));
+        self::assertSame([['X', 0, 14], ['Y', 0, 34]], $this->lines($pages)[0]);
+        self::assertSame($page === 0 ? 'ABCD' : 'AB', $this->lines($pages)[$page + 1][0][0]);
+    }
+
+    public function testZeroHeightOpeningEdgeFitsAtTheEndOfAFullSheet(): void
+    {
+        $css = self::FACING.'@page {height:40px} section {contain:layout} p {break-before:page}';
+        $this->assertPdfPages($css, 'X<br>Y'.self::SECTION, ['XY', 'ABCDEFGH', 'IJKL', 'MNOPQRST', 'UVWX']);
+    }
+
+    #[TestWith([self::FACING, ['ABCD', 'EFGHIJKL', 'MNOP', 'QRSTUVWX', 'XY', 'ZABC']])]
+    #[TestWith([self::FOURTH, ['ABCDEFGH', 'IJKLMNOP', 'QRSTUVWX', 'XY', 'ZABC']])]
+    public function testClosingEdgeTakesUpSpaceOnTheSheetAfterTheBreak(string $rules, array $expected): void
+    {
+        $css = $rules.self::BOTTOM.'p {break-after:page}';
+        $body = self::SECTION.'XYZABC';
+        $this->assertPdfPages($css, $body, $expected);
+        $pages = $this->pages($body, $css, '');
+        $closing = count($expected) - 2;
+        self::assertEquals(new Rectangle('0000ff', 0, 0, 20, 10), $pages[$closing][0]);
+        self::assertSame([['XY', 0, 24]], $this->lines($pages)[$closing]);
+    }
+
+    #[TestWith(['before', 'ABCDEFGHIJKLMNOPQRSTUVWX'])]
+    #[TestWith(['after', 'ABCDEFGHIJKLMNOPQRSTUVWX'])]
+    #[TestWith(['before', '<div>ABCDEFGHIJKLMNOPQRSTUVWX</div>'])]
+    #[TestWith(['after', '<div>ABCDEFGHIJKLMNOPQRSTUVWX</div>'])]
+    public function testClosingEdgeIsOnTheNextSheetAfterABreakOnAnEmptyLastChild(string $edge, string $text): void
+    {
+        $css = self::FACING.self::BOTTOM.'p {break-'.$edge.':page}';
+        $this->assertPdfPages($css, '<section>'.$text.'<p></p></section>XYZABC',
+            ['ABCD', 'EFGHIJKL', 'MNOP', 'QRSTUVWX', 'XY', 'ZABC']);
+    }
+
+    #[TestWith(['before'])]
+    #[TestWith(['after'])]
+    public function testEmptyLayoutContainerHasItsOwnRowAtAForcedBreak(string $edge): void
+    {
+        $css = self::FACING.'article {border-bottom:10px solid blue} section {contain:layout} p {break-'.$edge.':page}';
+        $body = '<article>ABCDEFGHIJKLMNOPQRSTUVWX<section><p></p></section></article>XYZABC';
+        $this->assertPdfPages($css, $body, ['ABCD', 'EFGHIJKL', 'MNOP', 'QRSTUVWX', 'XY', 'ZABC']);
+    }
+
+    public function testLastChildsBottomBorderStaysBeforeTheBreak(): void
+    {
+        $css = self::BOTTOM.'p {border-bottom:10px solid red;break-after:page}';
+        $pages = $this->pages(self::SECTION.'Z', $css, self::FACING);
+        self::assertEquals(new Rectangle('ff0000', 0, 20, 40, 10), $pages[5][0]);
+        self::assertSame([['WX', 0, 14]], $this->lines($pages)[5]);
+        self::assertEquals(new Rectangle('0000ff', 0, 0, 20, 10), $pages[6][0]);
+    }
+
+    public function testNestedBordersAreOnTheNextSheetAfterAForcedBreakFollowingTheLastLine(): void
+    {
+        $css = self::BOTTOM.'div {contain:layout;border-bottom:10px solid red} p {break-after:page}';
+        $pages = $this->pages('<section><div><p>ABCDEFGHIJKLMNOPQRSTUVWX</p></div></section>XYZABC', $css, self::FACING);
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 20, 10), $pages[4][1]);
+        self::assertEquals(new Rectangle('0000ff', 0, 10, 20, 10), $pages[4][0]);
+        self::assertSame([['XY', 0, 34]], $this->lines($pages)[4]);
+    }
+
+    public function testPageSidesAndChildMarginsApplyInsideTheContainer(): void
+    {
+        $css = self::PADDED.'p {break-before:right;break-after:left;margin-top:10%}';
+        $pages = $this->pages(self::SECTION.'XYZABC', $css, self::FACING);
+        self::assertSame([], $pages[1]);
+        self::assertSame([['AB', 0, 16], ['CD', 0, 36]], $this->lines($pages)[2]);
+        self::assertSame([], $pages[6]);
+        self::assertEquals(new Rectangle('0000ff', 0, 4, 40, 4), $pages[7][0]);
+        self::assertSame([['XYZA', 0, 22], ['BC', 0, 42]], $this->lines($pages)[7]);
+    }
+
+    public function testAncestorOpeningMarginsAndPaddingStayBeforeAContainedBreak(): void
+    {
+        $css = 'article {margin-top:1px;padding-top:10%;background:yellow}'
+            .'section {contain:layout;padding-top:10%;background:lime} p {break-before:page}';
+        $pages = $this->pages('<article>'.self::SECTION.'</article>', $css, self::FACING);
+        self::assertEquals([
+            new Rectangle('ffff00', 0, 1, 20, 4),
+            new Rectangle('00ff00', 0, 3, 20, 2),
+        ], $pages[0]);
+    }
+
+    public function testBreaksOnTheContainerAndTheChildStaySeparate(): void
+    {
+        $css = self::FACING.self::PADDED.'section, p {break-before:page;break-after:page}';
+        $this->assertPdfPages($css, 'X'.self::SECTION.'XYZABC',
+            ['X', '', 'ABCD', 'EFGHIJKL', 'MNOP', 'QRSTUVWX', '', 'XYZABC']);
+    }
+
+    public function testChildMarginAndClosingEdgeStayTogetherAfterAContainedBreak(): void
+    {
+        $css = self::BOTTOM.'p {break-after:page;margin-bottom:10%}';
+        $pages = $this->pages(self::SECTION.'XYZABC', $css, self::FACING);
+        self::assertEquals(new Rectangle('0000ff', 0, 4, 20, 10), $pages[4][0]);
+        self::assertSame([['XY', 0, 28]], $this->lines($pages)[4]);
     }
 
     public function testTheFirstChildCanStartOnANamedPageAfterAContainedBreak(): void

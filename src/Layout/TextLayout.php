@@ -1212,19 +1212,27 @@ final class TextLayout
         // A forced break can separate a block's edge from its first or last child even without a border or padding.
         $start = $this->rowCount;
         if ($block->separateOpening) {
-            yield from $this->containmentEdge($block, $box);
+            yield from $this->containmentEdge($block, $box, opening: true);
         }
         yield from $children;
         if ($this->rowCount > $start && ($this->pendingBefore->forcesPage() || $this->pendingAfter->forcesPage())) {
-            yield from $this->containmentEdge($block, $box);
+            yield from $this->containmentEdge($block, $box, opening: false);
         }
     }
 
-    private function containmentEdge(Block $block, BlockBox $box): Generator
+    private function containmentEdge(Block $block, BlockBox $box, bool $opening): Generator
     {
         $before = $this->takeBreak();
         yield from $this->selectPage($block->pageName, $before);
-        $this->resolveOpeningMargins();
+        if ($opening) {
+            if ($this->sheetBottom !== null && $this->beforeRow()->cursor > $this->sheetBottom) {
+                yield from $this->nextTextSheet();
+            }
+            $this->startRow($box);
+        } elseif ($this->wrapPerSheet) {
+            // The last child's margin stays inside the container even when the closing edge is at the top of a new sheet.
+            $this->sheetBottom = $this->cursor + $this->paper->printableHeightPx;
+        }
         $error = $box->measure($this->paper);
         yield $this->advance(new Row($this->cursor, $this->cursor, $this->paper, $this->pageName, $before,
             $this->boxes, error: $error));

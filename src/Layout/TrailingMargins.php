@@ -86,7 +86,7 @@ final class TrailingMargins
 
     private function measure(Block $block, BlockWidth $parent, int $width, PageBreak &$before): ?int
     {
-        if ($block->marker !== null || $block->minimumHeight > 0 || $block->intrinsicHeight > 0
+        if ($block->separateOpening || $block->marker !== null || $block->minimumHeight > 0 || $block->intrinsicHeight > 0
             || $block->borderTop > 0 || $block->borderBottom > 0 || !$block->children instanceof Closure) {
             return null;
         }
