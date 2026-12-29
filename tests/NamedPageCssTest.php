@@ -153,8 +153,8 @@ final class NamedPageCssTest extends TestCase
             yield ['p { page: '.$name.' }'];
         }
         foreach (['@pageReport', '@page-Report', '@page Report :first', '@page :first :first',
-            '@page Report: first', '@page Report:fi/**/rst', '@page Report:left', '@page Report,',
-            '@page ,Report', '@page Report,,Cover', '@page Report, :right'] as $selector) {
+            '@page Report: first', '@page Report:fi/**/rst', '@page Report:verso', '@page Report,',
+            '@page ,Report', '@page Report,,Cover', '@page Report, :recto'] as $selector) {
             yield [$selector.' { margin: 0 }'];
         }
         yield ['@page auto { page: Report }'];

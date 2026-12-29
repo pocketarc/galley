@@ -111,7 +111,7 @@ final class PdfWriter
         $number = 0;
         foreach ($pageNames as $contentId => $name) {
             $paper = $papers[$index];
-            $rules = $flow->marginsFor($name, $index === 0);
+            $rules = $flow->marginsFor($name, $index);
             $number = $rules['reset'] ?? $number;
             $step = $rules['increment'];
             if (($step > 0 && $number > PHP_INT_MAX - $step) || ($step < 0 && $number < PHP_INT_MIN - $step)) {

@@ -54,11 +54,14 @@ final class Stylesheet
         return $first;
     }
 
-    private function pageStyle(string $name, bool $first): array
+    private function pageStyle(string $name, bool $first, ?string $side = null): array
     {
         $matches = [];
         foreach ($name === '' ? [''] : ['', $name] as $key) {
             $matches[] = $this->pageRules[$key]['all'] ?? [];
+            if ($side !== null) {
+                $matches[] = $this->pageRules[$key][$side] ?? [];
+            }
             if ($first) {
                 $matches[] = $this->pageRules[$key]['first'] ?? [];
             }
@@ -76,7 +79,7 @@ final class Stylesheet
         $named = false;
         $firstOnly = false;
         foreach ($style as $property => [[, $byName, $count]]) {
-            if ($property[0] === '@' || str_starts_with($property, 'counter-')) {
+            if (!self::isPaperProperty($property)) {
                 continue;
             }
             $named = $named || $byName;
@@ -86,9 +89,14 @@ final class Stylesheet
         return [$named ? $name : '', $firstOnly, $style];
     }
 
-    public function marginsFor(string $name, bool $first): array
+    private static function isPaperProperty(string $property): bool
     {
-        [, , $rules] = $this->pageStyle($name, $first);
+        return $property[0] !== '@' && !str_starts_with($property, 'counter-');
+    }
+
+    public function marginsFor(string $name, int $index): array
+    {
+        [, , $rules] = $this->pageStyle($name, $index === 0, $index % 2 === 0 ? 'right' : 'left');
         $boxes = [];
         foreach ($rules as $property => [, $value]) {
             if ($property[0] === '@') {
@@ -314,31 +322,46 @@ final class Stylesheet
 
     private function readPage(string $list, array $declarations, MediaMatch $media): void
     {
+        $hasGeometry = array_any($declarations, static fn (array $entry) => self::isPaperProperty($entry[0]));
+        $needsNumbers = array_any($declarations, static fn (array $entry) =>
+            str_starts_with($entry[0], 'counter-') || $entry[1] instanceof MarginContent);
         if ($media === MediaMatch::BySize) {
             $declarations = array_filter($declarations, static fn (array $entry) => $entry[0] !== 'size');
         }
         foreach (explode(',', $list) as $selector) {
             $selector = trim($selector);
             if (($selector === '' && $list !== '')
-                || !preg_match('/\A([^:]*)(?::first)*\z/i', $selector, $parts)
+                || !preg_match('/\A([^:]*+)(?::(?:first|left|right))*+\z/i', $selector, $parts)
                 || ($parts[1] !== '' && !Declarations::isPageName($parts[1]))) {
                 throw new InvalidArgumentException("Unsupported CSS selector: {$selector}.");
             }
 
             $name = $parts[1];
+            $pseudo = strtolower(substr($selector, strlen($name)));
+            $first = substr_count($pseudo, ':first');
+            $left = substr_count($pseudo, ':left');
+            $right = substr_count($pseudo, ':right');
+            if ($hasGeometry && $left + $right > 0) {
+                throw new InvalidArgumentException('The :left and :right selectors support only margin boxes and page counters. '
+                    .'Set the page size and margins in general, named or first-page rules.');
+            }
             if ($media === MediaMatch::None || $declarations === [] || strtolower($name) === 'auto') {
                 continue;
             }
-            foreach ($declarations as [$property, $value]) {
-                if (str_starts_with($property, 'counter-') || $value instanceof MarginContent) {
-                    $this->needsPageNumbers = true;
-                    break;
-                }
+
+            // Galley always starts on a right-hand page.
+            if ($left > 0 && ($first > 0 || $right > 0)) {
+                continue;
             }
-            $count = substr_count($selector, ':');
-            $kind = $count === 0 ? 'all' : 'first';
+            $kind = match (true) {
+                $first > 0 => 'first',
+                $left > 0 => 'left',
+                $right > 0 => 'right',
+                default => 'all',
+            };
+            $this->needsPageNumbers = $this->needsPageNumbers || $needsNumbers;
             $this->pageRules[$name][$kind] ??= [];
-            self::cascade($this->pageRules[$name][$kind], $declarations, [$name !== '', $count]);
+            self::cascade($this->pageRules[$name][$kind], $declarations, [$name !== '', $first, $left + $right]);
         }
     }
 

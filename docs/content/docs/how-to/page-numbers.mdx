@@ -1,6 +1,6 @@
 ---
 title: Print page numbers
-description: Hide the footer on a cover, customize a returns form or restart numbering at 1 after Roman front matter.
+description: Hide the footer on a cover, alternate footers on facing pages or restart numbering after Roman front matter.
 docType: how-to
 audience: PHP developers adding footers to a multi-page PDF
 sources:
@@ -65,6 +65,39 @@ Save the PDF with `$pdf->save('order.pdf')` and open it. The cover counts as pag
 To start numbering at one on the packing slip, add `counter-increment: page 0;` inside `@page :first` just before `@bottom-center`. The footers become `Page 1 of 3` and `Returns - Page 2 of 3`. The total still includes the cover.
 
 If the [footer overflows](/reference/html/#alignment-and-overflow), shorten the label or widen the printable area. Allow room for every digit in both numbers. The bottom margin must also hold one line, 20 pixels at the default font size.
+
+## Put page numbers on the outer edges of facing pages
+
+Use `@bottom-right` on right-hand sheets and `@bottom-left` on left-hand sheets. Set the bottom margin once in the general `@page` rule.
+
+To start numbering at 1 on the packing slip, use `:first:right` to hide the cover's footer and set the cover's increment to zero.
+
+```php
+use PocketArc\Galley\Pdf;
+
+$html = <<<'HTML'
+<style>
+  @page { margin-bottom: 32px }
+  @page :right {
+    @bottom-right { content: counter(page) "/" counter(pages) }
+  }
+  @page :left {
+    @bottom-left { content: counter(page) "/" counter(pages) }
+  }
+  @page :first:right {
+    counter-increment: page 0;
+    @bottom-right { content: none }
+  }
+</style>
+<p>Order 1042</p>
+<p style="break-before: page">Packing slip</p>
+<div style="page: Returns">Reason for return: __________</div>
+HTML;
+
+$pdf = Pdf::html($html);
+```
+
+Check that the cover has no footer. The packing slip is the second sheet, so `1/3` appears on the left. The returns form prints `2/3` on the right.
 
 ## Restart at 1 after Roman front matter
 
