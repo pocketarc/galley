@@ -36,7 +36,7 @@ final class Length
 
     public static function parse(string $value, bool $percentage = false, bool $viewport = false): ?self
     {
-        if ($value === '0') {
+        if (preg_match('/\A(?:0*+\.)?0++\z/', $value)) {
             return new self(0, '', 'px');
         }
         if (!preg_match('/\A(\d+|\d*\.\d+)([a-z]+|%)\z/i', $value, $parts)) {
