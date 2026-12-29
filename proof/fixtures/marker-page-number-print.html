@@ -1,0 +1,15 @@
+<!doctype html>
+<link rel="match" href="marker-page-number-ref.html">
+<style>
+  html { font: 20px/24px Courier }
+  @page { size: 240px 120px; margin: 36px }
+  @page :blank { background: yellow }
+  @page :nth(3) { counter-set: page 7 }
+  ol { list-style-position: inside }
+  li::marker { content: counter(page) ". "; color: navy }
+  p { break-before: right }
+  p::after { content: counter(page) "/" target-counter(attr(data-ref), page) }
+</style>
+A
+<ol><li id="x"><p data-ref="#x">B</p></li></ol>
+<ul><li id="y"><p data-ref="#y">C</p></li></ul>
