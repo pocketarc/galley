@@ -28,11 +28,24 @@ To make bold text the default for the document, pass `font: Font::CourierBold`, 
 
 Set `font-style: italic` or `font-style: oblique` on a heading or any other block. With either value, Galley uses Times Italic, Courier Oblique or Helvetica Oblique, depending on the font family. For bold italics, add `font-weight: bold`. To return to upright text without changing the weight, set `font-style: normal`.
 
-Use the `font` shorthand to set several font properties in one declaration. Always include the font size and family. If you omit the style, weight or line height, Galley resets each omitted property to `normal`.
+Use the `font` shorthand to set several font properties in one declaration. If you omit the style, weight or line height, Galley resets each omitted property to `normal`.
 
 For example, with `h1 { font: italic bold 24px/1.5 serif }`, Galley prints headings in 24-pixel Times Bold Italic with a 36-pixel line height.
 
 You can also use `font` in `@page` and its margin boxes.
+
+Use `font: inherit` to restore the parent element's font settings after an earlier rule changed them.
+
+```css
+h2 { font: bold large sans-serif }
+h2.note { font: inherit }
+```
+
+Headings with the `note` class inherit their parent's font family, size, style, weight and line height. In Galley, `font: unset` has the same effect because all five properties inherit by default.
+
+Use `font: initial` to reset all five properties to their CSS initial values. To reset only the weight to `normal`, use `font-weight: initial`.
+
+On the root element, `inherit` and `unset` both use each property's initial value.
 
 In Galley, `small` sets the font size to `13px`, `medium` to `16px` and `large` to `18px`. These sizes stay the same when you change the parent element's font size.
 
@@ -285,7 +298,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 92 of its 158 visual comparisons.
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 92 of its 159 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |

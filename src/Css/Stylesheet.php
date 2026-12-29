@@ -488,6 +488,8 @@ final class Stylesheet
             }
             if ($name === 'font-size') {
                 $value = $font->sizePx;
+            } elseif ($name === 'font-style') {
+                $value = $font->style;
             } elseif ($name === 'line-height') {
                 $value = $font->lineHeightPx;
             } elseif ($name === 'letter-spacing' || $name === 'word-spacing') {
