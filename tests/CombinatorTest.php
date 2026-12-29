@@ -130,10 +130,11 @@ final class CombinatorTest extends TestCase
     {
         $html = '<p>Order</p><span>Note</span><div>Books</div>';
         self::assertSame(Pdf::html('')->output(), Pdf::html('<style>body > * {display:none}</style>'.$html)->output());
+        self::assertSame(Pdf::html('')->output(), Pdf::html('<style>* {display:none}</style>'.$html)->output());
 
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('Unsupported CSS property on <head>: display.');
-        Pdf::html('<style>* {display:none}</style>'.$html);
+        Pdf::html('<style>* {display:block}</style>'.$html);
     }
 
     public function testOnlyTheSubjectNeedsToSupportThePropertyEvenInsideInactiveRules(): void
