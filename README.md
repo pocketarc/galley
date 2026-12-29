@@ -42,6 +42,8 @@ Use `p:lang(fr) { color: navy }` to style French paragraphs. This includes parag
 
 Use `p { text-indent: 2em }` to indent the first line of each paragraph by two ems. If you separate list entries with `<br>`, use `text-indent: 2em hanging each-line`. The first line of each entry starts at the left edge. Wrapped lines start two ems farther in.
 
+On a heading, `letter-spacing: 2px` adds two pixels between adjacent characters. `word-spacing: 4px` adds another four pixels to each space between words. Galley accounts for both settings when wrapping text. To restore the font's usual letter or word spacing on a child block, set the corresponding property to `normal`.
+
 Set `text-align` on `html`, `body` or any block inside `body`. Nested blocks inherit the alignment. Use `left`, `center` or `right` to align each line. For example, use `<p style="text-align: right">Total 42</p>` to align the total with the paragraph's right edge.
 
 With `text-align: justify`, Galley distributes the extra space between words on wrapped lines. The last line and each line before a `<br>` stay left-aligned. To center those lines, use `text-align: justify; text-align-last: center`. To justify every line, use `text-align: justify-all`.
@@ -217,7 +219,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-For 92 of its 140 visual comparisons, Proof uses unmodified inputs and references from Web Platform Tests (WPT).
+Of Proof's 141 visual comparisons, 92 use unmodified inputs and references from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
@@ -247,6 +249,8 @@ PHPUnit checks 45 [CSS Text parsing examples](https://github.com/web-platform-te
 
 PHPUnit checks 21 more [CSS Text parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing) for `text-indent`. It also uses Courier to test all eight combinations of line breaks and indentation in the [WPT indentation test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-indent/text-indent-each-line-hanging.html).
 
+PHPUnit checks how Galley parses `letter-spacing` and `word-spacing` using 25 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing). Galley accepts eight of the 18 valid examples and rejects all seven invalid examples. Neither property supports percentages or `calc()` yet.
+
 PHPUnit checks how Galley parses 27 WPT examples of `white-space` and `white-space-collapse`. Galley supports four of the 15 valid examples and rejects all 12 invalid ones. PHPUnit also checks how Galley lays out the [two spans in the WPT pre-line test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/white-space/pre-line-051.html). After the newline at the end of the first span, Galley starts the second span on a new line and discards its leading space.
 
 PHPUnit checks all 38 WPT parsing examples for `text-transform`. Galley supports four of the 19 valid values and rejects all 19 invalid values. PHPUnit also checks the [six WPT capitalization examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-transform/text-transform-capitalize-036.html), including one where a span starts in the middle of a word.
@@ -257,7 +261,7 @@ The five [HTML tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9a
 
 The PHPUnit tests check how Galley parses heading selectors in all 28 [WPT examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/parsing/parse-heading.html). They use two more WPT files to check which elements each selector matches.
 
-Proof uses WPT inputs and local references for 10 more comparisons. The remaining 38 use local inputs and references. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
+Proof pairs WPT inputs with local references for 10 more comparisons. The remaining 39 use local inputs and references. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
 
 PHPUnit checks the positions of all 16 letters in the WPT [margin box alignment test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/alignment-001-print.html). Before rendering, PHPUnit removes two unsupported font declarations from an in-memory copy of the HTML. Galley renders the letters in its default font, Courier.
 

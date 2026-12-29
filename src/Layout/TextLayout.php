@@ -9,7 +9,6 @@ use Generator;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Css\PageBreak;
-use PocketArc\Galley\Css\TextAlignment;
 use PocketArc\Galley\Html\Block;
 use PocketArc\Galley\Html\BreakType;
 use PocketArc\Galley\Html\Flow;
@@ -51,7 +50,8 @@ final class TextLayout
         private readonly int $resumeAfter = 0,
         private readonly bool $openingOnly = false,
     ) {
-        $this->breaker = new LineBreaker($flow->font, $flow->fontSizePx, $flow->lineHeightPx);
+        $breaker = new LineBreaker($flow->font, $flow->fontSizePx, $flow->lineHeightPx);
+        $this->breaker = $breaker->withSpacing($flow->rootAlignment, $flow->paper);
         $this->pageName = $flow->firstPageName;
         $this->paper = $this->paperFor($this->pageName, 0);
         $this->sheetIndex = $resumeAfter > 0 ? 1 : 0;
@@ -401,10 +401,11 @@ final class TextLayout
             if ($row->line === null) {
                 continue;
             }
-            $columns = $sheetColumns;
+            $breaker = $row->breaker ?? $this->breaker;
+            $columns = $breaker->maxCharactersPerLine($next->printableWidthPx);
             if ($row->constraint !== null) {
                 $row->constraint->measure($next->printableWidthPx, $this->breaker);
-                $columns = $this->breaker->maxCharactersPerLine($row->constraint->content) ?: $sheetColumns;
+                $columns = $breaker->maxCharactersPerLine($row->constraint->content) ?: $columns;
             }
             // Galley consumes the space at a line break without counting its width.
             $capacity = $columns + 1;
@@ -554,7 +555,8 @@ final class TextLayout
         [$inline, $width] = $this->wrappedText[$last];
         // Each explicit line break adds a space to the PDF text but no width to the run.
         $start = $rewrapped - strlen($inline->text) - ($last->line->spaceAfter ? 1 : 0);
-        foreach ($this->breaker->suffixStarts($inline->text, $width, $inline->breaks) as $offset) {
+        $breaker = $last->breaker ?? $this->breaker;
+        foreach ($breaker->suffixStarts($inline->text, $width, $inline->breaks) as $offset) {
             while ($splits !== [] && end($splits) >= $start + $offset) {
                 $starts[array_key_last($splits)] = $index;
                 array_pop($splits);
@@ -761,7 +763,8 @@ final class TextLayout
         $this->pendingBefore = $incoming->combine($block->breakBefore);
         $afterBreak = $this->pendingBefore === PageBreak::Forced || $this->pendingAfter === PageBreak::Forced;
         $start = $this->cursor;
-        $box = new BlockBox($block, $parent, $start);
+        $breaker = ($parent->breaker ?? $this->breaker)->withSpacing($block->alignment, $this->flow->paper);
+        $box = new BlockBox($block, $parent, $start, $breaker);
         $children = $this->contents($block->children, $box, $block->pageName);
         if (!$reservesSpace && !$block->paints && $block->height === null
             && $block->breakInside === PageBreak::Auto) {
@@ -900,7 +903,8 @@ final class TextLayout
         $error = $parent?->measure($paper, $this->breaker);
         $left = $parent->contentLeft ?? $paper->printableLeftPx;
         $width = $parent->contentWidth ?? $paper->printableWidthPx;
-        $alignment = $parent->alignment ?? new TextAlignment();
+        $alignment = $parent->alignment ?? $this->flow->rootAlignment;
+        $breaker = $parent->breaker ?? $this->breaker;
         // A negative indent can move text left of the block up to the printable edge.
         $constraint = $this->sheetIndex === 0 && !$alignment->indent?->negative ? $parent?->constraint : null;
         $offset = 0;
@@ -911,7 +915,7 @@ final class TextLayout
                     $this->flow->lineHeightPx, $this->flow->font);
                 [$firstIndent, $restIndent] = $alignment->indent->offsets($pixels, $firstInBlock, $inline->start > 0);
             }
-            $lines = $this->breaker->wrap($text, $width - $restIndent, $keepEmpty, $width - $firstIndent, $inline->breaks);
+            $lines = $breaker->wrap($text, $width - $restIndent, $keepEmpty, $width - $firstIndent, $inline->breaks);
             foreach ($lines as [$line, $spaceAfter, $lineWidth]) {
                 $indent = $offset === 0 ? $firstIndent : $restIndent;
                 $source = $inline->originalFor($offset, $line);
@@ -919,11 +923,18 @@ final class TextLayout
                 $wraps = $offset < strlen($text);
                 $free = $width - $indent - $lineWidth;
                 [$shift, $wordSpacing, $letterSpacing] = $alignment->offsets($line, $free, $wraps);
+                if ($breaker->wordSpacingPx !== 0 && str_contains($line, ' ')) {
+                    $wordSpacing += $breaker->wordSpacingPx;
+                }
+                if (strlen($line) > 1) {
+                    $letterSpacing += $breaker->letterSpacingPx;
+                }
                 $position = $left + $indent + $shift;
                 $lineError = $position < $paper->printableLeftPx
                     ? 'With this value of text-indent, the text extends beyond the printable area.' : null;
                 $row = $this->line($line, $position, $spaceAfter, $error ?? $lineError, $parent,
                     $constraint, $wordSpacing, $letterSpacing, $source);
+                $row->breaker = $breaker;
                 $row->softWrapAfter = $wraps;
                 $row->differentFirstWidth = $indent !== $restIndent;
                 if ($this->wrappedText !== null && !$row->softWrapAfter && $line !== $text) {

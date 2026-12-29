@@ -24,6 +24,7 @@ final readonly class Flow implements IteratorAggregate
     public Font $font;
     public int $fontSizePx;
     public int $lineHeightPx;
+    public TextAlignment $rootAlignment;
     public ?string $language;
 
     private function __construct(
@@ -40,6 +41,7 @@ final readonly class Flow implements IteratorAggregate
         $this->fontSizePx = $styles->fontSizePx;
         $this->lineHeightPx = $styles->lineHeightPx;
         $root = $document->documentElement;
+        $this->rootAlignment = $root !== null && !$styles->hidesSubtree($root) ? $styles->rootAlignment : new TextAlignment();
         $this->language = $root === null ? null : ($languages[$root]->tag ?? null);
     }
 
@@ -215,7 +217,7 @@ final readonly class Flow implements IteratorAggregate
 
     public function getIterator(): Generator
     {
-        yield from $this->children($this->document, '', $this->styles->rootColor, $this->styles->rootAlignment);
+        yield from $this->children($this->document, '', $this->styles->rootColor, $this->rootAlignment);
     }
 
     private function children(

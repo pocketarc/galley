@@ -14,6 +14,7 @@ final class Row
     public bool $softWrapAfter = false;
     public bool $differentFirstWidth = false;
     public int $avoidInsideDepth = 0;
+    public ?LineBreaker $breaker = null;
 
     public function __construct(
         public int $top,

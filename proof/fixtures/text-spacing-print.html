@@ -1,0 +1,12 @@
+<!doctype html>
+<link rel="match" href="text-spacing-ref.html">
+<style>
+  @page { size: 144px 75px; margin: 0 12px; }
+  html { font-size: 20px; }
+  h1 { letter-spacing: 5px; word-spacing: 20px; text-transform: uppercase; }
+  p { text-align: center; letter-spacing: -4px; }
+  p + p { letter-spacing: normal; word-spacing: 24px; }
+</style>
+<h1>a <span>b</span> c</h1>
+<p>A B</p>
+<p>Order 17</p>

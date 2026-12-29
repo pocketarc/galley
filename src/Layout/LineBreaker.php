@@ -7,22 +7,50 @@ namespace PocketArc\Galley\Layout;
 use Generator;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Length;
+use PocketArc\Galley\Css\TextAlignment;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\GlyphWidths;
+use PocketArc\Galley\Paper;
 
 final readonly class LineBreaker
 {
     public int $lineHeight;
     public int $baseline;
+    private int $minimumAdvance;
+    private int $spaceAdvance;
 
-    public function __construct(private Font $font, private int $sizePx, ?int $lineHeightPx = null)
-    {
+    public function __construct(
+        private Font $font,
+        private int $sizePx,
+        ?int $lineHeightPx = null,
+        public int $wordSpacingPx = 0,
+        public int $letterSpacingPx = 0,
+    ) {
         $normalHeight = Length::normalLineHeight($sizePx);
+        // Widths are in thousandths of a CSS pixel so adding gaps requires no rounding of glyph widths.
+        $minimum = $font === Font::Courier ? GlyphWidths::COURIER : min(GlyphWidths::TIMES_ROMAN_WINANSI);
+        $this->minimumAdvance = $sizePx * $minimum + 1000 * $letterSpacingPx;
+        $this->spaceAdvance = $sizePx * GlyphWidths::advance($font, ' ') + 1000 * ($wordSpacingPx + $letterSpacingPx);
+        if ($this->minimumAdvance <= 0) {
+            throw new InvalidArgumentException('Increase the letter spacing so every printable character in the font has a positive advance.');
+        }
+        if ($this->spaceAdvance < 0) {
+            throw new InvalidArgumentException('Increase the word spacing or letter spacing to keep the next word from moving backward.');
+        }
         $normalBaseline = self::normalBaseline($sizePx);
         $this->lineHeight = $lineHeightPx ?? $normalHeight;
         // To balance the space above and below the text, round the baseline to the nearest pixel,
         // with ties toward +Y (down the page).
         $this->baseline = intdiv(2 * $normalBaseline + $this->lineHeight - $normalHeight + 1, 2);
+    }
+
+    public function withSpacing(TextAlignment $alignment, Paper $viewport): self
+    {
+        $word = $alignment->wordSpacing?->resolve($this->sizePx, $this->lineHeight, $this->font, $viewport) ?? 0;
+        $letter = $alignment->letterSpacing?->resolve($this->sizePx, $this->lineHeight, $this->font, $viewport) ?? 0;
+
+        return $word === $this->wordSpacingPx && $letter === $this->letterSpacingPx
+            ? $this : new self($this->font, $this->sizePx, $this->lineHeight, $word, $letter);
     }
 
     public static function normalBaseline(int $sizePx): int
@@ -56,9 +84,27 @@ final readonly class LineBreaker
 
     public function maxCharactersPerLine(int $width): int
     {
-        $minimum = $this->font === Font::Courier ? GlyphWidths::COURIER : min(GlyphWidths::TIMES_ROMAN_WINANSI);
+        $limit = max(0, $this->limit($width));
+        if ($this->spaceAdvance < $this->minimumAdvance) {
+            // After whitespace collapses, each pair of adjacent characters contains at most one space.
+            $pair = $this->minimumAdvance + $this->spaceAdvance;
+            return 2 * intdiv($limit, $pair) + ($limit % $pair >= $this->minimumAdvance ? 1 : 0);
+        }
 
-        return intdiv(max(0, $width) * 1000, $this->sizePx * $minimum);
+        return intdiv($limit, $this->minimumAdvance);
+    }
+
+    private function limit(int $width): int
+    {
+        // Each glyph's measured width includes a trailing gap, but the gap after the last character
+        // doesn't count toward the line limit.
+        return ($width + $this->letterSpacingPx) * 1000;
+    }
+
+    private function advance(string $glyph): int
+    {
+        return $glyph === ' ' ? $this->spaceAdvance
+            : GlyphWidths::advance($this->font, $glyph) * $this->sizePx + $this->letterSpacingPx * 1000;
     }
 
     public function wrap(
@@ -68,10 +114,10 @@ final readonly class LineBreaker
         ?int $firstWidth = null,
         array $breaks = [],
     ): Generator {
-        $limit = intdiv($width * 1000, $this->sizePx);
-        $first = $firstWidth === null ? $limit : intdiv($firstWidth * 1000, $this->sizePx);
-        $lines = $this->font === Font::Courier && $breaks === []
-            ? self::courierLines($text, intdiv($first, GlyphWidths::COURIER), intdiv($limit, GlyphWidths::COURIER))
+        $limit = $this->limit($width);
+        $first = $firstWidth === null ? $limit : $this->limit($firstWidth);
+        $lines = $this->font === Font::Courier && $breaks === [] && $this->wordSpacingPx === 0
+            ? $this->courierLines($text, intdiv($first, $this->minimumAdvance), intdiv($limit, $this->minimumAdvance))
             : $this->measuredLines($text, $first, $limit, $breaks);
         $offset = 0;
         foreach ($lines as [$line, $advance]) {
@@ -81,14 +127,14 @@ final readonly class LineBreaker
                 ++$offset;
             }
             $spaceAfter = $spaceAfter || ($keepEmpty && $line !== '' && $offset === strlen($text));
-            yield [$line, $spaceAfter, $advance * $this->sizePx / 1000];
+            yield [$line, $spaceAfter, $line === '' ? 0 : ($advance - 1000 * $this->letterSpacingPx) / 1000];
         }
     }
 
     public function suffixStarts(string $text, int $width, array $breaks = []): Generator
     {
         // With greedy wrapping, starting later never increases the line count.
-        $limit = intdiv($width * 1000, $this->sizePx);
+        $limit = $this->limit($width);
         $end = strlen($text);
         while ($end > 0) {
             $start = $end;
@@ -103,14 +149,14 @@ final readonly class LineBreaker
                 if ($partial && ($glyph === ' ' || isset($breaks[$start]))) {
                     // Greedy wrapping can split only the first word on a line.
                     for ($i = $end; $i < strlen($text) && $text[$i] !== ' ' && !isset($breaks[$i]); ++$i) {
-                        $free -= GlyphWidths::advance($this->font, $text[$i]);
+                        $free -= $this->advance($text[$i]);
                         if ($free < 0) {
                             break 2;
                         }
                     }
                     $partial = false;
                 }
-                $free -= GlyphWidths::advance($this->font, $glyph);
+                $free -= $this->advance($glyph);
                 if ($free < 0) {
                     break;
                 }
@@ -127,7 +173,7 @@ final readonly class LineBreaker
         }
     }
 
-    private static function courierLines(string $text, int $first, int $rest): Generator
+    private function courierLines(string $text, int $first, int $rest): Generator
     {
         $start = 0;
         while (true) {
@@ -138,10 +184,10 @@ final readonly class LineBreaker
             $chunk = substr($text, $start, $columns + 1);
             $end = strpos(wordwrap($chunk, $columns, "\n", true), "\n");
             if ($end === false) {
-                yield [$chunk, strlen($chunk) * GlyphWidths::COURIER];
+                yield [$chunk, strlen($chunk) * $this->minimumAdvance];
                 return;
             }
-            yield [substr($chunk, 0, $end), $end * GlyphWidths::COURIER];
+            yield [substr($chunk, 0, $end), $end * $this->minimumAdvance];
             $start += $end;
             if ($text[$start] === ' ' || $text[$start] === "\n") {
                 ++$start;
@@ -162,7 +208,7 @@ final readonly class LineBreaker
                     $break = $end;
                     $beforeBreak = $used;
                 }
-                $advance = GlyphWidths::advance($this->font, $text[$end]);
+                $advance = $this->advance($text[$end]);
                 if ($used + $advance > $limit) {
                     if ($end === $start) {
                         throw new InvalidArgumentException('The next glyph is wider than the block.');
