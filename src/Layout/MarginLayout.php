@@ -110,12 +110,12 @@ final class MarginLayout
             return [0, 0, 0];
         }
         if ($middle !== null) {
-            $center = $available * ($middle / $total);
+            $center = $available * $middle / $total;
             $side = ($available - $center) / 2;
 
             return [$side, $center, $side];
         }
-        $start = $available * ($first / $total);
+        $start = $available * $first / $total;
 
         return [$start, 0, $available - $start];
     }

@@ -138,6 +138,22 @@ final class PageFontSizeTest extends PaginationTestCase
         Pdf::html($html, new Paper(120, 39, 0));
     }
 
+    #[TestWith([43, '@left-top {content:"A";line-height:23px}', ['A' => '20.25', 'B' => '4.50']])]
+    #[TestWith([71, '@left-top {content:"A"} @left-middle {content:"C";line-height:31px}',
+        ['A' => '42.75', 'C' => '23.25', 'B' => '4.50']])]
+    public function testSideLabelsFitTheirExactCombinedHeight(int $height, string $boxes, array $baselines): void
+    {
+        $html = '<style>@page {margin:0 20px; line-height:20px;'.$boxes.' @left-bottom {content:"B"}}</style>X';
+        $pdf = Pdf::html($html, new Paper(120, $height, 0))->output();
+        self::assertSame(count($baselines), substr_count($pdf, '/Type /Pagination'));
+        foreach ($baselines as $label => $baseline) {
+            self::assertStringContainsString('1 0 0 1 3.90 '.$baseline.' Tm <'.bin2hex($label).'> Tj', $pdf);
+        }
+
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html($html, new Paper(120, $height - 1, 0));
+    }
+
     #[TestWith(['font-size:0'])]
     #[TestWith(['font-size:0%'])]
     #[TestWith(['font-size:12'])]
