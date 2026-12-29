@@ -60,6 +60,10 @@ Wrap a word or phrase in `<mark>` to highlight it. In `<p>Board at <mark>Gate 4<
 
 To change the default text and highlight colors, use `mark { color: navy; background: #fce98c }`. You can set `background` or `background-color` on any inline text element. If the text wraps, Galley highlights each line separately.
 
+In Galley, `background-color: transparent` and `background: none` make the element's background fully transparent, allowing the color behind it to show through.
+
+To remove the default highlight from `<mark>` and inherit the parent element's text color, use `mark { background: transparent; color: inherit }`.
+
 Use `<small>` for fine print. In `H<sub>2</sub>O`, the 2 is a subscript. In `m<sup>2</sup>`, the 2 is a superscript. All three elements default to `font-size: smaller`.
 
 Set `vertical-align: baseline` to align a subscript or superscript with its parent's baseline. A positive length raises inline text. A negative length lowers it.

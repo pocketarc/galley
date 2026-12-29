@@ -78,9 +78,14 @@ final class Declarations
             } elseif ($name === 'border' || str_starts_with($name, 'border-')) {
                 $properties = self::borderOrOutline($name, $value, viewport: !$page);
             } elseif ($name === 'color' || $name === 'background' || $name === 'background-color') {
+                $none = $name === 'background' && $value === 'none';
                 $name = $name === 'background' ? 'background-color' : $name;
-                $color = Color::parse($value);
-                $properties = $color === null ? [] : [$name => $color];
+                if ($name === 'background-color' && ($none || in_array($value, ['transparent', 'initial', 'unset'], true))) {
+                    $properties = [$name => null];
+                } else {
+                    $color = Color::parse($value);
+                    $properties = $color === null ? [] : [$name => $color];
+                }
             } else {
                 $properties = $page ? self::page($name, $value) : self::element($name, $value);
             }
