@@ -1,0 +1,16 @@
+<!doctype html>
+<style>
+  html { font: 20px/24px Courier }
+  @page { size: 144px 72px; margin: 24px }
+  div { width: 72px; background: lime }
+  section, p, p + div { break-before: page }
+  section { height: 24px }
+  p { background: yellow }
+  .narrow { width: 48px }
+</style>
+<div>A</div>
+<section></section>
+<p>ABCDEFGH</p>
+<p class="narrow">IJKL</p>
+<p>MNOPQRST</p>
+<div>UVWXYZ</div>

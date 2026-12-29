@@ -1,0 +1,15 @@
+<!doctype html>
+<style>
+  html { font: 20px/24px Courier }
+  @page { size: 144px 72px; margin: 24px }
+  div { background: lime }
+  p { break-before: page; background: yellow }
+  .narrow { width: 48px }
+  p + div { break-before: page }
+</style>
+<div>A</div>
+<p class="narrow">ABCD</p>
+<p>EFGHIJKL</p>
+<p class="narrow">MNOP</p>
+<p>QRSTUVWX</p>
+<div>YZABCDEF</div>

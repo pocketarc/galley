@@ -1,0 +1,14 @@
+<!doctype html>
+<link rel="match" href="named-fourth-width-ref.html">
+<style>
+  html { font: 20px/24px Courier }
+  @page { size: 144px 72px; margin: 24px }
+  @page Report { margin-right: 48px }
+  @page :nth(4) { margin-right: 72px }
+  body { page: Report }
+  p { page: Notes; break-before: right; background: yellow }
+  div { background: lime }
+</style>
+<div>A</div>
+<p>ABCDEFGHIJKLMNOPQRST</p>
+<div>UVWXYZ</div>
