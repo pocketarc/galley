@@ -12,6 +12,10 @@ To print an appendix in landscape, add `@page appendix { size: landscape }` and 
 
 To center a page number such as "Page 2 of 5" in the bottom margin, use `@page { @bottom-center { content: "Page " counter(page) " of " counter(pages) } }`. To hide the number on the cover, add `@page :first { @bottom-center { content: none } }`. The cover still counts as page 1. Each header or footer must fit on one line within its margin.
 
+Use `counter(page, lower-roman)` for lowercase Roman numerals (i, ii, iii) or `counter(page, upper-alpha)` for uppercase letters (A, B, C).
+
+To start numbering at 10, use `@page :first { counter-set: page 10 }`. The second page is numbered 11. Restarting page numbering leaves `counter(pages)` unchanged. It always counts every page in the document.
+
 Specify absolute lengths in pixels (`px`) or inches (`in`). One inch equals 96 pixels. Set `font-size` on `:root` to control the document’s default text size and the value of `em` and `rem`. Use `@page { margin: 10px 20px 30px 40px }` to set the top, right, bottom and left margins in that order. Left and right margin percentages use the sheet width. Top and bottom margin percentages use the sheet height. For blocks, `100vw` equals the printable width of the first sheet and `100vh` equals its printable height. Both values stay the same throughout the document. Each length must resolve to a whole number of pixels.
 
 Use `@media print` or `<style media="print">` for print styles. Before applying `@page` rules, Galley evaluates width, height and orientation queries against the full paper size passed to `Pdf::html()`, including margins.

@@ -1,11 +1,12 @@
 ---
 title: Print page numbers
-description: Center Page X of Y in the footer, leave the cover unmarked and change the label on the returns form.
+description: Hide the footer on a cover, customize a returns form or restart numbering at 1 after Roman front matter.
 docType: how-to
 audience: PHP developers adding footers to a multi-page PDF
 sources:
   - src/Css/Stylesheet.php
   - src/Css/Declarations.php
+  - src/Css/CounterStyle.php
   - src/Css/MarginContent.php
   - src/Html/Flow.php
   - src/Layout/LineBreaker.php
@@ -17,6 +18,7 @@ sources:
   - src/PdfWriter.php
   - tests/MarginBoxCssTest.php
   - tests/MarginBoxTest.php
+  - tests/PageNumberingTest.php
 ---
 
 ## Add a footer and hide it on the cover
@@ -63,3 +65,35 @@ Save the PDF with `$pdf->save('order.pdf')` and open it. The cover counts as pag
 To start numbering at one on the packing slip, add `counter-increment: page 0;` inside `@page :first` just before `@bottom-center`. The footers become `Page 1 of 3` and `Returns - Page 2 of 3`. The total still includes the cover.
 
 If the [footer overflows](/reference/html/#alignment-and-overflow), shorten the label or widen the printable area. Allow room for every digit in both numbers. The bottom margin must also hold one line, 20 pixels at the default font size.
+
+## Restart at 1 after Roman front matter
+
+Use decimal numbers by default. Give the front matter the name `Front` and use `lower-roman` for its footer. Force a break before the contents to put them on the second sheet.
+
+Give only the first sheet of the main text the name `Start`. Keep that block short enough to fit on one sheet. The [reset](/reference/html/#page-counters) runs on every sheet named `Start`, so a second sheet with that name would also print `1`.
+
+```php
+use PocketArc\Galley\Pdf;
+
+$html = <<<'HTML'
+<style>
+  @page {
+    @bottom-center { content: counter(page) }
+  }
+  @page Front {
+    @bottom-center { content: counter(page, lower-roman) }
+  }
+  @page Start { counter-reset: page }
+</style>
+<div style="page: Front">
+  <p>Preface</p>
+  <p style="break-before: page">Contents</p>
+</div>
+<div style="page: Start">Chapter 1</div>
+<div>Chapter 2</div>
+HTML;
+
+$pdf = Pdf::html($html);
+```
+
+Leave the second chapter unnamed. The name change starts a new sheet and numbering continues from the first chapter. Check that the four footers read `i`, `ii`, `1` and `2` in order.

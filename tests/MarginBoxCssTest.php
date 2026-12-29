@@ -20,7 +20,8 @@ final class MarginBoxCssTest extends TestCase
 
         foreach (['', 'Report'] as $name) {
             foreach ([false, true] as $first) {
-                self::assertSame(['increment' => 1, 'boxes' => []], $styles->marginsFor($name, $first));
+                self::assertSame(['reset' => null, 'increment' => 1, 'set' => null, 'boxes' => []],
+                    $styles->marginsFor($name, $first));
             }
         }
     }
@@ -47,7 +48,7 @@ final class MarginBoxCssTest extends TestCase
     {
         $styles = $this->styles('@page { counter-increment: page 3 }');
         self::assertTrue($styles->needsPageNumbers);
-        self::assertSame(['increment' => 3, 'boxes' => []], $styles->marginsFor('', false));
+        self::assertSame(['reset' => null, 'increment' => 3, 'set' => null, 'boxes' => []], $styles->marginsFor('', false));
     }
 
     public function testInactiveAndSuppressedLabelsDoNotRequireCounting(): void
@@ -297,7 +298,7 @@ final class MarginBoxCssTest extends TestCase
             }
         }
 
-        self::assertSame(['increment' => 1, 'boxes' => []], $styles->marginsFor('auto', false));
+        self::assertSame(['reset' => null, 'increment' => 1, 'set' => null, 'boxes' => []], $styles->marginsFor('auto', false));
         $this->assertBoxes(['bottom-center' => ['First', 'center', 'top']], $styles, 'AUTO', true);
         self::assertSame(4, $styles->marginsFor('AUTO', true)['increment']);
     }
@@ -356,9 +357,68 @@ final class MarginBoxCssTest extends TestCase
             self::assertFalse($styles->hasFirstPageRules($name));
             self::assertSame($styles->paperFor($name, false), $styles->paperFor($name, true));
             self::assertSame(1, $styles->marginsFor($name, true)['increment']);
-            self::assertSame(['increment' => 3, 'boxes' => []], $styles->marginsFor($name, false));
+            self::assertSame(['reset' => null, 'increment' => 3, 'set' => null, 'boxes' => []], $styles->marginsFor($name, false));
             $this->assertBoxes(['top-center' => ['Title', 'center', 'middle']], $styles, $name, true);
         }
+    }
+
+    public function testNumberingRulesCascadeSeparatelyWithoutChangingThePaper(): void
+    {
+        $styles = $this->styles('@page { counter-set:page 4; counter-reset:page 2 !important; counter-increment:page -3 }'
+            .'@page :first { counter-set:page 9; counter-increment:page 5 }'
+            .'@page Report { counter-reset:page 12; counter-set:page }'
+            .'@page Report:first { counter-increment:page+7; counter-set:none }'
+            .'@media print { @page Report:first { counter-reset:page -4 !important } }');
+
+        self::assertSame(['reset' => 2, 'increment' => 5, 'set' => 9, 'boxes' => []], $styles->marginsFor('', true));
+        self::assertSame(['reset' => 2, 'increment' => -3, 'set' => 0, 'boxes' => []], $styles->marginsFor('Report', false));
+        self::assertSame(['reset' => -4, 'increment' => 7, 'set' => null, 'boxes' => []], $styles->marginsFor('Report', true));
+        self::assertFalse($styles->hasFirstPageRules('Report'));
+        self::assertSame($styles->paperFor('', false), $styles->paperFor('Report', true));
+    }
+
+    public function testNoneAndDeclarationsTargetingTheTotalReplaceEarlierValues(): void
+    {
+        $styles = $this->styles('@page { counter-reset:page 8; counter-increment:page 5; counter-set:page 6 }'
+            .'@page Front { counter-reset:pages 0; counter-increment:pages -1; counter-set:pages }'
+            .'@page Index { counter-reset:NoNe; counter-increment:NONE; counter-set:none }');
+        foreach (['Front', 'Index'] as $name) {
+            self::assertSame(['reset' => null, 'increment' => 1, 'set' => null, 'boxes' => []], $styles->marginsFor($name, true));
+        }
+    }
+
+    #[DataProvider('numberFormats')]
+    public function testCounterStylesApplyToEachPartOfTheLabel(string $style, int $number, string $expected): void
+    {
+        $styles = $this->styles('@page { @top-center { content: counter(page, '.$style.') "/"'
+            .' COUNTER(pages/**/,/**/UPPER-LATIN) } }');
+        $box = $styles->marginsFor('', false)['boxes']['top-center'];
+        self::assertSame($expected.'/AA', $box['content']->text($number, 27));
+    }
+
+    public static function numberFormats(): iterable
+    {
+        yield ['decimal', -3, '-3'];
+        yield ['decimal-leading-zero', -1, '-1'];
+        yield ['decimal-leading-zero', 0, '00'];
+        yield ['DeCiMaL-LeAdInG-ZeRo', 9, '09'];
+        yield ['decimal-leading-zero', 123, '123'];
+        yield ['lower-latin', 26, 'z'];
+        yield ['upper-alpha', 27, 'AA'];
+        yield ['lower-alpha', 52, 'az'];
+        yield ['upper-latin', 702, 'ZZ'];
+        yield ['lower-alpha', 703, 'aaa'];
+        yield ['lower-alpha', 0, '0'];
+        yield ['upper-alpha', -9, '-9'];
+        yield ['upper-roman', 0, '0'];
+        yield ['lower-roman', -5, '-5'];
+        yield ['upper-roman', 4, 'IV'];
+        yield ['lower-roman', 49, 'xlix'];
+        yield ['Upper-Roman', 944, 'CMXLIV'];
+        yield ['lower-roman', 1999, 'mcmxcix'];
+        yield ['upper-roman', 3999, 'MMMCMXCIX'];
+        yield ['lower-roman', 4000, '4000'];
+        yield ['upper-roman', PHP_INT_MIN, strval(PHP_INT_MIN)];
     }
 
     #[DataProvider('increments')]
@@ -407,7 +467,7 @@ final class MarginBoxCssTest extends TestCase
     private static function unsupportedRules(): iterable
     {
         foreach ([
-            '', 'PAGE', 'Page', 'pages', 'chapter', 'chapter 2', 'none 2', 'none page',
+            '', 'PAGE', 'Page', 'Pages', 'chapter', 'chapter 2', 'none 2', 'none page',
             'page none', 'page 1.5', 'page 1e2', 'page + 1', 'page -', 'page +',
             'page --2', 'page 2px', 'page 1 2', 'page 1 page 2', 'page 1 chapter',
             'page 2/**/3', 'pa/**/ge 1', 'page +/**/2', 'page1', 'page-2',
@@ -422,7 +482,8 @@ final class MarginBoxCssTest extends TestCase
             '', 'title', '123', 'normal "Text"', 'none counter(page)', 'no/**/ne',
             'url("image.png")', 'attr(title)', 'var(--title)', 'counters(page, ".")',
             'counter(Page)', 'counter(PAGES)', 'counter(chapter)', 'counter("page")',
-            'counter()', 'counter(page,)', 'counter(page, upper-roman)', 'counter(page pages)',
+            'counter()', 'counter(page,)', 'counter(page, lower-greek)', 'counter(page pages)',
+            'counter(page, upper-roman, decimal)', 'counter(page, "upper-alpha")', 'counter(page, upper-/**/roman)',
             'counter(page', 'counter(page))', 'counter (page)', 'counter/**/(page)',
             'count/**/er(page)', 'counter(p/**/age)', 'counter(page) junk',
             '"A", "B"', '"A" + "B"', '"A" !im/**/portant', '"A" !important !important',
@@ -449,8 +510,13 @@ final class MarginBoxCssTest extends TestCase
             yield '@page { '.$selector.' { content: "Text" } }';
         }
 
-        yield '@page { counter-reset: page 2 }';
-        yield '@page { counter-set: page 2 }';
+        foreach (['counter-reset', 'counter-set'] as $property) {
+            foreach (['Page', 'custom 2', 'page 1.5', 'page 1 page 2', 'page -2147483649', 'pages 2147483648'] as $value) {
+                yield '@page { '.$property.': '.$value.' }';
+            }
+            yield 'p { '.$property.': page 1 }';
+            yield '@page { @top-center { '.$property.': page 1 } }';
+        }
         yield '@page { content: "Text" }';
         yield '@page { text-align: center }';
         yield '@page { vertical-align: middle }';

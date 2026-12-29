@@ -1,0 +1,22 @@
+<!doctype html>
+<link rel="match" href="page-numbering-ref.html">
+<style>
+  @page {
+    @bottom-left {
+      vertical-align: top;
+      content: counter(page, decimal-leading-zero) " / " counter(pages);
+    }
+  }
+  @page Front {
+    @bottom-left { content: counter(page, lower-roman) " / " counter(pages); }
+  }
+  @page Start { counter-reset: page; }
+  @page Appendix {
+    counter-set: page 27;
+    @bottom-left { content: counter(page, upper-alpha) " / " counter(pages); }
+  }
+</style>
+<div style="page: Front">A<div style="break-before: page">B</div></div>
+<div style="page: Start">C</div>
+<div>D</div>
+<div style="page: Appendix">E</div>

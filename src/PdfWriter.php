@@ -111,11 +111,14 @@ final class PdfWriter
         $number = 0;
         foreach ($pageNames as $contentId => $name) {
             $paper = $papers[$index];
-            ['increment' => $step, 'boxes' => $boxes] = $flow->marginsFor($name, $index === 0);
+            $rules = $flow->marginsFor($name, $index === 0);
+            $number = $rules['reset'] ?? $number;
+            $step = $rules['increment'];
             if (($step > 0 && $number > PHP_INT_MAX - $step) || ($step < 0 && $number < PHP_INT_MIN - $step)) {
                 throw new InvalidArgumentException('The page counter is outside the supported integer range.');
             }
-            $number += $step;
+            $number = $rules['set'] ?? ($number + $step);
+            $boxes = $rules['boxes'];
             $stream = $objects[$contentId];
             if ($boxes !== []) {
                 $margins ??= new MarginLayout($font, $flow->fontSizePx);

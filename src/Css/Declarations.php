@@ -33,7 +33,7 @@ final class Declarations
     {
         $declarations = [];
         foreach (self::split($css) as $declaration => [$name, $value, $important]) {
-            if ($name !== 'page' && $name !== 'counter-increment') {
+            if ($name !== 'page' && !str_starts_with($name, 'counter-')) {
                 $value = strtolower($value);
             }
             $properties = $page ? self::page($name, $value) : self::element($name, $value);
@@ -50,15 +50,18 @@ final class Declarations
 
     private static function page(string $name, string $value): array
     {
-        if ($name === 'counter-increment') {
-            if (strtolower($value) === 'none' || $value === 'page') {
-                return [$name => 1];
+        if (in_array($name, ['counter-reset', 'counter-increment', 'counter-set'], true)) {
+            $initial = $name === 'counter-increment' ? 1 : null;
+            if (strtolower($value) === 'none') {
+                return [$name => $initial];
             }
-            if (preg_match('/\Apage(?:\s+|(?=\+))([+-]?\d+)\z/', $value, $parts)
-                && $parts[1] >= -2147483648 && $parts[1] <= 2147483647) {
-                return [$name => intval($parts[1])];
+            if (!preg_match('/\A(pages?)(?:(?:\s+|(?=\+))([+-]?\d+))?\z/', $value, $parts)
+                || (isset($parts[2]) && ($parts[2] < -2147483648 || $parts[2] > 2147483647))) {
+                throw new InvalidArgumentException('Galley does not support this page counter declaration.');
             }
-            throw new InvalidArgumentException('Galley does not support this page counter increment.');
+            $amount = isset($parts[2]) ? intval($parts[2]) : ($initial ?? 0);
+
+            return [$name => $parts[1] === 'pages' ? $initial : $amount];
         }
         if ($name === 'width' || $name === 'height') {
             if ($value === 'auto') {

@@ -5,6 +5,7 @@ docType: explanation
 audience: developers investigating line breaks and tagged text
 sources:
   - docs/content/docs/tutorials/small-paper.mdx
+  - src/Css/CounterStyle.php
   - src/Css/Declarations.php
   - src/Css/Length.php
   - src/Css/MarginContent.php
@@ -26,10 +27,12 @@ sources:
   - src/PdfWriter.php
   - tests/CssTest.php
   - tests/FirstPageTest.php
+  - tests/MarginBoxCssTest.php
   - tests/MarginBoxTest.php
   - tests/NamedPageCssTest.php
   - tests/NamedPageTest.php
   - tests/PageGeometryTest.php
+  - tests/PageNumberingTest.php
   - tests/TextLayoutTest.php
   - tests/PdfTest.php
 ---
@@ -135,7 +138,11 @@ In the bordered example, the writer gives the book titles one paragraph tag in t
 
 On the original slip, the first sheet is full before Galley reaches `Macbeth`. A footer on that sheet needs to say `Page 1 of 2`, but the total depends on where the last title lands.
 
-Galley keeps each sheet's paper, page name and PDF drawing commands as it lays out the body. Once it knows the total, it goes through the sheets in order, applies each sheet's [counter increment](/reference/html/#page-counters) and draws the labels.
+Galley keeps each sheet's paper, page name and PDF drawing commands as it lays out the body. Once it knows the total, it goes through the sheets in order. On each sheet it applies any reset, adds the increment and applies any `counter-set`. The result carries over to the next sheet, even if the current footer is hidden.
+
+That running number can diverge from the sheet count. In the [front matter example](/how-to/page-numbers/#restart-at-1-after-roman-front-matter), the first two sheets show `i` and `ii`. Switching to decimal alone would give the third sheet a `3`. The reset on that sheet brings the number back to zero before the usual increment, so the footer reads `1`. All four sheets still count toward `counter(pages)`.
+
+Galley measures each label after [formatting the counters](/reference/html/#counter-styles). In Courier, `iii` takes three times as much room as `3`. By then the body layout is final, so a label that's too wide causes an error.
 
 The slip's 32-pixel bottom margin already has room for a 20-pixel line. [Adding a footer](/how-to/page-numbers/) leaves the first four body lines in place. Enlarging the margin on that same sheet would reduce the space for the books and could change the page count.
 
