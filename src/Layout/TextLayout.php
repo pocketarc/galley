@@ -51,7 +51,7 @@ final class TextLayout
         private readonly bool $openingOnly = false,
     ) {
         $breaker = new LineBreaker($flow->font, $flow->fontSizePx, $flow->lineHeightPx);
-        $this->breaker = $breaker->withSpacing($flow->rootAlignment, $flow->paper);
+        $this->breaker = $breaker->withAlignment($flow->rootAlignment, $flow->paper);
         $this->pageName = $flow->firstPageName;
         $this->paper = $this->paperFor($this->pageName, 0);
         $this->sheetIndex = $resumeAfter > 0 ? 1 : 0;
@@ -726,7 +726,9 @@ final class TextLayout
                 continue;
             }
             if ($part === BreakType::Opportunity) {
-                $opportunities[strlen($text)] = true;
+                if (!($parent->alignment ?? $this->flow->rootAlignment)->anywhere) {
+                    $opportunities[strlen($text)] = true;
+                }
                 continue;
             }
 
@@ -763,7 +765,7 @@ final class TextLayout
         $this->pendingBefore = $incoming->combine($block->breakBefore);
         $afterBreak = $this->pendingBefore === PageBreak::Forced || $this->pendingAfter === PageBreak::Forced;
         $start = $this->cursor;
-        $breaker = ($parent->breaker ?? $this->breaker)->withSpacing($block->alignment, $this->flow->paper);
+        $breaker = ($parent->breaker ?? $this->breaker)->withAlignment($block->alignment, $this->flow->paper);
         $box = new BlockBox($block, $parent, $start, $breaker);
         $children = $this->contents($block->children, $box, $block->pageName);
         if (!$reservesSpace && !$block->paints && $block->height === null

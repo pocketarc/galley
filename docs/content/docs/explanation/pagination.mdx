@@ -34,6 +34,7 @@ sources:
   - tests/CharacterWidthTest.php
   - tests/CssTest.php
   - tests/FirstPageTest.php
+  - tests/LineBreakTest.php
   - tests/MarginBoxCssTest.php
   - tests/MarginBoxTest.php
   - tests/MirroredMarginsTest.php
@@ -59,7 +60,9 @@ The slip measures 288 by 144 pixels. Its 32-pixel margins leave a [printable are
 
 In the default 16-pixel Courier, every character takes 9.6 pixels. That gives the slip 23 columns. Suppose the third book is `The Merchant of Venice`. Its 22 characters fit on one line. Adding `padding: 0 16px` to the list leaves 192 pixels, or 20 columns. Now `Venice` starts a new line on page two.
 
-With Times-Roman, Galley adds up the widths of the individual characters, including spaces. The same title fits on one line even with the padding, so only `Macbeth` moves to page two. In either font, a word that fits on a fresh line moves there intact. A word wider than the entire line splits. A `<span>` inside a word leaves it intact for wrapping.
+With Times-Roman, Galley adds up the widths of the individual characters, including spaces. The same title fits on one line even with the padding, so only `Macbeth` moves to page two. By default, both fonts keep a word together if it fits on a fresh line and contains no [optional break](/reference/html/#optional-line-breaks). A word wider than the entire line splits. A `<span>` inside a word leaves it intact for wrapping.
+
+With [`line-break: anywhere`](/reference/html/#wrapping-between-characters), the 20 Courier columns fit `The Merchant of Veni`. The last two letters of `Venice` start the next line. The paragraph still needs two lines for that title, but the second line has room for more text.
 
 ## What moves the first line
 
