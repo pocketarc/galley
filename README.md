@@ -266,6 +266,16 @@ Galley uses one PDF tag per heading or paragraph, even when the text spans sever
 
 Set `lang` on `body` or a block to change the language for that part of the document. For example, use `<section lang="nl"><h2 style="text-transform: capitalize">ijs</h2></section>` for a Dutch heading in an English document. Galley prints `IJs` and sets the language of the heading tag to Dutch in the PDF. Use `lang=""` to indicate that a block's language is unknown. Page text must still contain only printable ASCII characters.
 
+Use the `lang` attribute on a `<span>` to set the language of a word or phrase.
+
+```html
+<p lang="en">Say <span lang="fr">bonjour</span>.</p>
+```
+
+In this example, only "bonjour" is tagged as French. Galley uses a single paragraph tag in the PDF. It also uses the span's language to match `:lang()` selectors and apply `text-transform`.
+
+Use `lang=""` to clear the language inherited from the surrounding text.
+
 Galley uses the text in `<title>` as the PDF title and asks PDF viewers to display it in place of the file name. To set the author, add `<meta name="author" content="Ada Reed">` to `<head>`. Galley uses `description` for Subject, `keywords` for Keywords and `generator` for Creator. These details appear in your PDF viewer's document properties and take up no space on the page. Install PHP's `mbstring` extension if your metadata contains characters outside the printable ASCII range.
 
 Galley rejects unsupported elements, attributes and styles before rendering. It doesn't load external resources.
@@ -306,7 +316,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 92 of its 160 visual comparisons.
+For 99 of its 167 visual comparisons, Proof uses unmodified test and reference files from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
@@ -314,6 +324,7 @@ Proof uses unmodified test and reference files from Web Platform Tests (WPT) for
 | CSS Color | 45 |
 | CSS Text | 1 |
 | CSS Logical Properties | 1 |
+| CSS Selectors | 7 |
 | HTML | 5 |
 
 Proof uses its default print settings for the CSS Page tests.
@@ -351,6 +362,8 @@ PHPUnit checks how Galley parses 27 WPT examples of `white-space` and `white-spa
 PHPUnit checks all 38 WPT parsing examples for `text-transform`. Galley supports four of the 19 valid values and rejects all 19 invalid values. PHPUnit also checks the [six WPT capitalization examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-transform/text-transform-capitalize-036.html), including one where a span starts in the middle of a word.
 
 In the [CSS Logical Properties test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical/cascading-001.html), one rule sets `inline-size` and the other sets `width`. Proof checks that Galley uses the value from the rule with the ID selector, which has higher specificity than the class selector.
+
+Proof checks how `:lang()` matches spans in seven [CSS Selectors tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4). In five cases, the text changes from red to green when the selector matches. In the other two, the text stays green because the selector doesn't match.
 
 PHPUnit runs all three assertions from the WPT [specificity test for `:is()`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/is-specificity.html). It checks that the target element is 30 pixels wide and 20 pixels high and has a font size of 10 pixels.
 

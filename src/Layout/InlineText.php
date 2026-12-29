@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Layout;
 
+use PocketArc\Galley\Html\Language;
 use PocketArc\Galley\Html\TextRun;
 
 final class InlineText
@@ -13,8 +14,9 @@ final class InlineText
     public private(set) int $start = 0;
     private ?string $original = null;
     private bool $pendingBreak = false;
-    private array $colors = [];
+    private array $styles = [];
     private string $activeColor;
+    private ?Language $activeLanguage = null;
 
     public function __construct(private readonly string $baseColor, private readonly ?string $language)
     {
@@ -29,24 +31,30 @@ final class InlineText
     public function append(string|TextRun $part): void
     {
         $raw = is_string($part) ? $part : $part->text;
-        $display = is_string($part) ? $part : $part->display($this->original ?? $this->text, $this->language);
+        [$previous, $previousLanguage] = $this->styles === [] ? [$this->baseColor, null]
+            : $this->styles[array_key_last($this->styles)];
+        $display = is_string($part) ? $part
+            : $part->display($this->original ?? $this->text, $this->language, $previousLanguage->tag ?? $this->language);
         $trim = $this->text === '' || str_ends_with($this->text, ' ');
         $piece = self::collapse($display, $trim);
         if ($piece === '') {
             return;
         }
 
-        // Color changes and break opportunities use offsets in the text
-        // after whitespace collapses across <span> boundaries and <wbr> tags.
+        // Color and language offsets refer to the text after whitespace
+        // collapses across span boundaries.
         $offset = strlen($this->text);
         if ($this->pendingBreak && $piece[0] !== ' ') {
             $this->breaks[$offset] = true;
         }
         $this->pendingBreak = false;
         $color = is_string($part) ? $this->baseColor : $part->color;
-        $previous = $this->colors === [] ? $this->baseColor : $this->colors[array_key_last($this->colors)];
-        if ($color !== $previous) {
-            $this->colors[$offset] = $color;
+        $language = $part instanceof TextRun ? $part->language : null;
+        if ($language !== null && strcasecmp($language->tag, $this->language ?? '') === 0) {
+            $language = null;
+        }
+        if ($color !== $previous || $language?->tag !== $previousLanguage?->tag) {
+            $this->styles[$offset] = [$color, $language];
         }
         if ($display !== $raw) {
             $this->original ??= $this->text;
@@ -96,22 +104,30 @@ final class InlineText
         return $source === $line ? null : $source;
     }
 
-    public function takeColors(int $offset, int $length): array
+    public function takeStyles(int $offset, int $length): array
     {
         // When the sheet width changes, wrapping can resume mid-span.
         $offset += $this->start;
+        while (($at = key($this->styles)) !== null && $at <= $offset) {
+            [$this->activeColor, $this->activeLanguage] = $this->styles[$at];
+            next($this->styles);
+        }
         $first = $this->activeColor;
-        $changes = [];
-        while (($at = key($this->colors)) !== null && $at < $offset + $length) {
-            $this->activeColor = $this->colors[$at];
-            if ($at <= $offset) {
-                $first = $this->activeColor;
-            } else {
-                $changes[$at - $offset] = $this->activeColor;
+        $colors = [];
+        $languages = $this->activeLanguage === null ? [] : [0 => $this->activeLanguage];
+        while (($at = key($this->styles)) !== null && $at < $offset + $length) {
+            [$color, $language] = $this->styles[$at];
+            if ($this->activeColor !== $color) {
+                $colors[$at - $offset] = $color;
+                $this->activeColor = $color;
             }
-            next($this->colors);
+            if ($this->activeLanguage?->tag !== $language?->tag) {
+                $languages[$at - $offset] = $language;
+                $this->activeLanguage = $language;
+            }
+            next($this->styles);
         }
 
-        return [$first, $changes];
+        return [$first, $colors, $languages];
     }
 }

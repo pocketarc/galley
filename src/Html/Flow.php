@@ -227,6 +227,7 @@ final readonly class Flow implements IteratorAggregate
         TextAlignment $alignment,
         bool $preserveBreaks = false,
         TextTransform $transform = TextTransform::None,
+        ?Language $inlineLanguage = null,
     ): Generator {
         $inline = $parent instanceof Element && $parent->localName === 'span';
         foreach ($parent->childNodes as $node) {
@@ -242,7 +243,8 @@ final readonly class Flow implements IteratorAggregate
                     $end = $break === false ? strlen($text) : $break;
                     if ($end > $start) {
                         $part = substr($text, $start, $end - $start);
-                        yield !$inline && $transform === TextTransform::None ? $part : new TextRun($part, $transform, $color);
+                        yield !$inline && $transform === TextTransform::None
+                            ? $part : new TextRun($part, $transform, $color, $inlineLanguage);
                     }
                     if ($break !== false) {
                         yield BreakType::Line;
@@ -270,7 +272,7 @@ final readonly class Flow implements IteratorAggregate
                 $children = $this->children($node, $pageName, $style['color'], $childAlignment,
                     $this->styles->preservesBreaks($node, $preserveBreaks), $style['text-transform'] ?? $transform);
                 yield new Block($style, $children, $pageName, $childAlignment, TextRole::tryFrom($tag) ?? TextRole::P,
-                    $this->languages[$node] ?? null);
+                    $this->languages[$node] ?? $inlineLanguage);
             } elseif ($tag === 'br') {
                 yield BreakType::Line;
             } elseif ($tag === 'wbr') {
@@ -279,7 +281,8 @@ final readonly class Flow implements IteratorAggregate
                 $childColor = $tag === 'span' ? $this->styles->textColor($node, $color) : $color;
                 yield from $this->children($node, $this->styles->pageName($node) ?? $name, $childColor, $alignment,
                     $tag === 'span' && $this->styles->preservesBreaks($node, $preserveBreaks),
-                    $this->styles->textTransform($node) ?? $transform);
+                    $this->styles->textTransform($node) ?? $transform,
+                    $tag === 'span' ? ($this->languages[$node] ?? $inlineLanguage) : null);
             } elseif (!in_array($tag, ['title', 'meta', 'style', 'link'], true)) {
                 throw new InvalidArgumentException("Unsupported HTML element: <{$tag}>.");
             }

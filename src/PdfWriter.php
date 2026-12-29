@@ -21,6 +21,8 @@ final class PdfWriter
     public const int MAX_STRING_BYTES = 65535;
     private const int MAX_UTF8_METADATA_BYTES = ((self::MAX_STRING_BYTES - 2) >> 1) * 3;
     private const int MAX_ARRAY_ITEMS = 8191;
+    // PDF 1.4 limits the shared Properties dictionary to 4,095 entries (Table C.1).
+    private const int MAX_DICTIONARY_ENTRIES = 4095;
     // The 8,191-element limit allows 4,095 key-value pairs per Nums array.
     private const int NUMBER_TREE_CAPACITY = self::MAX_ARRAY_ITEMS >> 1;
     public const int MAX_PAGES = self::MAX_ARRAY_ITEMS;
@@ -61,6 +63,7 @@ final class PdfWriter
         // Each font has an odd resource number. The next number is reserved for the same font
         // with a case mapping that restores the original text on extraction.
         $fontIds = [$font->value => 1];
+        $languageIds = [];
         $mapped = [];
         $pageNames = [];
         foreach ($pages as [$paper, $page, $pageName]) {
@@ -129,7 +132,7 @@ final class PdfWriter
                         $top = ($paper->heightPx - $textTop) * self::POINTS_PER_PX;
                         $bookmarks->add($id, $bookmark, $pageId, $line->leftPx * self::POINTS_PER_PX, $top, $line);
                     }
-                    $stream .= self::drawLine($line, $paper, $fontIds, $mapped);
+                    $stream .= self::drawLine($line, $paper, $fontIds, $mapped, $languageIds);
                 }
                 $stream .= "ET\nEMC\n";
             }
@@ -167,7 +170,7 @@ final class PdfWriter
                 $margins ??= new MarginLayout($flow->language);
                 foreach ($margins->lines($paper, $boxes, $number, count($papers)) as $line) {
                     $stream .= "/Artifact << /Type /Pagination >> BDC\nBT\n"
-                        .self::drawLine($line, $paper, $fontIds, $mapped)."ET\nEMC\n";
+                        .self::drawLine($line, $paper, $fontIds, $mapped, $languageIds)."ET\nEMC\n";
                 }
             }
             $objects[$contentId] = self::contentStream($stream);
@@ -176,8 +179,9 @@ final class PdfWriter
         unset($pageNames);
 
         $fonts = self::fontResources($objects, $fontIds, $mapped);
+        $properties = self::languageResources($languageIds);
         $objects[2] = '<< /Type /Pages /Count '.count($kids).' /Kids ['.implode(' ', $kids).']'
-            ." /MediaBox {$mediaBox} /Resources << /Font << {$fonts} >> >> >>";
+            ." /MediaBox {$mediaBox} /Resources << /Font << {$fonts} >>{$properties} >> >>";
         foreach ($paragraphsByLanguage as $tag => $ids) {
             $entry = self::languageEntry($objects, $tag, count($ids));
             foreach ($ids as $id) {
@@ -220,6 +224,16 @@ final class PdfWriter
         }
 
         return implode(' ', $resources);
+    }
+
+    private static function languageResources(array $languageIds): string
+    {
+        $entries = '';
+        foreach ($languageIds as $tag => $id) {
+            $entries .= " /L{$id} << /Lang ({$tag}) >>";
+        }
+
+        return $entries === '' ? '' : " /Properties <<{$entries} >>";
     }
 
     private static function caseMap(): string
@@ -438,7 +452,7 @@ final class PdfWriter
         );
     }
 
-    private static function drawLine(TextLine $line, Paper $paper, array &$fontIds, array &$mapped): string
+    private static function drawLine(TextLine $line, Paper $paper, array &$fontIds, array &$mapped, array &$languageIds): string
     {
         $fontId = $fontIds[$line->font->value] ??= 2 * count($fontIds) + 1;
         if ($line->original !== null) {
@@ -451,37 +465,13 @@ final class PdfWriter
             $line->leftPx * self::POINTS_PER_PX,
             ($paper->heightPx - $line->baselinePx) * self::POINTS_PER_PX,
         );
-        $text = $line->text;
-        $original = $line->original;
-        $space = $line->spaceAfter ? ' ' : '';
-        // PDF word and character spacing persist across line breaks and would affect
-        // the extra space used for text extraction.
-        $suffix = '';
         if ($line->wordSpacingPx !== 0.0) {
             $stream .= sprintf('%.6F Tw ', $line->wordSpacingPx * self::POINTS_PER_PX);
-            $suffix = "0 Tw\n";
         }
         if ($line->letterSpacingPx !== 0.0) {
             $stream .= sprintf('%.6F Tc ', $line->letterSpacingPx * self::POINTS_PER_PX);
-            $suffix .= "0 Tc\n";
-            // The last letter can start a new color run.
-            $last = strlen($text) - 1;
-            if (isset($line->colorChanges[$last])) {
-                $suffix .= self::fillColor($line->colorChanges[$last]);
-            }
-            $suffix .= self::showText(substr($text, -1).$space,
-                $original === null ? null : substr($original, -1).$space, $line->fontSizePx, $fontId);
-            $text = substr($text, 0, -1);
-            $original = $original === null ? null : substr($original, 0, -1);
-        } elseif ($suffix !== '') {
-            $suffix .= $line->spaceAfter ? "<20> Tj\n" : '';
-        } else {
-            $text .= $space;
-            if ($original !== null) {
-                $original .= $space;
-            }
         }
-        $stream .= self::showText($text, $original, $line->fontSizePx, $fontId, $line->colorChanges).$suffix;
+        $stream .= self::showText($line, $fontId, $languageIds);
         if ($line->color !== Color::BLACK) {
             $stream = self::fillColor($line->color).$stream;
         }
@@ -489,24 +479,64 @@ final class PdfWriter
         return $line->color === Color::BLACK && $line->colorChanges === [] ? $stream : $stream."0 g\n";
     }
 
-    private static function showText(
-        string $text,
-        ?string $original,
-        int $fontSizePx,
-        int $fontId,
-        array $colorChanges = [],
-    ): string {
+    private static function showText(TextLine $line, int $fontId, array &$languageIds): string
+    {
+        $fontSizePx = $line->fontSizePx;
+        $text = $line->text;
+        $original = $line->original;
+        $colors = $line->colorChanges;
+        $languages = $line->languageChanges;
+        // PDF word and character spacing persist across line breaks and would affect
+        // the extra space used for text extraction.
+        $reset = $line->wordSpacingPx === 0.0 ? '' : "0 Tw\n";
+        $resetAt = $reset === '' ? null : strlen($text);
+        if ($line->letterSpacingPx !== 0.0) {
+            $reset .= "0 Tc\n";
+            $resetAt = max(0, strlen($text) - 1);
+        }
+        if ($line->spaceAfter) {
+            if ($languages !== [] && $languages[array_key_last($languages)] !== null) {
+                $languages[strlen($text)] = null;
+            }
+            $text .= ' ';
+            if ($original !== null) {
+                $original .= ' ';
+            }
+        }
         $stream = '';
         $offset = 0;
         $mapped = false;
+        $marked = false;
         do {
-            // Starting a new PDF text line at a color change can leave a gap
-            // between adjacent letters.
-            if (key($colorChanges) === $offset) {
-                $stream .= self::fillColor($colorChanges[$offset]);
-                next($colorChanges);
+            if ($offset === $resetAt) {
+                if ($mapped) {
+                    $stream .= sprintf("/F%d %.2F Tf\n", $fontId, $fontSizePx * self::POINTS_PER_PX);
+                    $mapped = false;
+                }
+                $stream .= $reset;
+                $resetAt = null;
             }
-            $end = min($offset + self::MAX_STRING_BYTES, strlen($text), key($colorChanges) ?? PHP_INT_MAX);
+            // A language change alone must preserve the paragraph's MCID
+            // and text position. See W3C PDF19, example 3.
+            if (key($languages) === $offset) {
+                $stream .= $marked ? "EMC\n" : '';
+                $language = $languages[$offset];
+                $marked = $language !== null;
+                if ($marked) {
+                    $id = $languageIds[$language->tag] ??= count($languageIds) + 1;
+                    if ($id > self::MAX_DICTIONARY_ENTRIES) {
+                        throw new InvalidArgumentException('A PDF can contain up to 4,095 distinct inline language overrides.');
+                    }
+                    $stream .= "/Span /L{$id} BDC\n";
+                }
+                next($languages);
+            }
+            if (key($colors) === $offset) {
+                $stream .= self::fillColor($colors[$offset]);
+                next($colors);
+            }
+            $end = min($offset + self::MAX_STRING_BYTES, strlen($text), $resetAt ?? PHP_INT_MAX,
+                key($colors) ?? PHP_INT_MAX, key($languages) ?? PHP_INT_MAX);
             if ($original !== null && $offset < $end) {
                 $changed = $original[$offset] !== $text[$offset];
                 if ($changed !== $mapped) {
@@ -526,8 +556,12 @@ final class PdfWriter
         if ($mapped) {
             $stream .= sprintf("/F%d %.2F Tf\n", $fontId, $fontSizePx * self::POINTS_PER_PX);
         }
+        if ($resetAt !== null) {
+            $stream .= $reset;
+        }
 
-        return $stream;
+        // Consecutive lines can fall on different sheets.
+        return $marked ? $stream."EMC\n" : $stream;
     }
 
     private static function serialize(array $objects, ?int $infoId): string

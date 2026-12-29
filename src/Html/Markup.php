@@ -16,7 +16,7 @@ final class Markup
         'meta' => ['charset', 'name', 'content'],
         'link' => ['rel', 'href'],
         'body' => ['lang', 'style'],
-        'span' => ['style'],
+        'span' => ['lang', 'style'],
         'br' => ['style'],
         'wbr' => ['style'],
     ];

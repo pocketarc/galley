@@ -522,7 +522,7 @@ final class PdfTest extends TestCase
         yield ['<html lang="a-test">Text</html>'];
         yield ['<html lang="en--GB">Text</html>'];
         yield ['<html lang="en-subtag123">Text</html>'];
-        yield ['<span lang="fr">Bonjour</span>'];
+        yield ['<span lang="fr--CA">Bonjour</span>'];
         yield ['<p>caf&eacute;</p>'];
         yield ['<p hidden HIDDEN>Text</p>'];
         yield ['<p style="color: transparent">Text</p>'];
