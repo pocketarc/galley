@@ -8,8 +8,12 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Font;
+use PocketArc\Galley\Html\Bookmark;
+use PocketArc\Galley\Html\TextRole;
+use PocketArc\Galley\Layout\TextLine;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
+use PocketArc\Galley\PdfOutline;
 
 final class PdfOutlineTest extends TestCase
 {
@@ -131,6 +135,33 @@ final class PdfOutlineTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('Use only text and inline elements inside a heading.');
         Pdf::html('<h1 style="bookmark-label:\'Test\'">A<div>B</div>C</h1>');
+    }
+
+    public function testNestedBlockDoesNotDuplicateAParagraphBookmark(): void
+    {
+        $html = '<style>p {bookmark-level:1; bookmark-label:"Test"}</style>'
+            .'<p>A<search>B</search>C</p><p>D</p>';
+        [$objects, , $items] = self::outline(Pdf::html($html));
+        self::assertSame(['Test', 'Test'], array_values($items));
+        [$first, $second] = array_keys($items);
+        self::assertStringContainsString('/XYZ 36.00 756.00 null]', $objects[$first]);
+        self::assertStringContainsString('/XYZ 36.00 711.00 null]', $objects[$second]);
+        self::assertStringContainsString('/MCID 0 ', $objects[self::reference($objects[$first], 'SE')]);
+        self::assertStringContainsString('/MCID 3 ', $objects[self::reference($objects[$second], 'SE')]);
+    }
+
+    public function testOneBookmarkCanSpanMultipleStructureElements(): void
+    {
+        $bookmark = Bookmark::forBlock(TextRole::P, ['bookmark-level' => 1]);
+        self::assertNotNull($bookmark);
+        $outline = new PdfOutline();
+        $outline->add(9, $bookmark, 7, 12, 90, new TextLine('First', 16, 14, 16, paragraph: 1));
+        $outline->add(13, $bookmark, 11, 24, 60, new TextLine('Last', 32, 54, 16, paragraph: 3));
+        $objects = [];
+        $outline->write($objects);
+        self::assertCount(2, $objects);
+        self::assertStringContainsString('/Title <'.bin2hex('First Last').'>', $objects[2]);
+        self::assertStringContainsString('/SE 9 0 R /Dest [7 0 R /XYZ 12.00 90.00 null]', $objects[2]);
     }
 
     public function testEachClosedBranchCountsOnlyTheDescendantsItWouldReveal(): void

@@ -6,15 +6,23 @@ namespace PocketArc\Galley;
 
 use PocketArc\Galley\Html\Bookmark;
 use PocketArc\Galley\Layout\TextLine;
+use WeakMap;
 
 final class PdfOutline
 {
     private array $entries = [];
+    private readonly WeakMap $firstStructureIds;
+
+    public function __construct()
+    {
+        $this->firstStructureIds = new WeakMap();
+    }
 
     public function add(
         int $structureId, Bookmark $bookmark, int $pageId, float $left, float $top, TextLine $line,
     ): void {
-        $this->entries[$structureId] ??= [
+        $id = $this->firstStructureIds[$bookmark] ??= $structureId;
+        $this->entries[$id] ??= [
             'level' => $bookmark->level,
             'open' => $bookmark->open,
             'page' => $pageId,
@@ -22,18 +30,19 @@ final class PdfOutline
             'top' => $top,
             'label' => $bookmark->label ?? '',
             'space' => false,
+            'paragraph' => $line->paragraph,
         ];
-        $entry = &$this->entries[$structureId];
+        $entry = &$this->entries[$id];
         if ($bookmark->label !== null || strlen($entry['label']) > PdfWriter::MAX_STRING_BYTES) {
             return;
         }
 
-        // A line break adds a space to the bookmark label only if it's
-        // explicit or falls between words.
-        if ($entry['space']) {
+        // A block boundary can be the only separator between words in a bookmark label.
+        if ($entry['space'] || $entry['paragraph'] !== $line->paragraph) {
             $entry['label'] .= ' ';
         }
         $entry['space'] = $line->spaceAfter;
+        $entry['paragraph'] = $line->paragraph;
 
         // One byte past the label limit is enough to detect overflow
         // without storing the rest of the text.
