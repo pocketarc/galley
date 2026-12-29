@@ -45,6 +45,9 @@ final class MarginLayout
                 ??= new LineBreaker($font, $size, $box['line-height']);
             $baselines[$name] = $breaker->baseline;
             [$edge, $position] = explode('-', $name);
+            if (isset($rows[$edge]) && $heights[$name] > $rows[$edge][1]) {
+                throw new InvalidArgumentException(self::HEIGHT_ERROR);
+            }
             $column = str_ends_with($name, '-corner') ? $position : $edge;
             $width = $columns[$column][1] ?? $rowWidth;
             // Labels in the same row can use different font sizes, so widths are compared in thousandths of a pixel.
@@ -89,9 +92,6 @@ final class MarginLayout
             [$left, $width] = $horizontal[$name];
             [$top, $height] = $vertical[$name];
             $spare = $height - $heights[$name];
-            if ($spare < 0) {
-                throw new InvalidArgumentException(self::HEIGHT_ERROR);
-            }
             $space = $width - $advances[$name] / 1000;
             $x = $left + $box['text-align']->offset($space);
             $y = $top + $baselines[$name] + match ($box['vertical-align']) {
@@ -116,12 +116,12 @@ final class MarginLayout
             return [0, 0, 0];
         }
         if ($middle !== null) {
-            $center = $available * ($middle / $total);
+            $center = $available * $middle / $total;
             $side = ($available - $center) / 2;
 
             return [$side, $center, $side];
         }
-        $start = $available * ($first / $total);
+        $start = $available * $first / $total;
 
         return [$start, 0, $available - $start];
     }

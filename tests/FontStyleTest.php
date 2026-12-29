@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\TestWith;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\GlyphWidths;
 use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Layout\LineBreaker;
 use PocketArc\Galley\Layout\TextLayout;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
@@ -78,6 +79,63 @@ final class FontStyleTest extends PaginationTestCase
         }
         $normal = '<html style="font-style:normal">'.$html;
         self::assertSame(Pdf::html($html, font: $upright)->output(), Pdf::html($normal, font: $slanted)->output());
+    }
+
+    #[TestWith([Font::TimesItalic, [
+        214 => "'",
+        250 => ' ,.',
+        275 => '|',
+        278 => '/\\fijlt',
+        333 => '!()-:;I`',
+        389 => '[]rsz',
+        400 => '{}',
+        420 => '"',
+        422 => '^',
+        444 => 'Jcekvxy',
+        500 => '#$*0123456789?S_abdghnopqu',
+        541 => '~',
+        556 => 'LTYZ',
+        611 => 'ABEFPRVX',
+        667 => 'CKNw',
+        675 => '+<=>',
+        722 => 'DGHOQUm',
+        778 => '&',
+        833 => '%MW',
+        920 => '@',
+    ]])]
+    #[TestWith([Font::TimesBoldItalic, [
+        220 => '|',
+        250 => ' ,.',
+        278 => '\'/\\ijlt',
+        333 => '()-:;[]`f',
+        348 => '{}',
+        389 => '!Irsz',
+        444 => 'cevy',
+        500 => '#$*0123456789?J_abdgkopqx',
+        555 => '"',
+        556 => 'Shnu',
+        570 => '+<=>^~',
+        611 => 'LPTYZ',
+        667 => 'ABCEFKRVXw',
+        722 => 'DGNOQU',
+        778 => '&Hm',
+        832 => '@',
+        833 => '%',
+        889 => 'MW',
+    ]])]
+    public function testItalicWinAnsiGlyphWidthsMatchAdobeMetrics(Font $font, array $glyphsByAdvance): void
+    {
+        // For Adobe Core 14 fonts, WinAnsi maps 39 to quotesingle and 96 to grave.
+        $ascii = implode('', array_map('chr', range(32, 126)));
+        self::assertEqualsCanonicalizing(str_split($ascii), str_split(implode('', $glyphsByAdvance)));
+        $breaker = new LineBreaker($font, 16);
+        foreach ($glyphsByAdvance as $advance => $glyphs) {
+            foreach (str_split($glyphs) as $glyph) {
+                self::assertSame($advance, GlyphWidths::advance($font, $glyph), $glyph);
+                self::assertSame($advance, $breaker->advanceIfFits($glyph, $advance), $glyph);
+                self::assertNull($breaker->advanceIfFits($glyph, $advance - 1), $glyph);
+            }
+        }
     }
 
     public function testItalicWidthsChangeLineBreaksAndLabelPositions(): void

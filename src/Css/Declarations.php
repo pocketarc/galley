@@ -101,10 +101,9 @@ final class Declarations
 
     private static function signedLength(string $name, string $value, bool $viewport): array
     {
-        $signed = str_starts_with($value, '-') || str_starts_with($value, '+');
-        $length = Length::parse($signed ? substr($value, 1) : $value, viewport: $viewport);
+        $length = SignedLength::parse($value, $viewport);
 
-        return $length === null ? [] : [$name => [$length, str_starts_with($value, '-') ? -1 : 1]];
+        return $length === null ? [] : [$name => $length];
     }
 
     private static function page(string $name, string $value): array
@@ -356,7 +355,7 @@ final class Declarations
             };
         }
         if ($name === 'letter-spacing' || $name === 'word-spacing') {
-            return $value === 'normal' ? [$name => []] : self::signedLength($name, $value, viewport: true);
+            return $value === 'normal' ? [$name => null] : self::signedLength($name, $value, viewport: true);
         }
         if ($name === 'text-indent') {
             $indent = TextIndent::parse($value);

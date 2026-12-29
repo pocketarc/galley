@@ -13,11 +13,10 @@ final readonly class TextAlignment
         private TextAlign $last = TextAlign::Auto,
         private string $method = 'auto',
         public ?TextIndent $indent = null,
-        public array $wordSpacing = [],
-        public array $letterSpacing = [],
+        public int $wordSpacingPx = 0,
+        public int $letterSpacingPx = 0,
         public bool $anywhere = false,
         public Font $font = Font::Courier,
-        public ?Font $indentFont = null,
         public string $weight = '400',
     ) {}
 
@@ -28,26 +27,15 @@ final readonly class TextAlignment
         $method = $style['text-justify'] ?? $this->method;
         $font = $style['font-family'] ?? $this->font;
         $weight = $style['font-weight'] ?? $this->weight;
-        // A child inherits its parent's computed length regardless of font. Percentages resolve against the child's width.
         $indent = $style['text-indent'] ?? $this->indent;
-        $indentFont = isset($style['text-indent']) ? $font : $this->indentFont;
-        $word = self::spacing($style['word-spacing'] ?? null, $this->wordSpacing, $font);
-        $letter = self::spacing($style['letter-spacing'] ?? null, $this->letterSpacing, $font);
+        $word = $style['word-spacing'] ?? $this->wordSpacingPx;
+        $letter = $style['letter-spacing'] ?? $this->letterSpacingPx;
         $anywhere = $style['line-break'] ?? $this->anywhere;
 
         return $all === $this->all && $last === $this->last && $method === $this->method && $indent === $this->indent
-            && $word === $this->wordSpacing && $letter === $this->letterSpacing && $anywhere === $this->anywhere
-            && $font === $this->font && $indentFont === $this->indentFont && $weight === $this->weight
-            ? $this : new self($all, $last, $method, $indent, $word, $letter, $anywhere, $font, $indentFont, $weight);
-    }
-
-    private static function spacing(?array $value, array $inherited, Font $font): array
-    {
-        if ($value === null) {
-            return $inherited;
-        }
-
-        return $value === [] ? [] : [$value[0], $value[1], $font];
+            && $word === $this->wordSpacingPx && $letter === $this->letterSpacingPx
+            && $anywhere === $this->anywhere && $font === $this->font && $weight === $this->weight
+            ? $this : new self($all, $last, $method, $indent, $word, $letter, $anywhere, $font, $weight);
     }
 
     public function offsets(string $line, int|float $free, bool $wraps): array
