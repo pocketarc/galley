@@ -7,6 +7,7 @@ namespace PocketArc\Galley\Layout;
 use Generator;
 use PocketArc\Galley\Css\TextAlignment;
 use PocketArc\Galley\Html\Block;
+use PocketArc\Galley\Html\Bookmark;
 use PocketArc\Galley\Html\TextRole;
 use PocketArc\Galley\Paper;
 
@@ -17,6 +18,7 @@ final class BlockBox
     public string $color { get => $this->block->color; }
     public TextAlignment $alignment { get => $this->block->alignment; }
     public TextRole $role { get => $this->block->role; }
+    public ?Bookmark $bookmark { get => $this->block->bookmark; }
     public private(set) int|float $contentLeft;
     public private(set) int $contentWidth;
     private int|float $left;

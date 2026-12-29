@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Tests;
 
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Font;
@@ -143,6 +144,182 @@ final class PdfOutlineTest extends TestCase
         self::assertSame($title.($shortened ? 'A' : ''), str_replace(' ', '', hex2bin(implode('', $lines[1]))));
     }
 
+    public function testHeadingWithACustomBookmarkLabelRejectsNestedBlocks(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Use only text and inline elements inside a heading.');
+        Pdf::html('<h1 style="bookmark-label:\'Test\'">A<div>B</div>C</h1>');
+    }
+
+    #[TestWith(['<p style="bookmark-level:1">A<search>B</search>C</p>'])]
+    #[TestWith(['<p style="bookmark-level:1"><search>B</search>C</p>'])]
+    #[TestWith(['<p style="bookmark-level:1; bookmark-label:&quot;Test&quot;"><search>B</search></p>'])]
+    #[TestWith(['<p style="bookmark-level:1"><span>A<SEARCH>B</SEARCH></span></p>'])]
+    #[TestWith(['<p style="bookmark-level:1">A<div>B</div>C</p>'])]
+    #[TestWith(['<style>@page {size:144px 60px;margin:0} @page:first {size:96px 20px}'
+        .'p {bookmark-level:1;bookmark-label:"Test"}</style><p>A<search>B</search>C</p>'])]
+    public function testBlockElementsCannotSplitABookmarkedParagraph(string $html): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('No paragraph is open at </p>.');
+        Pdf::html($html);
+    }
+
+    public function testParagraphBookmarkSkipsBlankLinesAndExtraLineSpacing(): void
+    {
+        $html = '<style>@page {size:900px 4000px; margin:20px} html {line-height:3600px}'
+            .'p {bookmark-level:1; bookmark-label:"Total"}</style><p><br>42</p>';
+        $pdf = Pdf::html($html);
+        [$objects, , $items] = self::outline($pdf);
+        self::assertSame(['Total'], array_values($items));
+        self::assertSame(1, preg_match('~/Kids \[\d+ 0 R (\d+) 0 R\]~', $objects[2], $pages));
+        self::assertStringContainsString("/Dest [{$pages[1]} 0 R /XYZ 15.00 1642.50 null]", $objects[array_key_first($items)]);
+    }
+
+    public function testSeparateParagraphsKeepTheirOwnDestinationsWithOmittedEndTags(): void
+    {
+        $html = '<style>p {bookmark-level:1; bookmark-label:"Test"}</style>'
+            .'<p>A<search>B</search>C<p>D</p>';
+        [$objects, , $items] = self::outline(Pdf::html($html));
+        self::assertSame(['Test', 'Test'], array_values($items));
+        [$first, $second] = array_keys($items);
+        self::assertStringContainsString('/XYZ 36.00 756.00 null]', $objects[$first]);
+        self::assertStringContainsString('/XYZ 36.00 711.00 null]', $objects[$second]);
+        self::assertStringContainsString('/MCID 0 ', $objects[self::reference($objects[$first], 'SE')]);
+        self::assertStringContainsString('/MCID 3 ', $objects[self::reference($objects[$second], 'SE')]);
+    }
+
+    public function testSearchClosesTheParagraphBeforeTheFirstPageRewraps(): void
+    {
+        $css = '<style>@page {size:144px 60px;margin:0} @page:first {size:96px 20px}'
+            .'p {bookmark-level:1} p + search {color:navy}</style>';
+        $html = '<p>A<search>B</search>C<p>D<SEARCH>E</SEARCH>F';
+        $pdf = Pdf::html($css.$html);
+        self::assertSame([96, 144, 144], array_column($pdf->papers, 'widthPx'));
+        self::assertSame(Pdf::html($css.'<p>A</p><search>B</search>C<p>D</p><SEARCH>E</SEARCH>F')->output(),
+            $pdf->output());
+        [$objects, , $items] = self::outline($pdf);
+        self::assertSame(['A', 'D'], array_values($items));
+        self::assertStringContainsString('/XYZ 0 15.00 null]', $objects[array_key_first($items)]);
+    }
+
+    public function testEachClosedBranchCountsOnlyTheDescendantsItWouldReveal(): void
+    {
+        $html = '<style>h1,h3 {bookmark-state:closed} h4 {bookmark-level:2147483647}</style>'
+            .'<h1>A</h1><h2>B</h2><h3>C</h3><h4>D</h4><h4>E</h4><h2>F</h2><h1>G</h1>';
+        [$objects, $root, $items] = self::outline(Pdf::html($html));
+        self::assertSame(['A', 'B', 'C', 'D', 'E', 'F', 'G'], array_values($items));
+        [$a, $b, $c, $d, $e, $f, $g] = array_keys($items);
+        self::assertStringContainsString('/Count 2 ', $objects[$root]);
+        self::assertStringContainsString('/Count -3 ', $objects[$a]);
+        self::assertStringContainsString('/Count 1 ', $objects[$b]);
+        self::assertStringContainsString('/Count -2 ', $objects[$c]);
+        foreach ([$d, $e, $f, $g] as $leaf) {
+            self::assertStringNotContainsString('/Count ', $objects[$leaf]);
+        }
+    }
+
+    public function testBookmarkLevelsDoNotChangePrintedTextOrStructureRoles(): void
+    {
+        $html = '<h1>Orders</h1><h2>North</h2><h3>Detail</h3><p class=total>Total 17</p>';
+        $css = '<style>h2 {bookmark-level:none} h3 {bookmark-level:+002}'
+            .'p.total {bookmark-level:2; bookmark-label:"Total"}</style>';
+        $plain = Pdf::html($html);
+        $styled = Pdf::html($css.$html);
+        [$objects, , $items] = self::outline($styled);
+        self::assertSame(['Orders', 'Detail', 'Total'], array_values($items));
+        [$orders, $detail, $total] = array_keys($items);
+        self::assertSame($orders, self::reference($objects[$detail], 'Parent'));
+        self::assertSame($orders, self::reference($objects[$total], 'Parent'));
+        self::assertStringContainsString('/S /H3 ', $objects[self::reference($objects[$detail], 'SE')]);
+        self::assertStringContainsString('/S /P ', $objects[self::reference($objects[$total], 'SE')]);
+        self::assertStringContainsString('/S /H2 ', $styled->output());
+        self::assertSame(1, preg_match('~^stream\n(.*?)endstream$~ms', $plain->output(), $before));
+        self::assertSame(1, preg_match('~^stream\n(.*?)endstream$~ms', $styled->output(), $after));
+        self::assertSame($before, $after);
+    }
+
+    public function testCascadeCanRestoreTheSourceLabelAndOverrideInlineStyles(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              h1 {bookmark-state:closed; bookmark-label:"First"}
+              h1.title {bookmark-state:OPEN; bookmark-label:CONTENT( /**/ TeXt )}
+              h2 {bookmark-level:none}
+              #note {bookmark-level:4 !important; bookmark-label:"Summary" !important}
+              @media screen {#note {bookmark-level:none !important}}
+              @media print {p.total {bookmark-level:5; bookmark-label:"Total"; bookmark-label:content()}}
+            </style>
+            <h1 class=title style="text-transform:uppercase">Books</h1>
+            <h2 id=note style="bookmark-level:1; bookmark-label:'Other'">Notes</h2>
+            <p class=total>Total 42</p>
+            HTML;
+        [$objects, , $items] = self::outline(Pdf::html($html));
+        self::assertSame(['Books', 'Summary', 'Total 42'], array_values($items));
+        [$books, $summary, $total] = array_keys($items);
+        self::assertStringContainsString('/Count 2 ', $objects[$books]);
+        self::assertSame($books, self::reference($objects[$summary], 'Parent'));
+        self::assertSame($summary, self::reference($objects[$total], 'Parent'));
+    }
+
+    public function testDeclaringTheLabelOrStateAloneDoesNotCreateABookmark(): void
+    {
+        $html = '<style>h1 {bookmark-level:NoNe !important} p {bookmark-label:"Total"; bookmark-state:open}</style>'
+            .'<h1 style="bookmark-level:1">Orders</h1><p>17</p><h2 hidden>Draft</h2>';
+        self::assertStringNotContainsString('/Outlines', Pdf::html($html)->output());
+    }
+
+    public function testLabelStringsKeepTheirCaseAndPunctuationAcrossPageBreaks(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page { @bottom-center {content:"X"} }
+              h1[title="Bill"] {bookmark-label:"ID: \41 1; {x} !important /* */"}
+              p {bookmark-level:2}
+            </style>
+            <h1 title=Bill>Order 17 paid in full</h1>
+            <p style="bookmark-label: 'A &amp; B\A Total: 17'">Details</p>
+            <p style='bookmark-label:"\"Hi\" \\ (P)"'>Notes</p>
+            <p style='bookmark-label:""'>End</p>
+            HTML;
+        $pdf = Pdf::html($html, new Paper(100, 60, 20));
+        self::assertGreaterThan(4, count($pdf->papers));
+        [, , $items] = self::outline($pdf);
+        self::assertSame(['ID: A1; {x} !important /* */', 'A & B Total: 17', '"Hi" \ (P)', ''], array_values($items));
+    }
+
+    #[TestWith(['bookmark-level:0'])]
+    #[TestWith(['bookmark-level:-1'])]
+    #[TestWith(['bookmark-level:+ 1'])]
+    #[TestWith(['bookmark-level:1/**/2'])]
+    #[TestWith(['bookmark-level:1.5'])]
+    #[TestWith(['bookmark-level:1e2'])]
+    #[TestWith(['bookmark-level:2147483648'])]
+    #[TestWith(['bookmark-level:999999999999999999999999'])]
+    #[TestWith(['bookmark-state:close'])]
+    #[TestWith(['bookmark-label:none'])]
+    #[TestWith(['bookmark-label:content (text)'])]
+    #[TestWith(['bookmark-label:content(before)'])]
+    #[TestWith(['bookmark-label:"A" "B"'])]
+    #[TestWith(['bookmark-label:"\2026"'])]
+    public function testUnsupportedDeclarationsAreRejectedEvenInInactiveRules(string $css): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style media="screen">h1 {'.$css.'}</style><h1>Text</h1>');
+    }
+
+    #[TestWith(['<style>@page {bookmark-level:1}</style>'])]
+    #[TestWith(['<style>@page {@top-left {bookmark-label:"X"}}</style>'])]
+    #[TestWith(['<style>html {bookmark-level:1}</style>'])]
+    #[TestWith(['<div style="bookmark-state:closed">Text</div>'])]
+    #[TestWith(['<h1><span style="bookmark-label:content()">Text</span></h1>'])]
+    #[TestWith(['<p style="color:&quot;red&quot;">Text</p>'])]
+    public function testUnsupportedTargetsAndOtherQuotedPropertiesStillFail(string $html): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html($html);
+    }
+
     private static function outline(Pdf $pdf): array
     {
         preg_match_all('~^(\d+) 0 obj\n(.+?)\nendobj~ms', $pdf->output(), $matches);
@@ -151,7 +328,7 @@ final class PdfOutlineTest extends TestCase
         self::assertNotNull($root);
         $items = [];
         foreach ($objects as $id => $object) {
-            if (preg_match('~/Title <([a-f0-9]+)> /Parent ~', $object, $label)) {
+            if (preg_match('~/Title <([a-f0-9]*)> /Parent ~', $object, $label)) {
                 $items[$id] = hex2bin($label[1]);
             }
         }

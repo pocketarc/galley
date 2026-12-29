@@ -43,7 +43,7 @@ final class Markup
         };
     }
 
-    public static function validate(string $html): void
+    public static function validate(string $html): string
     {
         if (str_contains($html, "\0")) {
             throw new InvalidArgumentException('HTML must not contain null bytes.');
@@ -52,6 +52,9 @@ final class Markup
         $offset = 0;
         $seen = [];
         $heading = null;
+        $paragraphOpen = false;
+        $normalized = '';
+        $copied = 0;
         while (preg_match('~<[a-zA-Z!?/]~', $html, $start, PREG_OFFSET_CAPTURE, $offset)) {
             $offset = $start[0][1];
             if (preg_match('~<!--(?!-?>).*?(--!?>)~As', $html, $comment, 0, $offset) && $comment[1] === '-->') {
@@ -86,6 +89,17 @@ final class Markup
                 }
                 $heading = $closing ? null : $role;
             }
+            if ($block) {
+                if ($closing && $tag === 'p' && !$paragraphOpen) {
+                    throw new InvalidArgumentException('No paragraph is open at </p>. Starting a block element closes the current paragraph.');
+                }
+                // Some HTML parsers nest <search> inside the preceding paragraph.
+                if (!$closing && $tag === 'search' && $paragraphOpen) {
+                    $normalized .= substr($html, $copied, $start[0][1] - $copied).'</p>';
+                    $copied = $start[0][1];
+                }
+                $paragraphOpen = !$closing && $tag === 'p';
+            }
 
             if (!$closing) {
                 if (in_array($tag, ['html', 'head', 'body'], true)) {
@@ -111,6 +125,8 @@ final class Markup
                 $offset = $endTag[0][1];
             }
         }
+
+        return $copied === 0 ? $html : $normalized.substr($html, $copied);
     }
 
     private static function attributes(string $html, int $offset, string $tag, array $allowed): int

@@ -98,7 +98,7 @@ final class PdfWriter
             }
             foreach ($paragraphs as $paragraph => $lines) {
                 $role = $lines[0]->role->name;
-                $level = $lines[0]->role->bookmarkLevel();
+                $bookmark = $lines[0]->bookmark;
                 if (!isset($paragraphIds[$paragraph])) {
                     $id = count($objects) + 1;
                     $paragraphIds[$paragraph] = $id;
@@ -111,10 +111,10 @@ final class PdfWriter
                 $parts[$id]['fragments'][] = "<< /Type /MCR /Pg {$pageId} 0 R /MCID {$mcid} >>";
                 $stream .= "/{$role} << /MCID {$mcid} >> BDC\nBT\n";
                 foreach ($lines as $line) {
-                    if ($level !== null) {
+                    if ($bookmark !== null) {
                         $textTop = max(0, $line->baselinePx - LineBreaker::normalBaseline($line->fontSizePx));
                         $top = ($paper->heightPx - $textTop) * self::POINTS_PER_PX;
-                        $bookmarks->add($id, $level, $pageId, $line->leftPx * self::POINTS_PER_PX, $top, $line);
+                        $bookmarks->add($id, $bookmark, $pageId, $line->leftPx * self::POINTS_PER_PX, $top, $line);
                     }
                     $caseMapping = $caseMapping || $line->original !== null;
                     $stream .= self::drawLine($line, $paper);
