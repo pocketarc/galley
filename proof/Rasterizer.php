@@ -18,31 +18,36 @@ enum Rasterizer: string
             self::Ghostscript => [$this->value, '-q', '-dSAFER', '-dBATCH', '-dNOPAUSE', '-dPDFSTOPONERROR',
                 '-sDEVICE=ppmraw', '-r96', '-dTextAlphaBits=4', '-dGraphicsAlphaBits=4', '-sOutputFile=-', '-'],
         };
-        $failure = "Cannot run {$this->value}. Check that it is on your PATH.";
         $process = proc_open($command, [
             0 => ['pipe', 'r'],
             1 => ['pipe', 'w'],
         ], $pipes);
         if (!is_resource($process)) {
-            throw new RuntimeException($failure);
+            throw new RuntimeException("Cannot run {$this->value}. Check that it is on your PATH.");
         }
 
         [$input, $output] = $pipes;
+        $failure = null;
         try {
             $written = fwrite($input, $pdf);
             fclose($input);
             if ($written !== strlen($pdf)) {
-                throw new RuntimeException($failure);
+                throw new RuntimeException("Proof could not send the entire PDF to {$this->value}.");
             }
 
             $pages = $this->readPages($output, $papers);
+        } catch (RuntimeException $error) {
+            $failure = $error;
         } finally {
             fclose($output);
             $status = proc_close($process);
         }
 
         if ($status !== 0) {
-            throw new RuntimeException($failure);
+            throw new RuntimeException("{$this->value} exited with status {$status}.", previous: $failure);
+        }
+        if ($failure !== null) {
+            throw $failure;
         }
 
         return $pages;

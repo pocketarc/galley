@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
-use PocketArc\Galley\Layout\InlinePaint;
+use PocketArc\Galley\Html\Markup;
 
 final readonly class TextDecoration
 {
@@ -19,8 +19,11 @@ final readonly class TextDecoration
         private array $lines,
         private string $color,
         private Length|int|string $thickness,
-        private array|int|string $offset,
-        public array $active,
+        private SignedLength|int|string $offset,
+        private int $blockSizePx,
+        public ?DecorationLine $active,
+        public ?DecorationLine $background,
+        private array $topByKind,
     ) {}
 
     public static function parse(string $name, string $value): array
@@ -87,7 +90,7 @@ final readonly class TextDecoration
         array $style,
         int $size,
         ?self $parent,
-        ?int $rise = null,
+        int $risePx = 0,
     ): ?self {
         $lines = $style['text-decoration-line'] ?? match ($tag) {
             'u', 'ins' => ['underline'],
@@ -110,35 +113,45 @@ final readonly class TextDecoration
             $offset = $parent->offset ?? 'auto';
         }
         // Decorations propagate independently of inheritance (CSS Text Decoration Level 3, §2).
-        $active = [];
-        if ($rise === null) {
-            foreach ($parent->active ?? [] as $paint) {
-                if ($paint->kind !== 'background') {
-                    $active[] = $paint->inBlock($size);
-                }
-            }
-        } else {
-            $active = $parent->active ?? [];
-            if (isset($style['background-color'])) {
-                $active[] = new InlinePaint('background', $style['background-color'], $size, $rise);
+        $active = $parent?->active;
+        $inline = Markup::isInlineText($tag);
+        $background = $inline ? $parent?->background : null;
+        if ($inline && isset($style['background-color'])) {
+            $fill = $style['background-color'];
+            if ($background === null || $background->color !== $fill
+                || $background->inlineSizePx !== $size || $background->risePx !== $risePx) {
+                $background = new DecorationLine('background', $fill, null, null, $size, $risePx,
+                    $background, ($background->layer ?? 0) + 1);
             }
         }
-        if ($lines === [] && $color === Color::CURRENT && $thickness === 'auto' && $offset === 'auto' && $active === []) {
+        if ($lines === [] && $color === Color::CURRENT && $thickness === 'auto'
+            && $offset === 'auto' && $active === null && $background === null) {
             return null;
         }
+        $blockSizePx = $inline ? ($parent->blockSizePx ?? $size) : $size;
+        $topByKind = $parent->topByKind ?? [];
         foreach ($lines as $line) {
             if ($line === 'blink') {
                 continue;
             }
+            $lineColor = Color::resolve($color, $style['color']);
             $width = $thickness instanceof Length ? $thickness->resolve(percentOf: $size) : $thickness;
-            $top = null;
+            $thicknessPx = is_int($width) ? max(1, $width) : null;
+            $offsetPx = null;
             if ($line === 'underline' && $offset !== 'auto') {
-                $top = is_array($offset) ? $offset[1] * $offset[0]->resolve(percentOf: $size) : $offset;
+                $offsetPx = $offset instanceof SignedLength ? $offset->resolvePercentage($size) : $offset;
             }
-            $active[] = new InlinePaint($line, Color::resolve($color, $style['color']), $size, $rise ?? 0,
-                $top, is_int($width) ? max(1, $width) : null);
+            $previous = $topByKind[$line] ?? null;
+            if ($previous?->color === $lineColor && $previous->risePx === $risePx && $previous->thicknessPx === $thicknessPx
+                && $previous->offsetPx === $offsetPx && (($previous->inlineSizePx ?? $blockSizePx) === $size
+                    || ($thicknessPx !== null && $offsetPx !== null))) {
+                continue;
+            }
+            $active = new DecorationLine($line, $lineColor, $offsetPx, $thicknessPx,
+                $inline ? $size : null, $risePx, $active, ($previous->layer ?? 0) + 1);
+            $topByKind[$line] = $active;
         }
 
-        return new self($lines, $color, $thickness, $offset, $active);
+        return new self($lines, $color, $thickness, $offset, $blockSizePx, $active, $background, $topByKind);
     }
 }

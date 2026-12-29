@@ -75,6 +75,26 @@ final class InlineBackgroundTest extends PaginationTestCase
         self::assertEquals([new Rectangle('ffff00', 13, 1, 74, 20)], $line->decorations()['background']);
     }
 
+    #[TestWith(['underline', '<u>A</u><u>B</u>', '<u>A</u><u style="background:yellow">B</u>', [0, 16], [12, 12]])]
+    #[TestWith(['background', '<mark>A</mark><mark>B</mark>', '<mark>A</mark><u><mark>B</mark></u>', [0, 16], [12, 12]])]
+    #[TestWith(['underline', '<u>AB</u>', '<u>A<mark>B</mark></u>', [0], [28]])]
+    #[TestWith(['background', '<mark>AB</mark>', '<mark>A<u>B</u></mark>', [0], [28]])]
+    public function testHighlightsAndUnderlinesCoverLetterSpacingIndependently(
+        string $kind,
+        string $plain,
+        string $mixed,
+        array $starts,
+        array $widths,
+    ): void {
+        $css = 'p {font:20px/25px Courier; letter-spacing:4px}';
+        foreach ([$plain, $mixed] as $body) {
+            [[$line]] = $this->pages('<p>'.$body.'</p>', $css, '@page {margin:0}');
+            $rectangles = $line->decorations()[$kind];
+            self::assertEquals($starts, array_column($rectangles, 'leftPx'));
+            self::assertEquals($widths, array_column($rectangles, 'widthPx'));
+        }
+    }
+
     public function testBackgroundsPaintBehindUnderlinesAndDoNotSplitTextOrHeadings(): void
     {
         $html = '<h1 style="font:20px Courier; text-decoration:underline">A<mark>B</mark>C</h1>';
