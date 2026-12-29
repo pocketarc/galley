@@ -1086,7 +1086,7 @@ html { font-family: serif }
 
 The body prints in Times-Roman, the heading in Helvetica and the page number in Helvetica-Bold. A relative weight in a margin box uses the page's numeric weight. With `@page { font-weight: 900 }`, a box set to `lighter` still prints in bold at 700.
 
-In page dimensions, margins, padding, borders and outlines, `ch`, `ex` and `cap` use the page font. The units `rch`, `rex` and `rcap` always use the root font. For example, a sheet with `size: 30ch 80px` at 16 pixels measures 240 pixels across in Times and 288 pixels in Courier. If the printable width changes after the second sheet, use an explicit page break or change the page name.
+In page dimensions, margins, padding, borders and outlines, `ch`, `ex` and `cap` use the page font. The units `rch`, `rex` and `rcap` always use the root font. At the default font size of 16 pixels, `@page { font-family: Times; size: 30ch 80px; margin: 20px }` gives a sheet 240 pixels wide. Changing `Times` to `Courier` increases the width to 288 pixels. If the printable width changes after the second sheet, use an explicit page break or change the page name.
 
 ## Margin boxes
 
