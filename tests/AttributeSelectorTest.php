@@ -146,8 +146,8 @@ final class AttributeSelectorTest extends TestCase
     public function testAttributeSelectorsStillRespectTheMarkupAndPropertyLimits(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('Unsupported HTML attribute: hidden on <p>.');
-        Pdf::html('<style>[hidden] {display:none}</style><p hidden>Note</p>');
+        $this->expectExceptionMessage('Unsupported HTML attribute: inert on <p>.');
+        Pdf::html('<style>[inert] {display:none}</style><p inert>Note</p>');
     }
 
     public function testInactiveRulesStillValidateEveryMatchingElement(): void

@@ -25,7 +25,7 @@ final class Markup
     private const string ATTRIBUTE = <<<'REGEX'
         ~[ \t\n\f\r]+ ([a-zA-Z][a-zA-Z0-9_.:-]*)
         (?: [ \t\n\f\r]* = [ \t\n\f\r]*
-            (?: "[^"]*" | '[^']*' | [^ \t\n\f\r"'`=<>]+ )
+            (?| "([^"]*)" | '([^']*)' | ([^ \t\n\f\r"'`=<>]+) )
         )?~Ax
         REGEX;
 
@@ -93,13 +93,29 @@ final class Markup
                 throw new InvalidArgumentException("Duplicate HTML attribute: {$name}.");
             }
             if (!in_array($name, self::ATTRIBUTES[$tag], true)
-                && !in_array($name, ['id', 'class', 'title'], true) && !str_starts_with($name, 'data-')) {
+                && !in_array($name, ['id', 'class', 'title', 'hidden'], true) && !str_starts_with($name, 'data-')) {
                 throw new InvalidArgumentException("Unsupported HTML attribute: {$name} on <{$tag}>.");
+            }
+            if ($name === 'hidden' && isset($attribute[2])) {
+                self::validateHidden($attribute[2]);
             }
             $seen[$name] = true;
             $offset += strlen($attribute[0]);
         }
 
         return $offset;
+    }
+
+    private static function validateHidden(string $value): void
+    {
+        if (str_contains($value, '&')) {
+            // The HTML parser accepts numeric character references without the semicolon required by html_entity_decode().
+            $value = preg_replace('/&#(?:[0-9]++|x[0-9a-f]++)(?!;)/i', '$0;', $value)
+                ?? throw new InvalidArgumentException('Invalid HTML markup.');
+            $value = html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        }
+        if (strcasecmp($value, 'until-found') === 0) {
+            throw new InvalidArgumentException('Unsupported HTML attribute value: hidden="until-found".');
+        }
     }
 }
