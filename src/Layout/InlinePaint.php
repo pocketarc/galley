@@ -10,7 +10,7 @@ final class InlinePaint
 {
     private ?DecorationLine $previous = null;
     private array $starts = [];
-    private array $layers = [];
+    private array $paintOrder = [];
 
     public function __construct(
         private readonly int|float $baselinePx,
@@ -23,18 +23,23 @@ final class InlinePaint
         // Extend decorations across a gap only if both characters share them.
         $previous = $this->previous;
         $this->previous = $active;
+        $depth = $active->depth ?? 0;
         while ($previous !== $active) {
             if ($active !== null && $active->depth > ($previous->depth ?? 0)) {
-                $this->starts[$active->depth] = $x;
                 $active = $active->parent;
                 continue;
             }
-            $start = $this->starts[$previous->depth];
+            [$start, $index] = array_pop($this->starts);
             $width = $x - $start - $this->letterSpacingPx;
             if ($width > 0) {
-                $this->layers[$previous->layer][] = [$previous->kind, $this->rectangle($previous, $start, $width)];
+                $this->paintOrder[$index] = [$previous->kind, $this->rectangle($previous, $start, $width)];
             }
             $previous = $previous->parent;
+        }
+        // A parent must paint before its children even when it ends after them.
+        while (count($this->starts) < $depth) {
+            $this->starts[] = [$x, count($this->paintOrder)];
+            $this->paintOrder[] = null;
         }
     }
 
@@ -55,13 +60,17 @@ final class InlinePaint
 
     public function rectangles(): array
     {
-        // Paint the parent line first even when it ends after its child.
-        ksort($this->layers);
-        $lines = [];
-        foreach ($this->layers as $layer) {
-            foreach ($layer as [$kind, $rectangle]) {
-                $lines[$kind][] = $rectangle;
+        $lines = $lastByKind = [];
+        foreach ($this->paintOrder as $entry) {
+            if ($entry === null) {
+                continue;
             }
+            [$kind, $rectangle] = $entry;
+            $last = $lastByKind[$kind] ?? null;
+            if ($last?->color === $rectangle->color && $last == $rectangle) {
+                continue;
+            }
+            $lines[$kind][] = $lastByKind[$kind] = $rectangle;
         }
 
         return $lines;

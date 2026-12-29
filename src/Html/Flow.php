@@ -274,14 +274,14 @@ final readonly class Flow implements IteratorAggregate
                 if ($tag === 'html') {
                     yield from $this->children($node, $style['page'] ?? $name, $color, $alignment,
                         transform: $style['text-transform'] ?? $transform,
-                        decoration: TextDecoration::forElement($tag, $style, $alignment->font->sizePx, null));
+                        decoration: TextDecoration::forElement($tag, $style, $alignment, null));
                     continue;
                 }
                 $childAlignment = $alignment->forChild($style);
                 $font = $childAlignment->font;
                 $box = $inlineChild ? InlineBox::forChild($font, $alignment->font->sizePx, $inline,
                     $style['vertical-align'] ?? 'baseline') : null;
-                $childDecoration = TextDecoration::forElement($tag, $style, $font->sizePx, $decoration, $box->rise ?? 0);
+                $childDecoration = TextDecoration::forElement($tag, $style, $childAlignment, $decoration, $box->rise ?? 0);
                 $empty = false;
                 if ($inlineChild) {
                     yield from $this->children($node, $name, $style['color'], $childAlignment,

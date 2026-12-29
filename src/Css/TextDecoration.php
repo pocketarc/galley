@@ -88,10 +88,11 @@ final readonly class TextDecoration
     public static function forElement(
         string $tag,
         array $style,
-        int $size,
+        TextAlignment $alignment,
         ?self $parent,
         int $risePx = 0,
     ): ?self {
+        $size = $alignment->font->sizePx;
         $lines = $style['text-decoration-line'] ?? match ($tag) {
             'u', 'ins' => ['underline'],
             's', 'del' => ['line-through'],
@@ -115,13 +116,15 @@ final readonly class TextDecoration
         // Decorations propagate independently of inheritance (CSS Text Decoration Level 3, §2).
         $active = $parent?->active;
         $inline = Markup::isInlineText($tag);
+        // With negative letter spacing, a child's background can cover an earlier sibling
+        // even when it matches the parent's background.
+        $canOverlap = $inline && $alignment->letterSpacingPx < 0;
         $background = $inline ? $parent?->background : null;
         if ($inline && isset($style['background-color'])) {
             $fill = $style['background-color'];
-            if ($background === null || $background->color !== $fill
+            if ($canOverlap || $background === null || $background->color !== $fill
                 || $background->inlineSizePx !== $size || $background->risePx !== $risePx) {
-                $background = new DecorationLine('background', $fill, null, null, $size, $risePx,
-                    $background, ($background->layer ?? 0) + 1);
+                $background = new DecorationLine('background', $fill, null, null, $size, $risePx, $background);
             }
         }
         if ($lines === [] && $color === Color::CURRENT && $thickness === 'auto'
@@ -142,13 +145,14 @@ final readonly class TextDecoration
                 $offsetPx = $offset instanceof SignedLength ? $offset->resolvePercentage($size) : $offset;
             }
             $previous = $topByKind[$line] ?? null;
-            if ($previous?->color === $lineColor && $previous->risePx === $risePx && $previous->thicknessPx === $thicknessPx
-                && $previous->offsetPx === $offsetPx && (($previous->inlineSizePx ?? $blockSizePx) === $size
+            if (!$canOverlap && $previous?->color === $lineColor && $previous->risePx === $risePx
+                && $previous->thicknessPx === $thicknessPx && $previous->offsetPx === $offsetPx
+                && (($previous->inlineSizePx ?? $blockSizePx) === $size
                     || ($thicknessPx !== null && $offsetPx !== null))) {
                 continue;
             }
             $active = new DecorationLine($line, $lineColor, $offsetPx, $thicknessPx,
-                $inline ? $size : null, $risePx, $active, ($previous->layer ?? 0) + 1);
+                $inline ? $size : null, $risePx, $active);
             $topByKind[$line] = $active;
         }
 

@@ -293,7 +293,7 @@ p { font-size: 30px; text-decoration: navy underline 2px }
 
 The paragraph inherits `20%` and draws a two-pixel underline six pixels below its baseline. Changing the section's offset to `0.2em` gives the paragraph a fixed four-pixel offset. In both properties, children inherit lengths as computed distances and percentages as relative values. Thickness requires an explicit `inherit`. Offset inherits by default, including with `unset`. Use `initial` to restore the automatic offset.
 
-Explicit lengths and percentages must resolve to [whole CSS pixels](/reference/html/#lengths). A nested element can add another line with a different thickness, color or position. Where two underlines overlap, Galley paints the child's line on top.
+Explicit lengths and percentages must resolve to [whole CSS pixels](/reference/html/#lengths). A nested element can add another line with a different thickness, color or position. Galley paints a child's underline over its parent's. If negative [letter spacing](/reference/html/#letter-and-word-spacing) makes adjacent underlines overlap, the later underline appears on top.
 
 ## Elements and attributes
 
@@ -1835,7 +1835,9 @@ An inline background is one font size high. Three quarters of that height sits a
 
 With positive `letter-spacing`, `<mark>AB</mark>` highlights the gap between the letters. In `<mark>A</mark><mark>B</mark>`, the gap stays clear. Underlining either letter leaves both highlights unchanged.
 
-A nested element can paint its own background over its parent's. A [raised or lowered element](/reference/html/#inline-vertical-alignment) moves its own background with it. On each page, Galley draws inline backgrounds over block backgrounds and behind all [text decorations](/reference/html/#text-decorations) and letters, including those in earlier paragraphs. Highlights leave line and page breaks unchanged.
+A nested element can paint its own background over its parent's. If negative `letter-spacing` makes adjacent highlights overlap, the later highlight covers the earlier one, even when the earlier one sits inside another highlight.
+
+A [raised or lowered element](/reference/html/#inline-vertical-alignment) moves its own background with it. On each page, Galley draws inline backgrounds over block backgrounds and behind all [text decorations](/reference/html/#text-decorations) and letters, including those in earlier paragraphs. Highlights leave line and page breaks unchanged.
 
 ### RGB functions
 

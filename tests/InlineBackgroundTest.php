@@ -54,6 +54,49 @@ final class InlineBackgroundTest extends PaginationTestCase
         ], $line->decorations()['background']);
     }
 
+    public function testALaterHighlightPaintsOverAnEarlierNestedHighlight(): void
+    {
+        $html = '<style>@page {size:60px 40px; margin:0} p {font:20px Courier; letter-spacing:-4px}</style>'
+            .'<p><mark><span style="background:red">A</span></mark><span style="background:blue">B</span></p>';
+        [[$line]] = $this->pages($html, pageRules: '');
+        self::assertEquals([
+            new Rectangle('ffff00', 0, 3, 12, 20),
+            new Rectangle('ff0000', 0, 3, 12, 20),
+            new Rectangle('0000ff', 8, 3, 12, 20),
+        ], $line->decorations()['background']);
+        preg_match_all('/^[0-9. ]+ rg/m', Pdf::html($html)->output(), $fills);
+        self::assertSame([
+            '1.000000 1.000000 0.000000 rg',
+            '1.000000 0.000000 0.000000 rg',
+            '0.000000 0.000000 1.000000 rg',
+        ], $fills[0]);
+    }
+
+    public function testAChildMatchingItsParentCanCoverAnEarlierSibling(): void
+    {
+        $html = '<p><mark><span style="background:red">A</span><mark>B</mark></mark></p>';
+        [[$line]] = $this->pages($html, 'p {font:20px Courier; letter-spacing:-4px}', '@page {margin:0}');
+        self::assertEquals([
+            new Rectangle('ffff00', 0, 3, 20, 20),
+            new Rectangle('ff0000', 0, 3, 12, 20),
+            new Rectangle('ffff00', 8, 3, 12, 20),
+        ], $line->decorations()['background']);
+    }
+
+    public function testNegativeSpacingPreservesOnlyDistinctLayersAtTheSamePosition(): void
+    {
+        $html = '<p>'.str_repeat('<mark><u>', 100).'A'.str_repeat('</u></mark>', 100).'</p>';
+        $css = 'p {font:20px Courier; letter-spacing:-4px}';
+        [[$line]] = $this->pages($html, $css);
+        $ink = $line->decorations();
+        self::assertCount(1, $ink['background']);
+        self::assertCount(1, $ink['underline']);
+
+        $nested = '<p><mark style="background:#0000e1"><span style="background:#0000e2">A</span></mark></p>';
+        [[$line]] = $this->pages($nested, $css);
+        self::assertSame(['0000e1', '0000e2'], array_column($line->decorations()['background'], 'color'));
+    }
+
     public function testTheOuterHighlightKeepsItsOwnSizeWhenADescendantMovesUp(): void
     {
         $css = 'p {font:20px/40px monospace; text-align:right; width:100px}'
