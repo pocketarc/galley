@@ -94,6 +94,16 @@ final class PdfOutlineTest extends TestCase
         self::assertStringContainsString('/XYZ 7.50 82.50 null]', $objects[array_key_first($items)]);
     }
 
+    #[TestWith(['<sup>A</sup>B'])]
+    #[TestWith(['<span style="font-size:32px">A</span>B<span style="vertical-align:20px">C</span>'])]
+    #[TestWith(['<span style="font-size:32px;vertical-align:-20px">A</span>B'])]
+    public function testBookmarksUseTheHighestTextAtItsOwnFontSize(string $title): void
+    {
+        $html = '<style>@page {size:200px 120px; margin:10px}</style><h1>'.$title.'</h1>';
+        [$objects, , $items] = self::outline(Pdf::html($html));
+        self::assertStringContainsString('/XYZ 7.50 82.50 null]', $objects[array_key_first($items)]);
+    }
+
     public function testTightLinesKeepTheBookmarkWithinThePage(): void
     {
         $html = '<style>html {line-height:1px}</style><h1>Start</h1>';

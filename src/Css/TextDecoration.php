@@ -84,8 +84,13 @@ final readonly class TextDecoration
         return ['text-decoration-thickness', Length::parse($length, percentage: true, viewport: true)];
     }
 
-    public static function forElement(string $tag, array $style, int $size, ?self $parent): ?self
-    {
+    public static function forElement(
+        string $tag,
+        array $style,
+        int $size,
+        ?self $parent,
+        int $risePx = 0,
+    ): ?self {
         $lines = $style['text-decoration-line'] ?? match ($tag) {
             'u', 'ins' => ['underline'],
             's', 'del' => ['line-through'],
@@ -127,13 +132,13 @@ final readonly class TextDecoration
                 $offsetPx = $offset instanceof SignedLength ? $offset->resolvePercentage($size) : $offset;
             }
             $previous = $topByKind[$line] ?? null;
-            if ($previous?->color === $lineColor && $previous->thicknessPx === $thicknessPx
+            if ($previous?->color === $lineColor && $previous->risePx === $risePx && $previous->thicknessPx === $thicknessPx
                 && $previous->offsetPx === $offsetPx && (($previous->inlineSizePx ?? $blockSizePx) === $size
                     || ($thicknessPx !== null && $offsetPx !== null))) {
                 continue;
             }
             $active = new DecorationLine($line, $lineColor, $offsetPx, $thicknessPx,
-                $inline ? $size : null, $active, ($previous->layer ?? 0) + 1);
+                $inline ? $size : null, $risePx, $active, ($previous->layer ?? 0) + 1);
             $topByKind[$line] = $active;
         }
 

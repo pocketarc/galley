@@ -35,6 +35,7 @@ final readonly class TextLine
         private array $decorationChanges = [],
         public array $sizeChanges = [],
         private ?int $blockFontSizePx = null,
+        public array $riseChanges = [],
     ) {}
 
     public function at(
@@ -48,7 +49,31 @@ final readonly class TextLine
             $this->letterSpacingPx + $extraLetterSpacing, $this->original,
             $this->role, $this->bookmark, $this->language, $this->font, $this->baselineOffsetPx,
             $this->colorChanges, $this->languageChanges, $this->fontChanges, $this->decorationChanges,
-            $this->sizeChanges, $this->blockFontSizePx);
+            $this->sizeChanges, $this->blockFontSizePx, $this->riseChanges);
+    }
+
+    public function textTopPx(): int|float
+    {
+        $size = $this->fontSizePx;
+        $rise = 0;
+        $sizes = $this->sizeChanges;
+        $rises = $this->riseChanges;
+        $at = 0;
+        $top = PHP_INT_MAX;
+        do {
+            if (key($sizes) === $at) {
+                $size = $sizes[$at];
+                next($sizes);
+            }
+            if (key($rises) === $at) {
+                $rise = $rises[$at];
+                next($rises);
+            }
+            $top = min($top, $this->baselinePx - $rise - LineBreaker::normalBaseline($size));
+            $at = min(key($sizes) ?? PHP_INT_MAX, key($rises) ?? PHP_INT_MAX);
+        } while ($at < strlen($this->text));
+
+        return $top;
     }
 
     public function decorations(): array
@@ -93,7 +118,8 @@ final readonly class TextLine
                         'line-through' => -0.275 * $decorationSize - $thickness / 2,
                         default => $decorationSize / 10,
                     };
-                    $rectangle = new Rectangle($previous->color, $start, $this->baselinePx + $offset, $width, $thickness);
+                    $top = $this->baselinePx - $previous->risePx + $offset;
+                    $rectangle = new Rectangle($previous->color, $start, $top, $width, $thickness);
                     $layers[$previous->layer][] = [$previous->kind, $rectangle];
                 }
                 $previous = $previous->parent;

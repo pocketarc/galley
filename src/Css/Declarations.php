@@ -435,6 +435,15 @@ final class Declarations
 
     private static function element(string $name, string $value): array
     {
+        if ($name === 'vertical-align') {
+            $alignment = match ($value) {
+                'initial', 'unset', 'baseline' => 'baseline',
+                'sub', 'super', 'inherit' => $value,
+                default => SignedLength::parse($value, viewport: true, percentage: true),
+            };
+
+            return $alignment === null ? [] : [$name => $alignment];
+        }
         if ($name === 'text-underline-offset') {
             $offset = match ($value) {
                 'initial', 'auto' => 'auto',

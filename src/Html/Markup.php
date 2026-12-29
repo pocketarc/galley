@@ -38,6 +38,7 @@ final class Markup
     {
         return in_array($tag, [
             'span', 'strong', 'b', 'em', 'i', 'cite', 'dfn', 'var', 'code', 'kbd', 'samp', 'u', 's', 'ins', 'del',
+            'small', 'sub', 'sup',
         ], true);
     }
 

@@ -7,7 +7,6 @@ namespace PocketArc\Galley;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Html\Flow;
-use PocketArc\Galley\Layout\LineBreaker;
 use PocketArc\Galley\Layout\MarginLayout;
 use PocketArc\Galley\Layout\Rectangle;
 use PocketArc\Galley\Layout\TextLine;
@@ -143,9 +142,7 @@ final class PdfWriter
                 $stream .= $overlines."/{$role} << /MCID {$mcid} >> BDC\nBT\n";
                 foreach ($lines as $line) {
                     if ($bookmark !== null) {
-                        $largestSize = $line->sizeChanges === [] ? $line->fontSizePx
-                            : max($line->fontSizePx, max($line->sizeChanges));
-                        $textTop = max(0, $line->baselinePx - LineBreaker::normalBaseline($largestSize));
+                        $textTop = max(0, $line->textTopPx());
                         $top = ($paper->heightPx - $textTop) * self::POINTS_PER_PX;
                         $bookmarks->add($id, $bookmark, $pageId, $line->leftPx * self::POINTS_PER_PX, $top, $line);
                     }
@@ -507,6 +504,8 @@ final class PdfWriter
         $languages = $line->languageChanges;
         $fonts = $line->fontChanges;
         $sizes = $line->sizeChanges;
+        $rises = $line->riseChanges;
+        $rise = 0;
         // PDF word and character spacing persist across line breaks and would affect
         // the extra space used for text extraction.
         $reset = $line->wordSpacingPx === 0.0 ? '' : "0 Tw\n";
@@ -518,6 +517,9 @@ final class PdfWriter
         if ($line->spaceAfter) {
             if ($languages !== [] && $languages[array_key_last($languages)] !== null) {
                 $languages[strlen($text)] = null;
+            }
+            if ($rises !== [] && $rises[array_key_last($rises)] !== 0) {
+                $rises[strlen($text)] = 0;
             }
             $text .= ' ';
             if ($original !== null) {
@@ -567,9 +569,14 @@ final class PdfWriter
                 $switch = true;
                 next($sizes);
             }
+            if (key($rises) === $offset) {
+                $rise = $rises[$offset];
+                $stream .= sprintf('%.2F Ts ', $rise * self::POINTS_PER_PX);
+                next($rises);
+            }
             $end = min($offset + self::MAX_STRING_BYTES, strlen($text), $resetAt ?? PHP_INT_MAX,
                 key($colors) ?? PHP_INT_MAX, key($languages) ?? PHP_INT_MAX, key($fonts) ?? PHP_INT_MAX,
-                key($sizes) ?? PHP_INT_MAX);
+                key($sizes) ?? PHP_INT_MAX, key($rises) ?? PHP_INT_MAX);
             $changed = $original !== null && $offset < $end && $original[$offset] !== $text[$offset];
             if ($switch || $changed !== $mapped) {
                 if ($changed) {
@@ -594,6 +601,9 @@ final class PdfWriter
         }
         if ($resetAt !== null) {
             $stream .= $reset;
+        }
+        if ($rise !== 0) {
+            $stream .= "0 Ts\n";
         }
 
         // Consecutive lines can fall on different sheets.

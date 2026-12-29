@@ -16,6 +16,7 @@ final readonly class LineStyle
         public array $fontChanges = [],
         public array $decorationChanges = [],
         public array $sizeChanges = [],
+        public array $riseChanges = [],
     ) {}
 
     public static function plain(string $color, InlineBox $base): self

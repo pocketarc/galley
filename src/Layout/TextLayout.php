@@ -975,7 +975,7 @@ final class TextLayout
             $styles->font->face, $styles->above, colorChanges: $styles->colorChanges,
             languageChanges: $styles->languageChanges, fontChanges: $styles->fontChanges,
             decorationChanges: $styles->decorationChanges, sizeChanges: $styles->sizeChanges,
-            blockFontSizePx: $breaker->base->sizePx);
+            blockFontSizePx: $breaker->base->sizePx, riseChanges: $styles->riseChanges);
 
         return $this->advance(new Row($top, $this->cursor, $this->paper, $this->pageName,
             $this->takeBreak(), $this->boxes, $line, $error, $constraint));

@@ -15,6 +15,7 @@ final readonly class DecorationLine
         public ?int $offsetPx,
         public ?int $thicknessPx,
         public ?int $inlineSizePx,
+        public int $risePx,
         public ?self $parent,
         public int $layer,
     ) {
