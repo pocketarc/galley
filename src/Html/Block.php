@@ -7,7 +7,7 @@ namespace PocketArc\Galley\Html;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Css\PageBreak;
-use PocketArc\Galley\Css\TextAlign;
+use PocketArc\Galley\Css\TextAlignment;
 
 final readonly class Block
 {
@@ -24,8 +24,6 @@ final readonly class Block
     public ?string $borderColor;
     public bool $paints;
     public string $color;
-    public TextAlign $textAlign;
-    public TextAlign $textAlignLast;
     public ?string $background;
     public bool $borderBox;
     public int|Length|null $width;
@@ -38,8 +36,12 @@ final readonly class Block
     public PageBreak $breakAfter;
     public PageBreak $breakInside;
 
-    public function __construct(array $style, public iterable $children, public string $pageName)
-    {
+    public function __construct(
+        array $style,
+        public iterable $children,
+        public string $pageName,
+        public TextAlignment $alignment,
+    ) {
         $this->marginLeft = array_key_exists('margin-left', $style) ? $style['margin-left'] : 0;
         $this->marginRight = array_key_exists('margin-right', $style) ? $style['margin-right'] : 0;
         $this->paddingLeft = $style['padding-left'] ?? 0;
@@ -52,8 +54,6 @@ final readonly class Block
         $this->bottomInset = $this->borderBottom + ($style['padding-bottom'] ?? 0);
         $this->borderColor = $style['border-color'] ?? null;
         $this->color = $style['color'] ?? Color::BLACK;
-        $this->textAlign = $style['text-align-all'] ?? TextAlign::Left;
-        $this->textAlignLast = $this->textAlign->lastLine($style['text-align-last'] ?? TextAlign::Auto);
         $this->background = $style['background-color'] ?? null;
         $this->paints = $this->background !== null
             || $this->borderTop + $this->borderRight + $this->borderBottom + $this->borderLeft > 0;

@@ -344,22 +344,30 @@ final class PdfWriter
             $line->leftPx * self::POINTS_PER_PX,
             ($paper->heightPx - $line->baselinePx) * self::POINTS_PER_PX,
         );
-        $spaced = $line->wordSpacingPx > 0;
-        if ($spaced) {
+        $text = $line->text;
+        $space = $line->spaceAfter ? ' ' : '';
+        $suffix = '';
+        if ($line->letterSpacingPx > 0) {
+            // Tc advances the cursor after each glyph. Leaving it set for the
+            // last glyph would add a gap before the space used for text extraction.
+            $stream .= sprintf('%.6F Tc ', $line->letterSpacingPx * self::POINTS_PER_PX);
+            $suffix = "0 Tc\n<".bin2hex(substr($text, -1).$space)."> Tj\n";
+            $text = substr($text, 0, -1);
+        } elseif ($line->wordSpacingPx > 0) {
+            // PDF word spacing persists across lines, so reset it before
+            // the trailing space Galley keeps for text extraction.
             $stream .= sprintf('%.6F Tw ', $line->wordSpacingPx * self::POINTS_PER_PX);
+            $suffix = "0 Tw\n".($line->spaceAfter ? "<20> Tj\n" : '');
+        } else {
+            $text .= $space;
         }
-        $text = $line->text.($line->spaceAfter && !$spaced ? ' ' : '');
         $offset = 0;
         do {
             $chunk = substr($text, $offset, self::MAX_STRING_BYTES);
             $stream .= '<'.bin2hex($chunk)."> Tj\n";
             $offset += self::MAX_STRING_BYTES;
         } while ($offset < strlen($text));
-        // PDF word spacing persists across lines, so reset it before
-        // the trailing space Galley keeps for text extraction.
-        if ($spaced) {
-            $stream .= "0 Tw\n".($line->spaceAfter ? "<20> Tj\n" : '');
-        }
+        $stream .= $suffix;
 
         return $line->color === Color::BLACK ? $stream : self::fillColor($line->color).$stream."0 g\n";
     }

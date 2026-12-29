@@ -22,6 +22,8 @@ Set `text-align` on `html`, `body` or any block inside `body`. Nested blocks inh
 
 With `text-align: justify`, Galley distributes the extra space between words on wrapped lines. The last line and each line before a `<br>` stay left-aligned. To center those lines, use `text-align: justify; text-align-last: center`. To justify every line, use `text-align: justify-all`.
 
+Use `text-justify: inter-character` with `text-align: justify-all` to spread the letters of a short label across a block. For example, in Courier, Galley renders `<p style="text-align: justify-all; text-justify: inter-character">ABC</p>` with A at the left edge, B in the middle and C at the right edge. With the default value, `auto`, Galley adds space only between words. Use `text-justify: none` to disable stretching.
+
 Galley lays out text from left to right, so `start` means `left` and `end` means `right`.
 
 Use `@page :first { background: #eef }` to shade the entire first sheet, including its margins. A background on `body` covers the area inside the page margins, including any page padding. You can set separate borders on `body` and on individual blocks.
@@ -187,7 +189,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof runs 128 visual comparisons. For 92 of them, Proof uses unmodified inputs and references from Web Platform Tests (WPT).
+Proof runs 129 visual comparisons. For 92 of them, Proof uses unmodified inputs and references from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
@@ -213,13 +215,13 @@ Proof checks `rebeccapurple`, all four hex formats, RGB, HSL and HWB in the 45 [
 
 The [CSS Text test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align/text-align-006.html) checks that `text-align: start` places "Filler Text" at the left edge of a blue box.
 
-PHPUnit checks 38 [CSS Text parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing) for `text-align`, `text-align-all` and `text-align-last`. In a separate visual test, Proof compares the positions of three justified letters with those of three labels. The labels are at the left edge, center and right edge of the top margin.
+PHPUnit checks 45 [CSS Text parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing) for `text-align`, `text-align-all`, `text-align-last` and `text-justify`. Proof compares the positions of the letters in `A B C` and `ABC` with those of three page labels. In `A B C`, the extra space is between words. In `ABC`, it is between characters. The labels are at the left edge, center and right edge of the top margin.
 
 In the [CSS Logical Properties test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical/cascading-001.html), one rule sets `inline-size` and the other sets `width`. Proof checks that Galley uses the value from the rule with the ID selector, which has higher specificity than the class selector.
 
 The five [HTML tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) check which paragraphs Galley hides by default and when CSS can override `hidden`.
 
-For another 10 comparisons, Proof uses WPT inputs with local references. For the remaining 26, Proof uses local inputs and references. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
+For another 10 comparisons, Proof uses WPT inputs with local references. For the remaining 27, Proof uses local inputs and references. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
 
 PHPUnit checks the positions of all 16 letters in the WPT [margin box alignment test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/alignment-001-print.html). Before rendering, PHPUnit removes two unsupported font declarations from an in-memory copy of the HTML. Galley renders the letters in its default font, Courier.
 

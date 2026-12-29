@@ -37,8 +37,7 @@ final class Stylesheet
     public readonly int $fontSizePx;
     public readonly int $lineHeightPx;
     public readonly string $rootColor;
-    public readonly TextAlign $rootTextAlign;
-    public readonly TextAlign $rootTextAlignLast;
+    public readonly TextAlignment $rootAlignment;
     public private(set) bool $needsPageNumbers = false;
     private array $pageRules = [];
     // Sheets with the same size and margins can have different backgrounds and margin labels.
@@ -79,9 +78,11 @@ final class Stylesheet
         $this->rootColor = Color::resolve($style['color'][1] ?? null, Color::BLACK);
         // On the root element, match-parent means start for both
         // text-align-all and text-align-last.
-        $this->rootTextAlign = $style['text-align-all'][1] ?? TextAlign::Left;
-        $this->rootTextAlignLast = isset($style['text-align-last'])
-            ? ($style['text-align-last'][1] ?? TextAlign::Left) : TextAlign::Auto;
+        $this->rootAlignment = new TextAlignment(
+            $style['text-align-all'][1] ?? TextAlign::Left,
+            isset($style['text-align-last']) ? ($style['text-align-last'][1] ?? TextAlign::Left) : TextAlign::Auto,
+            $style['text-justify'][1] ?? 'auto',
+        );
     }
 
     public function paperFor(string $name, int $index): Paper
@@ -571,7 +572,7 @@ final class Stylesheet
             $supported = match ($property) {
                 'display' => $display !== null && ($value === 'none' || $value === $display),
                 'writing-mode', 'direction' => $display !== null,
-                'page', 'color', 'text-align-all', 'text-align-last' => $display === 'block',
+                'page', 'color', 'text-align-all', 'text-align-last', 'text-justify' => $display === 'block',
                 'print-color-adjust', 'font-size', 'line-height' => $tag === 'html',
                 default => $display === 'block' && $tag !== 'html',
             };

@@ -127,7 +127,11 @@ final class TextAlignTest extends TestCase
         yield ['p { text-align-all:justify-all }'];
         yield ['p { text-align-last:justify-all }'];
         yield ['p { text-align-last:just/**/ify }'];
-        yield ['p { text-justify:inter-character }'];
+        yield ['p { text-justify:inter-letter }'];
+        yield ['p { text-justify:inter-/**/character }'];
+        yield ['span { text-justify:inter-character }'];
+        yield ['@page { text-justify:inter-word }'];
+        yield ['@page { @top-left { text-justify:auto } }'];
         yield ['span { text-align-last:center }'];
         yield ['span { text-align-all:right }'];
         yield ['@page { text-align-last:center }'];

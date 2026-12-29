@@ -229,6 +229,13 @@ final class Declarations
         if ($name === 'text-align' || $name === 'text-align-all' || $name === 'text-align-last') {
             return self::alignment($name, $value);
         }
+        if ($name === 'text-justify') {
+            return match ($value) {
+                'auto', 'none', 'inter-word', 'inter-character' => [$name => $value],
+                'distribute' => [$name => 'inter-character'],
+                default => [],
+            };
+        }
         if ($name === 'box-sizing') {
             return in_array($value, ['content-box', 'border-box'], true) ? [$name => $value] : [];
         }
