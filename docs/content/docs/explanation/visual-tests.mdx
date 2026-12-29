@@ -27,6 +27,8 @@ sources:
   - proof/fixtures/two-pages-ref.html
   - proof/fixtures/variable-height-print.html
   - proof/fixtures/variable-height-ref.html
+  - proof/fixtures/width-limits-print.html
+  - proof/fixtures/width-limits-ref.html
   - proof/fixtures/wrap-print.html
   - proof/fixtures/wrap-ref.html
   - proof/wpt/css/css-color/greensquare-ref.html
@@ -123,6 +125,10 @@ sources:
   - proof/wpt/css/css-page/page-size-014-print-ref.html
   - proof/wpt/css/css-sizing/parsing/box-sizing-invalid.html
   - proof/wpt/css/css-sizing/parsing/box-sizing-valid.html
+  - proof/wpt/css/css-sizing/parsing/max-width-invalid.html
+  - proof/wpt/css/css-sizing/parsing/max-width-valid.html
+  - proof/wpt/css/css-sizing/parsing/min-width-invalid.html
+  - proof/wpt/css/css-sizing/parsing/min-width-valid.html
   - proof/wpt/css/css-text/text-align/text-align-006.html
   - proof/wpt/css/css-text/text-align/text-align-006-ref.html
   - proof/wpt/with-local-references/margin-boxes/content-004-print.html
@@ -161,6 +167,7 @@ sources:
   - src/Pdf.php
   - src/PdfWriter.php
   - tests/AbsoluteLengthTest.php
+  - tests/BlockWidthTest.php
   - tests/BoxSizingTest.php
   - tests/ColorTest.php
   - tests/CssTest.php
@@ -245,6 +252,16 @@ The reference uses the default `content-box` and sets the content widths to 120 
 
 Separately, `BoxSizingTest.php` checks the text positions, borders and yellow background. It also takes two valid keywords and seven invalid values from the [Web Platform Tests for CSS sizing](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-sizing/parsing) and passes them to Galley's CSS parser.
 
+## Why the width test needs the yellow background
+
+In `width-limits-print.html`, the paragraph `Order 1042 paid in full` takes half the printable width, subject to [two limits](/reference/html/#width-limits). On the first sheet, half of 180 pixels is 90. The minimum raises that to 144. After 12 pixels of padding on each side, the ten characters in `Order 1042` fit exactly in 120 pixels.
+
+On the second sheet, half of 360 pixels is 180. The maximum brings that down to 168, leaving 144 pixels for `paid in full`. Those words would still fit if Galley ignored the maximum. The yellow background would extend 12 pixels too far to the right.
+
+The reference puts the two lines in separate paragraphs with content widths of 120 and 144 pixels and forces the page break. Proof compares both sheets. `BlockWidthTest.php` also checks that the original paragraph keeps one tag in the PDF.
+
+Four CSS sizing files from WPT supply 35 parser cases for `min-width` and `max-width`. PHPUnit checks that Galley accepts eight cases and rejects the other 27. Of those 27, 15 are invalid CSS and 12 use valid CSS that Galley doesn't support, such as `min-content` and `calc()`. These parser checks produce no images.
+
 ## How the reference distinguishes a corner from a side margin
 
 In `margin-positions-print.html`, the letter `A` sits in `@top-left-corner` and `B` sits just below it in `@left-top`. Both [boxes](/reference/html/#margin-boxes) are 36 pixels wide. Each letter takes 12 pixels in 20-pixel Courier. The corner aligns `A` to the right, 24 pixels from the sheet edge. The side box centers `B`, leaving 12 pixels on either side.
@@ -255,9 +272,9 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 77 comparisons. In 59 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 37 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 21 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs and one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair.
+Proof runs 78 comparisons. In 59 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 37 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 21 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs and one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair.
 
-Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references), one checks [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference) and one checks [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) in CSS Text. The remaining eleven comparisons use [local fixtures](/how-to/visual-test/) and local references.
+Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references), one checks [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference) and one checks [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) in CSS Text. The remaining twelve comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
 Of the 37 CSS Page pairs, 15 check named pages, five check pagination, nine check page sizing, three check orientation after the first page, four check margins relative to the root font size and one checks a print media query.
 
@@ -329,7 +346,7 @@ In `media-queries-001`, the background starts red. The query turns it green for 
 
 The images can still differ because the test limits the body to `4in` (384 pixels). The reference leaves all six printable inches available. The sentence `This page should have a green background.` has 41 characters including spaces. At 9.6 pixels per character, Courier fits only 40 on the narrower line. The last word, `background.`, wraps in the test and stays on the first line in the reference.
 
-Proof uses Times-Roman on both sides whenever the input comes from WPT. With those [character widths](/explanation/pagination/#counting-lines), the sentence fits on one line in both files and the images match. The eleven local fixtures and their references use Courier.
+Proof uses Times-Roman on both sides whenever the input comes from WPT. With those [character widths](/explanation/pagination/#counting-lines), the sentence fits on one line in both files and the images match. The twelve local fixtures and their references use Courier.
 
 ## Why the CSS Color tests need a taller sheet
 
@@ -398,4 +415,4 @@ Pagination case 003 would still pass if Galley ignored `avoid` entirely. A separ
 
 Even a mismatch can pass for the wrong reason. A typo in the text could make pagination case 004 differ from its reference without adding the second page. Separate PHP tests check the expected text on each page, the sheet dimensions and the background rectangle.
 
-Only the 59 unmodified pairs check the result against an upstream WPT reference. Galley renders both sides of all 77 comparisons. Proof makes no comparison with a browser.
+Only the 59 unmodified pairs check the result against an upstream WPT reference. Galley renders both sides of all 78 comparisons. Proof makes no comparison with a browser.

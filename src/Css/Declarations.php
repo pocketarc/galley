@@ -240,12 +240,14 @@ final class Declarations
 
             return [$name.'-left' => $horizontal, $name.'-right' => $horizontal];
         }
-        if (($name === 'width' || $name === 'height') && $value === 'auto') {
+        if (($value === 'auto' && in_array($name, ['width', 'min-width', 'height'], true))
+            || ($name === 'max-width' && $value === 'none')) {
             return [$name => null];
         }
-        $dimensions = ['width', 'height', 'min-height', 'margin-left', 'margin-right', 'padding-left', 'padding-right'];
-        $length = Length::parse($value, percentage: $name === 'width', viewport: true);
+        $width = in_array($name, ['width', 'min-width', 'max-width'], true);
+        $dimensions = ['height', 'min-height', 'margin-left', 'margin-right', 'padding-left', 'padding-right'];
+        $length = Length::parse($value, percentage: $width, viewport: true);
 
-        return in_array($name, $dimensions, true) && $length !== null ? [$name => $length] : [];
+        return ($width || in_array($name, $dimensions, true)) && $length !== null ? [$name => $length] : [];
     }
 }
