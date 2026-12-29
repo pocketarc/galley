@@ -350,6 +350,60 @@ final class BookmarkLabelTest extends TestCase
         self::assertSame(["\xfe\xff".mb_convert_encoding('1章1章1 2/2', 'UTF-16BE', 'UTF-8')], self::labels(Pdf::html($html)));
     }
 
+    public function testUnicodeBookmarkDestinationsWhenTheFifthSheetIsTooShort(): void
+    {
+        $css = '@page:nth(4) {height:60px} h1 {break-inside:avoid} h2 {height:40px}';
+        $body = 'A<br>B<br>C<br>D<br>E<h1 title="東京">X<br>Y</h1><h2 title="🌱">Z</h2>';
+        self::assertBookmarkDestinations($css, $body, 5, [
+            [4, '45.00', '東京 X Y 8/5'],
+            [5, '30.00', '🌱 Z 9/5'],
+        ]);
+        self::assertBookmarkDestinations($css.'@page:nth(5) {height:20px}', $body, 4, [
+            [3, '15.00', '東京 X Y 7/4'],
+            [4, '30.00', '🌱 Z 8/4'],
+        ]);
+    }
+
+    public function testUnicodeBookmarkPositionsWithAnEarlierPageBreakAndAMarginOnTheThirdSheet(): void
+    {
+        $css = '@page:left {height:60px} @page:nth(3) {height:20px; margin-top:20px}'
+            .'@page:nth(4) {height:80px} h1 {break-after:auto} h2 {height:60px}';
+        $body = 'A<br>H<br>B<br>C<h1 title="東京">D</h1><h2 title="🌱">X</h2>';
+        self::assertBookmarkDestinations($css, $body, 4, [
+            [3, '15.00', '東京 D 7/4'],
+            [4, '60.00', '🌱 X 8/4'],
+        ]);
+    }
+
+    public function testUnicodeBookmarkPageCountsWithABlankSheetBeforeANamedSection(): void
+    {
+        $css = '@page:nth(4) {height:60px} h1 {page:Notes; break-before:right} h2 {page:Notes; break-inside:avoid}';
+        $body = 'A<h1 title="東京">X<br>Y</h1><h2 title="🌱">Z</h2>';
+        self::assertBookmarkDestinations($css, $body, 4, [
+            [3, '30.00', '東京 X Y 7/4'],
+            [4, '45.00', '🌱 Z 8/4'],
+        ]);
+    }
+
+    private static function assertBookmarkDestinations(string $css, string $body, int $pages, array $expected): void
+    {
+        $rules = '@page {size:40px 40px; margin:0} @page:nth(3) {counter-set:page 7}'
+            .'h1, h2 {font:16px/20px Courier; bookmark-label:attr(title) " " content() " " counter(page) "/" counter(pages)}';
+        foreach ([false, true] as $compress) {
+            $pdf = Pdf::html('<style>'.$rules.$css.'</style>'.$body, compress: $compress);
+            preg_match_all('~(\d+) 0 obj\n<< /Type /Page /Parent ~', $pdf->output(), $ids);
+            preg_match_all('~/Dest \[(.*?)\]~', $pdf->output(), $destinations);
+            $labels = self::labels($pdf);
+            self::assertCount($pages, $ids[1]);
+            self::assertCount(count($expected), $labels);
+            self::assertCount(count($expected), $destinations[1]);
+            foreach ($expected as $index => [$sheet, $top, $label]) {
+                self::assertSame("\xfe\xff".mb_convert_encoding($label, 'UTF-16BE', 'UTF-8'), $labels[$index]);
+                self::assertSame($ids[1][$sheet - 1].' 0 R /XYZ 0 '.$top.' null', $destinations[1][$index]);
+            }
+        }
+    }
+
     public function testAUnicodeLabelCanReferToAnotherHeading(): void
     {
         $html = '<style>h1{bookmark-label:"注文 " target-text("#東京")}</style><h1>See</h1><h2 id="東京">Café</h2>';
