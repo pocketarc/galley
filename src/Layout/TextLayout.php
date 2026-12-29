@@ -9,7 +9,6 @@ use Generator;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Css\PageBreak;
-use PocketArc\Galley\Css\TextAlignment;
 use PocketArc\Galley\Html\Block;
 use PocketArc\Galley\Html\BreakType;
 use PocketArc\Galley\Html\Flow;
@@ -51,7 +50,8 @@ final class TextLayout
         private readonly int $resumeAfter = 0,
         private readonly bool $openingOnly = false,
     ) {
-        $this->breaker = new LineBreaker($flow->font, $flow->fontSizePx, $flow->lineHeightPx);
+        $breaker = new LineBreaker($flow->font, $flow->fontSizePx, $flow->lineHeightPx);
+        $this->breaker = $breaker->withSpacing($flow->rootAlignment, $flow->paper);
         $this->pageName = $flow->firstPageName;
         $this->paper = $this->paperFor($this->pageName, 0);
         $this->sheetIndex = $resumeAfter > 0 ? 1 : 0;
@@ -763,7 +763,8 @@ final class TextLayout
         $this->pendingBefore = $incoming->combine($block->breakBefore);
         $afterBreak = $this->pendingBefore === PageBreak::Forced || $this->pendingAfter === PageBreak::Forced;
         $start = $this->cursor;
-        $box = new BlockBox($block, $parent, $start);
+        $breaker = ($parent->breaker ?? $this->breaker)->withSpacing($block->alignment, $this->flow->paper);
+        $box = new BlockBox($block, $parent, $start, $breaker);
         $children = $this->contents($block->children, $box, $block->pageName);
         if (!$reservesSpace && !$block->paints && $block->height === null
             && $block->breakInside === PageBreak::Auto) {
@@ -890,17 +891,6 @@ final class TextLayout
         yield from $this->wrapLines($inline, $parent, $keepEmpty, $name, $firstInBlock);
     }
 
-    private function spacing(array $value): int
-    {
-        if ($value === []) {
-            return 0;
-        }
-        [$length, $sign] = $value;
-
-        return $sign * $length->resolve($this->flow->fontSizePx, paper: $this->flow->paper,
-            lineHeightPx: $this->flow->lineHeightPx, font: $this->flow->font);
-    }
-
     private function wrapLines(
         InlineText $inline,
         ?BlockBox $parent,
@@ -913,7 +903,8 @@ final class TextLayout
         $error = $parent?->measure($paper, $this->breaker);
         $left = $parent->contentLeft ?? $paper->printableLeftPx;
         $width = $parent->contentWidth ?? $paper->printableWidthPx;
-        $alignment = $parent->alignment ?? new TextAlignment();
+        $alignment = $parent->alignment ?? $this->flow->rootAlignment;
+        $breaker = $parent->breaker ?? $this->breaker;
         // A negative indent can move text left of the block up to the printable edge.
         $constraint = $this->sheetIndex === 0 && !$alignment->indent?->negative ? $parent?->constraint : null;
         $offset = 0;
@@ -924,10 +915,6 @@ final class TextLayout
                     $this->flow->lineHeightPx, $this->flow->font);
                 [$firstIndent, $restIndent] = $alignment->indent->offsets($pixels, $firstInBlock, $inline->start > 0);
             }
-            $word = $this->spacing($alignment->wordSpacing);
-            $letter = $this->spacing($alignment->letterSpacing);
-            $breaker = $word === 0 && $letter === 0 ? $this->breaker
-                : new LineBreaker($this->flow->font, $this->flow->fontSizePx, $this->flow->lineHeightPx, $word, $letter);
             $lines = $breaker->wrap($text, $width - $restIndent, $keepEmpty, $width - $firstIndent, $inline->breaks);
             foreach ($lines as [$line, $spaceAfter, $lineWidth]) {
                 $indent = $offset === 0 ? $firstIndent : $restIndent;
@@ -936,11 +923,11 @@ final class TextLayout
                 $wraps = $offset < strlen($text);
                 $free = $width - $indent - $lineWidth;
                 [$shift, $wordSpacing, $letterSpacing] = $alignment->offsets($line, $free, $wraps);
-                if ($word !== 0 && str_contains($line, ' ')) {
-                    $wordSpacing += $word;
+                if ($breaker->wordSpacingPx !== 0 && str_contains($line, ' ')) {
+                    $wordSpacing += $breaker->wordSpacingPx;
                 }
                 if (strlen($line) > 1) {
-                    $letterSpacing += $letter;
+                    $letterSpacing += $breaker->letterSpacingPx;
                 }
                 $position = $left + $indent + $shift;
                 $lineError = $position < $paper->printableLeftPx

@@ -175,6 +175,25 @@ final class TextSpacingTest extends TestCase
         }
     }
 
+    #[TestWith(['<p style="letter-spacing:2000em"></p>'])]
+    #[TestWith(['<div style="word-spacing:0.01em"><p style="word-spacing:normal">X</p></div>'])]
+    #[TestWith(['<html style="letter-spacing:0.01em"><body style="letter-spacing:normal">X</body>'])]
+    #[TestWith(['<div style="word-spacing:-11px"><p style="letter-spacing:-2px"></p></div>'])]
+    #[TestWith(['<p style="letter-spacing:-12px"> </p>'])]
+    public function testVisibleBlocksWithoutDirectTextStillRequireValidSpacing(string $html): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>html {font-size:20px}</style>'.$html);
+    }
+
+    public function testOnlyWinningSpacingOnVisibleBlocksNeedsToResolve(): void
+    {
+        $html = '<style>div {letter-spacing:2000em} p {word-spacing:0.01em}</style>'
+            .'<div hidden><p>X</p></div><div style="letter-spacing:normal"><p style="word-spacing:0">Y</p></div>';
+        self::assertSame(['Y'], array_column($this->lines($html), 'text'));
+        self::assertCount(1, Pdf::html('<html hidden style="letter-spacing:2000em">X')->papers);
+    }
+
     #[TestWith(['letter-spacing:-12px'])]
     #[TestWith(['word-spacing:-13px'])]
     #[TestWith(['letter-spacing:-2px; word-spacing:-11px'])]

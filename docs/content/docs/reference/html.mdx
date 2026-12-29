@@ -22,6 +22,7 @@ sources:
   - src/Css/CounterStyle.php
   - src/Css/MarginContent.php
   - src/Css/Length.php
+  - src/Css/SignedLength.php
   - src/Css/MediaMatch.php
   - src/Css/PageBreak.php
   - src/Css/TextAlign.php
@@ -1093,6 +1094,8 @@ Galley subtracts the indent before wrapping and [aligning](/reference/html/#text
 ## Letter and word spacing
 
 Use `letter-spacing` and `word-spacing` on `html`, `body` or a [content block](/reference/html/#content-blocks). Each accepts `normal` (the default) or one signed [length](/reference/html/#lengths). Child blocks inherit each value independently. Use `normal` to reset either adjustment to zero.
+
+Galley checks the winning values on each visible block, including empty blocks. Invalid spacing on a parent raises an error even if every child resets that property to `normal`.
 
 | Property | Where Galley adds the length |
 | --- | --- |

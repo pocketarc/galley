@@ -40,6 +40,15 @@ final class TextExtractionTest extends TestCase
         self::assertMatchesRegularExpression('/\Abook\n?shop sale\nBOX-123456\nNorth\nEast\z/', $text);
     }
 
+    #[TestWith([Font::Courier])]
+    #[TestWith([Font::TimesRoman])]
+    public function testLetterAndWordSpacingPreserveOriginalCaseAndSpaces(Font $font): void
+    {
+        $html = '<html style="font-size:20px"><h1 style="text-transform:uppercase;letter-spacing:1px;word-spacing:2px">'
+            .'Order <span>ab</span> 17</h1>';
+        self::assertSame('Order ab 17', $this->extractText(Pdf::html($html, font: $font)->output()));
+    }
+
     private function extractText(string $pdf): string
     {
         $process = proc_open(['pdftotext', '-raw', '-nopgbrk', '-eol', 'unix', '-', '-'], [
