@@ -62,7 +62,7 @@ Galley divides the remaining width equally between the left and right margins. T
 
 Galley applies the same cascade rules to logical properties and their physical equivalents. For example, `padding-left: 8px; padding-inline-start: 12px` sets the left padding to 12 pixels because `padding-inline-start` comes last.
 
-Galley supports all 148 [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), hex values, `rgb()`, `rgba()`, `hsl()`, `hsla()` and `color(srgb …)`. Use three or six hex digits. Four or eight digits also work if the alpha channel is fully opaque.
+Galley supports all 148 [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), hex values, `rgb()`, `rgba()`, `hsl()`, `hsla()`, `hwb()` and `color(srgb …)`. Use three or six hex digits. You can also use four or eight digits if the alpha channel is fully opaque.
 
 Both `rgb()` and `rgba()` accept spaces or commas between channels. With spaces, you can mix numbers and percentages, as in `rgb(0 50% 0 / 1)`. With commas, use three numbers or three percentages. In either syntax, omit the alpha channel or set it to `1` or `100%` for full opacity.
 
@@ -70,7 +70,9 @@ For example, `rebeccapurple`, `#639`, `#639f`, `#663399`, `#663399ff`, `rgb(102 
 
 Use `hsl()` or `hsla()` to set hue, saturation and lightness. `hsl(270 50% 40%)`, `rebeccapurple` and `color(srgb 0.4 0.2 0.6)` all give you the same purple. For a lighter purple, increase the lightness to `60%`.
 
-In `color(srgb …)`, set each red, green and blue channel to a number from 0 to 1 or a percentage from 0% to 100%. All three functions require fully opaque colors.
+Use `hwb()` to mix a hue with white and black. Separate the values with spaces. For example, `hwb(270 20% 40%)` and `#663399` specify the same purple. If white and black total 100% or more, the shade of gray depends only on their ratio.
+
+In `color(srgb …)`, specify the red, green and blue channels in that order. For each channel, use a number from 0 to 1 or a percentage from 0% to 100%. With any color function, the resulting color must be fully opaque.
 
 Text is black by default. Set `color` on `html` to change the text color throughout the document, including headers and footers.
 
@@ -185,12 +187,12 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof runs 122 visual comparisons. For 87 of them, Proof uses unmodified inputs and references from Web Platform Tests (WPT).
+Proof runs 127 visual comparisons. In 92 of them, it uses unmodified inputs and references from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
 | [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) | 40 |
-| CSS Color | 40 |
+| CSS Color | 45 |
 | CSS Text | 1 |
 | CSS Logical Properties | 1 |
 | HTML | 5 |
@@ -207,7 +209,7 @@ Proof uses its default print settings for the CSS Page tests.
 - In 1 test for [page outlines](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-010-print.html), the page has a green outline at the edge of the sheet. In the reference, a block has a green border and enough padding to put the text in the same position.
 - In one test for [page borders](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-011-print.html), the sheet remains visible even with `display: none` in `@page`. In the reference, `body` has the same black border.
 
-The 40 [CSS Color tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) cover `rebeccapurple`, all four hex formats, RGB, and HSL. Proof uses six-digit hex values for the reference colors in most tests. In three tests, Proof compares HSL colors outside the sRGB gamut with `color(srgb …)` references. All 40 tests use 5-by-4-inch sheets so the instructions and the colored square fit on one page.
+Proof checks `rebeccapurple`, all four hex formats, RGB, HSL and HWB in the 45 [CSS Color tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color). Most reference colors are six-digit hex values. In three tests, Proof compares HSL colors outside the sRGB gamut with `color(srgb …)` references. In five others, it compares HWB colors with hex or RGB references. Proof uses 5-by-4-inch sheets for all 45 tests so that the instructions and the colored square fit on one page.
 
 The [CSS Text test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align/text-align-006.html) checks that `text-align: start` places "Filler Text" at the left edge of a blue box.
 

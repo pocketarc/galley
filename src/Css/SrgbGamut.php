@@ -17,11 +17,16 @@ final class SrgbGamut
             return $clip();
         }
         $linear = array_map(self::linear(...), $rgb);
-        if (!array_all($linear, static fn (float $value): bool => is_finite($value))) {
+        $finite = static fn (float $value): bool => is_finite($value);
+        if (array_all($linear, $finite)) {
+            $lab = self::toOklab($linear);
+        } elseif (array_all($rgb, $finite)) {
+            $lab = self::scaledOklab($rgb);
+        } else {
             return null;
         }
 
-        [$lightness, $a, $b] = $lab = self::toOklab($linear);
+        [$lightness, $a, $b] = $lab;
         if ($lightness >= 1) {
             return 'ffffff';
         }
@@ -79,13 +84,25 @@ final class SrgbGamut
         return sqrt(($first[0] - $second[0]) ** 2 + ($first[1] - $second[1]) ** 2 + ($first[2] - $second[2]) ** 2);
     }
 
-    private static function linear(float $channel): float
+    private static function scaledOklab(array $rgb): array
+    {
+        $scale = max(array_map(abs(...), $rgb));
+        $linear = array_map(static fn (float $value): float => self::linear($value, $scale), $rgb);
+
+        // Oklab's cube roots reduce the exponent on the shared scale
+        // factor from 2.4 to 2.4 / 3.
+        $restore = $scale ** (2.4 / 3);
+
+        return array_map(static fn (float $value): float => $value * $restore, self::toOklab($linear));
+    }
+
+    private static function linear(float $channel, float $scale = 1): float
     {
         if (abs($channel) <= 0.04045) {
-            return $channel / 12.92;
+            return $channel / 12.92 * $scale ** -2.4;
         }
 
-        return ($channel < 0 ? -1 : 1) * ((abs($channel) + 0.055) / 1.055) ** 2.4;
+        return ($channel < 0 ? -1 : 1) * ((abs($channel) + 0.055) / 1.055 / $scale) ** 2.4;
     }
 
     private static function encoded(float $channel): float

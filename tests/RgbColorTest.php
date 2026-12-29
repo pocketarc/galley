@@ -111,7 +111,7 @@ final class RgbColorTest extends TestCase
             'rgb(0 0 0 / .999999999999999999)', 'rgba(0 0 0 / 0e100)', 'rgb(1 2 3 / 10e-2)',
             'rgb(1 2 3 1)', 'rgb(1 2 3 /)', 'rgb(1 2 3/1/1)', 'rgb(1, 2, 3 / 1)', 'rgb(1 2 3, 1)',
             'rgb(1. 2 3)', 'rgb(. 2 3)', 'rgb(% 2 3)', 'rgb(e2 2 3)', 'rgb(+ 2 3)', 'rgb(1e+ 2 3)',
-            'rgb(1 2 3 %)', 'rgb(1 2 3) red', 'rgb (1 2 3)', 'rgb(1 2 3', 'rgb(calc(1) 2 3)', 'hwb(0 0% 0%)',
+            'rgb(1 2 3 %)', 'rgb(1 2 3) red', 'rgb (1 2 3)', 'rgb(1 2 3', 'rgb(calc(1) 2 3)', 'hwba(0 0% 0%)',
         ] as $value) {
             yield ['p { color: '.$value.' }'];
         }
