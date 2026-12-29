@@ -33,7 +33,25 @@ sources:
   - proof/wpt/css/css-color/hex-004.html
   - proof/wpt/css/css-color/named-001.html
   - proof/wpt/css/css-color/parsing/color-computed-named-color.html
+  - proof/wpt/css/css-color/parsing/color-invalid-rgb.html
+  - proof/wpt/css/css-color/parsing/color-valid-rgb.html
   - proof/wpt/css/css-color/rebeccapurple-ref.html
+  - proof/wpt/css/css-color/rgb-001.html
+  - proof/wpt/css/css-color/rgb-002.html
+  - proof/wpt/css/css-color/rgb-003.html
+  - proof/wpt/css/css-color/rgb-004.html
+  - proof/wpt/css/css-color/rgb-005.html
+  - proof/wpt/css/css-color/rgb-006.html
+  - proof/wpt/css/css-color/rgb-007.html
+  - proof/wpt/css/css-color/rgb-008.html
+  - proof/wpt/css/css-color/rgba-001.html
+  - proof/wpt/css/css-color/rgba-002.html
+  - proof/wpt/css/css-color/rgba-003.html
+  - proof/wpt/css/css-color/rgba-004.html
+  - proof/wpt/css/css-color/rgba-005.html
+  - proof/wpt/css/css-color/rgba-006.html
+  - proof/wpt/css/css-color/rgba-007.html
+  - proof/wpt/css/css-color/rgba-008.html
   - proof/wpt/css/css-page/basic-pagination-001-print.html
   - proof/wpt/css/css-page/basic-pagination-001-print-ref.html
   - proof/wpt/css/css-page/basic-pagination-002-print.html
@@ -148,6 +166,7 @@ sources:
   - tests/PageGeometryTest.php
   - tests/PageNumberingTest.php
   - tests/ReftestTest.php
+  - tests/RgbColorTest.php
   - tests/TextAlignTest.php
   - tests/TextColorTest.php
   - tests/TextLayoutTest.php
@@ -209,7 +228,7 @@ If Galley took the header color from `body`, the first header would turn maroon 
 
 ## What the upstream cases check
 
-Proof runs 59 comparisons. In 43 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 37 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, five [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs and one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair.
+Proof runs 75 comparisons. In 59 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 37 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 21 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs and one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references), one checks [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference) and one checks [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) in CSS Text. The remaining nine comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -287,19 +306,23 @@ Proof uses Times-Roman on both sides whenever the input comes from WPT. With tho
 
 ## Why the CSS Color tests need a taller sheet
 
-The four hex tests each stack two paragraphs 192 pixels wide and 96 pixels high. The upper paragraph has a green background. The lower one starts red, then a later rule sets it to the same green. With [zero margins](/reference/html/#block-layout) where the paragraphs meet, the result should match a single 192-pixel square.
+The four hex tests and 16 RGB tests each stack two paragraphs 192 pixels wide and 96 pixels high. The upper paragraph has a green background. The lower one starts red, then a later rule sets it to the same green. With [zero margins](/reference/html/#block-layout) where the paragraphs meet, the result should match a single 192-pixel square.
 
 Proof's default sheet leaves exactly 192 pixels of printable height. The instructions above the square take another 20 pixels. On that sheet, the first half fits below the instructions and the second moves to page two. The reference square moves to page two intact. The images would differ even if Galley got the colors right.
 
-Only the five CSS Color pairs start with a 5-by-4-inch sheet (480 by 384 pixels). Proof keeps the 48-pixel margins and Times-Roman font it uses for CSS Page. The taller sheet leaves 288 pixels of printable height, enough for the instructions and the whole square.
+Only the 21 CSS Color pairs start with a 5-by-4-inch sheet (480 by 384 pixels). Proof keeps the 48-pixel margins and Times-Roman font it uses for CSS Page. The taller sheet leaves 288 pixels of printable height, enough for the instructions and the whole square.
 
 In `hex-001`, both halves and the reference use `#008000`. The test can still fail if the earlier red background wins or a gap separates the halves. In `hex-002`, the lower half adds a fully opaque alpha channel (`#008000FF`). In `hex-003` and `hex-004`, the short forms `#070` and `#070F` must match the darker green `#007700`.
 
-The fifth test, `named-001`, puts a 160-pixel square filled with `rebeccapurple` inside a red square of the same size. The reference draws just one square in `#663399`. If Galley paints the parent last, the square turns red. If it omits the red square entirely, the images can still match. `ColorTest.php` checks the colors, positions and sizes of the rectangles in each PDF, including the red square hidden under the purple one.
+The eight `rgb()` tests and eight `rgba()` tests share one reference, `greensquare-ref.html`. It fills the entire square with `#008000`. In `rgb-001`, the lower half uses `rgb(0% 50% 0%)`. Half of 255 is 127.5. If Galley rounded down to 127, only the lower half would differ from the reference. Proof compares every pixel, so it catches even that one-step difference in green.
 
-### How PHP checks the other 147 color names
+The `named-001` test puts a 160-pixel square filled with `rebeccapurple` inside a red square of the same size. The reference draws just one square in `#663399`. If Galley paints the parent last, the square turns red. If it omits the red square entirely, the images can still match. `ColorTest.php` checks the colors, positions and sizes of the rectangles in each PDF, including the red square hidden under the purple one. It also checks the instructions above each square.
 
-The five tests, their three references and `parsing/color-computed-named-color.html` all come unchanged from the same WPT revision. Only `rebeccapurple` has a visual test in this set. For the other 147 [color names](/reference/html/#color), `ColorTest.php` reads the parsing file as text and extracts the expected RGB values. It checks each value by parsing the lowercase name for text and backgrounds and the uppercase name for solid borders. This PHP check runs separately from Proof and never executes the WPT JavaScript.
+### What the color parsing tests catch
+
+Only `rebeccapurple` has a visual test of its own among the 148 [color names](/reference/html/#color). For the other 147, `ColorTest.php` reads the expected RGB values from `parsing/color-computed-named-color.html`. It checks each lowercase name for text and backgrounds and each uppercase name for solid borders.
+
+The green squares all use valid colors. They would still match if Galley accepted a mixture of numbers and percentages in the [comma-separated form](/reference/html/#rgb-functions). `RgbColorTest.php` checks that Galley rejects all 30 examples in `parsing/color-invalid-rgb.html`, including `rgb(10%, 50%, 0)`. It also compares 12 literal colors in `parsing/color-valid-rgb.html` with their expected RGB values. These PHP tests read the three WPT files as text and run separately from Proof without executing JavaScript.
 
 ## Why page counters use local references
 
@@ -342,4 +365,4 @@ Pagination case 003 would still pass if Galley ignored `avoid` entirely. A separ
 
 Even a mismatch can pass for the wrong reason. A typo in the text could make pagination case 004 differ from its reference without adding the second page. Separate PHP tests check the expected text on each page, the sheet dimensions and the background rectangle.
 
-Only the 43 unmodified pairs check the result against an upstream WPT reference. Galley renders both sides of all 59 comparisons. Proof makes no comparison with a browser.
+Only the 59 unmodified pairs check the result against an upstream WPT reference. Galley renders both sides of all 75 comparisons. Proof makes no comparison with a browser.
