@@ -11,8 +11,8 @@ final readonly class TextAlignment
         private TextAlign $last = TextAlign::Auto,
         private string $method = 'auto',
         public ?TextIndent $indent = null,
-        public array $wordSpacing = [],
-        public array $letterSpacing = [],
+        public ?SignedLength $wordSpacing = null,
+        public ?SignedLength $letterSpacing = null,
         public bool $anywhere = false,
     ) {}
 
@@ -22,8 +22,8 @@ final readonly class TextAlignment
         $last = $style['text-align-last'] ?? $this->last;
         $method = $style['text-justify'] ?? $this->method;
         $indent = $style['text-indent'] ?? $this->indent;
-        $word = $style['word-spacing'] ?? $this->wordSpacing;
-        $letter = $style['letter-spacing'] ?? $this->letterSpacing;
+        $word = array_key_exists('word-spacing', $style) ? $style['word-spacing'] : $this->wordSpacing;
+        $letter = array_key_exists('letter-spacing', $style) ? $style['letter-spacing'] : $this->letterSpacing;
         $anywhere = $style['line-break'] ?? $this->anywhere;
 
         return $all === $this->all && $last === $this->last && $method === $this->method && $indent === $this->indent
