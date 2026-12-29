@@ -10,6 +10,8 @@ use PocketArc\Galley\Font;
 
 final readonly class TextRun
 {
+    private const array DUTCH = ['nl', 'nld', 'dut'];
+
     public function __construct(
         public string $text,
         private TextTransform $transform,
@@ -19,15 +21,14 @@ final readonly class TextRun
         public array $decorations = [],
     ) {}
 
-    public function display(string $before, ?string $language): string
+    public function display(string $before, ?string $language, ?string $previousLanguage = null): string
     {
-        $language = $this->language->tag ?? $language;
-        $primary = $language === null ? '' : strtolower(substr($language, 0, strcspn($language, '-')));
+        $primary = self::primary($this->language->tag ?? $language);
         $display = match ($this->transform) {
             TextTransform::None => $this->text,
             TextTransform::Uppercase => strtoupper($this->text),
             TextTransform::Lowercase => strtolower($this->text),
-            TextTransform::Capitalize => $this->capitalize($before, in_array($primary, ['nl', 'nld', 'dut'], true)),
+            TextTransform::Capitalize => $this->capitalize($before, in_array($primary, self::DUTCH, true), $previousLanguage),
         };
         if (in_array($primary, ['tr', 'tur', 'az', 'aze'], true)) {
             for ($i = 0; $i < strlen($display); ++$i) {
@@ -40,16 +41,25 @@ final readonly class TextRun
         return $display;
     }
 
-    private function capitalize(string $before, bool $dutch): string
+    private static function primary(?string $language): string
     {
-        // Recognizing an apostrophe within a word or a Dutch IJ can
-        // require letters from an adjacent span.
+        return $language === null ? '' : strtolower(substr($language, 0, strcspn($language, '-')));
+    }
+
+    private function capitalize(string $before, bool $dutch, ?string $previousLanguage): string
+    {
+        // A non-Dutch prefix still affects word boundaries, but its final 'i' cannot form a Dutch 'ij'.
         $prefix = substr($before, -3);
+        $start = strlen($prefix);
+        if ($dutch && in_array(self::primary($previousLanguage), self::DUTCH, true)) {
+            --$start;
+        }
         $initial = $dutch ? '(?:[Ii][Jj]|[a-z])' : '[a-z]';
         $result = preg_replace_callback(
             "/(?<![A-Za-z0-9_])(?<![A-Za-z0-9_]')".$initial.'/',
-            static fn (array $match) => strtoupper($match[0]),
+            static fn (array $match) => $match[0][1] < $start ? $match[0][0] : strtoupper($match[0][0]),
             $prefix.$this->text,
+            flags: PREG_OFFSET_CAPTURE,
         );
 
         return substr($result, strlen($prefix));

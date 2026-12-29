@@ -165,9 +165,10 @@ final class TextDecorationTest extends TestCase
         self::assertSame(3, substr_count($pdf, '/Artifact BMC'));
         self::assertSame(1, substr_count($pdf, ' Tj'));
         self::assertStringContainsString('/ToUnicode ', $pdf);
+        self::assertStringContainsString('/Properties << /L1 << /Lang (fr) >> >>', $pdf);
         self::assertMatchesRegularExpression('~/Artifact BMC\nq\n0.000000 0.501961 0.000000 rg.*'
             .'/Artifact BMC\nq\n0.000000 0.000000 0.501961 rg.*/P << /MCID 0 >> BDC\nBT.*'
-            .'/Span << /Lang \(fr\) >> BDC.*<4c49565245> Tj.*ET\nEMC\n/Artifact BMC\nq\n1.000000 0.000000 0.000000 rg~s', $pdf);
+            .'/Span /L1 BDC.*<4c49565245> Tj.*ET\nEMC\n/Artifact BMC\nq\n1.000000 0.000000 0.000000 rg~s', $pdf);
     }
 
     #[TestWith(['text-decoration:underline solid solid'])]

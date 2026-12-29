@@ -11,8 +11,9 @@ use PocketArc\Galley\Html\TextRun;
 final class InlineText
 {
     public private(set) string $text = '';
-    public private(set) ?string $original = null;
-    private array $breaks = [];
+    public private(set) array $breaks = [];
+    public private(set) int $start = 0;
+    private ?string $original = null;
     private bool $pendingBreak = false;
     private array $styles = [];
     private array $fonts = [];
@@ -38,9 +39,12 @@ final class InlineText
     public function append(string|TextRun $part): void
     {
         $raw = is_string($part) ? $part : $part->text;
-        $display = is_string($part) ? $part : $part->display($this->original ?? $this->text, $this->language);
+        [$previous, $previousLanguage, $previousDecorations] = $this->styles === [] ? [$this->baseColor, null, []]
+            : $this->styles[array_key_last($this->styles)];
+        $display = is_string($part) ? $part
+            : $part->display($this->original ?? $this->text, $this->language, $previousLanguage->tag ?? $this->language);
         $trim = $this->text === '' || str_ends_with($this->text, ' ');
-        $piece = preg_replace('/\s+/', ' ', $trim ? ltrim($display) : $display);
+        $piece = self::collapse($display, $trim);
         if ($piece === '') {
             return;
         }
@@ -62,25 +66,32 @@ final class InlineText
             $language = null;
         }
         $decorations = $part instanceof TextRun ? $part->decorations : [];
-        [$previous, $previousLanguage, $previousDecorations] = $this->styles === [] ? [$this->baseColor, null, []]
-            : $this->styles[array_key_last($this->styles)];
         if ($color !== $previous || $language?->tag !== $previousLanguage?->tag || $decorations !== $previousDecorations) {
             $this->styles[$offset] = [$color, $language, $decorations];
         }
         if ($display !== $raw) {
             $this->original ??= $this->text;
-            $this->original .= preg_replace('/\s+/', ' ', $trim ? ltrim($raw) : $raw);
+            $this->original .= self::collapse($raw, $trim);
         } elseif ($this->original !== null) {
             $this->original .= $piece;
         }
         $this->text .= $piece;
     }
 
-    public function breaksFrom(int $offset): array
+    private static function collapse(string $text, bool $trim): string
     {
-        if ($offset === 0) {
-            return $this->breaks;
-        }
+        $collapsed = preg_replace('/\s+/', ' ', $text);
+
+        return $trim ? ltrim($collapsed, ' ') : $collapsed;
+    }
+
+    public function trimEnd(): void
+    {
+        $this->text = rtrim($this->text, ' ');
+    }
+
+    public function slice(int $offset): self
+    {
         $remaining = [];
         foreach ($this->breaks as $at => $_) {
             if ($at > $offset) {
@@ -88,28 +99,45 @@ final class InlineText
             }
         }
 
-        return $remaining;
+        $slice = clone $this;
+        $slice->text = substr($this->text, $offset);
+        $slice->breaks = $remaining;
+        $slice->start += $offset;
+
+        return $slice;
     }
 
-    public function fontsFrom(int $offset, int $length): array
+    public function originalFor(int $offset, string $line): ?string
     {
-        if ($this->fonts === [] || ($offset === 0 && array_key_last($this->fonts) < $length)) {
+        if ($this->original === null) {
+            return null;
+        }
+        $source = substr($this->original, $this->start + $offset, strlen($line));
+
+        return $source === $line ? null : $source;
+    }
+
+    public function fonts(): array
+    {
+        $length = strlen($this->text);
+        if ($this->fonts === [] || ($this->start === 0 && array_key_last($this->fonts) < $length)) {
             return $this->fonts;
         }
         $remaining = [];
         foreach ($this->fonts as $at => $font) {
-            if ($at >= $offset + $length) {
+            if ($at >= $this->start + $length) {
                 break;
             }
-            $remaining[max(0, $at - $offset)] = $font;
+            $remaining[max(0, $at - $this->start)] = $font;
         }
 
         return $remaining;
     }
 
-    public function takeStyles(int $offset, int $length): array
+    public function takeStyles(int $offset, int $length): LineStyle
     {
-        // A change in sheet width can force rewrapping mid-span.
+        // When the sheet width changes, wrapping can resume mid-span.
+        $offset += $this->start;
         while (($at = key($this->fonts)) !== null && $at <= $offset) {
             $this->activeFont = $this->fonts[$at];
             next($this->fonts);
@@ -124,7 +152,7 @@ final class InlineText
             [$this->activeColor, $this->activeLanguage, $this->activeDecorations] = $this->styles[$at];
             next($this->styles);
         }
-        $first = $this->activeColor;
+        $firstColor = $this->activeColor;
         $colors = [];
         $languages = $this->activeLanguage === null ? [] : [0 => $this->activeLanguage];
         $decorations = $this->activeDecorations === [] ? [] : [0 => $this->activeDecorations];
@@ -144,6 +172,7 @@ final class InlineText
             next($this->styles);
         }
 
-        return [$first, $colors, $languages, $firstFont, $fonts, $decorations];
+        return new LineStyle($firstColor, $firstFont,
+            colorChanges: $colors, languageChanges: $languages, fontChanges: $fonts, decorationChanges: $decorations);
     }
 }
