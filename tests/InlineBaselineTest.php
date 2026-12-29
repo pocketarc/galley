@@ -85,14 +85,32 @@ final class InlineBaselineTest extends PaginationTestCase
         self::assertSame([0 => $outer, 1 => $inner, 2 => $outer, 3 => 0], $line->riseChanges);
     }
 
-    public function testDecorationsStayWithTheBaselineOfTheElementThatStartedThem(): void
+    #[TestWith([40, 54])]
+    #[TestWith([-40, 14])]
+    public function testTrimmingASpaceKeepsTheHeightOfAShiftedSpan(int $rise, int $baseline): void
+    {
+        $css = '@page {size:100px 60px; margin:0} p {text-align:right} span {vertical-align:'.$rise.'px}';
+        $style = '<style>'.$css.'</style>';
+        $empty = Pdf::html($style.'<p>A<span></span><br>B</p>')->output();
+        foreach ([' ', " \t  "] as $space) {
+            $body = '<p>A<span>'.$space.'</span><br>B</p>';
+            $pages = $this->pages($body, $css, '');
+            self::assertSame([[['A', 90.4, $baseline]], [['B', 90.4, 14]]], $this->lines($pages));
+            self::assertSame([], $pages[0][0]->riseChanges);
+            self::assertSame($empty, Pdf::html($style.$body)->output());
+        }
+    }
+
+    #[TestWith(['green', '008000'])]
+    #[TestWith(['navy', '000080'])]
+    public function testDecorationsStayWithTheBaselineOfTheElementThatStartedThem(string $color, string $hex): void
     {
         $css = 'p {font:20px Courier; text-decoration:underline navy}'
-            .'sup {font-size:inherit; vertical-align:5px; text-decoration:underline green}';
+            .'sup {font-size:inherit; vertical-align:5px; text-decoration:underline '.$color.'}';
         [[$line]] = $this->pages('<p>A<sup>B</sup>C</p>', $css, '@page {margin:0}');
         self::assertEquals([
             new Rectangle('000080', 0, 25, 36, 1),
-            new Rectangle('008000', 12, 20, 12, 1),
+            new Rectangle($hex, 12, 20, 12, 1),
         ], $line->decorations()['underline']);
     }
 

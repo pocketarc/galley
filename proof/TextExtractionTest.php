@@ -53,6 +53,21 @@ final class TextExtractionTest extends TestCase
         self::assertSame(["X\nAb\nc", 'Defg'], $this->extractPages(Pdf::html($html)->output()));
     }
 
+    public function testCopyingSubscriptsAndSuperscriptsKeepsDigitsInReadingOrder(): void
+    {
+        $html = '<style>p {font:30px monospace; text-transform:uppercase}</style>'
+            .'<p>H<sub>2</sub>O</p><p>Area in m<sup>2</sup></p>';
+        self::assertSame(["H2O\nArea in m2"], $this->extractPages(Pdf::html($html)->output()));
+    }
+
+    public function testCopyingRaisedTextPreservesCaseWhenThePageWidthChanges(): void
+    {
+        $html = '<style>@page {size:48px 60px; margin:0} @page:first {size:24px 30px}'
+            .'span {font:20px monospace; vertical-align:6px} p {font:10px Courier; text-transform:uppercase}</style>'
+            .'<p><span>AbcdEf</span>g</p>';
+        self::assertSame(['Ab', "cdEf\ng"], $this->extractPages(Pdf::html($html)->output()));
+    }
+
     public function testCopyingTransformedTextAcrossBlockFontsPreservesTheOriginalCase(): void
     {
         $html = '<style>html {text-transform:uppercase; letter-spacing:1px}'
