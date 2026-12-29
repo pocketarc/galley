@@ -77,8 +77,8 @@ final class PdfWriter
                 $stream .= self::drawRectangle(new Rectangle($pageBackground, 0, 0, $paper->widthPx, $paper->heightPx), $paper);
             }
             if ($bodyBackground !== null) {
-                $stream .= self::drawRectangle(new Rectangle($bodyBackground,
-                    $paper->marginLeftPx, $paper->marginTopPx, $paper->printableWidthPx, $paper->printableHeightPx), $paper);
+                $stream .= self::drawRectangle(new Rectangle($bodyBackground, $paper->marginLeftPx, $paper->marginTopPx,
+                    $paper->widthInsideMarginsPx, $paper->heightInsideMarginsPx), $paper);
             }
             $paragraphs = [];
             foreach ($page as $item) {

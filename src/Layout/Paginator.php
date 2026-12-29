@@ -341,7 +341,7 @@ final class Paginator
 
         $top = $rows[0]->top;
         $bottom = $rows[array_key_last($rows)]->bottom;
-        $margin = $paper->marginTopPx;
+        $printableTop = $paper->printableTopPx;
         $painted = [];
         $page = [];
         foreach ($rows as $row) {
@@ -351,16 +351,16 @@ final class Paginator
                     $painted[$id] = true;
                     // The box may already have the next fragment's dimensions when Galley paints the previous sheet.
                     $box->measure($paper, $breaker);
-                    foreach ($box->rectangles($top, $bottom, $margin) as $rectangle) {
+                    foreach ($box->rectangles($top, $bottom, $printableTop) as $rectangle) {
                         $page[] = $rectangle;
                     }
                 }
             }
             $line = $row->line;
             if ($line !== null) {
-                // Mirrored margins can shift the text horizontally without changing line breaks.
-                $left = $line->leftPx + $paper->marginLeftPx - $row->paper->marginLeftPx;
-                $page[] = new TextLine($line->text, $left, $margin + $line->baselinePx - $top,
+                // Different margins or padding on facing pages can shift text without changing line breaks.
+                $left = $line->leftPx + $paper->printableLeftPx - $row->paper->printableLeftPx;
+                $page[] = new TextLine($line->text, $left, $printableTop + $line->baselinePx - $top,
                     $line->fontSizePx, $line->paragraph, $line->spaceAfter, $line->color);
             }
         }

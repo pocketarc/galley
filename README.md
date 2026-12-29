@@ -6,7 +6,7 @@ Galley wraps printable ASCII text on US Letter pages by default. You can use pla
 
 Use `<main>`, `<article>`, `<section>`, `<aside>`, `<nav>`, `<header>`, `<footer>`, `<hgroup>` and `<search>` to organize your document. Galley renders each as a block by default, like `<div>`. To insert a page break between adjacent articles, use `article + article { break-before: page }`. Each `<header>` or `<footer>` appears once in the document. To repeat a label on every page, use a page margin box.
 
-Set the paper size and margins with `@page` in a `<style>` element. Galley supports CSS for text wrapping, spacing and page breaks. Apply them in `<style>` or in a block's `style` attribute.
+Set the paper size with an `@page` rule in a `<style>` element. You can set the page margins and padding in the same rule. To control text wrapping, spacing and page breaks, put the CSS in the `<style>` element or in a block's `style` attribute.
 
 Use `p:nth-of-type(even) { background: #eef }` to shade every second paragraph under each parent. If a parent contains a `div` followed by two paragraphs, Galley shades the second paragraph. With `p:nth-child(even)`, Galley counts the `div` too and shades the first paragraph instead. Neither count resets at a page break.
 
@@ -24,7 +24,7 @@ For example, `<p style="text-align: right">Total 42</p>` places the total at the
 
 Galley lays out text from left to right, so `start` means `left` and `end` means `right`.
 
-Use `@page :first { background: #eef }` to shade the entire first sheet, including its margins. Galley paints the `body` background over the printable area of each sheet. The page background remains visible in the margins. You can also set a background color and a solid border on individual blocks inside `body`.
+Use `@page :first { background: #eef }` to shade the entire first sheet, including its margins. The `body` background covers the area inside the page margins, including any page padding. You can also set a background color and a solid border on individual blocks inside `body`.
 
 Use `padding` to set the space inside a block. In `<p style="padding: 7px 12px 11px">Order 17</p>`, Galley leaves 7 pixels above the text, 12 pixels on each side and 11 pixels below it. When a paragraph spans pages, Galley applies top padding only above the first line and bottom padding only below the last. Vertical padding takes up space even if the block is empty.
 
@@ -121,6 +121,8 @@ Use pixels (`px`), inches (`in`), centimeters (`cm`), millimeters (`mm`), quarte
 
 Set the document's default text size with `font-size` on `:root`. Galley uses that size for both `1em` and `1rem` in block dimensions. Use `@page { margin: 10px 20px 30px 40px }` to set the top, right, bottom and left margins in that order. Galley calculates left and right margin percentages from the sheet width and top and bottom margin percentages from the sheet height.
 
+Use `@page { margin: 24px; padding: 8px 12px }` to leave space between the page margins and the text. The text starts 36 pixels from the left edge of the sheet. A header in `@top-left` still starts 24 pixels from that edge. Galley uses the same sheet dimensions to calculate percentages for page padding and margins.
+
 Use `width: 10ch` to fit ten digits on one line. One `ch` is the width of the digit `0` in the selected font. At a font size of 16 pixels, `10ch` is 96 pixels in Courier and 80 pixels in Times-Roman. In Times-Roman, `W` is wider than `0`. Ten `W` characters can span two lines in a `10ch` column.
 
 One `rch` is the width of `0` in the root element's font. In Galley, `1rch` equals `1ch` because Galley uses one font and one font size throughout the document.
@@ -175,7 +177,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof runs 118 visual comparisons. For 84 of them, Proof uses unmodified inputs and references from Web Platform Tests (WPT).
+Proof runs 119 visual comparisons. For 84 of them, Proof uses unmodified inputs and references from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
@@ -202,7 +204,7 @@ In the [CSS Logical Properties test](https://github.com/web-platform-tests/wpt/b
 
 The five [HTML tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) check which paragraphs Galley hides by default and when CSS can override `hidden`.
 
-For 9 more, Proof uses WPT inputs and local references. The remaining 25 use local inputs and references. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
+For 10 more comparisons, Proof pairs WPT inputs with local references. Both the inputs and references are local for the remaining 25. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
 
 PHPUnit checks the positions of all 16 letters in the WPT [margin box alignment test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/alignment-001-print.html). Before rendering, PHPUnit removes two unsupported font declarations from an in-memory copy of the HTML. Galley renders the letters in its default font, Courier.
 
@@ -213,6 +215,8 @@ Proof compares five original [page counter inputs](https://github.com/web-platfo
 Proof also compares the original [facing pages test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-left-right-001-print.html) with a local reference. The upstream reference uses clipping and vertical margins that Galley doesn't support. The local reference uses fixed-height blocks to position the yellow squares in opposite corners.
 
 In the [page background test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-006-print.html), the `body` background is yellow on both sheets. The margins are white on the first sheet and blue on the second. The upstream reference uses vertical margins with `display: flow-root`. Galley doesn't support that combination. In the local reference, each yellow block has 50 pixels of padding around it.
+
+In the [page padding test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-007-print.html), the page padding is set in percentages to position a yellow rectangle on a pink sheet. In the upstream reference, the border width differs on each side. Galley supports only one border width per block. In the local reference, the rectangle is positioned with a spacer and a left margin.
 
 The upstream reference for the [`text-align: end` test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align/text-align-007.html) uses `direction: rtl`. Galley doesn't support right-to-left text, so Proof uses a local reference. In that reference, 314 pixels of left padding place "Filler Text" at the box's right edge.
 

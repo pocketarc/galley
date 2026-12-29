@@ -41,6 +41,7 @@ sources:
   - tests/PageBackgroundTest.php
   - tests/PageGeometryTest.php
   - tests/PageNumberingTest.php
+  - tests/PagePaddingTest.php
   - tests/TextLayoutTest.php
   - tests/PdfTest.php
   - tests/RootLineHeightTest.php
@@ -61,6 +62,8 @@ With Times-Roman, Galley adds up the widths of the individual characters, includ
 ## What moves the first line
 
 On a fixed sheet, moving space from one margin to the opposite margin shifts the text without changing how much fits. With `@page { margin: 16px 24px 48px 40px }` on the original slip, the left and right margins still take 64 pixels between them. So do the top and bottom margins. The order number moves eight pixels right and 16 pixels up. The same four lines fit.
+
+Adding `@page { padding: 10px 0 }` to the original slip takes ten pixels from the top and ten from the bottom on every sheet. That leaves 60 pixels for three lines. The order number and the first two titles fit on page one. The other two titles move to page two. The margins still measure 32 pixels, so a page number in the bottom margin stays in place.
 
 An explicit [printable width or height](/reference/html/#page-size-and-margins) changes which measurement stays fixed. If the printable width is `224px`, adding eight pixels to the left margin makes the sheet eight pixels wider. The lines keep their original width.
 
@@ -167,7 +170,7 @@ On page two, the background and sides resume at the top margin. There is no hori
 
 Now add [`padding: 7px 0 11px`](/reference/html/#block-margins-and-padding) to the paragraph. The seven pixels above `The Tempest` leave 11 pixels unused on page one. Page two still starts with `King Lear` at the top margin. The 11 pixels of bottom padding go between `Macbeth` and the bottom border. The two sheets show parts of one paragraph, so the padding appears only at its outer edges.
 
-Galley decides which lines belong on a page before it draws that part of the block. If a line moves to the next sheet, its background goes with it. A [body background](/reference/html/#color) fills the printable area on every sheet, including any space the paragraph leaves unused.
+Galley decides which lines belong on a page before it draws that part of the block. If a line moves to the next sheet, its background goes with it. A [body background](/reference/html/#color) covers the space between the margins on every sheet, including any page padding and any space the paragraph leaves unused.
 
 The page background extends under both the body and the margins. With `@page :first { background: navy }` and `body { background: white }`, the first sheet has a navy frame around the white printable area. The frame takes up no extra space, so the same two titles still fit above the break.
 

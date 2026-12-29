@@ -88,27 +88,27 @@ final class Declarations
 
             return $length === null || $length->isZero() ? [] : [$name => $length];
         }
-        $sides = ['margin-top', 'margin-right', 'margin-bottom', 'margin-left'];
-        if (in_array($name, $sides, true)) {
-            $margin = Length::parse($value, percentage: true);
+        if (preg_match('/\A(margin|padding)-(top|right|bottom|left)\z/', $name)) {
+            $length = Length::parse($value, percentage: true);
 
-            return $margin === null ? [] : [$name => $margin];
+            return $length === null ? [] : [$name => $length];
         }
-        if ($name === 'margin') {
+        if ($name === 'margin' || $name === 'padding') {
             $values = preg_split('/\s+/', $value, 5);
             if (count($values) > 4) {
                 return [];
             }
-            $margins = [];
+            $lengths = [];
             foreach ($values as $side) {
                 $length = Length::parse($side, percentage: true);
                 if ($length === null) {
                     return [];
                 }
-                $margins[] = $length;
+                $lengths[] = $length;
             }
+            $sides = [$name.'-top', $name.'-right', $name.'-bottom', $name.'-left'];
 
-            return array_combine($sides, self::expandSides($margins));
+            return array_combine($sides, self::expandSides($lengths));
         }
         if ($name === 'size') {
             return self::pageSize($value);
