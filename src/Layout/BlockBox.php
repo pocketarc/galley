@@ -155,6 +155,9 @@ final class BlockBox
                 // parent's bottom edge.
                 return 0;
             }
+            if ($this->block->containsLayout && $before->forcesPage()) {
+                return 0;
+            }
             if ($this->bottomInset > 0 || $this->block->flowRoot) {
                 $space += $margin;
                 $margin = 0;
@@ -177,6 +180,9 @@ final class BlockBox
                     break;
                 }
                 $margin = max($margin, $trailing);
+            }
+            if ($parent->block->containsLayout && $before->forcesPage()) {
+                break;
             }
             $parent->measureBottomPadding($paper);
             if ($parent->bottomInset > 0 || $parent->block->flowRoot) {
