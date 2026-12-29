@@ -1,0 +1,14 @@
+<!doctype html>
+<link rel="match" href="page-text-spacing-ref.html">
+<style>
+  html { font-size: 20px; letter-spacing: 0.25em; }
+  body { letter-spacing: normal; }
+  @page {
+    size: 144px 75px;
+    margin: 25px 12px;
+    word-spacing: 1em;
+    @top-center { content: "a b c"; text-transform: uppercase; }
+    @bottom-right { content: "Page " counter(page); letter-spacing: normal; word-spacing: 4ch; }
+  }
+</style>
+<p>Order 17</p>

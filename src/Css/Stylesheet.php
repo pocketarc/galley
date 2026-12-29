@@ -315,11 +315,16 @@ final class Stylesheet
         return Color::resolve($rules['color'][1] ?? null, $this->rootColor);
     }
 
-    public function marginsFor(string $name, int $index): array
+    public function marginsFor(string $name, int $index, ?TextAlignment $rootAlignment = null): array
     {
         [, , $rules, $font] = $this->pageStyle($name, $index);
         $pageColor = $this->pageColor($rules);
         $transform = $rules['text-transform'][1] ?? $this->rootTransform;
+        $rootAlignment ??= $this->rootAlignment($this->document->documentElement, $this->paperFor($name, 0));
+        $spacing = [
+            'word-spacing' => $rootAlignment->wordSpacingPx,
+            'letter-spacing' => $rootAlignment->letterSpacingPx,
+        ];
         $boxes = [];
         foreach (self::MARGIN_BOXES as $box => [$horizontal, $vertical]) {
             $prefix = '@'.$box.'.';
@@ -338,6 +343,14 @@ final class Stylesheet
                 'vertical-align' => $rules[$prefix.'vertical-align'][1] ?? $vertical,
                 'color' => Color::resolve($rules[$prefix.'color'][1] ?? null, $pageColor),
             ];
+            foreach ($spacing as $property => $inherited) {
+                // The font where spacing is declared determines the pixel value a margin box inherits.
+                $boxes[$box][$property] = match (true) {
+                    isset($rules[$prefix.$property]) => $rules[$prefix.$property][1]->resolveForPage($boxFont, $this->rootFont),
+                    isset($rules[$property]) => $rules[$property][1]->resolveForPage($font, $this->rootFont),
+                    default => $inherited,
+                };
+            }
         }
 
         return [
@@ -478,7 +491,7 @@ final class Stylesheet
             if ($name === 'line-height') {
                 $value = $this->lineHeightPx;
             } elseif ($name === 'letter-spacing' || $name === 'word-spacing') {
-                $value = $value?->resolve($this->fontSizePx, $this->lineHeightPx, $font, $paper, $this->font) ?? 0;
+                $value = $value->resolve($this->fontSizePx, $this->lineHeightPx, $font, $paper, $this->font);
             } elseif ($value instanceof TextIndent) {
                 $value = $value->computed($this->fontSizePx, $this->lineHeightPx, $font, $paper, $this->font);
             } elseif ($value instanceof Length && $value->isZero()) {

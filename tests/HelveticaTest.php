@@ -47,16 +47,16 @@ final class HelveticaTest extends TestCase
         $text = implode('', array_map('chr', range(32, 126)));
         self::assertEqualsCanonicalizing(str_split($text), str_split(implode('', $glyphsByAdvance)));
         $breaker = new LineBreaker(Font::Helvetica, 16);
-        self::assertSame(50058, $breaker->advanceIfFits($text, 50058));
-        self::assertNull($breaker->advanceIfFits($text, 50057));
+        self::assertSame(50058 * 16, $breaker->advanceIfFits($text, 50058 * 16));
+        self::assertNull($breaker->advanceIfFits($text, 50058 * 16 - 1));
         self::assertSame(191, GlyphWidths::minimum(Font::Helvetica));
         self::assertFalse($breaker->fitsCharacter(3));
         self::assertTrue($breaker->fitsCharacter(4));
         foreach ($glyphsByAdvance as $advance => $glyphs) {
             foreach (str_split($glyphs) as $glyph) {
                 self::assertSame($advance, GlyphWidths::advance(Font::Helvetica, $glyph), $glyph);
-                self::assertSame($advance, $breaker->advanceIfFits($glyph, $advance), $glyph);
-                self::assertNull($breaker->advanceIfFits($glyph, $advance - 1), $glyph);
+                self::assertSame($advance * 16, $breaker->advanceIfFits($glyph, $advance * 16), $glyph);
+                self::assertNull($breaker->advanceIfFits($glyph, $advance * 16 - 1), $glyph);
             }
         }
     }

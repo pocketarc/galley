@@ -132,8 +132,8 @@ final class FontStyleTest extends PaginationTestCase
         foreach ($glyphsByAdvance as $advance => $glyphs) {
             foreach (str_split($glyphs) as $glyph) {
                 self::assertSame($advance, GlyphWidths::advance($font, $glyph), $glyph);
-                self::assertSame($advance, $breaker->advanceIfFits($glyph, $advance), $glyph);
-                self::assertNull($breaker->advanceIfFits($glyph, $advance - 1), $glyph);
+                self::assertSame($advance * 16, $breaker->advanceIfFits($glyph, $advance * 16), $glyph);
+                self::assertNull($breaker->advanceIfFits($glyph, $advance * 16 - 1), $glyph);
             }
         }
     }

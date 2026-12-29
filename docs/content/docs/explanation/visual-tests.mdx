@@ -97,6 +97,8 @@ sources:
   - proof/fixtures/text-indent-ref.html
   - proof/fixtures/text-spacing-print.html
   - proof/fixtures/text-spacing-ref.html
+  - proof/fixtures/page-text-spacing-print.html
+  - proof/fixtures/page-text-spacing-ref.html
   - proof/fixtures/text-transform-print.html
   - proof/fixtures/text-transform-ref.html
   - proof/fixtures/two-pages-ref.html
@@ -689,7 +691,11 @@ The next line tests negative spacing. The three characters in `A B` take 36 pixe
 
 The reference draws `AB` without a space, so a pixel match alone can't show whether the PDF contains the space in `A B`. `TextSpacingTest.php` checks the space in the PDF text. With tighter spacing, a reader can still join the letters when you copy them.
 
-`TextSpacingTest.php` also checks 25 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing). For each property it measures the start of a right-aligned line with `normal`, zero, a positive length and a negative length. The other ten valid examples use percentages or `calc()`, which Galley rejects along with all seven invalid examples.
+In `page-text-spacing-print.html`, the same three letters fill a single header. The page inherits 5 pixels of letter spacing from `html` and sets its own word spacing to 20 pixels. The reference places the letters in three separate boxes. A trailing gap after `C` would make the header too wide.
+
+The footer resets letter spacing to `normal` and adds `4ch` to the space between `Page` and the page number. In 20-pixel Courier, the six characters in `Page 1` take 72 pixels. The extra 48 pixels put the `1` at the right edge of the row. The reference places `Page` and `1` in separate boxes at opposite ends of the row.
+
+`TextSpacingTest.php` also checks 25 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing). For each property it measures where right-aligned text starts in a paragraph and a margin box with `normal`, zero, a positive length and a negative length. The other ten valid examples use percentages or `calc()`, which Galley rejects along with all seven invalid examples.
 
 ## Why the same word prints with different capitals
 
@@ -921,7 +927,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 154 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 155 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

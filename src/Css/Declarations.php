@@ -60,6 +60,9 @@ final class Declarations
                 if ($page && $properties !== []) {
                     continue;
                 }
+            } elseif ($name === 'word-spacing' || $name === 'letter-spacing') {
+                $spacing = self::textSpacing($value, viewport: !$page);
+                $properties = $spacing === null ? [] : [$name => $spacing];
             } elseif ($name === 'text-transform') {
                 $transform = TextTransform::tryFrom($value);
                 $properties = $transform === null ? [] : [$name => $transform];
@@ -99,17 +102,17 @@ final class Declarations
         return [$top, $right, $bottom, $left];
     }
 
-    private static function signedLength(string $name, string $value, bool $viewport): array
+    private static function textSpacing(string $value, bool $viewport): ?SignedLength
     {
-        $length = SignedLength::parse($value, $viewport);
-
-        return $length === null ? [] : [$name => $length];
+        return SignedLength::parse($value === 'normal' ? '0' : $value, $viewport);
     }
 
     private static function page(string $name, string $value): array
     {
         if ($name === 'outline-offset') {
-            return self::signedLength($name, $value, viewport: false);
+            $offset = SignedLength::parse($value, viewport: false);
+
+            return $offset === null ? [] : [$name => $offset];
         }
         if ($name === 'outline' || str_starts_with($name, 'outline-')) {
             return self::borderOrOutline($name, $value, viewport: false);
@@ -191,6 +194,7 @@ final class Declarations
                     'color' => Color::parse($value),
                     'text-align' => TextAlign::position($value),
                     'text-transform' => TextTransform::tryFrom($value),
+                    'letter-spacing', 'word-spacing' => self::textSpacing($value, viewport: false),
                     'vertical-align' => in_array($value, ['top', 'middle', 'bottom'], true) ? $value : null,
                     default => self::fontProperty($name, $value, $strings),
                 };
@@ -353,9 +357,6 @@ final class Declarations
                 'preserve-breaks' => [$name => true],
                 default => [],
             };
-        }
-        if ($name === 'letter-spacing' || $name === 'word-spacing') {
-            return $value === 'normal' ? [$name => null] : self::signedLength($name, $value, viewport: true);
         }
         if ($name === 'text-indent') {
             $indent = TextIndent::parse($value);
