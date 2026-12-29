@@ -115,7 +115,10 @@ final class TextDecorationTest extends TestCase
             .'<span style="color:green; text-decoration:inherit">B</span>C</p>'
             .'<p style="text-decoration-color:red"><u style="text-decoration-color:inherit">D</u></p>';
         [[$first, $second]] = $this->pages($html);
-        self::assertSame(['000080', '008000', '000080'], array_column($first->decorations()['underline'], 'color'));
+        $lines = $first->decorations()['underline'];
+        self::assertSame(['000080', '008000'], array_column($lines, 'color'));
+        self::assertEqualsWithDelta(28.8, $lines[0]->widthPx, 0.001);
+        self::assertEqualsWithDelta(9.6, $lines[1]->widthPx, 0.001);
         self::assertSame('ff0000', $second->decorations()['underline'][0]->color);
     }
 
@@ -137,6 +140,51 @@ final class TextDecorationTest extends TestCase
         self::assertEquals([new Rectangle('000000', 48, 68, 80, 1)], $first->decorations()['underline']);
         self::assertEquals([new Rectangle('000000', 48, 85, 80, 1)], $second->decorations()['line-through']);
         self::assertEquals([new Rectangle('000000', 104, 118, 24, 1)], $third->decorations()['underline']);
+    }
+
+    #[TestWith(['<u style="text-decoration-color:red">A</u>B', 0])]
+    #[TestWith(['A<u style="text-decoration-color:red">B</u>', 88])]
+    public function testOnlyTheParentUnderlineSpansTheJustificationGap(string $text, int $redLeft): void
+    {
+        $html = '<style>@page {size:100px 25px; margin:0} p {font:20px/25px Courier; text-align:justify-all;'
+            .'text-justify:inter-character; text-decoration:underline navy}</style><p>'.$text.'</p>';
+        [[$line]] = $this->pages($html);
+        self::assertEquals([
+            new Rectangle('000080', 0, 20, 100, 1),
+            new Rectangle('ff0000', $redLeft, 20, 12, 1),
+        ], $line->decorations()['underline']);
+        $pdf = Pdf::html($html)->output();
+        $red = $redLeft === 0 ? '0.00' : '66.00';
+        self::assertStringContainsString("0.000000 0.000000 0.501961 rg\n0.00 3.00 75.00 0.75 re f", $pdf);
+        self::assertStringContainsString("1.000000 0.000000 0.000000 rg\n{$red} 3.00 9.00 0.75 re f", $pdf);
+    }
+
+    public function testAdjacentUnderlinesOfTheSameColorDoNotJoinAcrossLetterSpacing(): void
+    {
+        $html = '<style>@page {margin:0} p {font:20px/25px Courier; letter-spacing:4px}</style>'
+            .'<p><u>A</u><u>B</u></p>';
+        [[$line]] = $this->pages($html);
+        self::assertEquals([
+            new Rectangle('000000', 0, 20, 12, 1),
+            new Rectangle('000000', 16, 20, 12, 1),
+        ], $line->decorations()['underline']);
+    }
+
+    public function testTheWrapSpaceSurvivesInThePdfButAddsNoUnderline(): void
+    {
+        $html = '<style>@page {size:60px 25px; margin:0} p {font:20px/25px Courier}</style>'
+            .'<p><u>AB CD EF GH</u></p>';
+        $pdf = Pdf::html($html);
+        self::assertCount(2, $pdf->papers);
+        preg_match_all('/^stream\n(.*?)endstream$/ms', $pdf->output(), $streams);
+        self::assertCount(2, $streams[1]);
+        foreach (['AB CD ', 'EF GH'] as $index => $text) {
+            $stream = $streams[1][$index];
+            self::assertSame(1, substr_count($stream, ' re f'));
+            self::assertStringContainsString('0.00 3.00 45.00 0.75 re f', $stream);
+            preg_match_all('/<([0-9a-f]+)> Tj/i', $stream, $runs);
+            self::assertSame($text, hex2bin(implode('', $runs[1])));
+        }
     }
 
     public function testCoverReflowContinuesAndEndsTheDecorationWithinTheWord(): void

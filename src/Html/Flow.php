@@ -248,9 +248,9 @@ final readonly class Flow implements IteratorAggregate
                     $end = $break === false ? strlen($text) : $break;
                     if ($end > $start) {
                         $part = substr($text, $start, $end - $start);
-                        yield !$inline && $transform === TextTransform::None && $decoration === null
+                        yield !$inline && $transform === TextTransform::None && $decoration?->active === null
                             ? $part : new TextRun($part, $transform, $color, $inlineLanguage,
-                                $alignment->font->face, $decoration->active ?? []);
+                                $alignment->font->face, $decoration?->active);
                     }
                     if ($break !== false) {
                         yield BreakType::Line;

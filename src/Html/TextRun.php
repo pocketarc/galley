@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Html;
 
 use InvalidArgumentException;
+use PocketArc\Galley\Css\DecorationLine;
 use PocketArc\Galley\Css\TextTransform;
 use PocketArc\Galley\Font;
 
@@ -18,7 +19,7 @@ final readonly class TextRun
         public string $color,
         public ?Language $language = null,
         public ?Font $font = null,
-        public array $decorations = [],
+        public ?DecorationLine $decoration = null,
     ) {}
 
     public function display(string $before, ?string $language, ?string $previousLanguage = null): string

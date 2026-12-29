@@ -16,7 +16,7 @@ final readonly class TextDecoration
     private function __construct(
         private array $lines,
         private string $color,
-        public array $active,
+        public ?DecorationLine $active,
     ) {}
 
     public static function parse(string $name, string $value): array
@@ -83,13 +83,13 @@ final readonly class TextDecoration
             $color = $parent->color ?? Color::CURRENT;
         }
         // Decorations propagate independently of inheritance (CSS Text Decoration Level 3, §2).
-        $active = $parent->active ?? [];
-        if ($lines === [] && $color === Color::CURRENT && $active === []) {
+        $active = $parent?->active;
+        if ($lines === [] && $color === Color::CURRENT && $active === null) {
             return null;
         }
         foreach ($lines as $line) {
             if ($line !== 'blink') {
-                $active[$line] = Color::resolve($color, $textColor);
+                $active = new DecorationLine($line, Color::resolve($color, $textColor), $active);
             }
         }
 

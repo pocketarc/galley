@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Layout;
 
+use PocketArc\Galley\Css\DecorationLine;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Language;
 use PocketArc\Galley\Html\TextRun;
@@ -19,7 +20,7 @@ final class InlineText
     private array $fonts = [];
     private string $activeColor;
     private ?Language $activeLanguage = null;
-    private array $activeDecorations = [];
+    private ?DecorationLine $activeDecoration = null;
     private Font $activeFont;
 
     public function __construct(
@@ -39,7 +40,7 @@ final class InlineText
     public function append(string|TextRun $part): void
     {
         $raw = is_string($part) ? $part : $part->text;
-        [$previous, $previousLanguage, $previousDecorations] = $this->styles === [] ? [$this->baseColor, null, []]
+        [$previous, $previousLanguage, $previousDecoration] = $this->styles === [] ? [$this->baseColor, null, null]
             : $this->styles[array_key_last($this->styles)];
         $display = is_string($part) ? $part
             : $part->display($this->original ?? $this->text, $this->language, $previousLanguage->tag ?? $this->language);
@@ -65,9 +66,9 @@ final class InlineText
         if ($language !== null && strcasecmp($language->tag, $this->language ?? '') === 0) {
             $language = null;
         }
-        $decorations = $part instanceof TextRun ? $part->decorations : [];
-        if ($color !== $previous || $language?->tag !== $previousLanguage?->tag || $decorations !== $previousDecorations) {
-            $this->styles[$offset] = [$color, $language, $decorations];
+        $decoration = $part instanceof TextRun ? $part->decoration : null;
+        if ($color !== $previous || $language?->tag !== $previousLanguage?->tag || $decoration !== $previousDecoration) {
+            $this->styles[$offset] = [$color, $language, $decoration];
         }
         if ($display !== $raw) {
             $this->original ??= $this->text;
@@ -149,13 +150,13 @@ final class InlineText
             next($this->fonts);
         }
         while (($at = key($this->styles)) !== null && $at <= $offset) {
-            [$this->activeColor, $this->activeLanguage, $this->activeDecorations] = $this->styles[$at];
+            [$this->activeColor, $this->activeLanguage, $this->activeDecoration] = $this->styles[$at];
             next($this->styles);
         }
         $firstColor = $this->activeColor;
         $colors = [];
         $languages = $this->activeLanguage === null ? [] : [0 => $this->activeLanguage];
-        $decorations = $this->activeDecorations === [] ? [] : [0 => $this->activeDecorations];
+        $decorations = $this->activeDecoration === null ? [] : [0 => $this->activeDecoration];
         while (($at = key($this->styles)) !== null && $at < $offset + $length) {
             [$color, $language, $active] = $this->styles[$at];
             if ($this->activeColor !== $color) {
@@ -166,8 +167,8 @@ final class InlineText
                 $languages[$at - $offset] = $language;
                 $this->activeLanguage = $language;
             }
-            if ($this->activeDecorations !== $active) {
-                $decorations[$at - $offset] = $this->activeDecorations = $active;
+            if ($this->activeDecoration !== $active) {
+                $decorations[$at - $offset] = $this->activeDecoration = $active;
             }
             next($this->styles);
         }

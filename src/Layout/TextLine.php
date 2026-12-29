@@ -58,9 +58,10 @@ final readonly class TextLine
         $offsets = ['underline' => 2, 'overline' => -16, 'line-through' => -6];
         $font = $this->font;
         $advance = $spaces = $i = 0;
-        $starts = $lines = [];
+        $previous = null;
+        $starts = $layers = [];
         // At a line wrap, the space must survive copying without affecting layout.
-        foreach ($this->decorationChanges + [strlen($this->text) => []] as $at => $active) {
+        foreach ($this->decorationChanges + [strlen($this->text) => null] as $at => $active) {
             for (; $i < $at; ++$i) {
                 $font = $this->fontChanges[$i] ?? $font;
                 $advance += GlyphWidths::advance($font, $this->text[$i]);
@@ -70,19 +71,32 @@ final readonly class TextLine
             }
             $x = $this->leftPx + $advance * $this->fontSizePx / 1000
                 + $spaces * $this->wordSpacingPx + $at * $this->letterSpacingPx;
-            foreach ($starts as $kind => [$start, $color]) {
-                if (($active[$kind] ?? null) === $color) {
+            // Extend decorations across a gap only if both characters share them.
+            $next = $active;
+            while ($previous !== $next) {
+                if ($next !== null && $next->depth > ($previous->depth ?? 0)) {
+                    $starts[$next->depth] = $x;
+                    $next = $next->parent;
                     continue;
                 }
-                $width = $x - $start - (isset($active[$kind]) ? 0 : $this->letterSpacingPx);
+                $start = $starts[$previous->depth];
+                $width = $x - $start - $this->letterSpacingPx;
                 if ($width > 0) {
-                    $top = $this->baselinePx + $offsets[$kind] * $thickness;
-                    $lines[$kind][] = new Rectangle($color, $start, $top, $width, $thickness);
+                    $top = $this->baselinePx + $offsets[$previous->kind] * $thickness;
+                    $rectangle = new Rectangle($previous->color, $start, $top, $width, $thickness);
+                    $layers[$previous->depth][] = [$previous->kind, $rectangle];
                 }
-                unset($starts[$kind]);
+                $previous = $previous->parent;
             }
-            foreach ($active as $kind => $color) {
-                $starts[$kind] ??= [$x, $color];
+            $previous = $active;
+        }
+
+        // Paint the parent line first even when it ends after its child.
+        ksort($layers);
+        $lines = [];
+        foreach ($layers as $layer) {
+            foreach ($layer as [$kind, $rectangle]) {
+                $lines[$kind][] = $rectangle;
             }
         }
 
