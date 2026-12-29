@@ -3985,7 +3985,7 @@ A<p>ABCDEFGHIJ</p>
 
 Sheet 1 holds `A`. Galley inserts a blank left-hand sheet so the paragraph starts on the right. Sheet 3 holds `ABCD`, sheet 4 holds `EF` and sheet 5 holds `GHIJ`.
 
-In this layout, changing the page name, requesting break avoidance or setting `widows` or `orphans` above 1 raises an `InvalidArgumentException`.
+Galley counts sheets from the start of the document when matching `:nth()`, even across changes of [page name](#named-pages). In this layout, requesting break avoidance or setting `widows` or `orphans` above 1 raises an `InvalidArgumentException`.
 
 ### Blank pages
 
@@ -4265,9 +4265,21 @@ Galley can wrap text at a different width on each sheet when every line can star
 
 At 16 pixels in Courier, each character takes 9.6 pixels. Each sheet holds one line. The four sheets contain `AB`, `CDEF`, `GH` and `IJKL`. The PDF keeps one paragraph tag for all four lines.
 
+Each [named page](#named-pages) can have its own printable widths for left and right sheets. Changing the name starts a new sheet, including when the text returns to an unnamed page. A forced break at the same boundary counts as one break.
+
+```html
+<style>
+  @page { size: 40px 20px; margin: 0 }
+  @page Notes:left { width: 20px }
+  p { page: Notes }
+</style>
+A<p>ABCDEFGHIJKL</p>Z
+```
+
+The first sheet is unnamed and holds `A`. The paragraph starts on a left-hand sheet named `Notes`. Its four sheets hold `AB`, `CDEF`, `GH` and `IJKL`. The final `Z` starts a new unnamed sheet. That sheet is on the left and has 40 pixels of printable width because `Notes:left` applies only to the named section.
+
 For an automatic width change onto sheet three or later, the document must meet these conditions.
 
-- All sheets use the same [page name](#named-pages) or all are unnamed.
 - No block requests page break avoidance.
 - `widows` and `orphans` are both 1.
 - Blocks with text or child rows have automatic height and no minimum height. The sheet can have its own margins, padding and borders.

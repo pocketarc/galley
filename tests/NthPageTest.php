@@ -111,7 +111,7 @@ final class NthPageTest extends PaginationTestCase
     {
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('A :nth() rule changes the printable width or height');
-        Pdf::html('<style>'.self::CSS.$rule.'p:nth-child(n + 4) {page:Notes}</style>'.self::BODY);
+        Pdf::html('<style>'.self::CSS.$rule.'p:nth-child(n + 4) {page:Notes;break-inside:avoid}</style>'.self::BODY);
     }
 
     #[TestWith([':nth()'])]

@@ -156,15 +156,17 @@ final class TextLayout
                 if ($probe->sheetIndex >= PdfWriter::MAX_PAGES) {
                     break;
                 }
-                if ($positional && $probe->sheetIndex >= 3) {
-                    $flow->paperFor($probe->pageName, $probe->sheetIndex);
-                }
-                // The section planner handles different printable widths on sheets 1 and 2.
-                if ($alternating && $probe->sheetIndex >= 2 && $row === PageBreak::Auto) {
-                    $rewrap = true;
+                // The section planner accounts for width changes at forced breaks and between sheets 1 and 2.
+                // After sheet 2, the printable width at an automatic break depends on the section's page name.
+                $checkWidth = $alternating && !$rewrap && $probe->sheetIndex >= 2 && $row === PageBreak::Auto;
+                if ($checkWidth || ($positional && $probe->sheetIndex >= 3)) {
+                    $next = $flow->paperFor($probe->pageName, $probe->sheetIndex);
+                    if ($checkWidth && $next->printableWidthPx !== $probe->paper->printableWidthPx) {
+                        $rewrap = true;
+                    }
                 }
             }
-            // A later page name change or break restriction rules out per-sheet layout for the entire flow.
+            // A break restriction in a later section can force Galley to use the regular break planner for the whole document.
             if ($rewrap) {
                 return new self($flow, wrapPerSheet: true);
             }
@@ -745,10 +747,12 @@ final class TextLayout
     private function selectPage(string $name, PageBreak $before): Generator
     {
         if ($this->rowCount > 0 && ($name !== $this->pageName || $before->forcesPage())) {
-            // In per-sheet layout, the next sheet's size is known at the break. Galley uses the section
-            // planner for page name changes.
-            if ($this->wrapPerSheet && ($this->resumeAfter > 0 || $name !== $this->pageName)) {
-                throw new InvalidArgumentException($this->sizeError);
+            if ($this->wrapPerSheet) {
+                if ($this->resumeAfter > 0) {
+                    throw new InvalidArgumentException($this->sizeError);
+                }
+                // After sheet 3, the printable size at a given position can depend on the incoming page name.
+                $this->pageName = $name;
             }
             yield $before->forcesPage() ? $before : PageBreak::Forced;
             $this->forcedBreak = true;
@@ -993,7 +997,7 @@ final class TextLayout
         return $this->paper;
     }
 
-    private function blockPaper(Block $block, PageBreak &$before): Paper
+    private function blockPaper(Block $block, PageBreak &$before): array
     {
         try {
             $name = $block->pageName;
@@ -1001,9 +1005,9 @@ final class TextLayout
                 [$name, $before] = ($block->openingPage)($before);
             }
 
-            return $this->openingPaper($name, $before);
+            return [$this->openingPaper($name, $before), $name !== $this->pageName];
         } catch (InvalidArgumentException) {
-            return $this->paper;
+            return [$this->paper, true];
         }
     }
 
@@ -1106,7 +1110,8 @@ final class TextLayout
         // the sheet containing the first row.
         if ($box->variablePadding) {
             $before = $this->pendingBefore->combine($this->pendingAfter)->combine($block->breakBefore);
-            $box->measurePadding($this->blockPaper($block, $before));
+            [$opening] = $this->blockPaper($block, $before);
+            $box->measurePadding($opening);
         }
         $reservesSpace = $box->reservesSpace();
         $incoming = $reservesSpace || $block->flowRoot || $block->breakBefore->specifiesSide()

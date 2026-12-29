@@ -73,7 +73,7 @@ final class PageCapacityTest extends TestCase
     public function testMeasurementStopsWhenNeitherSideCanHoldANamedSection(string $wider): void
     {
         $flow = $this->trackRows('<style>@page { size:10px 40px; margin:0 } @page N:'.$wider.' { width:20px }</style>'
-            .'A<div style="page:N">BCDE<br>F<br>G<br>H</div><div style="page:Last">I</div>');
+            .'A<div style="page:N;orphans:2">BCDE<br>F<br>G<br>H</div><div style="page:Last">I</div>');
 
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('The printable width cannot change at an automatic page break after the second sheet.');
@@ -331,7 +331,7 @@ final class PageCapacityTest extends TestCase
     #[TestWith(['@page :first { width:10px } @page :left { width:30px }', '<div style="page:N">Y</div>'])]
     public function testOpeningMeasurementsStopAtTheUnavailableThirdSheet(string $rules, string $suffix): void
     {
-        $flow = $this->measuredFlow('@page :right { width:20px }'.$rules, $suffix);
+        $flow = $this->measuredFlow('@page :right { width:20px } body {orphans:2}'.$rules, $suffix);
 
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('The printable width cannot change at an automatic page break after the second sheet.');

@@ -1044,7 +1044,7 @@ Facing pages can have different printable heights. For example, increasing the t
 
 Galley can rewrap text when the printable width changes at an automatic page break after the second sheet. Any line must be able to start a new sheet.
 
-- Use the same page name throughout or leave all sheets unnamed. You can force a page break before or after a block. Use `left` or `right` to choose which side the document or a later section starts on. Galley inserts a blank sheet if necessary.
+- Changing the page name starts a new sheet. You can switch between named pages or between named and unnamed pages. If you force a page break at the same point, Galley breaks only once. Use `left` or `right` to choose which side the section starts on. Galley inserts a blank sheet if needed.
 - Set `widows` and `orphans` to 1. Omit break avoidance.
 - Blocks with text or child rows must have automatic height and no minimum height.
 - The first line must fit with the top padding, top border and any retained top margin. The last row must fit with the bottom padding, borders and enclosed margins of every block that ends there. Galley ignores trailing collapsed whitespace and metadata when identifying the last row. If there isn't enough room for the bottom edges, Galley rewraps the last child's final line of text or moves its final empty row to the next sheet. Galley calculates percentage margins and padding from the containing block's content width on the sheet where they appear.

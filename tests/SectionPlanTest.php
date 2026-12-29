@@ -23,8 +23,8 @@ final class SectionPlanTest extends TestCase
     private const string NARROW_COVER = '<style>@page { size:20px 40px; margin:0 } @page :first { width:10px }'
         .'@page N { size:10px 20px } @page N:right { width:30px }</style>';
 
-    #[TestWith(['A', 'right', '', self::WIDTH_CHANGE])]
-    #[TestWith(['AB', 'left', '', self::WIDTH_CHANGE])]
+    #[TestWith(['A', 'right', 'break-inside:avoid', self::WIDTH_CHANGE])]
+    #[TestWith(['AB', 'left', 'break-inside:avoid', self::WIDTH_CHANGE])]
     #[TestWith(['A', 'right', 'width:30px', self::WIDTH_ERROR])]
     #[TestWith(['A', 'right', 'height:20px', "The content exceeds the block's fixed height."])]
     #[TestWith(['A<div style="page:Q">Q</div>', 'left', 'width:30px', self::WIDTH_ERROR])]
@@ -40,7 +40,7 @@ final class SectionPlanTest extends TestCase
             .$opening.'<div style="page:N;'.$style.'">XYZ</div>');
     }
 
-    #[TestWith(['', self::WIDTH_CHANGE])]
+    #[TestWith(['break-inside:avoid', self::WIDTH_CHANGE])]
     #[TestWith(['width:30px', self::WIDTH_ERROR])]
     #[TestWith(['height:20px', "The content exceeds the block's fixed height."])]
     public function testEveryCoverBreakForcesTheNamedSectionOntoTheNarrowSide(string $style, string $message): void

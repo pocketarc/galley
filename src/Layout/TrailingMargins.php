@@ -92,8 +92,12 @@ final class TrailingMargins
         }
         $before = $before->combine($block->breakBefore);
         $opening = $width;
-        if ($block->openingPage !== null || ($before->forcesPage() && $block->flowRoot)) {
-            $opening = ($this->blockPaper)($block, $before)->printableWidthPx;
+        if ($block->openingPage !== null || $block->flowRoot) {
+            [$paper, $changesName] = ($this->blockPaper)($block, $before);
+            $opening = $paper->printableWidthPx;
+            if ($changesName) {
+                $this->width = null;
+            }
         }
         foreach ([$block->paddingTop, $block->paddingBottom] as $padding) {
             try {
