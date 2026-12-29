@@ -15,11 +15,13 @@ final readonly class CompoundSelector
         private array $positions = [],
         private array $attributes = [],
         private array $conditions = [],
+        private ?array $headingTags = null,
     ) {}
 
     public function query(): ?string
     {
-        if ($this->positions !== [] || $this->attributes !== [] || $this->conditions !== []) {
+        if ($this->positions !== [] || $this->attributes !== [] || $this->conditions !== []
+            || $this->headingTags !== null) {
             return null;
         }
 
@@ -29,6 +31,10 @@ final readonly class CompoundSelector
     public function matches(Element $element, array $positions, array $prefixes): bool
     {
         if (!isset($prefixes[$this->prefix]) || ($this->tag !== '' && $this->tag !== $element->localName)) {
+            return false;
+        }
+        if ($this->headingTags !== null
+            && ($element->namespaceURI !== 'http://www.w3.org/1999/xhtml' || !isset($this->headingTags[$element->localName]))) {
             return false;
         }
         foreach ($this->attributes as $attribute) {

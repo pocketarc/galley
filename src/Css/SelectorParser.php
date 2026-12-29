@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Css;
 
 use PocketArc\Galley\Html\Markup;
+use PocketArc\Galley\Html\TextRole;
 
 final class SelectorParser
 {
@@ -89,6 +90,7 @@ final class SelectorParser
         $positions = [];
         $attributes = [];
         $conditions = [];
+        $headingTags = null;
         while ($this->offset < strlen($selector)) {
             if ($selector[$this->offset] === '[') {
                 $attributes[] = AttributeSelector::read($selector, $this->offset, $this->strings);
@@ -104,6 +106,10 @@ final class SelectorParser
             if (preg_match('/[.#][a-z_][a-z0-9_-]*/Ai', $selector, $token, 0, $this->offset)) {
                 $qualifiers .= $token[0];
                 ++$specificity[$token[0][0] === '#' ? 1 : 2];
+            } elseif (preg_match('/:heading(?:\(([^()]*)\))?/Ai', $selector, $token, 0, $this->offset)) {
+                $tags = $this->headingTags($token[1] ?? null);
+                $headingTags = $headingTags === null ? $tags : array_intersect_key($headingTags, $tags);
+                ++$specificity[2];
             } elseif (preg_match('/:(first|last|only)-(child|of-type)/Ai', $selector, $token, 0, $this->offset)) {
                 $which = strtolower($token[1]);
                 $axis = strtolower($token[2]);
@@ -130,7 +136,28 @@ final class SelectorParser
             $this->needsTotals = true;
         }
 
-        return new CompoundSelector($prefix, $tag, $qualifiers, $positions, $attributes, $conditions);
+        return new CompoundSelector($prefix, $tag, $qualifiers, $positions, $attributes, $conditions, $headingTags);
+    }
+
+    private function headingTags(?string $arguments): array
+    {
+        if ($arguments === null) {
+            return TextRole::HEADING_LEVELS;
+        }
+
+        $tags = [];
+        foreach (explode(',', $arguments) as $argument) {
+            $integer = trim($argument, " \t\n\r\f\v");
+            if (!preg_match('/\A[+-]?[0-9]+\z/', $integer)) {
+                throw Selector::unsupported($this->source, $this->strings);
+            }
+            $level = ltrim($integer, '+0');
+            if (strlen($level) === 1) {
+                $tags['h'.$level] = true;
+            }
+        }
+
+        return array_intersect_key(TextRole::HEADING_LEVELS, $tags);
     }
 
     private function arguments(string $name, array &$specificity, int $depth): array

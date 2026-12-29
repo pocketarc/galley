@@ -15,16 +15,17 @@ enum TextRole: string
     case H5 = 'h5';
     case H6 = 'h6';
 
+    public const array HEADING_LEVELS = [
+        self::H1->value => 1,
+        self::H2->value => 2,
+        self::H3->value => 3,
+        self::H4->value => 4,
+        self::H5->value => 5,
+        self::H6->value => 6,
+    ];
+
     public function bookmarkLevel(): ?int
     {
-        return match ($this) {
-            self::P => null,
-            self::H1 => 1,
-            self::H2 => 2,
-            self::H3 => 3,
-            self::H4 => 4,
-            self::H5 => 5,
-            self::H6 => 6,
-        };
+        return self::HEADING_LEVELS[$this->value] ?? null;
     }
 }
