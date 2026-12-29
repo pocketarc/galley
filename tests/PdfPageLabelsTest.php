@@ -128,10 +128,7 @@ final class PdfPageLabelsTest extends TestCase
 
     public function testLabelAndParentTreesHaveIndependentLeavesAtThePageLimit(): void
     {
-        $pdf = Pdf::html('<style>@page {size:96px 40px;margin:0 0 20px;counter-increment:page 2;'
-            .'@bottom-center {content:counter(page)}} p {width:10px}</style><p>'.str_repeat('X', 8191).'</p>');
-        self::assertCount(8191, $pdf->papers);
-        $bytes = $pdf->output();
+        $bytes = $this->numberedPages(8191, '@page {counter-increment:page 2}');
         self::assertSame(8191, substr_count($bytes, '/Type /MCR '));
         self::assertSame(1, preg_match('~/PageLabels << /Kids \[(\d+) 0 R (\d+) 0 R (\d+) 0 R\] >>~', $bytes, $labels));
         self::assertSame(1, preg_match('~\n6 0 obj\n<< /Kids \[(\d+) 0 R (\d+) 0 R (\d+) 0 R\] >>~', $bytes, $parents));
@@ -144,6 +141,44 @@ final class PdfPageLabelsTest extends TestCase
             $id = $labels[$leaf + 1];
             self::assertStringContainsString("\n{$id} 0 obj\n<< /Limits [{$first} {$last}] /Nums [".implode(' ', $pairs).'] >>', $bytes);
         }
+    }
+
+    public function testSparseLabelRangesKeepTheirPageIndexesAcrossLeaves(): void
+    {
+        $rule = '@page :left {counter-increment:page 2}';
+        $pairs = ['0 << /S /D >>'];
+        for ($index = 1, $number = 3; $index <= 8187; $index += 2, $number += 3) {
+            $pairs[] = "{$index} << /S /D /St {$number} >>";
+        }
+        $first = implode(' ', $pairs);
+        self::assertStringContainsString('/PageLabels << /Nums ['.$first.'] >>', $this->numberedPages(8189, $rule));
+
+        $bytes = $this->numberedPages(8191, $rule);
+        self::assertSame(1, preg_match('~/PageLabels << /Kids \[(\d+) 0 R (\d+) 0 R\] >>~', $bytes, $labels));
+        self::assertStringContainsString("\n{$labels[1]} 0 obj\n<< /Limits [0 8187] /Nums [{$first}] >>", $bytes);
+        $last = '8188 << /S /D /St 12283 >> 8189 << /S /D /St 12285 >> 8190 << /S /D /St 12286 >>';
+        self::assertStringContainsString("\n{$labels[2]} 0 obj\n<< /Limits [8188 8190] /Nums [{$last}] >>", $bytes);
+    }
+
+    public function testBlankLabelsContinueAcrossLeavesUntilNumberingResumes(): void
+    {
+        $pdf = Pdf::html('<style>@page {size:96px 40px;margin:0 0 20px;@bottom-center {content:counter(page)}}'
+            .'@page Start {counter-increment:page 2} @page Blank {@bottom-center {content:none}} p {width:10px}</style>'
+            .'<p style="page:Start">'.str_repeat('X', 4094).'</p><p style="page:Blank">XX</p><p>XXX</p>');
+        self::assertCount(4099, $pdf->papers);
+        $bytes = $pdf->output();
+        self::assertStringContainsString('4093 << /S /D /St 8188 >> 4094 << /P () >>] >>', $bytes);
+        self::assertStringContainsString('/Limits [4095 4098] /Nums [4095 << /P () >>'
+            .' 4096 << /S /D /St 8191 >> 4098 << /S /D /St 8193 >>] >>', $bytes);
+    }
+
+    private function numberedPages(int $count, string $rule): string
+    {
+        $pdf = Pdf::html('<style>@page {size:96px 40px;margin:0 0 20px;@bottom-center {content:counter(page)}}'
+            .$rule.' p {width:10px}</style><p>'.str_repeat('X', $count).'</p>');
+        self::assertCount($count, $pdf->papers);
+
+        return $pdf->output();
     }
 
     private function assertRanges(string $expected, Pdf $pdf): void
