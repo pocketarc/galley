@@ -176,6 +176,14 @@ final class Declarations
 
     private static function element(string $name, string $value): array
     {
+        if ($name === 'display') {
+            return match (preg_replace('/\s+/', ' ', $value)) {
+                'none' => [$name => 'none'],
+                'block', 'flow', 'block flow', 'flow block' => [$name => 'block'],
+                'inline', 'inline flow', 'flow inline' => [$name => 'inline'],
+                default => [],
+            };
+        }
         if ($name === 'page' && self::isPageName($value)) {
             return [$name => strtolower($value) === 'auto' ? null : $value];
         }

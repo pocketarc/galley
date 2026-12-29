@@ -91,6 +91,10 @@ Set `font-size` on `:root` to control the document’s default text size and the
 
 Use `@media print` or `<style media="print">` for print styles. Before applying `@page` rules, Galley evaluates width, height and orientation queries against the full paper size passed to `Pdf::html()`, including margins.
 
+Use `@media print { .screen-only { display: none } }` to hide a block, span or line break in the PDF. The hidden element and its contents take up no space. Galley still counts hidden siblings when matching selectors such as `p:nth-child(even)`.
+
+A `display` rule can restore only an element's normal display type. Use `display: block` for blocks and `display: inline` for spans and line breaks. The element stays hidden if any ancestor is hidden.
+
 Galley uses one PDF tag per paragraph, even when the paragraph spans several pages. To set the PDF's document language, use the `lang` attribute on the root element, for example `<html lang="en-GB">`.
 
 Galley uses the text of the HTML `<title>` element as the PDF document title and sets a viewer preference to show it in place of the file name. Install the PHP `mbstring` extension if your titles contain non-ASCII characters.
@@ -127,7 +131,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof runs 100 visual comparisons. Of these, 78 use unmodified inputs and references from the Web Platform Tests (WPT) suite. These include 37 [CSS Page tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page), 40 CSS Color tests and one CSS Text test. Proof uses its default print settings for the CSS Page tests.
+Proof runs 101 visual comparisons. Of these, 78 use unmodified inputs and references from the Web Platform Tests (WPT) suite. These include 37 [CSS Page tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page), 40 CSS Color tests and one CSS Text test. Proof uses its default print settings for the CSS Page tests.
 
 - 15 cover named pages.
 - 5 cover pagination.
@@ -140,9 +144,11 @@ The 40 [CSS Color tests](https://github.com/web-platform-tests/wpt/tree/d581171f
 
 The [CSS Text test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align/text-align-006.html) checks that `text-align: start` places "Filler Text" at the left edge of a blue box.
 
-The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`. Proof compares seven other WPT inputs with local references. For the remaining fifteen comparisons, Proof uses local inputs and references.
+The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`. Proof compares seven other WPT inputs with local references. For the remaining 16 comparisons, Proof uses local inputs and references.
 
-PHPUnit checks the positions of all 16 letters in the WPT [margin box alignment test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/alignment-001-print.html). Before rendering, PHPUnit removes two unsupported font declarations from an in-memory copy of the HTML. Galley renders the letters in its default font, Courier. This check is separate from Proof's 100 visual comparisons.
+PHPUnit checks the positions of all 16 letters in the WPT [margin box alignment test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/alignment-001-print.html). Before rendering, PHPUnit removes two unsupported font declarations from an in-memory copy of the HTML. Galley renders the letters in its default font, Courier.
+
+PHPUnit checks how Galley parses `display` in 163 cases from the [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-display/parsing). These cases and the margin box alignment check run separately from Proof.
 
 Proof compares five original [page counter inputs](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes) against local references. The upstream references use CSS Grid, which Galley does not support. The local references use fixed-height blocks and literal page numbers.
 

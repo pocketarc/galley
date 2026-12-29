@@ -42,6 +42,7 @@ sources:
   - tests/BoxSizingTest.php
   - tests/ColorTest.php
   - tests/CssTest.php
+  - tests/DisplayTest.php
   - tests/FirstPageTest.php
   - tests/FunctionalColorParsingTest.php
   - tests/HslColorTest.php
@@ -83,7 +84,7 @@ Every supported element also accepts `id`, `class`, `title` and `data-*`. A styl
 
 | Element | Additional attributes | Effect |
 | --- | --- | --- |
-| `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), `font-size`, `page`, `print-color-adjust` and [`text-align`](/reference/html/#text-alignment). |
+| `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), [`display`](/reference/html/#display), `font-size`, `page`, `print-color-adjust` and [`text-align`](/reference/html/#text-alignment). |
 | `<head>` | None | Groups document metadata. |
 | `<body>` | `style` | Contains the page content. Its background covers the printable area of every page. |
 | `<title>` | None | Sets the PDF title without printing it on the page. |
@@ -91,8 +92,8 @@ Every supported element also accepts `id`, `class`, `title` and `data-*`. A styl
 | `<meta>` | `charset`, `name`, `content` | Prints nothing. The input encoding remains UTF-8. |
 | `<link>` | `rel`, `href` | Accepts `author`, `help`, `match` or `mismatch` as `rel`. Proof uses the last two. The renderer follows no links. |
 | `<p>`, `<div>` | `style` | Start and end a block. An empty block can reserve space without adding a line. |
-| `<span>` | None | Continues the surrounding text in the same color without inserting a space. It accepts no styles. |
-| `<br>` | None | Ends the current line. |
+| `<span>` | `style` | Continues the surrounding text in the same color without inserting a space. Accepts only [`display`](/reference/html/#display). |
+| `<br>` | `style` | Ends the current line. Accepts only [`display`](/reference/html/#display). |
 
 ## CSS rules
 
@@ -109,13 +110,13 @@ Every supported element also accepts `id`, `class`, `title` and `data-*`. A styl
 <div class="returns">Returns</div>
 ```
 
-Selectors can combine a type (`html`, `body`, `p` or `div`) with classes and IDs, as in `p.note#total`. The type is optional. Class and ID names start with an ASCII letter or underscore and can also contain digits and hyphens after the first character. `:root` selects the `html` element and must stand alone. Combinators such as the space in `div p` are unsupported.
+Selectors can combine a type (`html`, `body`, `p`, `div`, `span` or `br`) with classes and IDs, as in `p.note#total`. The type is optional. Class and ID names start with an ASCII letter or underscore and can also contain digits and hyphens after the first character. `:root` selects the `html` element and must stand alone. Combinators such as the space in `div p` are unsupported.
 
 Galley chooses a value for each property separately. `!important` beats a normal declaration. At equal importance, inline styles beat selectors. Among selectors, Galley compares the number of IDs first, then classes and pseudo-classes, then types. Each pseudo-class counts once, so `p:only-child` has the same specificity as `p.note`. The last declaration wins a tie, even if it appears in a later `<style>` element after the text it affects.
 
 ### Sibling positions
 
-Positions start at 1 under each parent in the parsed HTML. Text and comments take no position. Elements such as `<br>` and `<span>` count even when they have no text. A page break preserves the count.
+Positions start at 1 under each parent in the parsed HTML. Text and comments take no position. Empty elements and elements hidden by [`display: none`](/reference/html/#display) still count. A page break preserves the count.
 
 | Position | Count all child elements | Count only elements of the same type |
 | --- | --- | --- |
@@ -167,6 +168,33 @@ The winning value also sets the size of `em` and `rem` in page and block declara
 - `(orientation: portrait)` matches when the height equals or exceeds the width. `(orientation: landscape)` matches when the width exceeds the height.
 
 Galley tests the full [Paper](/reference/php/#paper) passed to `Pdf::html()`, including margins, before applying any `@page` rules. Changing the page size or margins never triggers a second evaluation.
+
+## Display
+
+`display: none` hides an element and all its descendants. They take up no space, force no breaks and add no paragraph tags to the PDF. A hidden block's `page` value cannot select the first sheet or change the dimensions used for `vw` and `vh`.
+
+| Elements | Default | Other accepted values |
+| --- | --- | --- |
+| `html`, `body`, `div`, `p` | `block` | `none`, `flow`, `block flow`, `flow block` |
+| `span`, `br` | `inline` | `none`, `inline flow`, `flow inline` |
+
+The values containing `flow` have the same effect as the default in their row. A rule can restore an element's default display only if all its ancestors are visible.
+
+```html
+<style>
+  .receipt { display: none }
+  @media print {
+    .note { display: none }
+    .receipt { display: block }
+  }
+</style>
+<p>Order <span class="note">number </span>17</p>
+<p class="receipt">Total 42</p>
+```
+
+The PDF shows `Order 17` and `Total 42` on separate lines. The space before `17` comes from the space after `Order`. Hiding a span or a line break inserts no space.
+
+Galley still checks the markup and CSS inside hidden elements. A nested `<style>` can affect visible content. The [printable ASCII limit](/reference/html/#text) applies only to text that reaches layout. Hiding `html` or `body` leaves one sheet with no body content. The PDF keeps its title, language and any applicable page margin labels.
 
 ## Named pages
 
@@ -584,7 +612,7 @@ Missing or empty `lang` omits the PDF language. Galley accepts a primary tag of 
 
 `Pdf::html()` throws `InvalidArgumentException` for unsupported elements, duplicate or unsupported attributes, unsupported styles, invalid dimensions, invalid document languages and unsupported page text. It also throws this exception if the document exceeds the [page or paragraph limits](/reference/html/#text) or either [metadata limit](/reference/html/#document-metadata).
 
-Examples of unsupported input include `<img>`, `<table>`, `<p hidden>`, `<p align="right">` and `<style>p { display: none }</style>`. Galley checks the original markup before parsing so that even a stray `<td>` cannot disappear silently.
+Examples of unsupported input include `<img>`, `<table>`, `<p hidden>`, `<p align="right">`, `<p style="display: inline">` and `<style>p { display: grid }</style>`. Galley checks the original markup before parsing so that even a stray `<td>` cannot disappear silently.
 
 Galley checks the syntax of every query, selector and declaration, including those in inactive groups such as `@media screen`. An unsupported declaration is an error even if its selector matches nothing or another declaration overrides it. Galley also checks property support on every matching element, so `body { border: 1px solid red }` fails even inside an inactive group.
 

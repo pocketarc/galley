@@ -18,8 +18,8 @@ final class Markup
         'body' => ['style'],
         'p' => ['style'],
         'div' => ['style'],
-        'span' => [],
-        'br' => [],
+        'span' => ['style'],
+        'br' => ['style'],
     ];
 
     private const string ATTRIBUTE = <<<'REGEX'

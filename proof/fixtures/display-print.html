@@ -1,0 +1,16 @@
+<!doctype html>
+<link rel="match" href="display-ref.html">
+<style>
+  @page { size: 180px 80px; margin: 10px; }
+  .receipt { display: none; }
+  .notes { break-before: page; background: red; }
+  @media print {
+    .screen-only { display: none; }
+    .receipt { display: block; }
+  }
+  p:nth-child(3) { background: #eef; }
+</style>
+<p>Order <span class="screen-only">number </span>17</p>
+<div class="notes screen-only"><p class="receipt">Check stock</p></div>
+<p>2 <br class="screen-only">books</p>
+<p class="receipt">Total 42</p>
