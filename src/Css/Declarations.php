@@ -193,6 +193,9 @@ final class Declarations
 
             return $align === null ? [] : [$name => $align];
         }
+        if ($name === 'box-sizing') {
+            return in_array($value, ['content-box', 'border-box'], true) ? [$name => $value] : [];
+        }
         if ($name === 'print-color-adjust' && $value === 'exact') {
             return [$name => $value];
         }

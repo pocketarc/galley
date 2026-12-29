@@ -801,8 +801,8 @@ final class TextLayout
             if (!$started) {
                 $started = true;
                 $row->top = $start;
-                if ($block->minimumHeight > 0) {
-                    $row->minimumBottom = max($row->minimumBottom, $minimumBottom + $block->borderWidth);
+                if ($block->reservedHeight > 0) {
+                    $row->minimumBottom = max($row->minimumBottom, $start + $block->reservedHeight);
                 }
             } elseif ($last !== null) {
                 if ($block->height !== null) {
