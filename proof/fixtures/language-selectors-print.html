@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<link rel="match" href="language-selectors-ref.html">
+<style>
+  @page { size: 160px 120px; margin: 10px; }
+  p:lang(fr-CA, nl) { color: navy; }
+  p:lang("*-CA") { padding-left: 12px; }
+  p:lang("") { color: green; }
+  p:lang(nl) { text-transform: capitalize; break-before: page; }
+</style>
+<h1>Orders</h1>
+<section lang="fr-Latn-CA">
+  <p>Bonjour</p>
+  <p lang="">Ink</p>
+</section>
+<section lang="nl-NL">
+  <p>ijs</p>
+  <p lang="en">Books</p>
+</section>
+</html>

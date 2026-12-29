@@ -45,6 +45,18 @@ final class BlockLanguageTest extends TestCase
         self::assertStringContainsString('/Title <'.bin2hex('ijs').'>', $pdf);
     }
 
+    public function testLanguageSelectorsPreserveTheDocumentAndBlockLanguages(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/language-selectors-print.html');
+        self::assertIsString($html);
+        $pdf = Pdf::html($html)->output();
+
+        self::assertMatchesRegularExpression('~/Type /Catalog [^\n]*?/Lang \(en\)~', $pdf);
+        self::assertSame([
+            ['H1', null], ['P', 'fr-Latn-CA'], ['P', ''], ['P', 'nl-NL'], ['P', null],
+        ], self::tags($pdf));
+    }
+
     public function testBodyLanguageDoesNotSetTheDocumentDefault(): void
     {
         $html = '<body LANG="fr&#45;CA">Bonjour<h1 lang=en>Orders</h1><p>Bonjour</p></body>';
