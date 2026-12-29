@@ -19,9 +19,9 @@ final class PageCounters
         $this->running = $root;
     }
 
-    public static function targets(Flow $flow): array
+    public static function targets(Flow $flow, bool $totalOnly = false): array
     {
-        $sequence = new self($flow->initialCounters());
+        $sequence = $totalOnly ? null : new self($flow->initialCounters());
         $pages = $initials = $blocks = [];
         $total = 0;
         foreach (TextLayout::sheets($flow) as $index => [, $items, $name]) {
@@ -29,6 +29,9 @@ final class PageCounters
                 throw new PageLimitExceeded();
             }
             $total = $index + 1;
+            if ($sequence === null) {
+                continue;
+            }
             // Page references depend only on page counters.
             $counters = $sequence->advance($flow->pageCountersFor($name, $index));
             foreach ($items as $item) {

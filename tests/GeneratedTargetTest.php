@@ -30,6 +30,7 @@ final class GeneratedTargetTest extends PaginationTestCase
             .'string-set:t target-text("#x",first-letter)}</style><h1>Index</h1><p id=x>Fees</p>';
         $styles = new Stylesheet(Markup::parse($html), new Paper());
         self::assertTrue($styles->hasLayoutTargets());
+        self::assertFalse($styles->needsOnlyPageTotal());
         self::assertTrue($styles->acceptMeasurements([
             'pages' => ['id:x' => 7], 'initials' => ['id:x' => 'F'], 'total' => 3,
         ]));
@@ -66,6 +67,7 @@ final class GeneratedTargetTest extends PaginationTestCase
         $body = '<section>A</section><p>Index</p><p id=x>Fees</p>';
         $styles = new Stylesheet(Markup::parse('<style>'.$css.'</style>'.$body), new Paper());
         self::assertTrue($styles->hasLayoutTargets());
+        self::assertFalse($styles->needsOnlyPageTotal());
         self::assertTrue($styles->acceptMeasurements(['pages' => ['id:x' => 2], 'initials' => [], 'total' => 2]));
         $this->assertPdfPages($css, $body, ['Index2', 'Fees2']);
     }
@@ -236,6 +238,31 @@ final class GeneratedTargetTest extends PaginationTestCase
         $pdf = $render($value);
         self::assertCount(2, $pdf->papers);
         self::assertSame($render('"'.$expected.'"')->output(), $pdf->output());
+    }
+
+    #[TestWith(['counter(pages)'])]
+    #[TestWith(['counters(pages, ".")'])]
+    #[TestWith(['counter(pages) attr(title, target-counter("#x", page))'])]
+    public function testSheetCountsSkipUnusedPageTargetScans(string $value): void
+    {
+        $css = '@page:nth(3) {counter-set:page 7} p {break-before:right} nav::after {content:'.$value.'}';
+        $body = '<nav title="">Index</nav><p id=x>Fees</p>';
+        $styles = new Stylesheet(Markup::parse('<style>'.$css.'</style>'.$body), new Paper());
+        self::assertTrue($styles->needsOnlyPageTotal());
+        $this->assertPdfPages($css, $body, ['Index3', '', 'Fees']);
+    }
+
+    #[TestWith(['counter(page)', '1'])]
+    #[TestWith(['target-counter("#x", page)', '7'])]
+    #[TestWith(['target-counter("#x", pages)', '3'])]
+    #[TestWith(['target-text("#x", first-letter)', 'F'])]
+    public function testPageTargetsStillCollectDestinationsAndInitials(string $value, string $expected): void
+    {
+        $css = '@page:nth(3) {counter-set:page 7} p {break-before:right} nav::after {content:'.$value.' "/" counter(pages)}';
+        $body = '<nav>Index</nav><p id=x>Fees</p>';
+        $styles = new Stylesheet(Markup::parse('<style>'.$css.'</style>'.$body), new Paper());
+        self::assertFalse($styles->needsOnlyPageTotal());
+        $this->assertPdfPages($css, $body, ['Index'.$expected.'/3', '', 'Fees']);
     }
 
     public function testSheetCountIncludesBlankSheetsRegardlessOfCounterResets(): void
