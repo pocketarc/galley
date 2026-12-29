@@ -107,7 +107,7 @@ final class Length
         return $this->key ??= $this->whole.'.'.$this->fraction.$this->unit;
     }
 
-    private static function checkFontSize(int $fontSizePx): void
+    public static function checkFontSize(int $fontSizePx): void
     {
         if ($fontSizePx < 1 || $fontSizePx > self::MAX_PIXELS) {
             throw new InvalidArgumentException('The font size must be between 1 and 19200 pixels.');
