@@ -1,0 +1,13 @@
+<!doctype html>
+<style>
+  html { font: 20px/24px Courier }
+  @page { size: 144px 120px; margin: 24px }
+  @page Short { size: 144px 96px }
+  div { background: lime }
+  div + div { break-before: page }
+  p { page: Short; background: yellow }
+</style>
+<div>A<br>B<br>C</div>
+<div>D<br>E<br>F</div>
+<div>G<br>H</div>
+<p>X<br>Y</p>
