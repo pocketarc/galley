@@ -99,6 +99,17 @@ final class TextWrapTest extends PaginationTestCase
         self::assertSame([[['Next', 0, 18]], [['Gate 12', 0, 18], ['Row 5', 0, 43]]], $this->lines($pages));
     }
 
+    public function testRewrappingResumesAfterTheFinalNowrapSpan(): void
+    {
+        $html = '<p><span style="white-space:nowrap">AA BB</span> ABCDEFGHIJKLMNOPQRSTUVWXYZ</p>';
+        $paper = '@page {size:96px 60px;margin:0} @page:first {size:30px 25px}';
+        $pages = $this->pages($html, 'html {font-size:10px}', $paper);
+
+        self::assertSame(['AA BB'], array_column($pages[0], 'text'));
+        self::assertTrue($pages[0][0]->spaceAfter);
+        self::assertSame(['ABCDEFGHIJKLMNOP', 'QRSTUVWXYZ'], array_column($pages[1], 'text'));
+    }
+
     #[TestWith(['<p>ABC DEF</p>'])]
     #[TestWith(['<p>ABC<wbr>DEF</p>'])]
     #[TestWith(['<p style="line-break:anywhere">ABCDEF</p>'])]

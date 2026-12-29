@@ -18,6 +18,7 @@ use PocketArc\Galley\Css\TextTransform;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Layout\InlineBox;
 use PocketArc\Galley\Paper;
+use PocketArc\Galley\PdfWriter;
 use SplObjectStorage;
 
 final readonly class Flow implements IteratorAggregate
@@ -41,14 +42,14 @@ final readonly class Flow implements IteratorAggregate
         $this->font = $styles->font;
         $this->fontSizePx = $styles->fontSizePx;
         $this->lineHeightPx = $styles->lineHeightPx;
-        $this->rootAlignment = $styles->rootAlignment;
         $root = $document->documentElement;
+        $this->rootAlignment = $styles->rootAlignment($root, $paper);
         $this->language = $root === null ? null : ($languages[$root]->tag ?? null);
     }
 
     public static function read(string $html, Paper $paper, Font $font = Font::Courier): self
     {
-        Markup::validate($html);
+        $html = Markup::validate($html);
         $document = HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8');
         foreach ($document->querySelectorAll('link') as $link) {
             if (!in_array($link->getAttribute('rel'), ['match', 'mismatch', 'author', 'help'], true)) {
@@ -112,10 +113,18 @@ final readonly class Flow implements IteratorAggregate
     public function metadata(): array
     {
         $authors = $generators = $keywords = [];
+        $authorCharacters = $generatorCharacters = $keywordCharacters = 0;
         $description = null;
-        foreach ($this->document->querySelectorAll('head > meta[name][content]') as $element) {
+        $first = $this->document->head?->firstElementChild;
+        for ($element = $first; $element !== null; $element = $element->nextElementSibling) {
+            if ($element->localName !== 'meta') {
+                continue;
+            }
             $name = strtolower($element->getAttribute('name') ?? '');
             if (!in_array($name, ['author', 'description', 'keywords', 'generator'], true)) {
+                continue;
+            }
+            if ($name === 'description' && $description !== null) {
                 continue;
             }
             $value = trim(preg_replace('/[ \t\n\r\f]+/', ' ', $element->getAttribute('content') ?? ''), ' ');
@@ -123,17 +132,23 @@ final readonly class Flow implements IteratorAggregate
                 continue;
             }
             if ($name === 'author') {
+                $authorCharacters = self::metadataCharacters('Author', $authorCharacters, $value);
                 $authors[] = $value;
             } elseif ($name === 'generator') {
+                $generatorCharacters = self::metadataCharacters('Creator', $generatorCharacters, $value);
                 $generators[] = $value;
             } elseif ($name === 'description') {
-                $description ??= $value;
+                $description = $value;
             } else {
-                foreach (explode(',', $value) as $keyword) {
-                    $word = trim($keyword, ' ');
-                    if ($word !== '') {
+                $offset = 0;
+                while ($offset < strlen($value)) {
+                    $length = strcspn($value, ',', $offset);
+                    $word = trim(substr($value, $offset, $length), ' ');
+                    if ($word !== '' && !isset($keywords[$word])) {
+                        $keywordCharacters = self::metadataCharacters('Keywords', $keywordCharacters, $word);
                         $keywords[$word] = $word;
                     }
+                    $offset += $length + 1;
                 }
             }
         }
@@ -145,6 +160,16 @@ final readonly class Flow implements IteratorAggregate
             'keywords' => implode(', ', $keywords),
             'generator' => implode(', ', $generators),
         ];
+    }
+
+    private static function metadataCharacters(string $field, int $characters, string $value): int
+    {
+        $characters += ($characters === 0 ? 0 : 2) + preg_match_all('/./us', $value);
+        if ($characters > PdfWriter::MAX_STRING_BYTES) {
+            throw new InvalidArgumentException("The PDF {$field} field exceeds 65,535 bytes after encoding.");
+        }
+
+        return $characters;
     }
 
     public function paperFor(string $name, int $index): Paper
@@ -184,7 +209,7 @@ final readonly class Flow implements IteratorAggregate
 
     public function marginsFor(string $name, int $index): array
     {
-        return $this->styles->marginsFor($name, $index, $this->paper);
+        return $this->styles->marginsFor($name, $index, $this->rootAlignment);
     }
 
     public function needsPageNumbers(): bool
@@ -224,9 +249,10 @@ final readonly class Flow implements IteratorAggregate
                     $end = $break === false ? strlen($text) : $break;
                     if ($end > $start) {
                         $part = substr($text, $start, $end - $start);
-                        yield $inline === null && $transform === TextTransform::None && $decoration === null && $wrapping === null
+                        yield $inline === null && $transform === TextTransform::None
+                            && $decoration?->active === null && $decoration?->background === null && $wrapping === null
                             ? $part : new TextRun($part, $transform, $color, $inlineLanguage,
-                                $inline, $decoration->active ?? [], $wrapping);
+                                $inline, $decoration, $wrapping);
                     }
                     if ($break !== false) {
                         if ($inline !== null) {
@@ -251,7 +277,7 @@ final readonly class Flow implements IteratorAggregate
                 if ($tag === 'html') {
                     yield from $this->children($node, $style['page'] ?? $name, $color, $alignment,
                         transform: $style['text-transform'] ?? $transform,
-                        decoration: TextDecoration::forElement($tag, $style, $alignment->font->sizePx, null),
+                        decoration: TextDecoration::forElement($tag, $style, $alignment, null),
                         wrapping: $childWrapping);
                     continue;
                 }
@@ -259,7 +285,7 @@ final readonly class Flow implements IteratorAggregate
                 $font = $childAlignment->font;
                 $box = $inlineChild ? InlineBox::forChild($font, $alignment->font->sizePx, $inline,
                     $style['vertical-align'] ?? 'baseline') : null;
-                $childDecoration = TextDecoration::forElement($tag, $style, $font->sizePx, $decoration, $box?->rise);
+                $childDecoration = TextDecoration::forElement($tag, $style, $childAlignment, $decoration, $box->rise ?? 0);
                 $empty = false;
                 if ($inlineChild) {
                     yield from $this->children($node, $name, $style['color'], $childAlignment,
