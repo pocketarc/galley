@@ -128,6 +128,8 @@ final class Stylesheet
     private bool $needsStyleResolution = false;
     private bool $hasPageVariables = false;
     private bool $hasVariableMarginContent = false;
+    private bool $hasVariableTargets = false;
+    private array $marginTargets = [];
     private array $rootVariables = [];
     private array $pageStrings = [];
     private bool $hasFontRelativeColors = false;
@@ -144,6 +146,7 @@ final class Stylesheet
         private readonly Paper $defaults,
         Font $font = Font::Courier,
         private ?array $targetValues = null,
+        array $marginTargets = [],
     ) {
         $this->pageViewport = new Paper($defaults->widthPx, $defaults->heightPx, 0);
         $this->exactPageViewport = new ExactViewport($defaults->exactWidthPx, $defaults->exactHeightPx);
@@ -234,6 +237,14 @@ final class Stylesheet
                 }
                 $this->inheritBoxProperties($style, $this->styleParent($element));
                 $this->styles[$element] = $style;
+            }
+        }
+        $this->registerTargets(null, $marginTargets);
+        if ($this->needsPageNumbers) {
+            foreach ($this->pageRules as $selectors) {
+                foreach ($selectors as $rules) {
+                    $this->registerMarginTargets($rules);
+                }
             }
         }
         $this->generate($pseudo);
@@ -461,6 +472,17 @@ final class Stylesheet
     public function needsOnlyPageTotal(): bool
     {
         return $this->needsPageTotal && $this->layoutTargets === null;
+    }
+
+    public function mayHaveVariableTargets(): bool
+    {
+        return $this->hasVariableMarginContent && ($this->hasVariableTargets
+            || array_any($this->rootVariables, static fn (?string $value) => stripos($value ?? '', 'target-') !== false));
+    }
+
+    public function variableMarginTargets(): array
+    {
+        return $this->marginTargets;
     }
 
     public function hasChangedInitial(array $initials): bool
@@ -876,8 +898,13 @@ final class Stylesheet
         $page = $this->computeSubstitutions($style, $this->rootVariables,
             fn (string $css) => Declarations::parse($css, page: true, strings: $this->pageStrings));
         foreach ($boxes as $box => $rules) {
+            $variableContent = ($rules['content'][1] ?? null) instanceof VariableValue
+                || ($rules['content'][1] ?? null) instanceof Rollback;
             $this->computeSubstitutions($rules, $page,
                 fn (string $css) => Declarations::marginBox(null, $css, $this->pageStrings, $this->counterStyles));
+            if ($variableContent && isset($rules['content'][1])) {
+                array_push($this->marginTargets, ...$rules['content'][1]->measurements());
+            }
             foreach ($rules as $name => $entry) {
                 $style[$box.'.'.$name] = $entry;
             }
@@ -1056,7 +1083,7 @@ final class Stylesheet
                 'font' => $boxFont->face,
                 'font-size' => $boxFont->sizePx,
                 'line-height' => $boxFont->lineHeightPx,
-                'content' => $content->withQuotes($rules[$prefix.'quotes'][1] ?? $quotes),
+                'content' => $content->resolve($this, $rules[$prefix.'quotes'][1] ?? $quotes),
                 'text-align' => $boxAlignment,
                 'word-spacing' => $boxAlignment->wordSpacing?->pixels(
                     $this->rootFont, $boxFont->sizePx, $this->labelViewport($rules, $prefix, 'word-spacing', $viewport),
@@ -1442,7 +1469,20 @@ final class Stylesheet
         return $content instanceof GeneratedText && $content->generatesBox($element);
     }
 
-    private function registerTargets(Element $source, array $references, bool $inContent = false): void
+    private function registerMarginTargets(array $rules): void
+    {
+        foreach ($rules as $entry) {
+            foreach ($entry[2] ?? [$entry] as [, $value]) {
+                if ($value instanceof MarginContent) {
+                    $this->registerTargets(null, $value->measurements());
+                } elseif ($value instanceof VariableValue && !$this->hasVariableTargets && $value->mayReferenceTarget()) {
+                    $this->hasVariableTargets = true;
+                }
+            }
+        }
+    }
+
+    private function registerTargets(?Element $source, array $references, bool $inContent = false): void
     {
         foreach ($references as $reference) {
             $target = $reference->element($source, $this);

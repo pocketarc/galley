@@ -81,15 +81,19 @@ final readonly class Flow implements IteratorAggregate
         }
         // Resolve page numbers and initials together because either can change line wrapping.
         $previous = $values = null;
-        for ($pass = 0; $pass < 16; ++$pass) {
-            $styles = new Stylesheet($document, $paper, $font, $values);
+        $marginTargets = [];
+        $pass = 0;
+        while ($pass < 16) {
+            $styles = new Stylesheet($document, $paper, $font, $values, $marginTargets);
             $flow = self::compose($document, $styles, $languages);
-            if (!$styles->hasLayoutTargets()) {
+            $collectMargins = $marginTargets === [] && $styles->mayHaveVariableTargets();
+            $hasTargets = $styles->hasLayoutTargets();
+            if (!$hasTargets && !$collectMargins) {
                 $styles->finishLayoutTargets($internalLinks, $namedDestinations, $externalLinks);
 
                 return $flow;
             }
-            $totalOnly = $styles->needsOnlyPageTotal();
+            $totalOnly = !$hasTargets || $styles->needsOnlyPageTotal();
             try {
                 $actual = PageCounters::targets($flow, $totalOnly);
             } catch (PageLimitExceeded $limit) {
@@ -101,6 +105,12 @@ final readonly class Flow implements IteratorAggregate
                 }
             }
             if ($styles->acceptMeasurements($actual)) {
+                // The page rules for each sheet can give the same variable a different target.
+                if ($collectMargins && $styles->variableMarginTargets() !== []) {
+                    $marginTargets = $styles->variableMarginTargets();
+                    $values = $actual;
+                    continue;
+                }
                 $styles->finishLayoutTargets($internalLinks, $namedDestinations, $externalLinks);
 
                 return $flow;
@@ -110,6 +120,7 @@ final readonly class Flow implements IteratorAggregate
             }
             $previous = $values;
             $values = $actual;
+            ++$pass;
         }
 
         // At the pass limit, the stylesheet still holds the input values for the last layout pass.

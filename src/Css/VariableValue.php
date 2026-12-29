@@ -65,6 +65,12 @@ final readonly class VariableValue
         return new self($property, $parts, $references);
     }
 
+    public function mayReferenceTarget(): bool
+    {
+        return array_any($this->parts, static fn ($part) => is_string($part)
+            ? stripos($part, 'target-') !== false : ($part[1]?->mayReferenceTarget() ?? false));
+    }
+
     public function substitute(array $values): ?string
     {
         $result = '';
