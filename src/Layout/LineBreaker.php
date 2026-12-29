@@ -35,11 +35,16 @@ final readonly class LineBreaker
         if ($this->spaceAdvance < 0) {
             throw new InvalidArgumentException('Increase the word spacing or letter spacing to keep the next word from moving backward.');
         }
-        $normalBaseline = intdiv(7 * $sizePx + 4, 8);
+        $normalBaseline = self::normalBaseline($sizePx);
         $this->lineHeight = $lineHeightPx ?? $normalHeight;
         // To balance the space above and below the text, round the baseline to the nearest pixel,
         // with ties toward +Y (down the page).
         $this->baseline = intdiv(2 * $normalBaseline + $this->lineHeight - $normalHeight + 1, 2);
+    }
+
+    public static function normalBaseline(int $sizePx): int
+    {
+        return intdiv(7 * $sizePx + 4, 8);
     }
 
     public function advanceIfFits(string $text, int $maxAdvance): ?int
