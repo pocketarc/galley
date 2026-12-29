@@ -103,6 +103,81 @@ final class TargetPageTest extends PaginationTestCase
         self::assertSame(Pdf::html($body.'[]</a>')->output(), Pdf::html($css.$body.'</a>')->output());
     }
 
+    #[TestWith(['target-counter(attr(href), pages)', '3'])]
+    #[TestWith(['target-counter("#東京", \70 ages)', '3'])]
+    #[TestWith(['target-counter(attr(href), p\61 ges, decimal-leading-zero)', '03'])]
+    #[TestWith(['target-counters(attr(href), pages, ".", upper-roman)', 'III'])]
+    #[TestWith(['target-counters(attr(href), page, ".", lower-roman)', 'ii'])]
+    #[TestWith(['target-counters(attr(href), page, "") "/" target-counter(attr(href), pages)', '2/3'])]
+    #[TestWith(['attr(title, target-counter(url("#東京"), pages, Code))', 'III'])]
+    public function testEachPageCounterHasOneValueAtAVisibleDestination(string $value, string $expected): void
+    {
+        $rules = '@counter-style Code {system:extends upper-roman} p {break-before:page}';
+        $body = '<a href="#東京"></a><p id="東京">Terms</p><p>Fees</p>';
+        $this->assertPdfPages($rules.'a::after {content:'.$value.'}', $body, [$expected, 'Terms', 'Fees']);
+    }
+
+    public function testTheSheetCountIncludesBlankSheetsWhenPageNumberingRestarts(): void
+    {
+        $rules = 'p {break-before:right; page:Notes} @page Notes {counter-set:page 7}'
+            .'@page :blank {counter-increment:page 0}'
+            .'a:link::after {content:target-counter(attr(href), page) "/" target-counter(attr(href), pages)}';
+        $this->assertPdfPages($rules, '<a href="#x"></a><p><a name=x>Terms</a></p>', ['7/3', '', 'Terms']);
+    }
+
+    public function testGalleyAddsASheetWhenTheTotalReachesTwoDigits(): void
+    {
+        $rules = '@page {size:40px 20px; margin:0} a::after {content:target-counter(attr(href), pages)}';
+        $body = '<a href="#x">ABC</a>'.str_repeat('<br>X', 8).'<p id=x>Z</p>';
+        $this->assertPdfPages($rules, $body, ['ABC1', '1', ...array_fill(0, 8, 'X'), 'Z']);
+    }
+
+    public function testGalleyRejectsAlternatingSheetCounts(): void
+    {
+        $rules = '@page {size:10px 20px; margin:0} p::before {content:target-counter("#x", pages, symbols(cyclic "AB" "A"))}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Page references did not settle.');
+        Pdf::html('<style>'.$rules.'</style><p id=x></p>');
+    }
+
+    public function testTheFinalTotalAndEstimateCanUseDifferentSymbols(): void
+    {
+        $rules = '@counter-style Code {system:cyclic; symbols:"一" "B"} p {break-before:page}'
+            .'a::after {content:target-counter(attr(href), pages, Code)}';
+        $this->assertPdfPages($rules, '<a href="#x">A</a><p id=x>X</p>', ['AB', 'X']);
+    }
+
+    public function testGalleyRejectsAnUnprintableFinalTotal(): void
+    {
+        $rules = '@counter-style Code {system:cyclic; symbols:"A" "一"} p {break-before:page}'
+            .'a::after {content:target-counters(attr(href), pages, ".", Code)}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('A character in the page reference is missing');
+        Pdf::html('<style>'.$rules.'</style><a href="#x">A</a><p id=x>X</p>');
+    }
+
+    #[TestWith(['#hidden'])]
+    #[TestWith(['#missing'])]
+    #[TestWith(['#'])]
+    #[TestWith(['other.html#x'])]
+    public function testMissingAndHiddenDestinationsHaveNoPageTotal(string $href): void
+    {
+        $rules = 'p {break-before:page} a::after {content:"[" target-counter(attr(href), pages) "]" target-counter("#x", pages)}';
+        $body = '<a href="'.$href.'"></a><p hidden id=hidden>Fees</p><p id=x>Terms</p>';
+        $this->assertPdfPages($rules, $body, ['[]2', 'Terms']);
+    }
+
+    public function testPageTotalsAppearInMarkersAndRunningTitles(): void
+    {
+        $base = '@page {margin:40px; @top-center {content:string(Part)}} p {break-before:page}';
+        $css = 'nav {string-set:Part target-counter("#x", pages)} li::marker {content:target-counters(attr(data-ref), pages, ".")}';
+        $fixed = 'nav {string-set:Part "3"} li::marker {content:"3"}';
+        $body = '<nav>Index</nav><ol style="list-style-position:inside"><li data-ref="#x">A</li></ol>'
+            .'<p id=x>Terms</p><p>Fees</p>';
+        self::assertSame(Pdf::html('<style>'.$base.$fixed.'</style>'.$body)->output(),
+            Pdf::html('<style>'.$base.$css.'</style>'.$body)->output());
+    }
+
     public function testPageReferencesPreserveElementCounters(): void
     {
         $style = '<style>ol{break-before:page}li{break-before:page}li::before{content:open-quote}li::after{content:close-quote}</style>';

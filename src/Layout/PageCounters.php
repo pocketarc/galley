@@ -23,10 +23,12 @@ final class PageCounters
     {
         $sequence = new self($flow->initialCounters());
         $pages = $initials = $blocks = [];
+        $total = 0;
         foreach (TextLayout::sheets($flow) as $index => [, $items, $name]) {
             if ($index >= PdfWriter::MAX_PAGES) {
                 throw new PageLimitExceeded();
             }
+            $total = $index + 1;
             $counters = $sequence->advance($flow->marginsFor($name, $index));
             foreach ($items as $item) {
                 if ($item instanceof TextLine) {
@@ -55,7 +57,7 @@ final class PageCounters
             }
         }
 
-        return ['pages' => $pages, 'initials' => $initials];
+        return ['pages' => $pages, 'initials' => $initials, 'total' => $total];
     }
 
     // Use the same counter rules for cross-references, page labels, and margin boxes.

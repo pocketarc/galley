@@ -49,6 +49,11 @@ final readonly class CounterReference
         return new self($name, $style, $plural ? $strings[$separator] : null);
     }
 
+    public function isPageCounter(): bool
+    {
+        return $this->name === 'page' || $this->name === 'pages';
+    }
+
     public function format(int $page, int $pages, array $counters): string
     {
         return $this->style->format(match ($this->name) {

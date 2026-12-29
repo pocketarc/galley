@@ -2345,9 +2345,21 @@ The first sheet has page number 9. The two entries read `Terms ... 10` and `Fees
 
 A block takes the number of the page where its first row starts. An inline element takes the number of the page where its text starts, even if the preceding space stays on another page. An empty block that reserves no space takes the next row's page number, or the last page number when no row follows. Missing and hidden destinations contribute no text.
 
-A longer number can wrap and move the destination. Galley recalculates the page numbers until they match the layout. If the numbers alternate or still differ after 16 passes, Galley throws an `InvalidArgumentException`. Leave more room for the number or put a forced page break before the destination.
+Use `target-counter(attr(href), pages)` for the total number of sheets in the document. Galley counts [inserted blank sheets](#blank-pages) even when you restart page numbering. Both `page` and `pages` require a visible destination. With `target-counters()`, each has a single value, so the separator never appears.
 
-Only `target-counter()` accepts `page`. Neither cross-reference function accepts `pages`. Use `counter(pages)` for the total number of sheets in a margin box, a running title or a bookmark.
+```html
+<style>
+  @page Notes { counter-set: page 1 }
+  h2 { page: Notes; break-before: right }
+  a::after { content: " " target-counter(attr(href), page) " / " target-counter(attr(href), pages) }
+</style>
+<a href="#fees">Fees</a>
+<h2 id="fees">Fees</h2>
+```
+
+The link reads `Fees 1 / 3`. Galley inserts a blank left-hand sheet before the heading. The heading starts on the third sheet, where numbering restarts at 1.
+
+A longer page number or sheet count can wrap and move the destination. Galley recalculates both values until they match the layout. If the values alternate or still differ after 16 passes, Galley throws an `InvalidArgumentException`. Leave more room for the reference or put a forced page break before the destination.
 
 #### Leaders in a table of contents
 

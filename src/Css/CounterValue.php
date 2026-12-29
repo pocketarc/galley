@@ -17,7 +17,7 @@ final readonly class CounterValue
 
     public function printedFragments(bool &$unprintablePage): iterable
     {
-        if ($this->reference->name !== 'page' || !$this->reference->style instanceof CounterSymbols) {
+        if (!$this->reference->isPageCounter() || !$this->reference->style instanceof CounterSymbols) {
             return $this->fragments();
         }
 
