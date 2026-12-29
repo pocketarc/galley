@@ -73,26 +73,48 @@ final class ColorTest extends TestCase
             'hex-004' => $halves($dark),
             'hex-003-ref' => [$dark." rg\n36.00 93.00 144.00 144.00 re f"],
         ];
-        foreach (['rgb', 'rgba'] as $function) {
+        foreach (['rgb', 'rgba', 'hsl', 'hsla'] as $function) {
             for ($number = 1; $number <= 8; ++$number) {
                 $cases[$function.'-00'.$number] = $halves($green);
             }
         }
-        $sheet = new Paper(480, 384, 48);
         foreach ($cases as $file => $rectangles) {
-            $html = file_get_contents(self::WPT.$file.'.html');
-            self::assertIsString($html);
-            $pdf = Pdf::html($html, $sheet, Font::TimesRoman);
-            self::assertEquals([$sheet], $pdf->papers, $file);
-            $bytes = $pdf->output();
-            preg_match_all('/^[\d. ]+ rg\n[\d. ]+ re f$/m', $bytes, $drawn);
-            self::assertSame($rectangles, $drawn[0], $file);
-            preg_match_all('/<([a-f0-9]*)> Tj/i', $bytes, $lines);
             $sentence = in_array($purple, $rectangles, true)
                 ? 'Test passes if you see a purple square and no red.'
                 : 'Test passes if you see a green square, and no red.';
-            self::assertSame($sentence, hex2bin(implode('', $lines[1])), $file);
+            $this->assertSquare($file, $rectangles, $sentence);
         }
+    }
+
+    public function testExtendedHslAndSrgbSquaresHaveTheExpectedPdfColorsAndPositions(): void
+    {
+        $sentence = 'Test passes if you see a single square, and not two or more rectangles of different colors.';
+        foreach ([
+            'hsl-009' => '0.560784 0.647059 1.000000',
+            'hsl-010' => '0.533333 0.592157 0.000000',
+            'hsl-011' => '0.909804 1.000000 0.894118',
+        ] as $name => $rgb) {
+            $this->assertSquare($name, [
+                $rgb." rg\n36.00 150.00 144.00 72.00 re f",
+                $rgb." rg\n36.00 114.00 144.00 36.00 re f",
+                $rgb." rg\n36.00 78.00 144.00 36.00 re f",
+            ], $sentence);
+            $this->assertSquare($name.'-ref', [$rgb." rg\n36.00 78.00 144.00 144.00 re f"], $sentence);
+        }
+    }
+
+    private function assertSquare(string $file, array $rectangles, string $sentence): void
+    {
+        $sheet = new Paper(480, 384, 48);
+        $html = file_get_contents(self::WPT.$file.'.html');
+        self::assertIsString($html);
+        $pdf = Pdf::html($html, $sheet, Font::TimesRoman);
+        self::assertEquals([$sheet], $pdf->papers, $file);
+        $bytes = $pdf->output();
+        preg_match_all('/^[\d. ]+ rg\n[\d. ]+ re f$/m', $bytes, $drawn);
+        self::assertSame($rectangles, $drawn[0], $file);
+        preg_match_all('/<([a-f0-9]*)> Tj/i', $bytes, $lines);
+        self::assertSame($sentence, hex2bin(implode('', $lines[1])), $file);
     }
 
     #[DataProvider('invalidDeclarations')]

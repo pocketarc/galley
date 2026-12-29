@@ -47,9 +47,35 @@ sources:
   - proof/wpt/css/css-color/hex-003-ref.html
   - proof/wpt/css/css-color/hex-003.html
   - proof/wpt/css/css-color/hex-004.html
+  - proof/wpt/css/css-color/hsl-001.html
+  - proof/wpt/css/css-color/hsl-002.html
+  - proof/wpt/css/css-color/hsl-003.html
+  - proof/wpt/css/css-color/hsl-004.html
+  - proof/wpt/css/css-color/hsl-005.html
+  - proof/wpt/css/css-color/hsl-006.html
+  - proof/wpt/css/css-color/hsl-007.html
+  - proof/wpt/css/css-color/hsl-008.html
+  - proof/wpt/css/css-color/hsl-009-ref.html
+  - proof/wpt/css/css-color/hsl-009.html
+  - proof/wpt/css/css-color/hsl-010-ref.html
+  - proof/wpt/css/css-color/hsl-010.html
+  - proof/wpt/css/css-color/hsl-011-ref.html
+  - proof/wpt/css/css-color/hsl-011.html
+  - proof/wpt/css/css-color/hsla-001.html
+  - proof/wpt/css/css-color/hsla-002.html
+  - proof/wpt/css/css-color/hsla-003.html
+  - proof/wpt/css/css-color/hsla-004.html
+  - proof/wpt/css/css-color/hsla-005.html
+  - proof/wpt/css/css-color/hsla-006.html
+  - proof/wpt/css/css-color/hsla-007.html
+  - proof/wpt/css/css-color/hsla-008.html
   - proof/wpt/css/css-color/named-001.html
   - proof/wpt/css/css-color/parsing/color-computed-named-color.html
+  - proof/wpt/css/css-color/parsing/color-invalid-color-function.html
+  - proof/wpt/css/css-color/parsing/color-invalid-hsl.html
   - proof/wpt/css/css-color/parsing/color-invalid-rgb.html
+  - proof/wpt/css/css-color/parsing/color-valid-color-function.html
+  - proof/wpt/css/css-color/parsing/color-valid-hsl.html
   - proof/wpt/css/css-color/parsing/color-valid-rgb.html
   - proof/wpt/css/css-color/rebeccapurple-ref.html
   - proof/wpt/css/css-color/rgb-001.html
@@ -165,6 +191,7 @@ sources:
   - src/Css/MediaMatch.php
   - src/Css/PageBreak.php
   - src/Css/Selector.php
+  - src/Css/SrgbGamut.php
   - src/Css/Stylesheet.php
   - src/Css/TextAlign.php
   - src/Font.php
@@ -188,6 +215,8 @@ sources:
   - tests/ColorTest.php
   - tests/CssTest.php
   - tests/FirstPageTest.php
+  - tests/FunctionalColorParsingTest.php
+  - tests/HslColorTest.php
   - tests/MarginBoxTest.php
   - tests/MirroredMarginsTest.php
   - tests/NamedPageCssTest.php
@@ -314,7 +343,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 81 comparisons. In 59 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 37 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 21 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs and one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair.
+Proof runs 100 comparisons. In 78 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 37 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 40 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs and one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair.
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references), one checks [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference) and one checks [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) in CSS Text. The remaining fifteen comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -396,7 +425,7 @@ The four hex tests and 16 RGB tests each stack two paragraphs 192 pixels wide an
 
 Proof's default sheet leaves exactly 192 pixels of printable height. The instructions above the square take another 20 pixels. On that sheet, the first half fits below the instructions and the second moves to page two. The reference square moves to page two intact. The images would differ even if Galley got the colors right.
 
-Only the 21 CSS Color pairs start with a 5-by-4-inch sheet (480 by 384 pixels). Proof keeps the 48-pixel margins and Times-Roman font it uses for CSS Page. The taller sheet leaves 288 pixels of printable height, enough for the instructions and the whole square.
+Only the 40 CSS Color pairs start with a 5-by-4-inch sheet (480 by 384 pixels). Proof keeps the 48-pixel margins and Times-Roman font it uses for CSS Page. The taller sheet leaves 288 pixels of printable height, enough for the instructions and the whole square.
 
 In `hex-001`, both halves and the reference use `#008000`. The test can still fail if the earlier red background wins or a gap separates the halves. In `hex-002`, the lower half adds a fully opaque alpha channel (`#008000FF`). In `hex-003` and `hex-004`, the short forms `#070` and `#070F` must match the darker green `#007700`.
 
@@ -404,11 +433,21 @@ The eight `rgb()` tests and eight `rgba()` tests share one reference, `greensqua
 
 The `named-001` test puts a 160-pixel square filled with `rebeccapurple` inside a red square of the same size. The reference draws just one square in `#663399`. If Galley paints the parent last, the square turns red. If it omits the red square entirely, the images can still match. `ColorTest.php` checks the colors, positions and sizes of the rectangles in each PDF, including the red square hidden under the purple one. It also checks the instructions above each square.
 
+### Why a matching square can still be the wrong color
+
+Sixteen [HSL tests](/reference/html/#hsl-functions) use the same green reference as the RGB tests. In `hsl-001`, the lower half uses `hsl(120 100% 25%)`. In `hsla-008`, it uses `hsla(120deg, 100%, 25%, 100%)`. Both halves should match the reference even though the reference uses no HSL conversion.
+
+Cases 009, 010 and 011 use colors outside the sRGB range. In `hsl-011`, the two bottom strips use the comma and space forms of `hsl(120 140% 50%)`. The top half and the separate reference square use [`color(srgb -0.2 1.2 -0.2)`](/reference/html/#srgb-coordinates). Limiting saturation to 100% before conversion would turn the bottom strips bright green and leave the top half pale green.
+
+If Galley instead limited each resulting RGB channel to the range 0–1, both documents would show the same bright green. Proof would pass. To catch that error, `ColorTest.php` checks the PDF drawing instructions for the expected pale green, `#e8ffe4`, in all three strips and the reference square.
+
 ### What the color parsing tests catch
 
 Only `rebeccapurple` has a visual test of its own among the 148 [color names](/reference/html/#color). For the other 147, `ColorTest.php` reads the expected RGB values from `parsing/color-computed-named-color.html`. It checks each lowercase name for text and backgrounds and each uppercase name for solid borders.
 
-The green squares all use valid colors. They would still match if Galley accepted a mixture of numbers and percentages in the [comma-separated form](/reference/html/#rgb-functions). `RgbColorTest.php` checks that Galley rejects all 30 examples in `parsing/color-invalid-rgb.html`, including `rgb(10%, 50%, 0)`. It also compares 12 literal colors in `parsing/color-valid-rgb.html` with their expected RGB values. These PHP tests read the three WPT files as text and run separately from Proof without executing JavaScript.
+The green squares all use valid colors. They would still match if Galley accepted a mixture of numbers and percentages in the [comma-separated form](/reference/html/#rgb-functions). `RgbColorTest.php` checks that Galley rejects all 30 examples in `parsing/color-invalid-rgb.html`, including `rgb(10%, 50%, 0)`. It also compares 12 literal colors in `parsing/color-valid-rgb.html` with their expected RGB values.
+
+`FunctionalColorParsingTest.php` checks 23 invalid HSL values and 26 invalid `color()` examples. It also checks which valid CSS values Galley can render. Of the 60 HSL examples and 34 sRGB examples it reads, Galley accepts 22 and 14 respectively. The others use features such as partial transparency or `calc()`. These PHP tests read the WPT files as text and run separately from Proof without executing JavaScript.
 
 ## Why page counters use local references
 
@@ -457,4 +496,4 @@ Pagination case 003 would still pass if Galley ignored `avoid` entirely. A separ
 
 Even a mismatch can pass for the wrong reason. A typo in the text could make pagination case 004 differ from its reference without adding the second page. Separate PHP tests check the expected text on each page, the sheet dimensions and the background rectangle.
 
-Only the 59 unmodified pairs check the result against an upstream WPT reference. Galley renders both sides of all 81 comparisons. Proof makes no comparison with a browser.
+Only the 78 unmodified pairs check the result against an upstream WPT reference. Galley renders both sides of all 100 comparisons. Proof makes no comparison with a browser.

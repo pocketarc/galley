@@ -11,6 +11,8 @@ sources:
   - src/Css/Stylesheet.php
   - src/Css/Declarations.php
   - src/Css/Color.php
+  - src/Css/HslDecimal.php
+  - src/Css/SrgbGamut.php
   - src/Css/CounterStyle.php
   - src/Css/MarginContent.php
   - src/Css/Length.php
@@ -41,6 +43,8 @@ sources:
   - tests/ColorTest.php
   - tests/CssTest.php
   - tests/FirstPageTest.php
+  - tests/FunctionalColorParsingTest.php
+  - tests/HslColorTest.php
   - tests/MarginBoxCssTest.php
   - tests/MarginBoxTest.php
   - tests/MirroredMarginsTest.php
@@ -509,7 +513,9 @@ Galley rejects `text-align` on `<span>` or directly on `@page`. It also rejects 
 
 ## Color
 
-Text, backgrounds and solid borders accept all 148 opaque [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), hexadecimal values, [`rgb()` and `rgba()`](/reference/html/#rgb-functions) and the keyword `currentColor`. Color names, function names, hexadecimal digits and keywords are case-insensitive.
+Text, backgrounds and solid borders accept all 148 opaque [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), hexadecimal values, [RGB functions](/reference/html/#rgb-functions), [HSL functions](/reference/html/#hsl-functions), [`color(srgb …)`](/reference/html/#srgb-coordinates) and the keyword `currentColor`. Color names, function names, hexadecimal digits and keywords are case-insensitive.
+
+All color functions require full opacity. Omit alpha or supply a number of at least `1` or a percentage of at least `100%`. Galley rejects lower values and `none` as alpha. The alpha unit is independent of the three color channels.
 
 Hexadecimal values take 3, 4, 6 or 8 digits after `#`. The alpha channel must be fully opaque (`F` in `#RGBA` or `FF` in `#RRGGBBAA`). Galley expands `#RGB` and `#RGBA` by repeating each digit. For example, `RebeccaPurple`, `#639`, `#639F`, `#663399` and `#663399ff` all give the same purple.
 
@@ -541,7 +547,28 @@ When a block spans pages, its background and side borders continue on each page.
 
 Numbers and percentages can include a sign, a decimal fraction and an exponent, as in `+1.28e2`. Galley limits each color channel to the range 0–255 or 0%–100%, then rounds to the nearest integer on the 0–255 scale. Halfway values round up. In the first example, `50%` gives 127.5, which rounds to 128. Both examples give `#008000`.
 
-Omitting alpha gives full opacity. An explicit alpha must be a number of at least `1` or a percentage of at least `100%`. Higher values give full opacity. Galley rejects lower values and `none` as alpha. The alpha unit is independent of the three color channels.
+### HSL functions
+
+`hsl()` and `hsla()` take hue, saturation and lightness, in that order. Hue accepts a number in degrees or an angle in `deg`, `grad`, `rad` or `turn`. It wraps at each full turn, so `-90deg`, `270` and `0.75turn` give the same hue.
+
+| Separator | Saturation and lightness | Optional alpha | Example |
+| --- | --- | --- | --- |
+| Spaces | Numbers or percentages. For example, `50` means `50%`. | After a slash | `hsl(270 50 40% / 1)` |
+| Commas | Two percentages | After the third comma | `hsla(-90deg, 50%, 40%, 100%)` |
+
+Both examples give `#663399`. With spaces, `none` stands for zero in any of the three color channels. Galley treats negative saturation as zero. At zero saturation, lightness alone determines the shade of gray.
+
+Galley rounds each channel to the nearest byte. For example, `hsl(0 100% 25%)` gives `#800000`, while `hsl(0 100% 24.999999999999999999%)` gives `#7f0000`. Near a rounding boundary, Galley checks at least 36 decimal places and whether any later digit is nonzero. Radian angles and chroma reduction use floating-point precision.
+
+Above 100% saturation, Galley keeps extra digits of lightness because a small difference can change the color. For example, `hsl(240 5e18 99.999999999999999)` gives the blue `#94a6ff`. At exactly `100%` lightness, the same hue and saturation give white.
+
+### sRGB coordinates
+
+`color(srgb …)` takes three space-separated channels in red, green, blue order. Each accepts a number, a percentage or `none` (zero). The number `1` corresponds to `100%`. An optional alpha follows a slash. For example, `color(srgb 0.4 20% 0.6 / 1)` gives `#663399`.
+
+HSL saturation above 100%, lightness outside 0%–100% and sRGB channels outside 0–1 can produce colors outside the range that sRGB can represent. Galley maps the resulting color into that range before rounding the channels to bytes. For example, `hsl(120 140% 50%)` and `color(srgb -0.2 1.2 -0.2)` both give `#e8ffe4`.
+
+When Galley can bring a color into range by clipping a single channel, the other two keep their original precision. For example, `color(srgb .499999999999999999 1.00001 .2)` and `color(srgb .499999999999999999 1 .2)` both give `#7fff33`.
 
 ## Document metadata
 
@@ -561,7 +588,7 @@ Examples of unsupported input include `<img>`, `<table>`, `<p hidden>`, `<p alig
 
 Galley checks the syntax of every query, selector and declaration, including those in inactive groups such as `@media screen`. An unsupported declaration is an error even if its selector matches nothing or another declaration overrides it. Galley also checks property support on every matching element, so `body { border: 1px solid red }` fails even inside an inactive group.
 
-Galley rejects transparent and partially transparent colors, including `transparent`, `#639E`, `#663399FE` and `rgb(0 0 0 / 50%)`. It also rejects `calc()` in color channels and color functions other than `rgb()` and `rgba()`, such as `hsl()`. The same limits apply in `@page` and its margin boxes. A rule such as `.word { color: red }` fails if it matches a `<span>`.
+Galley rejects transparent and partially transparent colors, including `transparent`, `#639E`, `#663399FE` and `rgb(0 0 0 / 50%)`. It also rejects `calc()` in color channels, `hwb()` and any color space other than `srgb` in `color()`. The same limits apply in `@page` and its margin boxes. A rule such as `.word { color: red }` fails if it matches a `<span>`.
 
 Galley rejects the page names `initial`, `inherit`, `unset`, `revert`, `revert-layer` and `default` regardless of case. Quoted names, names starting with a digit and lists such as `page: Report, Notes` are invalid. The `page` property is invalid inside an `@page` rule.
 

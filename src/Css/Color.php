@@ -6,6 +6,8 @@ namespace PocketArc\Galley\Css;
 
 final class Color
 {
+    private const array HUE_OFFSETS = [0, 240, 120];
+
     public const string BLACK = '000000';
     public const string CURRENT = 'currentcolor';
 
@@ -73,8 +75,11 @@ final class Color
         if ($value === self::CURRENT) {
             return self::CURRENT;
         }
-        if (preg_match('/\Argba?\(([^()]*+)\)\z/', $value, $function)) {
-            return self::rgb($function[1]);
+        if (preg_match('/\A(rgb|hsl)a?\(([^()]*+)\)\z/', $value, $function)) {
+            return self::functional($function[1], $function[2]);
+        }
+        if (preg_match('/\Acolor\([ \t\r\n\f]*srgb[ \t\r\n\f]++([^()]*+)\)\z/', $value, $function)) {
+            return self::functional('srgb', $function[1]);
         }
         if (!str_starts_with($value, '#')) {
             return self::NAMED[$value] ?? null;
@@ -92,11 +97,14 @@ final class Color
         return null;
     }
 
-    private static function rgb(string $arguments): ?string
+    private static function functional(string $model, string $arguments): ?string
     {
         $trim = static fn (string $part): string => trim($part, " \t\r\n\f");
         $legacy = str_contains($arguments, ',');
         if ($legacy) {
+            if ($model === 'srgb') {
+                return null;
+            }
             $channels = array_map($trim, explode(',', $arguments, 5));
             $alpha = count($channels) === 4 ? array_pop($channels) : null;
         } else {
@@ -107,13 +115,59 @@ final class Color
         if (count($channels) !== 3 || ($alpha !== null && self::component($alpha, alpha: true) !== 255)) {
             return null;
         }
+        if ($model === 'rgb') {
+            return self::rgb($channels, $legacy);
+        }
 
+        $values = [];
+        foreach ($channels as $index => $channel) {
+            $kind = $model === 'hsl' && $index === 0 ? 'hue' : $model;
+            $value = self::coordinate($channel, $kind, $legacy);
+            if ($value === null) {
+                return null;
+            }
+            $values[] = $value;
+        }
+        if ($model === 'srgb') {
+            return SrgbGamut::map($values, static fn () => self::rgb($channels, false, normalized: true));
+        }
+        // CSS Color 4 §7.1 sets a minimum saturation of zero and allows values above 100%, which can affect every RGB channel.
+        if ($values[1] <= 0 && !preg_match('/^\+?[0.]*[1-9]/', $channels[1])) {
+            $lightness = $channels[2];
+            $gray = $lightness === 'none' || str_ends_with($lightness, '%') ? $lightness : $lightness.'%';
+
+            return self::rgb([$gray, $gray, $gray], false);
+        }
+        $rgb = self::hsl($values, $channels);
+
+        return SrgbGamut::map($rgb, static fn () => self::hslBytes($rgb, $channels));
+    }
+
+    private static function hslBytes(array $rgb, array $channels): string
+    {
+        $hex = '';
+        foreach (self::HUE_OFFSETS as $index => $offset) {
+            $byte = min(1, max(0, $rgb[$index])) * 255;
+            $lower = intval($byte);
+            // Near a rounding boundary, even a small error in wrapping the hue
+            // can change the nearest byte value.
+            if (abs($byte - $lower - 0.5) < 1e-9) {
+                $byte = HslDecimal::roundsUp($channels, $offset, $lower) ? $lower + 1 : $lower;
+            }
+            $hex .= sprintf('%02x', round($byte));
+        }
+
+        return $hex;
+    }
+
+    private static function rgb(array $channels, bool $legacy, bool $normalized = false): ?string
+    {
         $hex = '';
         foreach ($channels as $channel) {
             if ($legacy && str_ends_with($channel, '%') !== str_ends_with($channels[0], '%')) {
                 return null;
             }
-            $byte = !$legacy && $channel === 'none' ? 0 : self::component($channel);
+            $byte = !$legacy && $channel === 'none' ? 0 : self::component($channel, normalized: $normalized);
             if ($byte === null) {
                 return null;
             }
@@ -123,7 +177,56 @@ final class Color
         return $hex;
     }
 
-    private static function component(string $value, bool $alpha = false): ?int
+    private static function coordinate(string $value, string $kind, bool $legacy): ?float
+    {
+        if (!$legacy && $value === 'none') {
+            return 0;
+        }
+        if (!preg_match('/\A([+-]?(?:\d++(?:\.\d++)?|\.\d++)(?:e[+-]?\d++)?)(deg|grad|rad|turn|%)?\z/', $value, $parts)) {
+            return null;
+        }
+        $number = floatval($parts[1]);
+        if (!is_finite($number)) {
+            return null;
+        }
+        $unit = $parts[2] ?? '';
+        if ($kind !== 'hue') {
+            if ($unit !== '%' && ($legacy || $unit !== '')) {
+                return null;
+            }
+
+            return $kind === 'srgb' && $unit === '%' ? $number / 100 : $number;
+        }
+        if ($unit === '%') {
+            return null;
+        }
+        if ($number === 0.0 || (($unit === '' || $unit === 'deg') && abs($number) < 360)) {
+            return $number < 0 ? $number + 360 : $number;
+        }
+
+        return HslDecimal::degrees($value);
+    }
+
+    private static function hsl(array $values, array $channels): array
+    {
+        [$hue, $saturation, $lightness] = $values;
+        // CSS HSL saturation can exceed 100% by enough to make even a tiny
+        // difference from 100% lightness visible.
+        $amplitude = $saturation > 100
+            ? HslDecimal::amplitude($channels)
+            : $saturation * min($lightness, 100 - $lightness);
+        $scale = HslDecimal::SCALE;
+        $rgb = [];
+        foreach (self::HUE_OFFSETS as $offset) {
+            $k = fmod($offset + $hue, 360);
+            $factor = max(-30, min($k - 90, 270 - $k, 30));
+            $rgb[] = ($lightness * $scale - $amplitude * $factor) / ($scale * 100);
+        }
+
+        return $rgb;
+    }
+
+    private static function component(string $value, bool $alpha = false, bool $normalized = false): ?int
     {
         if (!preg_match('/\A([+-]?)(\d*+)(?:\.(\d++))?(?:e([+-]?\d++))?(%?)\z/', $value, $number)) {
             return null;
@@ -145,6 +248,10 @@ final class Color
         $point = strlen($digits) - strlen($fraction) + intval($exponent);
         if ($alpha) {
             return $point > ($unit === '%' ? 2 : 0) ? 255 : null;
+        }
+        if ($normalized && $unit === '') {
+            $point += 2;
+            $unit = '%';
         }
         if ($point < 0) {
             return 0;
