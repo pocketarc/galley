@@ -52,6 +52,30 @@ final readonly class TextLine
             $this->sizeChanges, $this->blockFontSizePx, $this->riseChanges);
     }
 
+    public function textTopPx(): int|float
+    {
+        $size = $this->fontSizePx;
+        $rise = 0;
+        $sizes = $this->sizeChanges;
+        $rises = $this->riseChanges;
+        $at = 0;
+        $top = PHP_INT_MAX;
+        do {
+            if (key($sizes) === $at) {
+                $size = $sizes[$at];
+                next($sizes);
+            }
+            if (key($rises) === $at) {
+                $rise = $rises[$at];
+                next($rises);
+            }
+            $top = min($top, $this->baselinePx - $rise - LineBreaker::normalBaseline($size));
+            $at = min(key($sizes) ?? PHP_INT_MAX, key($rises) ?? PHP_INT_MAX);
+        } while ($at < strlen($this->text));
+
+        return $top;
+    }
+
     public function decorations(): array
     {
         if ($this->decorationChanges === []) {

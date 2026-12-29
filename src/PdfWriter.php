@@ -7,7 +7,6 @@ namespace PocketArc\Galley;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Html\Flow;
-use PocketArc\Galley\Layout\LineBreaker;
 use PocketArc\Galley\Layout\MarginLayout;
 use PocketArc\Galley\Layout\Rectangle;
 use PocketArc\Galley\Layout\TextLine;
@@ -143,9 +142,7 @@ final class PdfWriter
                 $stream .= $overlines."/{$role} << /MCID {$mcid} >> BDC\nBT\n";
                 foreach ($lines as $line) {
                     if ($bookmark !== null) {
-                        $largestSize = $line->sizeChanges === [] ? $line->fontSizePx
-                            : max($line->fontSizePx, max($line->sizeChanges));
-                        $textTop = max(0, $line->baselinePx - LineBreaker::normalBaseline($largestSize));
+                        $textTop = max(0, $line->textTopPx());
                         $top = ($paper->heightPx - $textTop) * self::POINTS_PER_PX;
                         $bookmarks->add($id, $bookmark, $pageId, $line->leftPx * self::POINTS_PER_PX, $top, $line);
                     }
