@@ -36,7 +36,7 @@ Use `section:has(> p.refund) { break-before: page }` to start a section on a new
 
 Use `p[data-status="paid"] { color: green }` to print paid orders in green. To match `Paid` and `PAID` too, add `i` after the value, as in `p[data-status="paid" i]`.
 
-Use `p:lang(fr) { color: navy }` to style French paragraphs. This includes paragraphs that inherit their language from a section with `lang="fr-CA"`. With `p[lang|=fr]`, Galley checks only the paragraph's own `lang` attribute. Use `:lang(fr, nl)` to match French or Dutch and `:lang("")` to match text whose language is unknown.
+Use `p:lang(fr) { color: navy }` to style French paragraphs. This includes paragraphs that inherit their language from a section with `lang="fr-CA"`. With `p[lang|=fr]`, Galley checks only the paragraph's own `lang` attribute. `p:lang(fr, nl)` matches French or Dutch paragraphs. `p:lang("")` matches paragraphs whose language is unknown.
 
 Set `text-align` on `html`, `body` or any block inside `body`. Nested blocks inherit the alignment. Use `left`, `center` or `right` to align each line. For example, use `<p style="text-align: right">Total 42</p>` to align the total with the paragraph's right edge.
 
