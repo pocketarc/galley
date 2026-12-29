@@ -58,6 +58,7 @@ final class TextLayout
     private array $empty = [];
     private array $afterBreak = [];
     private array $forcedSheets = [];
+    private array $openingSheets = [];
     private bool $measuringSections = false;
     private bool $skippingSection = false;
     private ?string $sectionError = null;
@@ -74,6 +75,7 @@ final class TextLayout
         private readonly int $resumeAfter = 0,
         private readonly bool $openingOnly = false,
         private readonly bool $wrapPerSheet = false,
+        private readonly bool $keepLineBreaks = false,
         private readonly string $sizeError = Paginator::WIDTH_CHANGE,
     ) {
         $this->breaker = $this->breakerFor($flow->rootAlignment->font);
@@ -101,7 +103,7 @@ final class TextLayout
         // Once we yield a page, we can't revise its breaks.
         $needsSections = $flow->needsSectionPlan();
         $layout = self::forFlow($flow, $needsSections);
-        $sections = !$layout->wrapPerSheet && $needsSections ? $layout->planSections() : null;
+        $sections = !$layout->wrapPerSheet && !$layout->keepLineBreaks && $needsSections ? $layout->planSections() : null;
         // Final page breaks are required to determine which margins disappear and how much space the rewrapped lines use.
         $limits = [];
         $used = 0;
@@ -126,7 +128,7 @@ final class TextLayout
                 $used = $offset + $rows[array_key_last($rows)]->bottom;
             }
             $name = $rows[0]->pageName ?? $flow->firstPageName;
-            $paper = $flow->paperFor($name, $layout->sheetIndex, $layout->wrapPerSheet);
+            $paper = $flow->paperFor($name, $layout->sheetIndex, $layout->wrapPerSheet || $layout->keepLineBreaks);
             yield [$paper, $rows === [] ? $layout->pendingStrings : Paginator::place($rows, $paper), $name];
         }
     }
@@ -134,6 +136,9 @@ final class TextLayout
     private static function forFlow(Flow $flow, bool $needsSections): self
     {
         $positional = $flow->sizeMayVaryByPosition();
+        if ($positional && ($layout = self::tryKeepingLineBreaks($flow)) !== null) {
+            return $layout;
+        }
         $alternating = $needsSections && $flow->mayForceBreakAtAlternatingWidths();
         if (!$positional && !$alternating) {
             return new self($flow);
@@ -177,6 +182,77 @@ final class TextLayout
         }
 
         return new self($flow);
+    }
+
+    private static function tryKeepingLineBreaks(Flow $flow): ?self
+    {
+        // The width after a forced break depends on which sheet holds the preceding row. If the actual sheet
+        // positions differ from the first trial's estimates, Galley retries once with the corrected positions. If
+        // the rows shift again, Galley rewraps the text on each sheet.
+        $openings = [];
+        for ($attempt = 0; $attempt < 2; ++$attempt) {
+            $probe = new self($flow, keepLineBreaks: true);
+            $probe->openingSheets = $openings;
+            $actual = [];
+            $changed = $probe->measureSheetPositions($actual);
+            if (array_diff_assoc($actual, $probe->openingSheets) !== []) {
+                $openings = $actual;
+                continue;
+            }
+            if ($changed === null) {
+                return null;
+            }
+
+            // When sheet sizes repeat by side, the regular planner can use upcoming sheet heights to check whether
+            // tall blocks fit.
+            $layout = new self($flow, keepLineBreaks: $changed || $attempt > 0);
+            $layout->openingSheets = $actual;
+
+            return $layout;
+        }
+
+        return null;
+    }
+
+    private function measureSheetPositions(array &$actual): ?bool
+    {
+        // Check the full layout before emitting any sheets. A height change can shift a later automatic break to a
+        // pair of sheets with different printable widths.
+        $placed = 0;
+        $changed = false;
+        try {
+            foreach ($this->groups(null) as $rows) {
+                if ($this->sheetIndex >= PdfWriter::MAX_PAGES) {
+                    break;
+                }
+                if ($rows === null) {
+                    continue;
+                }
+                if ($rows === []) {
+                    return null;
+                }
+                $end = $placed + count($rows);
+                if ($this->openingSheets !== []) {
+                    for ($row = $placed + 1; $row <= $end; ++$row) {
+                        if (isset($this->openingSheets[$row])) {
+                            $actual[$row] = $this->sheetIndex;
+                        }
+                    }
+                }
+                $placed = $end;
+                if (!$changed && $this->sheetIndex >= 3) {
+                    try {
+                        $this->flow->paperFor($rows[0]->pageName, $this->sheetIndex);
+                    } catch (NonRepeatingPageSize) {
+                        $changed = true;
+                    }
+                }
+            }
+        } catch (InvalidArgumentException) {
+            return null;
+        }
+
+        return $changed;
     }
 
     private function planSections(): SectionPlan
@@ -375,8 +451,8 @@ final class TextLayout
         // section.
         $wrap = !$this->openingOnly && !$this->wrapPerSheet && ($sections === null || $this->flow->selectsFirstPage())
             ? $this->resumeText(...) : null;
-        $groups = Paginator::groups($this->rows(), $nextPaper, $planFrom, $resume, $coverProgress, $sections,
-            $this->flow->startsLeft, $wrap);
+        $groups = Paginator::groups($this->rows(), $nextPaper, $this->keepLineBreaks ? null : $planFrom,
+            $resume, $coverProgress, $sections, $this->flow->startsLeft, $wrap);
         foreach ($groups as $rows) {
             yield $rows;
             ++$this->sheetIndex;
@@ -779,7 +855,8 @@ final class TextLayout
 
     private function paperFor(string $name, int $index): Paper
     {
-        $paper = $this->flow->paperFor($name, $index, $this->wrapPerSheet && $this->resumeAfter === 0);
+        $perSheet = $this->keepLineBreaks || ($this->wrapPerSheet && $this->resumeAfter === 0);
+        $paper = $this->flow->paperFor($name, $index, $perSheet);
         if (!$this->breaker->fitsCharacter($paper->printableWidthPx) || $paper->printableHeightPx < $this->breaker->lineHeight) {
             throw new InvalidArgumentException('The page must be at least one character wide and one line high.');
         }
@@ -979,9 +1056,16 @@ final class TextLayout
 
     private function nextSheetIndex(PageBreak $before): int
     {
-        $blank = $before->parity($this->flow->startsLeft) === $this->sheetIndex % 2;
+        // If the first trial measures an empty block before placing the preceding row, it can use the wrong sheet
+        // width after a forced break before the block. At the new width, padding or an inner margin can give the
+        // block a row of its own.
+        $index = $this->sheetIndex;
+        if ($this->keepLineBreaks) {
+            $index = $this->openingSheets[$this->rowCount] ??= $index;
+        }
+        $blank = $before->parity($this->flow->startsLeft) === $index % 2;
 
-        return $this->sheetIndex + ($blank ? 2 : 1);
+        return $index + ($blank ? 2 : 1);
     }
 
     private function openingPaper(string $name, PageBreak $before): Paper

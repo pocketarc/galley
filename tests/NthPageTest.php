@@ -102,16 +102,20 @@ final class NthPageTest extends PaginationTestCase
         self::assertSame([24, 24, 24, 24, 24, 20], array_column($papers, 'marginTopPx'));
     }
 
-    #[TestWith(['@page:nth(4) {margin-left:10px}'])]
-    #[TestWith(['@page:nth(2) {height:60px}'])]
-    #[TestWith(['@page:nth(5) {border-top:2px solid}'])]
-    #[TestWith(['@page {margin:1em}@page:nth(4) {font-size:20px}'])]
-    #[TestWith(['@page {--size:160px;width:var(--size)}@page:nth(4) {--size:140px}'])]
-    public function testSheetsAfterTheThirdMustMatchThePrintableSizeForTheirPageNameAndSide(string $rule): void
-    {
-        $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('A :nth() rule changes the printable width or height');
-        Pdf::html('<style>'.self::CSS.$rule.'p:nth-child(n + 4) {page:Notes;break-inside:avoid}</style>'.self::BODY);
+    #[TestWith(['@page:nth(4) {margin-left:10px}', 4, 150, 52])]
+    #[TestWith(['@page:nth(2) {height:60px}', 2, 160, 60])]
+    #[TestWith(['@page:nth(5) {border-top:2px solid}', 5, 160, 50])]
+    #[TestWith(['@page {margin:1em}@page:nth(4) {font-size:20px}', 4, 120, 60])]
+    #[TestWith(['@page {--size:160px;width:var(--size)}@page:nth(4) {--size:140px}', 4, 140, 52])]
+    public function testWidthCanChangeAtAForcedBreakWithBreakRestrictions(
+        string $rule, int $sheet, int $width, int $height,
+    ): void {
+        $css = self::CSS.$rule.'p:nth-child(n + 4) {page:Notes;break-inside:avoid}';
+        $pdf = Pdf::html('<style>'.$css.'</style>'.self::BODY);
+        self::assertCount(6, $pdf->papers);
+        $paper = $pdf->papers[$sheet - 1];
+        self::assertSame([$width, $height], [$paper->printableWidthPx, $paper->printableHeightPx]);
+        $this->assertPdfPages($css, self::BODY, ['A', 'B', 'C', 'D', 'E', 'F']);
     }
 
     #[TestWith([':nth()'])]

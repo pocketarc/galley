@@ -3972,7 +3972,21 @@ With `height: 40px` in place of `width: 20px`, sheet 4 holds two lines, `MNOP` a
 
 Galley compares each ordinary sheet after sheet 3 with the usual printable size for its side. It applies the current [page name](#named-pages) to the rules for sheet 2 at even positions and sheet 3 at odd positions. Inserted blank sheets can have their own sizes.
 
-If either dimension differs, Galley lays out the text one sheet at a time. The [conditions for alternating printable widths](#alternating-printable-widths) apply even if only the height changes. You can [force a page break](#block-breaks) before or after a block, including a break to the left or right.
+If the printable width stays the same at every automatic break, Galley uses each sheet's printable height to decide how many lines fit. You can set [break avoidance](#block-breaks), [widows and orphans](#widows-and-orphans) and fixed or minimum block heights. The width can change at a forced break or when the page name changes.
+
+```html
+<style>
+  @page { size: 40px 60px; margin: 0 }
+  @page :nth(4) { height: 40px }
+  p { break-inside: avoid }
+</style>
+A<br>B<br>C<br>D<br>E<br>F<br>G<br>H
+<p>X<br>Y</p>
+```
+
+The first two sheets hold three lines each, `A` through `C` and `D` through `F`. After `G` and `H`, sheet 3 has room for one more line. The paragraph needs two, so `break-inside: avoid` moves both `X` and `Y` to sheet 4. With `height: 20px` on sheet 4, the paragraph cannot fit there as a unit. Galley leaves `X` on sheet 3 and puts `Y` on sheet 4.
+
+If a size change after sheet 3 requires new line breaks at a different printable width, the [conditions for alternating printable widths](#alternating-printable-widths) apply. You can still [force a page break](#block-breaks) before or after a block, including a break to the left or right.
 
 ```html
 <style>
@@ -3985,7 +3999,7 @@ A<p>ABCDEFGHIJ</p>
 
 Sheet 1 holds `A`. Galley inserts a blank left-hand sheet so the paragraph starts on the right. Sheet 3 holds `ABCD`, sheet 4 holds `EF` and sheet 5 holds `GHIJ`.
 
-Galley counts sheets from the start of the document when matching `:nth()`, even across changes of [page name](#named-pages). In this layout, requesting break avoidance or setting `widows` or `orphans` above 1 raises an `InvalidArgumentException`.
+Galley counts sheets from the start of the document when matching `:nth()`, even across changes of [page name](#named-pages). The automatic break from sheet 3 to sheet 4 changes the printable width. In this example, requesting break avoidance or setting `widows` or `orphans` above 1 raises an `InvalidArgumentException`.
 
 ### Blank pages
 
