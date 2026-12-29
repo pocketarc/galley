@@ -1862,11 +1862,9 @@ final class TextLayout
                 $free = $available / 1000 - $lineWidth;
                 $ellipsis = $free < 0 && $parent !== null && $styles !== null
                     ? $breaker->ellipsis($line, $source, $styles[7], $tabs, $available, $parent) : null;
-                $gaps = [];
-                $leaderShift = $leaderBytes = 0;
+                $filled = null;
                 if (isset($result[6])) {
-                    [$line, $source, $styles, $gaps, $leaderShift, $leaderBytes] =
-                        Leader::fill($result[6], $line, $source, $styles);
+                    [$line, $source, $styles, $filled] = Leader::fill($result[6], $line, $source, $styles);
                     $free = 0;
                 }
                 // Use ordinary spaces after line breaking so that PDF word spacing applies and readers can copy the text easily.
@@ -1895,13 +1893,13 @@ final class TextLayout
                 if (strlen($line) > 1) {
                     $letterSpacing += $letter;
                 }
-                $position = $left + $indent + $shift + $leaderShift;
+                $position = $left + $indent + $shift + ($filled->shift ?? 0);
                 $lineError = $position < $paper->printableLeftPx
                     ? 'With this value of text-indent, the text extends beyond the printable area.' : null;
                 $row = $this->line($line, $position, $spaceAfter, $error ?? $lineError, $parent,
                     $constraint, $wordSpacing, $letterSpacing, $source === $line ? null : $source, $styles, $tabs, strlen($suffix),
-                    $deltas, $gaps, $ellipsis);
-                $row->leaderBytes = $leaderBytes;
+                    $deltas, $filled, $ellipsis);
+                $row->leaderBytes = $filled->extraBytes ?? 0;
                 $inline->placeStrings($row, $lineStart, $lineStart + $length, !$wraps);
                 $row->breaker = $breaker;
                 $row->softWrapAfter = $wraps;
@@ -1974,7 +1972,7 @@ final class TextLayout
         array $tabs = [],
         int $hyphenLength = 0,
         array $deltas = [],
-        array $gaps = [],
+        ?Leader $leader = null,
         ?Ellipsis $ellipsis = null,
     ): Row {
         $top = $this->startRow();
@@ -1997,7 +1995,7 @@ final class TextLayout
                 $tabs[$offset] = $adjustment - $letterDelta;
             }
         }
-        foreach ($gaps as $at => $extra) {
+        foreach ($leader->gaps ?? [] as $at => $extra) {
             $tabs[$at] = ($tabs[$at] ?? 0) + $extra;
         }
         $line = new TextLine($text, $left, $top + $above, $font->sizePx,
@@ -2005,7 +2003,7 @@ final class TextLayout
             $parent->role ?? TextRole::P, $parent?->bookmark, $parent?->language,
             $font->face, $above, $colors, $languages, $faces, $decorations, $sizes, $rises, $below, $tabs,
             $this->stringBlocks, structure: $this->structure, hyphenLength: $hyphenLength,
-            spacingChanges: $changes, linkChanges: $links, ellipsis: $ellipsis);
+            spacingChanges: $changes, linkChanges: $links, ellipsis: $ellipsis, leader: $leader);
 
         $row = new Row($top, $this->cursor, $this->paper, $this->pageName,
             $this->takeBreak(), $this->boxes, $line, $error, $constraint);

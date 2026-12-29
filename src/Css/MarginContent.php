@@ -45,6 +45,7 @@ final readonly class MarginContent
         }
 
         $parts = $targets = [];
+        $hasLeader = false;
         $literal = '';
         $offset = 0;
         while ($offset < strlen($value)) {
@@ -64,6 +65,12 @@ final readonly class MarginContent
                 }
                 $parts[] = ['string' => $name, 'position' => strtolower($token[2] ?? 'first')];
                 $offset += strlen($token[0]);
+            } elseif ($offset > 0 && !$hasLeader && ($pattern = LeaderPattern::read($value, $offset, $strings)) !== null) {
+                if ($offset === strlen($value)) {
+                    throw new InvalidArgumentException('Galley does not support this content in a page margin box.');
+                }
+                $parts[] = $pattern;
+                $hasLeader = true;
             } elseif (($target = TargetReference::read($value, $offset, $strings, $styles, marginBox: true)) !== null) {
                 $targets[count($parts)] = $target;
                 $parts[] = $target;
@@ -95,6 +102,14 @@ final readonly class MarginContent
     public function text(
         int $page, int $pages, array $counters = [], ?RunningStrings $strings = null, int $limit = PHP_INT_MAX,
     ): ?string {
+        $segments = $this->segments($page, $pages, $counters, $strings, $limit);
+
+        return $segments === null ? null : implode($segments);
+    }
+
+    public function segments(
+        int $page, int $pages, array $counters, ?RunningStrings $strings, int $limit,
+    ): ?array {
         $text = '';
         $length = 0;
         $depth = 0;
@@ -102,6 +117,9 @@ final readonly class MarginContent
         foreach ($this->parts as $part) {
             if (is_string($part)) {
                 $text .= $part;
+            } elseif ($part instanceof LeaderPattern) {
+                $leader = [$text, $part->text];
+                $text = '';
             } elseif ($part instanceof QuoteMark) {
                 $mark = $part->insert($this->quotes, $depth);
                 $quoteBytes += strlen($mark);
@@ -134,7 +152,18 @@ final readonly class MarginContent
             }
         }
 
-        return self::normalize($text);
+        if (!isset($leader)) {
+            return [self::normalize($text)];
+        }
+
+        [$prefix, $pattern] = $leader;
+        $before = str_replace("\u{00a0}", ' ', ltrim(self::collapse($prefix)));
+        $after = str_replace("\u{00a0}", ' ', rtrim(self::collapse($text)));
+        if (trim($before) === '' || trim($after) === '') {
+            return [self::normalize($prefix.$text)];
+        }
+
+        return [$before, $pattern, $after];
     }
 
     public static function collapse(string $text): string

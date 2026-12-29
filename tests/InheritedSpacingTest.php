@@ -244,6 +244,15 @@ final class InheritedSpacingTest extends TestCase
         self::assertSame(Pdf::html(str_replace('inherit', '12px 32px', $html))->output(), Pdf::html($html)->output());
     }
 
+    public function testPagesAndGeneratedBlocksInheritFromDifferentBoxes(): void
+    {
+        $html = '<style>html{font-size:20px;margin:1em}@page{margin:%s;margin-left:6px;font-size:12px;'
+            .'@top-left{content:"A";margin-left:%s}}p{font-size:16px;margin-left:.5em}'
+            .'p::before{content:"B";display:block;font-size:12px;margin-left:%s}</style><p>C</p>';
+        $control = Pdf::html(sprintf($html, '20px', '6px', '8px'))->output();
+        self::assertSame($control, Pdf::html(sprintf($html, 'inherit', 'inherit', 'inherit'))->output());
+    }
+
     public function testAutomaticPageMarginsRemainAutomaticOnMarginBoxes(): void
     {
         $html = '<style>html{margin-inline:auto}@page{width:400px;margin-inline:inherit;'

@@ -48,6 +48,7 @@ final readonly class TextLine
         public array $spacingChanges = [],
         public array $linkChanges = [],
         public ?Ellipsis $ellipsis = null,
+        private ?Leader $leader = null,
     ) {}
 
     public function at(
@@ -64,7 +65,8 @@ final readonly class TextLine
             $this->role, $this->bookmark, $this->language, $this->font, $this->baselineOffsetPx,
             $this->colorChanges, $this->languageChanges, $this->fontChanges, $this->decorationChanges,
             $this->sizeChanges, $this->riseChanges, $this->belowBaselinePx, $this->tabAdjustments, $this->stringBlocks, $markers,
-            $this->structure, $clip, $this->hyphenLength, $this->spacingChanges, $this->linkChanges, $this->ellipsis);
+            $this->structure, $clip, $this->hyphenLength, $this->spacingChanges, $this->linkChanges, $this->ellipsis,
+            $this->leader);
     }
 
     public function sourceText(): string
@@ -110,6 +112,20 @@ final readonly class TextLine
                 + $spaces * $this->wordSpacingPx + $at * $this->letterSpacingPx;
             yield $at => [$active, $x, $this->letterSpacingPx + $letterDelta];
         }
+    }
+
+    public function leaderPositions(): array
+    {
+        if ($this->leader === null) {
+            return [];
+        }
+
+        $positions = [];
+        foreach ($this->positions($this->leader->stops) as [$at, $x]) {
+            $positions[$at] = $x;
+        }
+
+        return $positions;
     }
 
     public function linkRanges(): iterable
