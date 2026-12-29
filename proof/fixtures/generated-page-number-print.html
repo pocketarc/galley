@@ -1,0 +1,12 @@
+<!doctype html>
+<link rel="match" href="generated-page-number-ref.html">
+<style>
+  html { font: 20px/24px Courier }
+  @page { size: 96px 72px; margin: 24px }
+  @page :nth(3) { counter-set: page 7 }
+  p { background: yellow }
+  p::before, p::after { content: counter(page) }
+  div::after { content: "CD" counters(page, "."); color: navy }
+</style>
+<p>ABC</p>
+<div>AB</div>
