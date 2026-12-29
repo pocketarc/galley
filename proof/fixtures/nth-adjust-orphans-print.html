@@ -1,0 +1,16 @@
+<!doctype html>
+<link rel="match" href="nth-adjust-orphans-ref.html">
+<style>
+  html { font: 20px/24px Courier }
+  @page { size: 144px 96px; margin: 24px }
+  @page :nth(3) { size: 144px 120px }
+  @page :nth(4) { size: 144px 144px }
+  @page :nth(5) { size: 144px 72px }
+  p { background: yellow; orphans: 2 }
+  section { background: aqua; break-before: avoid }
+  div { background: lime; height: 48px }
+</style>
+A<br>B<br>C<br>D<br>E
+<p>X<br>Y</p>
+<section>W</section>
+<div>Z</div>

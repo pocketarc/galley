@@ -1,0 +1,19 @@
+<!doctype html>
+<style>
+  html { font: 20px/24px Courier }
+  @page { size: 144px 96px; margin: 24px }
+  @page Tall { size: 144px 120px }
+  @page Short { size: 144px 72px }
+  section { break-before: page }
+  p { background: yellow }
+  section.tall { page: Tall }
+  div { background: lime; height: 48px }
+  section.short { page: Short }
+</style>
+A
+<section><p>B<br>C</p></section>
+<section>E<p>X</p></section>
+<section class="tall"><p>Y</p><div>Z</div></section>
+<section class="short">W</section>
+<section>A</section>
+<section><p>B<br>C</p></section>
