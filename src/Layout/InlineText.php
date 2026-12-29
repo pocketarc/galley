@@ -9,8 +9,9 @@ use PocketArc\Galley\Html\TextRun;
 final class InlineText
 {
     public private(set) string $text = '';
-    public private(set) ?string $original = null;
-    private array $breaks = [];
+    public private(set) array $breaks = [];
+    public private(set) int $start = 0;
+    private ?string $original = null;
     private bool $pendingBreak = false;
     private array $colors = [];
     private string $activeColor;
@@ -56,11 +57,13 @@ final class InlineText
         $this->text .= $piece;
     }
 
-    public function breaksFrom(int $offset): array
+    public function trimEnd(): void
     {
-        if ($offset === 0) {
-            return $this->breaks;
-        }
+        $this->text = rtrim($this->text, ' ');
+    }
+
+    public function slice(int $offset): self
+    {
         $remaining = [];
         foreach ($this->breaks as $at => $_) {
             if ($at > $offset) {
@@ -68,12 +71,28 @@ final class InlineText
             }
         }
 
-        return $remaining;
+        $slice = clone $this;
+        $slice->text = substr($this->text, $offset);
+        $slice->breaks = $remaining;
+        $slice->start += $offset;
+
+        return $slice;
+    }
+
+    public function originalFor(int $offset, string $line): ?string
+    {
+        if ($this->original === null) {
+            return null;
+        }
+        $source = substr($this->original, $this->start + $offset, strlen($line));
+
+        return $source === $line ? null : $source;
     }
 
     public function takeColors(int $offset, int $length): array
     {
         // When the sheet width changes, wrapping can resume mid-span.
+        $offset += $this->start;
         $first = $this->activeColor;
         $changes = [];
         while (($at = key($this->colors)) !== null && $at < $offset + $length) {
