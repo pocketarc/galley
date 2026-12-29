@@ -111,6 +111,7 @@ final class Stylesheet
     private array $pageRules = [];
     private array $nthPageSelectors = [];
     private array $numberedPageSelectors = [];
+    private array $lastPageMatches = [];
     private readonly bool $nthAffectsPaper;
     public readonly bool $mayVaryByPosition;
     // Sheets with the same size and margins can have different backgrounds and margin labels.
@@ -844,16 +845,14 @@ final class Stylesheet
         return $paper;
     }
 
-    private function pageStyle(?string $name, int $index): array
+    private function pageMatches(int $index, string $side, ?string $pseudo, string $combined): array
     {
-        $blank = $name === null;
-        if ($blank || !isset($this->pageRules[$name])) {
-            $name = '';
+        // The page name does not affect which :nth() rules match. Galley resolves named styles separately.
+        $last = $this->lastPageMatches[$combined] ?? null;
+        if ($last !== null && $last[0] === $index) {
+            return $last[1];
         }
-        $left = $this->startsLeft ? 0 : 1;
-        $side = $index % 2 === $left ? 'left' : 'right';
-        $pseudo = $blank ? 'blank' : ($index === 0 ? 'first' : null);
-        $combined = $pseudo === null ? $side : $pseudo.':'.$side;
+
         $position = $combined;
         $matches = [];
         // We can check single-sheet and recurring rules in either order because each declaration's rank includes its
@@ -868,6 +867,29 @@ final class Stylesheet
                 $position .= ':'.$key;
                 $matches[] = $this->pageRules[''][$key];
             }
+        }
+
+        $result = [$position, $matches];
+        $this->lastPageMatches[$combined] = [$index, $result];
+
+        return $result;
+    }
+
+    private function pageStyle(?string $name, int $index): array
+    {
+        $blank = $name === null;
+        if ($blank || !isset($this->pageRules[$name])) {
+            $name = '';
+        }
+        $left = $this->startsLeft ? 0 : 1;
+        $side = $index % 2 === $left ? 'left' : 'right';
+        $pseudo = $blank ? 'blank' : ($index === 0 ? 'first' : null);
+        $combined = $pseudo === null ? $side : $pseudo.':'.$side;
+        if ($this->nthPageSelectors === [] && !isset($this->numberedPageSelectors[$index + 1])) {
+            $position = $combined;
+            $matches = [];
+        } else {
+            [$position, $matches] = $this->pageMatches($index, $side, $pseudo, $combined);
         }
         if (isset($this->pageStyles[$name][$position])) {
             return $this->pageStyles[$name][$position];
