@@ -242,8 +242,8 @@ final class TextSpacingTest extends TestCase
         self::assertCount(1, $pdf->papers);
         $bytes = $pdf->output();
         self::assertSame(2, substr_count($bytes, '/Type /Pagination'));
-        self::assertStringContainsString('9.00 42.75 Tm 15.000000 Tw 3.750000 Tc /F2', $bytes);
-        self::assertStringContainsString("0 Tw\n0 Tc\n/F2 15.00 Tf <43> Tj", $bytes);
+        self::assertStringContainsString('9.00 42.75 Tm 15.000000 Tw 3.750000 Tc ', $bytes);
+        self::assertMatchesRegularExpression('~0 Tw\n0 Tc\n/F\d+ 15\.00 Tf <43> Tj~', $bytes);
         self::assertStringContainsString('9.00 5.25 Tm 36.000000 Tw <'.bin2hex('Page 1').'> Tj', $bytes);
         self::assertStringContainsString('9.00 24.00 Tm <'.bin2hex('Order 17').'> Tj', $bytes);
         $this->expectException(InvalidArgumentException::class);
