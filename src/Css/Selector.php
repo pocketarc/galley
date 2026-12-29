@@ -54,31 +54,57 @@ final readonly class Selector
 
     public static function unsupported(string $selector, array $strings): InvalidArgumentException
     {
-        $source = preg_replace_callback('/\x1f(\d+)\x1f/',
-            static fn (array $match) => json_encode($strings[$match[1]], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
-            str_replace("\v", '/**/', $selector));
+        $source = Tokenizer::restore($selector, $strings);
 
         return new InvalidArgumentException("Unsupported CSS selector: {$source}.");
     }
 
     public function elements(HTMLDocument $document): iterable
     {
+        $remaining = [];
+        $sets = [];
+        $this->countFilterUses($remaining);
+
+        return $this->matches($document, $remaining, $sets);
+    }
+
+    private function countFilterUses(array &$remaining): void
+    {
+        foreach ($this->filters as $axis => [$filter]) {
+            if (isset($remaining[$axis])) {
+                ++$remaining[$axis];
+            } else {
+                $remaining[$axis] = 1;
+                $filter->countFilterUses($remaining);
+            }
+        }
+    }
+
+    private function matches(HTMLDocument $document, array &$remaining, array &$sets): iterable
+    {
         if ($this->prefixes === [] && ($query = $this->subject->query()) !== null) {
             return $document->querySelectorAll($query);
         }
 
-        return $this->indexedMatches($document);
+        return $this->indexedMatches($document, $remaining, $sets);
     }
 
-    private function indexedMatches(HTMLDocument $document): iterable
+    private function indexedMatches(HTMLDocument $document, array &$remaining, array &$sets): iterable
     {
         $members = [];
         foreach ($this->filters as $axis => [$filter, $reverse]) {
-            $set = new SplObjectStorage();
-            foreach ($filter->elements($document) as $element) {
-                $set[$element] = true;
+            if (!isset($sets[$axis])) {
+                $set = new SplObjectStorage();
+                foreach ($filter->matches($document, $remaining, $sets) as $element) {
+                    $set[$element] = true;
+                }
+                $sets[$axis] = $set;
             }
-            $members[$axis] = [$set, $reverse];
+            $members[$axis] = [$sets[$axis], $reverse];
+            // Caching matches until the query ends can retain a full set of elements per nesting level.
+            if (--$remaining[$axis] === 0) {
+                unset($sets[$axis]);
+            }
         }
         $anchors = [];
         foreach ($this->relations as $prefix => $options) {
@@ -160,7 +186,10 @@ final readonly class Selector
             foreach ($members as $axis => [$set, $reverse]) {
                 if (isset($set[$child])) {
                     $indices[$axis] = ($indices[$axis] ?? 0) + 1;
-                    $positions[$axis] = $reverse ? $totals[$axis] - $indices[$axis] + 1 : $indices[$axis];
+                    $positions[$axis] = $indices[$axis];
+                    if ($reverse) {
+                        $positions[-$axis] = $totals[$axis] - $indices[$axis] + 1;
+                    }
                 }
             }
             if ($this->subject->matches($child, $positions, $candidates)) {
