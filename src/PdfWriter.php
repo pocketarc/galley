@@ -19,7 +19,10 @@ final class PdfWriter
 
     // Acrobat limits strings to 65,535 decoded bytes (PDF Reference 1.4, Table C.1).
     public const int MAX_STRING_BYTES = 65535;
+    private const int MAX_UTF8_METADATA_BYTES = ((self::MAX_STRING_BYTES - 2) >> 1) * 3;
     private const int MAX_ARRAY_ITEMS = 8191;
+    // The 8,191-element limit allows 4,095 key-value pairs per Nums array.
+    private const int NUMBER_TREE_CAPACITY = self::MAX_ARRAY_ITEMS >> 1;
     public const int MAX_PAGES = self::MAX_ARRAY_ITEMS;
 
     public static function write(iterable $pages, Flow $flow): array
@@ -49,10 +52,10 @@ final class PdfWriter
         }
 
         $bookmarks = new PdfOutline();
-        $baseline = null;
         $kids = [];
         $parentTree = [];
         $paragraphIds = [];
+        $paragraphsByLanguage = [];
         $parts = [];
         $needsPageNumbers = $flow->needsPageNumbers();
         // Each font has an odd resource number. The next number is reserved for the same font
@@ -93,7 +96,7 @@ final class PdfWriter
             foreach ($page as $item) {
                 if ($item instanceof Rectangle) {
                     $stream .= self::drawRectangle($item, $paper);
-                } else {
+                } elseif ($item->text !== '') {
                     $paragraphs[$item->paragraph][] = $item;
                 }
             }
@@ -109,8 +112,10 @@ final class PdfWriter
                     // Galley omits HTML sections from the PDF structure tree, so paragraphs and headings
                     // can't inherit a section's language.
                     $tag = $lines[0]->language?->tag;
-                    $language = $tag !== null && strcasecmp($tag, $defaultLanguage) !== 0 ? " /Lang ({$tag})" : '';
-                    $parts[$id] = ['role' => $role, 'language' => $language, 'fragments' => []];
+                    if ($tag !== null && strcasecmp($tag, $defaultLanguage) !== 0) {
+                        $paragraphsByLanguage[$tag][] = $id;
+                    }
+                    $parts[$id] = ['role' => $role, 'language' => '', 'fragments' => []];
                     $objects[] = '';
                 }
                 $id = $paragraphIds[$paragraph];
@@ -119,10 +124,10 @@ final class PdfWriter
                 $parts[$id]['fragments'][] = "<< /Type /MCR /Pg {$pageId} 0 R /MCID {$mcid} >>";
                 $stream .= "/{$role} << /MCID {$mcid} >> BDC\nBT\n";
                 foreach ($lines as $line) {
-                    if ($bookmark !== null && $line->text !== '') {
-                        $baseline ??= (new LineBreaker($font, $flow->fontSizePx, $flow->lineHeightPx))->baseline;
-                        $top = ($paper->heightPx - $line->baselinePx + $baseline) * self::POINTS_PER_PX;
-                        $bookmarks->add($id, $bookmark, $pageId, $top, $line);
+                    if ($bookmark !== null) {
+                        $textTop = max(0, $line->baselinePx - LineBreaker::normalBaseline($line->fontSizePx));
+                        $top = ($paper->heightPx - $textTop) * self::POINTS_PER_PX;
+                        $bookmarks->add($id, $bookmark, $pageId, $line->leftPx * self::POINTS_PER_PX, $top, $line);
                     }
                     $fontId = $fontIds[$line->font->value] ??= 2 * count($fontIds) + 1;
                     if ($line->original !== null) {
@@ -178,9 +183,15 @@ final class PdfWriter
         $fonts = self::fontResources($objects, $fontIds, $mapped);
         $objects[2] = '<< /Type /Pages /Count '.count($kids).' /Kids ['.implode(' ', $kids).']'
             ." /MediaBox {$mediaBox} /Resources << /Font << {$fonts} >> >> >>";
+        foreach ($paragraphsByLanguage as $tag => $ids) {
+            $entry = self::languageEntry($objects, $tag, count($ids));
+            foreach ($ids as $id) {
+                $parts[$id]['language'] = $entry;
+            }
+        }
         $objects[5] = '<< /Type /StructElem /S /Document /P 4 0 R /K ['.self::documentKids($objects, $parts).'] >>';
         $objects[6] = self::numberTree($objects, $parentTree);
-        $ranges = $labels->ranges();
+        $ranges = $labels->ranges(count($papers), self::NUMBER_TREE_CAPACITY);
         $labelEntry = $ranges === [] ? '' : ' /PageLabels '.self::numberTree($objects, $ranges);
         $outlineEntry = $bookmarks->write($objects);
         $objects[1] = "<< /Type /Catalog /Pages 2 0 R{$lang}{$preferences}{$outlineEntry}{$labelEntry}"
@@ -245,6 +256,23 @@ final class PdfWriter
         return sprintf('[0 0 %.2F %.2F]', $paper->widthPx * self::POINTS_PER_PX, $paper->heightPx * self::POINTS_PER_PX);
     }
 
+    private static function languageEntry(array &$objects, string $tag, int $uses): string
+    {
+        $literal = "({$tag})";
+        $id = count($objects) + 1;
+        $reference = "{$id} 0 R";
+        $savings = $uses * (strlen($literal) - strlen($reference));
+        // Each indirect object adds a 20-byte cross-reference entry.
+        $cost = strlen("{$id} 0 obj\n\nendobj\n") + strlen($literal) + 20;
+        if ($savings <= $cost) {
+            return " /Lang {$literal}";
+        }
+
+        $objects[] = $literal;
+
+        return " /Lang {$reference}";
+    }
+
     private static function documentKids(array &$objects, array $parts): string
     {
         if (count($parts) <= self::MAX_ARRAY_ITEMS) {
@@ -276,14 +304,12 @@ final class PdfWriter
 
     private static function numberTree(array &$objects, array $pairs): string
     {
-        // The 8,191-element limit allows 4,095 key-value pairs per Nums array.
-        $capacity = intdiv(self::MAX_ARRAY_ITEMS, 2);
-        if (count($pairs) <= $capacity) {
+        if (count($pairs) <= self::NUMBER_TREE_CAPACITY) {
             return '<< /Nums ['.implode(' ', $pairs).'] >>';
         }
 
         $leaves = [];
-        foreach (array_chunk($pairs, $capacity, true) as $leaf) {
+        foreach (array_chunk($pairs, self::NUMBER_TREE_CAPACITY, true) as $leaf) {
             $limits = array_key_first($leaf).' '.array_key_last($leaf);
             $objects[] = "<< /Limits [{$limits}] /Nums [".implode(' ', $leaf).'] >>';
             $leaves[] = count($objects).' 0 R';
@@ -316,13 +342,19 @@ final class PdfWriter
                 throw new RuntimeException("Enable PHP's mbstring extension to encode PDF metadata"
                     ." that contains characters outside the printable ASCII range.");
             }
+            self::checkMetadataSize($field, $value, self::MAX_UTF8_METADATA_BYTES);
             $value = "\xfe\xff".mb_convert_encoding($value, 'UTF-16BE', 'UTF-8');
         }
-        if (strlen($value) > self::MAX_STRING_BYTES) {
-            throw new InvalidArgumentException("The encoded value of the PDF {$field} field exceeds 65,535 bytes.");
-        }
+        self::checkMetadataSize($field, $value, self::MAX_STRING_BYTES);
 
         return bin2hex($value);
+    }
+
+    private static function checkMetadataSize(string $field, string $value, int $limit): void
+    {
+        if (strlen($value) > $limit) {
+            throw new InvalidArgumentException("The PDF {$field} field exceeds 65,535 bytes after encoding.");
+        }
     }
 
     private static function fillColor(string $color): string

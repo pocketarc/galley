@@ -136,6 +136,73 @@ final class FontWeightTest extends PaginationTestCase
         self::assertSame($capHeight, $page[1]->heightPx);
     }
 
+    #[TestWith([Font::TimesBold, [
+        220 => '|',
+        250 => ' ,.',
+        278 => '\'/\\il',
+        333 => '!()-:;[]`fjt',
+        389 => 'Is',
+        394 => '{}',
+        444 => 'cerz',
+        500 => '#$*0123456789?J_agovxy',
+        520 => '~',
+        555 => '"',
+        556 => 'Sbdhknpqu',
+        570 => '+<=>',
+        581 => '^',
+        611 => 'FP',
+        667 => 'BELTZ',
+        722 => 'ACDNRUVXYw',
+        778 => 'GHKOQ',
+        833 => '&m',
+        930 => '@',
+        944 => 'M',
+        1000 => '%W',
+    ]])]
+    #[TestWith([Font::HelveticaBold, [
+        238 => "'",
+        278 => ' ,./I\\ijl',
+        280 => '|',
+        333 => '!()-:;[]`ft',
+        389 => '*r{}',
+        474 => '"',
+        500 => 'z',
+        556 => '#$0123456789J_aceksvxy',
+        584 => '+<=>^~',
+        611 => '?FLTZbdghnopqu',
+        667 => 'EPSVXY',
+        722 => '&ABCDHKNRU',
+        778 => 'GOQw',
+        833 => 'M',
+        889 => '%m',
+        944 => 'W',
+        975 => '@',
+    ]])]
+    public function testBoldWinAnsiGlyphWidthsMatchAdobeMetrics(Font $font, array $glyphsByAdvance): void
+    {
+        // These Core 14 metrics use Adobe StandardEncoding. WinAnsi maps 39 to quotesingle and 96 to grave.
+        $ascii = implode('', array_map('chr', range(32, 126)));
+        self::assertEqualsCanonicalizing(str_split($ascii), str_split(implode('', $glyphsByAdvance)));
+        foreach ($glyphsByAdvance as $advance => $glyphs) {
+            foreach (str_split($glyphs) as $glyph) {
+                self::assertSame($advance, GlyphWidths::advance($font, $glyph), $font->value.' '.$glyph);
+            }
+        }
+    }
+
+    public function testRelativeRootWeightAppliesOnceAndSpacingSurvivesFamilyChanges(): void
+    {
+        $html = '<style>html {font-family:Times; font-size:100px; font-weight:bolder; word-spacing:10ex}'
+            .'body {font-family:Helvetica} section {font-weight:900} p {font-weight:lighter}</style>'
+            .'<p>A B</p><section><p>A B</p></section>';
+        $flow = Flow::read($html, new Paper(marginPx: 0));
+        [$page] = iterator_to_array(TextLayout::pages($flow));
+
+        self::assertSame('700', $flow->rootAlignment->weight);
+        self::assertSame([Font::Helvetica, Font::HelveticaBold], array_column($page, 'font'));
+        self::assertEquals([461, 461], array_column($page, 'wordSpacingPx'));
+    }
+
     public function testFamilyAndWeightCascadeIndependently(): void
     {
         $html = '<html style="font-weight:normal"><style>html {font-weight:bolder !important}'
