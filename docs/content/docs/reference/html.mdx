@@ -38,6 +38,7 @@ sources:
   - src/Html/Flow.php
   - src/Html/TextRole.php
   - src/Html/TextRun.php
+  - src/Layout/InlineText.php
   - src/Layout/LineBreaker.php
   - src/Layout/MarginLayout.php
   - src/Layout/TextLine.php
@@ -141,7 +142,9 @@ A document can have up to 8,191 pages. Each page can contain up to 8,191 paragra
 
 In Courier the first paragraph prints `BOX-` above `123456`. The second prints `BOX-123456` on one line. When the text overflows, Galley wraps at the last space or `<wbr>` that fits. If neither fits, Galley splits the word between characters.
 
-A wrap at `<wbr>` keeps the word intact in the PDF text and in [bookmark labels](/reference/html/#headings). It counts as a wrapped line for [indentation](/reference/html/#text-indentation) and [alignment](/reference/html/#text-alignment). A hidden `<wbr>` has no effect on wrapping.
+Galley adds no space to the PDF text at a `<wbr>` break. A text extractor may include a line break between the two parts of the word. [Bookmark labels](/reference/html/#headings) keep the word intact.
+
+A break at `<wbr>` counts as a wrapped line for [indentation](/reference/html/#text-indentation) and [alignment](/reference/html/#text-alignment). A hidden `<wbr>` has no effect on wrapping.
 
 ### White space
 

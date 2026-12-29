@@ -8,6 +8,7 @@ sources:
   - proof/run.php
   - proof/Reftest.php
   - proof/Rasterizer.php
+  - proof/TextExtractionTest.php
   - proof/fixtures/absolute-lengths-print.html
   - proof/fixtures/absolute-lengths-ref.html
   - proof/fixtures/attribute-selectors-print.html
@@ -373,6 +374,7 @@ sources:
   - src/Html/TextRun.php
   - src/Layout/BlockBox.php
   - src/Layout/BlockWidth.php
+  - src/Layout/InlineText.php
   - src/Layout/LineBreaker.php
   - src/Layout/MarginLayout.php
   - src/Layout/Paginator.php
@@ -570,6 +572,8 @@ In `word-breaks-print.html`, the cover has room for six Courier characters. The 
 
 On the second sheet, `BOX-<wbr>123456` fills all ten columns. A space at the marker would force the digits onto another line. The last paragraph has only six columns again, so `North` and `East` print on separate lines. The reference sets the left margins of those lines to 12 and 24 pixels to check the right alignment.
 
+The page images show where the heading wraps. They can't tell you whether copying it recovers the original lowercase letters. `TextExtractionTest.php` uses Poppler's `pdftotext` to check that the two parts of `bookshop` keep their spelling and case, with no extra space or hyphen between them.
+
 `WordBreakTest.php` also uses the [WPT paragraph and reference](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/semantics/text-level-semantics/the-wbr-element). The upstream test fits 20 Ahem glyphs on a line. PHPUnit uses 20 Courier columns and checks all 23 line lengths. The first five letters differ between the two files, so the test checks the complete text against the input and the positions of the breaks against the reference.
 
 ## Why the second sheet starts with a blank line
@@ -756,7 +760,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 Proof runs 140 comparisons. In 92 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
-Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining 37 comparisons use [local fixtures](/how-to/visual-test/) and local references.
+Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining 38 comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
 Of the 40 CSS Page pairs, 15 check named pages, five check pagination, nine check page sizing, three check orientation after the first page and four check margins relative to the root font size. The remaining four check a print media query, [page padding](/explanation/visual-tests/#why-the-pink-strips-have-four-different-widths), [page outlines](/explanation/visual-tests/#why-the-green-line-reaches-the-sheet-edge) and [a page border with `display: none`](/explanation/visual-tests/#why-the-page-stays-visible).
 
