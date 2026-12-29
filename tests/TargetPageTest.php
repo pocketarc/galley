@@ -6,12 +6,44 @@ namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
+use PocketArc\Galley\InitialView;
 use PocketArc\Galley\Pdf;
 
 final class TargetPageTest extends PaginationTestCase
 {
     private const string NARROW = '@page{size:60px 50px;margin:0}body{font:20px/25px Courier}';
     private const string LINK = 'a::after{content:" " target-counter(attr(href),page)}';
+
+    public function testGalleyPreservesPageReferencesInRunningTitlesAndPdfBookmarksAfterMeasurement(): void
+    {
+        $rules = '@page {@top-center {content:string(t)}}'
+            .'h1 {bookmark-label:content() " " target-counter("#x", page); string-set:t "Top " target-counter("#x", page)}'
+            .'div {break-before:right}';
+        $body = '<h1>Index</h1><p id=x>Fees</p><div>Terms</div>';
+        $fixed = str_replace('target-counter("#x", page)', '"1"', $rules);
+        $pdf = Pdf::html('<style>'.$rules.'</style>'.$body);
+        self::assertCount(3, $pdf->papers);
+        self::assertStringContainsString('/Title <'.bin2hex('Index 1').'>', $pdf->output());
+        self::assertSame(Pdf::html('<style>'.$fixed.'</style>'.$body)->output(), $pdf->output());
+    }
+
+    public function testGalleyReusesCorrectFirstPageEstimatesForLinksAndNamedDestinations(): void
+    {
+        $body = '<a href="#東京">A</a><p id="東京">Fees</p>';
+        $rules = 'a::after {content:counter(page) "/" target-counter(attr(href), page)}';
+        $render = static fn (string $html) => Pdf::html($html, internalLinks: true, namedDestinations: ['東京'],
+            initialView: new InitialView(target: '東京'));
+        self::assertSame($render(str_replace('A</a>', 'A1/1</a>', $body))->output(),
+            $render('<style>'.$rules.'</style>'.$body)->output());
+    }
+
+    #[TestWith(['counter(pages)'])]
+    #[TestWith(['target-counter("#x", pages)'])]
+    public function testGalleyChecksTheSheetCountEvenWhenTheTargetStartsOnPageOne(string $total): void
+    {
+        $css = 'p::after {content:target-counter("#x", page) "/" '.$total.'} div {break-before:right}';
+        $this->assertPdfPages($css, '<p id=x>A</p><div>B</div>', ['A1/3', '', 'B']);
+    }
 
     public function testContentsMatchThePrintedPageNumbers(): void
     {
@@ -53,7 +85,7 @@ final class TargetPageTest extends PaginationTestCase
     {
         $rules = self::NARROW.'@page:first{counter-set:page 10}@page:left{counter-set:page 2}';
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('Page references did not settle.');
+        $this->expectExceptionMessage('Some page references kept changing between layout passes.');
         Pdf::html('<style>'.$rules.self::LINK.'</style><a href="#terms">See</a><p id=terms>Terms</p>');
     }
 
@@ -136,7 +168,7 @@ final class TargetPageTest extends PaginationTestCase
     {
         $rules = '@page {size:10px 20px; margin:0} p::before {content:target-counter("#x", pages, symbols(cyclic "AB" "A"))}';
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('Page references did not settle.');
+        $this->expectExceptionMessage('Some page references kept changing between layout passes.');
         Pdf::html('<style>'.$rules.'</style><p id=x></p>');
     }
 
