@@ -140,6 +140,26 @@ final class TextSpacingTest extends TestCase
         self::assertEquals([4, 0, 0, 0], array_column($pages[1], 'wordSpacingPx'));
     }
 
+    #[TestWith([
+        'ABC<p style="break-inside:avoid">DEFGHIJK</p>',
+        [['AB', 'C'], ['DEFG', 'HIJK']],
+    ])]
+    #[TestWith([
+        '<p>ABCDEFGHIJKLMNOPQRSTUVW</p><div style="page:end;height:75px">X</div>',
+        [['ABCDEFG', 'HIJKLMN'], ['OPQR', 'STUV'], ['W'], ['X']],
+    ])]
+    public function testCoverBreaksUseTheChildsSpacingOnNarrowerPages(string $body, array $expected): void
+    {
+        $html = '<style>@page {size:24px 50px; margin:0} @page:first {size:36px 75px}'
+            .'@page end:left {height:75px} html {font-size:20px; letter-spacing:4px}'
+            .'p {letter-spacing:-8px}</style>'.$body;
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        $lines = array_map(static fn (array $items) => array_column($items, 'text'), $pages);
+
+        self::assertSame($expected, $lines);
+        self::assertSame(strip_tags($body), implode('', array_merge(...$lines)));
+    }
+
     public function testNegativeSpacingCanRemoveTheEntireSpaceWithoutDroppingItsByte(): void
     {
         $html = '<html style="font-size:20px"><p style="width:24px; word-spacing:-1ch">A B C</p>';
@@ -173,6 +193,25 @@ final class TextSpacingTest extends TestCase
                 }
             }
         }
+    }
+
+    #[TestWith(['<p style="letter-spacing:2000em"></p>'])]
+    #[TestWith(['<div style="word-spacing:0.01em"><p style="word-spacing:normal">X</p></div>'])]
+    #[TestWith(['<html style="letter-spacing:0.01em"><body style="letter-spacing:normal">X</body>'])]
+    #[TestWith(['<div style="word-spacing:-11px"><p style="letter-spacing:-2px"></p></div>'])]
+    #[TestWith(['<p style="letter-spacing:-12px"> </p>'])]
+    public function testVisibleBlocksWithoutDirectTextStillRequireValidSpacing(string $html): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>html {font-size:20px}</style>'.$html);
+    }
+
+    public function testOnlyWinningSpacingOnVisibleBlocksNeedsToResolve(): void
+    {
+        $html = '<style>div {letter-spacing:2000em} p {word-spacing:0.01em}</style>'
+            .'<div hidden><p>X</p></div><div style="letter-spacing:normal"><p style="word-spacing:0">Y</p></div>';
+        self::assertSame(['Y'], array_column($this->lines($html), 'text'));
+        self::assertCount(1, Pdf::html('<html hidden style="letter-spacing:2000em">X')->papers);
     }
 
     #[TestWith(['letter-spacing:-12px'])]
