@@ -173,6 +173,8 @@ A `display` rule can restore only an element's normal display type. Use `display
 
 Galley uses one PDF tag per heading or paragraph, even when the text spans several pages. To set the document language in the PDF, add the `lang` attribute to the root element, as in `<html lang="en-GB">`.
 
+Set `lang` on `body` or a block to change the language for that part of the document. For example, use `<section lang="nl"><h2 style="text-transform: capitalize">ijs</h2></section>` for a Dutch heading in an English document. Galley prints `IJs` and sets the language of the heading tag to Dutch in the PDF. Use `lang=""` to indicate that a block's language is unknown. Page text must still contain only printable ASCII characters.
+
 Galley uses the text of the HTML `<title>` element as the PDF document title and sets a viewer preference to show it in place of the file name. Install the PHP `mbstring` extension if your titles contain non-ASCII characters.
 
 Galley rejects unsupported elements, attributes and styles before rendering. It doesn't load external resources.
@@ -207,7 +209,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-For 92 of its 136 visual comparisons, Proof uses unmodified inputs and references from Web Platform Tests (WPT).
+Proof uses unmodified inputs and references from Web Platform Tests (WPT) for 92 of its 137 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |
@@ -245,7 +247,7 @@ The five [HTML tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9a
 
 The PHPUnit tests check how Galley parses heading selectors in all 28 [WPT examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/parsing/parse-heading.html). They use two more WPT files to check which elements each selector matches.
 
-Proof pairs WPT inputs with local references for another 10 comparisons. For the remaining 34, both the inputs and the references are local. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
+For another 10 comparisons, Proof pairs WPT inputs with local references. For the remaining 35, both the inputs and the references are local. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
 
 PHPUnit checks the positions of all 16 letters in the WPT [margin box alignment test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/alignment-001-print.html). Before rendering, PHPUnit removes two unsupported font declarations from an in-memory copy of the HTML. Galley renders the letters in its default font, Courier.
 

@@ -8,6 +8,7 @@ use Generator;
 use PocketArc\Galley\Css\TextAlignment;
 use PocketArc\Galley\Html\Block;
 use PocketArc\Galley\Html\Bookmark;
+use PocketArc\Galley\Html\Language;
 use PocketArc\Galley\Html\TextRole;
 use PocketArc\Galley\Paper;
 
@@ -15,6 +16,7 @@ final class BlockBox
 {
     public ?int $bottom = null;
     public readonly BlockWidth $constraint;
+    public readonly ?Language $language;
     public string $color { get => $this->block->color; }
     public TextAlignment $alignment { get => $this->block->alignment; }
     public TextRole $role { get => $this->block->role; }
@@ -30,6 +32,7 @@ final class BlockBox
         private readonly int $top,
     ) {
         $this->constraint = new BlockWidth($block, $parent?->constraint);
+        $this->language = $block->language ?? $parent?->language;
     }
 
     public function measure(Paper $paper, LineBreaker $breaker): ?string

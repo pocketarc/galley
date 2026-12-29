@@ -705,6 +705,7 @@ final class TextLayout
         $start = $this->rowCount;
         $text = '';
         $original = null;
+        $language = $parent->language->tag ?? $this->flow->language;
         foreach ($flow as $part) {
             if (is_string($part)) {
                 $text .= $part;
@@ -715,7 +716,7 @@ final class TextLayout
             }
             if ($part instanceof TextRun) {
                 $original ??= $text;
-                $text .= $part->display($original, $this->flow->language);
+                $text .= $part->display($original, $language);
                 $original .= $part->text;
                 continue;
             }
@@ -941,7 +942,7 @@ final class TextLayout
         $this->cursor += $this->breaker->lineHeight;
         $line = new TextLine($text, $left, $top + $this->breaker->baseline, $this->flow->fontSizePx,
             $this->paragraph, $spaceAfter, $parent->color ?? Color::BLACK, $wordSpacing, $letterSpacing, $original,
-            $parent->role ?? TextRole::P, $parent?->bookmark);
+            $parent->role ?? TextRole::P, $parent?->bookmark, $parent?->language);
 
         return $this->advance(new Row($top, $this->cursor, $this->paper, $this->pageName,
             $this->takeBreak(), $this->boxes, $line, $error, $constraint));

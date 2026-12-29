@@ -15,7 +15,7 @@ final class Markup
         'style' => ['media'],
         'meta' => ['charset', 'name', 'content'],
         'link' => ['rel', 'href'],
-        'body' => ['style'],
+        'body' => ['lang', 'style'],
         'span' => ['style'],
         'br' => ['style'],
     ];
@@ -73,7 +73,7 @@ final class Markup
             $closing = $opening[1] === '/';
             $tag = strtolower($opening[2]);
             $block = self::isContentBlock($tag);
-            $allowed = $block ? ['style'] : (self::ATTRIBUTES[$tag] ?? null);
+            $allowed = $block ? ['lang', 'style'] : (self::ATTRIBUTES[$tag] ?? null);
             if ($allowed === null) {
                 throw new InvalidArgumentException("Unsupported HTML element: <{$tag}>.");
             }
