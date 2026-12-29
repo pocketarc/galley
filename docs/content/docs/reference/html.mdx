@@ -532,7 +532,7 @@ The list can contain [combinators](/reference/html/#combinators) and other filte
 
 ## Lengths
 
-Lengths take an integer or decimal followed immediately by a unit. Only zero can omit the unit. Lengths must resolve to whole CSS pixels. The usual range is 0 through 19,200 (`200in`). [`outline-offset`](/reference/html/#page-outlines), [`text-indent`](/reference/html/#text-indentation) and [media query](/reference/html/#media-queries) lengths accept a leading `+` or `-` and can go as low as `-19200px`. [Letter and word spacing](/reference/html/#letter-and-word-spacing) also accept signs. The lower limits depend on the font.
+Lengths take an integer or decimal followed immediately by a unit. Only zero can omit the unit. Galley accepts `0`, `0.0` and `.0`. Lengths must resolve to whole CSS pixels. The usual range is 0 through 19,200 (`200in`). [`outline-offset`](/reference/html/#page-outlines), [`text-indent`](/reference/html/#text-indentation) and [media query](/reference/html/#media-queries) lengths accept a leading `+` or `-` and can go as low as `-19200px`. [Letter and word spacing](/reference/html/#letter-and-word-spacing) also accept signs. The lower limits depend on the font.
 
 Galley accepts all seven absolute units wherever a length is allowed. Unit names are case-insensitive. At 96 CSS pixels per inch, `1in`, `2.54cm`, `25.4mm`, `101.6Q`, `72pt` and `6pc` all equal `96px`.
 
@@ -611,7 +611,9 @@ In the root element's own `font-size` and `line-height`, `lh` and `rlh` use the 
 
 For width, height and aspect ratio, a colon tests for equality. Add `min-` or `max-` to include the limit and all values above or below it, respectively. For example, `(min-aspect-ratio: 5/3)` and `(aspect-ratio >= 5/3)` are equivalent.
 
-[Range syntax](https://www.w3.org/TR/mediaqueries-4/#mq-range-context) accepts `=`, `<`, `<=`, `>` and `>=` with the feature on either side. Keep both characters of an operator together. Between two limits, put the feature in the middle and point both inequalities the same way. This rule includes a 400-pixel sheet and excludes a 700-pixel sheet.
+[Range syntax](https://www.w3.org/TR/mediaqueries-4/#mq-range-context) accepts `=`, `<`, `<=`, `>` and `>=` with the feature on either side. Keep both characters of an operator together. Between two limits, put the feature in the middle and point both inequalities the same way.
+
+The width range in this example includes `400px` and excludes `700px`. The sheet must also have an aspect ratio of at least `5/3`. At 400 pixels wide, a sheet matches only if it is at most 240 pixels tall.
 
 ```html
 <style>
