@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Pdf;
@@ -91,6 +93,8 @@ final class NamedDestinationTest extends TestCase
         self::assertSame($pdf, Pdf::html($html.'X', namedDestinations: $names)->output());
     }
 
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
     public function testLongListsSplitIntoLeavesWithMatchingLimits(): void
     {
         $html = '';

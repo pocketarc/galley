@@ -6,6 +6,8 @@ namespace PocketArc\Galley\Tests;
 
 use Dom\Text;
 use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Font;
@@ -399,6 +401,8 @@ final class CoverMeasurementTest extends TestCase
         self::assertLessThanOrEqual(20 * 3, CountedLayoutText::$released);
     }
 
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
     public function testALongCoverUsesBoundedMemoryWhenItsMinimumHeightSpansManyForcedSections(): void
     {
         $coverHeight = 9600;
@@ -418,6 +422,8 @@ final class CoverMeasurementTest extends TestCase
         self::assertLessThan(32 * 1024 * 1024, $allocated);
     }
 
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
     public function testCoverTrialsUseLittleMemoryForEachForcedSection(): void
     {
         $flow = Flow::read('<style>@page { size:20px 600px; margin:0 } @page :right { height:300px }'

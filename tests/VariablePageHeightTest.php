@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\TestWith;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Flow;
@@ -141,6 +143,8 @@ final class VariablePageHeightTest extends PaginationTestCase
         ], array_map(static fn (array $items) => array_column($items, 'text'), $pages));
     }
 
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
     #[TestWith([800])]
     #[TestWith([3200])]
     public function testNestedAvoidanceLeavesOneLineOnTheThirdSheet(int $n): void
