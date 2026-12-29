@@ -17,16 +17,19 @@ use PocketArc\Galley\Pdf;
 
 final class LineHeightUnitTest extends TestCase
 {
-    public function testUpstreamRootFontSizesUseTheInitialLineHeight(): void
+    public function testUpstreamRootFontSizesAndLineHeightsUseTheInitialLineHeight(): void
     {
         $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-values/lh-rlh-on-root-001.html');
         self::assertIsString($html);
-        preg_match_all('/font-size: (\d+r?lh);/', $html, $matches);
-        self::assertSame(['1lh', '1rlh', '2lh', '2rlh'], $matches[1]);
-
-        foreach ($matches[1] as $value) {
-            $flow = Flow::read('<html style="font-size:'.$value.'">Text</html>', new Paper());
-            self::assertSame(20 * intval($value), $flow->fontSizePx, $value);
+        preg_match_all('/documentElement\.style="(font-size: \d+\w+; line-height: \d+\w+;)"/', $html, $matches);
+        self::assertCount(8, $matches[1]);
+        $expected = [
+            [142, 20], [142, 20], [20, 142], [20, 142],
+            [142, 40], [142, 40], [40, 142], [40, 142],
+        ];
+        foreach ($matches[1] as $index => $style) {
+            $flow = Flow::read('<html style="'.$style.'">Text</html>', new Paper());
+            self::assertSame($expected[$index], [$flow->fontSizePx, $flow->lineHeightPx], $style);
         }
     }
 
@@ -116,7 +119,6 @@ final class LineHeightUnitTest extends TestCase
 
     #[TestWith(['html {font-size:0lh}'])]
     #[TestWith(['html {font-size:.01rlh}'])]
-    #[TestWith(['html {line-height:2lh}'])]
     #[TestWith(['@page {margin:1.00000000000000001lh}'])]
     #[TestWith(['p {width:960.05rlh}'])]
     #[TestWith(['p {padding-left:9999999999999999999999lh}'])]

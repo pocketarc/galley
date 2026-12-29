@@ -97,11 +97,15 @@ final class Length
         return intdiv(5 * $fontSizePx + 3, 4);
     }
 
-    public function resolve(int $fontSizePx = self::INITIAL_FONT_SIZE, ?int $percentOf = null, ?Paper $paper = null): int
-    {
+    public function resolve(
+        int $fontSizePx = self::INITIAL_FONT_SIZE,
+        ?int $percentOf = null,
+        ?Paper $paper = null,
+        ?int $lineHeightPx = null,
+    ): int {
         [$basis, $divisor] = match ($this->unit) {
             'em', 'rem' => [$fontSizePx, 1],
-            'lh', 'rlh' => [self::normalLineHeight($fontSizePx), 1],
+            'lh', 'rlh' => [$lineHeightPx ?? self::normalLineHeight($fontSizePx), 1],
             '%' => [$percentOf, 100],
             'vw' => [$paper?->printableWidthPx, 100],
             'vh' => [$paper?->printableHeightPx, 100],

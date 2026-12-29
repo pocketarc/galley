@@ -24,10 +24,14 @@ final readonly class LineBreaker
     public int $lineHeight;
     public int $baseline;
 
-    public function __construct(private Font $font, private int $sizePx)
+    public function __construct(private Font $font, private int $sizePx, ?int $lineHeightPx = null)
     {
-        $this->lineHeight = Length::normalLineHeight($sizePx);
-        $this->baseline = intdiv(7 * $sizePx + 4, 8);
+        $normalHeight = Length::normalLineHeight($sizePx);
+        $normalBaseline = intdiv(7 * $sizePx + 4, 8);
+        $this->lineHeight = $lineHeightPx ?? $normalHeight;
+        // To balance the space above and below the text, round the baseline to the nearest pixel,
+        // with ties toward +Y (down the page).
+        $this->baseline = intdiv(2 * $normalBaseline + $this->lineHeight - $normalHeight + 1, 2);
     }
 
     public function advanceIfFits(string $text, int $maxAdvance): ?int

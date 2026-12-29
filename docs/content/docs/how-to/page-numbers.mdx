@@ -20,6 +20,7 @@ sources:
   - tests/MarginBoxTest.php
   - tests/MirroredMarginsTest.php
   - tests/PageNumberingTest.php
+  - tests/RootLineHeightTest.php
 ---
 
 ## Add a footer and hide it on the cover
@@ -65,7 +66,7 @@ Save the PDF with `$pdf->save('order.pdf')` and open it. The cover counts as pag
 
 To start numbering at one on the packing slip, add `counter-increment: page 0;` inside `@page :first` just before `@bottom-center`. The footers become `Page 1 of 3` and `Returns - Page 2 of 3`. The total still includes the cover.
 
-If the [footer overflows](/reference/html/#alignment-and-overflow), shorten the label or widen the printable area. Allow room for every digit in both numbers. The bottom margin must also hold one line, 20 pixels at the default font size.
+If the [footer overflows](/reference/html/#alignment-and-overflow), shorten the label or widen the printable area. Allow room for every digit in both numbers. The bottom margin must hold one full [line of text](/reference/html/#root-line-height). Use `@page { margin-bottom: 1rlh }` to keep the margin as tall as the line when you change the spacing.
 
 ## Put page numbers on the outer edges of facing pages
 
