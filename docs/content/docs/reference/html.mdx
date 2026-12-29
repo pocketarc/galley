@@ -70,6 +70,7 @@ sources:
   - tests/PageBreakAliasTest.php
   - tests/PageGeometryTest.php
   - tests/PageNumberingTest.php
+  - tests/PageOutlineTest.php
   - tests/PagePaddingTest.php
   - tests/PdfTest.php
   - tests/PrintMediaTest.php
@@ -228,7 +229,7 @@ The step `A` and offset `B` must each be integers from `-2147483648` through `21
 
 ## Lengths
 
-Lengths take an unsigned integer or decimal followed immediately by a unit. Only `0` can omit the unit. Each length must resolve to a whole number of CSS pixels from 0 through 19,200 (`200in`).
+Lengths take an integer or decimal followed immediately by a unit. Only zero can omit the unit. Each length must resolve to a whole number of CSS pixels from 0 through 19,200 (`200in`). Only [`outline-offset`](/reference/html/#page-outlines) accepts a leading `+` or `-` and can go as low as `-19200px`.
 
 Galley accepts all seven absolute units wherever a length is allowed. Unit names are case-insensitive. At 96 CSS pixels per inch, `1in`, `2.54cm`, `25.4mm`, `101.6Q`, `72pt` and `6pc` all equal `96px`.
 
@@ -241,7 +242,7 @@ The available relative units depend on where the length appears. Galley measures
 | Root `font-size` | 16 pixels | 20 pixels | `%` of 16 pixels |
 | Root `line-height` | Root font size | 20 pixels | `%` of the root font size |
 | Media query width or height | 16 pixels | 20 pixels | None |
-| `@page` size | Root font size | Root line height | None |
+| `@page` size, outline width and outline offset | Root font size | Root line height | None |
 | `@page` margins, padding, width and height | Root font size | Root line height | `%` of the [sheet dimension](/reference/html/#page-size-and-margins) |
 | Block dimensions, spacing and borders | Root font size | Root line height | [Viewport units](/reference/html/#viewport-units) use the first sheet's printable area. [Widths and their limits](/reference/html/#width-limits) and [horizontal margins and padding](/reference/html/#block-margins-and-padding) accept `%` of the parent's content width on the current sheet. |
 
@@ -331,7 +332,7 @@ The values containing `flow` have the same effect as the normal display in their
 
 The print rule restores the receipt, so the PDF shows `Order 17` and `Total 42` on separate lines. The space before `17` comes from the space after `Order`. Hiding a span or a line break inserts no space.
 
-Galley still checks the markup and CSS inside hidden elements. A `<style>` element supplies its rules even when it or an ancestor has `hidden`. The [printable ASCII limit](/reference/html/#text) applies only to text that reaches layout. Hiding `html` or `body` leaves one sheet with no body content or body background. The PDF keeps its title, language and any applicable page background and margin labels.
+Galley still checks the markup and CSS inside hidden elements. A `<style>` element supplies its rules even when it or an ancestor has `hidden`. The [printable ASCII limit](/reference/html/#text) applies only to text that reaches layout. Hiding `html` or `body` leaves one sheet with no body content or body background. The PDF keeps its title, language and any applicable page background, [outline](/reference/html/#page-outlines) and margin labels.
 
 ## Named pages
 
@@ -473,6 +474,29 @@ If the match depends on a feature, Galley ignores only `size`, even with `!impor
 ```
 
 With the default US Letter paper, the width query matches. Each sheet measures 4 by 6 inches. The inside margin is three quarters of an inch and the other margins stay at half an inch.
+
+## Page outlines
+
+An outline frames the area inside the page margins, including any page padding. It takes up no space. Changing the outline leaves the printable dimensions, line breaks and page breaks unchanged. Galley draws it over the document content and under the [margin labels](/reference/html/#margin-boxes).
+
+These properties apply only in `@page` rules. All four sides share the same width, style, color and offset.
+
+| Property | Values | Default |
+| --- | --- | --- |
+| `outline-style` | `solid` or `none` | `none` |
+| `outline-width` | A nonnegative [length](/reference/html/#lengths), `thin` (1 pixel), `medium` (3 pixels) or `thick` (5 pixels) | `medium` |
+| `outline-color` | One [color](/reference/html/#color) | `currentColor`, the page's text color |
+| `outline-offset` | A signed or unsigned length | `0` |
+
+The `outline` shorthand takes a width, style or color, or any combination of the three in any order. It resets omitted values to their defaults and leaves `outline-offset` unchanged. A zero width or `outline-style: none` hides the outline. Galley rejects percentages and viewport units for both width and offset.
+
+```css
+@page { margin: 24px; outline: 2px solid navy; outline-offset: 6px }
+```
+
+At offset zero the line starts just outside the area enclosed by the margins. A positive offset moves it toward the sheet edge. In this example the line's inner edge is 18 pixels from the sheet edge and its outer edge is 16 pixels away. Galley clips each side at the sheet edge. With these margins an offset of `24px` puts the whole outline outside the sheet.
+
+A negative offset moves the line inward, where it can cover text. Changing the example to `outline-offset: -2px` puts the outer edge 24 pixels from the sheet edge and the inner edge 26 pixels away. If opposite sides meet, they stop at the center of that axis. The other two sides can keep moving inward.
 
 ## Margin boxes
 
@@ -725,7 +749,7 @@ Galley rejects `text-align` on `<span>` or directly on `@page`. It also rejects 
 
 ## Color
 
-Text, backgrounds and solid borders accept all 148 opaque [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), hexadecimal values, [RGB functions](/reference/html/#rgb-functions), [HSL functions](/reference/html/#hsl-functions), [`color(srgb …)`](/reference/html/#srgb-coordinates) and the keyword `currentColor`. Color names, function names, hexadecimal digits and keywords are case-insensitive.
+Text, backgrounds, solid borders and [page outlines](/reference/html/#page-outlines) accept all 148 opaque [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), hexadecimal values, [RGB functions](/reference/html/#rgb-functions), [HSL functions](/reference/html/#hsl-functions), [`color(srgb …)`](/reference/html/#srgb-coordinates) and the keyword `currentColor`. Color names, function names, hexadecimal digits and keywords are case-insensitive.
 
 All color functions require full opacity. Omit alpha or supply a number of at least `1` or a percentage of at least `100%`. Galley rejects lower values and `none` as alpha. The alpha unit is independent of the three color channels.
 
@@ -738,6 +762,7 @@ Text defaults to black. After the [cascade](/reference/html/#css-rules), an elem
 | `color` | `html`, `body` and [content blocks](/reference/html/#content-blocks) | One color. Sets the element's text color. |
 | `color` | `@page` and individual [margin boxes](/reference/html/#margin-boxes) | One color. Sets the text color of margin labels. |
 | `background`, `background-color` | `@page` | One color. Fills the entire sheet, including the margins, behind the document and margin labels. |
+| `outline-color`, [`outline`](/reference/html/#page-outlines) | `@page` | One color. Omitting the color in `outline` resets it to `currentColor`. |
 | `background`, `background-color` | `body` | One color. Covers the printable area and page padding, even on a page without text. The background stops at the page margins. |
 | `background`, `background-color` | [Content blocks](/reference/html/#content-blocks) | One color. Fills the content and padding. The underlying background shows through the margins and any block without a background. |
 | `border-color`, [`border`](/reference/html/#block-borders) | [Content blocks](/reference/html/#content-blocks) | One color for all sides. Omitting the color in `border` resets it to `currentColor`. |
