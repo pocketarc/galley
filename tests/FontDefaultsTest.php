@@ -100,7 +100,6 @@ final class FontDefaultsTest extends PaginationTestCase
     #[TestWith(['p {font-family:initial, serif}'])]
     #[TestWith(['p {font-weight:inherit bold}'])]
     #[TestWith(['p {font-size:revert}'])]
-    #[TestWith(['span {font:unset}'])]
     #[TestWith(['@page {font:revert-layer}'])]
     #[TestWith(['@page {@top-left {font:12px inherit}}'])]
     #[TestWith(['@page {@top-left {font-stretch:inherit}}'])]

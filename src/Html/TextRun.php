@@ -7,7 +7,7 @@ namespace PocketArc\Galley\Html;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\DecorationLine;
 use PocketArc\Galley\Css\TextTransform;
-use PocketArc\Galley\Font;
+use PocketArc\Galley\Layout\InlineBox;
 
 final readonly class TextRun
 {
@@ -18,7 +18,7 @@ final readonly class TextRun
         private TextTransform $transform,
         public string $color,
         public ?Language $language = null,
-        public ?Font $font = null,
+        public ?InlineBox $box = null,
         public ?DecorationLine $decoration = null,
     ) {}
 

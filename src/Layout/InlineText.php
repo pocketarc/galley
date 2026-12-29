@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Layout;
 
 use PocketArc\Galley\Css\DecorationLine;
-use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Language;
 use PocketArc\Galley\Html\TextRun;
 
@@ -16,17 +15,20 @@ final class InlineText
     public private(set) int $start = 0;
     private ?string $original = null;
     private bool $pendingBreak = false;
+    private ?array $pendingStrut = null;
     private array $styles = [];
     private array $fonts = [];
     private string $activeColor;
     private ?Language $activeLanguage = null;
     private ?DecorationLine $activeDecoration = null;
-    private Font $activeFont;
+    private InlineBox $activeFont;
+    private array $struts = [];
+    public private(set) bool $variableHeight = false;
 
     public function __construct(
         private readonly string $baseColor,
         private readonly ?string $language,
-        private readonly Font $baseFont,
+        private readonly InlineBox $baseFont,
     ) {
         $this->activeColor = $baseColor;
         $this->activeFont = $baseFont;
@@ -37,28 +39,80 @@ final class InlineText
         $this->pendingBreak = $this->text !== '' && !str_ends_with($this->text, ' ');
     }
 
-    public function append(string|TextRun $part): void
+    private function extendStrut(?array $strut, int $above, int $below): array
     {
+        [$top, $bottom] = $strut ?? [$this->baseFont->above, $this->baseFont->below];
+
+        return [max($top, $above), max($bottom, $below)];
+    }
+
+    private function emptyBox(InlineBox $box): void
+    {
+        // Empty boxes must stay separate until the next text run determines
+        // whether to keep the soft break or collapse more spaces.
+        if ($this->pendingBreak || str_ends_with($this->text, ' ')) {
+            $this->pendingStrut = $this->extendStrut($this->pendingStrut, $box->above, $box->below);
+        } else {
+            $at = strlen($this->text);
+            $this->struts[$at] = $this->extendStrut($this->struts[$at] ?? null, $box->above, $box->below);
+        }
+    }
+
+    private function finishBreak(bool $beforeWord): void
+    {
+        $at = strlen($this->text);
+        if ($this->pendingBreak && $beforeWord) {
+            $this->breaks[$at] = true;
+            // A zero-width box after a soft break belongs on the same line as the next character.
+            ++$at;
+        }
+        if ($this->pendingStrut !== null) {
+            $this->struts[$at] = $this->extendStrut($this->struts[$at] ?? null, ...$this->pendingStrut);
+            $this->pendingStrut = null;
+        }
+        $this->pendingBreak = false;
+    }
+
+    public function append(string|TextRun|InlineBox $part): void
+    {
+        $font = $part instanceof InlineBox ? $part : ($part->box ?? $this->baseFont);
+        $addsHeight = $font->above > $this->baseFont->above || $font->below > $this->baseFont->below;
+        $this->variableHeight = $this->variableHeight || $addsHeight;
+        if ($part instanceof InlineBox) {
+            if ($addsHeight) {
+                $this->emptyBox($font);
+            }
+            return;
+        }
         $raw = is_string($part) ? $part : $part->text;
         [$previous, $previousLanguage, $previousDecoration] = $this->styles === [] ? [$this->baseColor, null, null]
             : $this->styles[array_key_last($this->styles)];
         $display = is_string($part) ? $part
             : $part->display($this->original ?? $this->text, $this->language, $previousLanguage->tag ?? $this->language);
-        $trim = $this->text === '' || str_ends_with($this->text, ' ');
-        $piece = self::collapse($display, $trim);
+        $offset = strlen($this->text);
+        $afterSpace = str_ends_with($this->text, ' ');
+        $piece = self::collapse($display);
+        $leadingSpace = str_starts_with($piece, ' ');
+        // When a line ends at a collapsed space, each inline box that contributed
+        // a space still counts toward the line height.
+        if ($addsHeight && $leadingSpace) {
+            $at = $afterSpace ? $offset - 1 : $offset;
+            $this->struts[$at] = $this->extendStrut($this->struts[$at] ?? null, $font->above, $font->below);
+        }
+        $trim = $leadingSpace && ($offset === 0 || $afterSpace);
+        if ($trim) {
+            $piece = substr($piece, 1);
+        }
         if ($piece === '') {
             return;
         }
 
-        // Style offsets refer to text after whitespace collapses across inline elements.
-        $offset = strlen($this->text);
-        if ($this->pendingBreak && $piece[0] !== ' ') {
-            $this->breaks[$offset] = true;
+        if ($this->pendingBreak || $this->pendingStrut !== null) {
+            $this->finishBreak(beforeWord: !$leadingSpace);
         }
-        $this->pendingBreak = false;
-        $font = is_string($part) ? $this->baseFont : ($part->font ?? $this->baseFont);
+        // Style offsets refer to text after whitespace collapses across inline elements.
         $previousFont = $this->fonts === [] ? $this->baseFont : $this->fonts[array_key_last($this->fonts)];
-        if ($font !== $previousFont) {
+        if ($font != $previousFont) {
             $this->fonts[$offset] = $font;
         }
         $color = is_string($part) ? $this->baseColor : $part->color;
@@ -79,7 +133,7 @@ final class InlineText
         $this->text .= $piece;
     }
 
-    private static function collapse(string $text, bool $trim): string
+    private static function collapse(string $text, bool $trim = false): string
     {
         $collapsed = preg_replace('/\s+/', ' ', $text);
 
@@ -88,6 +142,7 @@ final class InlineText
 
     public function trimEnd(): void
     {
+        $this->finishBreak(beforeWord: false);
         $this->text = rtrim($this->text, ' ');
     }
 
@@ -137,6 +192,7 @@ final class InlineText
 
     public function takeStyles(int $offset, int $length): LineStyle
     {
+        $last = $offset + $length === strlen($this->text);
         // When the sheet width changes, wrapping can resume mid-span.
         $offset += $this->start;
         while (($at = key($this->fonts)) !== null && $at <= $offset) {
@@ -144,10 +200,27 @@ final class InlineText
             next($this->fonts);
         }
         $firstFont = $this->activeFont;
-        $fonts = [];
+        $above = max($this->baseFont->above, $firstFont->above);
+        $below = max($this->baseFont->below, $firstFont->below);
+        $fonts = $sizes = [];
         while (($at = key($this->fonts)) !== null && $at < $offset + $length) {
-            $fonts[$at - $offset] = $this->activeFont = $this->fonts[$at];
+            $next = $this->fonts[$at];
+            $above = max($above, $next->above);
+            $below = max($below, $next->below);
+            if ($next->face !== $this->activeFont->face) {
+                $fonts[$at - $offset] = $next->face;
+            }
+            if ($next->sizePx !== $this->activeFont->sizePx) {
+                $sizes[$at - $offset] = $next->sizePx;
+            }
+            $this->activeFont = $next;
             next($this->fonts);
+        }
+        while (($at = key($this->struts)) !== null && ($last || $at <= $offset + $length)) {
+            [$top, $bottom] = $this->struts[$at];
+            $above = max($above, $top);
+            $below = max($below, $bottom);
+            next($this->struts);
         }
         while (($at = key($this->styles)) !== null && $at <= $offset) {
             [$this->activeColor, $this->activeLanguage, $this->activeDecoration] = $this->styles[$at];
@@ -173,7 +246,8 @@ final class InlineText
             next($this->styles);
         }
 
-        return new LineStyle($firstColor, $firstFont,
-            colorChanges: $colors, languageChanges: $languages, fontChanges: $fonts, decorationChanges: $decorations);
+        return new LineStyle($firstColor, $firstFont, above: $above, below: $below,
+            colorChanges: $colors, languageChanges: $languages, fontChanges: $fonts,
+            decorationChanges: $decorations, sizeChanges: $sizes);
     }
 }

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
+use PocketArc\Galley\Html\Markup;
+
 final readonly class TextDecoration
 {
     private const array INITIAL = [
@@ -18,6 +20,7 @@ final readonly class TextDecoration
         private string $color,
         private Length|int|string $thickness,
         private SignedLength|int|string $offset,
+        private int $blockSizePx,
         public ?DecorationLine $active,
         private array $topByKind,
     ) {}
@@ -109,6 +112,8 @@ final readonly class TextDecoration
             && $offset === 'auto' && $active === null) {
             return null;
         }
+        $inline = Markup::isInlineText($tag);
+        $blockSizePx = $inline ? ($parent->blockSizePx ?? $size) : $size;
         $topByKind = $parent->topByKind ?? [];
         foreach ($lines as $line) {
             if ($line === 'blink') {
@@ -123,13 +128,15 @@ final readonly class TextDecoration
             }
             $previous = $topByKind[$line] ?? null;
             if ($previous?->color === $lineColor && $previous->thicknessPx === $thicknessPx
-                && $previous->offsetPx === $offsetPx) {
+                && $previous->offsetPx === $offsetPx && (($previous->inlineSizePx ?? $blockSizePx) === $size
+                    || ($thicknessPx !== null && $offsetPx !== null))) {
                 continue;
             }
-            $active = new DecorationLine($line, $lineColor, $offsetPx, $thicknessPx, $active, ($previous->layer ?? 0) + 1);
+            $active = new DecorationLine($line, $lineColor, $offsetPx, $thicknessPx,
+                $inline ? $size : null, $active, ($previous->layer ?? 0) + 1);
             $topByKind[$line] = $active;
         }
 
-        return new self($lines, $color, $thickness, $offset, $active, $topByKind);
+        return new self($lines, $color, $thickness, $offset, $blockSizePx, $active, $topByKind);
     }
 }

@@ -82,6 +82,18 @@ final class PdfOutlineTest extends TestCase
         self::assertStringContainsString('/XYZ 15.00 1642.50 null]', $objects[array_key_first($items)]);
     }
 
+    #[TestWith(['<span>Big</span> title'])]
+    #[TestWith(['A <span>big</span> title'])]
+    public function testBookmarksShowTheLargestWordOnTheFirstLine(string $title): void
+    {
+        $html = '<style>@page {size:200px 120px; margin:10px} span {font-size:40px}</style>'
+            .'<h1>'.$title.'<br><span style="font-size:48px">Next</span></h1>';
+        $pdf = Pdf::html($html);
+        [$objects, , $items] = self::outline($pdf);
+        self::assertStringContainsString('7.50 56.25 Tm', $pdf->output());
+        self::assertStringContainsString('/XYZ 7.50 82.50 null]', $objects[array_key_first($items)]);
+    }
+
     public function testTightLinesKeepTheBookmarkWithinThePage(): void
     {
         $html = '<style>html {line-height:1px}</style><h1>Start</h1>';

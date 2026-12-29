@@ -33,6 +33,8 @@ final readonly class TextLine
         public array $languageChanges = [],
         public array $fontChanges = [],
         private array $decorationChanges = [],
+        public array $sizeChanges = [],
+        private ?int $blockFontSizePx = null,
     ) {}
 
     public function at(
@@ -45,7 +47,8 @@ final readonly class TextLine
             $this->spaceAfter, $this->color, $this->wordSpacingPx + $extraWordSpacing,
             $this->letterSpacingPx + $extraLetterSpacing, $this->original,
             $this->role, $this->bookmark, $this->language, $this->font, $this->baselineOffsetPx,
-            $this->colorChanges, $this->languageChanges, $this->fontChanges, $this->decorationChanges);
+            $this->colorChanges, $this->languageChanges, $this->fontChanges, $this->decorationChanges,
+            $this->sizeChanges, $this->blockFontSizePx);
     }
 
     public function decorations(): array
@@ -55,6 +58,7 @@ final readonly class TextLine
         }
 
         $font = $this->font;
+        $size = $this->fontSizePx;
         $advance = $spaces = $i = 0;
         $previous = null;
         $starts = $layers = [];
@@ -62,12 +66,13 @@ final readonly class TextLine
         foreach ($this->decorationChanges + [strlen($this->text) => null] as $at => $active) {
             for (; $i < $at; ++$i) {
                 $font = $this->fontChanges[$i] ?? $font;
-                $advance += GlyphWidths::advance($font, $this->text[$i]);
+                $size = $this->sizeChanges[$i] ?? $size;
+                $advance += $size * GlyphWidths::advance($font, $this->text[$i]);
                 if ($this->text[$i] === ' ') {
                     ++$spaces;
                 }
             }
-            $x = $this->leftPx + $advance * $this->fontSizePx / 1000
+            $x = $this->leftPx + $advance / 1000
                 + $spaces * $this->wordSpacingPx + $at * $this->letterSpacingPx;
             // Extend decorations across a gap only if both characters share them.
             $next = $active;
@@ -80,11 +85,13 @@ final readonly class TextLine
                 $start = $starts[$previous->depth];
                 $width = $x - $start - $this->letterSpacingPx;
                 if ($width > 0) {
-                    $thickness = $previous->thicknessPx ?? $this->fontSizePx / 20;
+                    // Use the containing block's font size for block decorations even when the line starts with text of a different size.
+                    $decorationSize = $previous->inlineSizePx ?? $this->blockFontSizePx ?? $this->fontSizePx;
+                    $thickness = $previous->thicknessPx ?? $decorationSize / 20;
                     $offset = $previous->offsetPx ?? match ($previous->kind) {
-                        'overline' => -0.75 * $this->fontSizePx - $thickness,
-                        'line-through' => -0.275 * $this->fontSizePx - $thickness / 2,
-                        default => $this->fontSizePx / 10,
+                        'overline' => -0.75 * $decorationSize - $thickness,
+                        'line-through' => -0.275 * $decorationSize - $thickness / 2,
+                        default => $decorationSize / 10,
                     };
                     $rectangle = new Rectangle($previous->color, $start, $this->baselinePx + $offset, $width, $thickness);
                     $layers[$previous->layer][] = [$previous->kind, $rectangle];

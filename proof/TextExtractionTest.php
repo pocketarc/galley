@@ -45,6 +45,14 @@ final class TextExtractionTest extends TestCase
         self::assertSame(['za', "bcDe\nfgab", 'Cd'], $this->extractPages(Pdf::html($html)->output()));
     }
 
+    public function testCopyingTextKeepsTheEnlargedLetterOnTheCover(): void
+    {
+        $html = '<style>@page {size:80px 20px; margin:0} @page:first {size:20px 80px}'
+            .'p {break-inside:avoid; text-transform:uppercase} span {font-size:32px}</style>'
+            .'X<p>Ab<span>c</span>Defg</p>';
+        self::assertSame(["X\nAb\nc", 'Defg'], $this->extractPages(Pdf::html($html)->output()));
+    }
+
     public function testCopyingTransformedTextAcrossBlockFontsPreservesTheOriginalCase(): void
     {
         $html = '<style>html {text-transform:uppercase; letter-spacing:1px}'

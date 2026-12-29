@@ -143,7 +143,9 @@ final class PdfWriter
                 $stream .= $overlines."/{$role} << /MCID {$mcid} >> BDC\nBT\n";
                 foreach ($lines as $line) {
                     if ($bookmark !== null) {
-                        $textTop = max(0, $line->baselinePx - LineBreaker::normalBaseline($line->fontSizePx));
+                        $largestSize = $line->sizeChanges === [] ? $line->fontSizePx
+                            : max($line->fontSizePx, max($line->sizeChanges));
+                        $textTop = max(0, $line->baselinePx - LineBreaker::normalBaseline($largestSize));
                         $top = ($paper->heightPx - $textTop) * self::POINTS_PER_PX;
                         $bookmarks->add($id, $bookmark, $pageId, $line->leftPx * self::POINTS_PER_PX, $top, $line);
                     }
@@ -504,6 +506,7 @@ final class PdfWriter
         $colors = $line->colorChanges;
         $languages = $line->languageChanges;
         $fonts = $line->fontChanges;
+        $sizes = $line->sizeChanges;
         // PDF word and character spacing persist across line breaks and would affect
         // the extra space used for text extraction.
         $reset = $line->wordSpacingPx === 0.0 ? '' : "0 Tw\n";
@@ -559,8 +562,14 @@ final class PdfWriter
                 $fontId = $fontIds[$fonts[$offset]->value] ??= 2 * count($fontIds) + 1;
                 next($fonts);
             }
+            if (key($sizes) === $offset) {
+                $fontSizePx = $sizes[$offset];
+                $switch = true;
+                next($sizes);
+            }
             $end = min($offset + self::MAX_STRING_BYTES, strlen($text), $resetAt ?? PHP_INT_MAX,
-                key($colors) ?? PHP_INT_MAX, key($languages) ?? PHP_INT_MAX, key($fonts) ?? PHP_INT_MAX);
+                key($colors) ?? PHP_INT_MAX, key($languages) ?? PHP_INT_MAX, key($fonts) ?? PHP_INT_MAX,
+                key($sizes) ?? PHP_INT_MAX);
             $changed = $original !== null && $offset < $end && $original[$offset] !== $text[$offset];
             if ($switch || $changed !== $mapped) {
                 if ($changed) {

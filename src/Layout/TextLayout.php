@@ -463,7 +463,7 @@ final class TextLayout
                 ++$cut;
                 if ($onCover === $rewrapped) {
                     $matches[$cut] = [$index + 1 => []];
-                } elseif (!$row->differentFirstWidth) {
+                } elseif (!$row->differentFirstWidth && !$row->variableHeight) {
                     // Breaking a wider or narrower line can change the line count by more than one.
                     $tops[$cut] = $row->top;
                     if ($row->line !== null && $row->error === null) {
@@ -710,23 +710,21 @@ final class TextLayout
         $firstInBlock = true;
         $color = $parent->color ?? Color::BLACK;
         $language = $parent->language->tag ?? $this->flow->language;
-        $face = ($parent->alignment ?? $this->flow->rootAlignment)->font->face;
-        $inline = new InlineText($color, $language, $face);
+        $base = ($parent->breaker ?? $this->breaker)->base;
+        $inline = new InlineText($color, $language, $base);
         foreach ($flow as $part) {
-            if (is_string($part) || $part instanceof TextRun) {
+            if (is_string($part) || $part instanceof TextRun || $part instanceof InlineBox) {
                 $inline->append($part);
                 continue;
             }
             if ($part === BreakType::Opportunity) {
-                if (!($parent->alignment ?? $this->flow->rootAlignment)->anywhere) {
-                    $inline->opportunity();
-                }
+                $inline->opportunity();
                 continue;
             }
 
             yield from $this->lines($inline, $parent, $part === BreakType::Line, $name, $firstInBlock);
             $firstInBlock = false;
-            $inline = new InlineText($color, $language, $face);
+            $inline = new InlineText($color, $language, $base);
 
             if ($part instanceof Block) {
                 ++$this->paragraph;
@@ -929,6 +927,7 @@ final class TextLayout
                 $row->breaker = $breaker;
                 $row->softWrapAfter = $wraps;
                 $row->differentFirstWidth = $indent !== $restIndent;
+                $row->variableHeight = $inline->variableHeight;
                 if ($this->wrappedText !== null && !$row->softWrapAfter && $line !== $text) {
                     // Rows from several paragraphs can be buffered at once.
                     $this->wrappedText[$row] = [$inline, $width - $restIndent];
@@ -968,15 +967,15 @@ final class TextLayout
     ): Row {
         $top = $this->cursor;
         $breaker = $parent->breaker ?? $this->breaker;
-        $font = $parent->alignment->font ?? $this->flow->rootAlignment->font;
-        $styles ??= new LineStyle($parent->color ?? Color::BLACK, $font->face);
-        $this->cursor += $breaker->lineHeight;
-        $line = new TextLine($text, $left, $top + $breaker->baseline, $font->sizePx,
+        $styles ??= LineStyle::plain($parent->color ?? Color::BLACK, $breaker->base);
+        $this->cursor += $styles->above + $styles->below;
+        $line = new TextLine($text, $left, $top + $styles->above, $styles->font->sizePx,
             $this->paragraph, $spaceAfter, $styles->color, $wordSpacing, $letterSpacing, $original,
             $parent->role ?? TextRole::P, $parent?->bookmark, $parent?->language,
-            $styles->font, $breaker->baseline, colorChanges: $styles->colorChanges,
+            $styles->font->face, $styles->above, colorChanges: $styles->colorChanges,
             languageChanges: $styles->languageChanges, fontChanges: $styles->fontChanges,
-            decorationChanges: $styles->decorationChanges);
+            decorationChanges: $styles->decorationChanges, sizeChanges: $styles->sizeChanges,
+            blockFontSizePx: $breaker->base->sizePx);
 
         return $this->advance(new Row($top, $this->cursor, $this->paper, $this->pageName,
             $this->takeBreak(), $this->boxes, $line, $error, $constraint));
