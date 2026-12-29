@@ -483,17 +483,26 @@ final class Stylesheet
     {
         // On the first pass, Galley estimates 1 for page numbers and the total sheet count, and an empty string for
         // first letters. Missing destinations produce no text on later passes.
-        if ($this->needsPageTotal && $actual['total'] !== ($this->targetValues['total'] ?? 1)) {
+        $expectedTotal = $this->targetValues['total'] ?? 1;
+        if ($this->needsPageTotal && $actual['total'] !== $expectedTotal) {
             return false;
         }
         foreach ($this->layoutTargets ?? [] as $element) {
             $target = $this->layoutTargets[$element];
-            if (!$target->pageInContent) {
+            if (!$target->pageInContent && !$target->totalInContent) {
                 continue;
             }
             $expected = $this->targetValues === null ? 1 : ($this->targetValues['pages'][$target->key] ?? null);
-            if (($actual['pages'][$target->key] ?? null) !== $expected) {
+            $number = $actual['pages'][$target->key] ?? null;
+            if ($target->pageInContent && $number !== $expected) {
                 return false;
+            }
+            if ($target->totalInContent) {
+                $before = $expected === null ? null : $expectedTotal;
+                $after = $number === null ? null : $actual['total'];
+                if ($before !== $after) {
+                    return false;
+                }
             }
         }
         if ($this->hasChangedInitial($actual['initials'])) {
@@ -1445,10 +1454,7 @@ final class Stylesheet
                 if ($reference->source === TextSource::FirstLetter) {
                     $request->requestInitial($inContent);
                 } else {
-                    $request->requestPage($inContent);
-                    if ($inContent && $reference->counter->name === 'pages') {
-                        $this->needsPageTotal = true;
-                    }
+                    $request->requestPage($inContent, total: $reference->counter->name === 'pages');
                 }
                 continue;
             }

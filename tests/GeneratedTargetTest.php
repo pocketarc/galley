@@ -104,6 +104,50 @@ final class GeneratedTargetTest extends PaginationTestCase
         self::assertSame($expected, $styles->acceptMeasurements(['pages' => ['id:x' => 1], 'initials' => [], 'total' => 3]));
     }
 
+    #[TestWith(['target-counter("#x", pages)'])]
+    #[TestWith(['target-counters("#x", pages, ".")'])]
+    public function testDestinationPageNumbersDoNotAffectSheetCountReferences(string $reference): void
+    {
+        $css = '@page {counter-set:page 7} nav::after {content:'.$reference.'}';
+        $body = '<nav>Index</nav><p id=x>Fees</p>';
+        $html = '<style>'.$css.'</style>'.$body;
+        $styles = new Stylesheet(Markup::parse($html), new Paper());
+        self::assertTrue($styles->acceptMeasurements(['pages' => ['id:x' => 7], 'initials' => [], 'total' => 1]));
+        $this->assertPdfPages($css, $body, ['Index1Fees']);
+        $this->assertPdfPages($css, '<nav>Index</nav><p id=x hidden>Fees</p>', ['Index']);
+    }
+
+    #[TestWith([['id:x' => 7], [], false])]
+    #[TestWith([[], ['id:x' => 0], false])]
+    #[TestWith([[], [], true])]
+    #[TestWith([['id:x' => 7], ['id:x' => 0], false])]
+    public function testSheetCountReferencesChangeWhenDestinationsAppearOrDisappear(array $before, array $after, bool $expected): void
+    {
+        $html = '<style>nav::after {content:target-counter("#x", pages)}</style><nav>Index</nav><p id=x>Fees</p>';
+        $previous = ['pages' => $before, 'initials' => [], 'total' => 1];
+        $styles = new Stylesheet(Markup::parse($html), new Paper(), targetValues: $previous);
+        self::assertSame($expected, $styles->acceptMeasurements(['pages' => $after, 'initials' => [], 'total' => 3]));
+    }
+
+    #[TestWith(['target-counter("#x", page) "/" target-counter("#x", pages)'])]
+    #[TestWith(['target-counter("#x", pages) "/" target-counter("#x", page)'])]
+    public function testGalleyChecksBothValuesForPageAndSheetCountReferences(string $value): void
+    {
+        $html = '<style>nav::after {content:'.$value.'}</style><nav>Index</nav><p id=x>Fees</p>';
+        $styles = new Stylesheet(Markup::parse($html), new Paper());
+        self::assertFalse($styles->acceptMeasurements(['pages' => ['id:x' => 7], 'initials' => [], 'total' => 1]));
+        self::assertFalse($styles->acceptMeasurements(['pages' => ['id:x' => 1], 'initials' => [], 'total' => 3]));
+    }
+
+    public function testBookmarkPageNumbersDoNotAffectSheetCountReferences(): void
+    {
+        $html = '<style>@page {counter-set:page 7} h1 {bookmark-label:target-counter("#x", page)}'
+            .'h1::after {content:target-counter("#x", pages)}</style><h1>Index</h1><p id=x>Fees</p>';
+        $styles = new Stylesheet(Markup::parse($html), new Paper());
+        self::assertTrue($styles->acceptMeasurements(['pages' => ['id:x' => 7], 'initials' => [], 'total' => 1]));
+        self::assertStringContainsString('/Title <'.bin2hex('7').'>', Pdf::html($html)->output());
+    }
+
     public function testAnEmptyInitialMatchesTheFirstEstimate(): void
     {
         $html = '<style>p::before {content:target-text("#x", first-letter)}</style><p>A</p><div id=x></div>';
