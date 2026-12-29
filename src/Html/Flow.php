@@ -48,12 +48,6 @@ final readonly class Flow implements IteratorAggregate
             }
         }
 
-        foreach ($document->querySelectorAll('h1 *, h2 *, h3 *, h4 *, h5 *, h6 *') as $child) {
-            if (Markup::isContentBlock($child->localName)) {
-                throw new InvalidArgumentException('Use only text and inline elements inside a heading.');
-            }
-        }
-
         $styles = new Stylesheet($document, $paper, $font);
         $root = $document->documentElement;
         $visibleRoot = $root !== null && !$styles->hidesSubtree($root);

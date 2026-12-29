@@ -51,6 +51,7 @@ final class Markup
 
         $offset = 0;
         $seen = [];
+        $heading = null;
         while (preg_match('~<[a-zA-Z!?/]~', $html, $start, PREG_OFFSET_CAPTURE, $offset)) {
             $offset = $start[0][1];
             if (preg_match('~<!--(?!-?>).*?(--!?>)~As', $html, $comment, 0, $offset) && $comment[1] === '-->') {
@@ -68,9 +69,22 @@ final class Markup
             $offset += strlen($opening[0]);
             $closing = $opening[1] === '/';
             $tag = strtolower($opening[2]);
-            $allowed = self::isContentBlock($tag) ? ['style'] : (self::ATTRIBUTES[$tag] ?? null);
+            $block = self::isContentBlock($tag);
+            $allowed = $block ? ['style'] : (self::ATTRIBUTES[$tag] ?? null);
             if ($allowed === null) {
                 throw new InvalidArgumentException("Unsupported HTML element: <{$tag}>.");
+            }
+
+            // The parser can close a hidden heading at a block element and expose the remaining text.
+            if (!$closing && $block && $heading !== null) {
+                throw new InvalidArgumentException('Use only text and inline elements inside a heading.');
+            }
+            $role = TextRole::tryFrom($tag);
+            if ($role !== null && $role !== TextRole::P) {
+                if ($closing && $heading !== $role) {
+                    throw new InvalidArgumentException('Invalid HTML markup.');
+                }
+                $heading = $closing ? null : $role;
             }
 
             if (!$closing) {
