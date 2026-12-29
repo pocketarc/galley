@@ -9,6 +9,7 @@ use Generator;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Css\PageBreak;
+use PocketArc\Galley\Css\TextAlign;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Block;
 use PocketArc\Galley\Html\BreakType;
@@ -870,13 +871,15 @@ final class TextLayout
         $left = $parent->contentLeft ?? $paper->marginLeftPx;
         $width = $parent->contentWidth ?? $paper->printableWidthPx;
         $color = $parent->color ?? Color::BLACK;
+        $align = $parent->textAlign ?? TextAlign::Left;
         $constraint = $this->sheetIndex === 0 ? $parent?->constraint : null;
         // A byte offset into the collapsed text stays valid when the page width changes mid-paragraph.
         $offset = 0;
         try {
-            foreach ($this->breaker->wrap($text, $width, $keepEmpty) as [$line, $spaceAfter]) {
+            foreach ($this->breaker->wrap($text, $width, $keepEmpty) as [$line, $spaceAfter, $lineWidth]) {
                 $offset += strlen($line) + ($spaceAfter ? 1 : 0);
-                $row = $this->line($line, $left, $spaceAfter, $error, $constraint, $color);
+                $x = $left + $align->offset($width - $lineWidth);
+                $row = $this->line($line, $x, $spaceAfter, $error, $constraint, $color);
                 $row->softWrapAfter = $offset < strlen($text);
                 if ($this->wrappedText !== null && !$row->softWrapAfter && $line !== $text) {
                     // Rows from several paragraphs can be buffered at once.
@@ -899,7 +902,7 @@ final class TextLayout
 
     private function line(
         string $text,
-        int $left,
+        int|float $left,
         bool $spaceAfter,
         ?string $error,
         ?BlockWidth $constraint = null,

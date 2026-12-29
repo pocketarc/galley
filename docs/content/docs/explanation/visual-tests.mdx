@@ -16,6 +16,8 @@ sources:
   - proof/fixtures/pagination-print.html
   - proof/fixtures/pagination-ref.html
   - proof/fixtures/second-page-print.html
+  - proof/fixtures/text-align-print.html
+  - proof/fixtures/text-align-ref.html
   - proof/fixtures/text-color-print.html
   - proof/fixtures/text-color-ref.html
   - proof/fixtures/two-pages-ref.html
@@ -95,6 +97,8 @@ sources:
   - proof/wpt/css/css-page/page-size-013-print-ref.html
   - proof/wpt/css/css-page/page-size-014-print.html
   - proof/wpt/css/css-page/page-size-014-print-ref.html
+  - proof/wpt/css/css-text/text-align/text-align-006.html
+  - proof/wpt/css/css-text/text-align/text-align-006-ref.html
   - proof/wpt/with-local-references/margin-boxes/content-004-print.html
   - proof/wpt/with-local-references/margin-boxes/content-004-print-ref.html
   - proof/wpt/with-local-references/margin-boxes/content-005-print.html
@@ -106,6 +110,8 @@ sources:
   - proof/wpt/with-local-references/margin-boxes/content-009-print-ref.html
   - proof/wpt/with-local-references/page-margins/page-left-right-001-print.html
   - proof/wpt/with-local-references/page-margins/page-left-right-001-print-ref.html
+  - proof/wpt/with-local-references/text-align/text-align-007.html
+  - proof/wpt/with-local-references/text-align/text-align-007-ref.html
   - src/Css/Color.php
   - src/Css/CounterStyle.php
   - src/Css/Declarations.php
@@ -114,6 +120,7 @@ sources:
   - src/Css/MediaMatch.php
   - src/Css/PageBreak.php
   - src/Css/Stylesheet.php
+  - src/Css/TextAlign.php
   - src/Font.php
   - src/Html/Block.php
   - src/Html/Flow.php
@@ -141,6 +148,7 @@ sources:
   - tests/PageGeometryTest.php
   - tests/PageNumberingTest.php
   - tests/ReftestTest.php
+  - tests/TextAlignTest.php
   - tests/TextColorTest.php
   - tests/TextLayoutTest.php
   - tests/PdfTest.php
@@ -173,6 +181,14 @@ In `variable-height-print.html`, one yellow paragraph [flows across four sheets]
 
 `variable-height-ref.html` forces the breaks and puts each body line in a separate 20-pixel block. It prints `1/4` through `4/4` as ordinary text. The comparison checks the positions of the lines, yellow background and footers. `MirroredMarginsTest.php` also checks the PDF for one paragraph tag and four content references.
 
+## Why the centering test uses two page widths
+
+In `text-align-print.html`, one paragraph inherits [`text-align: center`](/reference/html/#text-alignment) from a `<div>`. The 12-pixel side margins leave 120 pixels for text on the first sheet and 192 on the second. The first sheet holds just one line, `Order 17`. On the wider sheet, `paid in full` fits on one line and a `<br>` puts `Thank you` on the last line.
+
+`text-align-ref.html` removes the page margins and uses three paragraphs with left margins of 24, 36 and 54 pixels. At 20 pixels, each Courier character takes 12 pixels. The nine characters in `Thank you` take 108 pixels, leaving 42 pixels on each side. Adding the test's 12-pixel page margin puts the first letter 54 pixels from the sheet edge.
+
+If Galley centered `Thank you` using the first sheet's width, it would start 36 pixels too far left. The reference would stay put because it uses no `text-align`. `TextAlignTest.php` checks the text and all three line positions in the layout. It also checks that the PDF still has one paragraph tag.
+
 ## Why the invoice reference uses pixels
 
 In `absolute-lengths-print.html`, the [media query](/reference/html/#media-queries) asks for a sheet `360pt` wide and `7.62cm` high. That matches Proof's starting paper of 480 by 288 pixels. If Galley checked the smaller sheet set by `@page` instead, the invoice would lose its blue border and yellow background.
@@ -193,9 +209,9 @@ If Galley took the header color from `body`, the first header would turn maroon 
 
 ## What the upstream cases check
 
-Proof runs 56 comparisons. In 42 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). These include 37 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs and five [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs.
+Proof runs 59 comparisons. In 43 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 37 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, five [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs and one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair.
 
-Eight comparisons use [local fixtures](/how-to/visual-test/) and local references. Six pair unchanged WPT inputs with local references. Five of those check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references) and one checks [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference).
+Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references), one checks [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference) and one checks [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) in CSS Text. The remaining nine comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
 Of the 37 CSS Page pairs, 15 check named pages, five check pagination, nine check page sizing, three check orientation after the first page, four check margins relative to the root font size and one checks a print media query.
 
@@ -267,7 +283,7 @@ In `media-queries-001`, the background starts red. The query turns it green for 
 
 The images can still differ because the test limits the body to `4in` (384 pixels). The reference leaves all six printable inches available. The sentence `This page should have a green background.` has 41 characters including spaces. At 9.6 pixels per character, Courier fits only 40 on the narrower line. The last word, `background.`, wraps in the test and stays on the first line in the reference.
 
-Proof uses Times-Roman on both sides whenever the input comes from WPT. With those [character widths](/explanation/pagination/#counting-lines), the sentence fits on one line in both files and the images match. The eight local fixtures and their references use Courier.
+Proof uses Times-Roman on both sides whenever the input comes from WPT. With those [character widths](/explanation/pagination/#counting-lines), the sentence fits on one line in both files and the images match. The nine local fixtures and their references use Courier.
 
 ## Why the CSS Color tests need a taller sheet
 
@@ -306,6 +322,16 @@ The upstream reference uses `overflow: clip` and `:nth-child()`, which Galley do
 
 The reference positions the squares without [side selectors](/reference/html/#page-selectors), so reversing the sides would move all four squares in the test alone. `MirroredMarginsTest.php` also checks the position of each square and its text in the PDF.
 
+## Why the end alignment reference uses padding
+
+In [`text-align-006.html`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align/text-align-006.html), `text-align: start` puts `Filler Text` against the inside left edge of a blue box. The WPT reference draws the same border and leaves the alignment unset. The images should match because Galley lays out text from left to right.
+
+[`text-align-007.html`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align/text-align-007.html) sets `text-align: end` to put the words at the right edge. The [upstream reference](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align/text-align-007-ref.html) uses `direction: rtl`. Galley doesn't support bidirectional text, so Proof keeps the input unchanged and uses a local reference with `padding-left: 314px`.
+
+The box spans all 384 printable pixels. Its two one-pixel side borders leave 382 pixels inside. In 16-pixel Times-Roman, the character advances for `Filler Text` add up to 68 pixels, including the space. That leaves exactly 314 pixels to the left of the words.
+
+If Galley ignored `text-align`, case 006 could still pass. In 007 the words would stay on the left in the test while the padding would push them to the right in the reference. `TextAlignTest.php` independently checks the text and the positions of the label and both side borders in all four PDFs.
+
 ## What can slip through
 
 Suppose Galley shifts every line down by two pixels in both files. The images can still match. A layout test that asserts the first baseline is 14 pixels below the top margin catches that error. A PDF structure test can also catch a missing paragraph tag that changes no pixels at all.
@@ -316,4 +342,4 @@ Pagination case 003 would still pass if Galley ignored `avoid` entirely. A separ
 
 Even a mismatch can pass for the wrong reason. A typo in the text could make pagination case 004 differ from its reference without adding the second page. Separate PHP tests check the expected text on each page, the sheet dimensions and the background rectangle.
 
-Only the 42 unmodified pairs check the result against an upstream WPT reference. Galley renders both sides of all 56 comparisons. Proof makes no comparison with a browser.
+Only the 43 unmodified pairs check the result against an upstream WPT reference. Galley renders both sides of all 59 comparisons. Proof makes no comparison with a browser.

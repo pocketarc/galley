@@ -143,17 +143,15 @@ final class Declarations
         foreach (self::split($css) as [$name, $value, $important]) {
             if ($name === 'content') {
                 $value = MarginContent::parse($value, $strings);
-            } elseif ($name === 'color') {
-                $value = Color::parse($value)
-                    ?? throw new InvalidArgumentException('Galley does not support this declaration in a page margin box.');
             } else {
                 $value = strtolower($value);
-                $allowed = match ($name) {
-                    'text-align' => ['left', 'center', 'right'],
-                    'vertical-align' => ['top', 'middle', 'bottom'],
-                    default => [],
+                $value = match ($name) {
+                    'color' => Color::parse($value),
+                    'text-align' => TextAlign::parse($value),
+                    'vertical-align' => in_array($value, ['top', 'middle', 'bottom'], true) ? $value : null,
+                    default => null,
                 };
-                if (!in_array($value, $allowed, true)) {
+                if ($value === null) {
                     throw new InvalidArgumentException('Galley does not support this declaration in a page margin box.');
                 }
             }
@@ -189,6 +187,11 @@ final class Declarations
 
             return $break === null || ($name === 'break-inside' && $break === PageBreak::Forced)
                 ? [] : [$name => $break];
+        }
+        if ($name === 'text-align') {
+            $align = TextAlign::parse($value);
+
+            return $align === null ? [] : [$name => $align];
         }
         if ($name === 'print-color-adjust' && $value === 'exact') {
             return [$name => $value];

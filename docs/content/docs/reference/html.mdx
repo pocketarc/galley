@@ -14,6 +14,7 @@ sources:
   - src/Css/Length.php
   - src/Css/MediaMatch.php
   - src/Css/PageBreak.php
+  - src/Css/TextAlign.php
   - src/Font.php
   - src/Html/Block.php
   - src/Html/Markup.php
@@ -45,6 +46,7 @@ sources:
   - tests/PageNumberingTest.php
   - tests/PdfTest.php
   - tests/PrintMediaTest.php
+  - tests/TextAlignTest.php
   - tests/TextColorTest.php
   - tests/TextLayoutTest.php
   - tests/VariablePageHeightTest.php
@@ -68,7 +70,7 @@ Every supported element also accepts `id`, `class`, `title` and `data-*`. A styl
 
 | Element | Additional attributes | Effect |
 | --- | --- | --- |
-| `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), `font-size`, `page` and `print-color-adjust`. |
+| `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), `font-size`, `page`, `print-color-adjust` and [`text-align`](/reference/html/#text-alignment). |
 | `<head>` | None | Groups document metadata. |
 | `<body>` | `style` | Contains the page content. Its background covers the printable area of every page. |
 | `<title>` | None | Sets the PDF title without printing it on the page. |
@@ -289,8 +291,10 @@ Each box accepts only these properties.
 | --- | --- | --- |
 | `content` | One or more quoted strings or [counters](/reference/html/#page-counters) in any order, or the single keyword `none` or `normal` | No box |
 | `color` | One [color](/reference/html/#color) | The text color of `@page` |
-| `text-align` | `left`, `center` or `right` within the box | The position in the box name |
+| [`text-align`](/reference/html/#text-alignment) | `left`, `start`, `center`, `right` or `end` within the box | The position in the box name |
 | `vertical-align` | `top`, `middle` or `bottom` within the margin | `middle` |
+
+Each margin box has its own alignment. For example, `@top-right` defaults to `right` even when `html` or `body` centers the text. Setting `text-align: start` inside `@top-right` puts the label at the left edge of that box.
 
 The page and `body` inherit their text colors independently from `html`. A `color` declaration in `@page` sets the default for all headers and footers on matching sheets. A declaration inside a margin box affects only that box. With `color: currentColor`, the page uses the color of `html` and a box uses the page color.
 
@@ -383,6 +387,24 @@ The values `avoid` and `avoid-page` have the same effect.
 - `break-after: avoid` on one block or `break-before: avoid` on the next asks Galley to keep the last line of the first block with the first line of the second.
 - `break-inside: avoid` applies to all the lines and child blocks inside the element. A group [too tall for the next sheet](/explanation/pagination/#why-a-line-that-fits-can-move) can still split.
 - At the same boundary, a [forced page break](/how-to/page-breaks/) takes precedence over either form of avoidance. A page name change, `break-after: page` and `break-before: page` together produce a single break. A forced break before the first row or after the last adds no page.
+
+## Text alignment
+
+`text-align` applies to `html`, `body`, `p` and `div`. It defaults to `left` on `html`. After the [cascade](/reference/html/#css-rules), a block inherits its parent's alignment if no `text-align` declaration applies to the block.
+
+Galley aligns each line, including the last, within the block's content area on the current sheet. Alignment leaves line breaks and page breaks unchanged.
+
+The property accepts one case-insensitive keyword. Galley supports only left-to-right text. The same values apply inside individual [margin boxes](/reference/html/#margin-boxes).
+
+| Value | Position |
+| --- | --- |
+| `left`, `start` | The line starts at the left edge. |
+| `center` | The line has equal space on both sides. |
+| `right`, `end` | The line ends at the right edge. |
+
+Galley measures the line by adding the font's character advances for the visible text. Spaces between words count toward the width. A trailing space that Galley keeps for PDF text extraction does not.
+
+Galley rejects `text-align` on `<span>` or directly on `@page`. It also rejects `text-align: justify`, `direction` and `text-align-last`.
 
 ## Color
 

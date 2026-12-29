@@ -68,13 +68,14 @@ final readonly class LineBreaker
             Font::TimesRoman => self::proportionalLines($text, $limit),
         };
         $offset = 0;
-        foreach ($lines as $line) {
+        foreach ($lines as [$line, $advance]) {
             $offset += strlen($line);
             $spaceAfter = ($text[$offset] ?? null) === ' ';
             if ($spaceAfter) {
                 ++$offset;
             }
-            yield [$line, $spaceAfter || ($keepEmpty && $line !== '' && $offset === strlen($text))];
+            $spaceAfter = $spaceAfter || ($keepEmpty && $line !== '' && $offset === strlen($text));
+            yield [$line, $spaceAfter, $advance * $this->sizePx / 1000];
         }
     }
 
@@ -135,10 +136,10 @@ final readonly class LineBreaker
             $chunk = substr($text, $start, $columns + 1);
             $end = strpos(wordwrap($chunk, $columns, "\n", true), "\n");
             if ($end === false) {
-                yield $chunk;
+                yield [$chunk, strlen($chunk) * self::COURIER_ADVANCE];
                 return;
             }
-            yield substr($chunk, 0, $end);
+            yield [substr($chunk, 0, $end), $end * self::COURIER_ADVANCE];
             $start += $end;
             if ($text[$start] === ' ' || $text[$start] === "\n") {
                 ++$start;
@@ -152,20 +153,26 @@ final readonly class LineBreaker
         do {
             $used = 0;
             $space = null;
+            $beforeSpace = 0;
             for ($end = $start; $end < strlen($text); ++$end) {
                 if ($text[$end] === ' ') {
                     $space = $end;
+                    $beforeSpace = $used;
                 }
-                $used += self::TIMES_ROMAN_WINANSI_ADVANCES[ord($text[$end])];
-                if ($used > $limit) {
+                $advance = self::TIMES_ROMAN_WINANSI_ADVANCES[ord($text[$end])];
+                if ($used + $advance > $limit) {
                     if ($end === $start) {
                         throw new InvalidArgumentException('The next glyph is wider than the block.');
                     }
-                    $end = $space ?? $end;
+                    if ($space !== null) {
+                        $end = $space;
+                        $used = $beforeSpace;
+                    }
                     break;
                 }
+                $used += $advance;
             }
-            yield substr($text, $start, $end - $start);
+            yield [substr($text, $start, $end - $start), $used];
             $start = ($text[$end] ?? null) === ' ' ? $end + 1 : $end;
         } while ($start < strlen($text));
     }

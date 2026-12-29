@@ -14,6 +14,7 @@ final class Stylesheet
 {
     public readonly int $fontSizePx;
     public readonly string $rootColor;
+    public readonly TextAlign $rootTextAlign;
     public private(set) bool $needsPageNumbers = false;
     private array $pageRules = [];
     private array $papers = [];
@@ -34,6 +35,7 @@ final class Stylesheet
         $style = $root === null ? [] : ($this->styles[$root] ?? []);
         $this->fontSizePx = $style['font-size'][1] ?? Length::INITIAL_FONT_SIZE;
         $this->rootColor = Color::resolve($style['color'][1] ?? null, Color::BLACK);
+        $this->rootTextAlign = $style['text-align'][1] ?? TextAlign::Left;
     }
 
     public function paperFor(string $name, int $index): Paper
@@ -182,7 +184,7 @@ final class Stylesheet
                 unset($boxes[$box]);
                 continue;
             }
-            $boxes[$box]['text-align'] ??= explode('-', $box)[1];
+            $boxes[$box]['text-align'] ??= TextAlign::from(explode('-', $box)[1]);
             $boxes[$box]['vertical-align'] ??= 'middle';
             $boxes[$box]['color'] = Color::resolve($style['color'] ?? null, $pageColor);
         }
@@ -462,7 +464,7 @@ final class Stylesheet
         $tag = $element->localName;
         foreach ($declarations as [$property]) {
             $supported = match ($property) {
-                'page', 'color' => in_array($tag, ['html', 'body', 'p', 'div'], true),
+                'page', 'color', 'text-align' => in_array($tag, ['html', 'body', 'p', 'div'], true),
                 'print-color-adjust', 'font-size' => $tag === 'html',
                 'border' => $tag === 'p' || $tag === 'div',
                 default => in_array($tag, ['body', 'p', 'div'], true),

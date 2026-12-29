@@ -12,7 +12,11 @@ $suites = [
     'Local fixtures' => ['fixtures/*-print.html', Font::Courier, null],
     'Web Platform Tests' => ['wpt/css/css-page/*-print.html', Font::TimesRoman, null],
     'CSS Color Web Platform Tests' => ['wpt/css/css-color/*-[0-9][0-9][0-9].html', Font::TimesRoman, new Paper(480, 384, 48)],
+    'CSS Text Web Platform Tests' => ['wpt/css/css-text/text-align/*-[0-9][0-9][0-9].html', Font::TimesRoman, null],
     'Web Platform Test inputs with local references' => ['wpt/with-local-references/*/*-print.html', Font::TimesRoman, null],
+    'CSS Text Web Platform Test inputs with local references' => [
+        'wpt/with-local-references/text-align/*-[0-9][0-9][0-9].html', Font::TimesRoman, null,
+    ],
 ];
 
 $passed = 0;
