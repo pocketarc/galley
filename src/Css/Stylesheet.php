@@ -458,6 +458,22 @@ final class Stylesheet
         return $this->layoutTargets !== null || $this->needsPageTotal;
     }
 
+    public function hasChangedInitial(array $initials): bool
+    {
+        $previous = $this->targetValues['initials'] ?? [];
+        if ($initials === $previous) {
+            return false;
+        }
+        foreach ($this->layoutTargets ?? [] as $element) {
+            $target = $this->layoutTargets[$element];
+            if ($target->initialInContent && ($initials[$target->key] ?? '') !== ($previous[$target->key] ?? '')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function acceptMeasurements(array $actual): bool
     {
         // On the first pass, Galley estimates 1 for page numbers and the total sheet count, and an empty string for
@@ -467,17 +483,16 @@ final class Stylesheet
         }
         foreach ($this->layoutTargets ?? [] as $element) {
             $target = $this->layoutTargets[$element];
-            $key = $target->key;
-            if ($target->pageInContent) {
-                $expected = $this->targetValues === null ? 1 : ($this->targetValues['pages'][$key] ?? null);
-                if (($actual['pages'][$key] ?? null) !== $expected) {
-                    return false;
-                }
+            if (!$target->pageInContent) {
+                continue;
             }
-            if ($target->initialInContent
-                && ($actual['initials'][$key] ?? '') !== ($this->targetValues['initials'][$key] ?? '')) {
+            $expected = $this->targetValues === null ? 1 : ($this->targetValues['pages'][$target->key] ?? null);
+            if (($actual['pages'][$target->key] ?? null) !== $expected) {
                 return false;
             }
+        }
+        if ($this->hasChangedInitial($actual['initials'])) {
+            return false;
         }
 
         // References used only in bookmark-label or string-set cannot affect the flow of body text, so Galley can
