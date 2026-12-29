@@ -44,7 +44,7 @@ final readonly class Flow implements IteratorAggregate
 
     public static function read(string $html, Paper $paper, Font $font = Font::Courier): self
     {
-        Markup::validate($html);
+        $html = Markup::validate($html);
         $document = HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8');
         foreach ($document->querySelectorAll('link') as $link) {
             if (!in_array($link->getAttribute('rel'), ['match', 'mismatch', 'author', 'help'], true)) {
@@ -201,6 +201,11 @@ final readonly class Flow implements IteratorAggregate
         bool $preserveBreaks = false,
         TextTransform $transform = TextTransform::None,
     ): Generator {
+        $indent = $alignment->indent?->length;
+        if ($parent instanceof Element && $indent !== null && !$indent->isPercentage()) {
+            $indent->resolve($this->fontSizePx, paper: $this->paper, lineHeightPx: $this->lineHeightPx, font: $this->font);
+        }
+
         foreach ($parent->childNodes as $node) {
             if ($node instanceof Text) {
                 $text = $node->data;
