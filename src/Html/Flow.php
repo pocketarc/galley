@@ -109,9 +109,13 @@ final readonly class Flow implements IteratorAggregate
     public function metadata(): array
     {
         $authors = $generators = $keywords = [];
-        $keywordCharacters = 0;
+        $authorCharacters = $generatorCharacters = $keywordCharacters = 0;
         $description = null;
-        foreach ($this->document->querySelectorAll('head > meta[name][content]') as $element) {
+        $first = $this->document->head?->firstElementChild;
+        for ($element = $first; $element !== null; $element = $element->nextElementSibling) {
+            if ($element->localName !== 'meta') {
+                continue;
+            }
             $name = strtolower($element->getAttribute('name') ?? '');
             if (!in_array($name, ['author', 'description', 'keywords', 'generator'], true)) {
                 continue;
@@ -121,8 +125,10 @@ final readonly class Flow implements IteratorAggregate
                 continue;
             }
             if ($name === 'author') {
+                $authorCharacters = self::metadataCharacters('Author', $authorCharacters, $value);
                 $authors[] = $value;
             } elseif ($name === 'generator') {
+                $generatorCharacters = self::metadataCharacters('Creator', $generatorCharacters, $value);
                 $generators[] = $value;
             } elseif ($name === 'description') {
                 $description ??= $value;
@@ -132,10 +138,7 @@ final readonly class Flow implements IteratorAggregate
                     $length = strcspn($value, ',', $offset);
                     $word = trim(substr($value, $offset, $length), ' ');
                     if ($word !== '' && !isset($keywords[$word])) {
-                        $keywordCharacters += ($keywords === [] ? 0 : 2) + preg_match_all('/./us', $word);
-                        if ($keywordCharacters > PdfWriter::MAX_STRING_BYTES) {
-                            throw new InvalidArgumentException('The encoded PDF Keywords field exceeds 65,535 bytes.');
-                        }
+                        $keywordCharacters = self::metadataCharacters('Keywords', $keywordCharacters, $word);
                         $keywords[$word] = $word;
                     }
                     $offset += $length + 1;
@@ -150,6 +153,16 @@ final readonly class Flow implements IteratorAggregate
             'keywords' => implode(', ', $keywords),
             'generator' => implode(', ', $generators),
         ];
+    }
+
+    private static function metadataCharacters(string $field, int $characters, string $value): int
+    {
+        $characters += ($characters === 0 ? 0 : 2) + preg_match_all('/./us', $value);
+        if ($characters > PdfWriter::MAX_STRING_BYTES) {
+            throw new InvalidArgumentException("The PDF {$field} field exceeds 65,535 bytes after encoding.");
+        }
+
+        return $characters;
     }
 
     public function paperFor(string $name, int $index): Paper

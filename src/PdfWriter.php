@@ -323,7 +323,7 @@ final class PdfWriter
             $value = "\xfe\xff".mb_convert_encoding($value, 'UTF-16BE', 'UTF-8');
         }
         if (strlen($value) > self::MAX_STRING_BYTES) {
-            throw new InvalidArgumentException("The encoded value of the PDF {$field} field exceeds 65,535 bytes.");
+            throw new InvalidArgumentException("The PDF {$field} field exceeds 65,535 bytes after encoding.");
         }
 
         return bin2hex($value);
