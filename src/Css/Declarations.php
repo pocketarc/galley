@@ -435,6 +435,15 @@ final class Declarations
 
     private static function element(string $name, string $value): array
     {
+        if ($name === 'text-underline-offset') {
+            $offset = match ($value) {
+                'initial', 'auto' => 'auto',
+                'inherit', 'unset' => 'inherit',
+                default => SignedLength::parse($value, viewport: true, percentage: true),
+            };
+
+            return $offset === null ? [] : [$name => $offset];
+        }
         if ($name === 'text-decoration' || str_starts_with($name, 'text-decoration-')) {
             return TextDecoration::parse($name, $value);
         }

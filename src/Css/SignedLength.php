@@ -11,13 +11,23 @@ final readonly class SignedLength
 {
     private function __construct(private Length $length, private int $sign) {}
 
-    public static function parse(string $value, bool $viewport): ?self
+    public static function parse(string $value, bool $viewport, bool $percentage = false): ?self
     {
         $negative = str_starts_with($value, '-');
         $signed = $negative || str_starts_with($value, '+');
-        $length = Length::parse($signed ? substr($value, 1) : $value, viewport: $viewport);
+        $length = Length::parse($signed ? substr($value, 1) : $value, percentage: $percentage, viewport: $viewport);
 
         return $length === null ? null : new self($length, $negative ? -1 : 1);
+    }
+
+    public function isPercentage(): bool
+    {
+        return $this->length->isPercentage();
+    }
+
+    public function resolvePercentage(int $basis): int
+    {
+        return $this->sign * $this->length->resolve(percentOf: $basis);
     }
 
     public function resolveForFont(ComputedFont $font, ComputedFont $root, ?Paper $viewport = null): int

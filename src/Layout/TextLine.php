@@ -54,8 +54,6 @@ final readonly class TextLine
             return [];
         }
 
-        $thickness = $this->fontSizePx / 20;
-        $offsets = ['underline' => 2, 'overline' => -16, 'line-through' => -6];
         $font = $this->font;
         $advance = $spaces = $i = 0;
         $previous = null;
@@ -82,9 +80,14 @@ final readonly class TextLine
                 $start = $starts[$previous->depth];
                 $width = $x - $start - $this->letterSpacingPx;
                 if ($width > 0) {
-                    $top = $this->baselinePx + $offsets[$previous->kind] * $thickness;
-                    $rectangle = new Rectangle($previous->color, $start, $top, $width, $thickness);
-                    $layers[$previous->depth][] = [$previous->kind, $rectangle];
+                    $thickness = $previous->thicknessPx ?? $this->fontSizePx / 20;
+                    $offset = $previous->offsetPx ?? match ($previous->kind) {
+                        'overline' => -0.75 * $this->fontSizePx - $thickness,
+                        'line-through' => -0.275 * $this->fontSizePx - $thickness / 2,
+                        default => $this->fontSizePx / 10,
+                    };
+                    $rectangle = new Rectangle($previous->color, $start, $this->baselinePx + $offset, $width, $thickness);
+                    $layers[$previous->layer][] = [$previous->kind, $rectangle];
                 }
                 $previous = $previous->parent;
             }
