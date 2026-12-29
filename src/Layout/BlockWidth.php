@@ -21,7 +21,8 @@ final class BlockWidth
     private readonly int|Length|null $marginRight;
     private readonly int|Length $paddingLeft;
     private readonly int|Length $paddingRight;
-    private readonly int $border;
+    private readonly int $borderLeft;
+    private readonly int $borderRight;
     private readonly bool $borderBox;
     private ?int $measuredAt = null;
     private ?string $error = null;
@@ -35,7 +36,8 @@ final class BlockWidth
         $this->marginRight = $block->marginRight;
         $this->paddingLeft = $block->paddingLeft;
         $this->paddingRight = $block->paddingRight;
-        $this->border = $block->borderWidth;
+        $this->borderLeft = $block->borderLeft;
+        $this->borderRight = $block->borderRight;
         $this->borderBox = $block->borderBox;
     }
 
@@ -43,14 +45,15 @@ final class BlockWidth
     {
         return $this->width !== null || $this->minimumWidth !== null || $this->maximumWidth !== null
             || ($this->marginLeft ?? 0) !== 0 || ($this->marginRight ?? 0) !== 0
-            || $this->paddingLeft !== 0 || $this->paddingRight !== 0 || $this->border > 0;
+            || $this->paddingLeft !== 0 || $this->paddingRight !== 0
+            || $this->borderLeft > 0 || $this->borderRight > 0;
     }
 
     public function defer(array &$pending): void
     {
         // For empty children, only width constraints depend on the next row's choice of sheet.
         $parent = $this->parent === null ? 0 : spl_object_id($this->parent);
-        $key = $parent.':'.$this->border.':'.($this->borderBox ? 'b' : 'c');
+        $key = $parent.':'.$this->borderLeft.':'.$this->borderRight.':'.($this->borderBox ? 'b' : 'c');
         $group = &$pending;
         foreach ([$this->minimumWidth, $this->maximumWidth, $this->width,
             $this->marginLeft, $this->marginRight, $this->paddingLeft, $this->paddingRight] as $size) {
@@ -75,7 +78,7 @@ final class BlockWidth
         $left = self::pixels($this->marginLeft ?? 0, $basis);
         $right = self::pixels($this->marginRight ?? 0, $basis);
         $paddingLeft = self::pixels($this->paddingLeft, $basis);
-        $edges = $paddingLeft + self::pixels($this->paddingRight, $basis) + 2 * $this->border;
+        $edges = $paddingLeft + self::pixels($this->paddingRight, $basis) + $this->borderLeft + $this->borderRight;
         $available = $basis - $left - $right - $edges;
         $included = $this->borderBox ? $edges : 0;
 
@@ -95,7 +98,7 @@ final class BlockWidth
             $left = $this->marginRight === null ? $free / 2 : $free;
         }
         $this->borderOffset = ($this->parent->contentOffset ?? 0) + $left;
-        $this->contentOffset = $this->borderOffset + $this->border + $paddingLeft;
+        $this->contentOffset = $this->borderOffset + $this->borderLeft + $paddingLeft;
         $this->outerWidth = $this->content + $edges;
     }
 

@@ -16,6 +16,7 @@ sources:
   - src/Paper.php
   - src/Pdf.php
   - src/PdfWriter.php
+  - tests/BorderWidthTest.php
   - tests/CssTest.php
   - tests/NamedPageTest.php
   - tests/PageBreakAliasTest.php
@@ -112,4 +113,4 @@ The change of name forces a break at each end of the appendix. You can omit `bre
 - If Galley throws `InvalidArgumentException`, check the [supported declarations](/reference/html/#block-layout). Move any break on a `<span>` to its enclosing block and remove any fixed height that prevents the section from spanning pages.
 - If a section stays on the same sheet, look for `break-before: auto` in its inline style or a competing [CSS rule](/reference/html/#css-rules).
 - If a form splits despite `break-inside: avoid`, check whether a field sets a different page name. Set `page: auto` on that field to use the form's name.
-- If you see a page with no text, check empty blocks for `height`, `min-height`, borders or [top and bottom padding](/reference/html/#block-margins-and-padding). Remove any unwanted space and render the document again. A break alone adds no sheet at either end.
+- If you see a page with no text, check empty blocks for `height`, `min-height`, [borders](/reference/html/#block-borders) or [padding](/reference/html/#block-margins-and-padding). Only the top and bottom borders and padding add height. Remove any unwanted space and render the document again. A break alone adds no sheet at either end.
