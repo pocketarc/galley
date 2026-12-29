@@ -33,7 +33,15 @@ final class BlockSpacingTest extends TestCase
             'margin:auto' => ['margin-top' => null, 'margin-right' => null, 'margin-bottom' => null, 'margin-left' => null],
             'margin-right:20%' => ['margin-right' => 60],
             'margin-left:auto' => ['margin-left' => null],
+            'padding:10px' => [
+                'padding-top' => 10, 'padding-right' => 10, 'padding-bottom' => 10, 'padding-left' => 10,
+            ],
+            'padding:10px 20px 30px 40px' => [
+                'padding-top' => 10, 'padding-right' => 20, 'padding-bottom' => 30, 'padding-left' => 40,
+            ],
+            'padding-top:10px' => ['padding-top' => 10],
             'padding-right:20px' => ['padding-right' => 20],
+            'padding-bottom:30px' => ['padding-bottom' => 30],
             'padding-left:40px' => ['padding-left' => 40],
             'padding-right:20%' => ['padding-right' => 60],
         ];
@@ -56,7 +64,8 @@ final class BlockSpacingTest extends TestCase
                 self::assertStringContainsString($css, $error->getMessage());
             }
         }
-        self::assertSame($kind === 'valid' ? 3 : 0, $accepted);
+        $valid = $property === 'padding' ? 7 : 3;
+        self::assertSame($kind === 'valid' ? $valid : 0, $accepted);
     }
 
     public function testNestedBlocksMoveAndRewrapAcrossSheets(): void

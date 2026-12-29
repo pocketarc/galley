@@ -15,6 +15,8 @@ final readonly class Block
     public int|Length|null $marginRight;
     public int|Length $paddingLeft;
     public int|Length $paddingRight;
+    public int $topInset;
+    public int $bottomInset;
     public int $borderWidth;
     public ?string $borderColor;
     public string $color;
@@ -38,6 +40,8 @@ final readonly class Block
         $this->paddingLeft = $style['padding-left'] ?? 0;
         $this->paddingRight = $style['padding-right'] ?? 0;
         $this->borderWidth = $style['border'][0] ?? 0;
+        $this->topInset = $this->borderWidth + ($style['padding-top'] ?? 0);
+        $this->bottomInset = $this->borderWidth + ($style['padding-bottom'] ?? 0);
         $this->borderColor = $style['border'][1] ?? null;
         $this->color = $style['color'] ?? Color::BLACK;
         $this->textAlign = $style['text-align'] ?? TextAlign::Left;
@@ -46,12 +50,13 @@ final readonly class Block
         $this->width = $style['width'] ?? null;
         $this->minimumWidth = $style['min-width'] ?? null;
         $this->maximumWidth = $style['max-width'] ?? null;
-        $includedHeight = $this->borderBox ? 2 * $this->borderWidth : 0;
+        $insets = $this->topInset + $this->bottomInset;
+        $includedHeight = $this->borderBox ? $insets : 0;
         $minimum = max($style['height'] ?? 0, $style['min-height'] ?? 0);
         $this->height = isset($style['height']) ? max(0, $style['height'] - $includedHeight) : null;
         $this->minimumHeight = max(0, $minimum - $includedHeight);
         $this->reservedHeight = $minimum > 0 && !$this->borderBox
-            ? $minimum + 2 * $this->borderWidth
+            ? $minimum + $insets
             : $minimum;
         $this->breakBefore = $style['break-before'] ?? PageBreak::Auto;
         $this->breakAfter = $style['break-after'] ?? PageBreak::Auto;

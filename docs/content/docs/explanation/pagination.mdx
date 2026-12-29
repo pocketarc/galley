@@ -41,6 +41,7 @@ sources:
   - tests/TextLayoutTest.php
   - tests/PdfTest.php
   - tests/VariablePageHeightTest.php
+  - tests/VerticalPaddingTest.php
 ---
 
 In the [packing slip exercise](/tutorials/small-paper/), the order number and the first three book titles fit on one sheet. The last title, `Macbeth`, prints on its own on the next sheet. To a reader, the four books still form one list. To Galley, they form one paragraph with three explicit line breaks.
@@ -144,15 +145,17 @@ Saving two sheets takes priority over `avoid` here. Galley doesn't guarantee the
 
 An empty `<div>` normally takes no space. Give it `min-height: 10px` and it needs ten pixels even though it has no text. After the order number and three titles have filled the sheet's four rows, that block needs a second sheet. A PDF reader may show a page with no text, but removing it would lose part of the layout.
 
-An empty cover with just `page: Cover` would leave `Books` on the first sheet, named `Report`. A positive height, minimum height or border width gives the empty cover a row of its own, so it can select `Cover:first` again. If the whole document has no rows, Galley still produces one sheet using the page name that applies to `body`.
+An empty cover with just `page: Cover` would leave `Books` on the first sheet, named `Report`. Add `padding-bottom: 10px` and the cover needs a row of its own, so it selects `Cover:first` again. Top padding, a positive height, a positive minimum height or a border can also give the cover a row. If the whole document has no rows, Galley still produces one sheet using the page name that applies to `body`.
 
-If the block needs more space than remains, its reserved height and borders must fit on the next sheet. Galley raises an error if they exceed that sheet's printable height, even if a later sheet is taller. The contents can grow beyond a minimum height. Exceeding a fixed height raises an error.
+If the empty block needs more space than remains, its full height, including padding and borders, must fit on the next sheet. Galley raises an error if it exceeds that sheet's printable height, even if a later sheet is taller.
 
 ## Where the background and borders end
 
 Consider the original four titles again, with automatic breaks and `border: 2px solid blue; background: yellow` on their paragraph. The order number leaves 60 pixels on page one. The top border takes two of those pixels, so only two titles fit. The yellow background and blue sides stop just below `Twelfth Night`, leaving 18 pixels unused.
 
 On page two, the background and sides resume at the top margin. There is no horizontal border at the page break. The bottom border appears once, below `Macbeth`.
+
+Now add [`padding: 7px 0 11px`](/reference/html/#block-margins-and-padding) to the paragraph. The seven pixels above `The Tempest` leave 11 pixels unused on page one. Page two still starts with `King Lear` at the top margin. The 11 pixels of bottom padding go between `Macbeth` and the bottom border. The two sheets show parts of one paragraph, so the padding appears only at its outer edges.
 
 Galley decides which lines belong on a page before it draws that part of the block. If a line moves to the next sheet, its background goes with it. A [body background](/reference/html/#color) fills the printable area on every sheet, including any space the paragraph leaves unused.
 

@@ -266,7 +266,11 @@ final class Declarations
                 continue;
             }
             $length = Length::parse($token, percentage: true, viewport: true);
-            if ($length === null || (($edge === 'top' || $edge === 'bottom') && !$length->isZero())) {
+            if ($length === null) {
+                return [];
+            }
+            $vertical = $edge === 'top' || $edge === 'bottom';
+            if ($vertical && !$length->isZero() && ($property === 'margin' || $length->isPercentage())) {
                 return [];
             }
             $declarations[$name] = $length;
