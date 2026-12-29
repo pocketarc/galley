@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Layout;
 
+use PocketArc\Galley\Css\Color;
+
 final readonly class TextLine
 {
     public function __construct(
@@ -13,5 +15,6 @@ final readonly class TextLine
         public int $fontSizePx,
         public int $paragraph = 0,
         public bool $spaceAfter = false,
+        public string $color = Color::BLACK,
     ) {}
 }

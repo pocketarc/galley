@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley;
 
 use InvalidArgumentException;
+use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\MarginLayout;
 use PocketArc\Galley\Layout\Rectangle;
@@ -234,18 +235,25 @@ final class PdfWriter
         return " /Lang ({$language})";
     }
 
-    private static function drawRectangle(Rectangle $rectangle, Paper $paper): string
+    private static function fillColor(string $color): string
     {
-        $color = $rectangle->color;
         if (!preg_match('/\A[0-9a-f]{6}\z/i', $color)) {
-            throw new InvalidArgumentException("Unsupported CSS declaration: background: {$color}.");
+            throw new InvalidArgumentException('The PDF fill color is invalid.');
         }
 
         return sprintf(
-            "/Artifact BMC\nq\n%.6F %.6F %.6F rg\n%.2F %.2F %.2F %.2F re f\nQ\nEMC\n",
+            "%.6F %.6F %.6F rg\n",
             hexdec(substr($color, 0, 2)) / 255,
             hexdec(substr($color, 2, 2)) / 255,
             hexdec(substr($color, 4, 2)) / 255,
+        );
+    }
+
+    private static function drawRectangle(Rectangle $rectangle, Paper $paper): string
+    {
+        return sprintf(
+            "/Artifact BMC\nq\n%s%.2F %.2F %.2F %.2F re f\nQ\nEMC\n",
+            self::fillColor($rectangle->color),
             $rectangle->leftPx * self::POINTS_PER_PX,
             ($paper->heightPx - $rectangle->topPx - $rectangle->heightPx) * self::POINTS_PER_PX,
             $rectangle->widthPx * self::POINTS_PER_PX,
@@ -269,7 +277,7 @@ final class PdfWriter
             $offset += self::MAX_STRING_BYTES;
         } while ($offset < strlen($text));
 
-        return $stream;
+        return $line->color === Color::BLACK ? $stream : self::fillColor($line->color).$stream."0 g\n";
     }
 
     private static function serialize(array $objects, ?int $infoId): string

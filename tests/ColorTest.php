@@ -25,8 +25,10 @@ final class ColorTest extends TestCase
         self::assertCount(147, $colors);
         foreach ($colors as [, $name, $red, $green, $blue]) {
             $expected = sprintf('%02x%02x%02x', $red, $green, $blue);
+            [[, $text]] = Declarations::parse('color: '.$name);
             [[, $background]] = Declarations::parse('background: '.$name);
             [[, [, $border]]] = Declarations::parse('border: 1px solid '.strtoupper($name));
+            self::assertSame($expected, $text, $name);
             self::assertSame($expected, $background, $name);
             self::assertSame($expected, $border, $name);
         }
@@ -98,7 +100,8 @@ final class ColorTest extends TestCase
     public static function invalidDeclarations(): iterable
     {
         foreach (['#12', '#xyz', '#1230', '#123e', '#12345', '#123456f', '#123456fe', '#123456fff',
-            '123456', 'light blue', 'notacolor', 'transparent', 'currentColor', 'rgb(0, 0, 0)'] as $value) {
+            '123456', 'light blue', 'notacolor', 'transparent', 'current-color', 'rgb(0, 0, 0)'] as $value) {
+            yield ['color: '.$value];
             yield ['background-color: '.$value];
             yield ['border: solid 2px '.$value];
         }

@@ -6,6 +6,7 @@ namespace PocketArc\Galley\Layout;
 
 use Generator;
 use InvalidArgumentException;
+use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Paper;
 
@@ -63,7 +64,8 @@ final readonly class MarginLayout
                         'bottom' => $spare,
                         default => throw new InvalidArgumentException('Galley does not support this declaration in a page margin box.'),
                     };
-                    yield new TextLine($texts[$position], $x, $y, $this->fontSizePx);
+                    yield new TextLine($texts[$position], $x, $y, $this->fontSizePx,
+                        color: $box['color'] ?? Color::BLACK);
                 }
                 $left += $width;
             }

@@ -10,6 +10,14 @@ You can set the background color of `body`, `p` and `div`. On `p` and `div`, you
 
 Use any of the 148 [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors) or a three- or six-digit hex value. Four- and eight-digit hex values also work if the alpha channel is fully opaque. For example, `rebeccapurple`, `#639`, `#639f`, `#663399` and `#663399ff` all give the same purple.
 
+Text is black by default. Set `color` on `html` to change the text color for the whole document, including headers and footers. Use a named color such as `navy` or an opaque hex value such as `#000080`.
+
+The `body` element inherits its text color from `html`. Nested blocks inherit their text color from their parent. To change only the body text, set `color` on `body`.
+
+The page context inherits its text color from `html`. Each margin box inherits its text color from the page context. Set `color` in `@page` to change the color of both headers and footers, or set it in an individual margin box to change just that box.
+
+Use `currentColor` to match a background or border to the text color. If you specify only a border width and the `solid` style, the border color defaults to `currentColor`. For example, Galley renders `<p style="color: navy; border: 2px solid">Total</p>` as navy text inside a navy border.
+
 Use `@page { size: legal landscape }` to print on 14-by-8.5-inch paper. Galley supports `letter`, `legal`, and `ledger`. All three default to portrait. You can put `portrait` or `landscape` before or after the size name.
 
 Use `@page :first` to set the size or margins of the first sheet. For example, `@page { size: landscape } @page :first { size: portrait }` makes the first sheet portrait and all subsequent sheets landscape. `$pdf->paper` describes the first sheet. `$pdf->papers` lists all sheets in page order. If you specify a block's width as a percentage, Galley calculates it from the parent's content width on each page.
@@ -102,7 +110,7 @@ Proof runs 42 unmodified visual tests from the Web Platform Tests (WPT) suite. P
 
 The five [CSS Color tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) check `rebeccapurple` and the four hex formats against six-digit hex references. For these tests only, Proof uses 5-by-4-inch sheets so that the instructions and the colored square fit on one page.
 
-The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`. The visual results apply only to the 42 unmodified tests. Separately, Proof checks six more WPT inputs against local references and runs seven local fixtures.
+The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`. The visual results cover only the 42 unmodified WPT tests and their original references. Proof also compares six more WPT inputs with local references and runs eight local fixtures.
 
 Proof compares five original [page counter inputs](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes) against local references. The upstream references use CSS Grid, which Galley does not support. The local references use fixed-height blocks and literal page numbers.
 

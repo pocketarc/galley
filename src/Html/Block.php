@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Html;
 
+use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Css\PageBreak;
 
@@ -15,6 +16,7 @@ final readonly class Block
     public int $paddingRight;
     public int $borderWidth;
     public ?string $borderColor;
+    public string $color;
     public ?string $background;
     public int|Length|null $width;
     public ?int $height;
@@ -31,6 +33,7 @@ final readonly class Block
         $this->paddingRight = $style['padding-right'] ?? 0;
         $this->borderWidth = $style['border'][0] ?? 0;
         $this->borderColor = $style['border'][1] ?? null;
+        $this->color = $style['color'] ?? Color::BLACK;
         $this->background = $style['background-color'] ?? null;
         $this->width = $style['width'] ?? null;
         $this->height = $style['height'] ?? null;
