@@ -1833,7 +1833,9 @@ The highlight covers `Gate 4`, including the space. If the words fall on differe
 
 An inline background is one font size high. Three quarters of that height sits above the element's baseline and one quarter below. At a font size of 20 pixels the highlight extends 15 pixels above the baseline and 5 below. Changing `line-height` can move the baseline but leaves the height of the highlight unchanged.
 
-A nested element can paint its own background over its parent's. A [raised or lowered element](/reference/html/#inline-vertical-alignment) moves its own background with it. Galley draws inline backgrounds behind [text decorations](/reference/html/#text-decorations) and letters. Highlights leave line and page breaks unchanged.
+With positive `letter-spacing`, `<mark>AB</mark>` highlights the gap between the letters. In `<mark>A</mark><mark>B</mark>`, the gap stays clear. Underlining either letter leaves both highlights unchanged.
+
+A nested element can paint its own background over its parent's. A [raised or lowered element](/reference/html/#inline-vertical-alignment) moves its own background with it. On each page, Galley draws inline backgrounds over block backgrounds and behind all [text decorations](/reference/html/#text-decorations) and letters, including those in earlier paragraphs. Highlights leave line and page breaks unchanged.
 
 ### RGB functions
 

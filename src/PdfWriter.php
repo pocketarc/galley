@@ -105,6 +105,8 @@ final class PdfWriter
             if (count($paragraphs) > self::MAX_ARRAY_ITEMS) {
                 throw new InvalidArgumentException('A page can contain up to 8,191 paragraph and heading tags combined.');
             }
+            // With a small line height, a highlight can overlap text in an earlier paragraph.
+            $foreground = '';
             foreach ($paragraphs as $paragraph => $lines) {
                 $role = $lines[0]->role->name;
                 $bookmark = $lines[0]->bookmark;
@@ -142,17 +144,19 @@ final class PdfWriter
                         $strikes .= self::drawRectangle($rectangle, $paper);
                     }
                 }
-                $stream .= $underlines.$overlines."/{$role} << /MCID {$mcid} >> BDC\nBT\n";
+                $foreground .= $underlines.$overlines."/{$role} << /MCID {$mcid} >> BDC\nBT\n";
                 foreach ($lines as $line) {
                     if ($bookmark !== null) {
                         $textTop = max(0, $line->textTopPx());
                         $top = ($paper->heightPx - $textTop) * self::POINTS_PER_PX;
                         $bookmarks->add($id, $bookmark, $pageId, $line->leftPx * self::POINTS_PER_PX, $top, $line);
                     }
-                    $stream .= self::drawLine($line, $paper, $fontIds, $mapped, $languageIds);
+                    $foreground .= self::drawLine($line, $paper, $fontIds, $mapped, $languageIds);
                 }
-                $stream .= "ET\nEMC\n".$strikes;
+                $foreground .= "ET\nEMC\n".$strikes;
             }
+            $stream .= $foreground;
+            unset($foreground);
             $outline = $flow->pageOutlineFor($pageName, $pageIndex);
             if ($outline !== null) {
                 $stream .= self::drawOutline($paper, ...$outline);

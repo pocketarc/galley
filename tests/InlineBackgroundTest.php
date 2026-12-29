@@ -104,6 +104,21 @@ final class InlineBackgroundTest extends PaginationTestCase
         self::assertMatchesRegularExpression('~9.00 15.00 re f.*27.00 0.75 re f.*BT.*<414243> Tj~s', $pdf);
     }
 
+    #[TestWith(['</p><p>', '<41> Tj'])]
+    #[TestWith(['<br>', '<4120> Tj'])]
+    public function testAnOverlappingHighlightPaintsBehindThePreviousLine(string $break, string $first): void
+    {
+        $html = '<style>@page {size:80px 60px; margin:0} p {font:20px/8px Courier; background:blue}'
+            .'u {text-decoration-color:red}</style><p><u>A</u>'.$break.'<mark>B</mark></p>';
+        $pdf = Pdf::html($html)->output();
+        preg_match_all('/^[0-9. ]+ rg|<[0-9a-f]+> Tj/m', $pdf, $paint);
+        $blue = '0.000000 0.000000 1.000000 rg';
+        $yellow = '1.000000 1.000000 0.000000 rg';
+        $red = '1.000000 0.000000 0.000000 rg';
+        $blocks = $break === '<br>' ? [$blue] : [$blue, $blue];
+        self::assertSame([...$blocks, $yellow, $red, $first, '<42> Tj'], $paint[0]);
+    }
+
     public function testAHighlightContinuesFromInsideASpanAfterAWidthChange(): void
     {
         $css = 'p {font:20px/20px monospace}';
