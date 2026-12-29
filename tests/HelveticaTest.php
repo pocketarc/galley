@@ -18,33 +18,47 @@ use PocketArc\Galley\Pdf;
 
 final class HelveticaTest extends TestCase
 {
-    public function testEveryPrintableCharacterHasAnAdvance(): void
+    public function testPrintableAsciiMatchesHelveticaWinAnsiWidths(): void
     {
+        // The expected widths come from Poppler's bounding boxes for Helvetica with WinAnsi encoding
+        // and match Ghostscript's `stringwidth` results at 1,000 points.
+        $glyphsByAdvance = [
+            191 => "'",
+            222 => 'ijl',
+            260 => '|',
+            278 => ' !,./:;I[\\]ft',
+            333 => '()-`r',
+            334 => '{}',
+            355 => '"',
+            389 => '*',
+            469 => '^',
+            500 => 'Jcksvxyz',
+            556 => '#$0123456789?L_abdeghnopqu',
+            584 => '+<=>~',
+            611 => 'FTZ',
+            667 => '&ABEKPSVXY',
+            722 => 'CDHNRUw',
+            778 => 'GOQ',
+            833 => 'Mm',
+            889 => '%',
+            944 => 'W',
+            1015 => '@',
+        ];
         $text = implode('', array_map('chr', range(32, 126)));
+        self::assertEqualsCanonicalizing(str_split($text), str_split(implode('', $glyphsByAdvance)));
         $breaker = new LineBreaker(Font::Helvetica, 16);
         self::assertSame(50058, $breaker->advanceIfFits($text, 50058));
         self::assertNull($breaker->advanceIfFits($text, 50057));
         self::assertSame(191, GlyphWidths::minimum(Font::Helvetica));
         self::assertFalse($breaker->fitsCharacter(3));
         self::assertTrue($breaker->fitsCharacter(4));
-        foreach (str_split($text) as $glyph) {
-            $advance = GlyphWidths::advance(Font::Helvetica, $glyph);
-            self::assertGreaterThanOrEqual(191, $advance);
-            self::assertSame($advance, $breaker->advanceIfFits($glyph, $advance));
-            self::assertNull($breaker->advanceIfFits($glyph, $advance - 1));
+        foreach ($glyphsByAdvance as $advance => $glyphs) {
+            foreach (str_split($glyphs) as $glyph) {
+                self::assertSame($advance, GlyphWidths::advance(Font::Helvetica, $glyph), $glyph);
+                self::assertSame($advance, $breaker->advanceIfFits($glyph, $advance), $glyph);
+                self::assertNull($breaker->advanceIfFits($glyph, $advance - 1), $glyph);
+            }
         }
-    }
-
-    #[TestWith([' ', 278])]
-    #[TestWith(["'", 191])]
-    #[TestWith(['`', 333])]
-    #[TestWith(['@', 1015])]
-    #[TestWith(['0', 556])]
-    #[TestWith(['W', 944])]
-    #[TestWith(['i', 222])]
-    public function testWinAnsiWidths(string $glyph, int $advance): void
-    {
-        self::assertSame($advance, GlyphWidths::advance(Font::Helvetica, $glyph));
     }
 
     public function testTheBodyAndFooterBothFitTenDigitsExactly(): void

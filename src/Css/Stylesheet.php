@@ -39,7 +39,6 @@ final class Stylesheet
     public readonly int $fontSizePx;
     public readonly int $lineHeightPx;
     public readonly string $rootColor;
-    public readonly TextAlignment $rootAlignment;
     public private(set) bool $needsPageNumbers = false;
     private array $pageRules = [];
     // Sheets with the same size and margins can have different backgrounds and margin labels.
@@ -82,18 +81,18 @@ final class Stylesheet
             font: $this->font,
         ) ?? Length::normalLineHeight($this->fontSizePx);
         $this->rootColor = Color::resolve($style['color'][1] ?? null, Color::BLACK);
+    }
+
+    public function rootAlignment(Element $root, Paper $paper): TextAlignment
+    {
+        $style = $this->properties($root, $paper);
         // On the root element, match-parent means start for both
         // text-align-all and text-align-last.
-        $this->rootAlignment = new TextAlignment(
-            $style['text-align-all'][1] ?? TextAlign::Left,
-            isset($style['text-align-last']) ? ($style['text-align-last'][1] ?? TextAlign::Left) : TextAlign::Auto,
-            $style['text-justify'][1] ?? 'auto',
-            $style['text-indent'][1] ?? null,
-            $style['word-spacing'][1] ?? [],
-            $style['letter-spacing'][1] ?? [],
-            $style['line-break'][1] ?? false,
-            $this->font,
-        );
+        if (array_key_exists('text-align-last', $style)) {
+            $style['text-align-last'] ??= TextAlign::Left;
+        }
+
+        return (new TextAlignment(font: $this->font))->forChild($style);
     }
 
     public function paperFor(string $name, int $index): Paper
@@ -129,9 +128,9 @@ final class Stylesheet
             return null;
         }
         $color = Color::resolve($rules['outline-color'][1] ?? null, $this->pageColor($rules));
-        [$offset, $sign] = $rules['outline-offset'][1] ?? [null, 1];
+        $offset = $rules['outline-offset'][1] ?? null;
 
-        return [$color, $width, $sign * ($this->pixels($offset) ?? 0)];
+        return [$color, $width, $offset?->resolve($this->fontSizePx, $this->lineHeightPx, $this->font) ?? 0];
     }
 
     public function hidesSubtree(Element $element): bool
@@ -454,6 +453,10 @@ final class Stylesheet
             }
             if ($name === 'line-height') {
                 $value = $this->lineHeightPx;
+            } elseif ($name === 'letter-spacing' || $name === 'word-spacing') {
+                $value = $value?->resolve($this->fontSizePx, $this->lineHeightPx, $font, $paper, $this->font) ?? 0;
+            } elseif ($value instanceof TextIndent) {
+                $value = $value->computed($this->fontSizePx, $this->lineHeightPx, $font, $paper, $this->font);
             } elseif ($value instanceof Length && $value->isZero()) {
                 $value = 0;
             } elseif ($value instanceof Length && !$value->isPercentage()) {
