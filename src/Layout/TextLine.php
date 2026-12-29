@@ -16,5 +16,6 @@ final readonly class TextLine
         public int $paragraph = 0,
         public bool $spaceAfter = false,
         public string $color = Color::BLACK,
+        public float $wordSpacingPx = 0,
     ) {}
 }

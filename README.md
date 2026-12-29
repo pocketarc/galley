@@ -18,9 +18,9 @@ Use `p:is(.paid, .shipped):not(.draft) { color: green }` to print paid or shippe
 
 Use `p[data-status="paid"] { color: green }` to print paid orders in green. To match `Paid` and `PAID` too, add `i` after the value, as in `p[data-status="paid" i]`.
 
-Set `text-align` to `left`, `center` or `right` on `html`, `body` or any block inside `body`. Nested blocks inherit the alignment.
+Set `text-align` on `html`, `body` or any block inside `body`. Nested blocks inherit the alignment. Use `left`, `center` or `right` to align each line. For example, use `<p style="text-align: right">Total 42</p>` to align the total with the paragraph's right edge.
 
-For example, `<p style="text-align: right">Total 42</p>` places the total at the paragraph's right edge. With `text-align: center`, Galley centers each line, including the last.
+With `text-align: justify`, Galley distributes the extra space between words on wrapped lines. The last line and each line before a `<br>` stay left-aligned. To center those lines, use `text-align: justify; text-align-last: center`. To justify every line, use `text-align: justify-all`.
 
 Galley lays out text from left to right, so `start` means `left` and `end` means `right`.
 
@@ -187,7 +187,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof runs 127 visual comparisons. In 92 of them, it uses unmodified inputs and references from Web Platform Tests (WPT).
+Proof runs 128 visual comparisons. For 92 of them, Proof uses unmodified inputs and references from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
@@ -213,11 +213,13 @@ Proof checks `rebeccapurple`, all four hex formats, RGB, HSL and HWB in the 45 [
 
 The [CSS Text test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align/text-align-006.html) checks that `text-align: start` places "Filler Text" at the left edge of a blue box.
 
+PHPUnit checks 38 [CSS Text parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing) for `text-align`, `text-align-all` and `text-align-last`. In a separate visual test, Proof compares the positions of three justified letters with those of three labels. The labels are at the left edge, center and right edge of the top margin.
+
 In the [CSS Logical Properties test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical/cascading-001.html), one rule sets `inline-size` and the other sets `width`. Proof checks that Galley uses the value from the rule with the ID selector, which has higher specificity than the class selector.
 
 The five [HTML tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) check which paragraphs Galley hides by default and when CSS can override `hidden`.
 
-For 10 more comparisons, Proof pairs WPT inputs with local references. The remaining 25 comparisons use local inputs and references. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
+For another 10 comparisons, Proof uses WPT inputs with local references. For the remaining 26, Proof uses local inputs and references. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
 
 PHPUnit checks the positions of all 16 letters in the WPT [margin box alignment test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/alignment-001-print.html). Before rendering, PHPUnit removes two unsupported font declarations from an in-memory copy of the HTML. Galley renders the letters in its default font, Courier.
 

@@ -15,6 +15,7 @@ final class BlockBox
     public readonly BlockWidth $constraint;
     public string $color { get => $this->block->color; }
     public TextAlign $textAlign { get => $this->block->textAlign; }
+    public TextAlign $textAlignLast { get => $this->block->textAlignLast; }
     public private(set) int|float $contentLeft;
     public private(set) int $contentWidth;
     private int|float $left;

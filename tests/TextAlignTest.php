@@ -123,7 +123,15 @@ final class TextAlignTest extends TestCase
 
     public static function invalidRules(): iterable
     {
-        yield ['p { text-align:justify }'];
+        yield ['p { text-align:auto }'];
+        yield ['p { text-align-all:justify-all }'];
+        yield ['p { text-align-last:justify-all }'];
+        yield ['p { text-align-last:just/**/ify }'];
+        yield ['p { text-justify:inter-character }'];
+        yield ['span { text-align-last:center }'];
+        yield ['span { text-align-all:right }'];
+        yield ['@page { text-align-last:center }'];
+        yield ['@page { @top-left { text-align-last:center } }'];
         yield ['p { text-align:right left }'];
         yield ['html { text-align:middle }'];
         yield ['.word { text-align:center }'];

@@ -172,7 +172,7 @@ final class Declarations
                 $value = strtolower($value);
                 $value = match ($name) {
                     'color' => Color::parse($value),
-                    'text-align' => TextAlign::parse($value),
+                    'text-align' => TextAlign::position($value),
                     'vertical-align' => in_array($value, ['top', 'middle', 'bottom'], true) ? $value : null,
                     default => null,
                 };
@@ -226,10 +226,8 @@ final class Declarations
             return $break === null || ($name === 'break-inside' && $break === PageBreak::Forced)
                 ? [] : [$name => $break];
         }
-        if ($name === 'text-align') {
-            $align = TextAlign::parse($value);
-
-            return $align === null ? [] : [$name => $align];
+        if ($name === 'text-align' || $name === 'text-align-all' || $name === 'text-align-last') {
+            return self::alignment($name, $value);
         }
         if ($name === 'box-sizing') {
             return in_array($value, ['content-box', 'border-box'], true) ? [$name => $value] : [];
@@ -337,6 +335,27 @@ final class Declarations
             $name.'-style' => $style ?? 'none',
             $name.'-color' => $color ?? Color::CURRENT,
         ];
+    }
+
+    private static function alignment(string $name, string $value): array
+    {
+        if ($value === 'match-parent') {
+            // null keeps match-parent in the cascade. Inheriting the parent's
+            // alignment works because Galley renders all text left to right.
+            return $name === 'text-align' ? ['text-align-all' => null, 'text-align-last' => null] : [$name => null];
+        }
+        if ($name === 'text-align' && $value === 'justify-all') {
+            return ['text-align-all' => TextAlign::Justify, 'text-align-last' => TextAlign::Justify];
+        }
+        if ($name === 'text-align-last' && $value === 'auto') {
+            return [$name => TextAlign::Auto];
+        }
+        $align = $value === 'justify' ? TextAlign::Justify : TextAlign::position($value);
+        if ($align === null) {
+            return [];
+        }
+
+        return $name === 'text-align' ? ['text-align-all' => $align, 'text-align-last' => TextAlign::Auto] : [$name => $align];
     }
 
     private static function spacing(string $property, ?string $side, string $value): array

@@ -9,8 +9,10 @@ enum TextAlign: string
     case Left = 'left';
     case Center = 'center';
     case Right = 'right';
+    case Justify = 'justify';
+    case Auto = 'auto';
 
-    public static function parse(string $value): ?self
+    public static function position(string $value): ?self
     {
         return match (strtolower($value)) {
             'left', 'start' => self::Left,
@@ -20,10 +22,19 @@ enum TextAlign: string
         };
     }
 
+    public function lastLine(self $last): self
+    {
+        if ($last !== self::Auto) {
+            return $last;
+        }
+
+        return $this === self::Justify ? self::Left : $this;
+    }
+
     public function offset(int|float $space): int|float
     {
         return match ($this) {
-            self::Left => 0,
+            self::Left, self::Justify, self::Auto => 0,
             self::Center => $space / 2,
             self::Right => $space,
         };
