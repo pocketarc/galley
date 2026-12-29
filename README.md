@@ -366,7 +366,7 @@ Proof uses unmodified test and reference files from Web Platform Tests (WPT) for
 | CSS Color | 45 |
 | CSS Text | 1 |
 | CSS Logical Properties | 1 |
-| CSS Selectors | 7 |
+| CSS Selectors | 8 |
 | HTML | 5 |
 
 Proof uses its default print settings for the CSS Page tests.
