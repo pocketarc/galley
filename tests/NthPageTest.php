@@ -80,6 +80,78 @@ final class NthPageTest extends PaginationTestCase
         $this->assertPdfPages($css.'@page {@top-left {content:"Z" !important}}', '<p>A</p>', ['AZ']);
     }
 
+    #[TestWith([':nth(3)', ':nth(odd)'])]
+    #[TestWith([':nth(odd)', ':nth(3)'])]
+    #[TestWith([':nth(3)', ':nth(0n+3)'])]
+    #[TestWith([':nth(n):nth(3)', ':nth(odd):nth(3n)'])]
+    public function testLaterDeclarationTakesPrecedenceWhenSingleSheetAndRecurringRulesHaveEqualSpecificity(string $first, string $second): void
+    {
+        $css = self::CSS.'@page '.$first.' {@top-left {content:"X"}}'
+            .'@page '.$second.' {@top-left {content:"Y"}}';
+        $css .= '@page:nth(1), :nth(2), :nth(4), :nth(5), :nth(6) {@top-left {content:none !important}}';
+        $this->assertPdfPages($css, self::BODY, ['A', 'B', 'CY', 'D', 'E', 'F']);
+    }
+
+    #[TestWith([':nth(3):nth(odd)', 'CX'])]
+    #[TestWith([':nth(-2n+5):nth(3)', 'CX'])]
+    #[TestWith([':nth(0n+3):nth(3)', 'CX'])]
+    #[TestWith([':nth(3):nth(5)', 'C'])]
+    #[TestWith([':nth(even):nth(3)', 'C'])]
+    public function testNumberedSheetMustMatchEveryNthFormula(string $selector, string $third): void
+    {
+        $css = self::CSS.'@page '.$selector.' {@top-left {content:"X"}}';
+        $this->assertPdfPages($css, self::BODY, ['A', 'B', $third, 'D', 'E', 'F']);
+    }
+
+    public function testSingleSheetRuleCanMatchABlankSheetOnTheSpecifiedSide(): void
+    {
+        $css = self::CSS.'p:first-child {break-before:left} p+p {break-before:left}'
+            .'@page:blank:nth(2):right {@top-left {content:"R"}}'
+            .'@page:blank:nth(2):left {@top-left {content:"L"}}'
+            .'@page:blank:nth(3) {@top-left {content:"X"}}';
+        $this->assertPdfPages($css, '<p>A</p><p>B</p><p>C</p>', ['A', 'R', 'B', '', 'C']);
+    }
+
+    public function testSingleSheetRulesAndEquivalentFormulasProduceTheSamePdf(): void
+    {
+        $single = $recurring = self::CSS;
+        foreach (range(1, 128) as $number) {
+            $style = ' {width:'.(120 + $number).'px; @top-left {content:counter(page)}}';
+            $single .= '@page:nth('.$number.')'.$style;
+            $recurring .= '@page:nth(128n+'.$number.')'.$style;
+        }
+        $body = str_repeat('<p>A</p>', 128);
+        $expected = Pdf::html('<style>'.$recurring.'</style>'.$body);
+        $actual = Pdf::html('<style>'.$single.'</style>'.$body);
+        self::assertSame(range(121, 248), array_column($actual->papers, 'printableWidthPx'));
+        self::assertSame($expected->output(), $actual->output());
+    }
+
+    #[TestWith([':nth(0)'])]
+    #[TestWith([':nth(-1)'])]
+    #[TestWith([':nth(3):nth(4)'])]
+    #[TestWith([':nth(odd):nth(2)'])]
+    public function testImpossibleSheetNumberCannotChangeThePaperSize(string $selector): void
+    {
+        $flow = Flow::read('<style>'.self::CSS.'@page '.$selector.' {width:10px}</style>'.self::BODY, new Paper());
+        self::assertFalse($flow->sizeMayVaryByPosition());
+    }
+
+    public function testSingleSheetRuleCanOverrideARecurringRuleInTheSameLayer(): void
+    {
+        $css = self::CSS.'@layer first, second; @layer first {@page:nth(3) {@top-left {content:"X"}}}'
+            .'@layer second {@page:nth(odd) {@top-left {content:"Y"}} @page:nth(3) {@top-left {content:"Z"}}'
+            .'@page:nth(5) {@top-left {content:revert-layer}}}';
+        $this->assertPdfPages($css, self::BODY, ['AY', 'B', 'CZ', 'D', 'E', 'F']);
+    }
+
+    public function testSingleSheetCanHaveItsOwnPageVariable(): void
+    {
+        $css = self::CSS.'@page {--label:"X"; @top-left {content:var(--label)}}'
+            .'@page:nth(odd) {--label:"Y"} @page:nth(3) {--label:"Z"}';
+        $this->assertPdfPages($css, self::BODY, ['AY', 'BX', 'CZ', 'DX', 'EY', 'FX']);
+    }
+
     public function testSheetsOnTheSameSideCanHaveDifferentNthStyles(): void
     {
         $css = self::CSS.'@layer base, labels; @layer base {@page {@top-center {content:"X"}}}'

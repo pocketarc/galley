@@ -110,6 +110,7 @@ final class Stylesheet
     private array $inactiveStyles = [];
     private array $pageRules = [];
     private array $nthPageSelectors = [];
+    private array $numberedPageSelectors = [];
     private readonly bool $nthAffectsPaper;
     public readonly bool $mayVaryByPosition;
     // Sheets with the same size and margins can have different backgrounds and margin labels.
@@ -171,9 +172,7 @@ final class Stylesheet
             array_any($rules, static fn (array $style) => isset($style['all']) || array_any(Declarations::BORDER_STYLES,
                 static fn (string $name) => ($style[$name][1] ?? null) === 'inherit'
                     || self::reservesBorderWidth($style[$name][1] ?? null))));
-        $paperSelectors = array_filter($this->nthPageSelectors, fn (array $selector, string $key) =>
-            !str_starts_with($selector[0], 'blank') && $this->hasPaperProperty($this->pageRules[''][$key]),
-            ARRAY_FILTER_USE_BOTH);
+        $paperSelectors = $this->indexPageSelectors();
         $this->nthAffectsPaper = $paperSelectors !== [];
         // The regular planner uses sheets 2 and 3 as the size references for each side. The cover can have a different size.
         $this->mayVaryByPosition = array_any($paperSelectors, static fn (array $selector) =>
@@ -820,6 +819,31 @@ final class Stylesheet
         return $variablePaper;
     }
 
+    private function indexPageSelectors(): array
+    {
+        $recurring = $paper = [];
+        foreach ($this->nthPageSelectors as $key => $selector) {
+            [$kind, $positions] = $selector;
+            // For a fixed sheet number, we can check each remaining :nth() formula once. Side and blank-page filters
+            // depend on layout.
+            $fixed = array_find($positions, static fn (AnPlusB $formula) => $formula->fixedPosition() !== null);
+            $number = $fixed?->fixedPosition();
+            if ($number === null) {
+                $recurring[$key] = $selector;
+            } elseif ($number < 1 || !array_all($positions, static fn (AnPlusB $formula) => $formula->matches($number))) {
+                continue;
+            } else {
+                $this->numberedPageSelectors[$number][$key] = [$kind, []];
+            }
+            if (!str_starts_with($kind, 'blank') && $this->hasPaperProperty($this->pageRules[''][$key])) {
+                $paper[] = $selector;
+            }
+        }
+        $this->nthPageSelectors = $recurring;
+
+        return $paper;
+    }
+
     private function pageStyle(?string $name, int $index): array
     {
         $blank = $name === null;
@@ -832,8 +856,13 @@ final class Stylesheet
         $combined = $pseudo === null ? $side : $pseudo.':'.$side;
         $position = $combined;
         $matches = [];
-        // Sheets on the same side can match different :nth() rules.
-        foreach ($this->nthPageSelectors as $key => [$kind, $positions]) {
+        // We can check single-sheet and recurring rules in either order because each declaration's rank includes its
+        // source order.
+        $selectors = $this->nthPageSelectors;
+        if (isset($this->numberedPageSelectors[$index + 1])) {
+            $selectors += $this->numberedPageSelectors[$index + 1];
+        }
+        foreach ($selectors as $key => [$kind, $positions]) {
             if (in_array($kind, ['all', $side, $pseudo, $combined], true)
                 && array_all($positions, static fn (AnPlusB $formula) => $formula->matches($index + 1))) {
                 $position .= ':'.$key;
