@@ -22,6 +22,8 @@ sources:
   - proof/fixtures/pagination-print.html
   - proof/fixtures/pagination-ref.html
   - proof/fixtures/second-page-print.html
+  - proof/fixtures/structural-selectors-print.html
+  - proof/fixtures/structural-selectors-ref.html
   - proof/fixtures/text-align-print.html
   - proof/fixtures/text-align-ref.html
   - proof/fixtures/text-color-print.html
@@ -137,8 +139,10 @@ sources:
   - proof/wpt/css/css-sizing/parsing/max-width-valid.html
   - proof/wpt/css/css-sizing/parsing/min-width-invalid.html
   - proof/wpt/css/css-sizing/parsing/min-width-valid.html
+  - proof/wpt/css/css-syntax/anb-parsing.html
   - proof/wpt/css/css-text/text-align/text-align-006.html
   - proof/wpt/css/css-text/text-align/text-align-006-ref.html
+  - proof/wpt/css/selectors/parsing/parse-anplusb.html
   - proof/wpt/with-local-references/margin-boxes/content-004-print.html
   - proof/wpt/with-local-references/margin-boxes/content-004-print-ref.html
   - proof/wpt/with-local-references/margin-boxes/content-005-print.html
@@ -152,6 +156,7 @@ sources:
   - proof/wpt/with-local-references/page-margins/page-left-right-001-print-ref.html
   - proof/wpt/with-local-references/text-align/text-align-007.html
   - proof/wpt/with-local-references/text-align/text-align-007-ref.html
+  - src/Css/AnPlusB.php
   - src/Css/Color.php
   - src/Css/CounterStyle.php
   - src/Css/Declarations.php
@@ -159,6 +164,7 @@ sources:
   - src/Css/MarginContent.php
   - src/Css/MediaMatch.php
   - src/Css/PageBreak.php
+  - src/Css/Selector.php
   - src/Css/Stylesheet.php
   - src/Css/TextAlign.php
   - src/Font.php
@@ -175,6 +181,7 @@ sources:
   - src/Pdf.php
   - src/PdfWriter.php
   - tests/AbsoluteLengthTest.php
+  - tests/AnPlusBTest.php
   - tests/BlockSpacingTest.php
   - tests/BlockWidthTest.php
   - tests/BoxSizingTest.php
@@ -192,6 +199,7 @@ sources:
   - tests/PageNumberingTest.php
   - tests/ReftestTest.php
   - tests/RgbColorTest.php
+  - tests/StructuralSelectorTest.php
   - tests/TextAlignTest.php
   - tests/TextColorTest.php
   - tests/TextLayoutTest.php
@@ -288,6 +296,14 @@ In `vertical-padding-print.html`, each sheet has 47 pixels of printable height. 
 
 The reference uses fixed heights and an explicit break. A seven-pixel empty block moves `Order 17` down on the first sheet. The second starts with a 31-pixel yellow block containing `Paid`. If Galley skipped the bottom padding, the words would still match, but the bar would start 11 pixels too high. Repeating the top padding on page two would push the bar onto a third sheet.
 
+## Why the second sheet starts with a shaded row
+
+In `structural-selectors-print.html`, a `<div>` with the order number comes before four paragraphs. The first paragraph, `Books`, is the second child. The rule `p:nth-child(3n + 2)` indents it and the fifth child, `Ink`, by 12 pixels. The shading rule uses [a different count](/reference/html/#sibling-positions). It selects every second paragraph with `p:nth-of-type(even)`, so `Paper` and `Ink` get a pale blue background.
+
+The test counts three paragraphs back from the end with `p:nth-last-of-type(3)` and starts a new sheet before `Paper`. If the count restarted there, `Pens` would get the shading instead. The reference sets the break, padding and colors directly on each row. `StructuralSelectorTest.php` also checks the text and positions on both sheets.
+
+Separately, `AnPlusBTest.php` reads two WPT files as text. It checks 67 formulas from `anb-parsing.html` for rejection or matches among the first ten positions. For each of the four `:nth-` functions, `parse-anplusb.html` supplies 12 valid inputs with equivalent formulas and 16 invalid inputs. PHPUnit checks how Galley parses them without running JavaScript.
+
 ## How the reference distinguishes a corner from a side margin
 
 In `margin-positions-print.html`, the letter `A` sits in `@top-left-corner` and `B` sits just below it in `@left-top`. Both [boxes](/reference/html/#margin-boxes) are 36 pixels wide. Each letter takes 12 pixels in 20-pixel Courier. The corner aligns `A` to the right, 24 pixels from the sheet edge. The side box centers `B`, leaving 12 pixels on either side.
@@ -298,9 +314,9 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 80 comparisons. In 59 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 37 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 21 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs and one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair.
+Proof runs 81 comparisons. In 59 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 37 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 21 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs and one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair.
 
-Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references), one checks [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference) and one checks [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) in CSS Text. The remaining fourteen comparisons use [local fixtures](/how-to/visual-test/) and local references.
+Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references), one checks [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference) and one checks [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) in CSS Text. The remaining fifteen comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
 Of the 37 CSS Page pairs, 15 check named pages, five check pagination, nine check page sizing, three check orientation after the first page, four check margins relative to the root font size and one checks a print media query.
 
@@ -372,7 +388,7 @@ In `media-queries-001`, the background starts red. The query turns it green for 
 
 The images can still differ because the test limits the body to `4in` (384 pixels). The reference leaves all six printable inches available. The sentence `This page should have a green background.` has 41 characters including spaces. At 9.6 pixels per character, Courier fits only 40 on the narrower line. The last word, `background.`, wraps in the test and stays on the first line in the reference.
 
-Proof uses Times-Roman on both sides whenever the input comes from WPT. With those [character widths](/explanation/pagination/#counting-lines), the sentence fits on one line in both files and the images match. The fourteen local fixtures and their references use Courier.
+Proof uses Times-Roman on both sides whenever the input comes from WPT. With those [character widths](/explanation/pagination/#counting-lines), the sentence fits on one line in both files and the images match. The fifteen local fixtures and their references use Courier.
 
 ## Why the CSS Color tests need a taller sheet
 
@@ -417,7 +433,7 @@ The test removes `font-family: monospace` and `font-size: 0.7em` from an in-memo
 
 In [`page-left-right-001`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-left-right-001-print.html), the margins leave a 100-pixel square on each of four sheets measuring 600 by 300 pixels. The yellow body background fills that square. It appears at the bottom left on sheets one and three and at the top right on sheets two and four.
 
-The upstream reference uses `overflow: clip` and `:nth-child()`, which Galley doesn't support. The local reference uses fixed-height blocks with zero page margins. A 200-pixel spacer puts the first yellow square at the bottom. A 500-pixel left margin puts the next square at the right edge.
+The upstream reference uses `overflow: clip` and `margin-top: 200px`, which Galley doesn't support. The local reference uses fixed-height blocks with zero page margins. A 200-pixel spacer puts the first yellow square at the bottom. A 500-pixel left margin puts the next square at the right edge.
 
 The reference positions the squares without [side selectors](/reference/html/#page-selectors), so reversing the sides would move all four squares in the test alone. `MirroredMarginsTest.php` also checks the position of each square and its text in the PDF.
 
@@ -441,4 +457,4 @@ Pagination case 003 would still pass if Galley ignored `avoid` entirely. A separ
 
 Even a mismatch can pass for the wrong reason. A typo in the text could make pagination case 004 differ from its reference without adding the second page. Separate PHP tests check the expected text on each page, the sheet dimensions and the background rectangle.
 
-Only the 59 unmodified pairs check the result against an upstream WPT reference. Galley renders both sides of all 80 comparisons. Proof makes no comparison with a browser.
+Only the 59 unmodified pairs check the result against an upstream WPT reference. Galley renders both sides of all 81 comparisons. Proof makes no comparison with a browser.

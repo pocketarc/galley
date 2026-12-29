@@ -308,6 +308,12 @@ final class Stylesheet
             $end = $start + strlen($comment);
             $after = $css[$end] ?? '';
 
+            // CSS Syntax §6.2 allows a comment but forbids whitespace between the
+            // + delimiter and the n identifier. A minus sign or number must share
+            // a token with n.
+            if ($before === '+' && ($after === 'n' || $after === 'N')) {
+                return '';
+            }
             if (($before === '.' && preg_match('/\d/', $after))
                 || ($after === '.' && preg_match('/\d/', $css[$end + 1] ?? ''))) {
                 return ' ';
@@ -382,11 +388,10 @@ final class Stylesheet
             $offset += strlen($block[0]);
 
             $declarations = Declarations::parse($block[1]);
-            foreach (explode(',', $prelude) as $selector) {
-                $selector = trim($selector);
-                $specificity = self::specificity($selector);
-                foreach ($document->querySelectorAll($selector) as $element) {
-                    $this->apply($element, $declarations, $specificity, $media);
+            foreach (explode(',', $prelude) as $source) {
+                $selector = Selector::parse(trim($source));
+                foreach ($selector->elements($document) as $element) {
+                    $this->apply($element, $declarations, $selector->specificity, $media);
                 }
             }
         }
@@ -459,18 +464,6 @@ final class Stylesheet
             $this->pageRules[$name][$kind] ??= [];
             self::cascade($this->pageRules[$name][$kind], $declarations, [$name !== '', $first, $left + $right]);
         }
-    }
-
-    private static function specificity(string $selector): array
-    {
-        if (strtolower($selector) === ':root') {
-            return [0, 0, 1, 0];
-        }
-        if ($selector === '' || !preg_match('/\A(html|body|p|div)?(?:[.#][a-z_][a-z0-9_-]*|:first-of-type)*\z/i', $selector, $parts)) {
-            throw new InvalidArgumentException("Unsupported CSS selector: {$selector}.");
-        }
-
-        return [0, substr_count($selector, '#'), substr_count($selector, '.') + substr_count($selector, ':'), isset($parts[1]) ? 1 : 0];
     }
 
     private function apply(

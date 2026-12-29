@@ -6,6 +6,8 @@ audience: developers checking whether a template will render
 sources:
   - proof/Reftest.php
   - proof/fixtures/variable-height-print.html
+  - src/Css/AnPlusB.php
+  - src/Css/Selector.php
   - src/Css/Stylesheet.php
   - src/Css/Declarations.php
   - src/Css/Color.php
@@ -32,6 +34,7 @@ sources:
   - src/Pdf.php
   - src/PdfWriter.php
   - tests/AbsoluteLengthTest.php
+  - tests/AnPlusBTest.php
   - tests/BlockSpacingTest.php
   - tests/BlockWidthTest.php
   - tests/BoxSizingTest.php
@@ -50,6 +53,7 @@ sources:
   - tests/PdfTest.php
   - tests/PrintMediaTest.php
   - tests/RgbColorTest.php
+  - tests/StructuralSelectorTest.php
   - tests/TextAlignTest.php
   - tests/TextColorTest.php
   - tests/TextLayoutTest.php
@@ -103,9 +107,25 @@ Every supported element also accepts `id`, `class`, `title` and `data-*`. A styl
 
 Selectors can combine a type (`html`, `body`, `p` or `div`) with classes and IDs, as in `p.note#total`. The type is optional. Class and ID names start with an ASCII letter or underscore and can also contain digits and hyphens after the first character. `:root` selects the `html` element and must stand alone. Combinators such as the space in `div p` are unsupported.
 
-`:first-of-type` matches the first element of its type among siblings. For example, `div:first-of-type` matches the first `<div>` under each parent even if a `<p>` comes before it. Page breaks have no effect on this selector.
+Galley chooses a value for each property separately. `!important` beats a normal declaration. At equal importance, inline styles beat selectors. Among selectors, Galley compares the number of IDs first, then classes and pseudo-classes, then types. Each pseudo-class counts once, so `p:only-child` has the same specificity as `p.note`. The last declaration wins a tie, even if it appears in a later `<style>` element after the text it affects.
 
-Galley chooses a value for each property separately. `!important` beats a normal declaration. At equal importance, inline styles beat selectors. Among selectors, Galley compares the number of IDs first, then classes and pseudo-classes (`:root` and `:first-of-type`), then types. The last declaration wins a tie, even if it appears in a later `<style>` element after the text it affects.
+### Sibling positions
+
+Positions start at 1 under each parent in the parsed HTML. Text and comments take no position. Elements such as `<br>` and `<span>` count even when they have no text. A page break preserves the count.
+
+| Position | Count all child elements | Count only elements of the same type |
+| --- | --- | --- |
+| First | `:first-child` | `:first-of-type` |
+| Last | `:last-child` | `:last-of-type` |
+| Only | `:only-child` | `:only-of-type` |
+| From the start | `:nth-child()` | `:nth-of-type()` |
+| From the end | `:nth-last-child()` | `:nth-last-of-type()` |
+
+For example, given `<div>Order</div><p>Books</p><p>Ink</p>`, `p:nth-child(2)` matches `Books` and `p:nth-of-type(2)` matches `Ink`. Adding a class to the selector restricts which elements can match. In `p.note:nth-of-type(2)`, the second paragraph must have class `note` and the first can have any class.
+
+The four `:nth-` functions accept an integer, `odd`, `even` or a formula `An+B`. The formula gives a position for each value of `n` starting at 0. Only positive positions match. For example, `3n + 2` matches positions 2, 5, 8 and so on. `-n + 3` matches positions 1 through 3. A single `0` matches nothing.
+
+The step `A` and offset `B` must each be integers from `-2147483648` through `2147483647`. You can write `1n` as `n` and `-1n` as `-n`. You can omit a zero offset. Spaces around the offset sign are optional. Keep the coefficient next to `n`. Galley rejects `2 n` and filters such as `:nth-child(2 of .note)`. Pseudo-class names, `n`, `odd` and `even` are case-insensitive.
 
 ## Lengths
 
