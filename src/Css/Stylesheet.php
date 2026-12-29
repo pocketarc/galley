@@ -324,7 +324,7 @@ final class Stylesheet
     {
         // The rule and declaration parsers can split on punctuation inside quoted strings.
         $pattern = <<<'REGEX'
-            ~(?:/\*.*?\*/)+|"(?:[^"\\]++|\\.)*+"|'(?:[^'\\]++|\\.)*+'|["'\x1f]~s
+            ~(?:/\*.*?\*/)+|"(?:[^"\\]++|\\.)*+"|'(?:[^'\\]++|\\.)*+'|["'\x0b\x1f]~s
             REGEX;
         $clean = preg_replace_callback($pattern, static function (array $match) use ($css, &$strings): string {
             [$comment, $start] = $match[0];
@@ -351,9 +351,13 @@ final class Stylesheet
                 return ' ';
             }
 
-            return $before === '.' || $before === ':' || $after === '.' || $after === '#' || $after === ':' ? '' : ' ';
+            if ($before === '.' || $before === ':' || $after === '.' || $after === '#' || $after === ':') {
+                return '';
+            }
+
+            return $strings === null ? ' ' : "\v";
         }, $css, flags: PREG_OFFSET_CAPTURE);
-        if ($clean === null || str_contains($clean, "\v")) {
+        if ($clean === null) {
             throw new InvalidArgumentException('Invalid CSS rule.');
         }
 
@@ -390,13 +394,16 @@ final class Stylesheet
     private function read(HTMLDocument $document, string $css, MediaMatch $media): void
     {
         $strings = [];
-        $css = self::withoutComments($css, $strings);
+        // Replacing a comment with a space can introduce a descendant combinator.
+        $source = self::withoutComments($css, $strings);
+        $css = str_replace("\v", ' ', $source);
         $offset = 0;
         $parents = [];
         while ($offset < strlen($css)) {
             if (!preg_match('/([^{}]+)\{\s*|\}\s*/A', $css, $rule, 0, $offset)) {
                 throw new InvalidArgumentException('Invalid CSS rule.');
             }
+            $start = $offset;
             $offset += strlen($rule[0]);
             if (!isset($rule[1])) {
                 $media = array_pop($parents) ?? throw new InvalidArgumentException('Invalid CSS rule.');
@@ -420,8 +427,9 @@ final class Stylesheet
             $offset += strlen($block[0]);
 
             $declarations = Declarations::parse($block[1]);
-            foreach (explode(',', $prelude) as $source) {
-                $selector = Selector::parse(trim($source));
+            $selectors = substr($source, $start, strlen($rule[1]));
+            foreach (explode(',', $selectors) as $entry) {
+                $selector = Selector::parse(trim($entry));
                 foreach ($selector->elements($document) as $element) {
                     $this->apply($element, $declarations, $selector->specificity, $media);
                 }

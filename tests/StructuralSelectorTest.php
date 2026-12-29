@@ -107,7 +107,7 @@ final class StructuralSelectorTest extends TestCase
     #[TestWith(['p:nth-child'])]
     #[TestWith(['p:nth-child ()'])]
     #[TestWith([':nth-child(1)div'])]
-    #[TestWith(['p:nth-child(2) .note'])]
+    #[TestWith(['p:nth-child(2)/**/div'])]
     #[TestWith(['p:nth-child(1 of .note)'])]
     #[TestWith(['p:nth-child(n,2)'])]
     #[TestWith(['p:nth-child(+ n)'])]

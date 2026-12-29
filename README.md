@@ -8,6 +8,10 @@ Set the paper size and margins with `@page` in a `<style>` element. Galley suppo
 
 Use `p:nth-of-type(even) { background: #eef }` to shade every second paragraph under each parent. If a parent contains a `div` followed by two paragraphs, Galley shades the second paragraph. With `p:nth-child(even)`, Galley counts the `div` too and shades the first paragraph instead. Neither count resets at a page break.
 
+Use `.order p` to style every paragraph inside an element with the `order` class. Use `.order > p` to style only its direct child paragraphs.
+
+The selector `.heading + p` matches a paragraph that immediately follows `.heading` under the same parent. The selector `.heading ~ p` matches every later paragraph under that parent. Hidden elements still count as siblings.
+
 Set `text-align` to `left`, `center` or `right` on `html`, `body`, `div` or `p`. Nested blocks inherit the alignment.
 
 For example, `<p style="text-align: right">Total 42</p>` places the total at the paragraph's right edge. With `text-align: center`, Galley centers each line, including the last.
@@ -131,7 +135,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof runs 101 visual comparisons. Of these, 78 use unmodified inputs and references from the Web Platform Tests (WPT) suite. These include 37 [CSS Page tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page), 40 CSS Color tests and one CSS Text test. Proof uses its default print settings for the CSS Page tests.
+Proof runs 102 visual comparisons. Of these, 78 use unmodified inputs and references from the Web Platform Tests (WPT) suite. These include 37 [CSS Page tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page), 40 CSS Color tests and one CSS Text test. Proof uses its default print settings for the CSS Page tests.
 
 - 15 cover named pages.
 - 5 cover pagination.
@@ -144,7 +148,7 @@ The 40 [CSS Color tests](https://github.com/web-platform-tests/wpt/tree/d581171f
 
 The [CSS Text test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align/text-align-006.html) checks that `text-align: start` places "Filler Text" at the left edge of a blue box.
 
-The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`. Proof compares seven other WPT inputs with local references. For the remaining 16 comparisons, Proof uses local inputs and references.
+The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`. Proof compares seven other WPT inputs with local references. Proof uses local inputs and references for the remaining 17 comparisons.
 
 PHPUnit checks the positions of all 16 letters in the WPT [margin box alignment test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/alignment-001-print.html). Before rendering, PHPUnit removes two unsupported font declarations from an in-memory copy of the HTML. Galley renders the letters in its default font, Courier.
 

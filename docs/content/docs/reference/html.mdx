@@ -7,6 +7,7 @@ sources:
   - proof/Reftest.php
   - proof/fixtures/variable-height-print.html
   - src/Css/AnPlusB.php
+  - src/Css/CompoundSelector.php
   - src/Css/Selector.php
   - src/Css/Stylesheet.php
   - src/Css/Declarations.php
@@ -41,6 +42,7 @@ sources:
   - tests/BlockWidthTest.php
   - tests/BoxSizingTest.php
   - tests/ColorTest.php
+  - tests/CombinatorTest.php
   - tests/CssTest.php
   - tests/DisplayTest.php
   - tests/FirstPageTest.php
@@ -110,9 +112,30 @@ Every supported element also accepts `id`, `class`, `title` and `data-*`. A styl
 <div class="returns">Returns</div>
 ```
 
-Selectors can combine a type (`html`, `body`, `p`, `div`, `span` or `br`) with classes and IDs, as in `p.note#total`. The type is optional. Class and ID names start with an ASCII letter or underscore and can also contain digits and hyphens after the first character. `:root` selects the `html` element and must stand alone. Combinators such as the space in `div p` are unsupported.
+Selectors can combine a type (`html`, `body`, `p`, `div`, `span` or `br`) with classes and IDs, as in `p.note#total`. The type is optional. Class and ID names start with an ASCII letter or underscore and can also contain digits and hyphens after the first character. `:root` selects the `html` element. It can start a chain such as `:root > body`, but Galley rejects combinations on the same element such as `html:root`.
 
-Galley chooses a value for each property separately. `!important` beats a normal declaration. At equal importance, inline styles beat selectors. Among selectors, Galley compares the number of IDs first, then classes and pseudo-classes, then types. Each pseudo-class counts once, so `p:only-child` has the same specificity as `p.note`. The last declaration wins a tie, even if it appears in a later `<style>` element after the text it affects.
+Galley chooses a value for each property separately. `!important` beats a normal declaration. At equal importance, inline styles beat selectors. Galley counts IDs across the entire selector, then classes and pseudo-classes, then types. Each pseudo-class counts once, so `p:only-child` has the same specificity as `p.note`. Combinators and `*` add no specificity. The last declaration wins a tie, even if it appears in a later `<style>` element after the text it affects.
+
+### Combinators
+
+The rightmost part of a selector identifies the element that receives the declarations. The parts to its left restrict which elements match.
+
+| Selector | Matching paragraphs |
+| --- | --- |
+| `.order p` | All paragraphs inside an element with class `order`, at any depth |
+| `.order > p` | Paragraphs whose parent has class `order` |
+| `.heading + p` | A paragraph whose immediately preceding sibling element has class `heading` |
+| `.heading ~ p` | All paragraphs with an earlier sibling element of class `heading` |
+
+You can chain these relationships. For example, `.order > .heading + p` selects the paragraph immediately after a heading when both are direct children of the order. Sibling selectors ignore text and comments. Hidden elements still count, and a page break leaves the relationship intact.
+
+Spaces around `>`, `+` and `~` are optional. Whitespace between two parts selects descendants. A CSS comment alone supplies no whitespace. For example, `div/**/.note` matches a `div` with class `note`, and `div/**/ .note` matches an element with that class inside a `div`.
+
+The universal selector `*` matches any element. In `.order > * > p`, the paragraph must have exactly one element between it and the order.
+
+A standalone `*` matches every element, including the `<head>` that the HTML parser adds when you omit it. Galley checks each declaration on every matching element. Since `<head>` accepts no CSS properties, any rule with a standalone `*` and at least one declaration fails. For example, `* { display: none }` raises `Unsupported CSS property on <head>: display.`
+
+To hide the direct child elements of `body`, use `body > * { display: none }` if all of them support [`display`](/reference/html/#display). For properties that only some children support, name the types you want to style. For example, `body > p, body > div { color: navy }` works even when `body` also contains a `span`. The broader rule `body > * { color: navy }` fails on that `span`.
 
 ### Sibling positions
 
