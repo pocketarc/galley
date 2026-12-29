@@ -86,8 +86,8 @@ final class Stylesheet
             isset($style['text-align-last']) ? ($style['text-align-last'][1] ?? TextAlign::Left) : TextAlign::Auto,
             $style['text-justify'][1] ?? 'auto',
             $style['text-indent'][1] ?? null,
-            $style['word-spacing'][1] ?? [],
-            $style['letter-spacing'][1] ?? [],
+            $style['word-spacing'][1] ?? null,
+            $style['letter-spacing'][1] ?? null,
         );
     }
 
@@ -124,9 +124,9 @@ final class Stylesheet
             return null;
         }
         $color = Color::resolve($rules['outline-color'][1] ?? null, $this->pageColor($rules));
-        [$offset, $sign] = $rules['outline-offset'][1] ?? [null, 1];
+        $offset = $rules['outline-offset'][1] ?? null;
 
-        return [$color, $width, $sign * ($this->pixels($offset) ?? 0)];
+        return [$color, $width, $offset?->resolve($this->fontSizePx, $this->lineHeightPx, $this->font) ?? 0];
     }
 
     public function hidesSubtree(Element $element): bool

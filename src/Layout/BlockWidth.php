@@ -21,6 +21,7 @@ final class BlockWidth
     private readonly int|Length|null $marginRight;
     private readonly int|Length $paddingLeft;
     private readonly int|Length $paddingRight;
+    private readonly ?Length $percentageIndent;
     private readonly int $borderLeft;
     private readonly int $borderRight;
     private readonly bool $borderBox;
@@ -36,6 +37,8 @@ final class BlockWidth
         $this->marginRight = $block->marginRight;
         $this->paddingLeft = $block->paddingLeft;
         $this->paddingRight = $block->paddingRight;
+        $indent = $block->alignment->indent?->length;
+        $this->percentageIndent = $indent?->isPercentage() ? $indent : null;
         $this->borderLeft = $block->borderLeft;
         $this->borderRight = $block->borderRight;
         $this->borderBox = $block->borderBox;
@@ -46,7 +49,7 @@ final class BlockWidth
         return $this->width !== null || $this->minimumWidth !== null || $this->maximumWidth !== null
             || ($this->marginLeft ?? 0) !== 0 || ($this->marginRight ?? 0) !== 0
             || $this->paddingLeft !== 0 || $this->paddingRight !== 0
-            || $this->borderLeft > 0 || $this->borderRight > 0;
+            || $this->borderLeft > 0 || $this->borderRight > 0 || $this->percentageIndent !== null;
     }
 
     public function defer(array &$pending): void
@@ -56,7 +59,7 @@ final class BlockWidth
         $key = $parent.':'.$this->borderLeft.':'.$this->borderRight.':'.($this->borderBox ? 'b' : 'c');
         $group = &$pending;
         foreach ([$this->minimumWidth, $this->maximumWidth, $this->width,
-            $this->marginLeft, $this->marginRight, $this->paddingLeft, $this->paddingRight] as $size) {
+            $this->marginLeft, $this->marginRight, $this->paddingLeft, $this->paddingRight, $this->percentageIndent] as $size) {
             if ($size instanceof Length) {
                 // Each empty sibling's key would otherwise repeat every digit of a long percentage.
                 $group = &$group[$size->key()];
@@ -93,6 +96,7 @@ final class BlockWidth
         if ($this->content > $available || !$breaker->fitsCharacter($this->content)) {
             $this->error ??= 'The block must fit within the available width and be wide enough for at least one character.';
         }
+        $this->percentageIndent?->resolve(percentOf: $this->content);
         if ($this->marginLeft === null) {
             $free = max(0, $available - $this->content);
             $left = $this->marginRight === null ? $free / 2 : $free;
