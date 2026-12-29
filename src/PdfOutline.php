@@ -11,12 +11,14 @@ final class PdfOutline
 {
     private array $entries = [];
 
-    public function add(int $structureId, Bookmark $bookmark, int $pageId, float $top, TextLine $line): void
-    {
+    public function add(
+        int $structureId, Bookmark $bookmark, int $pageId, float $left, float $top, TextLine $line,
+    ): void {
         $this->entries[$structureId] ??= [
             'level' => $bookmark->level,
             'open' => $bookmark->open,
             'page' => $pageId,
+            'left' => $left,
             'top' => $top,
             'label' => $bookmark->label ?? '',
             'space' => false,
@@ -65,8 +67,9 @@ final class PdfOutline
                 $label = substr($label, 0, PdfWriter::MAX_STRING_BYTES - 3).'...';
             }
             $objects[$id] = sprintf(
-                '<< /Title <%s> /Parent %d 0 R /SE %d 0 R /Dest [%d 0 R /XYZ 0 %.2F null]',
-                bin2hex($label), $parent, $structureId, $entry['page'], $entry['top'],
+                '<< /Title <%s> /Parent %d 0 R /SE %d 0 R /Dest [%d 0 R /XYZ %s %.2F null]',
+                bin2hex($label), $parent, $structureId, $entry['page'],
+                $entry['left'] === 0.0 ? '0' : sprintf('%.2F', $entry['left']), $entry['top'],
             );
             if (isset($last[$parent])) {
                 $previous = $last[$parent];
