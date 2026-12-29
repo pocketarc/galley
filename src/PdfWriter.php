@@ -53,6 +53,7 @@ final class PdfWriter
         $paragraphIds = [];
         $parts = [];
         $needsPageNumbers = $flow->needsPageNumbers();
+        $caseMapping = false;
         $pageNames = [];
         foreach ($pages as [$paper, $page, $pageName]) {
             $pageIndex = count($kids);
@@ -105,6 +106,7 @@ final class PdfWriter
                 $parts[$id][] = "<< /Type /MCR /Pg {$pageId} 0 R /MCID {$mcid} >>";
                 $stream .= "/P << /MCID {$mcid} >> BDC\nBT\n";
                 foreach ($lines as $line) {
+                    $caseMapping = $caseMapping || $line->original !== null;
                     $stream .= self::drawLine($line, $paper);
                 }
                 $stream .= "ET\nEMC\n";
@@ -148,8 +150,18 @@ final class PdfWriter
         }
         unset($pageNames);
 
+        // Both font resources draw the same glyphs. F2 maps each letter
+        // to the opposite case for text extraction.
+        $fonts = '/F1 3 0 R';
+        if ($caseMapping) {
+            $objects[] = self::contentStream(self::caseMap());
+            $mapId = count($objects);
+            $objects[] = "<< /Type /Font /Subtype /Type1 /BaseFont /{$font->value} /Encoding /WinAnsiEncoding"
+                ." /ToUnicode {$mapId} 0 R >>";
+            $fonts .= ' /F2 '.count($objects).' 0 R';
+        }
         $objects[2] = '<< /Type /Pages /Count '.count($kids).' /Kids ['.implode(' ', $kids).']'
-            ." /MediaBox {$mediaBox} /Resources << /Font << /F1 3 0 R >> >> >>";
+            ." /MediaBox {$mediaBox} /Resources << /Font << {$fonts} >> >> >>";
         $objects[5] = '<< /Type /StructElem /S /Document /P 4 0 R /K ['.self::documentKids($objects, $parts).'] >>';
         $objects[6] = self::parentTree($objects, $parentTree);
 
@@ -159,6 +171,30 @@ final class PdfWriter
     private static function contentStream(string $stream): string
     {
         return '<< /Length '.strlen($stream)." >>\nstream\n{$stream}endstream";
+    }
+
+    private static function caseMap(): string
+    {
+        return <<<'CMAP'
+            /CIDInit /ProcSet findresource begin
+            12 dict begin
+            begincmap
+            /CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def
+            /CMapName /Galley-Case-UCS def
+            /CMapType 2 def
+            1 begincodespacerange
+            <00> <FF>
+            endcodespacerange
+            2 beginbfrange
+            <41> <5A> <0061>
+            <61> <7A> <0041>
+            endbfrange
+            endcmap
+            CMapName currentdict /CMap defineresource pop
+            end
+            end
+
+            CMAP;
     }
 
     private static function mediaBox(Paper $paper): string
@@ -345,14 +381,17 @@ final class PdfWriter
             ($paper->heightPx - $line->baselinePx) * self::POINTS_PER_PX,
         );
         $text = $line->text;
+        $original = $line->original;
         $space = $line->spaceAfter ? ' ' : '';
         $suffix = '';
         if ($line->letterSpacingPx > 0) {
             // Tc advances the cursor after each glyph. Leaving it set for the
             // last glyph would add a gap before the space used for text extraction.
             $stream .= sprintf('%.6F Tc ', $line->letterSpacingPx * self::POINTS_PER_PX);
-            $suffix = "0 Tc\n<".bin2hex(substr($text, -1).$space)."> Tj\n";
+            $suffix = "0 Tc\n".self::showText(substr($text, -1).$space,
+                $original === null ? null : substr($original, -1).$space, $line->fontSizePx);
             $text = substr($text, 0, -1);
+            $original = $original === null ? null : substr($original, 0, -1);
         } elseif ($line->wordSpacingPx > 0) {
             // PDF word spacing persists across lines, so reset it before
             // the trailing space Galley keeps for text extraction.
@@ -360,16 +399,43 @@ final class PdfWriter
             $suffix = "0 Tw\n".($line->spaceAfter ? "<20> Tj\n" : '');
         } else {
             $text .= $space;
+            if ($original !== null) {
+                $original .= $space;
+            }
         }
-        $offset = 0;
-        do {
-            $chunk = substr($text, $offset, self::MAX_STRING_BYTES);
-            $stream .= '<'.bin2hex($chunk)."> Tj\n";
-            $offset += self::MAX_STRING_BYTES;
-        } while ($offset < strlen($text));
-        $stream .= $suffix;
+        $stream .= self::showText($text, $original, $line->fontSizePx).$suffix;
 
         return $line->color === Color::BLACK ? $stream : self::fillColor($line->color).$stream."0 g\n";
+    }
+
+    private static function showText(string $text, ?string $original, int $fontSizePx): string
+    {
+        $stream = '';
+        $offset = 0;
+        $mapped = false;
+        do {
+            $end = min($offset + self::MAX_STRING_BYTES, strlen($text));
+            if ($original !== null && $offset < $end) {
+                $changed = $original[$offset] !== $text[$offset];
+                if ($changed !== $mapped) {
+                    $stream .= sprintf('/F%d %.2F Tf ', $changed ? 2 : 1, $fontSizePx * self::POINTS_PER_PX);
+                    $mapped = $changed;
+                }
+                for ($i = $offset + 1; $i < $end; ++$i) {
+                    if (($original[$i] !== $text[$i]) !== $mapped) {
+                        $end = $i;
+                        break;
+                    }
+                }
+            }
+            $stream .= '<'.bin2hex(substr($text, $offset, $end - $offset))."> Tj\n";
+            $offset = $end;
+        } while ($offset < strlen($text));
+        if ($mapped) {
+            $stream .= sprintf("/F1 %.2F Tf\n", $fontSizePx * self::POINTS_PER_PX);
+        }
+
+        return $stream;
     }
 
     private static function serialize(array $objects, ?int $infoId): string

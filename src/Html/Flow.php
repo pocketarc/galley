@@ -13,6 +13,7 @@ use IteratorAggregate;
 use PocketArc\Galley\Css\PageBreak;
 use PocketArc\Galley\Css\Stylesheet;
 use PocketArc\Galley\Css\TextAlignment;
+use PocketArc\Galley\Css\TextTransform;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Paper;
 
@@ -153,6 +154,7 @@ final readonly class Flow implements IteratorAggregate
         string $color,
         TextAlignment $alignment,
         bool $preserveBreaks = false,
+        TextTransform $transform = TextTransform::None,
     ): Generator {
         foreach ($parent->childNodes as $node) {
             if ($node instanceof Text) {
@@ -162,15 +164,17 @@ final readonly class Flow implements IteratorAggregate
                 }
 
                 $start = 0;
-                while ($preserveBreaks && ($end = strpos($text, "\n", $start)) !== false) {
+                while ($start < strlen($text)) {
+                    $break = $preserveBreaks ? strpos($text, "\n", $start) : false;
+                    $end = $break === false ? strlen($text) : $break;
                     if ($end > $start) {
-                        yield substr($text, $start, $end - $start);
+                        $part = substr($text, $start, $end - $start);
+                        yield $transform === TextTransform::None ? $part : new TextRun($part, $transform);
                     }
-                    yield BreakType::Line;
+                    if ($break !== false) {
+                        yield BreakType::Line;
+                    }
                     $start = $end + 1;
-                }
-                if ($start < strlen($text)) {
-                    yield substr($text, $start);
                 }
                 continue;
             }
@@ -191,13 +195,14 @@ final readonly class Flow implements IteratorAggregate
                     unset($style['background-color']);
                 }
                 $children = $this->children($node, $pageName, $style['color'], $childAlignment,
-                    $this->styles->preservesBreaks($node, $preserveBreaks));
+                    $this->styles->preservesBreaks($node, $preserveBreaks), $style['text-transform'] ?? $transform);
                 yield new Block($style, $children, $pageName, $childAlignment);
             } elseif ($tag === 'br') {
                 yield BreakType::Line;
             } elseif (in_array($tag, ['html', 'head', 'span'], true)) {
                 yield from $this->children($node, $this->styles->pageName($node) ?? $name, $color, $alignment,
-                    $tag === 'span' && $this->styles->preservesBreaks($node, $preserveBreaks));
+                    $tag === 'span' && $this->styles->preservesBreaks($node, $preserveBreaks),
+                    $this->styles->textTransform($node) ?? $transform);
             } elseif (!in_array($tag, ['title', 'meta', 'style', 'link'], true)) {
                 throw new InvalidArgumentException("Unsupported HTML element: <{$tag}>.");
             }
