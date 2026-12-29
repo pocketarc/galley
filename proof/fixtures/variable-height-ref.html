@@ -1,0 +1,27 @@
+<!doctype html>
+<style>
+  @page { size: 144px 100px; margin: 0; }
+  .tall { break-before: page; padding-left: 32px; }
+  .short { break-before: page; padding-left: 16px; }
+  p { width: 96px; height: 20px; background: yellow; }
+</style>
+<div class="tall">
+  <div style="height: 16px"></div>
+  <p>Line 1</p><p>Line 2</p><p>Line 3</p>
+  1/4
+</div>
+<div class="short">
+  <div style="height: 36px"></div>
+  <p>Line 4</p>
+  2/4
+</div>
+<div class="tall">
+  <div style="height: 16px"></div>
+  <p>Line 5</p><p>Line 6</p><p>Line 7</p>
+  3/4
+</div>
+<div class="short">
+  <div style="height: 36px"></div>
+  <p>Line 8</p>
+  4/4
+</div>

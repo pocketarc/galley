@@ -6,8 +6,10 @@ namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Font;
+use PocketArc\Galley\PageLimitExceeded;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
 
@@ -271,6 +273,200 @@ final class PdfTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
         Pdf::html(str_repeat('X', 8192), new Paper(10, 20, 0));
+    }
+
+    #[TestWith(['@page Notes:right { height:21px }', 8189, ['AH', 'BC']])]
+    #[TestWith(['', 8189, ['AH', 'BC']])]
+    #[TestWith(['@page Notes:right { height:21px }', 2, ['A', 'HB', 'C']])]
+    #[TestWith(['', 2, ['A', 'HB', 'C']])]
+    public function testBreakAfterAvoidYieldsOnlyWhenNotesWouldExceedThePageLimit(
+        string $rules,
+        int $notePages,
+        array $openingPages,
+    ): void {
+        $html = '<style>@page { size:96px 40px; margin:0 } @page Notes { size:10px 20px }'.$rules.'</style>'
+            .'A<p style="break-after:avoid">H</p>B<br>C<div style="page:Notes">'.str_repeat('Z', $notePages).'</div>';
+        $pdf = Pdf::html($html)->output();
+
+        $expected = [...$openingPages, ...array_fill(0, $notePages, 'Z')];
+        self::assertStringContainsString('/Type /Pages /Count '.count($expected).' ', $pdf);
+        preg_match_all('/^stream\n(.*?)endstream$/ms', $pdf, $streams);
+        $pages = [];
+        foreach ($streams[1] as $stream) {
+            preg_match_all('~<([a-f0-9]+)> Tj~', $stream, $lines);
+            $pages[] = implode(array_map(static fn (string $hex) => rtrim(hex2bin($hex), ' '), $lines[1]));
+        }
+        self::assertSame($expected, $pages);
+    }
+
+    public function testAPageLimitRetryPreservesForcedBreaks(): void
+    {
+        $html = '<style>@page { size:96px 40px; margin:0 } @page Notes { size:10px 20px }</style>'
+            .'A<p style="break-before:page;break-after:avoid">H</p>B<br>C'
+            .'<div style="page:Notes">'.str_repeat('Z', 8189).'</div>';
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('A document can have at most 8,191 pages.');
+        Pdf::html($html);
+    }
+
+    #[TestWith(['ABC'])]
+    #[TestWith(['A<div style="width:20px">B</div>C'])]
+    public function testCoverTrialsPreserveTheNamedSectionPageLimit(string $opening): void
+    {
+        $html = '<style>@page { size:20px 40px; margin:0 } @page :first { width:10px }'
+            .'@page N { size:10px 20px }</style><div style="min-height:1px">'.$opening
+            .'<div style="page:N">'.str_repeat('Z', 8200).'</div></div>';
+
+        $this->expectException(PageLimitExceeded::class);
+        Pdf::html($html);
+    }
+
+    #[TestWith(['left', 1])]
+    #[TestWith(['right', 1])]
+    #[TestWith(['left', 40])]
+    #[TestWith(['right', 40])]
+    public function testCoverTrialsPreserveAnUnsupportedWidthChangeInANamedSection(string $side, int $minimum): void
+    {
+        $html = '<style>@page { size:20px 40px; margin:0 } @page :first { width:10px }'
+            .'@page N { size:10px 20px } @page N:'.$side.' { width:20px }</style>'
+            .'<div style="min-height:'.$minimum.'px">ABC<div style="page:N">'.str_repeat('Z', 4096).'</div></div>';
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageMatches('/^The printable width cannot change at an automatic page break '
+            .'after the second sheet\. Force a page break or change the page name\.$/D');
+        Pdf::html($html);
+    }
+
+    #[TestWith(['', 1, 'Z'])]
+    #[TestWith(['@page N:left { width:20px }', 0, 'Z<br>Z'])]
+    #[TestWith(['@page N:right { width:20px }', 0, 'Z<br>Z'])]
+    #[TestWith(['@page N:left { width:20px }', 1, 'Z<br>Z'])]
+    #[TestWith(['@page N:right { width:20px }', 1, 'Z<br>Z'])]
+    public function testCoverTrialsPreserveABlockFitErrorInANamedSection(string $rules, int $minimum, string $text): void
+    {
+        $html = '<style>@page { size:20px 40px; margin:0 } @page :first { width:10px }'
+            .'@page N { size:10px 20px }'.$rules.'</style><div style="min-height:'.$minimum.'px">ABC'
+            .'<div style="page:N;height:40px">'.$text.'</div></div>';
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The block, including its borders, does not fit in the printable area.');
+        Pdf::html($html);
+    }
+
+    public function testAnOversizedFirstBlockPrecedesTheNamedSectionPageLimit(): void
+    {
+        $html = '<style>@page { size:20px 40px; margin:0 } @page :first { width:10px }'
+            .'@page N { size:10px 20px }</style><div style="min-height:1px">ABC'
+            .'<div style="page:N"><div style="height:40px">Z</div>'.str_repeat('Z', 8200).'</div></div>';
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The block, including its borders, does not fit in the printable area.');
+        Pdf::html($html);
+    }
+
+    public function testAnIndivisibleBlockTallerThanThePageBudgetStillFailsToFit(): void
+    {
+        $html = '<style>html { font-size:1px } @page { size:8px 4px; margin:0 }'
+            .'@page :first { width:4px } @page N { size:4px 4px; margin:1px }</style>'
+            .'<div style="min-height:1px">ABCDEFGHIJKLM'
+            .'<div style="page:N;height:17000px">Z</div></div>';
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The block, including its borders, does not fit in the printable area.');
+        Pdf::html($html);
+    }
+
+    public function testADiscardedSideOverThePageLimitCannotHideALaterBlockFitError(): void
+    {
+        $html = '<style>@page { size:20px 40px; margin:0 } @page :first { width:10px }'
+            .'@page N { size:10px 20px } @page N:right { size:960px 1640px }'
+            .'@page M { size:20px 20px }</style><div style="min-height:1px">ABC'
+            .'<div style="page:N">'.str_repeat('Z', 8200).'</div>';
+
+        self::assertCount(3, Pdf::html($html.'</div>')->papers);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The block, including its borders, does not fit in the printable area.');
+        Pdf::html($html.'<div style="page:M;height:40px">X</div></div>');
+    }
+
+    public function testCoverTrialsCanUseTheSideWithinThePageLimit(): void
+    {
+        $html = '<style>@page { size:20px 40px; margin:0 } @page :first { width:10px }'
+            .'@page N { size:10px 20px } @page N:left { size:960px 1640px }</style>'
+            .'<div style="min-height:1px">ABCDEF<div style="page:N">'.str_repeat('Z', 8200).'</div></div>';
+
+        self::assertSame([10, 20, 20, 960], array_column(Pdf::html($html)->papers, 'widthPx'));
+    }
+
+    public function testRejectingANamedSectionOverThePageLimitUsesBoundedMemory(): void
+    {
+        $html = '<style>@page { size:10px 20px; margin:0 } @page B:right { height:21px }</style>'
+            .'A<div style="page:B">'.str_repeat('Z', 25000).'</div>';
+        $this->assertPageLimitWithBoundedMemory($html);
+    }
+
+    #[TestWith([''])]
+    #[TestWith(['@page :first { width:20px }'])]
+    public function testRejectingTheFirstSectionOverThePageLimitUsesBoundedMemory(string $cover): void
+    {
+        $html = '<style>@page { size:10px 40px; margin:0 } @page :left { height:60px }'.$cover.'</style>'
+            .str_repeat('Z', 1_000_000).'<div style="height:80px">X</div>';
+        $this->assertPageLimitWithBoundedMemory($html);
+    }
+
+    public function testUnusedPixelsOnDifferentSheetsCannotFitAnotherLine(): void
+    {
+        $html = '<style>@page { size:10px 1000px; margin:0 } @page :left { height:1001px }</style>'
+            .str_repeat('Z', 8191 * 50 + 1).'<div style="height:1002px">X</div>';
+        $this->assertPageLimitWithBoundedMemory($html);
+    }
+
+    public function testAnEarlierCoverFitErrorCannotHideThePageLimit(): void
+    {
+        $html = '<style>@page { size:10px 20px; margin:0 } @page :left { height:40px }'
+            .'@page :first { size:20px 40px }</style>A<p style="break-after:avoid">H</p>'
+            .'<div style="height:40px">X</div>'.str_repeat('Z', 12_283);
+
+        self::assertCount(8191, Pdf::html($html)->papers);
+        $this->assertPageLimitWithBoundedMemory($html.'Z');
+    }
+
+    #[TestWith([10, 4])]
+    #[TestWith([20, 8])]
+    public function testTheCoverAndAlternatingHeightsCanFillExactly8191Sheets(int $width, int $coverCharacters): void
+    {
+        $html = '<style>@page { size:10px 40px; margin:0 } @page :left { height:60px }'
+            .'@page :first { size:'.$width.'px 80px }</style>'.str_repeat('Z', $coverCharacters + 4095 * 5);
+
+        self::assertCount(8191, Pdf::html($html)->papers);
+        $this->assertPageLimitWithBoundedMemory($html.'Z');
+    }
+
+    private function assertPageLimitWithBoundedMemory(string $html): void
+    {
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        try {
+            Pdf::html($html);
+            self::fail();
+        } catch (InvalidArgumentException $error) {
+            $allocated = memory_get_peak_usage() - $before;
+            self::assertSame('A document can have at most 8,191 pages.', $error->getMessage());
+            self::assertLessThan(32 * 1024 * 1024, $allocated);
+        }
+    }
+
+    public function testANamedSectionOverThePageLimitOnTheRightCanFitOnTheLeft(): void
+    {
+        $text = str_repeat('Z', 8192);
+        $html = '<style>@page { size:10px 40px; margin:0 } @page B:right { height:20px }'
+            .'@page B:left { size:960px 1640px }</style>ABCD<div style="page:B">'.$text.'</div>';
+        $pdf = Pdf::html($html);
+
+        self::assertSame([10, 10, 10, 960], array_column($pdf->papers, 'widthPx'));
+        preg_match_all('~<([a-f0-9]+)> Tj~', $pdf->output(), $lines);
+        self::assertSame('ABCD'.$text, hex2bin(implode('', $lines[1])));
     }
 
     public function testExtractedTextKeepsWordBoundariesButNotBreaksInsideWords(): void

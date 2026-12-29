@@ -33,7 +33,9 @@ To leave extra space for binding, swap the left and right margins on facing page
 @page :left  { margin: 48px 72px 48px 36px }
 ```
 
-The first sheet can have a different printable width and height. From the second sheet onward, the printable width and height must match on both sides of an automatic page break. To change either dimension, insert a forced page break or change the page name.
+Facing pages can have different printable heights. For example, increasing the top margin on left-hand pages to make room for a taller header leaves less room for lines of text.
+
+The printable width can change at an automatic page break between the first and second sheets. To change it after the second sheet, force a page break or change the page name.
 
 Use `counter(page, lower-roman)` for lowercase Roman numerals (i, ii, iii) or `counter(page, upper-alpha)` for uppercase letters (A, B, C).
 

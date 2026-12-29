@@ -11,6 +11,7 @@ final class Row
 {
     public int $minimumBottom = 0;
     public bool $canBreakBefore = true;
+    public bool $softWrapAfter = false;
     public int $avoidInsideDepth = 0;
 
     public function __construct(
@@ -22,11 +23,18 @@ final class Row
         public readonly array $boxes,
         public readonly ?TextLine $line = null,
         public ?string $error = null,
+        public readonly ?BlockWidth $constraint = null,
     ) {}
 
     public function requiredBottom(): int
     {
         return max($this->bottom, $this->minimumBottom);
+    }
+
+    public function progress(): int
+    {
+        // Empty lines and sized empty blocks count as progress even when the byte offset stays the same.
+        return $this->line === null ? 1 : max(1, strlen($this->line->text) + ($this->line->spaceAfter ? 1 : 0));
     }
 
     public function breakPenalty(): int

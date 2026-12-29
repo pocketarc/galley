@@ -1,0 +1,12 @@
+<!doctype html>
+<link rel="match" href="variable-height-ref.html">
+<style>
+  @page {
+    size: 144px 100px;
+    @bottom-left { content: counter(page) "/" counter(pages); vertical-align: top; }
+  }
+  @page :right { margin: 16px 16px 24px 32px; }
+  @page :left { margin: 36px 32px 44px 16px; }
+  p { background: yellow; }
+</style>
+<p>Line 1 Line 2 Line 3 Line 4 Line 5 Line 6 Line 7 Line 8</p>

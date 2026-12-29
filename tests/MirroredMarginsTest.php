@@ -263,8 +263,59 @@ final class MirroredMarginsTest extends TestCase
         self::assertEquals([new Rectangle('008000', 0, 0, 100, 64)], $pages[1]);
     }
 
+    public function testAlternatingHeightsKeepTheParagraphAndFootersOnTheirOwnSheets(): void
+    {
+        $html = file_get_contents(dirname(__DIR__).'/proof/fixtures/variable-height-print.html');
+        self::assertNotFalse($html);
+        $pdf = Pdf::html($html);
+        $right = new Paper(144, 100, 0, 16, 16, 24, 32);
+        $left = new Paper(144, 100, 0, 36, 32, 44, 16);
+        self::assertEquals([$right, $left, $right, $left], $pdf->papers);
+        self::assertSame(1, substr_count($pdf->output(), '/S /P '));
+        self::assertSame(4, substr_count($pdf->output(), '/Type /MCR '));
+
+        $expected = [
+            ['52.50' => 'Line 1 ', '37.50' => 'Line 2 ', '22.50' => 'Line 3 ', '7.50' => '1/4'],
+            ['37.50' => 'Line 4 ', '22.50' => '2/4'],
+            ['52.50' => 'Line 5 ', '37.50' => 'Line 6 ', '22.50' => 'Line 7 ', '7.50' => '3/4'],
+            ['37.50' => 'Line 8', '22.50' => '4/4'],
+        ];
+        foreach ($this->streams($pdf) as $index => $stream) {
+            [$x, $box] = $index % 2 === 0 ? ['24.00', '18.00 72.00 45.00'] : ['12.00', '33.00 72.00 15.00'];
+            self::assertSame(1, substr_count($stream, ' re f'));
+            self::assertStringContainsString("1.000000 1.000000 0.000000 rg\n{$x} {$box} re f", $stream);
+            self::assertSame(count($expected[$index]), substr_count($stream, ' Tj'));
+            foreach ($expected[$index] as $y => $label) {
+                self::assertStringContainsString("1 0 0 1 {$x} {$y} Tm <".bin2hex($label).'> Tj', $stream);
+            }
+        }
+    }
+
+    public function testForcedAndNamedBreaksResetWhichHeightTheNextRowsUse(): void
+    {
+        $html = '<style>@page { size:96px 40px; margin:0 } @page :left { size:96px 20px }'
+            .'@page Notes:left { size:48px 60px } @page Notes:right { size:48px 20px }</style>'
+            .'A<br>B<br>C<br>D<div style="page:Notes">E<br>F<br>G<br>H'
+            .'<p style="break-before:page">I<br>J<br>K<br>L</p></div>M';
+        $sheets = iterator_to_array(TextLayout::sheets(Flow::read($html, new Paper())));
+        self::assertSame(['', '', '', 'Notes', 'Notes', 'Notes', 'Notes', ''], array_column($sheets, 2));
+        self::assertSame([40, 20, 40, 60, 20, 60, 20, 20], array_column(array_column($sheets, 0), 'printableHeightPx'));
+        self::assertSame([['A', 'B'], ['C'], ['D'], ['E', 'F', 'G'], ['H'], ['I', 'J', 'K'], ['L'], ['M']],
+            array_map(static fn (array $sheet) => array_column($sheet[1], 'text'), $sheets));
+    }
+
+    public function testTheThirdSheetMustFitOneLineEvenWhenItHoldsOnlyASmallEmptyBlock(): void
+    {
+        $html = '<style>@page { size:96px 20px; margin:0 } @page :right { height:19px }'
+            .'@page :first { height:20px }</style>A<br>B';
+        self::assertCount(2, Pdf::html($html)->papers);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('one line high');
+        Pdf::html($html.'<div style="height:5px"></div>');
+    }
+
     #[DataProvider('alternatingSizes')]
-    public function testAutomaticBreakAfterSecondSheetRejectsAChangeOfPrintableArea(string $size): void
+    public function testAutomaticBreakAfterSecondSheetRejectsAChangeOfPrintableWidth(string $size): void
     {
         $html = '<style>@page { margin:0; size:96px 40px } @page :right { size:'.$size.' }</style>';
         self::assertCount(2, Pdf::html($html.'A<br>B<br>C')->papers);
@@ -276,7 +327,7 @@ final class MirroredMarginsTest extends TestCase
     public static function alternatingSizes(): iterable
     {
         yield ['48px 40px'];
-        yield ['96px 20px'];
+        yield ['48px 20px'];
     }
 
     private function lines(array $pages): array

@@ -46,6 +46,27 @@ final class TextLayoutTest extends TestCase
         }
     }
 
+    public function testSuffixStartsMatchWrappingFromEveryCharacter(): void
+    {
+        foreach ([Font::Courier, Font::TimesRoman] as $font) {
+            $breaker = new LineBreaker($font, 5);
+            foreach (['AA BBB CC', 'ii WW iii W', 'A BBBBBBBBBBB c dd', 'ZZZZZZZZZZZZZZZ'] as $text) {
+                foreach ([5, 9, 12, 15, 22, 50] as $width) {
+                    $starts = iterator_to_array($breaker->suffixStarts($text, $width));
+                    for ($offset = 0; $offset < strlen($text); ++$offset) {
+                        if ($text[$offset] === ' ') {
+                            continue;
+                        }
+                        $count = iterator_count($breaker->wrap(substr($text, $offset), $width, false));
+                        $first = array_find_key($starts, static fn (int $start) => $start <= $offset);
+                        self::assertNotNull($first);
+                        self::assertSame($count, $first + 1, "$font->name at width $width, offset $offset in '$text'");
+                    }
+                }
+            }
+        }
+    }
+
     public function testFirstCourierLineDoesNotAllocateTheRemainingLines(): void
     {
         $text = str_repeat('x', 131072);

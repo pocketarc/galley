@@ -6,6 +6,7 @@ audience: PHP developers rendering and saving documents
 sources:
   - composer.json
   - proof/Rasterizer.php
+  - proof/fixtures/variable-height-print.html
   - src/Font.php
   - src/Pdf.php
   - src/Paper.php
@@ -32,6 +33,7 @@ sources:
   - tests/PdfTest.php
   - tests/PrintMediaTest.php
   - tests/TextLayoutTest.php
+  - tests/VariablePageHeightTest.php
 ---
 
 ## Runtime requirements
@@ -47,6 +49,8 @@ Galley requires PHP `^8.4` and `ext-dom`. Titles with non-ASCII characters also 
 `$pdf->papers` is a zero-indexed array with one `Paper` per output page in document order. Both properties are read-only. `$pdf->papers[0]` and `$pdf->paper` refer to the same object. Even an empty document has this first entry.
 
 With [mirrored margins](/how-to/page-numbers/#put-page-numbers-on-the-outer-edges-of-facing-pages), `$pdf->papers[0]->marginLeftPx` gives the inside margin on the first sheet. On the second sheet the inside margin is `$pdf->papers[1]->marginRightPx`.
+
+Printable height can change at every break. In the [alternating margins example](/reference/html/#printable-dimensions-at-page-breaks), `array_column($pdf->papers, 'printableHeightPx')` returns `[60, 20, 60, 20]`. Each sheet has a `printableWidthPx` of 96.
 
 `count($pdf->papers)` gives the physical sheet count used by [`counter(pages)`](/reference/html/#page-counters). It includes sheets without visible labels. Resetting, incrementing or setting `page` leaves the array indexes and count unchanged. Sheets with different labels can share the same `Paper` object.
 
@@ -143,7 +147,7 @@ Here `$paper->printableWidthPx` is 180. The right margin becomes 20 pixels, or 1
 | `new Paper(...)` or `Pdf::html(...)` | `InvalidArgumentException` | The sheet width or height, including margins, is below 4 CSS pixels or above 19,200. Galley checks these limits again after applying `@page`, even if the text would fit. |
 | `new Paper(...)` | `InvalidArgumentException` | The default margin or any individual margin is negative, or the printable width or height is zero or negative. |
 | `Pdf::html(...)` | `InvalidArgumentException` | A sheet used by the document has too little printable space for one line and the font's narrowest character. At 16 pixels, both fonts need 20 pixels of height. Courier needs at least 10 pixels of width and Times-Roman needs at least 3. |
-| `Pdf::html(...)` | `InvalidArgumentException` | An [automatic break](/reference/html/#printable-dimensions-at-page-breaks) onto the third or a later sheet changes `printableWidthPx` or `printableHeightPx`. Both can change at the first break or any forced break. |
+| `Pdf::html(...)` | `InvalidArgumentException` | An [automatic break](/reference/html/#printable-dimensions-at-page-breaks) onto the third or a later sheet changes `printableWidthPx`. Width can change between sheets one and two or at any forced break, including a change of page name. |
 | `Pdf::html(...)` | `InvalidArgumentException` | A block violates the [layout limits](/reference/html/#block-layout), a character is wider than the block, or content overflows a fixed height or forces a break inside it. |
 | `Pdf::html(...)` | `InvalidArgumentException` | A [margin box](/reference/html/#margin-boxes) uses an unsupported position, declaration, character, counter name or style. |
 | `Pdf::html(...)` | `InvalidArgumentException` | A counter declaration has multiple targets, an unknown counter or an amount outside the signed 32-bit range (`-2147483648` through `2147483647`). |

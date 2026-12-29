@@ -219,6 +219,37 @@ final class FirstPageTest extends TestCase
         self::assertFalse($pages->valid());
     }
 
+    public function testTheWholeBorderedBlockMovesWhenOnlyTheWiderSheetCanHoldIt(): void
+    {
+        foreach ([['B<br>C', 'B', 'C'], ['12345678901', '1234567890', '1']] as [$body, $first, $second]) {
+            $html = '<style>@page:first { size:48px 42px }</style>A<div style="width:96px;border:2px solid red">'
+                .$body.'</div>';
+            $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper(100, 100, 0))));
+
+            self::assertCount(2, $pages);
+            self::assertCount(1, $pages[0]);
+            self::assertSame(['A'], array_column($pages[0], 'text'));
+            self::assertSame([$first, $second], array_column($pages[1], 'text'));
+            self::assertSame([16, 36], array_column($pages[1], 'baselinePx'));
+            self::assertCount(6, $pages[1]);
+            self::assertContainsEquals(new Rectangle('ff0000', 0, 0, 100, 2), $pages[1]);
+            self::assertContainsEquals(new Rectangle('ff0000', 0, 42, 100, 2), $pages[1]);
+            self::assertContainsEquals(new Rectangle('ff0000', 0, 2, 2, 40), $pages[1]);
+            self::assertContainsEquals(new Rectangle('ff0000', 98, 2, 2, 40), $pages[1]);
+        }
+    }
+
+    public function testAWideBlockCanStartOnTheSecondSheetEvenIfItsRowsCannotStayTogether(): void
+    {
+        foreach (['B', 'BB'] as $text) {
+            $html = '<style>@page:first { size:48px 40px } @page { size:192px 20px }</style>'
+                .'A<div style="break-inside:avoid;width:96px">'.$text.'<div>C</div></div>';
+            $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper(100, 100, 0))));
+
+            self::assertSame([['A'], [$text], ['C']], array_map(static fn (array $page) => array_column($page, 'text'), $pages));
+        }
+    }
+
     public function testAWidthErrorStillAppliesWhenBothBordersFitOnTheCover(): void
     {
         $style = '<style>@page { size:192px 60px; margin:0 } @page:first { size:48px 44px }</style>';
@@ -337,11 +368,11 @@ final class FirstPageTest extends TestCase
         yield ['<style>@page:first { size: 200px 20px }</style>A<p style="width:120px">B</p>'];
         yield ['<style>@page:first { size: 100px 20px } @page { size: 101px 40px }</style><p style="width:50%">123456</p>'];
         yield ['<style>@page:first { size: 48px 20px }</style>A<div style="width:100px"></div>'];
-        yield ['<style>@page:first { size: 48px 42px }</style>A<div style="width:96px;border:2px solid red">B<br>C</div>'];
-        yield ['<style>@page:first { size: 48px 42px }</style>A<div style="width:96px;border:2px solid red">12345678901</div>'];
+        yield ['<style>@page:first { size: 48px 42px }</style>A<div style="width:97px;border:2px solid red">B<br>C</div>'];
+        yield ['<style>@page:first { size: 48px 42px }</style>A<div style="width:97px;border:2px solid red">12345678901</div>'];
         foreach (['B', 'BB'] as $text) {
             yield ['<style>@page:first { size:48px 40px } @page { size:192px 20px }</style>'
-                .'A<div style="break-inside:avoid;width:96px">'.$text.'<div>C</div></div>'];
+                .'A<div style="break-inside:avoid;width:193px">'.$text.'<div>C</div></div>'];
         }
         yield ['<style>@page:first { size: 192px 20px } @page { size:48px 22px }</style>A<p>B</p><div style="height:23px">C</div>'];
     }
