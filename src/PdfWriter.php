@@ -7,6 +7,7 @@ namespace PocketArc\Galley;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Html\TextRole;
 use PocketArc\Galley\Layout\LineBreaker;
 use PocketArc\Galley\Layout\MarginLayout;
 use PocketArc\Galley\Layout\Rectangle;
@@ -90,7 +91,7 @@ final class PdfWriter
             foreach ($page as $item) {
                 if ($item instanceof Rectangle) {
                     $stream .= self::drawRectangle($item, $paper);
-                } else {
+                } elseif ($item->text !== '' || $item->role === TextRole::P) {
                     $paragraphs[$item->paragraph][] = $item;
                 }
             }
@@ -115,7 +116,7 @@ final class PdfWriter
                     if ($bookmark !== null && $line->text !== '') {
                         $baseline ??= (new LineBreaker($font, $flow->fontSizePx, $flow->lineHeightPx))->baseline;
                         $top = ($paper->heightPx - $line->baselinePx + $baseline) * self::POINTS_PER_PX;
-                        $bookmarks->add($id, $bookmark, $pageId, $top, $line);
+                        $bookmarks->add($id, $bookmark, $pageId, $line->leftPx * self::POINTS_PER_PX, $top, $line);
                     }
                     $caseMapping = $caseMapping || $line->original !== null;
                     $stream .= self::drawLine($line, $paper);

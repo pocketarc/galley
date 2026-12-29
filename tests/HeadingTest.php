@@ -89,6 +89,44 @@ final class HeadingTest extends TestCase
         self::assertSame(1, substr_count($pdf->output(), '/Artifact << /Type /Pagination >> BDC'));
     }
 
+    #[TestWith(['<h1><br></h1>'])]
+    #[TestWith(["<h2 style=\"white-space:pre-line\">\n</h2>"])]
+    public function testBlankHeadingsReserveSpaceWithoutAddingTags(string $heading): void
+    {
+        $pdf = Pdf::html($heading.'<p>B</p>')->output();
+        self::assertStringNotContainsString('/S /H', $pdf);
+        self::assertSame(1, substr_count($pdf, '/Type /MCR '));
+        self::assertStringContainsString('/P << /MCID 0 >> BDC', $pdf);
+        self::assertMatchesRegularExpression('~/Nums \[0 \[\d+ 0 R\]\]~', $pdf);
+        self::assertStringContainsString('36.00 730.50 Tm', $pdf);
+    }
+
+    public function testAnEmptyFirstPageDoesNotBecomePartOfTheHeadingTag(): void
+    {
+        $pdf = Pdf::html('<h1><br>Stock</h1>', new Paper(120, 20, 0));
+        self::assertCount(2, $pdf->papers);
+        self::assertStringContainsString('/Nums [0 [] 1 [', $pdf->output());
+        self::assertSame(1, substr_count($pdf->output(), '/Type /MCR '));
+        self::assertSame(1, substr_count($pdf->output(), '/S /H1 '));
+    }
+
+    #[TestWith(['<h2>A<div>B</div>C</h2>'])]
+    #[TestWith(['<h2><div>B</div></h2>'])]
+    #[TestWith(['<h6><span><section>B</section></span></h6>'])]
+    public function testBlockDescendantsOfHeadingsAreRejected(string $html): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html($html);
+    }
+
+    public function testBlankHeadingsDoNotCountTowardsThePageTagLimit(): void
+    {
+        $html = '<style>html {font-size:1px}</style>'.str_repeat('<h2><br></h2>', 8191).'<p>B</p>';
+        $pdf = Pdf::html($html, new Paper(100, 19200, 0));
+        self::assertCount(1, $pdf->papers);
+        self::assertSame(1, substr_count($pdf->output(), '/Type /MCR '));
+    }
+
     public function testHeadingsAndParagraphsShareThePageTagLimit(): void
     {
         $this->expectException(InvalidArgumentException::class);

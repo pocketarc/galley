@@ -57,9 +57,18 @@ final class PdfOutlineTest extends TestCase
         self::assertSame(['Stock', 'Books and office supplies'], array_values($items));
         [$stock, $books] = array_keys($items);
         self::assertSame(1, preg_match('~/Kids \[(\d+) 0 R \d+ 0 R\]~', $objects[2], $pages));
-        self::assertStringContainsString("/Dest [{$pages[1]} 0 R /XYZ 0 45.00 null]", $objects[$stock]);
-        self::assertStringContainsString("/Dest [{$pages[1]} 0 R /XYZ 0 26.25 null]", $objects[$books]);
+        self::assertStringContainsString("/Dest [{$pages[1]} 0 R /XYZ 16.50 45.00 null]", $objects[$stock]);
+        self::assertStringContainsString("/Dest [{$pages[1]} 0 R /XYZ 16.50 26.25 null]", $objects[$books]);
         self::assertSame(2, substr_count($objects[self::reference($objects[$books], 'SE')], '/Type /MCR '));
+    }
+
+    public function testBookmarksScrollToTheFirstVisibleLineOnAWidePage(): void
+    {
+        $html = '<style>@page {size:4000px 900px; margin:20px} h1 {text-align:right}</style><h1>End<br>Second line</h1>';
+        $pdf = Pdf::html($html);
+        [$objects, , $items] = self::outline($pdf);
+        self::assertStringContainsString('2963.40 649.50 Tm', $pdf->output());
+        self::assertStringContainsString('/XYZ 2963.40 660.00 null]', $objects[array_key_first($items)]);
     }
 
     public function testRepeatedTitlesHaveDistinctDestinationsOnDifferentNamedSheets(): void
@@ -71,8 +80,8 @@ final class PdfOutlineTest extends TestCase
         self::assertSame(['Stock', 'Stock'], array_values($items));
         [$first, $second] = array_keys($items);
         self::assertSame(1, preg_match('~/Kids \[(\d+) 0 R (\d+) 0 R\]~', $objects[2], $pages));
-        self::assertStringContainsString("/Dest [{$pages[1]} 0 R /XYZ 0 82.50 null]", $objects[$first]);
-        self::assertStringContainsString("/Dest [{$pages[2]} 0 R /XYZ 0 112.50 null]", $objects[$second]);
+        self::assertStringContainsString("/Dest [{$pages[1]} 0 R /XYZ 7.50 82.50 null]", $objects[$first]);
+        self::assertStringContainsString("/Dest [{$pages[2]} 0 R /XYZ 13.50 112.50 null]", $objects[$second]);
         self::assertNotSame(self::reference($objects[$first], 'SE'), self::reference($objects[$second], 'SE'));
     }
 
@@ -115,6 +124,13 @@ final class PdfOutlineTest extends TestCase
         self::assertSame([$shortened ? str_repeat('a', 65532).'...' : $title], array_values($items));
         preg_match_all('~<([a-f0-9]+)> Tj~', $pdf->output(), $lines);
         self::assertSame($title.($shortened ? 'A' : ''), str_replace(' ', '', hex2bin(implode('', $lines[1]))));
+    }
+
+    public function testHeadingWithACustomBookmarkLabelRejectsNestedBlocks(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Use only text and inline elements inside a heading.');
+        Pdf::html('<h1 style="bookmark-label:\'Test\'">A<div>B</div>C</h1>');
     }
 
     public function testEachClosedBranchCountsOnlyTheDescendantsItWouldReveal(): void
