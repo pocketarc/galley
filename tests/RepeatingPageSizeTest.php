@@ -10,6 +10,7 @@ use PocketArc\Galley\Css\AnPlusB;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
+use PocketArc\Galley\PdfWriter;
 
 final class RepeatingPageSizeTest extends TestCase
 {
@@ -80,6 +81,58 @@ final class RepeatingPageSizeTest extends TestCase
         self::assertFalse($flow->sizeMayVaryByPosition());
         self::assertTrue($flow->needsSectionPlan());
         self::assertSame([40, 20, 40, 20], array_column(Pdf::html($html)->papers, 'printableWidthPx'));
+    }
+
+    public function testNamedAndBlankSheetsCanHaveDifferentStylesAtTheSamePosition(): void
+    {
+        $css = self::PAGES.'@page:nth(3n+1) {width:132px; background:lime} @page:nth(4) {height:144px}'
+            .'@page:blank:nth(even) {width:110px; background:red} @page Notes {width:160px; background:blue}'
+            .'@page Report {height:128px}';
+        $flow = Flow::read('<style>'.$css.'</style>A', new Paper());
+        foreach ([
+            ['', 132, 144, '00ff00'],
+            ['Notes', 160, 144, '0000ff'],
+            [null, 110, 144, 'ff0000'],
+            ['Report', 132, 128, '00ff00'],
+            ['', 132, 144, '00ff00'],
+        ] as [$name, $width, $height, $color]) {
+            $paper = $flow->paperFor($name, 3, perSheet: true);
+            self::assertSame([$width, $height], [$paper->printableWidthPx, $paper->printableHeightPx]);
+            self::assertSame($color, $flow->pageBackgroundFor($name, 3));
+        }
+    }
+
+    public function testGalleyAppliesTheCorrectRulesWhenRevisitingAnEarlierSheet(): void
+    {
+        $css = self::PAGES.'@page:nth(3n+1) {width:132px} @page:nth(4) {width:140px}';
+        $flow = Flow::read('<style>'.$css.'</style>A', new Paper());
+        foreach ([[3, 140], [5, 40], [9, 132], [3, 140], [1, 40], [9, 132]] as [$index, $width]) {
+            self::assertSame($width, $flow->paperFor('', $index, perSheet: true)->printableWidthPx);
+        }
+    }
+
+    public function testRepeatedLookupsInALongDocumentKeepMemoryUseBounded(): void
+    {
+        $css = '@page {background:navy} @page:nth(odd) {background:lime} @page:nth(3n) {background:blue}';
+        $flow = Flow::read('<style>'.$css.'</style>A', new Paper());
+        for ($i = 0; $i < 6; ++$i) {
+            $flow->pageBackgroundFor('', $i);
+        }
+        $before = memory_get_usage();
+        for ($i = 6; $i < PdfWriter::MAX_PAGES; ++$i) {
+            $flow->pageBackgroundFor('', $i);
+        }
+
+        self::assertLessThan(64 * 1024, memory_get_usage() - $before);
+    }
+
+    public function testFirstAndLaterSheetsOnTheSameSideHaveDifferentStyles(): void
+    {
+        $css = self::PAGES.'@page:nth(odd) {background:lime} @page:first {background:yellow}';
+        $flow = Flow::read('<style>'.$css.'</style>A', new Paper());
+        self::assertSame('ffff00', $flow->pageBackgroundFor('', 0));
+        self::assertSame('00ff00', $flow->pageBackgroundFor('', 2));
+        self::assertSame('ffff00', $flow->pageBackgroundFor('', 0));
     }
 
     public function testEquivalentPageSelectorsProduceTheSamePdf(): void
