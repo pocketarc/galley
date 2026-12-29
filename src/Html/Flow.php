@@ -120,6 +120,9 @@ final readonly class Flow implements IteratorAggregate
             if (!in_array($name, ['author', 'description', 'keywords', 'generator'], true)) {
                 continue;
             }
+            if ($name === 'description' && $description !== null) {
+                continue;
+            }
             $value = trim(preg_replace('/[ \t\n\r\f]+/', ' ', $element->getAttribute('content') ?? ''), ' ');
             if ($value === '') {
                 continue;
@@ -131,7 +134,7 @@ final readonly class Flow implements IteratorAggregate
                 $generatorCharacters = self::metadataCharacters('Creator', $generatorCharacters, $value);
                 $generators[] = $value;
             } elseif ($name === 'description') {
-                $description ??= $value;
+                $description = $value;
             } else {
                 $offset = 0;
                 while ($offset < strlen($value)) {

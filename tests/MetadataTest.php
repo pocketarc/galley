@@ -9,8 +9,10 @@ use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Layout\TextLayout;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
+use PocketArc\Galley\PdfWriter;
 
 final class MetadataTest extends TestCase
 {
@@ -174,13 +176,33 @@ final class MetadataTest extends TestCase
         $this->assertOversizedFieldUsesBoundedMemory(str_repeat($tag, $count), $field);
     }
 
+    #[TestWith(['<title>', '</title>', 'Title'])]
+    #[TestWith(['<meta name=description content="', '">', 'Subject'])]
+    public function testOversizedUnicodeMetadataFailsWithBoundedMemory(string $start, string $end, string $field): void
+    {
+        $value = str_repeat('A', 2 * 1024 * 1024).'書';
+        $this->assertOversizedFieldUsesBoundedMemory($start.$value.$end, $field);
+    }
+
+    public function testOnlyTheFirstNonemptyDescriptionCountsTowardTheUnicodeLimit(): void
+    {
+        $value = str_repeat('書', 32766);
+        $prefix = '<meta name=description content=" "><meta name=description content="'.$value;
+        $html = $prefix.'"><meta name=description content="'.$value.'B">';
+        $properties = $this->properties(Pdf::html($html)->output());
+        self::assertSame("\xfe\xff".str_repeat("\x66\xf8", 32766), $properties['Subject']);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Subject');
+        Pdf::html($prefix.'B">');
+    }
+
     private function assertOversizedFieldUsesBoundedMemory(string $html, string $field): void
     {
         $flow = Flow::read($html, new Paper());
         memory_reset_peak_usage();
         $before = memory_get_usage();
         try {
-            $flow->metadata();
+            PdfWriter::write(TextLayout::sheets($flow), $flow);
             self::fail();
         } catch (InvalidArgumentException $error) {
             $allocated = memory_get_peak_usage() - $before;

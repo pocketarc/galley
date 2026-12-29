@@ -19,6 +19,7 @@ final class PdfWriter
 
     // Acrobat limits strings to 65,535 decoded bytes (PDF Reference 1.4, Table C.1).
     public const int MAX_STRING_BYTES = 65535;
+    private const int MAX_UTF8_METADATA_BYTES = ((self::MAX_STRING_BYTES - 2) >> 1) * 3;
     private const int MAX_ARRAY_ITEMS = 8191;
     // The 8,191-element limit allows 4,095 key-value pairs per Nums array.
     private const int NUMBER_TREE_CAPACITY = self::MAX_ARRAY_ITEMS >> 1;
@@ -320,13 +321,19 @@ final class PdfWriter
                 throw new RuntimeException("Enable PHP's mbstring extension to encode PDF metadata"
                     ." that contains characters outside the printable ASCII range.");
             }
+            self::checkMetadataSize($field, $value, self::MAX_UTF8_METADATA_BYTES);
             $value = "\xfe\xff".mb_convert_encoding($value, 'UTF-16BE', 'UTF-8');
         }
-        if (strlen($value) > self::MAX_STRING_BYTES) {
-            throw new InvalidArgumentException("The PDF {$field} field exceeds 65,535 bytes after encoding.");
-        }
+        self::checkMetadataSize($field, $value, self::MAX_STRING_BYTES);
 
         return bin2hex($value);
+    }
+
+    private static function checkMetadataSize(string $field, string $value, int $limit): void
+    {
+        if (strlen($value) > $limit) {
+            throw new InvalidArgumentException("The PDF {$field} field exceeds 65,535 bytes after encoding.");
+        }
     }
 
     private static function fillColor(string $color): string
