@@ -99,7 +99,7 @@ final readonly class Flow implements IteratorAggregate
                     throw $limit;
                 }
             }
-            if ($actual === $values) {
+            if ($styles->acceptMeasurements($actual)) {
                 $styles->finishLayoutTargets($internalLinks, $namedDestinations, $externalLinks);
 
                 return $flow;
@@ -115,7 +115,7 @@ final readonly class Flow implements IteratorAggregate
             throw new InvalidArgumentException('Cross-references did not settle. Check whether the initial changes its source line.');
         }
 
-        throw new InvalidArgumentException('Page references did not settle. Leave more space for page numbers or insert a page break before the destination.');
+        throw new InvalidArgumentException('Some page references kept changing between layout passes. Leave more space for page numbers or move the text to a new page.');
     }
 
     private static function compose(HTMLDocument $document, Stylesheet $styles, SplObjectStorage $languages): self

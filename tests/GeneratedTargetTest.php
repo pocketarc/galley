@@ -24,6 +24,56 @@ final class GeneratedTargetTest extends PaginationTestCase
         return (new Stylesheet($document, new Paper()))->hasLayoutTargets();
     }
 
+    public function testGalleyReusesTheFirstLayoutWhenAllEstimatesMatch(): void
+    {
+        $html = '<style>a::after {content:counter(page) "/" target-counter(attr(href), page) "/" counter(pages)}</style>'
+            .'<a href="#x">A</a><p id=x>Fees</p>';
+        $styles = new Stylesheet(Markup::parse($html), new Paper());
+        self::assertTrue($styles->acceptMeasurements([
+            'pages' => ['generated:0' => 1, 'id:x' => 1], 'initials' => [], 'total' => 1,
+        ]));
+    }
+
+    #[TestWith([[]])]
+    #[TestWith([['id:x' => 1]])]
+    #[TestWith([['id:x' => 0, 'id:y' => 1]])]
+    #[TestWith([['id:x' => 1, 'id:y' => 7]])]
+    public function testGalleyRepeatsLayoutWhenAPageMeasurementIsMissingOrDiffersFromItsEstimate(array $pages): void
+    {
+        $html = '<style>a::after {content:target-counter(attr(href), page)}</style>'
+            .'<a href="#x">A</a><a href="#y">B</a><p id=x>X</p><p id=y>Y</p>';
+        $styles = new Stylesheet(Markup::parse($html), new Paper());
+        self::assertFalse($styles->acceptMeasurements(['pages' => $pages, 'initials' => [], 'total' => 1]));
+    }
+
+    #[TestWith(['target-counter("#x", page)', true])]
+    #[TestWith(['target-counter("#x", pages)', false])]
+    #[TestWith(['target-counter("#x", page) "/" counter(pages)', false])]
+    public function testGalleyChecksTheTotalSheetCountOnlyWhenRequested(string $value, bool $expected): void
+    {
+        $html = '<style>p::after {content:'.$value.'}</style><p id=x>A</p>';
+        $styles = new Stylesheet(Markup::parse($html), new Paper());
+        self::assertSame($expected, $styles->acceptMeasurements(['pages' => ['id:x' => 1], 'initials' => [], 'total' => 3]));
+    }
+
+    public function testAnEmptyInitialMatchesTheFirstEstimate(): void
+    {
+        $html = '<style>p::before {content:target-text("#x", first-letter)}</style><p>A</p><div id=x></div>';
+        $styles = new Stylesheet(Markup::parse($html), new Paper());
+        self::assertFalse($styles->acceptMeasurements(['pages' => [], 'initials' => ['id:x' => 'F'], 'total' => 1]));
+        self::assertTrue($styles->acceptMeasurements(['pages' => [], 'initials' => ['id:x' => ''], 'total' => 1]));
+    }
+
+    public function testGalleyComparesMeasurementsFromConsecutiveLayoutPasses(): void
+    {
+        $html = '<style>p::before {content:target-counter("#x", pages) target-counter("#x", page)}</style><p id=x>A</p>';
+        $previous = ['pages' => ['id:x' => 7], 'initials' => [], 'total' => 3];
+        $styles = new Stylesheet(Markup::parse($html), new Paper(), targetValues: $previous);
+        self::assertFalse($styles->acceptMeasurements(['total' => 1] + $previous));
+        self::assertFalse($styles->acceptMeasurements(['pages' => ['id:x' => 1]] + $previous));
+        self::assertTrue($styles->acceptMeasurements($previous));
+    }
+
     #[TestWith(['', '<p hidden>A</p>'])]
     #[TestWith(['', '<p hidden=until-found>A</p>'])]
     #[TestWith(['p {display:none}', '<p>A</p>'])]
@@ -168,7 +218,7 @@ final class GeneratedTargetTest extends PaginationTestCase
     {
         $css = '@page {size:10px 20px; margin:0} p::before {content:counter(pages, symbols(cyclic "AB" "A"))}';
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('Page references did not settle.');
+        $this->expectExceptionMessage('Some page references kept changing between layout passes.');
         Pdf::html('<style>'.$css.'</style><p></p>');
     }
 
@@ -266,7 +316,7 @@ final class GeneratedTargetTest extends PaginationTestCase
         $css = '@page {size:50px 20px; margin:0} @page:first {counter-set:page 10} @page:left {counter-set:page 2}'
             .'p::after {content:" " counter(page)}';
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('Page references did not settle.');
+        $this->expectExceptionMessage('Some page references kept changing between layout passes.');
         Pdf::html('<style>'.$css.'</style><p>ABC</p>');
     }
 

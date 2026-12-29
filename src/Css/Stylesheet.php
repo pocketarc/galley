@@ -143,7 +143,7 @@ final class Stylesheet
         private readonly HTMLDocument $document,
         private readonly Paper $defaults,
         Font $font = Font::Courier,
-        private readonly ?array $targetValues = null,
+        private ?array $targetValues = null,
     ) {
         $this->pageViewport = new Paper($defaults->widthPx, $defaults->heightPx, 0);
         $this->exactPageViewport = new ExactViewport($defaults->exactWidthPx, $defaults->exactHeightPx);
@@ -456,6 +456,35 @@ final class Stylesheet
     public function hasLayoutTargets(): bool
     {
         return $this->layoutTargets !== null || $this->needsPageTotal;
+    }
+
+    public function acceptMeasurements(array $actual): bool
+    {
+        if ($this->needsPageTotal && $actual['total'] !== ($this->targetValues['total'] ?? 1)) {
+            return false;
+        }
+        if ($this->targetValues !== null) {
+            return $this->targetValues['pages'] === $actual['pages']
+                && $this->targetValues['initials'] === $actual['initials'];
+        }
+
+        // The first layout uses 1 for page numbers and sheet counts and an empty string for each initial. If a
+        // requested page is missing, Galley must measure again to leave its reference blank.
+        if (array_any($actual['initials'], static fn (string $initial) => $initial !== '')) {
+            return false;
+        }
+        foreach ($this->layoutTargets ?? [] as $element) {
+            $target = $this->layoutTargets[$element];
+            if ($target->page && ($actual['pages'][$target->key] ?? null) !== 1) {
+                return false;
+            }
+        }
+
+        // Galley may still use resolved cross-references to write running titles and PDF bookmarks after it releases
+        // the measurement targets.
+        $this->targetValues = $actual;
+
+        return true;
     }
 
     public function layoutTarget(Element $element): ?LayoutTarget
@@ -1385,6 +1414,7 @@ final class Stylesheet
                     $request->initial = true;
                 } else {
                     $request->page = true;
+                    $this->needsPageTotal = $this->needsPageTotal || $reference->counter->name === 'pages';
                 }
                 continue;
             }
