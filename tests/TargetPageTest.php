@@ -14,6 +14,29 @@ final class TargetPageTest extends PaginationTestCase
     private const string NARROW = '@page{size:60px 50px;margin:0}body{font:20px/25px Courier}';
     private const string LINK = 'a::after{content:" " target-counter(attr(href),page)}';
 
+    public function testGalleyResolvesBookmarksAndRunningTitlesAcrossPagesWithoutReflowingBodyText(): void
+    {
+        $reference = 'target-counter("#東京",page) "/" target-counter("#東京",pages) "/" target-text("#東京",first-letter)';
+        $html = '<style>@page {@top-center {content:string(t)}} @page Notes {counter-set:page 7}'
+            .'h1 {bookmark-label:content() " " '.$reference.'; string-set:t '.$reference.'}'
+            .'p {page:Notes; break-before:right}</style><h1>Index</h1><p id="東京">Fees</p>';
+        $pdf = Pdf::html($html);
+        self::assertCount(3, $pdf->papers);
+        self::assertStringContainsString('/Title <'.bin2hex('Index 7/3/F').'>', $pdf->output());
+        self::assertSame(Pdf::html(str_replace($reference, '"7/3/F"', $html))->output(), $pdf->output());
+    }
+
+    public function testGalleyUsesTheLastMeasuredValuesForLabelsAfterBodyTextReflows(): void
+    {
+        $reference = 'target-counter("#x",page) "/" target-counter("#x",pages) "/" target-text("#x",first-letter)';
+        $html = '<style>@page {size:40px 20px; margin:0} h1 {bookmark-label:'.$reference.'}'
+            .'h1::after {content:counter(pages)}</style><h1>ABC</h1>'.str_repeat('<p>X</p>', 8).'<p id=x>Fees</p>';
+        $pdf = Pdf::html($html);
+        self::assertCount(11, $pdf->papers);
+        self::assertStringContainsString('/Title <'.bin2hex('11/11/F').'>', $pdf->output());
+        self::assertSame(Pdf::html(str_replace($reference, '"11/11/F"', $html))->output(), $pdf->output());
+    }
+
     public function testGalleyPreservesPageReferencesInRunningTitlesAndPdfBookmarksAfterMeasurement(): void
     {
         $rules = '@page {@top-center {content:string(t)}}'

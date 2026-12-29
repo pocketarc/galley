@@ -460,28 +460,28 @@ final class Stylesheet
 
     public function acceptMeasurements(array $actual): bool
     {
+        // On the first pass, Galley estimates 1 for page numbers and the total sheet count, and an empty string for
+        // first letters. Missing destinations produce no text on later passes.
         if ($this->needsPageTotal && $actual['total'] !== ($this->targetValues['total'] ?? 1)) {
-            return false;
-        }
-        if ($this->targetValues !== null) {
-            return $this->targetValues['pages'] === $actual['pages']
-                && $this->targetValues['initials'] === $actual['initials'];
-        }
-
-        // The first layout uses 1 for page numbers and sheet counts and an empty string for each initial. If a
-        // requested page is missing, Galley must measure again to leave its reference blank.
-        if (array_any($actual['initials'], static fn (string $initial) => $initial !== '')) {
             return false;
         }
         foreach ($this->layoutTargets ?? [] as $element) {
             $target = $this->layoutTargets[$element];
-            if ($target->page && ($actual['pages'][$target->key] ?? null) !== 1) {
+            $key = $target->key;
+            if ($target->pageInContent) {
+                $expected = $this->targetValues === null ? 1 : ($this->targetValues['pages'][$key] ?? null);
+                if (($actual['pages'][$key] ?? null) !== $expected) {
+                    return false;
+                }
+            }
+            if ($target->initialInContent
+                && ($actual['initials'][$key] ?? '') !== ($this->targetValues['initials'][$key] ?? '')) {
                 return false;
             }
         }
 
-        // Galley may still use resolved cross-references to write running titles and PDF bookmarks after it releases
-        // the measurement targets.
+        // References used only in bookmark-label or string-set cannot affect the flow of body text, so Galley can
+        // read them during final rendering.
         $this->targetValues = $actual;
 
         return true;
@@ -1413,7 +1413,7 @@ final class Stylesheet
         return $content instanceof GeneratedText && $content->generatesBox($element);
     }
 
-    private function registerTargets(Element $source, array $references): void
+    private function registerTargets(Element $source, array $references, bool $inContent = false): void
     {
         foreach ($references as $reference) {
             $target = $reference->element($source, $this);
@@ -1423,10 +1423,12 @@ final class Stylesheet
             if ($reference->source === TextSource::FirstLetter || $reference->counter?->isPageCounter()) {
                 $request = $this->requireTarget($target);
                 if ($reference->source === TextSource::FirstLetter) {
-                    $request->initial = true;
+                    $request->requestInitial($inContent);
                 } else {
-                    $request->page = true;
-                    $this->needsPageTotal = $this->needsPageTotal || $reference->counter->name === 'pages';
+                    $request->requestPage($inContent);
+                    if ($inContent && $reference->counter->name === 'pages') {
+                        $this->needsPageTotal = true;
+                    }
                 }
                 continue;
             }
@@ -1447,7 +1449,7 @@ final class Stylesheet
                     $content->validateLeader($side);
                     $references = $content->targets($element);
                     if ($references !== [] && $this->hasGeneratedSource($element, $sides, $side)) {
-                        $this->registerTargets($element, $references);
+                        $this->registerTargets($element, $references, inContent: true);
                     }
                 }
             }
@@ -1609,7 +1611,7 @@ final class Stylesheet
                 // across passes by numbering them in generation order.
                 $this->layoutTargets ??= new SplObjectStorage();
                 $target ??= new LayoutTarget('generated:'.$this->generatedTargetCount++);
-                $target->page = true;
+                $target->requestPage(inContent: true);
                 $number = $this->targetValues['pages'][$target->key] ?? 1;
             }
             $parts[$index] = new CounterValue($part, [$number]);

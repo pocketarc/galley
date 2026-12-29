@@ -24,6 +24,52 @@ final class GeneratedTargetTest extends PaginationTestCase
         return (new Stylesheet($document, new Paper()))->hasLayoutTargets();
     }
 
+    public function testGalleyUsesFirstPassMeasurementsForReferencesUsedOnlyInLabels(): void
+    {
+        $html = '<style>h1 {bookmark-label:target-counter("#x",page) target-counter("#x",pages);'
+            .'string-set:t target-text("#x",first-letter)}</style><h1>Index</h1><p id=x>Fees</p>';
+        $styles = new Stylesheet(Markup::parse($html), new Paper());
+        self::assertTrue($styles->hasLayoutTargets());
+        self::assertTrue($styles->acceptMeasurements([
+            'pages' => ['id:x' => 7], 'initials' => ['id:x' => 'F'], 'total' => 3,
+        ]));
+    }
+
+    #[TestWith(['target-counter("#x",page)', 1, 'F', true])]
+    #[TestWith(['target-counter("#x",page)', 7, '', false])]
+    #[TestWith(['target-text("#x",first-letter)', 7, '', true])]
+    #[TestWith(['target-text("#x",first-letter)', 1, 'F', false])]
+    public function testGalleyChecksOnlyTheDestinationPropertyUsedInGeneratedText(
+        string $content, int $number, string $initial, bool $expected,
+    ): void {
+        $html = '<style>h1::after {content:'.$content.'} h1 {bookmark-label:target-counter("#x",page)'
+            .' target-text("#x",first-letter); string-set:t target-counter("#x",pages)}</style>'
+            .'<h1>Index</h1><p id=x>Fees</p>';
+        $styles = new Stylesheet(Markup::parse($html), new Paper());
+        self::assertSame($expected, $styles->acceptMeasurements([
+            'pages' => ['id:x' => $number], 'initials' => ['id:x' => $initial], 'total' => 3,
+        ]));
+    }
+
+    public function testGalleyChecksPageNumbersInListMarkersWhenTheItemIsAlsoABookmarkTarget(): void
+    {
+        $html = '<style>h1 {bookmark-label:target-counter("#x", page)} li::marker {content:counter(page)}</style>'
+            .'<h1>Index</h1><ol><li id=x>Fees</li></ol>';
+        $styles = new Stylesheet(Markup::parse($html), new Paper());
+        self::assertFalse($styles->acceptMeasurements(['pages' => ['id:x' => 7], 'initials' => [], 'total' => 3]));
+    }
+
+    public function testGalleyUsesFirstPassMeasurementsForRunningTitlesOnHiddenElements(): void
+    {
+        $css = '@page {@top-center {content:string(t)}} section {display:none; string-set:t target-counter("#x",page)}'
+            .'#x {break-before:page}';
+        $body = '<section>A</section><p>Index</p><p id=x>Fees</p>';
+        $styles = new Stylesheet(Markup::parse('<style>'.$css.'</style>'.$body), new Paper());
+        self::assertTrue($styles->hasLayoutTargets());
+        self::assertTrue($styles->acceptMeasurements(['pages' => ['id:x' => 2], 'initials' => [], 'total' => 2]));
+        $this->assertPdfPages($css, $body, ['Index2', 'Fees2']);
+    }
+
     public function testGalleyReusesTheFirstLayoutWhenAllEstimatesMatch(): void
     {
         $html = '<style>a::after {content:counter(page) "/" target-counter(attr(href), page) "/" counter(pages)}</style>'

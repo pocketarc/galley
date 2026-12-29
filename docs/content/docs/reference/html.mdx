@@ -2336,7 +2336,9 @@ For a block, Galley uses the first line after wrapping. A blank first line or a 
 
 Galley measures initials and [page numbers](#page-numbers-in-cross-references) together. An initial in a prefix can change the very line it comes from. If the results repeat in a cycle or still change after 16 passes, Galley throws an `InvalidArgumentException`.
 
-A reference in a hidden prefix, suffix or list marker does not trigger another layout pass. For example, if `p::before` uses `display: list-item` and `content: attr(title raw-string)`, a paragraph without `title` generates neither the item nor its marker. Galley skips any reference in `p::before::marker`. A reference in a [running title](#titles-that-appear-only-in-the-margin) can still require another pass when the element that sets it has `display: none`.
+A reference in a hidden prefix, suffix or list marker does not trigger another layout pass. For example, if `p::before` uses `display: list-item` and `content: attr(title raw-string)`, a paragraph without `title` generates neither the item nor its marker. Galley skips any reference in `p::before::marker`.
+
+[Bookmark labels](#pdf-bookmarks) and [running titles](#titles-that-appear-only-in-the-margin) can refer to a destination’s page number or initial, or to the total sheet count for the document. A running title can use these values even when the element that sets it has `display: none`. If only `bookmark-label` or `string-set` uses a value, Galley reads it from the measured layout when it writes the PDF. It does not lay out the body again for that value.
 
 #### Section and list numbers
 
