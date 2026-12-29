@@ -40,7 +40,7 @@ Use `section:has(> p.refund) { break-before: page }` to start a section on a new
 
 Use `p[data-status="paid"] { color: green }` to print paid orders in green. To match `Paid` and `PAID` too, add `i` after the value, as in `p[data-status="paid" i]`.
 
-Use `p:lang(fr) { color: navy }` to style French paragraphs. This includes paragraphs that inherit their language from a section with `lang="fr-CA"`. With `p[lang|=fr]`, Galley checks only the paragraph's own `lang` attribute. Use `:lang(fr, nl)` to match French or Dutch and `:lang("")` to match text whose language is unknown.
+Use `p:lang(fr) { color: navy }` to style French paragraphs. This includes paragraphs that inherit their language from a section with `lang="fr-CA"`. With `p[lang|=fr]`, Galley checks only the paragraph's own `lang` attribute. `p:lang(fr, nl)` matches French or Dutch paragraphs. `p:lang("")` matches paragraphs whose language is unknown.
 
 Use `p { text-indent: 2em }` to indent the first line of each paragraph by two ems. If you separate list entries with `<br>`, use `text-indent: 2em hanging each-line`. The first line of each entry starts at the left edge. Wrapped lines start two ems farther in.
 
@@ -275,7 +275,7 @@ The five [HTML tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9a
 
 The PHPUnit tests check how Galley parses heading selectors in all 28 [WPT examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/parsing/parse-heading.html). They use two more WPT files to check which elements each selector matches.
 
-For 10 more comparisons, Proof uses WPT inputs and local references. For the remaining 37, both the inputs and the references are local. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
+For 10 more comparisons, Proof pairs WPT inputs with local references. The remaining 42 use local inputs and references. `proof/wpt/` contains the WPT files and their [upstream license](proof/wpt/LICENSE.md).
 
 PHPUnit checks the positions of all 16 letters in the WPT [margin box alignment test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/alignment-001-print.html). Before rendering, PHPUnit removes two unsupported font declarations from an in-memory copy of the HTML. Galley renders the letters in its default font, Courier.
 
