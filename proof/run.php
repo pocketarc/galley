@@ -13,6 +13,9 @@ $suites = [
     'Web Platform Tests' => ['wpt/css/css-page/*-print.html', Font::TimesRoman, null],
     'CSS Color Web Platform Tests' => ['wpt/css/css-color/*-[0-9][0-9][0-9].html', Font::TimesRoman, new Paper(480, 384, 48)],
     'CSS Text Web Platform Tests' => ['wpt/css/css-text/text-align/*-[0-9][0-9][0-9].html', Font::TimesRoman, null],
+    'CSS Logical Properties Web Platform Tests' => [
+        'wpt/css/css-logical/cascading-[0-9][0-9][0-9].html', Font::TimesRoman, null,
+    ],
     'HTML Web Platform Tests' => [
         'wpt/html/editing/the-hidden-attribute/hidden-1[a-z].html', Font::TimesRoman, null,
     ],

@@ -177,6 +177,19 @@ final class Declarations
 
     private static function element(string $name, string $value, Font $font): array
     {
+        if (($name === 'writing-mode' && $value === 'horizontal-tb') || ($name === 'direction' && $value === 'ltr')) {
+            return [$name => $value];
+        }
+
+        // Mapping logical properties during parsing assumes every element uses horizontal-tb and ltr.
+        $name = match ($name) {
+            'inline-size' => 'width',
+            'min-inline-size' => 'min-width',
+            'max-inline-size' => 'max-width',
+            'block-size' => 'height',
+            'min-block-size' => 'min-height',
+            default => $name,
+        };
         if ($name === 'display') {
             return match (preg_replace('/\s+/', ' ', $value)) {
                 'none' => [$name => 'none'],
@@ -254,7 +267,7 @@ final class Declarations
 
             return $width === null || $color === null ? [] : ['border' => [$width, $color]];
         }
-        if (preg_match('/\A(margin|padding)(?:-(top|right|bottom|left))?\z/', $name, $parts)) {
+        if (preg_match('/\A(margin|padding)(?:-(.+))?\z/', $name, $parts)) {
             return self::spacing($parts[1], $parts[2] ?? null, $value);
         }
         if (($value === 'auto' && in_array($name, ['width', 'min-width', 'height'], true))
@@ -269,18 +282,25 @@ final class Declarations
 
     private static function spacing(string $property, ?string $side, string $value): array
     {
-        if ($side === null) {
-            $values = preg_split('/\s+/', $value, 5);
-            if (count($values) > 4) {
-                return [];
-            }
-            $sides = array_combine(['top', 'right', 'bottom', 'left'], self::expandSides($values));
-        } else {
-            $sides = [$side => $value];
+        $edges = match ($side) {
+            null => ['top', 'right', 'bottom', 'left'],
+            'inline' => ['left', 'right'],
+            'block' => ['top', 'bottom'],
+            'left', 'inline-start' => ['left'],
+            'right', 'inline-end' => ['right'],
+            'top', 'block-start' => ['top'],
+            'bottom', 'block-end' => ['bottom'],
+            default => [],
+        };
+        $values = preg_split('/\s+/', $value, count($edges) + 1);
+        if (count($values) > count($edges)) {
+            return [];
         }
 
         $declarations = [];
-        foreach ($sides as $edge => $token) {
+        $values = self::expandSides($values);
+        foreach ($edges as $index => $edge) {
+            $token = $values[$index];
             $name = $property.'-'.$edge;
             if ($property === 'margin' && $token === 'auto') {
                 $declarations[$name] = null;

@@ -24,6 +24,8 @@ sources:
   - proof/fixtures/display-ref.html
   - proof/fixtures/line-height-units-print.html
   - proof/fixtures/line-height-units-ref.html
+  - proof/fixtures/logical-box-print.html
+  - proof/fixtures/logical-box-ref.html
   - proof/fixtures/logical-selectors-print.html
   - proof/fixtures/logical-selectors-ref.html
   - proof/fixtures/margin-positions-print.html
@@ -117,6 +119,13 @@ sources:
   - proof/wpt/css/css-inline/parsing/line-height-computed.html
   - proof/wpt/css/css-inline/parsing/line-height-invalid.html
   - proof/wpt/css/css-inline/parsing/line-height-valid.html
+  - proof/wpt/css/css-logical/cascading-001.html
+  - proof/wpt/css/css-logical/cascading-001-ref.html
+  - proof/wpt/css/css-logical/logicalprops-inline-size.html
+  - proof/wpt/css/css-logical/parsing/margin-block-inline-invalid.html
+  - proof/wpt/css/css-logical/parsing/margin-block-inline-valid.html
+  - proof/wpt/css/css-logical/parsing/padding-block-inline-invalid.html
+  - proof/wpt/css/css-logical/parsing/padding-block-inline-valid.html
   - proof/wpt/css/css-page/basic-pagination-001-print.html
   - proof/wpt/css/css-page/basic-pagination-001-print-ref.html
   - proof/wpt/css/css-page/basic-pagination-002-print.html
@@ -279,6 +288,7 @@ sources:
   - tests/HiddenAttributeTest.php
   - tests/HslColorTest.php
   - tests/LineHeightUnitTest.php
+  - tests/LogicalBoxTest.php
   - tests/LogicalSelectorTest.php
   - tests/LogicalSelectorWptTest.php
   - tests/MarginBoxTest.php
@@ -406,6 +416,14 @@ The reference puts the two lines in separate paragraphs with content widths of 1
 
 Four CSS sizing files from WPT supply 35 parser cases for `min-width` and `max-width`. PHPUnit checks that Galley accepts eight cases and rejects the other 27. Of those 27, 15 are invalid CSS and 12 use valid CSS that Galley doesn't support, such as `min-content` and `calc()`. These parser checks produce no images.
 
+## How a paragraph stays centered across a page break
+
+In `logical-box-print.html`, [`margin-inline: auto`](/reference/html/#logical-sizes-margins-and-padding) centers a shaded paragraph on two sheets. The 200-pixel first sheet leaves 40 pixels on each side of the paragraph's 120-pixel minimum width. The 440-pixel second sheet leaves 124 pixels on each side of its 192-pixel maximum width.
+
+The paragraph has 8 pixels of padding on the left and 16 on the right. That leaves 96 pixels for the first ten digits and 168 for the remaining 17. The first digit starts 48 pixels from the left edge on page one and 132 pixels from the left edge on page two. Swapping the two padding values would keep the same line breaks but move both lines eight pixels to the right.
+
+The reference uses two paragraphs with fixed left margins and forces the page break. It puts all four pixels of top padding on the first sheet and all six pixels of bottom padding on the second. `LogicalBoxTest.php` also checks that Galley tags the original paragraph only once.
+
 ## Why the spacing test changes the sheet width
 
 In `block-spacing-print.html`, a navy block takes 80% of the printable width. [Automatic margins](/reference/html/#block-margins-and-padding) center it. Inside it, a yellow paragraph takes 75% of the navy block's width and leaves 5% on the right. Its automatic left margin gets the remaining 20%.
@@ -486,9 +504,9 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 115 comparisons. In 83 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 37 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 40 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 117 comparisons. In 84 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 37 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 40 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
-Eight more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other three check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining 24 comparisons use [local fixtures](/how-to/visual-test/) and local references.
+Eight more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other three check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining 25 comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
 Of the 37 CSS Page pairs, 15 check named pages, five check pagination, nine check page sizing, three check orientation after the first page, four check margins relative to the root font size and one checks a print media query.
 
@@ -553,6 +571,14 @@ The four `page-context-inherits-from-root` cases contain no text. Two green bloc
 Three cases use a 10-pixel root font and express the margins in `em`, `rem` or a mixture of both. They share a reference with 20-pixel top and bottom margins and 40-pixel side margins. The fourth doubles the root font size to 20 pixels. Its reference doubles the margins, leaving a green rectangle 240 pixels wide and 120 pixels tall.
 
 Both sides use `100vh`, so a mistake in the block height could affect them equally. A separate PHP test checks the size and position of the green rectangle on both pages.
+
+## Why the blue boxes change shape
+
+In the [WPT cascade test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical/cascading-001.html), a class and an ID give each box conflicting dimensions. One rule uses `width` and `height`. The other uses `inline-size` and `block-size`. The ID wins in either case. That gives two tall blue boxes followed by two wide ones.
+
+The reference uses only physical dimensions. Both files still depend on Galley giving the ID higher specificity. To catch a mistake they could share, `LogicalBoxTest.php` checks all four rectangles independently. The first 10-by-100-pixel box fits below the instructions. The second moves to page two, followed by both 100-by-10-pixel boxes.
+
+PHPUnit also checks five widths from [the inline size test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical/logicalprops-inline-size.html), skipping its table cells. Four [parsing tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical/parsing) supply 47 margin and padding declarations. Galley accepts nine and rejects 24 invalid declarations and 14 that use unsupported CSS.
 
 ## Why the font matters to a media query test
 
