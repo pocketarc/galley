@@ -8,6 +8,8 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Font;
+use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
 
 final class MetadataTest extends TestCase
@@ -134,6 +136,20 @@ final class MetadataTest extends TestCase
         $word = str_repeat('A', 65535);
         $html = '<meta name=keywords content="'.$word.', '.$word.'">';
         self::assertSame(['Keywords' => $word], $this->properties(Pdf::html($html)->output()));
+    }
+
+    public function testRepeatedAndEmptyKeywordsUseBoundedMemory(): void
+    {
+        $html = '<meta name=keywords content="Books,'.str_repeat('ink,,', 150000).'0">'
+            .'<meta name=keywords content="ink, Ink, 0, paper">';
+        $flow = Flow::read($html, new Paper());
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $metadata = $flow->metadata();
+        $allocated = memory_get_peak_usage() - $before;
+
+        self::assertSame('Books, ink, 0, Ink, paper', $metadata['keywords']);
+        self::assertLessThan(4 * 1024 * 1024, $allocated);
     }
 
     private function properties(string $pdf): array

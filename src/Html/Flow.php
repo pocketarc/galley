@@ -125,11 +125,14 @@ final readonly class Flow implements IteratorAggregate
             } elseif ($name === 'description') {
                 $description ??= $value;
             } else {
-                foreach (explode(',', $value) as $keyword) {
-                    $word = trim($keyword, ' ');
+                $offset = 0;
+                while ($offset < strlen($value)) {
+                    $length = strcspn($value, ',', $offset);
+                    $word = trim(substr($value, $offset, $length), ' ');
                     if ($word !== '') {
                         $keywords[$word] = $word;
                     }
+                    $offset += $length + 1;
                 }
             }
         }
