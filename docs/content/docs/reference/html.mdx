@@ -53,6 +53,7 @@ sources:
   - tests/FunctionalColorParsingTest.php
   - tests/HiddenAttributeTest.php
   - tests/HslColorTest.php
+  - tests/LineHeightUnitTest.php
   - tests/LogicalSelectorTest.php
   - tests/LogicalSelectorWptTest.php
   - tests/MarginBoxCssTest.php
@@ -228,13 +229,19 @@ Galley accepts `12.7mm` (48 pixels) and `12pt` (16 pixels). It rejects `10mm` an
 
 The available relative units depend on where the length appears.
 
-| Context | Basis for `1em` and `1rem` | Other relative units |
-| --- | --- | --- |
-| Root `font-size` | 16 pixels | `%` of 16 pixels |
-| Media query width or height | 16 pixels | None |
-| `@page` size | Root font size | None |
-| `@page` margins, width and height | Root font size | `%` of the [sheet dimension](/reference/html/#page-size-and-margins) |
-| Block dimensions, spacing and borders | Root font size | [Viewport units](/reference/html/#viewport-units) use the first sheet's printable area. [Widths and their limits](/reference/html/#width-limits) and [horizontal margins and padding](/reference/html/#block-margins-and-padding) accept `%` of the parent's content width on the current sheet. |
+| Context | `1em` and `1rem` | `1lh` and `1rlh` | Other relative units |
+| --- | --- | --- | --- |
+| Root `font-size` | 16 pixels | 20 pixels | `%` of 16 pixels |
+| Media query width or height | 16 pixels | 20 pixels | None |
+| `@page` size | Root font size | Root line height | None |
+| `@page` margins, width and height | Root font size | Root line height | `%` of the [sheet dimension](/reference/html/#page-size-and-margins) |
+| Block dimensions, spacing and borders | Root font size | Root line height | [Viewport units](/reference/html/#viewport-units) use the first sheet's printable area. [Widths and their limits](/reference/html/#width-limits) and [horizontal margins and padding](/reference/html/#block-margins-and-padding) accept `%` of the parent's content width on the current sheet. |
+
+### Line height units
+
+`1lh` equals the element's line height. `1rlh` equals the root element's line height. Galley uses one [font size](/reference/html/#root-font-size) throughout the document and does not accept the `line-height` property, so both units give the same length.
+
+Galley multiplies the font size by 1.25 and rounds up to a whole pixel before applying the multiplier in the length. At `17px`, one line is 22 pixels high. A block with `min-height: 3lh` reserves 66 pixels and `padding-top: .5rlh` adds 11 pixels. At `20px`, one line is 25 pixels high, so Galley rejects `.5rlh` because it gives 12.5 pixels.
 
 ### Viewport units
 
@@ -255,7 +262,7 @@ In a parent 120 pixels wide on that first sheet, `width: 50%` gives 60 pixels an
 
 `font-size` applies only to `html`. It takes a positive length and defaults to `16px`. The rules `:root { font-size: 125% }` and `html { font-size: 1.25rem }` each set the text size to 20 pixels throughout the document. The inline style `<html style="font-size: 1.25em">` has the same effect.
 
-The winning value also sets the size of `em` and `rem` in page and block declarations, even those that appear earlier. At 20 pixels, `margin: 2em` in `@page` gives 40 pixels on every side. In a media query, `2em` still means 32 pixels.
+Page and block declarations use the winning root font size even if they appear earlier. For example, `:root { font-size: 1lh }` uses the initial line height of 20 pixels to set the font size. In `@page { margin: 1lh 2em }`, the top and bottom margins are then 25 pixels and the side margins are 40 pixels. In a media query, `1lh` still means 20 pixels and `2em` still means 32 pixels.
 
 ## Media queries
 

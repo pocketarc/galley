@@ -44,7 +44,7 @@ final class Length
         $unit = strtolower($parts[2]);
         $absolute = isset(self::PIXELS_PER_UNIT[$unit]);
         $unit = match (true) {
-            $absolute, $unit === 'em', $unit === 'rem' => $unit,
+            $absolute, in_array($unit, ['em', 'rem', 'lh', 'rlh'], true) => $unit,
             $percentage && $unit === '%' => '%',
             $viewport => self::viewportUnit($unit),
             default => null,
@@ -88,10 +88,20 @@ final class Length
         return $this->key ??= $this->whole.'.'.$this->fraction.$this->unit;
     }
 
+    public static function normalLineHeight(int $fontSizePx): int
+    {
+        if ($fontSizePx < 1 || $fontSizePx > self::MAX_PIXELS) {
+            throw new InvalidArgumentException('The font size must be between 1 and 19200 pixels.');
+        }
+
+        return intdiv(5 * $fontSizePx + 3, 4);
+    }
+
     public function resolve(int $fontSizePx = self::INITIAL_FONT_SIZE, ?int $percentOf = null, ?Paper $paper = null): int
     {
         [$basis, $divisor] = match ($this->unit) {
             'em', 'rem' => [$fontSizePx, 1],
+            'lh', 'rlh' => [self::normalLineHeight($fontSizePx), 1],
             '%' => [$percentOf, 100],
             'vw' => [$paper?->printableWidthPx, 100],
             'vh' => [$paper?->printableHeightPx, 100],
