@@ -16,7 +16,6 @@ final class Markup
         'meta' => ['charset', 'name', 'content'],
         'link' => ['rel', 'href'],
         'body' => ['lang', 'style'],
-        'span' => ['lang', 'style'],
         'br' => ['style'],
         'wbr' => ['style'],
     ];
@@ -35,12 +34,19 @@ final class Markup
         ], true);
     }
 
+    public static function isInlineText(string $tag): bool
+    {
+        return in_array($tag, [
+            'span', 'strong', 'b', 'em', 'i', 'cite', 'dfn', 'var', 'code', 'kbd', 'samp',
+        ], true);
+    }
+
     public static function defaultDisplay(string $tag): ?string
     {
-        return match ($tag) {
-            'html', 'body' => 'block',
-            'span', 'br', 'wbr' => 'inline',
-            default => self::isContentBlock($tag) ? 'block' : null,
+        return match (true) {
+            $tag === 'html', $tag === 'body', self::isContentBlock($tag) => 'block',
+            $tag === 'br', $tag === 'wbr', self::isInlineText($tag) => 'inline',
+            default => null,
         };
     }
 
@@ -74,7 +80,7 @@ final class Markup
             $closing = $opening[1] === '/';
             $tag = strtolower($opening[2]);
             $block = self::isContentBlock($tag);
-            $allowed = $block ? ['lang', 'style'] : (self::ATTRIBUTES[$tag] ?? null);
+            $allowed = $block || self::isInlineText($tag) ? ['lang', 'style'] : (self::ATTRIBUTES[$tag] ?? null);
             if ($allowed === null) {
                 throw new InvalidArgumentException("Unsupported HTML element: <{$tag}>.");
             }

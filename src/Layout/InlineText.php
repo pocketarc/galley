@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Layout;
 
+use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Language;
 use PocketArc\Galley\Html\TextRun;
 
@@ -15,12 +16,18 @@ final class InlineText
     private ?string $original = null;
     private bool $pendingBreak = false;
     private array $styles = [];
+    private array $fonts = [];
     private string $activeColor;
     private ?Language $activeLanguage = null;
+    private Font $activeFont;
 
-    public function __construct(private readonly string $baseColor, private readonly ?string $language)
-    {
+    public function __construct(
+        private readonly string $baseColor,
+        private readonly ?string $language,
+        private readonly Font $baseFont,
+    ) {
         $this->activeColor = $baseColor;
+        $this->activeFont = $baseFont;
     }
 
     public function opportunity(): void
@@ -41,13 +48,17 @@ final class InlineText
             return;
         }
 
-        // Color and language offsets refer to the text after whitespace
-        // collapses across span boundaries.
+        // Style offsets refer to text after whitespace collapses across inline elements.
         $offset = strlen($this->text);
         if ($this->pendingBreak && $piece[0] !== ' ') {
             $this->breaks[$offset] = true;
         }
         $this->pendingBreak = false;
+        $font = is_string($part) ? $this->baseFont : ($part->font ?? $this->baseFont);
+        $previousFont = $this->fonts === [] ? $this->baseFont : $this->fonts[array_key_last($this->fonts)];
+        if ($font !== $previousFont) {
+            $this->fonts[$offset] = $font;
+        }
         $color = is_string($part) ? $this->baseColor : $part->color;
         $language = $part instanceof TextRun ? $part->language : null;
         if ($language !== null && strcasecmp($language->tag, $this->language ?? '') === 0) {
@@ -104,15 +115,42 @@ final class InlineText
         return $source === $line ? null : $source;
     }
 
-    public function takeStyles(int $offset, int $length): array
+    public function fonts(): array
+    {
+        $length = strlen($this->text);
+        if ($this->fonts === [] || ($this->start === 0 && array_key_last($this->fonts) < $length)) {
+            return $this->fonts;
+        }
+        $remaining = [];
+        foreach ($this->fonts as $at => $font) {
+            if ($at >= $this->start + $length) {
+                break;
+            }
+            $remaining[max(0, $at - $this->start)] = $font;
+        }
+
+        return $remaining;
+    }
+
+    public function takeStyles(int $offset, int $length): LineStyle
     {
         // When the sheet width changes, wrapping can resume mid-span.
         $offset += $this->start;
+        while (($at = key($this->fonts)) !== null && $at <= $offset) {
+            $this->activeFont = $this->fonts[$at];
+            next($this->fonts);
+        }
+        $firstFont = $this->activeFont;
+        $fonts = [];
+        while (($at = key($this->fonts)) !== null && $at < $offset + $length) {
+            $fonts[$at - $offset] = $this->activeFont = $this->fonts[$at];
+            next($this->fonts);
+        }
         while (($at = key($this->styles)) !== null && $at <= $offset) {
             [$this->activeColor, $this->activeLanguage] = $this->styles[$at];
             next($this->styles);
         }
-        $first = $this->activeColor;
+        $firstColor = $this->activeColor;
         $colors = [];
         $languages = $this->activeLanguage === null ? [] : [0 => $this->activeLanguage];
         while (($at = key($this->styles)) !== null && $at < $offset + $length) {
@@ -128,6 +166,7 @@ final class InlineText
             next($this->styles);
         }
 
-        return [$first, $colors, $languages];
+        return new LineStyle($firstColor, $firstFont,
+            colorChanges: $colors, languageChanges: $languages, fontChanges: $fonts);
     }
 }
