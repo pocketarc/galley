@@ -104,6 +104,7 @@ final class Stylesheet
     private ?SplObjectStorage $layoutTargets = null;
     private ?SplObjectStorage $links = null;
     private bool $recordingTargets = false;
+    private bool $needsPageTotal = false;
     private bool $unprintablePage = false;
     private array $counterStyles = [];
     private BookmarkCounterStyles $bookmarkStyles;
@@ -453,7 +454,14 @@ final class Stylesheet
 
     public function hasLayoutTargets(): bool
     {
-        return $this->layoutTargets !== null;
+        return $this->layoutTargets !== null || $this->needsPageTotal;
+    }
+
+    public function generatedPageTotal(): int
+    {
+        $this->needsPageTotal = true;
+
+        return $this->targetValues['total'] ?? 1;
     }
 
     public function layoutTarget(Element $element): ?LayoutTarget
@@ -481,6 +489,7 @@ final class Stylesheet
         if ($this->unprintablePage) {
             throw new InvalidArgumentException("A character in the page reference is missing from Galley's built-in fonts.");
         }
+        $this->needsPageTotal = false;
         $this->layoutTargets = null;
         foreach ($namedDestinations as $name) {
             $target = $this->trackTarget($name);

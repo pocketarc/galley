@@ -121,6 +121,99 @@ final class GeneratedTargetTest extends PaginationTestCase
         $this->assertPdfPages($css, '<p hidden>B</p><p>A</p>'.self::FEES, ['A2Fees']);
     }
 
+    #[TestWith(['p::before', '<p>A</p>', 'counter(pages)', '2'])]
+    #[TestWith(['p::after', '<p>A</p>', 'counters(pages, ".", upper-roman)', 'II'])]
+    #[TestWith(['p::after', '<p>A</p>', 'counter(\70 ages, decimal-leading-zero)', '02'])]
+    #[TestWith(['p::before', '<p>A</p>', 'attr(title, counter(pages))', '2'])]
+    #[TestWith(['p::before', '<p>A</p>', 'var(--total)', '2'])]
+    #[TestWith(['li::marker', '<ol><li>A</li></ol>', 'counter(pages)', '2'])]
+    #[TestWith(['li::marker', '<ol style="list-style-position:inside"><li>A</li></ol>', 'counter(pages)', '2'])]
+    #[TestWith(['p::before::marker', '<p>A</p>', 'counter(pages)', '2'])]
+    public function testGeneratedTextShowsTheSheetCountWithoutATarget(string $selector, string $body, string $value, string $expected): void
+    {
+        $base = 'div {break-before:page} :root {--total:counter(pages)}';
+        if ($selector === 'p::before::marker') {
+            $base .= 'p::before {display:list-item; content:"X"}';
+        }
+        $render = static fn (string $content) => Pdf::html('<style>'.$base.$selector.' {content:'.$content.'}</style>'
+            .$body.'<div>Fees</div>');
+        $pdf = $render($value);
+        self::assertCount(2, $pdf->papers);
+        self::assertSame($render('"'.$expected.'"')->output(), $pdf->output());
+    }
+
+    public function testSheetCountIncludesBlankSheetsRegardlessOfCounterResets(): void
+    {
+        $css = '@page {counter-set:page 9; counter-increment:pages 7} @page :blank {counter-increment:page 0}'
+            .'nav {counter-reset:reversed(pages)} nav::after {counter-set:pages 4; content:counter(pages)}'
+            .'p {break-before:right} p::before {content:counters(pages, ".")}';
+        $this->assertPdfPages($css, '<nav>A</nav><p>B</p>', ['A3', '', '3B']);
+    }
+
+    public function testSheetCountAndCrossReferencesStabilizeTogether(): void
+    {
+        $css = '@page:nth(3) {counter-set:page 7} p {break-before:right}'
+            .'a::after {content:target-counter(attr(href), page) "/" counter(pages)}';
+        $this->assertPdfPages($css, '<a href="#x">A</a><p id=x>X</p>', ['A7/3', '', 'X']);
+    }
+
+    public function testASecondDigitInTheSheetCountAddsASheetWithoutAnId(): void
+    {
+        $css = '@page {size:40px 20px; margin:0} nav::after {content:counter(pages)}';
+        $body = '<nav>ABC</nav>'.str_repeat('<p>X</p>', 9);
+        $this->assertPdfPages($css, $body, ['ABC1', '1', ...array_fill(0, 9, 'X')]);
+    }
+
+    public function testGalleyRejectsSheetCountsThatKeepChanging(): void
+    {
+        $css = '@page {size:10px 20px; margin:0} p::before {content:counter(pages, symbols(cyclic "AB" "A"))}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Page references did not settle.');
+        Pdf::html('<style>'.$css.'</style><p></p>');
+    }
+
+    public function testGeneratedSheetCountsDoNotChangeElementCounterScope(): void
+    {
+        $css = 'body {counter-reset:Part PAGES 6} p {counter-increment:Part} p + p {break-before:page}'
+            .'p::after {content:counter(Part) "/" counter(pages)} p::before {content:counter(PAGES)}';
+        $base = '<style>p + p {break-before:page}</style>';
+        self::assertSame(Pdf::html($base.'<p>6A1/2</p><p>6B2/2</p>')->output(),
+            Pdf::html('<style>'.$css.'</style><p>A</p><p>B</p>')->output());
+    }
+
+    #[TestWith(['p::after {content:counter(pages)}', '<p hidden>A</p>', false])]
+    #[TestWith(['p::after {display:none; content:counter(pages)}', '<p>A</p>', false])]
+    #[TestWith(['p::after {display:block; content-visibility:hidden; content:counter(pages)}', '<p>A</p>', false])]
+    #[TestWith(['p::after {content:attr(title, counter(pages))}', '<p title="">A</p>', false])]
+    #[TestWith(['p::after {content:counter(pages) attr(title raw-string)}', '<p>A</p>', false])]
+    #[TestWith(['p::marker {content:counter(pages)}', '<p>A</p>', false])]
+    #[TestWith(['p::after {content:attr(title, counter(pages))}', '<p>A</p>', true])]
+    #[TestWith(['li::marker {content:counter(pages)}', '<ol><li>A</li></ol>', true])]
+    public function testGalleyMeasuresOnlyVisibleSheetCounts(string $rule, string $body, bool $expected): void
+    {
+        self::assertSame($expected, $this->needsMeasurement($rule, $body));
+    }
+
+    public function testRunningTitlesAndBookmarksCanIncludeTheSheetCount(): void
+    {
+        $base = '@page {margin:40px; @top-center {content:string(Title)}} p {break-before:page}'
+            .'h1 {string-set:Title content(after); bookmark-label:content() content(after)}';
+        $body = '<h1>A</h1><p>B</p>';
+        $html = '<style>'.$base.'h1::after {content:counter(pages, upper-roman)}</style>'.$body;
+        $fixed = '<style>'.$base.'h1::after {content:"II"}</style>'.$body;
+        self::assertSame(Pdf::html($fixed)->output(), Pdf::html($html)->output());
+        self::assertStringContainsString('/Title <'.bin2hex('AII').'>', Pdf::html($html)->output());
+    }
+
+    public function testOnlyTheFinalSheetCountMustHaveAPrintableSymbol(): void
+    {
+        $css = '@counter-style Code {system:cyclic; symbols:"一" "B"} p {break-before:page} nav::after {content:counter(pages, Code)}';
+        $this->assertPdfPages($css, '<nav>A</nav><p>X</p>', ['AB', 'X']);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('A character in the page reference is missing');
+        Pdf::html('<style>'.$css.'</style><nav>A</nav>');
+    }
+
     public function testGalleyRejectsInvalidLeaderDeclarations(): void
     {
         $this->expectException(InvalidArgumentException::class);

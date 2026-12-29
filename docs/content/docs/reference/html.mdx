@@ -2124,7 +2124,7 @@ Both the heading and the page header read `3. Returns`. The default PDF bookmark
 
 | Property | Values on the pseudo-element |
 | --- | --- |
-| `content` | One or more [quoted strings](#css-strings), [`attr()` expressions](#bookmark-labels-from-attributes), [cross-references](#cross-references), [quotation marks](#inline-quotations) or [element counters](#element-counters) in any order. `none` and `normal` each suppress the text. |
+| `content` | One or more [quoted strings](#css-strings), [`attr()` expressions](#bookmark-labels-from-attributes), [cross-references](#cross-references), [quotation marks](#inline-quotations), [element counters](#element-counters) or the [sheet count](#sheet-count-in-generated-text) in any order. `none` and `normal` each suppress the text. |
 | [`quotes`](#inline-quotations) | `auto`, `none`, `match-parent`, one or more pairs of quoted strings, `inherit`, `initial` or `unset` |
 | [Counters](#element-counters) | `counter-reset`, `counter-increment` and `counter-set` |
 | [`contain`](#style-containment) | The same values as on the originating element. `inherit` copies that element’s computed `contain` value. |
@@ -2187,6 +2187,23 @@ With the default font, the label reads `ABCD..`. The paragraph below it uses the
 With `content: ""`, Galley creates an empty box. A block can still have a height, padding and borders. An inline box can affect the line height. Use `content: none` to remove the box. Block properties require a winning block display value. Set `string-set` and bookmark properties on the element itself, subject to the usual restrictions on those properties.
 
 In [running titles](#running-headers-and-footers) and [bookmark labels](#pdf-bookmarks), `content(before)` and `content(after)` read just that element's prefix or suffix. They keep the original case (`a3.` in this example), collapse ordinary whitespace and trim it at both ends. An absent or suppressed side gives an empty string. Use `content()` or `content(text)` for the element's original text. Both omit generated text, including any on descendants. [`content(first-letter)`](#first-letters) can take its initial from generated text.
+
+#### Sheet count in generated text
+
+Use `counter(pages)` in `::before`, `::after` or [`::marker`](#list-markers) to print the total number of sheets. The count includes [inserted blank sheets](#blank-pages). You can print it without an ID or link.
+
+```html
+<style>
+  h1::after { content: " (" counter(pages) " pages)" }
+  h2 { break-before: right }
+</style>
+<h1>Orders</h1>
+<h2>Fees</h2>
+```
+
+The cover reads `Orders (3 pages)`. Galley inserts a blank left-hand sheet so that `Fees` starts on the right. With `counters(pages, ".", upper-roman)`, the count reads `III`. The separator has no effect because `pages` has one value.
+
+If the count changes how the text wraps, Galley recalculates it with the same [16-pass limit as page references](#page-numbers-in-cross-references). Galley rejects `counter(page)` and `counters(page, ".")` in these pseudo-elements. Use [`target-counter()`](#page-numbers-in-cross-references) for the page number of a destination.
 
 ### Cross-references
 
