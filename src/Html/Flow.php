@@ -67,10 +67,17 @@ final readonly class Flow implements IteratorAggregate
             $root?->getAttribute('lang'), $document->title, $background);
     }
 
-    private static function firstPageName(Element $parent, Stylesheet $styles, string $name): ?string
-    {
+    private static function firstPageName(
+        Element $parent,
+        Stylesheet $styles,
+        string $name,
+        bool $preserveBreaks = false,
+    ): ?string {
+        $preserveBreaks = $styles->preservesBreaks($parent, $preserveBreaks);
+        // A preserved newline can leave a blank line on the first sheet
+        // even if the first visible text starts on a different named page.
         foreach ($parent->childNodes as $node) {
-            if ($node instanceof Text && preg_match('/\S/', $node->data)) {
+            if ($node instanceof Text && preg_match($preserveBreaks ? '/\S|\n/' : '/\S/', $node->data)) {
                 return $name;
             }
             if (!$node instanceof Element || $styles->hidesSubtree($node)) {
@@ -80,7 +87,7 @@ final readonly class Flow implements IteratorAggregate
                 return $name;
             }
             if ($node->localName === 'span' || Markup::isContentBlock($node->localName)) {
-                $first = self::firstPageName($node, $styles, $styles->pageName($node) ?? $name);
+                $first = self::firstPageName($node, $styles, $styles->pageName($node) ?? $name, $preserveBreaks);
                 if ($first !== null) {
                     return $first;
                 }
@@ -140,15 +147,31 @@ final readonly class Flow implements IteratorAggregate
         yield from $this->children($this->document, '', $this->styles->rootColor, $this->styles->rootAlignment);
     }
 
-    private function children(HTMLDocument|Element $parent, string $name, string $color, TextAlignment $alignment): Generator
-    {
+    private function children(
+        HTMLDocument|Element $parent,
+        string $name,
+        string $color,
+        TextAlignment $alignment,
+        bool $preserveBreaks = false,
+    ): Generator {
         foreach ($parent->childNodes as $node) {
             if ($node instanceof Text) {
-                if (preg_match('/[^\t\n\f\r\x20-\x7e]/', $node->data)) {
+                $text = $node->data;
+                if (preg_match('/[^\t\n\f\r\x20-\x7e]/', $text)) {
                     throw new InvalidArgumentException('Galley supports only printable ASCII text.');
                 }
 
-                yield $node->data;
+                $start = 0;
+                while ($preserveBreaks && ($end = strpos($text, "\n", $start)) !== false) {
+                    if ($end > $start) {
+                        yield substr($text, $start, $end - $start);
+                    }
+                    yield BreakType::Line;
+                    $start = $end + 1;
+                }
+                if ($start < strlen($text)) {
+                    yield substr($text, $start);
+                }
                 continue;
             }
 
@@ -167,12 +190,14 @@ final readonly class Flow implements IteratorAggregate
                 if ($tag === 'body') {
                     unset($style['background-color']);
                 }
-                $children = $this->children($node, $pageName, $style['color'], $childAlignment);
+                $children = $this->children($node, $pageName, $style['color'], $childAlignment,
+                    $this->styles->preservesBreaks($node, $preserveBreaks));
                 yield new Block($style, $children, $pageName, $childAlignment);
             } elseif ($tag === 'br') {
                 yield BreakType::Line;
             } elseif (in_array($tag, ['html', 'head', 'span'], true)) {
-                yield from $this->children($node, $this->styles->pageName($node) ?? $name, $color, $alignment);
+                yield from $this->children($node, $this->styles->pageName($node) ?? $name, $color, $alignment,
+                    $tag === 'span' && $this->styles->preservesBreaks($node, $preserveBreaks));
             } elseif (!in_array($tag, ['title', 'meta', 'style', 'link'], true)) {
                 throw new InvalidArgumentException("Unsupported HTML element: <{$tag}>.");
             }
