@@ -71,6 +71,24 @@ final class PdfOutlineTest extends TestCase
         self::assertStringContainsString('/XYZ 2963.40 660.00 null]', $objects[array_key_first($items)]);
     }
 
+    #[TestWith([Font::Courier])]
+    #[TestWith([Font::TimesRoman])]
+    public function testBookmarksSkipExtraSpaceAboveTextInTallLines(Font $font): void
+    {
+        $html = '<style>@page {size:900px 4000px; margin:20px} html {line-height:3600px}</style><h1>End</h1>';
+        $pdf = Pdf::html($html, font: $font);
+        [$objects, , $items] = self::outline($pdf);
+        self::assertStringContainsString('15.00 1632.00 Tm', $pdf->output());
+        self::assertStringContainsString('/XYZ 15.00 1642.50 null]', $objects[array_key_first($items)]);
+    }
+
+    public function testTightLinesKeepTheBookmarkWithinThePage(): void
+    {
+        $html = '<style>html {line-height:1px}</style><h1>Start</h1>';
+        [$objects, , $items] = self::outline(Pdf::html($html, new Paper(120, 80, 0)));
+        self::assertStringContainsString('/XYZ 0 60.00 null]', $objects[array_key_first($items)]);
+    }
+
     public function testRepeatedTitlesHaveDistinctDestinationsOnDifferentNamedSheets(): void
     {
         $html = '<style>html {line-height:32px} @page {size:200px 120px; margin:10px}'
@@ -80,8 +98,8 @@ final class PdfOutlineTest extends TestCase
         self::assertSame(['Stock', 'Stock'], array_values($items));
         [$first, $second] = array_keys($items);
         self::assertSame(1, preg_match('~/Kids \[(\d+) 0 R (\d+) 0 R\]~', $objects[2], $pages));
-        self::assertStringContainsString("/Dest [{$pages[1]} 0 R /XYZ 7.50 82.50 null]", $objects[$first]);
-        self::assertStringContainsString("/Dest [{$pages[2]} 0 R /XYZ 13.50 112.50 null]", $objects[$second]);
+        self::assertStringContainsString("/Dest [{$pages[1]} 0 R /XYZ 7.50 78.00 null]", $objects[$first]);
+        self::assertStringContainsString("/Dest [{$pages[2]} 0 R /XYZ 13.50 108.00 null]", $objects[$second]);
         self::assertNotSame(self::reference($objects[$first], 'SE'), self::reference($objects[$second], 'SE'));
     }
 
@@ -145,6 +163,17 @@ final class PdfOutlineTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('No paragraph is open at </p>.');
         Pdf::html($html);
+    }
+
+    public function testParagraphBookmarkSkipsBlankLinesAndExtraLineSpacing(): void
+    {
+        $html = '<style>@page {size:900px 4000px; margin:20px} html {line-height:3600px}'
+            .'p {bookmark-level:1; bookmark-label:"Total"}</style><p><br>42</p>';
+        $pdf = Pdf::html($html);
+        [$objects, , $items] = self::outline($pdf);
+        self::assertSame(['Total'], array_values($items));
+        self::assertSame(1, preg_match('~/Kids \[\d+ 0 R (\d+) 0 R\]~', $objects[2], $pages));
+        self::assertStringContainsString("/Dest [{$pages[1]} 0 R /XYZ 15.00 1642.50 null]", $objects[array_key_first($items)]);
     }
 
     public function testSeparateParagraphsKeepTheirOwnDestinationsWithOmittedEndTags(): void
