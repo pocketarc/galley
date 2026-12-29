@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Tests;
 
 use Dom\HTMLDocument;
+use Dom\HTMLElement;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -136,6 +137,19 @@ final class FilteredSiblingTest extends TestCase
         self::assertCount(2, (new ReflectionProperty($selector, 'filters'))->getValue($selector));
     }
 
+    #[TestWith([':nth-child(1 of[title]):nth-last-child(1 of :nth-child(odd of [title]))'])]
+    #[TestWith([':nth-last-child(1 of :nth-child(odd of [title])):nth-child(1 of[title])'])]
+    public function testNestedFiltersReadEachTitleOncePerQuery(string $input): void
+    {
+        $document = HTMLDocument::createFromString('<!doctype html><p title=A></p><p title=B></p>');
+        $document->registerNodeClass(HTMLElement::class, CountedSibling::class);
+        $paragraphs = iterator_to_array($document->querySelectorAll('p'));
+        $selector = Selector::parse($input);
+
+        self::assertSame([$paragraphs[0]], iterator_to_array($selector->elements($document)));
+        self::assertSame([1, 1], array_column($paragraphs, 'titleReads'));
+    }
+
     public function testNestedFiltersReadTheCurrentDocumentOnEachQuery(): void
     {
         $document = HTMLDocument::createFromString('<!doctype html><p id=a class=item></p><p id=b class=item></p>');
@@ -209,5 +223,19 @@ final class FilteredSiblingTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('Unsupported CSS selector');
         Pdf::html('<style media="screen">'.$selector.' {color:navy}</style><p>Orders</p>');
+    }
+}
+
+final class CountedSibling extends HTMLElement
+{
+    public int $titleReads = 0;
+
+    public function getAttribute(string $qualifiedName): ?string
+    {
+        if ($qualifiedName === 'title') {
+            ++$this->titleReads;
+        }
+
+        return parent::getAttribute($qualifiedName);
     }
 }
