@@ -119,7 +119,8 @@ final class InlineFontTest extends PaginationTestCase
         self::assertSame(1, substr_count($pdf, ' Tm '));
         self::assertSame(1, substr_count($pdf, '/S /H1 '));
         self::assertStringContainsString('/Title <'.bin2hex('abcdef').'>', $pdf);
-        self::assertStringContainsString("0.750000 Tc /F4 15.00 Tf <41> Tj\n/Span << /Lang (fr) >> BDC\n"
+        self::assertStringContainsString('/Properties << /L1 << /Lang (fr) >> >>', $pdf);
+        self::assertStringContainsString("0.750000 Tc /F4 15.00 Tf <41> Tj\n/Span /L1 BDC\n"
             ."/F6 15.00 Tf <42> Tj\n/F8 15.00 Tf <43> Tj\n/F6 15.00 Tf <44> Tj\nEMC\n"
             ."/F2 15.00 Tf <45> Tj\n/F1 15.00 Tf\n0 Tc\n/F4 15.00 Tf <46> Tj", $pdf);
         foreach (['Times-Roman', 'Times-Bold', 'Times-BoldItalic', 'Courier'] as $name) {

@@ -50,7 +50,7 @@ final class Markup
         };
     }
 
-    public static function validate(string $html): void
+    public static function validate(string $html): string
     {
         if (str_contains($html, "\0")) {
             throw new InvalidArgumentException('HTML must not contain null bytes.');
@@ -58,6 +58,10 @@ final class Markup
 
         $offset = 0;
         $seen = [];
+        $heading = null;
+        $paragraphOpen = false;
+        $normalized = '';
+        $copied = 0;
         while (preg_match('~<[a-zA-Z!?/]~', $html, $start, PREG_OFFSET_CAPTURE, $offset)) {
             $offset = $start[0][1];
             if (preg_match('~<!--(?!-?>).*?(--!?>)~As', $html, $comment, 0, $offset) && $comment[1] === '-->') {
@@ -75,10 +79,33 @@ final class Markup
             $offset += strlen($opening[0]);
             $closing = $opening[1] === '/';
             $tag = strtolower($opening[2]);
-            $allowed = self::isContentBlock($tag) || self::isInlineText($tag)
-                ? ['lang', 'style'] : (self::ATTRIBUTES[$tag] ?? null);
+            $block = self::isContentBlock($tag);
+            $allowed = $block || self::isInlineText($tag) ? ['lang', 'style'] : (self::ATTRIBUTES[$tag] ?? null);
             if ($allowed === null) {
                 throw new InvalidArgumentException("Unsupported HTML element: <{$tag}>.");
+            }
+
+            // The parser can close a hidden heading at a block element and expose the remaining text.
+            if (!$closing && $block && $heading !== null) {
+                throw new InvalidArgumentException('Use only text and inline elements inside a heading.');
+            }
+            $role = TextRole::tryFrom($tag);
+            if ($role !== null && $role !== TextRole::P) {
+                if ($closing && $heading !== $role) {
+                    throw new InvalidArgumentException('Invalid HTML markup.');
+                }
+                $heading = $closing ? null : $role;
+            }
+            if ($block) {
+                if ($closing && $tag === 'p' && !$paragraphOpen) {
+                    throw new InvalidArgumentException('No paragraph is open at </p>. Starting a block element closes the current paragraph.');
+                }
+                // Some HTML parsers nest <search> inside the preceding paragraph.
+                if (!$closing && $tag === 'search' && $paragraphOpen) {
+                    $normalized .= substr($html, $copied, $start[0][1] - $copied).'</p>';
+                    $copied = $start[0][1];
+                }
+                $paragraphOpen = !$closing && $tag === 'p';
             }
 
             if (!$closing) {
@@ -105,6 +132,8 @@ final class Markup
                 $offset = $endTag[0][1];
             }
         }
+
+        return $copied === 0 ? $html : $normalized.substr($html, $copied);
     }
 
     private static function attributes(string $html, int $offset, string $tag, array $allowed): int
