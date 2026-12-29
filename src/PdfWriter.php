@@ -20,6 +20,8 @@ final class PdfWriter
     // Acrobat limits strings to 65,535 decoded bytes (PDF Reference 1.4, Table C.1).
     public const int MAX_STRING_BYTES = 65535;
     private const int MAX_ARRAY_ITEMS = 8191;
+    // The 8,191-element limit allows 4,095 key-value pairs per Nums array.
+    private const int NUMBER_TREE_CAPACITY = self::MAX_ARRAY_ITEMS >> 1;
     public const int MAX_PAGES = self::MAX_ARRAY_ITEMS;
 
     public static function write(iterable $pages, Flow $flow): array
@@ -190,7 +192,7 @@ final class PdfWriter
         }
         $objects[5] = '<< /Type /StructElem /S /Document /P 4 0 R /K ['.self::documentKids($objects, $parts).'] >>';
         $objects[6] = self::numberTree($objects, $parentTree);
-        $ranges = $labels->ranges();
+        $ranges = $labels->ranges(count($papers), self::NUMBER_TREE_CAPACITY);
         $labelEntry = $ranges === [] ? '' : ' /PageLabels '.self::numberTree($objects, $ranges);
         $outlineEntry = $bookmarks->write($objects);
         $objects[1] = "<< /Type /Catalog /Pages 2 0 R{$lang}{$preferences}{$outlineEntry}{$labelEntry}"
@@ -281,14 +283,12 @@ final class PdfWriter
 
     private static function numberTree(array &$objects, array $pairs): string
     {
-        // The 8,191-element limit allows 4,095 key-value pairs per Nums array.
-        $capacity = intdiv(self::MAX_ARRAY_ITEMS, 2);
-        if (count($pairs) <= $capacity) {
+        if (count($pairs) <= self::NUMBER_TREE_CAPACITY) {
             return '<< /Nums ['.implode(' ', $pairs).'] >>';
         }
 
         $leaves = [];
-        foreach (array_chunk($pairs, $capacity, true) as $leaf) {
+        foreach (array_chunk($pairs, self::NUMBER_TREE_CAPACITY, true) as $leaf) {
             $limits = array_key_first($leaf).' '.array_key_last($leaf);
             $objects[] = "<< /Limits [{$limits}] /Nums [".implode(' ', $leaf).'] >>';
             $leaves[] = count($objects).' 0 R';
