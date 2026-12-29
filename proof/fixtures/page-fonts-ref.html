@@ -1,0 +1,19 @@
+<!doctype html>
+<style>
+  @page {
+    size: 240px 80px;
+    margin: 20px;
+    @top-left { content: "Orders"; font-family: Times; font-weight: bold; font-style: italic; }
+    @top-right { content: "Paid"; font-family: Helvetica; }
+    @bottom-right { content: "Page 1"; font-family: Courier; font-weight: bold; font-style: oblique; }
+  }
+  @page :left {
+    size: 288px 80px;
+    margin: 20px 24px;
+    @top-left { font-family: Courier; }
+    @bottom-right { content: "Page 2"; }
+  }
+  p + p { break-before: page; }
+</style>
+<p>Order 17</p>
+<p>0123456789</p>

@@ -1,0 +1,18 @@
+<!doctype html>
+<link rel="match" href="page-fonts-ref.html">
+<style>
+  @page {
+    size: 30ch 80px;
+    margin: 20px 2.5ch;
+    font-family: "Missing, Font", serif;
+    font-weight: 900;
+    font-style: italic;
+    @top-left { content: "Orders"; font-weight: lighter; }
+    @top-right { content: "Paid"; font-family: sans-serif; font-weight: normal; font-style: normal; }
+    @bottom-right { content: "Page " counter(page); font-family: monospace; }
+  }
+  @page :left { font-family: Courier; }
+  p + p { break-before: page; }
+</style>
+<p>Order 17</p>
+<p>0123456789</p>

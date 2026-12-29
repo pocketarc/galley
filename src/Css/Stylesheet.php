@@ -103,9 +103,9 @@ final class Stylesheet
 
     public function paperFor(string $name, int $index): Paper
     {
-        [$key, $variant, $rules] = $this->pageStyle($name, $index);
+        [$key, $variant, $rules, $font] = $this->pageStyle($name, $index);
 
-        return $this->papers[$key][$variant] ??= $this->resolvePaper($rules);
+        return $this->papers[$key][$variant] ??= $this->resolvePaper($rules, $font);
     }
 
     public function pageBackgroundFor(string $name, int $index): ?string
@@ -125,18 +125,19 @@ final class Stylesheet
 
     public function pageOutlineFor(string $name, int $index): ?array
     {
-        [, , $rules] = $this->pageStyle($name, $index);
+        [, , $rules, $font] = $this->pageStyle($name, $index);
         if (($rules['outline-style'][1] ?? null) !== 'solid') {
             return null;
         }
-        $width = $this->pixels($rules['outline-width'][1] ?? null) ?? Declarations::MEDIUM_LINE_WIDTH_PX;
+        $width = $this->pixels($font, $rules['outline-width'][1] ?? null) ?? Declarations::MEDIUM_LINE_WIDTH_PX;
         if ($width === 0) {
             return null;
         }
         $color = Color::resolve($rules['outline-color'][1] ?? null, $this->pageColor($rules));
         $offset = $rules['outline-offset'][1] ?? null;
 
-        return [$color, $width, $offset?->resolve($this->fontSizePx, $this->lineHeightPx, $this->font) ?? 0];
+        return [$color, $width, $offset?->resolve($this->fontSizePx, $this->lineHeightPx, $font,
+            rootFont: $this->font) ?? 0];
     }
 
     public function hidesSubtree(Element $element): bool
@@ -235,7 +236,8 @@ final class Stylesheet
     private function hasPaperRule(string $kind): bool
     {
         foreach ($this->pageRules as $rules) {
-            if (isset($rules[$kind]) && array_any(array_keys($rules[$kind]), $this->affectsPaper(...))) {
+            if (isset($rules[$kind]) && array_any(array_keys($rules[$kind]), fn (string $property) =>
+                $this->affectsPaper($property) || str_starts_with($property, 'font-'))) {
                 return true;
             }
         }
@@ -290,18 +292,26 @@ final class Stylesheet
         $named = false;
         $firstOnly = false;
         $bySide = false;
-        foreach ($style as $property => [[, $byName, $firstCount, $sideCount]]) {
+        $usesFont = false;
+        foreach ($style as $property => [[, $byName, $firstCount, $sideCount], $value]) {
             if (!$this->affectsPaper($property)) {
                 continue;
             }
             $named = $named || $byName;
             $firstOnly = $firstOnly || $firstCount > 0;
             $bySide = $bySide || $sideCount > 0;
+            $usesFont = $usesFont || ($value instanceof Length && $value->usesFontFace())
+                || ($property === 'size' && is_array($value) && ($value[0]->usesFontFace() || $value[1]->usesFontFace()));
         }
 
+        [$font, $weight] = self::resolveFont($style, $this->font, $this->rootDefaults->weight);
         $variant = $firstOnly ? 'first' : ($bySide ? $side : 'all');
+        // Page size can depend on the page font when a winning declaration uses ch, ex or cap.
+        if ($usesFont) {
+            $variant .= ':'.$font->value;
+        }
 
-        return $this->pageStyles[$name][$position] = [$named ? $name : '', $variant, $style];
+        return $this->pageStyles[$name][$position] = [$named ? $name : '', $variant, $style, $font, $weight];
     }
 
     private function pageColor(array $rules): string
@@ -311,7 +321,7 @@ final class Stylesheet
 
     public function marginsFor(string $name, int $index): array
     {
-        [, , $rules] = $this->pageStyle($name, $index);
+        [, , $rules, $font, $weight] = $this->pageStyle($name, $index);
         $pageColor = $this->pageColor($rules);
         $boxes = [];
         foreach (self::MARGIN_BOXES as $box => [$horizontal, $vertical]) {
@@ -320,7 +330,9 @@ final class Stylesheet
             if ($content === null) {
                 continue;
             }
+            [$boxFont] = self::resolveFont($rules, $font, $weight, $prefix);
             $boxes[$box] = [
+                'font' => $boxFont,
                 'content' => $content,
                 'text-align' => $rules[$prefix.'text-align'][1] ?? $horizontal,
                 'vertical-align' => $rules[$prefix.'vertical-align'][1] ?? $vertical,
@@ -336,12 +348,13 @@ final class Stylesheet
         ];
     }
 
-    private function pixels(?Length $length, ?int $percentOf = null, ?Paper $paper = null): ?int
+    private function pixels(Font $font, ?Length $length, ?int $percentOf = null): ?int
     {
-        return $length?->resolve($this->fontSizePx, $percentOf, $paper, $this->lineHeightPx, $this->font);
+        return $length?->resolve($this->fontSizePx, $percentOf, lineHeightPx: $this->lineHeightPx,
+            font: $font, rootFont: $this->font);
     }
 
-    private function pageBorderWidths(array $page): array
+    private function pageBorderWidths(array $page, Font $font): array
     {
         $paper = $this->defaults;
         $hasDefaults = $paper->hasBorder();
@@ -355,14 +368,14 @@ final class Stylesheet
             : array_fill(0, 4, Declarations::MEDIUM_LINE_WIDTH_PX);
         foreach (Declarations::BORDER_WIDTHS as $index => $name) {
             if (isset($page[$name])) {
-                $widths[$index] = $this->pixels($page[$name]);
+                $widths[$index] = $this->pixels($font, $page[$name]);
             }
         }
 
         return $widths;
     }
 
-    private function resolvePaper(array $rules): Paper
+    private function resolvePaper(array $rules, Font $font): Paper
     {
         $page = array_map(static fn (array $entry) => $entry[1], $rules);
         $defaults = $this->defaults;
@@ -370,23 +383,23 @@ final class Stylesheet
         $height = $defaults->heightPx;
         $size = $page['size'] ?? 'auto';
         if (is_array($size)) {
-            $width = $this->pixels($size[0]);
-            $height = $this->pixels($size[1]);
+            $width = $this->pixels($font, $size[0]);
+            $height = $this->pixels($font, $size[1]);
         } elseif (($size === 'portrait' && $width > $height) || ($size === 'landscape' && $height > $width)) {
             [$width, $height] = [$height, $width];
         }
-        $top = $this->pixels($page['margin-top'] ?? null, $height) ?? $defaults->marginTopPx;
-        $right = $this->pixels($page['margin-right'] ?? null, $width) ?? $defaults->marginRightPx;
-        $bottom = $this->pixels($page['margin-bottom'] ?? null, $height) ?? $defaults->marginBottomPx;
-        $left = $this->pixels($page['margin-left'] ?? null, $width) ?? $defaults->marginLeftPx;
-        $paddingTop = $this->pixels($page['padding-top'] ?? null, $height) ?? $defaults->paddingTopPx;
-        $paddingRight = $this->pixels($page['padding-right'] ?? null, $width) ?? $defaults->paddingRightPx;
-        $paddingBottom = $this->pixels($page['padding-bottom'] ?? null, $height) ?? $defaults->paddingBottomPx;
-        $paddingLeft = $this->pixels($page['padding-left'] ?? null, $width) ?? $defaults->paddingLeftPx;
-        [$borderTop, $borderRight, $borderBottom, $borderLeft] = $this->pageBorderWidths($page);
-        $width = $this->sheetLength($page['width'] ?? null, $width,
+        $top = $this->pixels($font, $page['margin-top'] ?? null, $height) ?? $defaults->marginTopPx;
+        $right = $this->pixels($font, $page['margin-right'] ?? null, $width) ?? $defaults->marginRightPx;
+        $bottom = $this->pixels($font, $page['margin-bottom'] ?? null, $height) ?? $defaults->marginBottomPx;
+        $left = $this->pixels($font, $page['margin-left'] ?? null, $width) ?? $defaults->marginLeftPx;
+        $paddingTop = $this->pixels($font, $page['padding-top'] ?? null, $height) ?? $defaults->paddingTopPx;
+        $paddingRight = $this->pixels($font, $page['padding-right'] ?? null, $width) ?? $defaults->paddingRightPx;
+        $paddingBottom = $this->pixels($font, $page['padding-bottom'] ?? null, $height) ?? $defaults->paddingBottomPx;
+        $paddingLeft = $this->pixels($font, $page['padding-left'] ?? null, $width) ?? $defaults->paddingLeftPx;
+        [$borderTop, $borderRight, $borderBottom, $borderLeft] = $this->pageBorderWidths($page, $font);
+        $width = $this->sheetLength($font, $page['width'] ?? null, $width,
             $left + $borderLeft + $paddingLeft + $paddingRight + $borderRight + $right);
-        $height = $this->sheetLength($page['height'] ?? null, $height,
+        $height = $this->sheetLength($font, $page['height'] ?? null, $height,
             $top + $borderTop + $paddingTop + $paddingBottom + $borderBottom + $bottom);
 
         return new Paper($width, $height, 0, $top, $right, $bottom, $left,
@@ -395,13 +408,13 @@ final class Stylesheet
             borderTopPx: $borderTop, borderRightPx: $borderRight, borderBottomPx: $borderBottom, borderLeftPx: $borderLeft);
     }
 
-    private function sheetLength(?Length $content, int $size, int $insets): int
+    private function sheetLength(Font $font, ?Length $content, int $size, int $insets): int
     {
         if ($content === null) {
             return $size;
         }
 
-        return $insets + $this->pixels($content, $size);
+        return $insets + $this->pixels($font, $content, $size);
     }
 
     public function pageName(Element $element): ?string
@@ -443,11 +456,12 @@ final class Stylesheet
         return false;
     }
 
-    private static function resolveFont(array $style, Font $parent, string $parentWeight): array
+    private static function resolveFont(array $style, Font $parent, string $parentWeight, string $prefix = ''): array
     {
-        $weight = FontWeight::resolve($style['font-weight'][1] ?? null, $parentWeight);
-        $face = FontWeight::face($style['font-family'][1] ?? $parent, $weight);
-        $slanted = isset($style['font-style']) ? $style['font-style'][1] !== 'normal' : $parent->isSlanted();
+        $weight = FontWeight::resolve($style[$prefix.'font-weight'][1] ?? null, $parentWeight);
+        $face = FontWeight::face($style[$prefix.'font-family'][1] ?? $parent, $weight);
+        $styleName = $style[$prefix.'font-style'][1] ?? null;
+        $slanted = $styleName === null ? $parent->isSlanted() : $styleName !== 'normal';
 
         return [$face->withSlant($slanted), $weight];
     }
@@ -559,7 +573,7 @@ final class Stylesheet
         while (preg_match('/([^{}]*)([{}])\s*/A', $css, $block, 0, $offset)) {
             $offset += strlen($block[0]);
             if ($block[2] === '}') {
-                array_push($declarations, ...Declarations::parse($block[1], page: true));
+                array_push($declarations, ...Declarations::parse($block[1], page: true, strings: $strings));
 
                 return $declarations;
             }
@@ -572,7 +586,7 @@ final class Stylesheet
                 throw new InvalidArgumentException('The CSS @page rule is invalid.');
             }
             $offset += strlen($inner[0]);
-            array_push($declarations, ...Declarations::parse(substr($block[1], 0, $start), page: true));
+            array_push($declarations, ...Declarations::parse(substr($block[1], 0, $start), page: true, strings: $strings));
             array_push($declarations, ...Declarations::marginBox($name, $inner[1], $strings));
         }
 

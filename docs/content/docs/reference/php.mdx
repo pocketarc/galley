@@ -41,6 +41,7 @@ sources:
   - tests/MetadataTest.php
   - tests/MirroredMarginsTest.php
   - tests/PageBorderTest.php
+  - tests/PageFontTest.php
   - tests/PageGeometryTest.php
   - tests/PageNumberingTest.php
   - tests/PagePaddingTest.php
@@ -93,7 +94,7 @@ Galley marks the printed margin text as a pagination artifact in the PDF. It add
 
 ## Font
 
-The `$font` argument sets the initial font. Galley uses it to evaluate media queries and calculate the root element's `font-size`. The root element can set a [family](/reference/html/#root-font-family), a [style](/reference/html/#font-style) and a [weight](/reference/html/#font-weight) for page labels and body text. [Individual blocks](/reference/html/#block-fonts) can choose another font for their own measurements and text. The string-backed `Font` enum has twelve cases.
+The `$font` argument sets the initial font. Galley uses it to evaluate media queries and calculate the root element's `font-size`. The root element can set a [family](/reference/html/#root-font-family), a [style](/reference/html/#font-style) and a [weight](/reference/html/#font-weight) for page labels and body text. [Pages and margin boxes](/reference/html/#page-fonts) can override those settings for headers and footers. [Individual blocks](/reference/html/#block-fonts) can choose another font for their own measurements and text. The string-backed `Font` enum has twelve cases.
 
 | Case | PDF font | Character width at 16 pixels | `10ch` at 16 pixels |
 | --- | --- | --- | --- |

@@ -10,6 +10,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Css\MarginContent;
 use PocketArc\Galley\Css\Stylesheet;
+use PocketArc\Galley\Font;
 use PocketArc\Galley\Paper;
 
 final class MarginBoxCssTest extends TestCase
@@ -633,7 +634,8 @@ final class MarginBoxCssTest extends TestCase
             self::assertArrayHasKey($position, $boxes);
             $box = $boxes[$position];
             self::assertIsArray($box);
-            self::assertEqualsCanonicalizing(['content', 'text-align', 'vertical-align', 'color'], array_keys($box));
+            self::assertEqualsCanonicalizing(['font', 'content', 'text-align', 'vertical-align', 'color'], array_keys($box));
+            self::assertSame(Font::Courier, $box['font']);
             self::assertSame('000000', $box['color']);
             self::assertInstanceOf(MarginContent::class, $box['content']);
             self::assertSame($text, $box['content']->text(3, 12), $position);

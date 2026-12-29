@@ -20,7 +20,7 @@ List the families in order of preference. Include at least one supported family.
 | `serif` | Times-Roman |
 | `sans-serif` | Helvetica |
 
-Each block inherits its parent's font unless you set `font-family` on the block. Galley uses the root font for page numbers. For layout, the root element's `font-family` takes precedence over the font you pass to `Pdf::html()`. Galley still uses the font you pass to `Pdf::html()` to evaluate media queries and calculate the root element's `font-size`.
+Each block inherits its parent's font unless you set `font-family` on the block. By default, Galley uses the root element's font for page numbers. For layout, the root element's `font-family` takes precedence over the font you pass to `Pdf::html()`. Galley still uses the font you pass to `Pdf::html()` to evaluate media queries and calculate the root element's `font-size`.
 
 Use `h1 { font-weight: bold }` to print level 1 headings in bold. Courier, Times-Roman and Helvetica each have regular and bold faces. Galley calculates line breaks using the glyph widths of the selected face. Nested blocks inherit the font weight unless you set a different weight. Use `font-weight: normal` to return to the regular face.
 
@@ -148,6 +148,16 @@ To center a page number such as "Page 2 of 5" in the bottom margin, use `@page {
 
 Each page has 16 margin boxes for single-line labels. Use `@page { @right-middle { content: counter(page) } }` to center the page number in the right margin. Use `@bottom-right-corner` to put it where the bottom and right margins meet. Text in the side margins stays horizontal. Galley lays out body text independently of margin labels.
 
+Set `font-family`, `font-weight` or `font-style` in `@page` for all margin labels on a page. To change one label, override any of these properties in its margin box. In this example, Galley prints the title "Orders" in Helvetica and the page number in bold Helvetica. The body font stays the same.
+
+```css
+@page {
+  font-family: sans-serif;
+  @top-left { content: "Orders" }
+  @bottom-right { content: counter(page); font-weight: bold }
+}
+```
+
 Use `:left` and `:right` to put page numbers at the outer edges of facing pages.
 
 ```css
@@ -251,7 +261,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified inputs and references from Web Platform Tests (WPT) for 92 of its 151 visual comparisons.
+For 92 of its 152 visual comparisons, Proof uses unmodified inputs and references from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
@@ -303,7 +313,7 @@ The PHPUnit tests check how Galley parses heading selectors in all 28 [WPT examp
 
 Ten more pairs use WPT inputs and local references. The remaining pairs are entirely local. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
 
-PHPUnit checks the positions of all 16 letters in the WPT [margin box alignment test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/alignment-001-print.html). Before rendering, PHPUnit removes two unsupported font declarations from an in-memory copy of the HTML. Galley renders the letters in its default font, Courier.
+PHPUnit checks the position of each of the 16 letters in the WPT [margin box alignment test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/alignment-001-print.html). In an in-memory copy of the HTML, PHPUnit removes the unsupported `font-size` declaration and keeps `font-family: monospace`. Galley prints the letters in 16-pixel Courier.
 
 PHPUnit checks how Galley parses `display` in 163 cases from the [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-display/parsing). These cases and the margin box alignment check run separately from Proof.
 

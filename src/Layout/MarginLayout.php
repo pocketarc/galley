@@ -7,20 +7,16 @@ namespace PocketArc\Galley\Layout;
 use Generator;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Color;
-use PocketArc\Galley\Font;
 use PocketArc\Galley\Paper;
 
-final readonly class MarginLayout
+final class MarginLayout
 {
     private const string WIDTH_ERROR = 'The text in the page margin must fit on one line without overlapping adjacent boxes.';
     private const string HEIGHT_ERROR = 'The margin label must fit within the height of its box without overlapping adjacent boxes.';
 
-    private LineBreaker $breaker;
+    private array $breakers = [];
 
-    public function __construct(private Font $font, private int $fontSizePx, ?int $lineHeightPx = null)
-    {
-        $this->breaker = new LineBreaker($font, $fontSizePx, $lineHeightPx);
-    }
+    public function __construct(private readonly int $fontSizePx, private readonly int $lineHeightPx) {}
 
     public function lines(Paper $paper, array $boxes, int $page, int $pages): Generator
     {
@@ -38,12 +34,14 @@ final readonly class MarginLayout
         foreach ($boxes as $name => $box) {
             $text = $box['content']->text($page, $pages);
             $texts[$name] = $text;
-            $heights[$name] = $text === '' ? 0 : $this->breaker->lineHeight;
+            $heights[$name] = $text === '' ? 0 : $this->lineHeightPx;
+            $font = $box['font'];
+            $breaker = $this->breakers[$font->value] ??= new LineBreaker($font, $this->fontSizePx, $this->lineHeightPx);
             [$edge, $position] = explode('-', $name);
             $column = str_ends_with($name, '-corner') ? $position : $edge;
             $width = $columns[$column][1] ?? $rowWidth;
             $limit = intdiv($width * 1000, $this->fontSizePx);
-            $advances[$name] = $this->breaker->advanceIfFits($text, $limit)
+            $advances[$name] = $breaker->advanceIfFits($text, $limit)
                 ?? throw new InvalidArgumentException(self::WIDTH_ERROR);
         }
 
@@ -83,20 +81,20 @@ final readonly class MarginLayout
             }
             [$left, $width] = $horizontal[$name];
             [$top, $height] = $vertical[$name];
-            $spare = $height - $this->breaker->lineHeight;
+            $spare = $height - $this->lineHeightPx;
             if ($spare < 0) {
                 throw new InvalidArgumentException(self::HEIGHT_ERROR);
             }
             $space = $width - $advances[$name] * $this->fontSizePx / 1000;
             $x = $left + $box['text-align']->offset($space);
-            $y = $top + $this->breaker->baseline + match ($box['vertical-align']) {
+            $y = $top + $this->breakers[$box['font']->value]->baseline + match ($box['vertical-align']) {
                 'top' => 0,
                 'middle' => $spare / 2,
                 'bottom' => $spare,
                 default => throw new InvalidArgumentException('Galley does not support this declaration in a page margin box.'),
             };
             yield new TextLine($texts[$name], $x, $y, $this->fontSizePx,
-                color: $box['color'] ?? Color::BLACK, font: $this->font);
+                color: $box['color'] ?? Color::BLACK, font: $box['font']);
         }
     }
 

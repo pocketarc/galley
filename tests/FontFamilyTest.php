@@ -136,8 +136,8 @@ final class FontFamilyTest extends PaginationTestCase
     #[TestWith(['@media screen {html {font-family:Unknown}}'])]
     #[TestWith(['.unknown {font-family:Unknown}'])]
     #[TestWith(['span {font-family:Courier}'])]
-    #[TestWith(['@page {font-family:Courier}'])]
-    #[TestWith(['@page {@bottom-center {font-family:serif}}'])]
+    #[TestWith(['@page {font-family:Unknown}'])]
+    #[TestWith(['@page {@bottom-center {font-family:serif,}}'])]
     public function testUnsupportedValuesAndContextsFail(string $css): void
     {
         $this->expectException(InvalidArgumentException::class);

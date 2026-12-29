@@ -82,6 +82,11 @@ final class Length
         return $this->whole === 0 && $this->fraction === '';
     }
 
+    public function usesFontFace(): bool
+    {
+        return !$this->isZero() && in_array($this->unit, ['ch', 'ex', 'cap'], true);
+    }
+
     public function isPercentage(): bool
     {
         return $this->unit === '%';
