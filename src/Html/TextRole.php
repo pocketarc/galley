@@ -14,4 +14,17 @@ enum TextRole: string
     case H4 = 'h4';
     case H5 = 'h5';
     case H6 = 'h6';
+
+    public function bookmarkLevel(): ?int
+    {
+        return match ($this) {
+            self::P => null,
+            self::H1 => 1,
+            self::H2 => 2,
+            self::H3 => 3,
+            self::H4 => 4,
+            self::H5 => 5,
+            self::H6 => 6,
+        };
+    }
 }

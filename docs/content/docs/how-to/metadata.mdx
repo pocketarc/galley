@@ -6,8 +6,10 @@ audience: PHP developers preparing a PDF for readers
 sources:
   - src/Html/Flow.php
   - src/Html/TextRole.php
+  - src/PdfOutline.php
   - src/PdfWriter.php
   - tests/HeadingTest.php
+  - tests/PdfOutlineTest.php
   - tests/PdfTest.php
   - composer.json
 ---
@@ -29,5 +31,7 @@ Pdf::html($html)->save('1042.pdf');
 ## Check the result
 
 Look for `Order 1042 & returns` in the document properties. Galley asks the viewer to display this title, but a viewer may still show `1042.pdf`. The page should show only `Packing slip`, tagged as `H1`. The PDF catalog's `/Lang` entry should read `en-GB`.
+
+Open the viewer's [bookmarks panel](/reference/html/#pdf-bookmarks). It should contain a single entry, `Packing slip`. To set the document title without printing a heading or adding a bookmark, omit the `<h1>` from the example.
 
 If Galley rejects the language, use a hyphen rather than an underscore, as in `en-GB`. If the title contains non-ASCII characters, enable PHP's `mbstring` extension. This changes what you can put in the title, not the [characters you can print](/reference/html/#text).

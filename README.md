@@ -8,6 +8,8 @@ Use `<main>`, `<article>`, `<section>`, `<aside>`, `<nav>`, `<header>`, `<footer
 
 Use `<h1>` through `<h6>` for headings. Galley records each heading's level in the PDF. If your PDF reader supports heading navigation, you can jump between sections. By default, Galley uses the same font, size and spacing for headings and paragraphs. To make level 2 headings navy and add space above them, use `h2 { color: navy; padding-top: 8px }`.
 
+Galley adds a PDF bookmark for each HTML heading with visible text. For example, `<h1>Orders</h1><h2>Returns</h2>` puts Returns under Orders in the bookmarks panel. Select a bookmark to jump to the heading's first line, even if the heading spans multiple pages. If you use CSS to change how a heading is capitalized in print, the bookmark label keeps the original capitalization.
+
 Set the paper size with an `@page` rule in a `<style>` element. You can set the page margins and padding in the same rule. To control text wrapping, spacing and page breaks, put the CSS in the `<style>` element or in a block's `style` attribute.
 
 Use `white-space: pre-line` to print a mailing address with the line breaks from your HTML. Galley collapses each run of spaces and tabs to a single space and wraps long lines to fit. To treat line breaks inside a nested `<span>` as spaces, set `white-space: normal` on that span.
