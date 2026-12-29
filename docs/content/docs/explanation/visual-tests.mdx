@@ -85,6 +85,8 @@ sources:
   - proof/wpt/with-local-references/margin-boxes/content-008-print-ref.html
   - proof/wpt/with-local-references/margin-boxes/content-009-print.html
   - proof/wpt/with-local-references/margin-boxes/content-009-print-ref.html
+  - proof/wpt/with-local-references/page-margins/page-left-right-001-print.html
+  - proof/wpt/with-local-references/page-margins/page-left-right-001-print-ref.html
   - src/Css/CounterStyle.php
   - src/Css/Declarations.php
   - src/Css/Length.php
@@ -105,6 +107,7 @@ sources:
   - tests/CssTest.php
   - tests/FirstPageTest.php
   - tests/MarginBoxTest.php
+  - tests/MirroredMarginsTest.php
   - tests/NamedPageCssTest.php
   - tests/NamedPageProofTest.php
   - tests/NamedPageTest.php
@@ -138,7 +141,7 @@ The reference puts each label in an ordinary paragraph below a 192-pixel block. 
 
 ## What the upstream cases check
 
-Proof runs 45 comparisons in three groups. Five use [local fixtures](/how-to/visual-test/), 35 use unmodified [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) (WPT) and five pair unchanged WPT inputs with [local references for page counters](/explanation/visual-tests/#why-page-counters-use-local-references).
+Proof runs 46 comparisons. Five use [local fixtures](/how-to/visual-test/) and 35 use unmodified [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) (WPT). Six pair unchanged WPT inputs with local references. Five of those check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references) and one checks [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference).
 
 Of the 35 unmodified cases, 15 check named pages, five check pagination, seven check page sizing, three check orientation after the first page, four check margins relative to the root font size and one checks a print media query.
 
@@ -217,6 +220,14 @@ On Proof's 288-pixel-high sheet, the inputs reserve `4em` (64 pixels) above and 
 
 Pixels alone cannot tell a generated label from a paragraph in the same position. `MarginBoxTest.php` checks each input's label text, coordinates and PDF pagination markers.
 
+## Why facing pages use a local reference
+
+In [`page-left-right-001`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-left-right-001-print.html), the margins leave a 100-pixel square on each of four sheets measuring 600 by 300 pixels. The yellow body background fills that square. It appears at the bottom left on sheets one and three and at the top right on sheets two and four.
+
+The upstream reference uses `overflow: clip`, vertical block margins and `:nth-child()`. Galley supports none of the three. The local reference uses fixed-height blocks with zero page margins. A 200-pixel spacer puts the first yellow square at the bottom. A 500-pixel left margin puts the next square at the right edge.
+
+The reference positions the squares without [side selectors](/reference/html/#page-selectors), so reversing the sides would move all four squares in the test alone. `MirroredMarginsTest.php` also checks the position of each square and its text in the PDF.
+
 ## What can slip through
 
 Suppose Galley shifts every line down by two pixels in both files. The images can still match. A layout test that asserts the first baseline is 14 pixels below the top margin catches that error. A PDF structure test can also catch a missing paragraph tag that changes no pixels at all.
@@ -227,4 +238,4 @@ Pagination case 003 would still pass if Galley ignored `avoid` entirely. A separ
 
 Even a mismatch can pass for the wrong reason. A typo in the text could make pagination case 004 differ from its reference without adding the second page. Separate PHP tests check the expected text on each page, the sheet dimensions and the background rectangle.
 
-Only the 35 unmodified cases measure agreement with upstream WPT references. Galley renders both sides of all 45 comparisons. Proof makes no comparison with a browser.
+Only the 35 unmodified cases measure agreement with upstream WPT references. Galley renders both sides of all 46 comparisons. Proof makes no comparison with a browser.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Layout;
 
+use Closure;
 use Generator;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\PageBreak;
@@ -24,6 +25,7 @@ final class TextLayout
     private array $boxes = [];
     private Paper $paper;
     private string $pageName;
+    private int $sheetIndex;
     private int $rowCount = 0;
     private ?Row $previousRow = null;
     private array $empty = [];
@@ -36,6 +38,7 @@ final class TextLayout
     ) {
         $this->paper = $flow->paper;
         $this->pageName = $flow->firstPageName;
+        $this->sheetIndex = $resumeAfter > 0 ? 1 : 0;
         $this->breaker = new LineBreaker($font, $flow->fontSizePx);
     }
 
@@ -50,36 +53,48 @@ final class TextLayout
     {
         $layout = new self($font, $flow);
         $layout->validatePaper($flow->paper);
-        $resume = null;
-        if ($flow->hasFirstPageRules) {
-            $resume = static function (int $count, Row $next) use ($flow, $font): ?Generator {
-                if ($next->pageName !== $flow->firstPageName) {
-                    // The first row's layout already accounts for the next sheet's dimensions.
-                    return null;
-                }
-                if ($flow->paper == $flow->followingPaper($flow->firstPageName)) {
-                    return null;
-                }
-                $layout = new self($font, $flow, $count);
+        $onFirstOverflow = static function () use ($flow, $font): ?Closure {
+            if (self::sameArea($flow->paper, $flow->paperFor($flow->firstPageName, 1))) {
+                return null;
+            }
 
-                return Paginator::groups($layout->rows());
-            };
-        }
-        foreach (Paginator::groups($layout->rows(), $resume) as $rows) {
-            $paper = $rows[0]->paper ?? $flow->paper;
-            yield [$paper, Paginator::place($rows, $paper, $layout->breaker), $rows[0]->pageName ?? $flow->firstPageName];
+            return static fn (int $count): Generator => (new self($font, $flow, $count))->groups();
+        };
+        foreach ($layout->groups($onFirstOverflow) as $rows) {
+            $name = $rows[0]->pageName ?? $flow->firstPageName;
+            $measured = $rows[0]->paper ?? $flow->paper;
+            $paper = $flow->paperFor($name, $layout->sheetIndex);
+            if (!self::sameArea($measured, $paper)) {
+                throw new InvalidArgumentException('The printable width or height cannot change at an automatic page break '
+                    .'after the second sheet. Insert a forced page break or change the page name.');
+            }
+            yield [$paper, Paginator::place($rows, $paper, $layout->breaker), $name];
         }
     }
 
-    private function selectPage(string $name): void
+    private static function sameArea(Paper $a, Paper $b): bool
     {
-        if ($name !== $this->pageName) {
-            $this->pendingBefore = PageBreak::Forced;
-            $this->pageName = $name;
+        return $a->printableWidthPx === $b->printableWidthPx && $a->printableHeightPx === $b->printableHeightPx;
+    }
+
+    private function groups(?Closure $onFirstOverflow = null): Generator
+    {
+        foreach (Paginator::groups($this->rows(), $onFirstOverflow) as $rows) {
+            yield $rows;
+            ++$this->sheetIndex;
+        }
+    }
+
+    private function selectPage(string $name, PageBreak $before): Generator
+    {
+        if ($this->rowCount > 0 && ($name !== $this->pageName || $before === PageBreak::Forced)) {
+            // A preceding block can span several sheets and change which side the next section starts on.
+            yield PageBreak::Forced;
         } elseif ($this->resumeAfter === 0 || $this->rowCount !== $this->resumeAfter) {
             return;
         }
-        $this->paper = $this->flow->followingPaper($name);
+        $this->pageName = $name;
+        $this->paper = $this->flow->paperFor($name, $this->sheetIndex);
         $this->validatePaper($this->paper);
     }
 
@@ -211,14 +226,28 @@ final class TextLayout
             $this->boxes[] = $box;
         }
 
+        $started = false;
         $last = null;
         foreach ($children as $row) {
-            if ($last === null) {
+            if ($row === PageBreak::Forced) {
+                if ($last !== null) {
+                    if ($block->height !== null) {
+                        throw new InvalidArgumentException("The content exceeds the block's fixed height.");
+                    }
+                    // The block's bottom border belongs on its last row, even across a forced break.
+                    yield $last;
+                    $last = null;
+                }
+                yield $row;
+                continue;
+            }
+            if (!$started) {
+                $started = true;
                 $row->top = $start;
                 if ($block->minimumHeight > 0) {
                     $row->minimumBottom = max($row->minimumBottom, $minimumBottom + $block->borderWidth);
                 }
-            } else {
+            } elseif ($last !== null) {
                 if ($block->height !== null) {
                     $row->canBreakBefore = false;
                 }
@@ -227,8 +256,7 @@ final class TextLayout
                 }
                 yield $last;
             }
-            if ($block->height !== null && ($row->bottom > $minimumBottom
-                || ($last !== null && $row->breakBefore === PageBreak::Forced))) {
+            if ($block->height !== null && $row->bottom > $minimumBottom) {
                 $row->error ??= "The content exceeds the block's fixed height.";
             }
             $last = $row;
@@ -236,7 +264,7 @@ final class TextLayout
 
         $this->cursor = max($this->cursor, $minimumBottom) + $block->borderWidth;
         if ($last === null && $this->cursor > $start) {
-            $this->selectPage($block->pageName);
+            yield from $this->selectPage($block->pageName, $this->pendingBefore);
             $error = $box->measure($this->paper, $this->breaker);
             $last = new Row($start, $this->cursor, $this->paper, $this->pageName, $this->pendingBefore,
                 $this->boxes, error: $error);
@@ -259,7 +287,7 @@ final class TextLayout
         if ($text === '' && !$keepEmpty) {
             return;
         }
-        $this->selectPage($name);
+        yield from $this->selectPage($name, $this->pendingBefore->combine($this->pendingAfter));
         $paper = $this->paper;
         $error = $parent?->measure($paper, $this->breaker);
         $left = $parent->contentLeft ?? $paper->marginLeftPx;

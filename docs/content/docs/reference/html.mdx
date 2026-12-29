@@ -32,6 +32,7 @@ sources:
   - tests/FirstPageTest.php
   - tests/MarginBoxCssTest.php
   - tests/MarginBoxTest.php
+  - tests/MirroredMarginsTest.php
   - tests/NamedPageCssTest.php
   - tests/NamedPageTest.php
   - tests/PageGeometryTest.php
@@ -151,7 +152,7 @@ The [first row](/explanation/pagination/#which-block-names-the-sheet) determines
 
 The first physical sheet is always on the right. Neither a page name change nor a change to the running number restarts the sequence. A [landscape appendix](/how-to/page-breaks/#print-an-appendix-in-landscape) that starts on the second sheet begins on the left. None of its sheets match `:first`.
 
-A rule with `:left` or `:right` accepts only [margin boxes](/reference/html/#margin-boxes) and [page counter declarations](/reference/html/#counter-declarations). This applies to the whole rule if any selector in a comma-separated list includes a side.
+Rules with `:left` or `:right` accept all supported `@page` declarations, including [`size`, margins, `width` and `height`](/reference/html/#page-size-and-margins) and [page counters](/reference/html/#counter-declarations). They also accept [margin boxes](/reference/html/#margin-boxes). The same applies to named selectors and selector lists.
 
 Page pseudo-classes are case-insensitive and can repeat in any order. Repetition increases specificity without changing which sheets match. Both `:right:first` and `:first:right` match the first sheet. A selector combining `:left` with `:first` or `:right` is valid but never matches.
 
@@ -217,20 +218,34 @@ The following example combines percentage margins with a percentage width and vi
 
 The margins are 20 pixels at the top, 20 on the right, 30 at the bottom and 40 on the left. The printable width is half of 400 pixels, so the sheet becomes 260 pixels wide. Its height stays at 200 pixels. The printable area measures 200 by 150 pixels and the yellow block measures 100 by 75 pixels.
 
+### Printable dimensions at page breaks
+
+The printable width and height can change between sheets one and two and at any forced break. A [page name change](/reference/html/#named-pages), `break-before: page` or `break-after: page` forces a break.
+
+From sheet two onward, both printable dimensions must stay the same across each automatic break. The margins and the sheet dimensions can differ. For example, these rules leave 200 by 100 pixels for content on both sides.
+
+```css
+@page :right { size: 260px 120px; margin: 10px 20px 10px 40px }
+@page :left  { size: 280px 120px; margin: 10px 60px 10px 20px }
+```
+
 ### Page rules in media queries
 
-A matching group follows the same [page selector restrictions](/reference/html/#page-selectors). For `size` to apply, each enclosing list must also match without a width, height or orientation test. For example, `@media print, (width: 5in)` allows `size` because `print` matches on its own. If the match depends on a feature, Galley ignores `size` even with `!important`.
+For `size` to apply, each enclosing [media query list](/reference/html/#media-queries) must match without a width, height or orientation test. For example, `@media print, (width: 5in)` allows `size` because `print` matches on its own.
+
+If the match depends on a feature, Galley ignores only `size`, even with `!important`. All other declarations still participate in the [page cascade](/reference/html/#page-selectors), including margins, `width` and `height` on `:left` and `:right`.
 
 ```html
 <style media="print">
   @page { size: 4in 6in }
   @media (width: 8.5in) {
-    @page { size: 3in; margin: .25in }
+    @page :right { size: 3in; margin-left: .75in }
+    @page :left { size: 3in; margin-right: .75in }
   }
 </style>
 ```
 
-With the default US Letter paper, the width query matches. The result is a 4 by 6 inch sheet with a quarter-inch margin on every edge.
+With the default US Letter paper, the width query matches. Each sheet measures 4 by 6 inches. The inside margin is three quarters of an inch and the other margins stay at half an inch.
 
 ## Margin boxes
 
@@ -367,7 +382,7 @@ Galley rejects the page names `initial`, `inherit`, `unset`, `revert`, `revert-l
 
 Whitespace separates `@page` from a page name. The name and any pseudo-classes must stay together, as in `@page Report:first:right`. Galley rejects `@pageReport`, `@page Report :first`, `@page Report:right :first`, unsupported pseudo-classes such as `:blank` and empty entries in a selector list.
 
-Galley rejects `size`, `margin`, individual page margins, printable `width` and printable `height` in any rule with `:left` or `:right`. For example, `@page Report, :right { margin: 12px }` fails because one selector includes a side. The restriction applies even to selectors that never match and to rules in inactive media groups.
+Galley throws `InvalidArgumentException` if an automatic break onto the third or a later sheet changes the [printable width or height](/reference/html/#printable-dimensions-at-page-breaks). For example, with a printable width of 200 pixels on the right and 180 on the left, text can flow from the first sheet to the second. An automatic break onto the third sheet fails.
 
 Galley checks absolute lengths, root font sizes and media query lengths as it parses them. It resolves relative page and block lengths after the cascade. An unused page name never triggers a check of the resulting sheet dimensions.
 

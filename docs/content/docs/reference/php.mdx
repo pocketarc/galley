@@ -26,6 +26,7 @@ sources:
   - tests/FirstPageTest.php
   - tests/MarginBoxCssTest.php
   - tests/MarginBoxTest.php
+  - tests/MirroredMarginsTest.php
   - tests/PageGeometryTest.php
   - tests/PageNumberingTest.php
   - tests/PdfTest.php
@@ -44,6 +45,8 @@ Galley requires PHP `^8.4` and `ext-dom`. Titles with non-ASCII characters also 
 `$pdf->paper` is the [Paper](/reference/php/#paper) for the first sheet after Galley applies the [page rules](/reference/html/#page-size-and-margins). The `Paper` passed to `Pdf::html()` stays unchanged.
 
 `$pdf->papers` is a zero-indexed array with one `Paper` per output page in document order. Both properties are read-only. `$pdf->papers[0]` and `$pdf->paper` refer to the same object. Even an empty document has this first entry.
+
+With [mirrored margins](/how-to/page-numbers/#put-page-numbers-on-the-outer-edges-of-facing-pages), `$pdf->papers[0]->marginLeftPx` gives the inside margin on the first sheet. On the second sheet the inside margin is `$pdf->papers[1]->marginRightPx`.
 
 `count($pdf->papers)` gives the physical sheet count used by [`counter(pages)`](/reference/html/#page-counters). It includes sheets without visible labels. Resetting, incrementing or setting `page` leaves the array indexes and count unchanged. Sheets with different labels can share the same `Paper` object.
 
@@ -140,6 +143,7 @@ Here `$paper->printableWidthPx` is 180. The right margin becomes 20 pixels, or 1
 | `new Paper(...)` or `Pdf::html(...)` | `InvalidArgumentException` | The sheet width or height, including margins, is below 4 CSS pixels or above 19,200. Galley checks these limits again after applying `@page`, even if the text would fit. |
 | `new Paper(...)` | `InvalidArgumentException` | The default margin or any individual margin is negative, or the printable width or height is zero or negative. |
 | `Pdf::html(...)` | `InvalidArgumentException` | A sheet used by the document has too little printable space for one line and the font's narrowest character. At 16 pixels, both fonts need 20 pixels of height. Courier needs at least 10 pixels of width and Times-Roman needs at least 3. |
+| `Pdf::html(...)` | `InvalidArgumentException` | An [automatic break](/reference/html/#printable-dimensions-at-page-breaks) onto the third or a later sheet changes `printableWidthPx` or `printableHeightPx`. Both can change at the first break or any forced break. |
 | `Pdf::html(...)` | `InvalidArgumentException` | A block violates the [layout limits](/reference/html/#block-layout), a character is wider than the block, or content overflows a fixed height or forces a break inside it. |
 | `Pdf::html(...)` | `InvalidArgumentException` | A [margin box](/reference/html/#margin-boxes) uses an unsupported position, declaration, character, counter name or style. |
 | `Pdf::html(...)` | `InvalidArgumentException` | A counter declaration has multiple targets, an unknown counter or an amount outside the signed 32-bit range (`-2147483648` through `2147483647`). |
