@@ -48,11 +48,16 @@ final class LineBreakTest extends TestCase
         self::assertIsString($html);
         self::assertSame(1, preg_match('~<span id="testspan">(.*?)</span>~', $html, $input));
         self::assertSame(1, preg_match('~<div class="ref"><span>(.*?)</span>~', $html, $ref));
+        self::assertSame(1, preg_match('/font:\s*([^;]+);/', $html, $font));
         self::assertSame(1, preg_match('/sentenceWidth - (\d+)/', $html, $reduction));
-        $width = 12 * strlen($input[1]) - intval($reduction[1]);
-        $test = '<html style="font-size:20px"><div style="line-break:anywhere"><div style="width:'.$width.'px">'
+        $width = 306 - intval($reduction[1]);
+        $test = '<div style="font:'.$font[1].';line-break:anywhere"><div style="width:'.$width.'px">'
             .'<span>'.$input[1].'</span></div></div>';
-        self::assertSame(explode('<br/>', $ref[1]), array_column($this->lines($test), 'text'));
+        $lines = $this->lines($test);
+        self::assertSame(explode('<br/>', $ref[1]), array_column($lines, 'text'));
+        self::assertSame(Font::Helvetica, $lines[0]->font);
+        self::assertSame(36, $lines[0]->fontSizePx);
+        self::assertSame(36, $lines[1]->baselinePx - $lines[0]->baselinePx);
     }
 
     #[TestWith(['007', ['X XX.', '..']])]
