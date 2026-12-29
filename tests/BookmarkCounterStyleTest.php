@@ -59,6 +59,14 @@ final class BookmarkCounterStyleTest extends TestCase
         self::assertSame([$expected], self::labels($html));
     }
 
+    public function testGalleyFormatsBothPageCountersInBookmarksForAUnicodeTarget(): void
+    {
+        $css = 'h1 {bookmark-label:target-counters("#東京", page, ".", cjk-decimal) "/" target-counter("#東京", pages, thai)}'
+            .'p {break-before:page}';
+        $body = '<h1>Index</h1><p>A</p><p id="東京">B</p><p>C</p>';
+        self::assertSame(['三/๔'], self::labels('<style>'.$css.'</style>'.$body));
+    }
+
     public function testBookmarkNumbersFollowPageBreaksAndCrossReferences(): void
     {
         $html = <<<'HTML'

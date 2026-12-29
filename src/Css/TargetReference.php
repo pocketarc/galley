@@ -64,7 +64,7 @@ final readonly class TargetReference
             }
             ++$end;
             $counter = CounterReference::arguments($value, $end, $strings, $styles, $kind === 'counters');
-            if ($counter === null || $counter->name === 'pages' || ($counter->name === 'page' && $kind === 'counters')) {
+            if ($counter === null) {
                 return null;
             }
         }

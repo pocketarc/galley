@@ -152,7 +152,7 @@ final readonly class GeneratedText
                 $parts[] = $target;
                 continue;
             } elseif (($counter = CounterReference::read($value, $offset, $strings, $styles)) !== null) {
-                if ($pseudo && ($counter->name === 'page' || $counter->name === 'pages')) {
+                if ($pseudo && $counter->isPageCounter()) {
                     throw new InvalidArgumentException('Use the page and pages counters only in page margins, running titles or bookmarks.');
                 }
                 $parts[] = $counter;

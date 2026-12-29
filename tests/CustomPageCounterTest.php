@@ -133,7 +133,7 @@ final class CustomPageCounterTest extends TestCase
     #[TestWith(['p {counter-set:\44 efault}'])]
     #[TestWith(['p::before {content:counter(\70 age)}'])]
     #[TestWith(['p::before {content:counter(\6e one)}'])]
-    #[TestWith(['p::before {content:target-counter("#x", \70 ages)}'])]
+    #[TestWith(['p::before {content:target-counter("#x", \6e one)}'])]
     #[TestWith(['@page {counter-set:pages 3 \6e one}'])]
     #[TestWith(['@page {@top-left {content:counter(\52 evert-layer)}}'])]
     public function testEscapedNamesCannotBypassCounterRestrictions(string $rule): void

@@ -533,11 +533,16 @@ final class Stylesheet
 
     public function targetCounter(Element $target, CounterReference $counter): CounterValue|string
     {
-        if ($counter->name === 'page') {
-            $number = $this->targetValues === null ? ($this->layoutTarget($target)?->page ? 1 : null)
-                : ($this->targetValues['pages'][$this->targetKey($target)] ?? null);
+        if ($counter->isPageCounter()) {
+            if ($this->targetValues === null) {
+                return $this->layoutTarget($target)?->page ? new CounterValue($counter, [1]) : '';
+            }
+            $number = $this->targetValues['pages'][$this->targetKey($target)] ?? null;
+            if ($number === null) {
+                return '';
+            }
 
-            return $number === null ? '' : new CounterValue($counter, [$number]);
+            return new CounterValue($counter, [$counter->name === 'pages' ? $this->targetValues['total'] : $number]);
         }
         $levels = $this->counterTargets[$target][$counter->name] ?? null;
 
@@ -1371,7 +1376,7 @@ final class Stylesheet
             if ($target === null || !$this->visibleTarget($target)) {
                 continue;
             }
-            if ($reference->source === TextSource::FirstLetter || $reference->counter?->name === 'page') {
+            if ($reference->source === TextSource::FirstLetter || $reference->counter?->isPageCounter()) {
                 $request = $this->requireTarget($target);
                 if ($reference->source === TextSource::FirstLetter) {
                     $request->initial = true;

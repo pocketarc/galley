@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\InitialView;
 use PocketArc\Galley\Pdf;
 
 final class NamedDestinationTest extends TestCase
@@ -59,6 +60,25 @@ final class NamedDestinationTest extends TestCase
         self::assertStringEndsWith('/XYZ '.$coordinates.' null]', $position);
         self::assertStringContainsString('/Dest '.$position, $pdf);
         self::assertStringContainsString('/Contents <'.bin2hex('A..........2').'>', $pdf);
+    }
+
+    public function testGalleyUpdatesLinksAndNamedDestinationsWhenPageBreaksChange(): void
+    {
+        $rules = '@page {size:40px 40px; margin:0} @page:nth(3) {counter-set:page 7} @page:nth(4) {height:60px}'
+            .'@page:nth(5) {height:20px} p {break-inside:avoid} div {height:40px}'
+            .'a::after {content:target-counter(attr(href), page) "/" target-counters(attr(href), pages, ".")}';
+        $body = '<a href="#東京">A</a><br><a href="#🌱">B</a><br>C<br>D<br>E<p id="東京">X<br>Y</p><div id="🌱">Z</div>';
+        foreach ([false, true] as $compress) {
+            $pdf = Pdf::html('<style>'.$rules.'</style>'.$body, internalLinks: true, namedDestinations: ['東京', '🌱'],
+                compress: $compress, initialView: new InitialView(target: '🌱', zoomPercent: 125))->output();
+            self::assertSame(4, preg_match_all('~(\d+) 0 obj\n<< /Type /Page ~', $pdf, $pages));
+            foreach ([[2, '15', '東京', 'A7/4'], [3, '30', '🌱', 'B8/4']] as [$index, $top, $name, $label]) {
+                $position = '['.$pages[1][$index].' 0 R /XYZ 0.000000 '.$top.'.000000 null]';
+                self::assertSame($position, self::position($pdf, "\xfe\xff".mb_convert_encoding($name, 'UTF-16BE', 'UTF-8')));
+                self::assertStringContainsString('/Dest '.$position.' /Contents <'.bin2hex($label).'>', $pdf);
+            }
+            self::assertStringContainsString('/OpenAction ['.$pages[1][3].' 0 R /XYZ 0.000000 30.000000 1.25]', $pdf);
+        }
     }
 
     public function testIdsTakePrecedenceOverNamedAnchors(): void
