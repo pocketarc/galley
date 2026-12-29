@@ -18,11 +18,16 @@ final readonly class LineBreaker
     public function __construct(private Font $font, private int $sizePx, ?int $lineHeightPx = null)
     {
         $normalHeight = Length::normalLineHeight($sizePx);
-        $normalBaseline = intdiv(7 * $sizePx + 4, 8);
+        $normalBaseline = self::normalBaseline($sizePx);
         $this->lineHeight = $lineHeightPx ?? $normalHeight;
         // To balance the space above and below the text, round the baseline to the nearest pixel,
         // with ties toward +Y (down the page).
         $this->baseline = intdiv(2 * $normalBaseline + $this->lineHeight - $normalHeight + 1, 2);
+    }
+
+    public static function normalBaseline(int $sizePx): int
+    {
+        return intdiv(7 * $sizePx + 4, 8);
     }
 
     public function advanceIfFits(string $text, int $maxAdvance): ?int
