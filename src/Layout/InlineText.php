@@ -31,7 +31,10 @@ final class InlineText
     public function append(string|TextRun $part): void
     {
         $raw = is_string($part) ? $part : $part->text;
-        $display = is_string($part) ? $part : $part->display($this->original ?? $this->text, $this->language);
+        [$previous, $previousLanguage] = $this->styles === [] ? [$this->baseColor, null]
+            : $this->styles[array_key_last($this->styles)];
+        $display = is_string($part) ? $part
+            : $part->display($this->original ?? $this->text, $this->language, $previousLanguage->tag ?? $this->language);
         $trim = $this->text === '' || str_ends_with($this->text, ' ');
         $piece = self::collapse($display, $trim);
         if ($piece === '') {
@@ -50,8 +53,6 @@ final class InlineText
         if ($language !== null && strcasecmp($language->tag, $this->language ?? '') === 0) {
             $language = null;
         }
-        [$previous, $previousLanguage] = $this->styles === [] ? [$this->baseColor, null]
-            : $this->styles[array_key_last($this->styles)];
         if ($color !== $previous || $language?->tag !== $previousLanguage?->tag) {
             $this->styles[$offset] = [$color, $language];
         }
