@@ -29,6 +29,7 @@ sources:
   - src/Paper.php
   - src/Pdf.php
   - src/PdfWriter.php
+  - tests/AbsoluteLengthTest.php
   - tests/CssTest.php
   - tests/FirstPageTest.php
   - tests/MarginBoxCssTest.php
@@ -96,9 +97,13 @@ Galley chooses a value for each property separately. `!important` beats a normal
 
 ## Lengths
 
-Lengths take an unsigned integer or decimal. Only `0` can omit the unit. Each CSS length must resolve to a whole number of pixels from 0 through 19,200 (`200in`). At 96 pixels per inch, `.5in` gives 48 pixels. Galley rejects `0.5px` and `0.1in` because both give fractional pixels.
+Lengths take an unsigned integer or decimal followed immediately by a unit. Only `0` can omit the unit. Each length must resolve to a whole number of CSS pixels from 0 through 19,200 (`200in`).
 
-All lengths accept `px` and `in`. The available relative units depend on where the length appears.
+Galley accepts all seven absolute units wherever a length is allowed. Unit names are case-insensitive. At 96 CSS pixels per inch, `1in`, `2.54cm`, `25.4mm`, `101.6Q`, `72pt` and `6pc` all equal `96px`.
+
+Galley accepts `12.7mm` (48 pixels) and `12pt` (16 pixels). It rejects `10mm` and `10pt` because both give fractional pixels. Galley never rounds a length to the nearest pixel.
+
+The available relative units depend on where the length appears.
 
 | Context | Basis for `1em` and `1rem` | Other relative units |
 | --- | --- | --- |

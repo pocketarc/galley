@@ -8,6 +8,8 @@ sources:
   - proof/run.php
   - proof/Reftest.php
   - proof/Rasterizer.php
+  - proof/fixtures/absolute-lengths-print.html
+  - proof/fixtures/absolute-lengths-ref.html
   - proof/fixtures/page-count-print.html
   - proof/fixtures/page-numbering-print.html
   - proof/fixtures/page-numbering-ref.html
@@ -106,6 +108,7 @@ sources:
   - src/Paper.php
   - src/Pdf.php
   - src/PdfWriter.php
+  - tests/AbsoluteLengthTest.php
   - tests/CssTest.php
   - tests/FirstPageTest.php
   - tests/MarginBoxTest.php
@@ -147,9 +150,17 @@ In `variable-height-print.html`, one yellow paragraph [flows across four sheets]
 
 `variable-height-ref.html` forces the breaks and puts each body line in a separate 20-pixel block. It prints `1/4` through `4/4` as ordinary text. The comparison checks the positions of the lines, yellow background and footers. `MirroredMarginsTest.php` also checks the PDF for one paragraph tag and four content references.
 
+## Why the invoice reference uses pixels
+
+In `absolute-lengths-print.html`, the [media query](/reference/html/#media-queries) asks for a sheet `360pt` wide and `7.62cm` high. That matches Proof's starting paper of 480 by 288 pixels. If Galley checked the smaller sheet set by `@page` instead, the invoice would lose its blue border and yellow background.
+
+The fixture mixes [absolute units](/reference/html/#lengths) even within the same rule. The sheet measures `7.62cm` by `50.8mm`, with margins in picas and quarter-millimeters. The reference, `absolute-lengths-ref.html`, sets the sheet to `288px` by `192px` and the margins to `24px` at the top and bottom and `12px` on each side.
+
+At `15pt`, each Courier character takes 12 pixels. The 16 characters in `Invoice 12345678` exactly fill the `50.8mm` line, so `Payment due` wraps to the next line. The reference uses a `20px` font, a `192px` line and a `<br>` after the invoice number. If Galley converted `50.8mm` to 191 pixels, the number would move to the next line in the test alone.
+
 ## What the upstream cases check
 
-Proof runs 47 comparisons. Six use [local fixtures](/how-to/visual-test/) and 35 use unmodified [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) (WPT). Six pair unchanged WPT inputs with local references. Five of those check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references) and one checks [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference).
+Proof runs 48 comparisons. Seven use [local fixtures](/how-to/visual-test/) and 35 use unmodified [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) (WPT). Six pair unchanged WPT inputs with local references. Five of those check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references) and one checks [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference).
 
 Of the 35 unmodified cases, 15 check named pages, five check pagination, seven check page sizing, three check orientation after the first page, four check margins relative to the root font size and one checks a print media query.
 
@@ -213,7 +224,7 @@ In `media-queries-001`, the background starts red. The query turns it green for 
 
 The images can still differ because the test limits the body to `4in` (384 pixels). The reference leaves all six printable inches available. The sentence `This page should have a green background.` has 41 characters including spaces. At 9.6 pixels per character, Courier fits only 40 on the narrower line. The last word, `background.`, wraps in the test and stays on the first line in the reference.
 
-Proof uses Times-Roman on both sides whenever the input comes from WPT. With those [character widths](/explanation/pagination/#counting-lines), the sentence fits on one line in both files and the images match. The six local fixtures and their references use Courier.
+Proof uses Times-Roman on both sides whenever the input comes from WPT. With those [character widths](/explanation/pagination/#counting-lines), the sentence fits on one line in both files and the images match. The seven local fixtures and their references use Courier.
 
 ## Why page counters use local references
 
@@ -246,4 +257,4 @@ Pagination case 003 would still pass if Galley ignored `avoid` entirely. A separ
 
 Even a mismatch can pass for the wrong reason. A typo in the text could make pagination case 004 differ from its reference without adding the second page. Separate PHP tests check the expected text on each page, the sheet dimensions and the background rectangle.
 
-Only the 35 unmodified cases measure agreement with upstream WPT references. Galley renders both sides of all 47 comparisons. Proof makes no comparison with a browser.
+Only the 35 unmodified cases measure agreement with upstream WPT references. Galley renders both sides of all 48 comparisons. Proof makes no comparison with a browser.
