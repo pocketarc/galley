@@ -131,7 +131,7 @@ final class CustomPageCounterTest extends TestCase
     #[TestWith(['p {counter-set:\6e one 3}'])]
     #[TestWith(['p {counter-set:\69 nherit}'])]
     #[TestWith(['p {counter-set:\44 efault}'])]
-    #[TestWith(['p::before {content:counter(\70 age)}'])]
+    #[TestWith(['p::before {content:counter(\70 age, ".")}'])]
     #[TestWith(['p::before {content:counter(\6e one)}'])]
     #[TestWith(['p::before {content:target-counter("#x", \6e one)}'])]
     #[TestWith(['@page {counter-set:pages 3 \6e one}'])]

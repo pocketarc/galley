@@ -214,6 +214,108 @@ final class GeneratedTargetTest extends PaginationTestCase
         Pdf::html('<style>'.$css.'</style><nav>A</nav>');
     }
 
+    #[TestWith(['counter(page)'])]
+    #[TestWith(['counters(page, ".")'])]
+    #[TestWith(['counter(\70 age)'])]
+    #[TestWith(['attr(title, attr(data-code, counter(page)))'])]
+    #[TestWith(['var(--number)'])]
+    public function testPageNumberInGeneratedTextMatchesTheFirstPageOfThePseudoElement(string $value): void
+    {
+        $css = 'p {--number:counter(page); break-before:page} p::after {content:'.$value.'}';
+        $this->assertPdfPages($css, '<p>A</p><p>B</p>', ['A1', 'B2']);
+    }
+
+    public function testSuffixCanStartOnADifferentSheetFromItsElement(): void
+    {
+        $css = '@page {size:40px 20px; margin:0} p::before, p::after {content:counter(page)}';
+        $this->assertPdfPages($css, '<p>ABC</p>', ['1ABC', '2']);
+        $this->assertPdfPages($css, '<p>AB</p>', ['1AB1']);
+        $this->assertPdfPages($css, '<p>ABC<br>D</p>', ['1ABC', 'D2']);
+    }
+
+    public function testMultilineSuffixHasThePageNumberOfItsFirstLine(): void
+    {
+        $css = '@page {size:40px 20px; margin:0} p::after {content:"ABC" counter(page)}';
+        $this->assertPdfPages($css, '<p>AB</p>', ['ABAB', 'C1']);
+        $this->assertPdfPages($css, '<p>ABCD</p>', ['ABCD', 'ABC2']);
+    }
+
+    public function testPageNumbersAfterForcedBreaksInGeneratedBlocksReflectBlankSheetsAndResets(): void
+    {
+        $css = '@page:nth(3) {counter-set:page 7} p::after {display:block; break-before:right;'
+            .'content:counter(page) "/" counter(pages)}';
+        $this->assertPdfPages($css, '<p>A</p>', ['A', '', '7/3']);
+    }
+
+    public function testCrossReferencesAndGeneratedPageNumbersStabilizeTogether(): void
+    {
+        $css = '@page:nth(3) {counter-set:page 7} p {break-before:right} a::after {content:counter(page) "/"'
+            .' target-counter(attr(href), page)} p::before {content:counter(page) "/" counter(pages)}';
+        $this->assertPdfPages($css, '<a href="#東京">A</a><p id="東京">B</p>', ['A1/7', '', '7/3B']);
+    }
+
+    public function testRepeatedPageNumbersStayInOrderAcrossLayoutPasses(): void
+    {
+        $css = 'body {counter-reset:reversed(Part)} p {counter-increment:Part -1; break-before:page}'
+            .'p::before {content:counter(page)} p::after {content:target-counter("#x", Part) "/" counter(page)}';
+        $this->assertPdfPages($css, '<p>A</p><p>B</p><p id=x>C</p>', ['1A1/1', '2B1/2', '3C1/3']);
+    }
+
+    public function testGalleyRejectsPageNumbersThatKeepChanging(): void
+    {
+        $css = '@page {size:50px 20px; margin:0} @page:first {counter-set:page 10} @page:left {counter-set:page 2}'
+            .'p::after {content:" " counter(page)}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Page references did not settle.');
+        Pdf::html('<style>'.$css.'</style><p>ABC</p>');
+    }
+
+    public function testDeferredLabelsKeepTheirOwnPageNumbers(): void
+    {
+        $css = 'p {break-before:page} p::after {content:counter(page) target-text("#x", before)}'
+            .'#x::before {content:counter(page)}';
+        $this->assertPdfPages($css, '<p>A</p><p id=x>B</p>', ['A12', '2B22']);
+    }
+
+    public function testGalleyCanFormatGeneratedPageNumbersWithCustomSymbols(): void
+    {
+        $css = '@counter-style Code {system:cyclic; symbols:"一" "B"} p {break-before:page} p::before {content:counter(page, Code)}';
+        $this->assertPdfPages($css, 'A<p>X</p>', ['A', 'BX']);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('A character in the page reference is missing');
+        Pdf::html('<style>'.$css.'</style><p>X</p>');
+    }
+
+    public function testGalleyCanSkipMeasurementForUnusedPageNumbers(): void
+    {
+        $css = 'p::after {content:attr(title, counter(page))}';
+        self::assertFalse($this->needsMeasurement($css, '<p title="">A</p>'));
+        self::assertFalse($this->needsMeasurement($css, '<p hidden>A</p>'));
+        self::assertTrue($this->needsMeasurement($css, '<p>A</p>'));
+    }
+
+    public function testGeneratedPageNumbersRemainCorrectAfterPageBreakAdjustments(): void
+    {
+        $css = '@page {size:40px 40px; margin:0} @page:nth(3) {counter-set:page 7} @page:nth(4) {height:60px}'
+            .'@page:nth(5) {height:20px} p {break-inside:avoid} div {height:40px} p::before, div::after {content:counter(page)}';
+        $this->assertPdfPages($css, 'A<br>B<br>C<br>D<br>E<p>X<br>Y</p><div>Z</div>', ['AB', 'CD', 'E7X', 'YZ8']);
+    }
+
+    public function testGalleyCanRenderBothPageCountersInGeneratedTextWithoutAnId(): void
+    {
+        $css = 'p {break-before:page} p::before {content:counter(page)} p::after {content:counter(page) "/" counter(pages)}';
+        $this->assertPdfPages($css, '<p>A</p><p>B</p>', ['1A1/2', '2B2/2']);
+    }
+
+    public function testPageNumberCanAppearInBothAHeadingAndItsBookmark(): void
+    {
+        $rules = 'h1 {break-before:page; bookmark-label:content() content(after)}';
+        $body = 'X<h1>A</h1>';
+        $pdf = Pdf::html('<style>'.$rules.'h1::after {content:counter(page, upper-roman)}</style>'.$body);
+        self::assertSame(Pdf::html('<style>'.$rules.'h1::after {content:"II"}</style>'.$body)->output(), $pdf->output());
+        self::assertStringContainsString('/Title <'.bin2hex('AII').'>', $pdf->output());
+    }
+
     public function testGalleyRejectsInvalidLeaderDeclarations(): void
     {
         $this->expectException(InvalidArgumentException::class);

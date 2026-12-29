@@ -152,9 +152,6 @@ final readonly class GeneratedText
                 $parts[] = $target;
                 continue;
             } elseif (($counter = CounterReference::read($value, $offset, $strings, $styles)) !== null) {
-                if ($pseudo && $counter->name === 'page') {
-                    throw new InvalidArgumentException('Without a target, use counter(page) only in page margins, running titles or bookmarks.');
-                }
                 $parts[] = $counter;
                 continue;
             } else {
@@ -209,17 +206,7 @@ final readonly class GeneratedText
         }
         $attributes = [];
 
-        $parts = $this->bind($element, $styles, $attributes, false, [], raw: true);
-        // A missing required attribute can suppress the entire box.
-        if ($parts !== null && $this->hasCounters) {
-            foreach ($parts as $index => $part) {
-                if ($part instanceof CounterReference && $part->name === 'pages') {
-                    $parts[$index] = new CounterValue($part, [$styles->generatedPageTotal()]);
-                }
-            }
-        }
-
-        return $parts;
+        return $this->bind($element, $styles, $attributes, false, [], raw: true);
     }
 
     public static function expand(
