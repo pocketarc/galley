@@ -10,6 +10,8 @@ Use `@page { size: legal landscape }` to print on 14-by-8.5-inch paper. Galley s
 
 Use `@page :first` to set the size or margins of the first sheet. For example, `@page { size: landscape } @page :first { size: portrait }` makes the first sheet portrait and all subsequent sheets landscape. `$pdf->paper` describes the first sheet. `$pdf->papers` lists all sheets in page order. If you specify a block's width as a percentage, Galley calculates it from the parent's content width on each page.
 
+Use `break-before: page` to start a section on a new page. If your template already uses `page-break-before: always`, you can keep it. Galley treats both declarations as the same property and value in the CSS cascade. You can also use `page-break-after` and `page-break-inside`.
+
 To print an appendix in landscape, add `@page appendix { size: landscape }` and `.appendix { page: appendix }` to your stylesheet. Wrap the appendix in `<div class="appendix">`. Galley starts a new sheet when the page name changes. The first paragraph after the appendix uses the surrounding page style again. Page names are case-sensitive.
 
 To center a page number such as "Page 2 of 5" in the bottom margin, use `@page { @bottom-center { content: "Page " counter(page) " of " counter(pages) } }`. To hide the number on the cover, add `@page :first { @bottom-center { content: none } }`. The cover still counts as page 1. Each header or footer must fit on one line within its margin.
@@ -85,7 +87,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof runs 36 unmodified [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page). Fifteen cover named pages, five cover pagination, and eight cover page sizes. Three check which page rules apply after the first page. Four check how the root font size affects page margins. One covers print media queries. The tests and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`. The results apply only to these 36 tests.
+Proof runs 37 unmodified [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page). Fifteen cover named pages, five cover pagination, and nine cover page sizes. Three check which page rules apply after the first page. Four check how the root font size affects page margins. One covers print media queries. The tests and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`. The results apply only to these 37 tests.
 
 Proof compares five original [page counter inputs](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes) against local references. The upstream references use CSS Grid, which Galley does not support. The local references use fixed-height blocks and literal page numbers.
 

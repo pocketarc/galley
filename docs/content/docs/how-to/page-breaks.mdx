@@ -18,6 +18,7 @@ sources:
   - src/PdfWriter.php
   - tests/CssTest.php
   - tests/NamedPageTest.php
+  - tests/PageBreakAliasTest.php
   - tests/TextLayoutTest.php
 ---
 
@@ -37,6 +38,8 @@ Pdf::html($html)->save('order-1042.pdf');
 ```
 
 Open `order-1042.pdf`. The first page ends with `The Tempest`. The second starts with `Returns`. A long form can continue onto further pages.
+
+If your template already uses `page-break-before: always`, keep it. It forces the same break. To let the form share a page with the order, add `break-before: auto` after it in the same rule. If the older declaration has `!important`, add it to the override too.
 
 ## Reuse a break across orders
 

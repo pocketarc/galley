@@ -76,6 +76,8 @@ sources:
   - proof/wpt/css/css-page/page-size-004-print-ref.html
   - proof/wpt/css/css-page/page-size-005-print.html
   - proof/wpt/css/css-page/page-size-005-print-ref.html
+  - proof/wpt/css/css-page/page-size-009-print.html
+  - proof/wpt/css/css-page/page-size-009-print-ref.html
   - proof/wpt/css/css-page/page-size-010-print.html
   - proof/wpt/css/css-page/page-size-010-print-ref.html
   - proof/wpt/css/css-page/page-size-013-print.html
@@ -101,6 +103,7 @@ sources:
   - src/Css/PageBreak.php
   - src/Css/Stylesheet.php
   - src/Font.php
+  - src/Html/Block.php
   - src/Html/Flow.php
   - src/Layout/BlockBox.php
   - src/Layout/BlockWidth.php
@@ -120,6 +123,7 @@ sources:
   - tests/NamedPageProofTest.php
   - tests/NamedPageTest.php
   - tests/NamedPaperSizeTest.php
+  - tests/PageBreakAliasTest.php
   - tests/PageGeometryTest.php
   - tests/PageNumberingTest.php
   - tests/ReftestTest.php
@@ -164,9 +168,9 @@ At `15pt`, each Courier character takes 12 pixels. The 16 characters in `Invoice
 
 ## What the upstream cases check
 
-Proof runs 49 comparisons. Seven use [local fixtures](/how-to/visual-test/) and 36 use unmodified [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) (WPT). Six pair unchanged WPT inputs with local references. Five of those check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references) and one checks [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference).
+Proof runs 50 comparisons. Seven use [local fixtures](/how-to/visual-test/) and 37 use unmodified [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) (WPT). Six pair unchanged WPT inputs with local references. Five of those check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references) and one checks [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference).
 
-Of the 36 unmodified cases, 15 check named pages, five check pagination, eight check page sizing, three check orientation after the first page, four check margins relative to the root font size and one checks a print media query.
+Of the 37 unmodified cases, 15 check named pages, five check pagination, nine check page sizing, three check orientation after the first page, four check margins relative to the root font size and one checks a print media query.
 
 ### Named pages
 
@@ -197,6 +201,10 @@ Cases 001 through 003 of `page-size` put one label on each of three sheets. The 
 Cases 004 and 005 start with a square sheet, 100 pixels across in 004 and 500 in 005. The next two sheets both measure 320 by 200 pixels. Each colored block fills the sheet's height, so the breaks happen automatically. The references force the breaks before the second and third blocks.
 
 The tests give each block `width: 50%`. The references use fixed widths. The yellow block on page one is 50 pixels wide in 004 and 250 in 005. The cyan and pink blocks on pages two and three are each 160 pixels wide in both references. Reusing the yellow block's width would make those blocks too narrow in 004 and too wide in 005.
+
+In case 009, `page: smaller` puts the text on a sheet 200 pixels square. The green block that follows has no page name, so it starts a new sheet measuring 300 by 400 pixels. Its `100vw` and `100vh` still refer to the [first sheet's printable area](/reference/html/#lengths). If Galley used the second sheet's dimensions, the green would fill the page.
+
+The upstream reference uses `@page :first` for the smaller sheet and `break-before: page` to put a fixed 200-pixel square at the top left of page two. Separately, `PageBreakAliasTest.php` replaces that declaration with `page-break-before: always` in a copy of the reference and checks that the two PDFs match byte for byte. Proof counts only the original WPT pair.
 
 Case 010 prints the same paragraph on six sheets, one portrait and one landscape for each of [`letter`, `legal` and `ledger`](/reference/html/#page-size-and-margins). In the test, the paragraph fills the space between one-inch margins. The reference gives each sheet explicit pixel dimensions and 96-pixel margins. It also fixes the width of each paragraph.
 
@@ -265,4 +273,4 @@ Pagination case 003 would still pass if Galley ignored `avoid` entirely. A separ
 
 Even a mismatch can pass for the wrong reason. A typo in the text could make pagination case 004 differ from its reference without adding the second page. Separate PHP tests check the expected text on each page, the sheet dimensions and the background rectangle.
 
-Only the 36 unmodified cases measure agreement with upstream WPT references. Galley renders both sides of all 49 comparisons. Proof makes no comparison with a browser.
+Only the 37 unmodified cases measure agreement with upstream WPT references. Galley renders both sides of all 50 comparisons. Proof makes no comparison with a browser.
