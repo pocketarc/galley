@@ -10,6 +10,7 @@ sources:
   - src/Css/AttributeSelector.php
   - src/Css/CompoundSelector.php
   - src/Css/Selector.php
+  - src/Css/SelectorParser.php
   - src/Css/Stylesheet.php
   - src/Css/Tokenizer.php
   - src/Css/Declarations.php
@@ -52,6 +53,8 @@ sources:
   - tests/FunctionalColorParsingTest.php
   - tests/HiddenAttributeTest.php
   - tests/HslColorTest.php
+  - tests/LogicalSelectorTest.php
+  - tests/LogicalSelectorWptTest.php
   - tests/MarginBoxCssTest.php
   - tests/MarginBoxTest.php
   - tests/MirroredMarginsTest.php
@@ -129,7 +132,29 @@ Each `<header>` and `<footer>` prints once in document order. Use [margin boxes]
 
 Selectors can combine a type with classes, IDs and attribute selectors, as in `p.note#total[data-status]`. The type is optional. Galley accepts `html`, `body`, `span`, `br` and the names of all [content blocks](/reference/html/#content-blocks). Class and ID names start with an ASCII letter or underscore and can also contain digits and hyphens after the first character. `:root` selects the `html` element. It can start a chain such as `:root > body`, but Galley rejects combinations on the same element such as `html:root`.
 
-Galley chooses a value for each property separately. `!important` beats a normal declaration. At equal importance, inline styles beat selectors. Galley counts IDs across the entire selector, then classes, attribute selectors and pseudo-classes, then types. Each pseudo-class counts once, so `p:only-child` has the same specificity as `p.note`. Combinators and `*` add no specificity. The last declaration wins a tie, even if it appears in a later `<style>` element after the text it affects.
+Galley chooses a value for each property separately. `!important` beats a normal declaration. At equal importance, inline styles beat selectors. Galley compares the number of IDs first, then the number of classes, attribute selectors and pseudo-classes, then the number of types. For example, `p:only-child` has the same specificity as `p.note`. [Logical pseudo-classes](/reference/html/#logical-pseudo-classes) have their own rules. Combinators and `*` add no specificity. The last declaration wins a tie, even if it appears in a later `<style>` element after the text it affects.
+
+### Logical pseudo-classes
+
+| Selector | Matches | Specificity of the function |
+| --- | --- | --- |
+| `p:is(.paid, .shipped)` | Paragraphs with either class or both | The most specific argument |
+| `p:where(.paid, .shipped)` | The same paragraphs | Zero |
+| `p:not(.paid, .shipped)` | Paragraphs with neither class | The most specific argument |
+
+The surrounding selector still counts. For example, `p:where(#orders > p)` has the same specificity as `p`. Each argument can use [combinators](/reference/html/#combinators) and other logical pseudo-classes. In `p:is(.paid, .shipped):not(.draft)`, a paragraph with both `paid` and `draft` fails the last condition.
+
+```html
+<style>
+  p:is(.paid, #refund) { padding-left: 12px }
+  p.paid { padding-left: 4px }
+</style>
+<p class="paid">Books paid</p>
+```
+
+The paragraph has 12 pixels of left padding. The ID in `:is()` counts even though the paragraph matches only `.paid`. With a comma outside the function, as in `p.paid, p#refund`, only the selectors that match the paragraph count. The two `p.paid` rules would tie and the later one would set 4 pixels of padding.
+
+Galley accepts up to 64 nested logical pseudo-classes. Every argument must be a complete, supported selector. Galley rejects empty entries and unsupported selectors even inside `:is()` and `:where()`, where [CSS allows browsers to skip invalid entries](https://www.w3.org/TR/selectors-4/#matches).
 
 ### Attribute selectors
 

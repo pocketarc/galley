@@ -1,0 +1,125 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PocketArc\Galley\Tests;
+
+use Dom\HTMLDocument;
+use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Css\Selector;
+use PocketArc\Galley\Css\Stylesheet;
+use PocketArc\Galley\Paper;
+
+final class LogicalSelectorWptTest extends TestCase
+{
+    private static function fixture(string $name): string
+    {
+        $html = file_get_contents(__DIR__.'/../proof/wpt/css/selectors/'.$name.'.html');
+        self::assertIsString($html);
+
+        return $html;
+    }
+
+    private static function checkSelectors(string $name, string $markup, array $expected, array $tags): void
+    {
+        $html = self::fixture('parsing/parse-'.$name);
+        preg_match_all("/test_(?:valid|invalid)_selector\\('([^']+)'/", $html, $matches);
+        self::assertCount(count($expected), $matches[1]);
+        $document = HTMLDocument::createFromString('<!doctype html>'.$markup);
+
+        foreach ($matches[1] as $index => $original) {
+            $source = strtr($original, $tags);
+            if ($expected[$index] === null) {
+                try {
+                    Selector::parse($source);
+                    self::fail('Unexpectedly accepted '.$source);
+                } catch (InvalidArgumentException $error) {
+                    self::assertStringContainsString('Unsupported CSS selector:', $error->getMessage());
+                }
+                continue;
+            }
+
+            $elements = iterator_to_array(Selector::parse($source)->elements($document));
+            self::assertSame($expected[$index], array_column($elements, 'id'), $original);
+        }
+    }
+
+    #[TestWith(['is'])]
+    #[TestWith(['where'])]
+    public function testMatchesAnySelectors(string $name): void
+    {
+        $markup = '<section id=a class="list a b"><p hidden id=first></p></section>'
+            .'<div class="c d"><p hidden id=second></p></div><p class="e f" id=later></p>'
+            .'<span class=e></span><p class="c d f" id=next></p>'
+            .'<section class="g h"><div class="i j"><p class="a b"></p><p class="k c d" id=deep></p></div></section>'
+            .'<article><p hidden id=third></p></article>';
+        self::checkSelectors($name, $markup, [
+            ['first', 'second', 'third'],
+            null,
+            null,
+            ['a'],
+            ['later'],
+            ['next', 'deep'],
+        ], ['ul' => 'div', 'ol' => 'article']);
+    }
+
+    public function testNegationSelectors(): void
+    {
+        $markup = '<html id=root><head id=head></head><body id=body>'
+            .'<div id=a class=a disabled><span class=a id=b selected></span><p class=b id=c disabled selected></p>'
+            .'<div id=d class=b><article id=e class=d><p id=f class=e></p></article></div>'
+            .'<article id=g></article></div><div id=h></div></body></html>';
+        self::checkSelectors('not', $markup, [
+            ['d', 'h'],
+            ['root', 'head', 'body', 'b', 'c', 'e', 'f', 'g'],
+            null, null, null, null,
+            ['a', 'd', 'h'],
+            ['a', 'd', 'h'],
+            ['root', 'head', 'body', 'a', 'b', 'e', 'f', 'g', 'h'],
+            ['root', 'head', 'body', 'a', 'b', 'd', 'e', 'f', 'g', 'h'],
+            ['root', 'head', 'body', 'a', 'b', 'c', 'd', 'e', 'f', 'h'],
+            ['root', 'head', 'body', 'a', 'c', 'e', 'f', 'g', 'h'],
+            ['root', 'head', 'body', 'a', 'b', 'c', 'd', 'e', 'h'],
+            null, null, null, null,
+            ['root', 'head', 'body', 'a', 'b', 'd', 'e', 'f', 'g', 'h'],
+            ['root', 'head', 'body', 'd', 'e', 'f', 'g', 'h'],
+            null, null, null, null, null, null, null,
+        ], ['button' => 'div', 'foo' => 'div', 'bar' => 'span', '~ c' => '~ article']);
+    }
+
+    public function testIsSpecificityUsesTheStrongestAlternativeEvenWhenItDoesNotMatch(): void
+    {
+        $html = str_replace('font-size: 10px;', '', self::fixture('is-specificity'), $removed);
+        self::assertSame(1, $removed);
+        $document = HTMLDocument::createFromString($html);
+        $paper = new Paper();
+        $styles = new Stylesheet($document, $paper);
+        $target = $document->getElementById('target');
+        self::assertNotNull($target);
+        $properties = $styles->properties($target, $paper);
+        self::assertSame(30, $properties['width']);
+        self::assertSame(20, $properties['height']);
+    }
+
+    public function testNegationSpecificityAcrossAllEightCompetingRulePairs(): void
+    {
+        $html = self::fixture('not-specificity');
+        self::assertSame(1, preg_match('~<main.*?</main>~s', $html, $main));
+        for ($i = 0; $i < 8; ++$i) {
+            preg_match_all('/(main .+?) \{ --t'.$i.':(PASS|FAIL); \}/', $html, $rules, PREG_SET_ORDER);
+            self::assertCount(2, $rules);
+            $css = '';
+            foreach ($rules as [, $selector, $value]) {
+                $css .= str_replace(', li,', ', article,', $selector).' {color:'.($value === 'PASS' ? 'green' : 'red').'}';
+            }
+            $document = HTMLDocument::createFromString('<!doctype html><style>'.$css.'</style>'.$main[0]);
+            $paper = new Paper();
+            $styles = new Stylesheet($document, $paper);
+            $target = $document->getElementById('div');
+            self::assertNotNull($target);
+            self::assertSame('008000', $styles->properties($target, $paper)['color'], $css);
+        }
+    }
+}
