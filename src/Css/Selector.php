@@ -58,22 +58,50 @@ final readonly class Selector
 
     public function elements(HTMLDocument $document): iterable
     {
+        $remaining = [];
+        $sets = [];
+        $this->countFilterUses($remaining);
+
+        return $this->matches($document, $remaining, $sets);
+    }
+
+    private function countFilterUses(array &$remaining): void
+    {
+        foreach ($this->filters as $axis => [$filter]) {
+            if (isset($remaining[$axis])) {
+                ++$remaining[$axis];
+            } else {
+                $remaining[$axis] = 1;
+                $filter->countFilterUses($remaining);
+            }
+        }
+    }
+
+    private function matches(HTMLDocument $document, array &$remaining, array &$sets): iterable
+    {
         if ($this->prefixes === [] && ($query = $this->subject->query()) !== null) {
             return $document->querySelectorAll($query);
         }
 
-        return $this->indexedMatches($document);
+        return $this->indexedMatches($document, $remaining, $sets);
     }
 
-    private function indexedMatches(HTMLDocument $document): iterable
+    private function indexedMatches(HTMLDocument $document, array &$remaining, array &$sets): iterable
     {
         $members = [];
         foreach ($this->filters as $axis => [$filter, $reverse]) {
-            $set = new SplObjectStorage();
-            foreach ($filter->elements($document) as $element) {
-                $set[$element] = true;
+            if (!isset($sets[$axis])) {
+                $set = new SplObjectStorage();
+                foreach ($filter->matches($document, $remaining, $sets) as $element) {
+                    $set[$element] = true;
+                }
+                $sets[$axis] = $set;
             }
-            $members[$axis] = [$set, $reverse];
+            $members[$axis] = [$sets[$axis], $reverse];
+            // Caching matches until the query ends can retain a full set of elements per nesting level.
+            if (--$remaining[$axis] === 0) {
+                unset($sets[$axis]);
+            }
         }
         foreach ($this->descendants($document, [0 => true], [], $members) as $element) {
             yield $element;

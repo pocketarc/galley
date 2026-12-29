@@ -73,6 +73,9 @@ final class FilteredSiblingTest extends TestCase
     #[TestWith([':nth-child(2 of .item) ~ :nth-child(3 of .item)', ['c']])]
     #[TestWith([':nth-last-child(1 of section) > :nth-child(n of :is(.item, div))', ['e', 'x', 'f']])]
     #[TestWith([':nth-last-child(1 of :nth-child(odd of .item))', ['c', 'e']])]
+    #[TestWith([':nth-child(1 of .item):nth-last-child(1 of :nth-child(odd of .item))', ['e']])]
+    #[TestWith([':nth-last-child(1 of :nth-child(odd of .item)):nth-child(1 of .item)', ['e']])]
+    #[TestWith([':nth-child(1 of :nth-child(odd of .item)):nth-last-child(2 of :nth-child(odd of .item))', ['a']])]
     #[TestWith([':nth-child(1 of :nth-last-child(even of .item))', ['a', 'e']])]
     #[TestWith([':nth-child(1 of [title="),of("])', ['b']])]
     #[TestWith([':nth-child(1 of :heading(1, 2))', ['h']])]
@@ -131,6 +134,36 @@ final class FilteredSiblingTest extends TestCase
         $selector = Selector::parse(':nth-child(odd of [title="a"]):nth-last-child(1 of [title="a"])'
             .':nth-child(n of [title="b"]):nth-child(2 of [title="b"])');
         self::assertCount(2, (new ReflectionProperty($selector, 'filters'))->getValue($selector));
+    }
+
+    public function testNestedFiltersReadTheCurrentDocumentOnEachQuery(): void
+    {
+        $document = HTMLDocument::createFromString('<!doctype html><p id=a class=item></p><p id=b class=item></p>');
+        $selector = Selector::parse(':nth-child(1 of .item):nth-last-child(1 of :nth-child(odd of .item))');
+        self::assertSame(['a'], array_column(iterator_to_array($selector->elements($document)), 'id'));
+        $first = $document->getElementById('a');
+        self::assertNotNull($first);
+        $first->removeAttribute('class');
+        self::assertSame(['b'], array_column(iterator_to_array($selector->elements($document)), 'id'));
+    }
+
+    #[TestWith([true, 1])]
+    #[TestWith([false, 4096])]
+    public function testNestedFiltersDoNotRetainAFullSetAtEveryLevel(bool $repeat, int $expected): void
+    {
+        $document = HTMLDocument::createFromString('<!doctype html>'.str_repeat('<p class=item></p>', 4096));
+        $input = '.item';
+        for ($i = 0; $i < 32; ++$i) {
+            $input = $repeat ? ':nth-child(n of .item):nth-child(1 of '.$input.')' : ':nth-child(n of '.$input.')';
+        }
+        $selector = Selector::parse($input);
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $count = iterator_count($selector->elements($document));
+        $allocated = memory_get_peak_usage() - $before;
+
+        self::assertSame($expected, $count);
+        self::assertLessThan(4 * 1024 * 1024, $allocated);
     }
 
     public function testFilteredCountsContinueAcrossThePageBreak(): void

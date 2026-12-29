@@ -188,6 +188,7 @@ final class SelectorParser
         // Each filter needs its own prefix table for combinators because Galley scans the whole document once per filter.
         $parser = new self($this->source, $this->strings);
         $parser->offset = $this->offset;
+        $parser->filterAxes = &$this->filterAxes;
         [$options, $maximum] = $parser->arguments($depth);
         $source = trim(substr($this->source, $this->offset, $parser->offset - $this->offset - 1));
         $key = Tokenizer::restore($source, $this->strings);
@@ -198,8 +199,11 @@ final class SelectorParser
         $reverse = $axis === 'last-child';
         $this->needsTotals = $this->needsTotals || $reverse;
 
-        $id = $this->filterAxes[$key] ??= count($this->filters) + 1;
-        $this->filters[$id] ??= [$parser->selector($subject, $maximum), false];
+        [$id, $filter] = $this->filterAxes[$key] ??= [
+            count($this->filterAxes) + 1,
+            $parser->selector($subject, $maximum),
+        ];
+        $this->filters[$id] ??= [$filter, false];
         if ($reverse) {
             $this->filters[$id][1] = true;
 
