@@ -49,7 +49,6 @@ final class PdfWriter
         }
 
         $bookmarks = new PdfOutline();
-        $baseline = null;
         $kids = [];
         $parentTree = [];
         $paragraphIds = [];
@@ -90,7 +89,7 @@ final class PdfWriter
             foreach ($page as $item) {
                 if ($item instanceof Rectangle) {
                     $stream .= self::drawRectangle($item, $paper);
-                } else {
+                } elseif ($item->text !== '') {
                     $paragraphs[$item->paragraph][] = $item;
                 }
             }
@@ -112,10 +111,10 @@ final class PdfWriter
                 $parts[$id]['fragments'][] = "<< /Type /MCR /Pg {$pageId} 0 R /MCID {$mcid} >>";
                 $stream .= "/{$role} << /MCID {$mcid} >> BDC\nBT\n";
                 foreach ($lines as $line) {
-                    if ($bookmark !== null && $line->text !== '') {
-                        $baseline ??= (new LineBreaker($font, $flow->fontSizePx, $flow->lineHeightPx))->baseline;
-                        $top = ($paper->heightPx - $line->baselinePx + $baseline) * self::POINTS_PER_PX;
-                        $bookmarks->add($id, $bookmark, $pageId, $top, $line);
+                    if ($bookmark !== null) {
+                        $textTop = max(0, $line->baselinePx - LineBreaker::normalBaseline($line->fontSizePx));
+                        $top = ($paper->heightPx - $textTop) * self::POINTS_PER_PX;
+                        $bookmarks->add($id, $bookmark, $pageId, $line->leftPx * self::POINTS_PER_PX, $top, $line);
                     }
                     $caseMapping = $caseMapping || $line->original !== null;
                     $stream .= self::drawLine($line, $paper);
