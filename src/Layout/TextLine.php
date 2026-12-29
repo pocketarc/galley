@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Layout;
 
 use PocketArc\Galley\Css\Color;
+use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Bookmark;
 use PocketArc\Galley\Html\Language;
 use PocketArc\Galley\Html\TextRole;
@@ -25,12 +26,13 @@ final readonly class TextLine
         public TextRole $role = TextRole::P,
         public ?Bookmark $bookmark = null,
         public ?Language $language = null,
+        public Font $font = Font::Courier,
     ) {}
 
     public function at(int|float $left, int|float $baseline): self
     {
         return new self($this->text, $left, $baseline, $this->fontSizePx, $this->paragraph,
             $this->spaceAfter, $this->color, $this->wordSpacingPx, $this->letterSpacingPx, $this->original,
-            $this->role, $this->bookmark, $this->language);
+            $this->role, $this->bookmark, $this->language, $this->font);
     }
 }

@@ -2,9 +2,15 @@
 
 `pocketarc/galley` is an experimental HTML-to-PDF engine written in PHP. It renders PDFs in the PHP process without a browser or external binaries.
 
-By default, Galley wraps printable ASCII text in Courier on US Letter pages. You can use plain text or mark it up with `<p>`, `<div>`, `<span>` and `<br>`. For proportional text, call `Pdf::html()` with `font: Font::Helvetica` for a sans-serif font or `font: Font::TimesRoman` for a serif font. Galley uses the same font throughout the document, including for page numbers.
+By default, Galley wraps printable ASCII text in Courier on US Letter pages. You can use plain text or mark it up with `<p>`, `<div>`, `<span>` and `<br>`. For proportional text, pass `font: Font::Helvetica` (sans-serif) or `font: Font::TimesRoman` (serif) to `Pdf::html()`.
 
-Set `font-family` on the root element of your HTML document. For example, use `:root { font-family: Helvetica, sans-serif }`.
+Set `font-family` on the root element, `body` or any block inside `body`. In this example, Galley prints `h1` headings in Helvetica, stock codes in Courier and the rest of the text in Times-Roman.
+
+```css
+:root { font-family: serif }
+h1 { font-family: sans-serif }
+.code { font-family: monospace }
+```
 
 List the families in order of preference. Include at least one supported family. Galley uses the first available family in the list.
 
@@ -14,7 +20,7 @@ List the families in order of preference. Include at least one supported family.
 | `serif` | Times-Roman |
 | `sans-serif` | Helvetica |
 
-When you set `font-family` on the root element, you override the font passed to `Pdf::html()` for all text, including page numbers. Galley still uses the font passed to `Pdf::html()` to evaluate media queries and calculate the root element's `font-size`.
+Each block inherits its parent's font unless you set `font-family` on the block. Galley uses the root font for page numbers. For layout, the root element's `font-family` takes precedence over the font you pass to `Pdf::html()`. Galley still uses the font you pass to `Pdf::html()` to evaluate media queries and calculate the root element's `font-size`.
 
 Use `<main>`, `<article>`, `<section>`, `<aside>`, `<nav>`, `<header>`, `<footer>`, `<hgroup>` and `<search>` to organize your document. Galley renders each as a block by default, like `<div>`. To insert a page break between adjacent articles, use `article + article { break-before: page }`. Each `<header>` or `<footer>` appears once in the document. To repeat a label on every page, use a page margin box.
 
@@ -179,9 +185,9 @@ To draw an outline on each page, use `@page { margin: 24px; outline: 2px solid n
 
 Use `width: 10ch` to fit ten digits on one line. One `ch` is the width of the digit `0` in the selected font. At a font size of 16 pixels, `10ch` is 96 pixels in Courier and 80 pixels in Times-Roman. In Helvetica at the same size, `10ch` is 88.96 pixels. Galley rejects this width because lengths must resolve to a whole number of pixels. At a font size of 25 pixels, `10ch` in Helvetica is exactly 139 pixels. In both Helvetica and Times-Roman, `W` is wider than `0`.
 
-One `rch` is the width of `0` in the root element's font. In Galley, `1rch` equals `1ch` because Galley uses one font and one font size throughout the document.
+`1rch` is the width of `0` in the root element's font. Suppose you set the root font to Times-Roman and the paragraph font to Courier, both at `16px`. In that paragraph, `10rch` equals `80px` and `10ch` equals `96px`.
 
-Use `ex` for the font's x-height and `cap` for the height of capital letters. With Times-Roman at `20px`, `padding-top: 1ex` is equivalent to `padding-top: 9px`. Galley uses the same font and font size throughout the document. The root units `rex` and `rcap` therefore equal `ex` and `cap`, respectively. The built-in fonts lack the water ideograph (水) used to measure `ic` and `ric`. In these fonts, `1ic` and `1ric` both equal `1em`.
+Use `ex` for the font's x-height and `cap` for the height of capital letters. With Times-Roman at `20px`, `padding-top: 1ex` is equivalent to `padding-top: 9px`. Use `rex` and `rcap` for the same measurements in the root font. The built-in fonts have no glyph for 水 (water), the ideograph used to measure `ic` and `ric`. In these fonts, `1ic` and `1ric` both equal `1em`.
 
 Set `:root { line-height: 1.5 }` to adjust line spacing for body text and page labels. At the default font size of 16 pixels, the line height is 24 pixels. At that font size, `150%`, `1.5em` and `24px` give you the same spacing. An explicit line height must resolve to a positive whole number of pixels. Use `normal` for the default line height. Galley multiplies the font size by 1.25 and rounds the result up to a whole pixel.
 
@@ -239,7 +245,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-In 92 of its 148 visual comparisons, Proof uses unmodified inputs and references from Web Platform Tests (WPT).
+Proof uses unmodified inputs and references from Web Platform Tests (WPT) in 92 of its 149 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |

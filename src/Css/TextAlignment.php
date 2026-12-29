@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
+use PocketArc\Galley\Font;
+
 final readonly class TextAlignment
 {
     public function __construct(
@@ -11,9 +13,10 @@ final readonly class TextAlignment
         private TextAlign $last = TextAlign::Auto,
         private string $method = 'auto',
         public ?TextIndent $indent = null,
-        public ?SignedLength $wordSpacing = null,
-        public ?SignedLength $letterSpacing = null,
+        public int $wordSpacingPx = 0,
+        public int $letterSpacingPx = 0,
         public bool $anywhere = false,
+        public Font $font = Font::Courier,
     ) {}
 
     public function forChild(array $style): self
@@ -21,14 +24,16 @@ final readonly class TextAlignment
         $all = $style['text-align-all'] ?? $this->all;
         $last = $style['text-align-last'] ?? $this->last;
         $method = $style['text-justify'] ?? $this->method;
+        $font = $style['font-family'] ?? $this->font;
         $indent = $style['text-indent'] ?? $this->indent;
-        $word = array_key_exists('word-spacing', $style) ? $style['word-spacing'] : $this->wordSpacing;
-        $letter = array_key_exists('letter-spacing', $style) ? $style['letter-spacing'] : $this->letterSpacing;
+        $word = $style['word-spacing'] ?? $this->wordSpacingPx;
+        $letter = $style['letter-spacing'] ?? $this->letterSpacingPx;
         $anywhere = $style['line-break'] ?? $this->anywhere;
 
         return $all === $this->all && $last === $this->last && $method === $this->method && $indent === $this->indent
-            && $word === $this->wordSpacing && $letter === $this->letterSpacing && $anywhere === $this->anywhere
-            ? $this : new self($all, $last, $method, $indent, $word, $letter, $anywhere);
+            && $word === $this->wordSpacingPx && $letter === $this->letterSpacingPx
+            && $anywhere === $this->anywhere && $font === $this->font
+            ? $this : new self($all, $last, $method, $indent, $word, $letter, $anywhere, $font);
     }
 
     public function offsets(string $line, int|float $free, bool $wraps): array

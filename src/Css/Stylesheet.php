@@ -39,7 +39,6 @@ final class Stylesheet
     public readonly int $fontSizePx;
     public readonly int $lineHeightPx;
     public readonly string $rootColor;
-    public readonly TextAlignment $rootAlignment;
     public private(set) bool $needsPageNumbers = false;
     private array $pageRules = [];
     // Sheets with the same size and margins can have different backgrounds and margin labels.
@@ -82,17 +81,18 @@ final class Stylesheet
             font: $this->font,
         ) ?? Length::normalLineHeight($this->fontSizePx);
         $this->rootColor = Color::resolve($style['color'][1] ?? null, Color::BLACK);
+    }
+
+    public function rootAlignment(Element $root, Paper $paper): TextAlignment
+    {
+        $style = $this->properties($root, $paper);
         // On the root element, match-parent means start for both
         // text-align-all and text-align-last.
-        $this->rootAlignment = new TextAlignment(
-            $style['text-align-all'][1] ?? TextAlign::Left,
-            isset($style['text-align-last']) ? ($style['text-align-last'][1] ?? TextAlign::Left) : TextAlign::Auto,
-            $style['text-justify'][1] ?? 'auto',
-            $style['text-indent'][1] ?? null,
-            $style['word-spacing'][1] ?? null,
-            $style['letter-spacing'][1] ?? null,
-            $style['line-break'][1] ?? false,
-        );
+        if (array_key_exists('text-align-last', $style)) {
+            $style['text-align-last'] ??= TextAlign::Left;
+        }
+
+        return (new TextAlignment(font: $this->font))->forChild($style);
     }
 
     public function paperFor(string $name, int $index): Paper
@@ -437,10 +437,15 @@ final class Stylesheet
         return false;
     }
 
-    public function properties(Element $element, Paper $paper, string $parentColor = Color::BLACK): array
-    {
+    public function properties(
+        Element $element,
+        Paper $paper,
+        string $parentColor = Color::BLACK,
+        ?Font $parentFont = null,
+    ): array {
         $properties = [];
         $style = $this->styles[$element] ?? [];
+        $font = $style['font-family'][1] ?? $parentFont ?? $this->font;
         $solid = ($style['border-style'][1] ?? null) === 'solid';
         foreach ($style as $name => [, $value]) {
             if (!$solid && str_starts_with($name, 'border-')) {
@@ -448,10 +453,15 @@ final class Stylesheet
             }
             if ($name === 'line-height') {
                 $value = $this->lineHeightPx;
+            } elseif ($name === 'letter-spacing' || $name === 'word-spacing') {
+                $value = $value?->resolve($this->fontSizePx, $this->lineHeightPx, $font, $paper, $this->font) ?? 0;
+            } elseif ($value instanceof TextIndent) {
+                $value = $value->computed($this->fontSizePx, $this->lineHeightPx, $font, $paper, $this->font);
             } elseif ($value instanceof Length && $value->isZero()) {
                 $value = 0;
             } elseif ($value instanceof Length && !$value->isPercentage()) {
-                $value = $this->pixels($value, paper: $paper);
+                $value = $value->resolve($this->fontSizePx, paper: $paper, lineHeightPx: $this->lineHeightPx,
+                    font: $font, rootFont: $this->font);
             }
             $properties[$name] = $value;
         }
@@ -598,8 +608,8 @@ final class Stylesheet
                 'writing-mode', 'direction', 'white-space-collapse', 'text-transform' => $display !== null,
                 'bookmark-level', 'bookmark-label', 'bookmark-state' => TextRole::tryFrom($tag) !== null,
                 'page', 'color', 'text-align-all', 'text-align-last', 'text-justify', 'text-indent',
-                'letter-spacing', 'word-spacing', 'line-break' => $display === 'block',
-                'print-color-adjust', 'font-family', 'font-size', 'line-height' => $tag === 'html',
+                'letter-spacing', 'word-spacing', 'line-break', 'font-family' => $display === 'block',
+                'print-color-adjust', 'font-size', 'line-height' => $tag === 'html',
                 default => $display === 'block' && $tag !== 'html',
             };
             if (!$supported) {

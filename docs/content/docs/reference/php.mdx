@@ -25,6 +25,7 @@ sources:
   - src/Layout/TextLayout.php
   - src/PdfPageLabels.php
   - src/PdfWriter.php
+  - tests/BlockFontTest.php
   - tests/CharacterWidthTest.php
   - tests/CssTest.php
   - tests/FirstPageTest.php
@@ -89,7 +90,7 @@ Galley marks the printed margin text as a pagination artifact in the PDF. It add
 
 ## Font
 
-The `$font` argument sets the initial font. Galley uses it to evaluate media queries and calculate the root element's `font-size`. A [root `font-family` declaration](/reference/html/#root-font-family) can override it for the rest of the layout, including [character widths](/reference/html/#character-width-units), [letter heights](/reference/html/#letter-height-units), line wrapping and page labels. The string-backed `Font` enum has three cases.
+The `$font` argument sets the initial font. Galley uses it to evaluate media queries and calculate the root element's `font-size`. A [root `font-family` declaration](/reference/html/#root-font-family) can override it for page labels and body text. [Individual blocks](/reference/html/#block-fonts) can choose another font for their own measurements and text. The string-backed `Font` enum has three cases.
 
 | Case | PDF font | Character width at 16 pixels | `10ch` at 16 pixels |
 | --- | --- | --- | --- |
@@ -99,7 +100,7 @@ The `$font` argument sets the initial font. Galley uses it to evaluate media que
 
 At the default size, ten digits fit on one line in a `10ch` column in Courier or Times-Roman. Galley rejects `10ch` in 16-pixel Helvetica because the width includes a fraction of a pixel. At 25 pixels in Helvetica, `10ch` measures exactly 139 pixels and fits ten digits.
 
-Galley uses a standard PDF Type 1 font with WinAnsi encoding and leaves the font file out of the PDF. All three fonts support the same [printable ASCII text](/reference/html/#text). The [root font size](/reference/html/#root-font-size) controls character widths and the default line height. At 16 pixels, each font uses 20-pixel lines unless you set [`line-height`](/reference/html/#root-line-height). The named argument `font` lets you keep the default paper.
+Galley uses standard PDF Type 1 fonts with WinAnsi encoding and leaves the font files out of the PDF. All three fonts support the same [printable ASCII text](/reference/html/#text). The [root font size](/reference/html/#root-font-size) controls character widths and the default line height. At 16 pixels, each font uses 20-pixel lines unless you set [`line-height`](/reference/html/#root-line-height). The named argument `font` lets you keep the default paper.
 
 ```php
 use PocketArc\Galley\Font;

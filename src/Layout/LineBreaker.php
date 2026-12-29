@@ -10,12 +10,12 @@ use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Css\TextAlignment;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\GlyphWidths;
-use PocketArc\Galley\Paper;
 
 final readonly class LineBreaker
 {
     public int $lineHeight;
     public int $baseline;
+    public int $minimumWidthPx;
     private int $minimumAdvance;
     private int $spaceAdvance;
 
@@ -29,8 +29,9 @@ final readonly class LineBreaker
     ) {
         $normalHeight = Length::normalLineHeight($sizePx);
         // Widths are in thousandths of a CSS pixel so adding gaps requires no rounding of glyph widths.
-        $minimum = GlyphWidths::minimum($font);
-        $this->minimumAdvance = $sizePx * $minimum + 1000 * $letterSpacingPx;
+        $minimum = $sizePx * GlyphWidths::minimum($font);
+        $this->minimumWidthPx = intdiv($minimum + 999, 1000);
+        $this->minimumAdvance = $minimum + 1000 * $letterSpacingPx;
         $this->spaceAdvance = $sizePx * GlyphWidths::advance($font, ' ') + 1000 * ($wordSpacingPx + $letterSpacingPx);
         if ($this->minimumAdvance <= 0) {
             throw new InvalidArgumentException('Increase the letter spacing so every printable character in the font has a positive advance.');
@@ -45,14 +46,14 @@ final readonly class LineBreaker
         $this->baseline = intdiv(2 * $normalBaseline + $this->lineHeight - $normalHeight + 1, 2);
     }
 
-    public function withAlignment(TextAlignment $alignment, Paper $viewport): self
+    public function withAlignment(TextAlignment $alignment): self
     {
-        $word = $alignment->wordSpacing?->resolve($this->sizePx, $this->lineHeight, $this->font, $viewport) ?? 0;
-        $letter = $alignment->letterSpacing?->resolve($this->sizePx, $this->lineHeight, $this->font, $viewport) ?? 0;
+        $word = $alignment->wordSpacingPx;
+        $letter = $alignment->letterSpacingPx;
 
         return $word === $this->wordSpacingPx && $letter === $this->letterSpacingPx
-            && $alignment->anywhere === $this->anywhere
-            ? $this : new self($this->font, $this->sizePx, $this->lineHeight, $word, $letter, $alignment->anywhere);
+            && $alignment->anywhere === $this->anywhere && $alignment->font === $this->font
+            ? $this : new self($alignment->font, $this->sizePx, $this->lineHeight, $word, $letter, $alignment->anywhere);
     }
 
     public static function normalBaseline(int $sizePx): int
@@ -81,7 +82,7 @@ final readonly class LineBreaker
 
     public function fitsCharacter(int $width): bool
     {
-        return $this->maxCharactersPerLine($width) > 0;
+        return $width >= $this->minimumWidthPx;
     }
 
     public function maxCharactersPerLine(int $width): int

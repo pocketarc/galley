@@ -21,6 +21,15 @@ final class TextExtractionTest extends TestCase
         self::assertSame(["order id\nbookshop sale\nTOTAL"], $this->extractPages(Pdf::html($html, font: $font)->output()));
     }
 
+    public function testCopyingTransformedTextAcrossBlockFontsPreservesTheOriginalCase(): void
+    {
+        $html = '<style>html {text-transform:uppercase; letter-spacing:1px}'
+            .'h1 {font-family:Helvetica} p {font-family:Times}</style>'
+            .'<h1>Order aBc</h1><div>Box dEf</div><p>Paid gHi</p><h1>Receipt jKl</h1>';
+
+        self::assertSame(["Order aBc\nBox dEf\nPaid gHi\nReceipt jKl"], $this->extractPages(Pdf::html($html)->output()));
+    }
+
     #[TestWith([Font::Courier, 'none', "Wi\nii Wi\nii Wi\nii"])]
     #[TestWith([Font::Courier, 'lowercase', "Wi\nii Wi\nii Wi\nii"])]
     #[TestWith([Font::TimesRoman, 'none', "Wi ii\nWi ii Wi\nii"])]

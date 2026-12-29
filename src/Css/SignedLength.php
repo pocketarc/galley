@@ -20,8 +20,14 @@ final readonly class SignedLength
         return $length === null ? null : new self($length, $negative ? -1 : 1);
     }
 
-    public function resolve(int $fontSizePx, int $lineHeightPx, Font $font, ?Paper $paper = null): int
-    {
-        return $this->sign * $this->length->resolve($fontSizePx, paper: $paper, lineHeightPx: $lineHeightPx, font: $font);
+    public function resolve(
+        int $fontSizePx,
+        int $lineHeightPx,
+        Font $font,
+        ?Paper $paper = null,
+        ?Font $rootFont = null,
+    ): int {
+        return $this->sign * $this->length->resolve($fontSizePx, paper: $paper, lineHeightPx: $lineHeightPx,
+            font: $font, rootFont: $rootFont);
     }
 }
