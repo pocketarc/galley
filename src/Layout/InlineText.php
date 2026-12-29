@@ -234,7 +234,7 @@ final class InlineText
             }
             $remaining[max(0, $at - $start)] = $noWrap;
         }
-        if ($remaining !== [] && reset($remaining) === false) {
+        while ($remaining !== [] && reset($remaining) === false) {
             unset($remaining[array_key_first($remaining)]);
         }
 
