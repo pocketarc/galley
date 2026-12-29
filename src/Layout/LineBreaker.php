@@ -7,6 +7,7 @@ namespace PocketArc\Galley\Layout;
 use Generator;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Length;
+use PocketArc\Galley\Css\TextAlignment;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\GlyphWidths;
 
@@ -14,23 +15,25 @@ final readonly class LineBreaker
 {
     public int $lineHeight;
     public int $baseline;
+    public int $minimumWidthPx;
     private ?array $widths;
     private int $minimumAdvance;
     private int $spaceAdvance;
 
     public function __construct(
-        private Font $font,
+        Font $font,
         private int $sizePx,
         ?int $lineHeightPx = null,
-        private int $wordSpacingPx = 0,
-        private int $letterSpacingPx = 0,
+        public int $wordSpacingPx = 0,
+        public int $letterSpacingPx = 0,
         private bool $anywhere = false,
     ) {
         $normalHeight = Length::normalLineHeight($sizePx);
-        // Widths are in thousandths of a CSS pixel so adding gaps requires no rounding of glyph widths.
         $this->widths = GlyphWidths::table($font);
-        $minimum = GlyphWidths::minimum($font);
-        $this->minimumAdvance = $sizePx * $minimum + 1000 * $letterSpacingPx;
+        // Widths are in thousandths of a CSS pixel so adding gaps requires no rounding of glyph widths.
+        $minimum = $sizePx * GlyphWidths::minimum($font);
+        $this->minimumWidthPx = intdiv($minimum + 999, 1000);
+        $this->minimumAdvance = $minimum + 1000 * $letterSpacingPx;
         $this->spaceAdvance = $sizePx * GlyphWidths::advance($font, ' ') + 1000 * ($wordSpacingPx + $letterSpacingPx);
         if ($this->minimumAdvance <= 0) {
             throw new InvalidArgumentException('Increase the letter spacing so every printable character in the font has a positive advance.');
@@ -38,11 +41,26 @@ final readonly class LineBreaker
         if ($this->spaceAdvance < 0) {
             throw new InvalidArgumentException('Increase the word spacing or letter spacing to keep the next word from moving backward.');
         }
-        $normalBaseline = intdiv(7 * $sizePx + 4, 8);
+        $normalBaseline = self::normalBaseline($sizePx);
         $this->lineHeight = $lineHeightPx ?? $normalHeight;
         // To balance the space above and below the text, round the baseline to the nearest pixel,
         // with ties toward +Y (down the page).
         $this->baseline = intdiv(2 * $normalBaseline + $this->lineHeight - $normalHeight + 1, 2);
+    }
+
+    public function withAlignment(TextAlignment $alignment): self
+    {
+        $word = $alignment->wordSpacingPx;
+        $letter = $alignment->letterSpacingPx;
+
+        return $word === $this->wordSpacingPx && $letter === $this->letterSpacingPx
+            && $alignment->anywhere === $this->anywhere && GlyphWidths::table($alignment->font) === $this->widths
+            ? $this : new self($alignment->font, $this->sizePx, $this->lineHeight, $word, $letter, $alignment->anywhere);
+    }
+
+    public static function normalBaseline(int $sizePx): int
+    {
+        return intdiv(7 * $sizePx + 4, 8);
     }
 
     public function advanceIfFits(string $text, int $maxAdvance): ?int
@@ -72,7 +90,7 @@ final readonly class LineBreaker
 
     public function fitsCharacter(int $width): bool
     {
-        return $this->maxCharactersPerLine($width) > 0;
+        return $width >= $this->minimumWidthPx;
     }
 
     public function maxCharactersPerLine(int $width): int

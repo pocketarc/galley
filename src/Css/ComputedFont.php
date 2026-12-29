@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Css;
 
 use PocketArc\Galley\Font;
-use PocketArc\Galley\Paper;
 
 final readonly class ComputedFont
 {
@@ -68,9 +67,9 @@ final readonly class ComputedFont
         return [$face->withSlant($slanted), $weight];
     }
 
-    public function pixels(Length $length, self $root, ?int $percentOf = null, ?Paper $viewport = null): int
+    public function pixels(Length $length, self $root, ?int $percentOf = null): int
     {
-        return $length->resolve($this->sizePx, $percentOf, $viewport, $this->lineHeightPx, $this->face,
+        return $length->resolve($this->sizePx, $percentOf, lineHeightPx: $this->lineHeightPx, font: $this->face,
             rootFont: $root->face, rootFontSizePx: $root->sizePx, rootLineHeightPx: $root->lineHeightPx);
     }
 }

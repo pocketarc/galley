@@ -39,10 +39,10 @@ final class Stylesheet
     public readonly int $fontSizePx;
     public readonly int $lineHeightPx;
     public readonly string $rootColor;
-    public readonly TextAlignment $rootAlignment;
     public private(set) bool $needsPageNumbers = false;
     private readonly ComputedFont $rootFont;
     private readonly TextTransform $rootTransform;
+    private readonly TextAlignment $rootDefaults;
     private array $pageRules = [];
     // Sheets with the same size and margins can have different backgrounds and margin labels.
     private array $pageStyles = [];
@@ -76,23 +76,26 @@ final class Stylesheet
         // Other lengths use the element's font face after the cascade.
         $this->rootFont = ComputedFont::root($style, $font);
         $this->font = $this->rootFont->face;
+        $this->rootDefaults = new TextAlignment(font: $this->font, weight: $this->rootFont->weight);
         $this->fontSizePx = $this->rootFont->sizePx;
         $this->lineHeightPx = $this->rootFont->lineHeightPx;
         $this->rootColor = Color::resolve($style['color'][1] ?? null, Color::BLACK);
         $this->rootTransform = $style['text-transform'][1] ?? TextTransform::None;
+    }
+
+    public function rootAlignment(?Element $root, Paper $paper): TextAlignment
+    {
+        if ($root === null || $this->hidesSubtree($root)) {
+            return $this->rootDefaults;
+        }
+        $style = $this->properties($root, $paper);
         // On the root element, match-parent means start for both
         // text-align-all and text-align-last.
-        $this->rootAlignment = new TextAlignment(
-            $style['text-align-all'][1] ?? TextAlign::Left,
-            isset($style['text-align-last']) ? ($style['text-align-last'][1] ?? TextAlign::Left) : TextAlign::Auto,
-            $style['text-justify'][1] ?? 'auto',
-            $style['text-indent'][1] ?? null,
-            $style['word-spacing'][1] ?? [],
-            $style['letter-spacing'][1] ?? [],
-            $style['line-break'][1] ?? false,
-            $this->font,
-            weight: $this->rootFont->weight,
-        );
+        if (array_key_exists('text-align-last', $style)) {
+            $style['text-align-last'] ??= TextAlign::Left;
+        }
+
+        return $this->rootDefaults->forChild($style);
     }
 
     public function paperFor(string $name, int $index): Paper
@@ -128,9 +131,9 @@ final class Stylesheet
             return null;
         }
         $color = Color::resolve($rules['outline-color'][1] ?? null, $this->pageColor($rules));
-        [$offset, $sign] = $rules['outline-offset'][1] ?? [null, 1];
+        $offset = $rules['outline-offset'][1] ?? null;
 
-        return [$color, $width, $sign * ($this->pixels($font, $offset) ?? 0)];
+        return [$color, $width, $offset?->resolveForPage($font, $this->rootFont) ?? 0];
     }
 
     public function hidesSubtree(Element $element): bool
@@ -312,14 +315,15 @@ final class Stylesheet
         return Color::resolve($rules['color'][1] ?? null, $this->rootColor);
     }
 
-    public function marginsFor(string $name, int $index, ?Paper $viewport = null): array
+    public function marginsFor(string $name, int $index, ?TextAlignment $rootAlignment = null): array
     {
         [, , $rules, $font] = $this->pageStyle($name, $index);
         $pageColor = $this->pageColor($rules);
         $transform = $rules['text-transform'][1] ?? $this->rootTransform;
+        $rootAlignment ??= $this->rootAlignment($this->document->documentElement, $this->paperFor($name, 0));
         $spacing = [
-            'word-spacing' => $this->rootAlignment->wordSpacing,
-            'letter-spacing' => $this->rootAlignment->letterSpacing,
+            'word-spacing' => $rootAlignment->wordSpacingPx,
+            'letter-spacing' => $rootAlignment->letterSpacingPx,
         ];
         $boxes = [];
         foreach (self::MARGIN_BOXES as $box => [$horizontal, $vertical]) {
@@ -340,14 +344,12 @@ final class Stylesheet
                 'color' => Color::resolve($rules[$prefix.'color'][1] ?? null, $pageColor),
             ];
             foreach ($spacing as $property => $inherited) {
-                // An inherited length uses the font metrics in effect where it was specified.
-                [$value, $source] = match (true) {
-                    isset($rules[$prefix.$property]) => [$rules[$prefix.$property][1], $boxFont],
-                    isset($rules[$property]) => [$rules[$property][1], $font],
-                    default => [$inherited, $this->rootFont],
+                // The font where spacing is declared determines the pixel value a margin box inherits.
+                $boxes[$box][$property] = match (true) {
+                    isset($rules[$prefix.$property]) => $rules[$prefix.$property][1]->resolveForPage($boxFont, $this->rootFont),
+                    isset($rules[$property]) => $rules[$property][1]->resolveForPage($font, $this->rootFont),
+                    default => $inherited,
                 };
-                $boxes[$box][$property] = $value === [] ? 0
-                    : $value[1] * $source->pixels($value[0], $this->rootFont, viewport: $viewport);
             }
         }
 
@@ -474,7 +476,7 @@ final class Stylesheet
     ): array {
         $properties = [];
         $style = $this->styles[$element] ?? [];
-        $parent ??= $this->rootAlignment;
+        $parent ??= $this->rootDefaults;
         $font = $parent->font;
         $weight = $parent->weight;
         $setsFont = isset($style['font-family']) || isset($style['font-weight']) || isset($style['font-style']);
@@ -488,6 +490,10 @@ final class Stylesheet
             }
             if ($name === 'line-height') {
                 $value = $this->lineHeightPx;
+            } elseif ($name === 'letter-spacing' || $name === 'word-spacing') {
+                $value = $value->resolve($this->fontSizePx, $this->lineHeightPx, $font, $paper, $this->font);
+            } elseif ($value instanceof TextIndent) {
+                $value = $value->computed($this->fontSizePx, $this->lineHeightPx, $font, $paper, $this->font);
             } elseif ($value instanceof Length && $value->isZero()) {
                 $value = 0;
             } elseif ($value instanceof Length && !$value->isPercentage()) {

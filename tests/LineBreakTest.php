@@ -101,6 +101,23 @@ final class LineBreakTest extends TestCase
         self::assertSame(['ID ABC', 'DEF', 'ID', 'ABCDEF', 'ID ABC', 'DEF'], array_column($this->lines($html), 'text'));
     }
 
+    #[TestWith(['auto', 'anywhere', [['AB CDE', 'F GH', 'IJ KLM'], ['N OP', 'Q RS'], ['TU V', 'WXYZ']]])]
+    #[TestWith(['anywhere', 'auto', [['AB CD', 'EF GH', 'IJ'], ['KLMN', 'OPQ'], ['RSTU', 'VWXY'], ['Z']]])]
+    public function testChildWrappingSurvivesTheChangeToNarrowerSheets(string $root, string $child, array $expected): void
+    {
+        $html = '<style>@page {size:53px 50px; margin:0} @page:first {size:80px 75px}'
+            .'html {font-size:20px;letter-spacing:1px;word-spacing:2px;line-break:'.$root.'}'
+            .'p {line-break:'.$child.'}</style><p>AB CD<wbr>EF GH IJ KLMN OPQ RS<wbr>TU VWXYZ</p>';
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertSame($expected, array_map(static fn (array $page) => array_column($page, 'text'), $pages));
+
+        $text = '';
+        foreach (array_merge(...$pages) as $line) {
+            $text .= $line->text.($line->spaceAfter ? ' ' : '');
+        }
+        self::assertSame('AB CDEF GH IJ KLMN OPQ RSTU VWXYZ', $text);
+    }
+
     public function testForcedBreaksRestartIndentationButInternalWrapsDoNot(): void
     {
         $html = '<html style="font-size:20px"><p style="line-break:anywhere;white-space:pre-line;'
