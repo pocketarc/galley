@@ -80,6 +80,9 @@ final class PdfWriter
                 $stream .= self::drawRectangle(new Rectangle($bodyBackground, $paper->marginLeftPx, $paper->marginTopPx,
                     $paper->widthInsideMarginsPx, $paper->heightInsideMarginsPx), $paper);
             }
+            if ($paper->hasBorder()) {
+                $stream .= self::drawPageBorder($paper, $flow->pageBorderColorFor($pageName, $pageIndex));
+            }
             $paragraphs = [];
             foreach ($page as $item) {
                 if ($item instanceof Rectangle) {
@@ -261,6 +264,19 @@ final class PdfWriter
         );
     }
 
+    private static function drawPageBorder(Paper $paper, string $color): string
+    {
+        $left = $paper->marginLeftPx;
+        $bottom = $paper->marginBottomPx;
+        $right = $paper->widthPx - $paper->marginRightPx;
+        $top = $paper->heightPx - $paper->marginTopPx;
+
+        return self::drawFrame($color, [$left, $bottom, $right, $top], [
+            $left + $paper->borderLeftPx, $bottom + $paper->borderBottomPx,
+            $right - $paper->borderRightPx, $top - $paper->borderTopPx,
+        ]);
+    }
+
     private static function drawOutline(Paper $paper, string $color, int $width, int $offset): string
     {
         if ($offset >= max($paper->marginLeftPx, $paper->marginRightPx, $paper->marginTopPx, $paper->marginBottomPx)) {
@@ -274,10 +290,17 @@ final class PdfWriter
         $bottom = max(0, $paper->marginBottomPx + $y);
         $right = min($paper->widthPx, $paper->widthPx - $paper->marginRightPx - $x);
         $top = min($paper->heightPx, $paper->heightPx - $paper->marginTopPx - $y);
-        $outerLeft = max(0, $left - $width);
-        $outerBottom = max(0, $bottom - $width);
-        $outerRight = min($paper->widthPx, $right + $width);
-        $outerTop = min($paper->heightPx, $top + $width);
+
+        return self::drawFrame($color, [
+            max(0, $left - $width), max(0, $bottom - $width),
+            min($paper->widthPx, $right + $width), min($paper->heightPx, $top + $width),
+        ], [$left, $bottom, $right, $top]);
+    }
+
+    private static function drawFrame(string $color, array $outer, array $inner): string
+    {
+        [$outerLeft, $outerBottom, $outerRight, $outerTop] = $outer;
+        [$left, $bottom, $right, $top] = $inner;
 
         // Poppler antialiases the inner edge of a single path with a hole
         // even when the edge aligns with the pixel grid.

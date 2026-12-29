@@ -67,6 +67,7 @@ sources:
   - tests/NamedPageTest.php
   - tests/NamedPaperSizeTest.php
   - tests/PageBackgroundTest.php
+  - tests/PageBorderTest.php
   - tests/PageBreakAliasTest.php
   - tests/PageGeometryTest.php
   - tests/PageNumberingTest.php
@@ -242,7 +243,7 @@ The available relative units depend on where the length appears. Galley measures
 | Root `font-size` | 16 pixels | 20 pixels | `%` of 16 pixels |
 | Root `line-height` | Root font size | 20 pixels | `%` of the root font size |
 | Media query width or height | 16 pixels | 20 pixels | None |
-| `@page` size, outline width and outline offset | Root font size | Root line height | None |
+| `@page` size, border widths, outline width and outline offset | Root font size | Root line height | None |
 | `@page` margins, padding, width and height | Root font size | Root line height | `%` of the [sheet dimension](/reference/html/#page-size-and-margins) |
 | Block dimensions, spacing and borders | Root font size | Root line height | [Viewport units](/reference/html/#viewport-units) use the first sheet's printable area. [Widths and their limits](/reference/html/#width-limits) and [horizontal margins and padding](/reference/html/#block-margins-and-padding) accept `%` of the parent's content width on the current sheet. |
 
@@ -262,7 +263,7 @@ With `line-height: normal` and a font size of `17px`, one line is 22 pixels high
 
 ### Viewport units
 
-One viewport unit equals 1% of a dimension of the first sheet's printable area, after Galley applies the page size, margins and padding. The same dimensions apply throughout the document, even if a later sheet has a different size or orientation.
+One viewport unit equals 1% of a dimension of the first sheet's printable area, after Galley applies the page size, margins, borders and padding. The same dimensions apply throughout the document, even if a later sheet has a different size or orientation.
 
 | Dimension | Units | Example for a 200 by 100 pixel printable area |
 | --- | --- | --- |
@@ -332,7 +333,9 @@ The values containing `flow` have the same effect as the normal display in their
 
 The print rule restores the receipt, so the PDF shows `Order 17` and `Total 42` on separate lines. The space before `17` comes from the space after `Order`. Hiding a span or a line break inserts no space.
 
-Galley still checks the markup and CSS inside hidden elements. A `<style>` element supplies its rules even when it or an ancestor has `hidden`. The [printable ASCII limit](/reference/html/#text) applies only to text that reaches layout. Hiding `html` or `body` leaves one sheet with no body content or body background. The PDF keeps its title, language and any applicable page background, [outline](/reference/html/#page-outlines) and margin labels.
+Galley still checks the markup and CSS inside hidden elements. A `<style>` element supplies its rules even when it or an ancestor has `hidden`. The [printable ASCII limit](/reference/html/#text) applies only to text that reaches layout. Hiding `html` or `body` leaves one sheet with no body content, body border or body background. The PDF keeps its title, language and any applicable page background, [page border](/reference/html/#page-borders), [outline](/reference/html/#page-outlines) and margin labels.
+
+Directly inside `@page`, Galley accepts all the `display` values in the table above and ignores them. Even `@page { display: none }` leaves the sheet and its content visible. Galley rejects `display` inside a margin box.
 
 ## Named pages
 
@@ -377,7 +380,7 @@ Galley chooses a value for each page property separately, including each margin 
 
 ## Page size and margins
 
-The sheet includes the margins and padding. The margins hold [page labels](/reference/html/#margin-boxes). Page padding separates those margins from the printable area where Galley lays out the document. Each sheet starts with the supplied [paper](/reference/php/#paper) and uses the declarations from its [matching page rules](/reference/html/#page-selectors).
+From the sheet edge inward, each side has a margin, a [page border](/reference/html/#page-borders) and padding. The margins hold [page labels](/reference/html/#margin-boxes). Galley lays out the document in the printable area inside the padding. Each sheet starts with the supplied [paper](/reference/php/#paper) and uses the declarations from its [matching page rules](/reference/html/#page-selectors).
 
 | Property | Values | Effect |
 | --- | --- | --- |
@@ -389,7 +392,8 @@ The sheet includes the margins and padding. The margins hold [page labels](/refe
 | `size` | One or two positive lengths | One length gives a square. Two give width then height. |
 | `margin` | One to four lengths | Sets all four page margins. |
 | `margin-top`, `margin-right`, `margin-bottom`, `margin-left` | One length | Sets the margin on that edge. |
-| `padding` | One to four lengths | Sets the padding inside all four page margins. Each side defaults to zero on a new `Paper`. |
+| [`border`](/reference/html/#page-borders) | A width, style or color, or any combination in any order | Sets all four page borders. |
+| `padding` | One to four lengths | Sets the padding inside the page borders. Each side defaults to zero on a new `Paper`. |
 | `padding-top`, `padding-right`, `padding-bottom`, `padding-left` | One length | Sets the page padding on that edge. |
 | `width`, `height` | `auto` or a positive length | Sets the printable dimension. `auto` keeps the starting sheet dimension. |
 
@@ -412,7 +416,7 @@ Each side cascades separately. An earlier `margin-left: 7px !important` survives
 
 The paper size and orientation cascade together as one `size` value. If `size: letter` wins over `size: legal landscape`, the sheet starts in Letter portrait. Galley calculates percentages once per sheet. Percentages for `width` and the left and right margins and padding use the starting width. Percentages for `height` and the top and bottom margins and padding use the starting height.
 
-By default, the printable area takes the space left after subtracting margins and padding. An explicit `width` or `height` sets that printable dimension directly. Galley adds the margins and padding on both sides to get the final sheet dimension.
+By default, the printable area takes the space left after subtracting margins, borders and padding. An explicit `width` or `height` sets that printable dimension directly. Galley adds the margins, borders and padding on both sides to get the final sheet dimension.
 
 For example, `@page { size: 400px 200px; margin: 10px; padding: 10% 5% }` gives 20 pixels of padding on each side. The printable area measures 340 by 140 pixels. Adding `width: 50%` sets the printable width to 200 pixels and the sheet width to 260 pixels. The padding stays at 20 pixels.
 
@@ -423,7 +427,7 @@ Changing `size` leaves any explicit `width` or `height` in effect. Setting eithe
 @page :first { size: portrait; height: auto }
 ```
 
-The final sheet width and height, including margins and padding, must each be at least 4 CSS pixels and at most 19,200. Galley checks these limits even if the text would fit on a smaller sheet.
+The final sheet width and height, including margins, borders and padding, must each be at least 4 CSS pixels and at most 19,200. Galley checks these limits even if the text would fit on a smaller sheet.
 
 The printable area can be smaller than 4 pixels in either dimension if it fits one line and the font's narrowest character. For example, with a 1-pixel root font, `@page { width: 2px; height: 2px; margin: 1px }` gives a sheet measuring 4 by 4 pixels. The printable area measures 2 by 2 pixels.
 
@@ -475,9 +479,23 @@ If the match depends on a feature, Galley ignores only `size`, even with `!impor
 
 With the default US Letter paper, the width query matches. Each sheet measures 4 by 6 inches. The inside margin is three quarters of an inch and the other margins stay at half an inch.
 
+## Page borders
+
+Use `@page` to draw a border on every matching sheet. A border on `body` follows the [block across page breaks](/explanation/pagination/#where-the-background-and-borders-end). Its top edge appears once at the start of the body and its bottom edge once at the end.
+
+Page borders accept the [block border properties](/reference/html/#block-borders), including separate widths for each side. Galley rejects percentages and viewport units for page border widths. All four sides share one style (`solid` or `none`) and one color. The default color is `currentColor`, which uses the [page's text color](/reference/html/#margin-boxes).
+
+With the default paper, a width alone draws nothing. Use `border-style: solid` for a 3-pixel line or specify the width in `border`. A [Paper with border widths](/reference/php/#css-overrides) supplies its own defaults. Setting `border-style: none` removes all four borders and frees the space they occupied.
+
+```css
+@page { size: 200px 120px; margin: 24px; border: 2px solid navy; padding: 8px }
+```
+
+The navy line starts 24 pixels from each sheet edge. The printable area starts 34 pixels from the top and left and measures 132 by 52 pixels. A label in `@top-left` still starts 24 pixels from the left.
+
 ## Page outlines
 
-An outline frames the area inside the page margins, including any page padding. It takes up no space. Changing the outline leaves the printable dimensions, line breaks and page breaks unchanged. Galley draws it over the document content and under the [margin labels](/reference/html/#margin-boxes).
+An outline frames the area inside the page margins, including any border and padding. It takes up no space. Changing the outline leaves the printable dimensions, line breaks and page breaks unchanged. Galley draws it over the document content and under the [margin labels](/reference/html/#margin-boxes).
 
 These properties apply only in `@page` rules. All four sides share the same width, style, color and offset.
 
@@ -580,7 +598,7 @@ Galley formats the counters on each sheet before measuring the labels in the doc
 
 Each corner box has the width of its side margin and the height of its top or bottom margin. For example, with `margin: 24px 36px`, each corner measures 36 by 24 pixels.
 
-The top and bottom rows each span the full width between the corners. Each row has the height of its margin. On a fixed sheet, adding page padding moves the body text inward and leaves the margin boxes in place.
+The top and bottom rows each span the full width between the corners. Each row has the height of its margin. On a fixed sheet, adding a page border or padding moves the body text inward and leaves the margin boxes in place.
 
 - Without a center box, the left and right boxes share the row in proportion to their text widths. Their combined text must fit.
 - With a center box, both sides get equal space. The required width is the center text width plus twice the wider side's text width. Galley divides the row in those proportions so the center box stays centered. Even `content: ""` in the center limits each side to half the row. With `content: none`, the two sides can use unequal widths.
@@ -595,7 +613,7 @@ Galley lays out each line from left to right and stacks lines from top to bottom
 
 ## Block layout
 
-The properties in this table apply to `body` and [content blocks](/reference/html/#content-blocks). Only content blocks accept [borders](/reference/html/#block-borders). Block [lengths](/reference/html/#lengths) accept all 24 [viewport units](/reference/html/#viewport-units).
+The properties in this table apply to `body` and [content blocks](/reference/html/#content-blocks). Both accept [borders](/reference/html/#block-borders). Block [lengths](/reference/html/#lengths) accept all 24 [viewport units](/reference/html/#viewport-units).
 
 | Property | Values | Effect |
 | --- | --- | --- |
@@ -652,7 +670,7 @@ In a 200-pixel parent the paragraph fills the width. In a 300-pixel parent it st
 
 ### Block borders
 
-Each [content block](/reference/html/#content-blocks) can have four different border widths. All sides share one style and one [color](/reference/html/#color). Children inherit none of the border properties.
+The `body` and each [content block](/reference/html/#content-blocks) can have four different border widths. All sides share one style and one [color](/reference/html/#color). Children inherit none of the border properties.
 
 | Property | Values | Effect |
 | --- | --- | --- |
@@ -762,10 +780,11 @@ Text defaults to black. After the [cascade](/reference/html/#css-rules), an elem
 | `color` | `html`, `body` and [content blocks](/reference/html/#content-blocks) | One color. Sets the element's text color. |
 | `color` | `@page` and individual [margin boxes](/reference/html/#margin-boxes) | One color. Sets the text color of margin labels. |
 | `background`, `background-color` | `@page` | One color. Fills the entire sheet, including the margins, behind the document and margin labels. |
+| `background-clip` | `@page` | `border-box`, `padding-box` or `content-box`. The page background covers the full sheet with all three values. |
 | `outline-color`, [`outline`](/reference/html/#page-outlines) | `@page` | One color. Omitting the color in `outline` resets it to `currentColor`. |
-| `background`, `background-color` | `body` | One color. Covers the printable area and page padding, even on a page without text. The background stops at the page margins. |
+| `background`, `background-color` | `body` | One color. Covers the area inside the page margins, including page padding, even on a page without text. Galley draws the page border over this background. |
 | `background`, `background-color` | [Content blocks](/reference/html/#content-blocks) | One color. Fills the content and padding. The underlying background shows through the margins and any block without a background. |
-| `border-color`, [`border`](/reference/html/#block-borders) | [Content blocks](/reference/html/#content-blocks) | One color for all sides. Omitting the color in `border` resets it to `currentColor`. |
+| `border-color`, [`border`](/reference/html/#block-borders) | [`@page`](/reference/html/#page-borders), `body` and [content blocks](/reference/html/#content-blocks) | One color for all sides. Omitting the color in `border` resets it to `currentColor`. |
 | `print-color-adjust` | `html` | `exact`. Galley already prints the specified colors by default. |
 
 On an element, `currentColor` in a background or border uses the element's final text color, even if the winning `color` declaration comes later. For example, `p { border: 2px solid; color: navy }` gives the paragraph navy text and a two-pixel navy border on every side.
@@ -834,7 +853,7 @@ Missing or empty `lang` omits the PDF language. Galley accepts a primary tag of 
 
 Examples of unsupported input include `<img>`, `<table>`, `<p hidden="until-found">`, `<p align="right">`, `<p style="display: inline">` and `<style>p { display: grid }</style>`. Galley checks the original markup before parsing so that even a stray `<td>` cannot disappear silently.
 
-Galley checks the syntax of every query, selector and declaration, including those in inactive groups such as `@media screen`. An unsupported declaration is an error even if its selector matches nothing or another declaration overrides it. Galley also checks property support on every matching element, so `body { border: 1px solid red }` fails even inside an inactive group.
+Galley checks the syntax of every query, selector and declaration, including those in inactive groups such as `@media screen`. An unsupported declaration is an error even if its selector matches nothing or another declaration overrides it. Galley also checks property support on every matching element, so `html { border: 1px solid red }` fails even inside an inactive group.
 
 Galley rejects transparent and partially transparent colors, including `transparent`, `#639E`, `#663399FE` and `rgb(0 0 0 / 50%)`. It also rejects `calc()` in color channels, `hwb()` and any color space other than `srgb` in `color()`. The same limits apply in `@page` and its margin boxes. A rule such as `.word { color: red }` fails if it matches a `<span>`.
 

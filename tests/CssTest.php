@@ -433,7 +433,7 @@ final class CssTest extends TestCase
         yield ['<style>@page {size: 19201px}</style>Text'];
         yield ['<style>body {background: #ff0a}</style>Text'];
         yield ['<style>html {background-color: red}</style><p>Text</p>'];
-        yield ['<style>body {border: 2px solid red}</style>Text'];
+        yield ['<style>html {border: 2px solid red}</style>Text'];
         yield ['<p style="border: 2px dotted red">Text</p>'];
         yield ['<p style="border: 2px solid #f00a">Text</p>'];
         yield ['<p style="border: 2px solid#ff/**/0000">Text</p>'];

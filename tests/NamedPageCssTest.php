@@ -276,7 +276,7 @@ final class NamedPageCssTest extends TestCase
             yield [$selector.' { margin: 0 }'];
         }
         yield ['@page auto { page: Report }'];
-        yield ['@page Report { display: none }'];
+        yield ['@page Report { display: grid }'];
         yield ['@page Report { @top-left { margin: 0 } }'];
         yield ['p { page: Report, Cover }'];
     }

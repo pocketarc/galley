@@ -100,6 +100,11 @@ final readonly class Flow implements IteratorAggregate
         return $this->styles->pageBackgroundFor($name, $index);
     }
 
+    public function pageBorderColorFor(string $name, int $index): string
+    {
+        return $this->styles->pageBorderColorFor($name, $index);
+    }
+
     public function pageOutlineFor(string $name, int $index): ?array
     {
         return $this->styles->pageOutlineFor($name, $index);
@@ -107,7 +112,7 @@ final readonly class Flow implements IteratorAggregate
 
     public function needsSectionPlan(): bool
     {
-        return $this->styles->needsSectionPlan();
+        return $this->styles->needsSectionPlan($this->firstPageName);
     }
 
     public function withoutAvoidance(): ?self

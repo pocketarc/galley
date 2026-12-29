@@ -40,6 +40,7 @@ sources:
   - tests/NamedPageCssTest.php
   - tests/NamedPageTest.php
   - tests/PageBackgroundTest.php
+  - tests/PageBorderTest.php
   - tests/PageGeometryTest.php
   - tests/PageNumberingTest.php
   - tests/PagePaddingTest.php
@@ -176,6 +177,8 @@ Now add [`padding: 7px 0 11px`](/reference/html/#block-margins-and-padding) to t
 Galley decides which lines belong on a page before it draws that part of the block. If a line moves to the next sheet, its background goes with it. A [body background](/reference/html/#color) covers the space between the margins on every sheet, including any page padding and any space the paragraph leaves unused.
 
 The page background extends under both the body and the margins. With `@page :first { background: navy }` and `body { background: white }`, the first sheet has a navy frame around the white printable area. The frame takes up no extra space, so the same two titles still fit above the break.
+
+A [page border](/reference/html/#page-borders) takes space on every sheet it frames. For example, a two-pixel border on all four sides of a fixed sheet leaves four fewer pixels for lines on each page. The top and bottom edges repeat because each sheet has its own border. A border on `body` follows the same rule as the paragraph border. The body spans both sheets, so only the first gets the top edge and only the second gets the bottom edge.
 
 ## Keeping the paragraph together in the PDF
 

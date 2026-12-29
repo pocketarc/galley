@@ -45,6 +45,7 @@ final class Stylesheet
     private array $papers = [];
     private SplObjectStorage $styles;
     private bool $mayHideElements;
+    private readonly bool $mayHavePageBorder;
 
     public function __construct(
         private readonly HTMLDocument $document,
@@ -57,6 +58,8 @@ final class Stylesheet
             $media = Tokenizer::prepare($style->getAttribute('media') ?? '');
             $this->read($document, $style->textContent, MediaMatch::evaluate($media, $defaults, $font));
         }
+        $this->mayHavePageBorder = $defaults->hasBorder() || array_any($this->pageRules, static fn (array $rules) =>
+            array_any($rules, static fn (array $style) => ($style['border-style'][1] ?? null) === 'solid'));
         foreach ($document->querySelectorAll('[style]') as $element) {
             $css = Tokenizer::prepare($element->getAttribute('style') ?? '');
             $this->apply($element, Declarations::parse($css, font: $font), [1, 0, 0, 0]);
@@ -89,6 +92,13 @@ final class Stylesheet
         $background = $rules['background-color'][1] ?? null;
 
         return $background === Color::CURRENT ? $this->pageColor($rules) : $background;
+    }
+
+    public function pageBorderColorFor(string $name, int $index): string
+    {
+        [, , $rules] = $this->pageStyle($name, $index);
+
+        return Color::resolve($rules['border-color'][1] ?? null, $this->pageColor($rules));
     }
 
     public function pageOutlineFor(string $name, int $index): ?array
@@ -159,7 +169,7 @@ final class Stylesheet
         return false;
     }
 
-    public function needsSectionPlan(): bool
+    public function needsSectionPlan(string $firstPageName = ''): bool
     {
         $sides = $this->hasPaperRule('left') || $this->hasPaperRule('right');
         $cover = $this->hasPaperRule('first');
@@ -178,33 +188,32 @@ final class Stylesheet
         if (!$forced && count($names) === 1) {
             return false;
         }
-        // A minimum height can span a forced break even when both sides of a sheet have identical dimensions.
-        if ($minimum && $cover) {
+        // Cover size can affect how much of an element's minimum height
+        // remains after a forced break.
+        if ($minimum && $cover && $this->differsFromRightPage($firstPageName, 0)) {
             return true;
         }
-        if (!$sides) {
-            return false;
-        }
-        foreach ($names as $name => $_) {
-            try {
-                $left = $this->paperFor($name, 1);
-                $right = $this->paperFor($name, 2);
-            } catch (InvalidArgumentException) {
-                return true;
-            }
-            if ($left->printableHeightPx !== $right->printableHeightPx
-                || $left->printableWidthPx !== $right->printableWidthPx) {
-                return true;
-            }
+
+        return $sides && array_any(array_keys($names), fn (string $name) => $this->differsFromRightPage($name, 1));
+    }
+
+    private function differsFromRightPage(string $name, int $index): bool
+    {
+        try {
+            $paper = $this->paperFor($name, $index);
+            $right = $this->paperFor($name, 2);
+        } catch (InvalidArgumentException) {
+            return true;
         }
 
-        return false;
+        return $paper->printableHeightPx !== $right->printableHeightPx
+            || $paper->printableWidthPx !== $right->printableWidthPx;
     }
 
     private function hasPaperRule(string $kind): bool
     {
         foreach ($this->pageRules as $rules) {
-            if (isset($rules[$kind]) && array_any(array_keys($rules[$kind]), self::affectsPaper(...))) {
+            if (isset($rules[$kind]) && array_any(array_keys($rules[$kind]), $this->affectsPaper(...))) {
                 return true;
             }
         }
@@ -212,8 +221,12 @@ final class Stylesheet
         return false;
     }
 
-    private static function affectsPaper(string $property): bool
+    private function affectsPaper(string $property): bool
     {
+        if ($this->mayHavePageBorder && ($property === 'border-style' || in_array($property, Declarations::BORDER_WIDTHS, true))) {
+            return true;
+        }
+
         return in_array($property, ['size', 'width', 'height'], true)
             || str_starts_with($property, 'margin-') || str_starts_with($property, 'padding-');
     }
@@ -256,7 +269,7 @@ final class Stylesheet
         $firstOnly = false;
         $bySide = false;
         foreach ($style as $property => [[, $byName, $firstCount, $sideCount]]) {
-            if (!self::affectsPaper($property)) {
+            if (!$this->affectsPaper($property)) {
                 continue;
             }
             $named = $named || $byName;
@@ -306,6 +319,27 @@ final class Stylesheet
         return $length?->resolve($this->fontSizePx, $percentOf, $paper, $this->lineHeightPx, $this->font);
     }
 
+    private function pageBorderWidths(array $page): array
+    {
+        $paper = $this->defaults;
+        $hasDefaults = $paper->hasBorder();
+        $solid = isset($page['border-style']) ? $page['border-style'] === 'solid' : $hasDefaults;
+        if (!$solid) {
+            return [0, 0, 0, 0];
+        }
+
+        $widths = $hasDefaults
+            ? [$paper->borderTopPx, $paper->borderRightPx, $paper->borderBottomPx, $paper->borderLeftPx]
+            : array_fill(0, 4, Declarations::MEDIUM_LINE_WIDTH_PX);
+        foreach (Declarations::BORDER_WIDTHS as $index => $name) {
+            if (isset($page[$name])) {
+                $widths[$index] = $this->pixels($page[$name]);
+            }
+        }
+
+        return $widths;
+    }
+
     private function resolvePaper(array $rules): Paper
     {
         $page = array_map(static fn (array $entry) => $entry[1], $rules);
@@ -327,21 +361,25 @@ final class Stylesheet
         $paddingRight = $this->pixels($page['padding-right'] ?? null, $width) ?? $defaults->paddingRightPx;
         $paddingBottom = $this->pixels($page['padding-bottom'] ?? null, $height) ?? $defaults->paddingBottomPx;
         $paddingLeft = $this->pixels($page['padding-left'] ?? null, $width) ?? $defaults->paddingLeftPx;
-        $width = $this->sheetLength($page['width'] ?? null, $width, $left + $paddingLeft, $right + $paddingRight);
-        $height = $this->sheetLength($page['height'] ?? null, $height, $top + $paddingTop, $bottom + $paddingBottom);
+        [$borderTop, $borderRight, $borderBottom, $borderLeft] = $this->pageBorderWidths($page);
+        $width = $this->sheetLength($page['width'] ?? null, $width,
+            $left + $borderLeft + $paddingLeft + $paddingRight + $borderRight + $right);
+        $height = $this->sheetLength($page['height'] ?? null, $height,
+            $top + $borderTop + $paddingTop + $paddingBottom + $borderBottom + $bottom);
 
         return new Paper($width, $height, 0, $top, $right, $bottom, $left,
             paddingTopPx: $paddingTop, paddingRightPx: $paddingRight,
-            paddingBottomPx: $paddingBottom, paddingLeftPx: $paddingLeft);
+            paddingBottomPx: $paddingBottom, paddingLeftPx: $paddingLeft,
+            borderTopPx: $borderTop, borderRightPx: $borderRight, borderBottomPx: $borderBottom, borderLeftPx: $borderLeft);
     }
 
-    private function sheetLength(?Length $content, int $size, int $start, int $end): int
+    private function sheetLength(?Length $content, int $size, int $insets): int
     {
         if ($content === null) {
             return $size;
         }
 
-        return $start + $this->pixels($content, $size) + $end;
+        return $insets + $this->pixels($content, $size);
     }
 
     public function pageName(Element $element): ?string
@@ -530,8 +568,6 @@ final class Stylesheet
                 'writing-mode', 'direction' => $display !== null,
                 'page', 'color', 'text-align' => $display === 'block',
                 'print-color-adjust', 'font-size', 'line-height' => $tag === 'html',
-                'border-style', 'border-color', 'border-top-width', 'border-right-width',
-                'border-bottom-width', 'border-left-width' => Markup::isContentBlock($tag),
                 default => $display === 'block' && $tag !== 'html',
             };
             if (!$supported) {

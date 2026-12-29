@@ -42,7 +42,23 @@ final class Declarations
             if ($name !== 'page' && !str_starts_with($name, 'counter-')) {
                 $value = strtolower($value);
             }
-            if ($name === 'color' || $name === 'background' || $name === 'background-color') {
+            // A page box has no display type, and its background always covers the entire sheet.
+            if ($page && $name === 'background-clip' && in_array($value, ['border-box', 'padding-box', 'content-box'], true)) {
+                continue;
+            }
+            if ($name === 'display') {
+                $properties = match (preg_replace('/\s+/', ' ', $value)) {
+                    'none' => [$name => 'none'],
+                    'block', 'flow', 'block flow', 'flow block' => [$name => 'block'],
+                    'inline', 'inline flow', 'flow inline' => [$name => 'inline'],
+                    default => [],
+                };
+                if ($page && $properties !== []) {
+                    continue;
+                }
+            } elseif ($name === 'border' || str_starts_with($name, 'border-')) {
+                $properties = self::borderOrOutline($name, $value, viewport: !$page);
+            } elseif ($name === 'color' || $name === 'background' || $name === 'background-color') {
                 $name = $name === 'background' ? 'background-color' : $name;
                 $color = Color::parse($value);
                 $properties = $color === null ? [] : [$name => $color];
@@ -79,7 +95,7 @@ final class Declarations
             return $length === null ? [] : [$name => [$length, str_starts_with($value, '-') ? -1 : 1]];
         }
         if ($name === 'outline' || str_starts_with($name, 'outline-')) {
-            return self::borderOrOutline($name, $value);
+            return self::borderOrOutline($name, $value, viewport: false);
         }
         if (in_array($name, ['counter-reset', 'counter-increment', 'counter-set'], true)) {
             $initial = $name === 'counter-increment' ? 1 : null;
@@ -191,14 +207,6 @@ final class Declarations
             'min-block-size' => 'min-height',
             default => $name,
         };
-        if ($name === 'display') {
-            return match (preg_replace('/\s+/', ' ', $value)) {
-                'none' => [$name => 'none'],
-                'block', 'flow', 'block flow', 'flow block' => [$name => 'block'],
-                'inline', 'inline flow', 'flow inline' => [$name => 'inline'],
-                default => [],
-            };
-        }
         if ($name === 'page' && self::isPageName($value)) {
             return [$name => strtolower($value) === 'auto' ? null : $value];
         }
@@ -246,9 +254,6 @@ final class Declarations
 
             return $height === null || $height->isZero() ? [] : [$name => $height];
         }
-        if ($name === 'border' || str_starts_with($name, 'border-')) {
-            return self::borderOrOutline($name, $value);
-        }
         if (preg_match('/\A(margin|padding)(?:-(.+))?\z/', $name, $parts)) {
             return self::spacing($parts[1], $parts[2] ?? null, $value);
         }
@@ -262,7 +267,7 @@ final class Declarations
         return ($width || $name === 'height' || $name === 'min-height') && $length !== null ? [$name => $length] : [];
     }
 
-    private static function sideLengths(string $name, string $value): array
+    private static function sideLengths(string $name, string $value, bool $viewport = false): array
     {
         $values = preg_split('/\s+/', $value, 5);
         if (count($values) > 4) {
@@ -271,7 +276,7 @@ final class Declarations
         $border = $name === 'border-width';
         $lengths = [];
         foreach ($values as $side) {
-            $length = $border ? self::lineWidth($side, viewport: true) : Length::parse($side, percentage: true);
+            $length = $border ? self::lineWidth($side, $viewport) : Length::parse($side, percentage: true);
             if ($length === null) {
                 return [];
             }
@@ -292,17 +297,17 @@ final class Declarations
         }, viewport: $viewport);
     }
 
-    private static function borderOrOutline(string $name, string $value): array
+    private static function borderOrOutline(string $name, string $value, bool $viewport): array
     {
         if ($name === 'border-width') {
-            return self::sideLengths($name, $value);
+            return self::sideLengths($name, $value, $viewport);
         }
         if ($name !== 'border' && $name !== 'outline') {
             $parsed = match ($name) {
                 'border-style', 'outline-style' => in_array($value, ['solid', 'none'], true) ? $value : null,
                 'border-color', 'outline-color' => Color::parse($value),
-                'outline-width' => self::lineWidth($value, viewport: false),
-                default => in_array($name, self::BORDER_WIDTHS, true) ? self::lineWidth($value, viewport: true) : null,
+                'outline-width' => self::lineWidth($value, $viewport),
+                default => in_array($name, self::BORDER_WIDTHS, true) ? self::lineWidth($value, $viewport) : null,
             };
 
             return $parsed === null ? [] : [$name => $parsed];
@@ -313,12 +318,11 @@ final class Declarations
         if (!$parts || count($parts) > 3) {
             return [];
         }
-        $border = $name === 'border';
         $width = $style = $color = null;
         foreach ($parts as $part) {
             if ($style === null && in_array($part, ['solid', 'none'], true)) {
                 $style = $part;
-            } elseif ($width === null && ($length = self::lineWidth($part, viewport: $border)) !== null) {
+            } elseif ($width === null && ($length = self::lineWidth($part, $viewport)) !== null) {
                 $width = $length;
             } elseif ($color === null && ($parsed = Color::parse($part)) !== null) {
                 $color = $parsed;
@@ -327,9 +331,9 @@ final class Declarations
             }
         }
 
-        $names = $border ? self::BORDER_WIDTHS : ['outline-width'];
+        $names = $name === 'border' ? self::BORDER_WIDTHS : ['outline-width'];
 
-        return array_fill_keys($names, $width ?? self::lineWidth('medium', viewport: $border)) + [
+        return array_fill_keys($names, $width ?? self::lineWidth('medium', $viewport)) + [
             $name.'-style' => $style ?? 'none',
             $name.'-color' => $color ?? Color::CURRENT,
         ];
