@@ -1,0 +1,18 @@
+<!doctype html>
+<link rel="match" href="media-ranges-ref.html">
+<style>
+  @page { size: 240px 120px; margin: 0; }
+  html { font-size: 20px; }
+  @media print and (400px <= width < 700px) and (3in = height) {
+    @page { size: 600px !important; margin: 12px 24px; }
+    p { color: navy; }
+  }
+  @media (aspect-ratio >= 2) {
+    p { display: none; }
+  }
+</style>
+<style media="(2 > aspect-ratio >= 5/3)">
+  p + p { text-align: end; }
+</style>
+<p>Order 17</p>
+<p>Paid</p>

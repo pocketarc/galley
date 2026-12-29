@@ -27,6 +27,10 @@ final class Tokenizer
             $before = $start > 0 ? $css[$start - 1] : '';
             $end = $start + strlen($comment);
             $after = $css[$end] ?? '';
+            // A CSS comment between the characters of a comparison operator doesn't count as whitespace.
+            if (($before === '<' || $before === '>') && $after === '=') {
+                return '';
+            }
 
             // CSS Syntax §6.2 allows a comment but forbids whitespace between the
             // + delimiter and the n identifier. A minus sign or number must share
