@@ -173,12 +173,25 @@ final class InlineFontTest extends PaginationTestCase
         self::assertSame(Font::TimesItalic, $line->font);
     }
 
-    public function testCoverEstimatesMatchGreedyWrappingAtEveryStartingLetter(): void
+    #[TestWith([[
+        ['AA ', Font::Helvetica, 10], ['ii', Font::TimesItalic, 10], ['iW ', Font::Courier, 10],
+        ['Z', Font::TimesRoman, 10], ['ZWi', Font::HelveticaBold, 10], ['iW a ', Font::CourierBold, 10],
+        ['BBBBBB', Font::TimesBoldItalic, 10], ['BB c', Font::TimesRoman, 10],
+    ]])]
+    #[TestWith([[
+        ['A', Font::Helvetica, 10], ['A', Font::Helvetica, 14], [' ', Font::Helvetica, 6],
+        ['ii', Font::TimesItalic, 12], ['iW', Font::Courier, 16], [' ', Font::Courier, 8],
+        ['ZZW', Font::Courier, 10], ['iiW a ', Font::HelveticaBold, 9],
+        ['BB', Font::Helvetica, 12], ['iiiiiiiiiiii', Font::Helvetica, 3], [' c', Font::Helvetica, 10],
+    ]])]
+    public function testCoverEstimatesMatchGreedyWrappingAtEveryStartingLetter(array $runs): void
     {
-        $text = 'AA iiiW ZZWiiW a BBBBBBBB c';
-        $changes = [0 => Font::Helvetica, 3 => Font::TimesItalic, 5 => Font::Courier, 8 => Font::TimesRoman,
-            9 => Font::HelveticaBold, 12 => Font::CourierBold, 17 => Font::TimesBoldItalic, 23 => Font::TimesRoman];
-        $changes = array_map(static fn (Font $face) => new InlineBox($face, 10, 13), $changes);
+        $text = '';
+        $changes = [];
+        foreach ($runs as [$run, $face, $size]) {
+            $changes[strlen($text)] = new InlineBox($face, $size, 13);
+            $text .= $run;
+        }
         foreach ([[false, []], [true, []], [false, [6 => true, 11 => true, 21 => true]]] as [$anywhere, $breaks]) {
             $breaker = new LineBreaker(Font::Courier, 10, wordSpacingPx: -1, letterSpacingPx: 1, anywhere: $anywhere, fonts: $changes);
             foreach ([11, 19, 28, 42, 60, 90] as $width) {
@@ -187,16 +200,16 @@ final class InlineFontTest extends PaginationTestCase
                     if ($text[$i] === ' ') {
                         continue;
                     }
-                    $faces = $opportunities = [];
-                    foreach ($changes as $at => $face) {
-                        $faces[max(0, $at - $i)] = $face;
+                    $boxes = $opportunities = [];
+                    foreach ($changes as $at => $box) {
+                        $boxes[max(0, $at - $i)] = $box;
                     }
                     foreach ($breaks as $at => $_) {
                         if ($at > $i) {
                             $opportunities[$at - $i] = true;
                         }
                     }
-                    $suffix = new LineBreaker(Font::Courier, 10, null, -1, 1, $anywhere, $faces);
+                    $suffix = new LineBreaker(Font::Courier, 10, null, -1, 1, $anywhere, $boxes);
                     $lines = iterator_to_array($suffix->wrap(substr($text, $i), $width, false, breaks: $opportunities));
                     $index = array_find_key($starts, static fn (int $start) => $start <= $i);
                     self::assertNotNull($index);

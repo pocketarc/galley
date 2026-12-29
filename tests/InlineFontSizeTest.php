@@ -212,6 +212,21 @@ final class InlineFontSizeTest extends PaginationTestCase
         $this->assertPdfPages($css, $body, ['A12', '34567BCDEFG']);
     }
 
+    public function testCoverBreakKeepsAnEnlargedLetterOffTheShorterSecondPage(): void
+    {
+        $css = '@page {size:80px 20px; margin:0} @page:first {size:20px 80px} p {break-inside:avoid}';
+        $body = 'X<p>AB<span>C</span>DEFG</p>';
+        self::assertSame([[['X', 0, 14]], [['ABCDEFG', 0, 14]]], $this->lines($this->pages($body, $css, '')));
+
+        // Only the cover is tall enough for the enlarged letter.
+        $css .= ' span {font-size:32px}';
+        self::assertSame([
+            [['X', 0, 14], ['AB', 0, 34], ['C', 0, 68]],
+            [['DEFG', 0, 14]],
+        ], $this->lines($this->pages($body, $css, '')));
+        $this->assertPdfPages($css, $body, ['XABC', 'DEFG']);
+    }
+
     #[TestWith(['<span style="font-size:1.5px">X</span>'])]
     #[TestWith(['<b style="font:15px/1.5 Times">X</b>'])]
     #[TestWith(['<span style="line-height:1000px">X</span>'])]
