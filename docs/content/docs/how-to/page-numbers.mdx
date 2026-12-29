@@ -15,11 +15,13 @@ sources:
   - src/Layout/Paginator.php
   - src/Paper.php
   - src/Pdf.php
+  - src/PdfPageLabels.php
   - src/PdfWriter.php
   - tests/MarginBoxCssTest.php
   - tests/MarginBoxTest.php
   - tests/MirroredMarginsTest.php
   - tests/PageNumberingTest.php
+  - tests/PdfPageLabelsTest.php
   - tests/PagePaddingTest.php
   - tests/RootLineHeightTest.php
 ---
@@ -107,6 +109,8 @@ $pdf = Pdf::html($html);
 
 Check that the cover has no footer. On the packing slip, `1/3` sits on the left and the binding space is on the right. On the returns form, `2/3` sits on the right and the binding space is on the left.
 
+In a viewer that supports [PDF page labels](/reference/html/#pdf-page-labels), enter `1` in the page field. The viewer should open the packing slip. The cover has an empty label, and the returns form has the label `2`.
+
 If you need more room for binding, increase the inside margin on both sides by the same amount. This keeps the [printable width](/reference/html/#page-size-and-margins) equal when a long form flows onto another sheet.
 
 ## Restart at 1 after Roman front matter
@@ -140,3 +144,5 @@ $pdf = Pdf::html($html);
 ```
 
 Leave the second chapter unnamed. The name change starts a new sheet and numbering continues from the first chapter. Check that the four footers read `i`, `ii`, `1` and `2` in order.
+
+Try entering `ii` in the viewer's page field to open the contents. Then enter `1` to open Chapter 1 on the third sheet. If the field only accepts sheet positions, use `2` and `3` respectively.
