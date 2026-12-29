@@ -8,12 +8,8 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Font;
-use PocketArc\Galley\Html\Bookmark;
-use PocketArc\Galley\Html\TextRole;
-use PocketArc\Galley\Layout\TextLine;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
-use PocketArc\Galley\PdfOutline;
 
 final class PdfOutlineTest extends TestCase
 {
@@ -137,10 +133,24 @@ final class PdfOutlineTest extends TestCase
         Pdf::html('<h1 style="bookmark-label:\'Test\'">A<div>B</div>C</h1>');
     }
 
-    public function testNestedBlockDoesNotDuplicateAParagraphBookmark(): void
+    #[TestWith(['<p style="bookmark-level:1">A<search>B</search>C</p>'])]
+    #[TestWith(['<p style="bookmark-level:1"><search>B</search>C</p>'])]
+    #[TestWith(['<p style="bookmark-level:1; bookmark-label:&quot;Test&quot;"><search>B</search></p>'])]
+    #[TestWith(['<p style="bookmark-level:1"><span>A<SEARCH>B</SEARCH></span></p>'])]
+    #[TestWith(['<p style="bookmark-level:1">A<div>B</div>C</p>'])]
+    #[TestWith(['<style>@page {size:144px 60px;margin:0} @page:first {size:96px 20px}'
+        .'p {bookmark-level:1;bookmark-label:"Test"}</style><p>A<search>B</search>C</p>'])]
+    public function testBlockElementsCannotSplitABookmarkedParagraph(string $html): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('No paragraph is open at </p>.');
+        Pdf::html($html);
+    }
+
+    public function testSeparateParagraphsKeepTheirOwnDestinationsWithOmittedEndTags(): void
     {
         $html = '<style>p {bookmark-level:1; bookmark-label:"Test"}</style>'
-            .'<p>A<search>B</search>C</p><p>D</p>';
+            .'<p>A<search>B</search>C<p>D</p>';
         [$objects, , $items] = self::outline(Pdf::html($html));
         self::assertSame(['Test', 'Test'], array_values($items));
         [$first, $second] = array_keys($items);
@@ -150,18 +160,18 @@ final class PdfOutlineTest extends TestCase
         self::assertStringContainsString('/MCID 3 ', $objects[self::reference($objects[$second], 'SE')]);
     }
 
-    public function testOneBookmarkCanSpanMultipleStructureElements(): void
+    public function testSearchClosesTheParagraphBeforeTheFirstPageRewraps(): void
     {
-        $bookmark = Bookmark::forBlock(TextRole::P, ['bookmark-level' => 1]);
-        self::assertNotNull($bookmark);
-        $outline = new PdfOutline();
-        $outline->add(9, $bookmark, 7, 12, 90, new TextLine('First', 16, 14, 16, paragraph: 1));
-        $outline->add(13, $bookmark, 11, 24, 60, new TextLine('Last', 32, 54, 16, paragraph: 3));
-        $objects = [];
-        $outline->write($objects);
-        self::assertCount(2, $objects);
-        self::assertStringContainsString('/Title <'.bin2hex('First Last').'>', $objects[2]);
-        self::assertStringContainsString('/SE 9 0 R /Dest [7 0 R /XYZ 12.00 90.00 null]', $objects[2]);
+        $css = '<style>@page {size:144px 60px;margin:0} @page:first {size:96px 20px}'
+            .'p {bookmark-level:1} p + search {color:navy}</style>';
+        $html = '<p>A<search>B</search>C<p>D<SEARCH>E</SEARCH>F';
+        $pdf = Pdf::html($css.$html);
+        self::assertSame([96, 144, 144], array_column($pdf->papers, 'widthPx'));
+        self::assertSame(Pdf::html($css.'<p>A</p><search>B</search>C<p>D</p><SEARCH>E</SEARCH>F')->output(),
+            $pdf->output());
+        [$objects, , $items] = self::outline($pdf);
+        self::assertSame(['A', 'D'], array_values($items));
+        self::assertStringContainsString('/XYZ 0 15.00 null]', $objects[array_key_first($items)]);
     }
 
     public function testEachClosedBranchCountsOnlyTheDescendantsItWouldReveal(): void

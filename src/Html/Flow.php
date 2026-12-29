@@ -40,17 +40,11 @@ final readonly class Flow implements IteratorAggregate
 
     public static function read(string $html, Paper $paper, Font $font = Font::Courier): self
     {
-        Markup::validate($html);
+        $html = Markup::validate($html);
         $document = HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8');
         foreach ($document->querySelectorAll('link') as $link) {
             if (!in_array($link->getAttribute('rel'), ['match', 'mismatch', 'author', 'help'], true)) {
                 throw new InvalidArgumentException('Unsupported HTML element: <link>.');
-            }
-        }
-
-        foreach ($document->querySelectorAll('h1 *, h2 *, h3 *, h4 *, h5 *, h6 *') as $child) {
-            if (Markup::isContentBlock($child->localName)) {
-                throw new InvalidArgumentException('Use only text and inline elements inside a heading.');
             }
         }
 
