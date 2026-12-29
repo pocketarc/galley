@@ -7,6 +7,7 @@ namespace PocketArc\Galley\Layout;
 use Generator;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Length;
+use PocketArc\Galley\Css\TextAlignment;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\GlyphWidths;
 
@@ -14,6 +15,7 @@ final readonly class LineBreaker
 {
     public int $lineHeight;
     public int $baseline;
+    public int $minimumWidthPx;
     private ?array $widths;
     private int $minimumAdvance;
     private int $spaceAdvance;
@@ -22,23 +24,24 @@ final readonly class LineBreaker
         private Font $font,
         private int $sizePx,
         ?int $lineHeightPx = null,
-        private int $wordSpacingPx = 0,
-        private int $letterSpacingPx = 0,
+        public int $wordSpacingPx = 0,
+        public int $letterSpacingPx = 0,
         private bool $anywhere = false,
         private array $fonts = [],
     ) {
         $normalHeight = Length::normalLineHeight($sizePx);
-        // Widths are in thousandths of a CSS pixel so adding gaps requires no rounding of glyph widths.
         $this->widths = GlyphWidths::table($font);
+        // Widths are in thousandths of a CSS pixel so adding gaps requires no rounding of glyph widths.
         $minimum = GlyphWidths::minimum($font);
         $space = GlyphWidths::advance($font, ' ');
-        // A narrower cover font can fit more text, so the estimate must
-        // account for every possible break on the next sheet.
+        // Ignoring a narrower inline font can underestimate how many characters fit on the next sheet.
         foreach ($fonts as $face) {
             $minimum = min($minimum, GlyphWidths::minimum($face));
             $space = min($space, GlyphWidths::advance($face, ' '));
         }
-        $this->minimumAdvance = $sizePx * $minimum + 1000 * $letterSpacingPx;
+        $minimum *= $sizePx;
+        $this->minimumWidthPx = intdiv($minimum + 999, 1000);
+        $this->minimumAdvance = $minimum + 1000 * $letterSpacingPx;
         $this->spaceAdvance = $sizePx * $space + 1000 * ($wordSpacingPx + $letterSpacingPx);
         if ($this->minimumAdvance <= 0) {
             throw new InvalidArgumentException('Increase the letter spacing so every printable character in the font has a positive advance.');
@@ -46,11 +49,34 @@ final readonly class LineBreaker
         if ($this->spaceAdvance < 0) {
             throw new InvalidArgumentException('Increase the word spacing or letter spacing to keep the next word from moving backward.');
         }
-        $normalBaseline = intdiv(7 * $sizePx + 4, 8);
+        $normalBaseline = self::normalBaseline($sizePx);
         $this->lineHeight = $lineHeightPx ?? $normalHeight;
         // To balance the space above and below the text, round the baseline to the nearest pixel,
         // with ties toward +Y (down the page).
         $this->baseline = intdiv(2 * $normalBaseline + $this->lineHeight - $normalHeight + 1, 2);
+    }
+
+    public function withAlignment(TextAlignment $alignment): self
+    {
+        $font = $alignment->font;
+        $word = $alignment->wordSpacingPx;
+        $letter = $alignment->letterSpacingPx;
+
+        return $font->sizePx === $this->sizePx && $font->lineHeightPx === $this->lineHeight
+            && $word === $this->wordSpacingPx && $letter === $this->letterSpacingPx
+            && $alignment->anywhere === $this->anywhere && GlyphWidths::table($font->face) === $this->widths
+            ? $this : new self($font->face, $font->sizePx, $font->lineHeightPx, $word, $letter, $alignment->anywhere);
+    }
+
+    public function withFonts(array $fonts): self
+    {
+        return $fonts === $this->fonts ? $this : new self($this->font, $this->sizePx, $this->lineHeight,
+            $this->wordSpacingPx, $this->letterSpacingPx, $this->anywhere, $fonts);
+    }
+
+    public static function normalBaseline(int $sizePx): int
+    {
+        return intdiv(7 * $sizePx + 4, 8);
     }
 
     public function advanceIfFits(string $text, int $maxAdvance): ?int
@@ -82,7 +108,7 @@ final readonly class LineBreaker
 
     public function fitsCharacter(int $width): bool
     {
-        return $this->maxCharactersPerLine($width) > 0;
+        return $width >= $this->minimumWidthPx;
     }
 
     public function maxCharactersPerLine(int $width): int
