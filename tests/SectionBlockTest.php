@@ -15,6 +15,7 @@ use PocketArc\Galley\Pdf;
 
 final class SectionBlockTest extends TestCase
 {
+    #[TestWith(['sections-and-headings/headings-styles', ['h1', 'h2', 'h3', 'h4', 'h5', 'h6']])]
     #[TestWith(['sections-and-headings/headings-styles', ['article', 'aside', 'hgroup', 'nav', 'section']])]
     #[TestWith(['flow-content-0/search-styles', ['footer', 'header', 'main', 'search']])]
     public function testDefaultBlockLayoutFromUpstreamStyleRules(string $file, array $tags): void
@@ -117,7 +118,7 @@ final class SectionBlockTest extends TestCase
     #[TestWith(['<article style="font-size:16px">Text</article>'])]
     #[TestWith(['<aside align="right">Text</aside>'])]
     #[TestWith(['<footer/>'])]
-    #[TestWith(['<main><h1>Heading</h1></main>'])]
+    #[TestWith(['<main><h7>Heading</h7></main>'])]
     #[TestWith(['<nav hidden><a href="home">Home</a></nav>'])]
     #[TestWith(['<style>@media screen {sectional {color:navy}}</style>'])]
     #[TestWith(['<style>head {display:none}</style>'])]
