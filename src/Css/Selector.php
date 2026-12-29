@@ -51,9 +51,7 @@ final readonly class Selector
 
     public static function unsupported(string $selector, array $strings): InvalidArgumentException
     {
-        $source = preg_replace_callback('/\x1f(\d+)\x1f/',
-            static fn (array $match) => json_encode($strings[$match[1]], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
-            str_replace("\v", '/**/', $selector));
+        $source = Tokenizer::restore($selector, $strings);
 
         return new InvalidArgumentException("Unsupported CSS selector: {$source}.");
     }
@@ -118,7 +116,10 @@ final readonly class Selector
             foreach ($members as $axis => [$set, $reverse]) {
                 if (isset($set[$child])) {
                     $indices[$axis] = ($indices[$axis] ?? 0) + 1;
-                    $positions[$axis] = $reverse ? $totals[$axis] - $indices[$axis] + 1 : $indices[$axis];
+                    $positions[$axis] = $indices[$axis];
+                    if ($reverse) {
+                        $positions[-$axis] = $totals[$axis] - $indices[$axis] + 1;
+                    }
                 }
             }
             if ($this->subject->matches($child, $positions, $candidates)) {

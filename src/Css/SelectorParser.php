@@ -17,6 +17,7 @@ final class SelectorParser
     private int $nextPrefix = 0;
     private array $prefixes = [];
     private bool $needsTotals = false;
+    private array $filterAxes = [];
     private array $filters = [];
 
     public function __construct(private readonly string $source, private readonly array $strings) {}
@@ -188,15 +189,24 @@ final class SelectorParser
         $parser = new self($this->source, $this->strings);
         $parser->offset = $this->offset;
         [$options, $maximum] = $parser->arguments($depth);
+        $source = trim(substr($this->source, $this->offset, $parser->offset - $this->offset - 1));
+        $key = Tokenizer::restore($source, $this->strings);
         $this->offset = $parser->offset;
         self::addSpecificity($specificity, $maximum);
 
         $subject = count($options) === 1 ? $options[0] : new CompoundSelector(0, '', '', conditions: [[false, $options]]);
         $reverse = $axis === 'last-child';
         $this->needsTotals = $this->needsTotals || $reverse;
-        $this->filters[] = [$parser->selector($subject, $maximum), $reverse];
 
-        return array_key_last($this->filters);
+        $id = $this->filterAxes[$key] ??= count($this->filters) + 1;
+        $this->filters[$id] ??= [$parser->selector($subject, $maximum), false];
+        if ($reverse) {
+            $this->filters[$id][1] = true;
+
+            return -$id;
+        }
+
+        return $id;
     }
 
     private static function addSpecificity(array &$specificity, array $rank): void
