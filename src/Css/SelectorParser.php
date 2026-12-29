@@ -66,13 +66,6 @@ final class SelectorParser
     private function compound(int $prefix, array &$specificity, int $depth): CompoundSelector
     {
         $selector = $this->source;
-        if (preg_match('/:root/Ai', $selector, $token, 0, $this->offset)) {
-            $this->offset += strlen($token[0]);
-            ++$specificity[2];
-
-            return new CompoundSelector($prefix, '', ':root');
-        }
-
         $start = $this->offset;
         $tag = '';
         if (preg_match('/[a-z][a-z0-9_-]*|\*/Ai', $selector, $type, 0, $this->offset)) {
@@ -91,6 +84,7 @@ final class SelectorParser
         $attributes = [];
         $conditions = [];
         $headingTags = null;
+        $empty = false;
         while ($this->offset < strlen($selector)) {
             if ($selector[$this->offset] === '[') {
                 $attributes[] = AttributeSelector::read($selector, $this->offset, $this->strings);
@@ -106,6 +100,13 @@ final class SelectorParser
             if (preg_match('/[.#][a-z_][a-z0-9_-]*/Ai', $selector, $token, 0, $this->offset)) {
                 $qualifiers .= $token[0];
                 ++$specificity[$token[0][0] === '#' ? 1 : 2];
+            } elseif (preg_match('/:(?:root|scope)/Ai', $selector, $token, 0, $this->offset)) {
+                // A document stylesheet has no separate scoping root.
+                $qualifiers .= ':root';
+                ++$specificity[2];
+            } elseif (preg_match('/:empty/Ai', $selector, $token, 0, $this->offset)) {
+                $empty = true;
+                ++$specificity[2];
             } elseif (preg_match('/:heading(?:\(([^()]*)\))?/Ai', $selector, $token, 0, $this->offset)) {
                 $tags = $this->headingTags($token[1] ?? null);
                 $headingTags = $headingTags === null ? $tags : array_intersect_key($headingTags, $tags);
@@ -136,7 +137,7 @@ final class SelectorParser
             $this->needsTotals = true;
         }
 
-        return new CompoundSelector($prefix, $tag, $qualifiers, $positions, $attributes, $conditions, $headingTags);
+        return new CompoundSelector($prefix, $tag, $qualifiers, $positions, $attributes, $conditions, $headingTags, $empty);
     }
 
     private function headingTags(?string $arguments): array

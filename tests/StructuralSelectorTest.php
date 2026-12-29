@@ -101,7 +101,7 @@ final class StructuralSelectorTest extends TestCase
         Pdf::html('<style media="screen">.note:last-child {width:1px}</style><span class=note>X</span>');
     }
 
-    #[TestWith(['p:root'])]
+    #[TestWith(['p:root()'])]
     #[TestWith(['p:only-child()'])]
     #[TestWith(['p:first-childdiv'])]
     #[TestWith(['p:nth-child'])]
