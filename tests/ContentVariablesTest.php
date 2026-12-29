@@ -90,7 +90,7 @@ final class ContentVariablesTest extends TestCase
     #[TestWith(['p::before{--x:leader(dotted) "A";content:var(--x)}'])]
     #[TestWith(['li::marker{--x:leader(dotted) "A";content:var(--x)}'])]
     #[TestWith(['p::after{display:block;--x:leader(dotted) "A";content:var(--x)}'])]
-    #[TestWith(['p::before{--a:counter(page);content:var(--a)}'])]
+    #[TestWith(['p::before{--a:counters(page);content:var(--a)}'])]
     #[TestWith(['p{--a:"X";content:var(--a)}'])]
     #[TestWith(['@page{@top-left{--a:attr(title);content:var(--a)}}'])]
     #[TestWith(['p::after{--s:"明";content:var(--s)}'])]

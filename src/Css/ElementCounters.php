@@ -134,7 +134,7 @@ final class ElementCounters
     {
         // A local-counter read creates the counter in the current scope even when this pass discards the text.
         foreach ($parts as $part) {
-            if ($part instanceof CounterReference) {
+            if ($part instanceof CounterReference && !$part->isPageCounter()) {
                 $this->innermost($part->name, $depth);
             }
         }

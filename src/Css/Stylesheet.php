@@ -104,6 +104,7 @@ final class Stylesheet
     private ?SplObjectStorage $layoutTargets = null;
     private ?SplObjectStorage $links = null;
     private bool $recordingTargets = false;
+    private int $generatedTargetCount = 0;
     private bool $needsPageTotal = false;
     private bool $unprintablePage = false;
     private array $counterStyles = [];
@@ -455,13 +456,6 @@ final class Stylesheet
     public function hasLayoutTargets(): bool
     {
         return $this->layoutTargets !== null || $this->needsPageTotal;
-    }
-
-    public function generatedPageTotal(): int
-    {
-        $this->needsPageTotal = true;
-
-        return $this->targetValues['total'] ?? 1;
     }
 
     public function layoutTarget(Element $element): ?LayoutTarget
@@ -1505,7 +1499,11 @@ final class Stylesheet
         $rules = $pseudo[$element] ?? [];
         // The counter values for ::marker must exclude changes made by ::before.
         if ($item && !$counters->counting) {
-            $this->attachMarker($properties, $element, $rules['marker'] ?? [], $listType, $position, $counters, $depth + 1, $quotes);
+            $target = $this->layoutTarget($element);
+            $this->attachMarker($properties, $element, $rules['marker'] ?? [], $listType, $position, $counters, $depth + 1, $quotes, $target);
+            if ($target !== null) {
+                $this->layoutTargets[$element] = $target;
+            }
             $this->styles[$element] = $properties;
         }
         if ($element->localName === 'q') {
@@ -1554,11 +1552,35 @@ final class Stylesheet
         return true;
     }
 
+    private function expand(
+        array $parts, ElementCounters $counters, int $depth, array $quotes, ?LayoutTarget &$target,
+    ): string|array {
+        foreach ($parts as $index => $part) {
+            if (!$part instanceof CounterReference || !$part->isPageCounter()) {
+                continue;
+            }
+            if ($part->name === 'pages') {
+                $this->needsPageTotal = true;
+                $number = $this->targetValues['total'] ?? 1;
+            } else {
+                // Each measurement pass recreates generated span nodes, so Galley matches anonymous layout targets
+                // across passes by numbering them in generation order.
+                $this->layoutTargets ??= new SplObjectStorage();
+                $target ??= new LayoutTarget('generated:'.$this->generatedTargetCount++);
+                $target->page = true;
+                $number = $this->targetValues['pages'][$target->key] ?? 1;
+            }
+            $parts[$index] = new CounterValue($part, [$number]);
+        }
+
+        return GeneratedText::expand($parts, $counters, $depth, $quotes, $this->quoteDepth, $this->unprintablePage);
+    }
+
     private function attachMarker(
         array &$properties, Element $element, array $rules, CounterStyle|CounterSymbols|ListSymbol|string $style,
-        string $position, ElementCounters $counters, int $depth, array $quotes,
+        string $position, ElementCounters $counters, int $depth, array $quotes, ?LayoutTarget &$target,
     ): void {
-        $marker = $this->markerContent($element, $rules, $style, $counters, $depth, $quotes);
+        $marker = $this->markerContent($element, $rules, $style, $counters, $depth, $quotes, $target);
         if ($marker !== null) {
             unset($rules['content']);
             $properties['marker'] = [[], [$marker, $rules, $position === 'inside']];
@@ -1567,7 +1589,7 @@ final class Stylesheet
 
     private function markerContent(
         Element $element, array $rules, CounterStyle|CounterSymbols|ListSymbol|string $style,
-        ElementCounters $counters, int $depth, array $quotes,
+        ElementCounters $counters, int $depth, array $quotes, ?LayoutTarget &$target,
     ): string|array|ListSymbol|null {
         $content = isset($rules['content']) ? $rules['content'][1] : 'normal';
         if ($content === null) {
@@ -1580,8 +1602,7 @@ final class Stylesheet
             return null;
         }
         $text = $parts === null ? null
-            : GeneratedText::expand($parts, $counters, $depth, $rules['quotes'][1] ?? $quotes,
-                $this->quoteDepth, $this->unprintablePage);
+            : $this->expand($parts, $counters, $depth, $rules['quotes'][1] ?? $quotes, $target);
         if ($text === null) {
             if ($style instanceof ListSymbol) {
                 return $style === ListSymbol::None ? null : $style;
@@ -1631,11 +1652,13 @@ final class Stylesheet
         }
         $this->mayHideElements = $this->mayHideElements || $hidden;
         $quotes = $rules['quotes'][1] ?? $quotes;
+        // A generated list item and its marker share a layout target because they start on the same sheet.
+        $target = null;
         // A generated item's marker can change the quote depth before the item's text is rendered.
         if ($item && !$hidden) {
             $beforeMarker = $this->quoteDepth;
             $this->attachMarker($rules, $element, $markerRules, $rules['list-style-type'][1] ?? $listType,
-                $rules['list-style-position'][1] ?? $position, $counters, $depth + 1, $quotes);
+                $rules['list-style-position'][1] ?? $position, $counters, $depth + 1, $quotes, $target);
             $counters->leave($depth + 1);
             if (self::usedContainment($rules)?->style) {
                 $this->quoteDepth = $beforeMarker;
@@ -1652,24 +1675,28 @@ final class Stylesheet
             }
             $rules['leader'] = [[], $content->leader];
         }
-        $text = GeneratedText::expand($parts, $counters, $depth, $quotes, $this->quoteDepth, $this->unprintablePage);
+        $text = $this->expand($parts, $counters, $depth, $quotes, $target);
         unset($rules['content'], $rules['quotes'], $rules['counter-reset'], $rules['counter-increment'], $rules['counter-set']);
         if (!$item && !in_array($rules['display'][1] ?? null, self::BLOCK_DISPLAYS, true)) {
             unset($rules['display']);
         }
 
-        return is_array($text) ? [$text, $rules] : $this->makeSide($text, $rules);
+        return is_array($text) ? [$text, $rules, $target] : $this->makeSide($text, $rules, $target);
     }
 
-    private function makeSide(string $text, array $rules): string|Element|null
+    private function makeSide(string $text, array $rules, ?LayoutTarget $target): string|Element|null
     {
-        if ($rules === []) {
+        // Even an unstyled inline suffix can start on a later sheet than its originating element.
+        if ($rules === [] && $target === null) {
             return $text === '' ? null : $text;
         }
         // CSS selectors for document elements must never match the generated span.
         $span = $this->document->createElement('span');
         $span->textContent = $text;
         $this->styles[$span] = $rules;
+        if ($target !== null) {
+            $this->layoutTargets[$span] = $target;
+        }
 
         return $span;
     }
@@ -1703,7 +1730,7 @@ final class Stylesheet
         while ($this->pendingLabels !== []) {
             $key = array_key_last($stack) ?? array_key_last($this->pendingLabels);
             $stack[$key] ??= 0;
-            [$label, $parts, $rules] = $this->pendingLabels[$key];
+            [$label, $parts, $rules, $target] = $this->pendingLabels[$key];
             while ($stack[$key] < count($parts)) {
                 $part = $parts[$stack[$key]++];
                 if (!$part instanceof TargetLabel || !isset($this->pendingLabels[$part->key])) {
@@ -1715,7 +1742,7 @@ final class Stylesheet
                 $stack[$part->key] = 0;
                 continue 2;
             }
-            $side = $this->makeSide($this->labelText($parts), $rules);
+            $side = $this->makeSide($this->labelText($parts), $rules, $target);
             if ($side !== null) {
                 $sides = $this->generated[$label->element];
                 $sides[$label->side] = $side;

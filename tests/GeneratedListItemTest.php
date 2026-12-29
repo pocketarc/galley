@@ -89,12 +89,19 @@ final class GeneratedListItemTest extends PaginationTestCase
     #[TestWith(['ol::before::marker {counter-increment:list-item}'])]
     #[TestWith(['ol::before::marker {list-style:none}'])]
     #[TestWith(['ol::after::marker {padding:1px}'])]
-    #[TestWith(['ol::after::marker {content:counter(page)}'])]
+    #[TestWith(['ol::after::marker {content:counters(page)}'])]
     #[TestWith(['ol:has(::before::marker) {color:green}'])]
     public function testUnsupportedMarkerCombinations(string $css): void
     {
         $this->expectException(InvalidArgumentException::class);
         Pdf::html('<style>'.self::SIDES.$css.'</style><ol><li>B</ol>');
+    }
+
+    public function testGeneratedListItemsAndTheirMarkersHaveTheSamePageNumber(): void
+    {
+        $css = '@page:nth(3) {counter-set:page 7} ol::after {display:list-item; list-style-position:inside;'
+            .'break-before:right; content:counter(page) "X"} ol::after::marker {content:counter(page) "/"}';
+        $this->assertPdfPages($css, '<ol><li>A</li></ol>', ['1.A', '', '7/7X']);
     }
 
     public function testGeneratedItemsKeepTheHeadingBookmark(): void

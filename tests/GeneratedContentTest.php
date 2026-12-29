@@ -90,7 +90,7 @@ final class GeneratedContentTest extends TestCase
     }
 
     #[TestWith(['p::before {content:attr(title, attr(data-code, content()))}'])]
-    #[TestWith(['p::before {content:attr(title, attr(data-code, counter(page)))}'])]
+    #[TestWith(['p::before {content:attr(title, attr(data-code, counters(page)))}'])]
     #[TestWith(['p::after {content:attr(title, attr(data-code, ))}'])]
     #[TestWith(['p::after {content:attr(title, attr(data-code, "A"), "B")}'])]
     #[TestWith(['p::after {content:attr(title, attr(data-code, "A")}'])]
@@ -248,7 +248,7 @@ final class GeneratedContentTest extends TestCase
     #[TestWith([':is(p::after) {content:"x"}'])]
     #[TestWith(['p::before {content:content()}'])]
     #[TestWith(['p::after {content:attr(title, content())}'])]
-    #[TestWith(['p::after {content:counter(page)}'])]
+    #[TestWith(['p::after {content:counter(page, Unknown)}'])]
     #[TestWith(['p::after {content:normal "text"}'])]
     #[TestWith(['p::after {content:"text", "more"}'])]
     #[TestWith(['p::after {display:inline-block}'])]

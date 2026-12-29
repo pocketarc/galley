@@ -266,12 +266,25 @@ final class ListMarkerTest extends PaginationTestCase
         $this->assertPdfPages($css, '<ol reversed><li>A<li>B</ol>', ['(End)A(Go)B']);
     }
 
+    #[TestWith(['inside'])]
+    #[TestWith(['outside'])]
+    public function testListMarkersHaveThePageNumberWhereTheItemStarts(string $position): void
+    {
+        $css = 'ol {list-style-position:'.$position.'} li {break-before:page} li::marker {content:counter(page)}'
+            .'li::after {content:target-counter("#x", page)}';
+        $this->assertPdfPages($css, '<ol reversed><li>A</li><li id=x>B</li></ol>', ['1A2', '2B2']);
+
+        $css = 'ol {list-style-position:'.$position.'} li::marker {content:counter(page)} p {break-before:page}'
+            .'li::after {content:target-counter("#x", page)}';
+        $this->assertPdfPages($css, 'A<ol><li id=x><p>B</p></li></ol>', $position === 'inside' ? ['A1', 'B1'] : ['A', '2B2']);
+    }
+
     #[TestWith(['li:marker {content:"X"}'])]
     #[TestWith(['li::marker::before {content:"X"}'])]
     #[TestWith(['li::before::marker::marker {content:"X"}'])]
     #[TestWith(['li:has(::marker) {color:red}'])]
     #[TestWith(['li::marker {margin-left:1px}'])]
-    #[TestWith(['li::marker {content:counter(page)}'])]
+    #[TestWith(['li::marker {content:counter(page, Unknown)}'])]
     #[TestWith(['li::before,li::marker {counter-increment:x}'])]
     #[TestWith(['li::marker {background:red}'])]
     #[TestWith(['li::marker {content:"two\a lines"}'])]
