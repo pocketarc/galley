@@ -18,6 +18,7 @@ sources:
   - src/Css/Tokenizer.php
   - src/Css/ComputedFont.php
   - src/Css/Declarations.php
+  - src/Css/DecorationLine.php
   - src/Css/FontSizeKeyword.php
   - src/Css/FontWeight.php
   - src/Css/Color.php
@@ -252,10 +253,12 @@ Use [`text-decoration`](https://www.w3.org/TR/css-text-decor-3/#line-decoration)
   del { text-decoration-color: maroon }
   ins { text-decoration: underline navy }
 </style>
-<p>Price <del>$24</del> <ins>$18</ins></p>
+<p>Was <del>$24</del>, now <ins>$18</ins></p>
 ```
 
 The old price has a maroon line through it. The new price has a navy underline. Both prices keep the paragraph's text color.
+
+Galley tags the paragraph as a whole. The PDF tags do not identify insertions or deletions. The words “Was” and “now” tell readers which price applies even when they cannot see the lines.
 
 | Property | Supported values | Initial value |
 | --- | --- | --- |
@@ -266,7 +269,9 @@ The old price has a maroon line through it. The new price has a navy underline. 
 
 The shorthand accepts these four components in any order. Keep the line names together, as in `text-decoration: navy underline overline`. Omitted components return to their initial values. For example, `text-decoration: red` removes the element's own lines. Use `text-decoration-color: red` to change their color alone.
 
-These properties do not inherit by default. `initial` and `unset` restore the initial values. `inherit` copies the parent's computed values. A line that starts on a parent still runs through its children in the parent's decoration color. Setting `text-decoration: none` on a child removes only that child's own lines.
+These properties do not inherit by default. `initial` and `unset` restore the initial values. `inherit` copies the parent's computed values. Setting `text-decoration: none` on a child removes only that child's own lines.
+
+A line that starts on a parent continues through its children. A child's own underline covers the parent's underline only under the child's text. If justification adds space between the last letter in the child and the next letter outside it, only the parent's underline crosses that gap.
 
 Each line is 1/20 of the block's font size thick. Galley paints underlines and overlines behind the letters and strikethroughs in front. Lines run continuously across the letters and internal spaces. They stop before any space dropped at a line break. Galley rejects decoration properties in `@page` and [margin boxes](/reference/html/#margin-boxes).
 

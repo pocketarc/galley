@@ -48,7 +48,7 @@ You can set `font-family`, `font-weight` and `font-style` on any of these elemen
 
 To determine where to wrap a line, Galley measures each character in its own font. Galley groups the entire paragraph under one paragraph tag in the PDF.
 
-To show a price change, use `<p>Price <del>$24</del> <ins>$18</ins></p>`. Galley strikes through the old price and underlines the new one.
+Label the old and new prices in the text. For example, use `<p>Was <del>$24</del>, now <ins>$18</ins></p>`. Galley strikes through the old price and underlines the new one but does not tag insertions or deletions in the PDF.
 
 To draw a solid navy underline under a heading, use `h2 { text-decoration: underline navy }`. The underline stays navy even if you change the color of a word in the heading.
 
