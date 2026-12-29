@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Tests;
 
+use Dom\HTMLDocument;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
+use PocketArc\Galley\Css\Stylesheet;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\MarginLayout;
 use PocketArc\Galley\Layout\TextLayout;
@@ -77,6 +79,21 @@ final class TextDefaultsTest extends PaginationTestCase
         self::assertSame('000000', $line->color);
         self::assertSame(0.0, $line->letterSpacingPx);
         self::assertSame(0.0, $line->wordSpacingPx);
+    }
+
+    #[TestWith(['direction', 'ltr'])]
+    #[TestWith(['writing-mode', 'horizontal-tb'])]
+    public function testTheCascadeKeepsInheritedValuesDistinctFromInitialValues(string $property, string $initial): void
+    {
+        $paper = new Paper();
+        $html = '<style>div {'.$property.':'.$initial.'} p {'.$property.':inherit !important}</style>'
+            .'<div><p style="'.$property.':initial">A</p><span style="'.$property.':initial; '.$property.':unset">B</span>'
+            .'<span style="'.$property.':inherit; '.$property.':initial">C</span></div>';
+        $document = HTMLDocument::createFromString($html, LIBXML_NOERROR);
+        $styles = new Stylesheet($document, $paper);
+        self::assertNull($styles->properties($document->querySelector('p'), $paper)[$property]);
+        self::assertNull($styles->properties($document->querySelector('span'), $paper)[$property]);
+        self::assertSame($initial, $styles->properties($document->querySelector('span:last-child'), $paper)[$property]);
     }
 
     public function testAlignmentLonghandsAndTheShorthandCompeteIndependently(): void

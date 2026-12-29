@@ -137,8 +137,8 @@ final class Declarations
             ],
             'text-align-all' => [$name => $initial ? TextAlign::Left : null],
             'text-align-last' => [$name => $initial ? TextAlign::Auto : null],
-            'writing-mode' => [$name => 'horizontal-tb'],
-            'direction' => [$name => 'ltr'],
+            'writing-mode' => [$name => $initial ? 'horizontal-tb' : null],
+            'direction' => [$name => $initial ? 'ltr' : null],
             default => null,
         };
     }
