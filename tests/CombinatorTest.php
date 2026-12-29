@@ -138,10 +138,10 @@ final class CombinatorTest extends TestCase
 
     public function testOnlyTheSubjectNeedsToSupportThePropertyEvenInsideInactiveRules(): void
     {
-        $html = '<style>@media screen { p + span > br {color:green} }</style>'
+        $html = '<style>@media screen { p + span > br {width:20px} }</style>'
             .'<p>A</p><span style="display:none"><br></span>';
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('Unsupported CSS property on <br>: color.');
+        $this->expectExceptionMessage('Unsupported CSS property on <br>: width.');
         Pdf::html($html);
     }
 

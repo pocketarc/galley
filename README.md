@@ -157,6 +157,14 @@ Text is black by default. Set `color` on `html` to change the text color through
 
 The `body` element inherits its text color from `html`. Nested blocks inherit their text color from their parent. To change only the body text, set `color` on `body`.
 
+Set `color` on a `<span>` to change the color of part of a line.
+
+```html
+<p style="color: navy">Order 17 <span style="color: green">Paid</span></p>
+```
+
+Galley prints "Order 17" in navy and "Paid" in green. You can change color within a word without adding a space or a line break. Galley uses one PDF tag for the entire paragraph, even when it spans multiple pages.
+
 The page context inherits its text color from `html`. Each margin box inherits its text color from the page context. Set `color` in `@page` to change the color of all margin labels on matching pages. Set `color` in an individual margin box to change only that label.
 
 Use `currentColor` to match a background or border to the text color. If you specify only a border width and the `solid` style, the border color defaults to `currentColor`. For example, Galley renders `<p style="color: navy; border: 2px solid">Total</p>` as navy text inside a navy border.
@@ -298,7 +306,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 92 of its 159 visual comparisons.
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 92 of its 160 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |

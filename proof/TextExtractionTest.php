@@ -30,6 +30,13 @@ final class TextExtractionTest extends TestCase
         self::assertSame($expected, $this->extractPages(Pdf::html($html)->output()));
     }
 
+    public function testCopyingColoredTextPreservesCaseAndCollapsesFormFeedsAcrossSpans(): void
+    {
+        $html = '<style>@page {size:48px 25px; margin:0} p {font-size:20px; text-transform:uppercase}</style>'
+            .'<p>&#12;a <span style="color:red">&#12;bc de</span>f</p>';
+        self::assertSame(['a bc', 'def'], $this->extractPages(Pdf::html($html)->output()));
+    }
+
     public function testCopyingTransformedTextAcrossBlockFontsPreservesTheOriginalCase(): void
     {
         $html = '<style>html {text-transform:uppercase; letter-spacing:1px}'
