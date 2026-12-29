@@ -1,0 +1,19 @@
+<!doctype html>
+<link rel="match" href="media-conditions-ref.html">
+<style>
+  @page { margin: 0; }
+  @media not print and ((width < 5in) or (orientation: portrait)) {
+    @page { size: 6in; margin: 24px; }
+    p { color: navy; }
+  }
+  @media (height < 3in) or ((width >= 5in) and (not (aspect-ratio > 1))) {
+    p { display: none; }
+  }
+</style>
+<style media="print and ((width = 5in) or (height > 3in))">
+  @media not ((orientation: portrait) or (width < 3in)) {
+    p + p { margin-left: 48px; }
+  }
+</style>
+<p>Order 17</p>
+<p>Paid</p>
