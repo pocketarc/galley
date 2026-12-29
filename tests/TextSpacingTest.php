@@ -140,6 +140,26 @@ final class TextSpacingTest extends TestCase
         self::assertEquals([4, 0, 0, 0], array_column($pages[1], 'wordSpacingPx'));
     }
 
+    #[TestWith([
+        'ABC<p style="break-inside:avoid">DEFGHIJK</p>',
+        [['AB', 'C'], ['DEFG', 'HIJK']],
+    ])]
+    #[TestWith([
+        '<p>ABCDEFGHIJKLMNOPQRSTUVW</p><div style="page:end;height:75px">X</div>',
+        [['ABCDEFG', 'HIJKLMN'], ['OPQR', 'STUV'], ['W'], ['X']],
+    ])]
+    public function testCoverBreaksUseTheChildsSpacingOnNarrowerPages(string $body, array $expected): void
+    {
+        $html = '<style>@page {size:24px 50px; margin:0} @page:first {size:36px 75px}'
+            .'@page end:left {height:75px} html {font-size:20px; letter-spacing:4px}'
+            .'p {letter-spacing:-8px}</style>'.$body;
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        $lines = array_map(static fn (array $items) => array_column($items, 'text'), $pages);
+
+        self::assertSame($expected, $lines);
+        self::assertSame(strip_tags($body), implode('', array_merge(...$lines)));
+    }
+
     public function testNegativeSpacingCanRemoveTheEntireSpaceWithoutDroppingItsByte(): void
     {
         $html = '<html style="font-size:20px"><p style="width:24px; word-spacing:-1ch">A B C</p>';
