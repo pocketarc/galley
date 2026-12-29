@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Font;
@@ -173,6 +174,7 @@ final class MetadataTest extends TestCase
         $this->assertOversizedFieldUsesBoundedMemory('<meta name=keywords content="'.$list.'">', 'Keywords');
     }
 
+    #[RunInSeparateProcess]
     #[TestWith(['author', 'Author', 160, 32766])]
     #[TestWith(['generator', 'Creator', 160, 32766])]
     #[TestWith(['author', 'Author', 50000, 1])]
