@@ -16,6 +16,7 @@ use PocketArc\Galley\Css\TextAlignment;
 use PocketArc\Galley\Css\TextTransform;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Paper;
+use PocketArc\Galley\PdfWriter;
 use SplObjectStorage;
 
 final readonly class Flow implements IteratorAggregate
@@ -108,6 +109,7 @@ final readonly class Flow implements IteratorAggregate
     public function metadata(): array
     {
         $authors = $generators = $keywords = [];
+        $keywordCharacters = 0;
         $description = null;
         foreach ($this->document->querySelectorAll('head > meta[name][content]') as $element) {
             $name = strtolower($element->getAttribute('name') ?? '');
@@ -129,7 +131,11 @@ final readonly class Flow implements IteratorAggregate
                 while ($offset < strlen($value)) {
                     $length = strcspn($value, ',', $offset);
                     $word = trim(substr($value, $offset, $length), ' ');
-                    if ($word !== '') {
+                    if ($word !== '' && !isset($keywords[$word])) {
+                        $keywordCharacters += ($keywords === [] ? 0 : 2) + preg_match_all('/./us', $word);
+                        if ($keywordCharacters > PdfWriter::MAX_STRING_BYTES) {
+                            throw new InvalidArgumentException('The encoded PDF Keywords field exceeds 65,535 bytes.');
+                        }
                         $keywords[$word] = $word;
                     }
                     $offset += $length + 1;

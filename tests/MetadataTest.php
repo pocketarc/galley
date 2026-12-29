@@ -152,6 +152,46 @@ final class MetadataTest extends TestCase
         self::assertLessThan(4 * 1024 * 1024, $allocated);
     }
 
+    public function testOversizedListsOfDistinctKeywordsFailWithBoundedMemory(): void
+    {
+        $list = '';
+        for ($i = 0; $i < 100000; ++$i) {
+            $list .= 'k'.$i.',';
+        }
+        $flow = Flow::read('<meta name=keywords content="'.$list.'">', new Paper());
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        try {
+            $flow->metadata();
+            self::fail();
+        } catch (InvalidArgumentException $error) {
+            $allocated = memory_get_peak_usage() - $before;
+            self::assertStringContainsString('Keywords', $error->getMessage());
+            self::assertLessThan(4 * 1024 * 1024, $allocated);
+        }
+    }
+
+    public function testOnlyDistinctKeywordsNeedSeparatorsAcrossLists(): void
+    {
+        $word = str_repeat('A', 65532);
+        $prefix = '<meta name=keywords content="'.$word.'"><meta name=keywords content="'.$word.', , ';
+        $flow = Flow::read($prefix.'B">', new Paper());
+        self::assertSame($word.', B', $flow->metadata()['keywords']);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Keywords');
+        Flow::read($prefix.'BC">', new Paper())->metadata();
+    }
+
+    public function testUnicodeKeywordsCanTakeFewerBytesInThePdfThanInHtml(): void
+    {
+        $prefix = '<meta name=keywords content="'.str_repeat('書', 32763).', ';
+        $properties = $this->properties(Pdf::html($prefix.'B">')->output());
+        self::assertSame(65534, strlen($properties['Keywords']));
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Keywords');
+        Pdf::html($prefix.'BC">');
+    }
+
     private function properties(string $pdf): array
     {
         self::assertSame(1, preg_match_all('~trailer\n<< [^\n]*/Info (\d+) 0 R~', $pdf, $info));
