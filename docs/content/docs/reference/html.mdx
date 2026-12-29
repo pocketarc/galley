@@ -23,6 +23,7 @@ sources:
   - src/Css/CounterStyle.php
   - src/Css/MarginContent.php
   - src/Css/Length.php
+  - src/Css/SignedLength.php
   - src/Css/MediaFeature.php
   - src/Css/MediaMatch.php
   - src/Css/PageBreak.php
@@ -40,6 +41,7 @@ sources:
   - src/Html/Flow.php
   - src/Html/TextRole.php
   - src/Html/TextRun.php
+  - src/Layout/InlineText.php
   - src/Layout/LineBreaker.php
   - src/Layout/MarginLayout.php
   - src/Layout/TextLine.php
@@ -147,7 +149,9 @@ A document can have up to 8,191 pages. Each page can contain up to 8,191 paragra
 
 In Courier the first paragraph prints `BOX-` above `123456`. The second prints `BOX-123456` on one line. When the text overflows, Galley wraps at the last space or `<wbr>` that fits. If neither fits, Galley splits the word between characters.
 
-A wrap at `<wbr>` keeps the word intact in the PDF text and in [bookmark labels](/reference/html/#headings). It counts as a wrapped line for [indentation](/reference/html/#text-indentation) and [alignment](/reference/html/#text-alignment). A hidden `<wbr>` has no effect on wrapping.
+Galley adds no space to the PDF text at a `<wbr>` break. A text extractor may include a line break between the two parts of the word. [Bookmark labels](/reference/html/#headings) keep the word intact.
+
+A break at `<wbr>` counts as a wrapped line for [indentation](/reference/html/#text-indentation) and [alignment](/reference/html/#text-alignment). A hidden `<wbr>` has no effect on wrapping.
 
 ### White space
 
@@ -234,6 +238,8 @@ All language tags have the same [format and length limits](/reference/html/#docu
 
 Galley supports `<p>`, `<div>`, [`<h1>` through `<h6>`](/reference/html/#headings), `<main>`, `<article>`, `<section>`, `<aside>`, `<nav>`, `<header>`, `<footer>`, `<hgroup>` and `<search>` as content blocks. They all accept the same [layout properties](/reference/html/#block-layout) as `<div>`. Galley adds no section or landmark tags to the PDF.
 
+Starting a content block closes an open paragraph. In `<p>Orders<search>Find</search>`, the paragraph ends after `Orders`. With [`bookmark-level: 1`](/reference/html/#bookmark-properties) on the paragraph, the default bookmark label is `Orders`. Adding `</p>` after `</search>` throws an `InvalidArgumentException` because the paragraph has already ended.
+
 CSS selectors use the HTML element names. For example, `article + article { break-before: page }` starts a new page between adjacent articles. The selector `section:nth-of-type(2)` matches the second `<section>` under each parent, even if an `<aside>` comes between the two sections.
 
 Each `<header>` and `<footer>` prints once in document order. Use [margin boxes](/reference/html/#margin-boxes) to repeat a label on every page. A `<nav>` or `<search>` can contain plain text. Galley rejects links (`<a>`) and forms (`<form>`), even inside these blocks.
@@ -241,6 +247,10 @@ Each `<header>` and `<footer>` prints once in document order. Use [margin boxes]
 ### Headings
 
 `<h1>` through `<h6>` produce PDF structure tags `H1` through `H6`. The element name sets the level. Nesting an `<h1>` inside an `<article>` or `<section>` leaves it at level 1. Inside an `<hgroup>`, a subtitle in a `<p>` keeps its paragraph tag.
+
+Use text and inline elements such as `<span>` and `<br>` inside a heading. Galley throws an `InvalidArgumentException` for a block element such as `<div>` inside a heading, even if a `<span>` wraps the block.
+
+A heading counts toward the [tag limit](/reference/html/#text) only on pages where it has text. For example, `<h1><br></h1>` leaves a blank line and adds no heading tag.
 
 Headings use the document font, [root font size](/reference/html/#root-font-size) and [line height](/reference/html/#root-line-height). Galley adds no bold weight or extra margins. Use block styles to distinguish headings on the page.
 
@@ -525,7 +535,7 @@ The list can contain [combinators](/reference/html/#combinators) and other filte
 
 ## Lengths
 
-Lengths take an integer or decimal followed immediately by a unit. Only zero can omit the unit. Lengths must resolve to whole CSS pixels. The usual range is 0 through 19,200 (`200in`). [`outline-offset`](/reference/html/#page-outlines), [`text-indent`](/reference/html/#text-indentation) and [media query](/reference/html/#media-queries) lengths accept a leading `+` or `-` and can go as low as `-19200px`. [Letter and word spacing](/reference/html/#letter-and-word-spacing) also accept signs. The lower limits depend on the font.
+Lengths take an integer or decimal followed immediately by a unit. Only zero can omit the unit. Galley accepts `0`, `0.0` and `.0`. Lengths must resolve to whole CSS pixels. The usual range is 0 through 19,200 (`200in`). [`outline-offset`](/reference/html/#page-outlines), [`text-indent`](/reference/html/#text-indentation) and [media query](/reference/html/#media-queries) lengths accept a leading `+` or `-` and can go as low as `-19200px`. [Letter and word spacing](/reference/html/#letter-and-word-spacing) also accept signs. The lower limits depend on the font.
 
 Galley accepts all seven absolute units wherever a length is allowed. Unit names are case-insensitive. At 96 CSS pixels per inch, `1in`, `2.54cm`, `25.4mm`, `101.6Q`, `72pt` and `6pc` all equal `96px`.
 
@@ -633,7 +643,9 @@ When you join a negated condition to another condition, put the negation in its 
 
 For width, height and aspect ratio, a colon tests for equality. Add `min-` or `max-` to include the limit and all values above or below it, respectively. For example, `(min-aspect-ratio: 5/3)` and `(aspect-ratio >= 5/3)` are equivalent.
 
-[Range syntax](https://www.w3.org/TR/mediaqueries-4/#mq-range-context) accepts `=`, `<`, `<=`, `>` and `>=` with the feature on either side. Keep both characters of an operator together. Between two limits, put the feature in the middle and point both inequalities the same way. This rule includes a 400-pixel sheet and excludes a 700-pixel sheet.
+[Range syntax](https://www.w3.org/TR/mediaqueries-4/#mq-range-context) accepts `=`, `<`, `<=`, `>` and `>=` with the feature on either side. Keep both characters of an operator together. Between two limits, put the feature in the middle and point both inequalities the same way.
+
+The width range in this example includes `400px` and excludes `700px`. The sheet must also have an aspect ratio of at least `5/3`. At 400 pixels wide, a sheet matches only if it is at most 240 pixels tall.
 
 ```html
 <style>
@@ -1177,6 +1189,8 @@ Galley subtracts the indent before wrapping and [aligning](/reference/html/#text
 ## Letter and word spacing
 
 Use `letter-spacing` and `word-spacing` on `html`, `body` or a [content block](/reference/html/#content-blocks). Each accepts `normal` (the default) or one signed [length](/reference/html/#lengths). Child blocks inherit each value independently. Use `normal` to reset either adjustment to zero.
+
+Galley checks the winning values on each visible block, including empty blocks. Invalid spacing on a parent raises an error even if every child resets that property to `normal`.
 
 | Property | Where Galley adds the length |
 | --- | --- |

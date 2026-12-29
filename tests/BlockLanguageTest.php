@@ -16,10 +16,12 @@ final class BlockLanguageTest extends TestCase
 {
     private static function tags(string $pdf): array
     {
-        preg_match_all('~/Type /StructElem /S /(H[1-6]|P) /P \d+ 0 R(?: /Lang \(([^()]*)\))? /K ~',
+        preg_match_all('~^(\d+) 0 obj\n\(([a-zA-Z0-9-]*)\)\nendobj$~m', $pdf, $strings);
+        $languages = array_combine($strings[1], $strings[2]);
+        preg_match_all('~/Type /StructElem /S /(H[1-6]|P) /P \d+ 0 R(?: /Lang (?:\(([^()]*)\)|(\d+) 0 R))? /K ~',
             $pdf, $matches, PREG_SET_ORDER | PREG_UNMATCHED_AS_NULL);
 
-        return array_map(static fn (array $tag) => [$tag[1], $tag[2]], $matches);
+        return array_map(static fn (array $tag) => [$tag[1], $tag[3] === null ? $tag[2] : $languages[$tag[3]]], $matches);
     }
 
     public function testASectionChangesThePrintedLettersAndTaggedLanguageAcrossPages(): void
@@ -41,6 +43,18 @@ final class BlockLanguageTest extends TestCase
             ['P', null], ['H2', 'nl-NL'], ['P', ''], ['P', 'nl-NL'], ['P', null], ['P', null],
         ], self::tags($pdf));
         self::assertStringContainsString('/Title <'.bin2hex('ijs').'>', $pdf);
+    }
+
+    public function testLanguageSelectorsPreserveTheDocumentAndBlockLanguages(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/language-selectors-print.html');
+        self::assertIsString($html);
+        $pdf = Pdf::html($html)->output();
+
+        self::assertMatchesRegularExpression('~/Type /Catalog [^\n]*?/Lang \(en\)~', $pdf);
+        self::assertSame([
+            ['H1', null], ['P', 'fr-Latn-CA'], ['P', ''], ['P', 'nl-NL'], ['P', null],
+        ], self::tags($pdf));
     }
 
     public function testBodyLanguageDoesNotSetTheDocumentDefault(): void
@@ -109,8 +123,44 @@ final class BlockLanguageTest extends TestCase
         $tag = 'eng'.str_repeat('-a', 32766);
         $pdf = Pdf::html('<p lang="'.$tag.'">Ink</p>')->output();
         self::assertSame([['P', $tag]], self::tags($pdf));
+        self::assertStringContainsString('/Lang ('.$tag.')', $pdf);
         $this->expectException(InvalidArgumentException::class);
         Pdf::html('<div hidden lang="'.$tag.'a"></div>');
+    }
+
+    public function testParagraphsAcrossPagesShareOneLongInheritedLanguageString(): void
+    {
+        $tag = 'eng'.str_repeat('-a', 32766);
+        $html = '<body lang="'.$tag.'">'.str_repeat('<p>Text</p>', 100);
+        $document = Pdf::html($html);
+        self::assertGreaterThan(1, count($document->papers));
+        $pdf = $document->output();
+
+        self::assertLessThan(2 * strlen($tag), strlen($pdf));
+        self::assertSame(1, substr_count($pdf, $tag));
+        self::assertSame(array_fill(0, 100, ['P', $tag]), self::tags($pdf));
+    }
+
+    public function testShortLanguageTagsStayInlineEvenWhenManyParagraphsShareThem(): void
+    {
+        $pdf = Pdf::html('<body lang=fr>'.str_repeat('<p>Text</p>', 100))->output();
+        self::assertSame(100, substr_count($pdf, '/Lang (fr)'));
+    }
+
+    public function testSharedLanguageStringsRespectOverridesAndExplicitClearing(): void
+    {
+        $first = 'nl'.str_repeat('-a', 50);
+        $second = 'fr'.str_repeat('-b', 50);
+        $html = '<html lang=en><body lang="'.$first.'"><h1>Orders</h1>'
+            .'<section lang="'.$second.'"><p>One</p><p lang="">Two</p><p>Three</p></section>'
+            .'<p lang=EN>Four</p><p>Five</p></body>';
+        $pdf = Pdf::html($html)->output();
+
+        self::assertSame(1, substr_count($pdf, $first));
+        self::assertSame(1, substr_count($pdf, $second));
+        self::assertSame([
+            ['H1', $first], ['P', $second], ['P', ''], ['P', $second], ['P', null], ['P', $first],
+        ], self::tags($pdf));
     }
 
     public function testLayoutRetryPreservesTheLanguageOfEachBlock(): void
